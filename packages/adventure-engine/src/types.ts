@@ -33,7 +33,9 @@ export type Effect =
   | { readonly take: Id }
   | { readonly learn: Id }
   | { readonly go: Id }
-  | { readonly dialogue: Id };
+  | { readonly dialogue: Id }
+  /** Lets the water of a network settle (see `Network`). */
+  | { readonly flow: Id };
 
 /** Effects apply in order when `when` holds (or is absent). Its text key is derived from its position. */
 export interface Rule {
@@ -124,6 +126,20 @@ export interface Chapter {
   readonly done: Cond;
 }
 
+/**
+ * A system of basins joined by sluices (design § 3.6, mechanism `network`). Basin levels and sluice states
+ * are ordinary flags, so conditions, saves and the checker need nothing new. `{ flow: id }` lets the water
+ * settle: while some open sluice (flag ≠ 0) has water above it (`from` > 0) and room below it (`to` < its
+ * max), the first such sluice in declaration order moves one unit from `from` to `to`. Water only runs
+ * downhill along sluices, and the sluices must not form a cycle, so settling always ends.
+ */
+export interface Network {
+  readonly id: Id;
+  /** Flags holding the basins' levels; a basin's capacity is its flag's max. */
+  readonly basins: readonly Id[];
+  readonly sluices: readonly { readonly flag: Id; readonly from: Id; readonly to: Id }[];
+}
+
 export interface Ending {
   readonly id: Id;
   readonly when: Cond;
@@ -144,6 +160,7 @@ export interface Adventure {
   readonly goals: readonly Goal[];
   readonly chapters: readonly Chapter[];
   readonly endings: readonly Ending[];
+  readonly networks?: readonly Network[];
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────────
