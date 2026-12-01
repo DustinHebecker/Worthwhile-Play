@@ -12,6 +12,7 @@ async function act(page: Page, hs: string, action: string): Promise<void> {
 
 interface SavedAdventure {
   scene: string;
+  chapter: number;
   items: string[];
   selected: string | null;
   dialogue: { id: string; node: string } | null;
@@ -72,11 +73,13 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await keyAct('keeper', 'useItem');
   await keyAct('lock', 'use');
   await keyAct('boat', 'use');
-  await expect(id(page, 'chapter-continue')).toBeVisible();
-  expect((await saved(page)).ended).toBe('prologue-end');
+  await press('chapter-continue');
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.landing.name'] as string);
+  const s = await saved(page);
+  expect([s.chapter, s.ended, s.scene]).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: the prologue can be played by tapping the picture; actions open on it, beside the place', async ({ page }) => {
+test('adventure-a: prologue and chapter 1 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -111,8 +114,59 @@ test('adventure-a: the prologue can be played by tapping the picture; actions op
   await tap('keeper', 'useItem');
   await tap('lock', 'use');
   await tap('boat', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 1: the keepers' shore.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.landing.name'] as string);
+  /** Opens a panel (journal, map) unless it is open already. */
+  const openPanel = async (panel: string) => {
+    if ((await id(page, panel).getAttribute('open')) === null) await id(page, panel).locator('summary').click();
+  };
+  const connect = async (x: string, y: string) => {
+    await openPanel('journal');
+    await id(page, `clue-${x}`).click();
+    await id(page, `clue-${y}`).click();
+    await id(page, 'connect').click();
+  };
+  await tap('steps', 'use');
+  await tap('mender', 'talk');
+  for (const o of ['bell', 'more', 'night', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('boathouse', 'use');
+  await tap('rope', 'take');
+  await tap('pole', 'take');
+  await tap('rake-head', 'take');
+  await tap('door', 'use');
+  await id(page, 'item-pole').click();
+  await tap('tower', 'useItem');
+  await tap('tower', 'use');
+  await tap('marks', 'examine');
+  await id(page, 'item-rope').click();
+  await tap('bell', 'useItem');
+  await id(page, 'item-pole').click();
+  await id(page, 'item-rake-head').click();
+  await connect('bell-call', 'bell-marks');
+  await tap('bell', 'use');
+  // Closing the page mid-chapter loses nothing.
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.tower.name'] as string);
+  expect((await saved(page)).items).toEqual(['rake']);
+  await openPanel('map');
+  await id(page, 'travel-landing').click();
+  await id(page, 'item-rake').click();
+  await tap('wreck', 'useItem');
+  await tap('steps', 'use');
+  await tap('gatehouse', 'use');
+  await tap('warden', 'talk');
+  for (const o of ['gate', 'bye']) await id(page, `opt-${o}`).click();
+  await connect('mender-story', 'warden-story');
+  await id(page, 'spot-warden').click();
+  await id(page, 'present-warden').click();
+  await id(page, 'act-present-night-contradiction-warden').click();
+  await tap('gate', 'use');
+  await id(page, 'item-gate-key').click();
+  await tap('gate', 'useItem');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  expect((await saved(page)).ended).toBe('prologue-end');
+  expect((await saved(page)).ended).toBe('shore-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {
