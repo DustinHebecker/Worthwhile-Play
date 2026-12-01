@@ -379,3 +379,21 @@ describe('textKeys: exact order', () => {
     expect(keys).toHaveLength(new Set(keys).size);
   });
 });
+
+describe('map travel stays within the region', () => {
+  const at = (scene: string): AdventureState => ({ ...initialState(C(), 1), scene, visited: ['yard', 'cellar', 'tower'] });
+  const trips = (s: AdventureState) => available(C(), s).flatMap((a) => (a.a === 'travel' ? [a.scene] : []));
+
+  it('offers visited scenes of the same region only', () => {
+    expect(trips(at('yard'))).toEqual(['cellar']);
+    expect(trips(at('cellar'))).toEqual(['yard']);
+    expect(trips(at('tower'))).toEqual([]);
+  });
+
+  it('refuses a trip to another region and leaves the state unchanged', () => {
+    const s = at('yard');
+    const r = step(C(), s, { a: 'travel', scene: 'tower' });
+    expect(r.out).toMatchObject({ ok: false, reason: 'not-reachable' });
+    expect(r.state).toBe(s);
+  });
+});

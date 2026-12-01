@@ -52,8 +52,26 @@ export const abstractOf = (s: AdventureState): AState => ({
 });
 
 /** Canonical key of an abstract state (flags sorted; lists keep their order, which the engine keeps too). */
-export const keyOf = (s: AState): string =>
-  JSON.stringify([s.scene, Object.keys(s.flags).sort().map((f) => [f, s.flags[f]]), s.items, s.used, s.clues, s.visited, s.goalsDone, s.dialogue && [s.dialogue.id, s.dialogue.node], s.chapter, s.ended]);
+/**
+ * The identity of a state for the explorer. Collections are compared as sets: no rule reads the order in
+ * which things were picked up, learned or visited (that order only lays out lists), so states that differ
+ * only in it behave alike — without this, every pickup order would count as a separate state.
+ */
+export const keyOf = (s: AState): string => {
+  const set = (xs: readonly string[]): string[] => [...xs].sort();
+  return JSON.stringify([
+    s.scene,
+    Object.keys(s.flags).sort().map((f) => [f, s.flags[f]]),
+    set(s.items),
+    set(s.used),
+    set(s.clues),
+    set(s.visited),
+    set(s.goalsDone),
+    s.dialogue && [s.dialogue.id, s.dialogue.node],
+    s.chapter,
+    s.ended
+  ]);
+};
 
 const flagOf = (s: AState, f: string): number => (Object.hasOwn(s.flags, f) ? (s.flags[f] as number) : 0);
 
@@ -269,7 +287,7 @@ export function moves(c: Compiled, s: AState): Move[] {
   }
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
-      if (scene === s.scene || c.scenes.get(scene)?.map === false) continue;
+      if (scene === s.scene || c.scenes.get(scene)?.map === false || c.scenes.get(scene)?.region !== c.scenes.get(s.scene)?.region) continue;
       attempt({ a: 'travel', scene }, (run) => {
         run.enter(scene, 0);
         return true;
