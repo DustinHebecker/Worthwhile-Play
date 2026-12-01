@@ -52,4 +52,27 @@ export const CHAPTER_1_WALK: readonly Action[] = [
   { a: 'useItem', item: 'gate-key', hs: 'gate' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK];
+
+
+/** Chapter 2, from the open gate down the archive stair. Reading the torn plan is optional (the shortest solution skips it). */
+export const CHAPTER_2_WALK: readonly Action[] = [
+  { a: 'use', hs: 'passage' },
+  { a: 'use', hs: 'lodge' },
+  { a: 'use', hs: 'desk' },
+  { a: 'use', hs: 'coat' },
+  { a: 'take', hs: 'crank' },
+  { a: 'take', hs: 'oil-can' },
+  { a: 'combine', x: 'plan-top', y: 'plan-bottom' },
+  { a: 'use', hs: 'door' },
+  { a: 'use', hs: 'gallery' },
+  { a: 'useItem', item: 'crank', hs: 'heron' },
+  { a: 'useItem', item: 'oil-can', hs: 'frog' },
+  { a: 'use', hs: 'frog' },
+  { a: 'use', hs: 'heron' },
+  { a: 'use', hs: 'fish' },
+  { a: 'use', hs: 'hall' },
+  { a: 'use', hs: 'stair' },
+  { a: 'use', hs: 'shaft' }
+];
+
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK];

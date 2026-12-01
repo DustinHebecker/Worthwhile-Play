@@ -11,14 +11,15 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 1858310077;
+const PINNED_END_HASH = 936000062;
 
-describe('Adventure A (prologue and chapter 1): content', () => {
+describe('Adventure A (prologue, chapters 1–2): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {
     const r = checkAdventure(ADVENTURE_A, { texts });
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.metrics.shortestSolution).toBe(WALKTHROUGH.length);
+    // The golden walkthrough reads the torn plan in chapter 2 (three actions the shortest solution skips).
+    expect(r.metrics.shortestSolution).toBe(WALKTHROUGH.length - 3);
   });
 
   it('the golden walkthrough reaches the ending (end state pinned)', () => {
@@ -28,16 +29,16 @@ describe('Adventure A (prologue and chapter 1): content', () => {
       expect(r.out.ok, JSON.stringify(a)).toBe(true);
       return r.state;
     }, initialState(c, 1));
-    expect(end.ended).toBe('shore-end');
-    expect(end.chapter).toBe(2);
-    expect([...end.goalsDone].sort()).toEqual(['ask-keeper', 'ask-warden', 'cross', 'find-key', 'find-warden', 'light-lamp', 'open-gate', 'open-lock', 'open-tower', 'win-warden']);
+    expect(end.ended).toBe('works-end');
+    expect(end.chapter).toBe(3);
+    expect([...end.goalsDone].sort()).toEqual(['ask-keeper', 'ask-warden', 'cross', 'descend', 'drain-room', 'enter-works', 'find-key', 'find-warden', 'fix-wheels', 'light-lamp', 'open-gate', 'open-lock', 'open-tower', 'read-plan', 'win-warden']);
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
   });
 
   it('stays within the text budget (design § 4.2: hard cap 14 k English words for the whole adventure)', () => {
     const words = Object.values(texts.en ?? {}).reduce((n, t) => n + t.split(/\s+/).length, 0);
-    expect(words).toBeLessThan(4000);
+    expect(words).toBeLessThan(6000);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {

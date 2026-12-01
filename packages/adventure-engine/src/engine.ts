@@ -75,6 +75,7 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
         w.events.push({ type: 'learned', clue: e.learn });
       }
     } else if ('go' in e) enter(w, e.go, hops + 1);
+    else if ('flow' in e) flow(w, e.flow);
     else {
       const node = w.c.dialogues.get(e.dialogue)?.nodes[0];
       if (node) {
@@ -83,6 +84,19 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
         w.events.push({ type: 'dialogue', id: e.dialogue, node: node.id });
       }
     }
+  }
+}
+
+/** Lets a network's water settle: the first open sluice that can move a unit downhill does, until none can. */
+function flow(w: Work, id: string): void {
+  const net = w.c.networks.get(id);
+  if (!net) return;
+  const level = (b: string): number => own(w.s.flags, b);
+  for (;;) {
+    const sl = net.sluices.find((x) => own(w.s.flags, x.flag) > 0 && level(x.from) > 0 && level(x.to) < (w.c.flags.get(x.to) ?? 0));
+    if (!sl) return;
+    setFlag(w, sl.from, level(sl.from) - 1);
+    setFlag(w, sl.to, level(sl.to) + 1);
   }
 }
 

@@ -175,6 +175,21 @@ class Run {
         }
         return;
       }
+      case 'flow': {
+        // Written independently of the engine: scan the sluices by index and start over after every unit.
+        const net = this.c.adv.networks?.find((n) => n.id === (e as { flow: string }).flow);
+        if (!net) return;
+        let i = 0;
+        while (i < net.sluices.length) {
+          const sl = net.sluices[i] as { flag: string; from: string; to: string };
+          if (flagOf(s, sl.flag) !== 0 && flagOf(s, sl.from) >= 1 && flagOf(s, sl.to) + 1 <= max(sl.to)) {
+            setFlag(sl.from, flagOf(s, sl.from) - 1);
+            setFlag(sl.to, flagOf(s, sl.to) + 1);
+            i = 0;
+          } else i++;
+        }
+        return;
+      }
       default:
         throw new Error(`checker: unknown effect ${JSON.stringify(e)}`);
     }
