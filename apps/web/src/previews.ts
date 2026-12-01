@@ -132,6 +132,16 @@ const PREVIEWS: Record<string, () => string> = {
     const units = C(10, 44, 2.2, 'p1') + C(10, 30, 2.2, 'p1') + C(24, 10, 2.2, 'p1') + C(86, 20, 2.2, 'p2') + C(86, 36, 2.2, 'p2') + C(70, 54, 2.2, 'p2');
     return R(4, 4, 88, 56, 'e', 3) + L(4, 32, 92, 32, 'mu ds') + roads + towers + units;
   },
+  // Adventure A: its opening scene, the jetty: drowned towers above a falling lake, bands of fog, the plank jetty with
+  // the lamp on its post, and the ferry boat on its chain. No text; not mirrored (a picture, like the game's own).
+  'adventure-a': () => {
+    const hills = P('M4 32Q20 25 38 29T70 27T92 28V32H4Z', 'd');
+    const towers = R(50, 19, 5, 13, 'bd') + P('M50 19l2.5-5 2.5 5z', 'bd') + R(61, 23, 4, 9, 'bd') + R(71, 16, 6, 16, 'bd') + P('M71 16l3-6 3 6z', 'bd');
+    const lake = R(4, 32, 88, 26, 'tw') + L(8, 36, 40, 36, 'mu ds') + L(50, 40, 88, 40, 'mu ds');
+    const jetty = P('M4 49L64 45L68 49L4 55Z', 'wd') + R(22, 21, 2.4, 31, 'fr') + L(24.4, 23, 28, 23, 'fn') + C(28, 26.5, 2.6, 'sun');
+    const boat = P('M66 51h20l-3 4h-14z', 'bd') + L(66, 52, 62, 48.5, 'fn');
+    return R(4, 4, 88, 56, 'e', 3) + hills + towers + lake + jetty + boat;
+  },
   // Nonogram: the 5×5 grid with stacked number clues above and beside it, most rows filled in, one cell crossed out.
   nonogram: () => {
     const s = 8, x0 = 38, y0 = 21;

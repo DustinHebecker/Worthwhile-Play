@@ -62,6 +62,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@wp/game-adventure-a':
+        specifier: workspace:*
+        version: link:../../packages/games/adventure-a
       '@wp/game-ambiguity-detector':
         specifier: workspace:*
         version: link:../../packages/games/ambiguity-detector
