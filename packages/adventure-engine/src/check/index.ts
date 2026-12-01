@@ -118,8 +118,11 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
   const { conds: cs, effects: es } = usage(adv);
   const startFlags = new Set(Object.keys(adv.start.flags ?? {}));
   for (const f of c.flags.keys()) {
-    const written = startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f));
-    const read = cs.some((x) => 'flag' in x && x.flag === f);
+    // A flow reads its network's sluices and basins and changes the basins.
+    const flowsInto = (e: (typeof es)[number]): boolean => 'flow' in e && (c.networks.get(e.flow)?.basins.includes(f) ?? false);
+    const readByFlow = es.some((e) => 'flow' in e && (flowsInto(e) || (c.networks.get(e.flow)?.sluices.some((sl) => sl.flag === f) ?? false)));
+    const written = startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e));
+    const read = readByFlow || cs.some((x) => 'flag' in x && x.flag === f);
     if (!written) errors.push(`flag "${f}" is never set`);
     if (!read) warnings.push(`flag "${f}" is never read`);
   }

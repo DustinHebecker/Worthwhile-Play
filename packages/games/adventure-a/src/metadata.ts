@@ -11,6 +11,6 @@ export const metadata: GameMetadata = {
   inputMethods: ['pointer', 'touch', 'keyboard'],
   capabilities: { offline: true, audio: 'optional', aiOptional: false, webgpu: 'none', network: 'none', pauseable: true },
   messages,
-  // Prologue and chapter 1 exist so far (increments A1, A2); the full adventure follows chapter by chapter.
+  // Prologue and chapters 1–2 exist so far (increments A1–A3); the full adventure follows chapter by chapter.
   status: 'preview'
 };

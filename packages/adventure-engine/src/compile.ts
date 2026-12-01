@@ -1,4 +1,4 @@
-import { VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Rule, type Scene, type Verb } from './types';
+import { VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Network, type Rule, type Scene, type Verb } from './types';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -26,6 +26,7 @@ export interface Compiled {
   readonly nodes: ReadonlyMap<string, DialogueNode>;
   readonly goals: ReadonlySet<string>;
   readonly endings: ReadonlySet<string>;
+  readonly networks: ReadonlyMap<string, Network>;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}+${b}` : `${b}+${a}`);
@@ -63,6 +64,9 @@ export function compile(adv: Adventure): Compiled {
     if (!Number.isInteger(max) || max < 1 || max > MAX_FLAG) fail(`flag "${id}" max must be an integer 1…${MAX_FLAG}`);
     flags.set(id, max);
   }
+
+  const networks = unique(adv.networks ?? [], 'network');
+  for (const net of networks.values()) checkNetwork(net, flags, fail);
 
   const cond = (c: Cond, where: string): void => {
     if ('all' in c) return c.all.forEach((x) => cond(x, where));
@@ -105,6 +109,7 @@ export function compile(adv: Adventure): Compiled {
     if ('learn' in e) return void (clues.has(e.learn) || fail(`${where}: unknown clue "${e.learn}"`));
     if ('go' in e) return void (scenes.has(e.go) || fail(`${where}: unknown scene "${e.go}"`));
     if ('dialogue' in e) return void (dialogues.has(e.dialogue) || fail(`${where}: unknown dialogue "${e.dialogue}"`));
+    if ('flow' in e) return void (networks.has(e.flow) || fail(`${where}: unknown network "${e.flow}"`));
     fail(`${where}: unknown effect ${JSON.stringify(e)}`);
   };
   const rules = (list: readonly Rule[], where: string): void =>
@@ -189,5 +194,36 @@ export function compile(adv: Adventure): Compiled {
   }
 
   if (errors.length > 0) throw new Error(`Invalid adventure "${adv.id}":\n- ${errors.join('\n- ')}`);
-  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings };
+  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks };
+}
+
+/** A network's basins and sluices are known flags, each basin once, and the sluices form no cycle. */
+function checkNetwork(net: Network, flags: ReadonlyMap<string, number>, fail: (m: string) => void): void {
+  const where = `network "${net.id}"`;
+  const basins = new Set<string>();
+  for (const b of net.basins) {
+    if (!flags.has(b)) fail(`${where}: basin "${b}" is not a flag`);
+    if (basins.has(b)) fail(`${where}: basin "${b}" is listed twice`);
+    basins.add(b);
+  }
+  if (net.sluices.length === 0) fail(`${where} has no sluices`);
+  const next = new Map<string, string[]>();
+  for (const sl of net.sluices) {
+    if (!flags.has(sl.flag)) fail(`${where}: sluice flag "${sl.flag}" is not a flag`);
+    if (basins.has(sl.flag)) fail(`${where}: sluice flag "${sl.flag}" is also a basin`);
+    for (const b of [sl.from, sl.to]) if (!basins.has(b)) fail(`${where}: sluice "${sl.flag}" joins "${b}", which is not one of its basins`);
+    if (sl.from === sl.to) fail(`${where}: sluice "${sl.flag}" runs from a basin into itself`);
+    next.set(sl.from, [...(next.get(sl.from) ?? []), sl.to]);
+  }
+  // Depth-first search for a cycle: water could circle for ever.
+  const state = new Map<string, 'open' | 'done'>();
+  const visit = (b: string): boolean => {
+    if (state.get(b) === 'done') return false;
+    if (state.get(b) === 'open') return true;
+    state.set(b, 'open');
+    const cyclic = (next.get(b) ?? []).some(visit);
+    state.set(b, 'done');
+    return cyclic;
+  };
+  if ([...basins].some(visit)) fail(`${where}: its sluices form a cycle`);
 }
