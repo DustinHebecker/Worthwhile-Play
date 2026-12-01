@@ -36,6 +36,8 @@ export const GAMES: readonly GameEntry[] = [
   entry('node-conquest', () => import('@wp/game-node-conquest')),
   entry('pixel-peel', () => import('@wp/game-pixel-peel')),
   entry('hold-the-line', () => import('@wp/game-hold-the-line')),
+  // Owner (2026-12-01): Adventure A's prologue public as a preview; it joins the large games (place 8).
+  entry('adventure-a', () => import('@wp/game-adventure-a')),
   entry('chess', () => import('@wp/game-chess')),
   entry('minesweeper', () => import('@wp/game-minesweeper')),
   entry('word-guess', () => import('@wp/game-word-guess')),

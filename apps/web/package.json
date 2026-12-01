@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@wp/game-adventure-a": "workspace:*",
     "@wp/game-ambiguity-detector": "workspace:*",
     "@wp/game-association": "workspace:*",
     "@wp/game-atlas-explorer": "workspace:*",
