@@ -6,9 +6,10 @@ import { SHAPES } from './structure';
  * Style: a "paper diorama" — flat shapes in several depth layers, a restricted dusk palette, crisp edges with
  * rim highlights, and texture drawn as fine lines (wood grain, stone joints, roof tiles). Mist is only a light
  * hint near the horizon. Objects are drawn where the structure puts their hotspots (`SHAPES`) and carry a
- * warmer rim light than the decoration around them; a changed state (lamp taken, chain open, oil taken)
- * changes the picture. Pictures carry no information that the text does not: they are decoration for
- * sighted players. Irregular scatter uses a deterministic hash, so a scene always draws the same.
+ * warmer rim light than the decoration around them; a changed state (lamp taken, chain open, key fished out,
+ * beam levered aside, bell roped, warden called, gate open) changes the picture. Pictures carry no information
+ * that the text does not: they are decoration for sighted players. Irregular scatter uses a deterministic hash,
+ * so a scene always draws the same.
  *
  * Texture is batched into few `<path>` elements with many sub-paths, which keeps the node count low.
  */
@@ -1278,7 +1279,7 @@ function landing(state: Readonly<AdventureState>): SVGGElement {
     mist('adva-l-mist', 430, 12, 0.08),
     line(ripples(0, 900, 410, 580, 40, 1132), '#8f95a4', 1.5, { opacity: 0.4 }),
     // The shore rising to the houses, and their roofs.
-    path('M560 560 Q700 470 880 430 L1170 400 L1600 370 L1600 600 L560 600 Z', '#3b3d36'),
+    path('M560 560 Q700 470 880 430 L1170 400 L1600 370 L1600 680 L560 680 Z', '#3b3d36'),
     ...roofs.map((h) => shoreHouse(h)),
     path(smoke(1129, 228, 1133, 6), '#c9ccd2', { opacity: 0.22 }),
     path('M1150 120 L1150 250 L1190 250 L1190 120 L1170 100 Z', '#4a4650'),
@@ -1350,9 +1351,922 @@ function landing(state: Readonly<AdventureState>): SVGGElement {
     line(pebbles(1180, 1600, 800, 880, 0, 1) + cracks(1180, 1600, 810, 880, 14, 1164), '#2a231e', 1.6, { opacity: 0.8 }),
     path(pebbles(1180, 1600, 800, 890, 20, 1165, 7), '#6f665c'),
     // Foreground mud lip and a few reeds.
-    path('M0 860 Q300 846 600 862 T1170 858 L1170 900 L0 900 Z', '#221d19'),
+    path('M0 860 Q300 846 600 862 T1200 858 T1600 864 L1600 900 L0 900 Z', '#221d19'),
     line(reeds(1110, 1200, 905, 70, 140, 7, 1171).stems, '#1d2018', 3),
     path(reeds(1110, 1200, 905, 70, 140, 7, 1171).heads, '#2b1f16')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Lane
+
+function lane(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.lane;
+  const towerOpen = isSet(state, 'tower-open');
+  const wardenUp = isSet(state, 'warden-called');
+  const m = s.mender;
+  const mm = s.memorial;
+  const sp = s.steps;
+
+  // Cobbles in perspective rows on the lane.
+  let cobbles = '';
+  for (let y = 694, row = 0; y < 910; row++) {
+    const ry = 2.5 + (y - 690) * 0.05;
+    const rx = ry * 2.2;
+    for (let x = -rx + (row % 2) * rx * 1.15, i = 0; x < 1620; x += rx * 2.6, i++) {
+      if (hash(i, row + 1200) < 0.25) continue;
+      cobbles += ell(x + (hash(i, row) - 0.5) * rx * 0.5, y, rx * (0.8 + hash(i, row + 60) * 0.3), ry);
+    }
+    y += ry * 2.4;
+  }
+
+  // Steps down to the landing, seen from above: treads get wider towards the viewer.
+  const treads = range(5)
+    .map((i) => {
+      const y = sp.y + 14 + i * 26;
+      const inset = 34 - i * 7;
+      return box(sp.x + inset, y, sp.w - 2 * inset, 18 + i * 1.5);
+    })
+    .join('');
+  const nosings = range(5)
+    .map((i) => seg(sp.x + 34 - i * 7, sp.y + 14 + i * 26, sp.x + sp.w - 34 + i * 7, sp.y + 14 + i * 26))
+    .join('');
+
+  // The boathouse with its sagging roof and open boat door.
+  const bh = s.boathouse;
+  const bhBoards = boards(bh.x, 440, bh.w, 230, 20, 1201, true);
+  const bhRoof = `M${bh.x - 26} 446 L${bh.x - 10} 370 Q${bh.x + bh.w / 2} 404 ${bh.x + bh.w + 10} 362 L${bh.x + bh.w + 26} 446 Q${bh.x + bh.w / 2} 470 ${bh.x - 26} 446 Z`;
+
+  const tw = s.tower;
+  const doorD = `M1048 610 L1048 502 Q1048 470 1090 470 Q1132 470 1132 502 L1132 610 Z`;
+  const doorB = boards(1052, 474, 76, 136, 19, 1202, true);
+
+  const net = 'M458 598 Q522 580 600 598 L614 694 Q540 714 448 700 Z';
+
+  const gh = s.gatehouse;
+  const ghWin = { x: 1456, y: 600, w: 46, h: 40 };
+
+  const mender = g(
+    {},
+    ellipse(m.x + 80, 700, 90, 8, SHADOW, { opacity: 0.4 }),
+    // Stool.
+    rect(m.x + 22, 600, 120, 12, '#4a3626'),
+    line(`M${m.x + 30} 612 L${m.x + 24} 692 M${m.x + 134} 612 L${m.x + 140} 692`, '#3a2a1d', 6),
+    // Legs.
+    path(`M${m.x + 50} 596 L${m.x + 78} 596 L${m.x + 80} 690 L${m.x + 58} 690 Z M${m.x + 92} 596 L${m.x + 120} 596 L${m.x + 122} 690 L${m.x + 100} 690 Z`, '#3a3f4a'),
+    path(ell(m.x + 66, 692, 14, 6) + ell(m.x + 112, 692, 14, 6), '#1e1a17'),
+    // Body, slightly bent over the work.
+    path(`M${m.x + 44} 600 Q${m.x + 38} 530 ${m.x + 48} 492 Q${m.x + 60} 476 ${m.x + 82} 474 Q${m.x + 108} 476 ${m.x + 118} 494 Q${m.x + 126} 540 ${m.x + 122} 600 Z`, '#7d6a4a'),
+    path(`M${m.x + 52} 600 Q${m.x + 48} 540 ${m.x + 56} 500 L${m.x + 70} 496 L${m.x + 70} 600 Z M${m.x + 96} 600 L${m.x + 96} 496 L${m.x + 110} 500 Q${m.x + 118} 540 ${m.x + 114} 600 Z`, '#4e4636'),
+    line(`M${m.x + 50} 504 Q${m.x + 44} 550 ${m.x + 62} 584 M${m.x + 116} 504 Q${m.x + 126} 550 ${m.x + 104} 582`, '#6a5a3e', 12),
+    rect(m.x + 72, 456, 18, 22, '#9c7a5e'),
+    ellipse(m.x + 80, 440, 22, 25, '#b08a6c'),
+    path(`M${m.x + 57} 440 Q${m.x + 56} 410 ${m.x + 80} 412 Q${m.x + 106} 410 ${m.x + 104} 438 Q${m.x + 96} 424 ${m.x + 80} 426 Q${m.x + 66} 426 ${m.x + 57} 440 Z`, '#2a221c'),
+    line(`M${m.x + 70} 446 h6 M${m.x + 86} 446 h6`, '#3a2a20', 2),
+    line(`M${m.x + 74} 458 q6 3 12 0`, '#6e5040', 1.5),
+    // The net across the knees, draped to the ground, with floats.
+    path(net, '#6e6858', { opacity: 0.6 }),
+    g({ 'clip-path': 'url(#adva-n-net)' }, line(range(16).map((i) => seg(440 + i * 12, 580, 380 + i * 12, 720) + seg(380 + i * 12, 580, 440 + i * 12, 720)).join(''), '#b3a98f', 1.3)),
+    line('M458 598 Q522 580 600 598', '#a08560', 3),
+    path(range(6).map((i) => ell(456 + i * 31, 702 - Math.sin(i) * 4, 5, 3.5)).join(''), '#b07a45'),
+    ellipse(m.x + 62, 586, 8, 6, '#b08a6c'),
+    ellipse(m.x + 104, 584, 8, 6, '#b08a6c'),
+    line(`M${m.x + 106} 584 l18 -14`, '#c9b48a', 2.5),
+    // A heap of net beside him.
+    path('M600 700 Q606 672 632 668 Q660 670 664 700 Z', '#6e6858'),
+    line(grain(604, 674, 58, 24, 4, 1203), '#b3a98f', 1.2),
+    line(`M${m.x + 58} 440 Q${m.x + 56} 410 ${m.x + 80} 412 M${m.x + 46} 596 Q${m.x + 40} 530 ${m.x + 50} 494`, RIM, 2.5, { opacity: 0.7 })
+  );
+
+  // The memorial stone: abstract incised lines (names) and one line chiselled away.
+  const nameRows = range(8)
+    .map((r) => {
+      const y = mm.y + 62 + r * 16;
+      if (r === 3) return '';
+      let d = '';
+      for (let x = mm.x + 34 + hash(r, 1210) * 8; x < mm.x + mm.w - 40; ) {
+        const len = 10 + hash(Math.round(x), 1211 + r) * 22;
+        d += seg(x, y, Math.min(x + len, mm.x + mm.w - 34), y);
+        x += len + 8;
+      }
+      return d;
+    })
+    .join('');
+  const scarY = mm.y + 62 + 3 * 16;
+  const scar = `M${mm.x + 30} ${scarY - 7}` + range(8).map((i) => `L${r1(mm.x + 40 + i * 14)} ${r1(scarY - 8 + hash(i, 1212) * 4)}`).join('') + `L${mm.x + mm.w - 30} ${scarY - 5}` + range(8).map((i) => `L${r1(mm.x + mm.w - 40 - i * 14)} ${r1(scarY + 6 + hash(i, 1213) * 4)}`).join('') + 'Z';
+  const stoneD = `M${mm.x + 16} ${mm.y + 196} L${mm.x + 16} ${mm.y + 60} Q${mm.x + 16} ${mm.y + 8} ${mm.x + 85} ${mm.y + 4} Q${mm.x + 154} ${mm.y + 8} ${mm.x + 154} ${mm.y + 60} L${mm.x + 154} ${mm.y + 196} Z`;
+
+  const gatehouseWindow = wardenUp
+    ? g(
+        {},
+        ellipse(ghWin.x + 23, ghWin.y + 20, 60, 46, 'url(#adva-winglow)'),
+        rect(ghWin.x, ghWin.y, ghWin.w, ghWin.h, '#f3c071'),
+        ellipse(ghWin.x + 23, ghWin.y + 26, 9, 11, '#3a3236'),
+        rect(ghWin.x - 22, ghWin.y - 2, 20, 44, '#4a3828'),
+        rect(ghWin.x + ghWin.w + 2, ghWin.y - 2, 20, 44, '#4a3828')
+      )
+    : g({}, rect(ghWin.x, ghWin.y, ghWin.w, ghWin.h, '#4a3828'), line(seg(ghWin.x + 23, ghWin.y, ghWin.x + 23, ghWin.y + ghWin.h) + seg(ghWin.x, ghWin.y + 20, ghWin.x + ghWin.w, ghWin.y + 20), '#2e2219', 3));
+
+  const beam = towerOpen
+    ? g(
+        {},
+        ellipse(1272, 694, 92, 6, SHADOW, { opacity: 0.4 }),
+        rect(1186, 672, 172, 20, '#4a3828'),
+        line(grain(1186, 672, 172, 20, 2, 1204), '#2e2219', 1.2),
+        line('M1186 673 h172', '#8a6c4e', 1.5),
+        path('M1358 672 l6 4 l-4 4 l6 4 l-6 4 l0 4 Z', '#4a3828')
+      )
+    : g(
+        {},
+        line('M1026 650 L1170 466', '#2e2219', 24),
+        line('M1026 650 L1170 466', '#4a3828', 18),
+        line('M1030 640 L1162 470', '#2e2219', 1.2),
+        line('M1018 642 L1160 460', '#8a6c4e', 2),
+        path('M1164 456 l14 2 l-6 6 l10 6 l-12 2 Z', '#4a3828')
+      );
+
+  return g(
+    { class: 'adva-lane' },
+    defs(
+      linear('adva-n-sky', DUSK),
+      linear('adva-n-ground', [[0, '#57514a'], [1, '#3a352f']]),
+      linear('adva-n-bell', [[0, '#2f4f45'], [0.4, '#6f9a86'], [1, '#2c463e']], false),
+      radial('adva-n-fire', [[0, '#ffb060', 0.5], [1, '#ffb060', 0]]),
+      radial('adva-winglow', WIN_GLOW),
+      clip('adva-n-net', net),
+      clip('adva-n-bhroof', bhRoof)
+    ),
+    // Sky and the dam behind the shore.
+    rect(0, 0, 1600, 900, 'url(#adva-n-sky)'),
+    path(cloud(40, 110, 360, 31) + cloud(420, 60, 300, 32), '#c99683', { transform: 'translate(0 6)', opacity: 0.8 }),
+    path(cloud(40, 110, 360, 31) + cloud(420, 60, 300, 32), '#3c4460'),
+    path('M0 330 Q120 300 260 312 Q400 280 520 230 L600 150 L640 150 L640 700 L0 700 Z', '#3a4152'),
+    path('M0 360' + range(30).map((i) => `q10 ${r1(-10 - hash(i, 1220) * 16)} 20 0`).join('') + 'L600 700 L0 700 Z', '#2f3544'),
+    damFace(600, 1600, 120, 720, 1221),
+    // The gatehouse at the end of the lane, against the dam.
+    path(smoke(1540, 500, 1222, 6), '#c9ccd2', { opacity: 0.25 }),
+    rect(1530, 508, 18, 40, '#4a4650'),
+    rect(gh.x + 10, 560, 190, 196, '#6a645e'),
+    line(masonry(gh.x + 10, 562, 190, 194, 20, 36, 1223), JOINT, 1.4),
+    path(`M${gh.x - 4} 566 L${gh.x + 30} 520 L${gh.x + 214} 520 L${gh.x + 214} 566 Z`, '#433d40'),
+    line(tiles(gh.x + 30, gh.x + 214, 520, gh.x - 4, gh.x + 214, 566, 9, 12), '#25222a', 1.1),
+    line(`M${gh.x - 4} 566 L${gh.x + 30} 520 L${gh.x + 214} 520`, RIM, 2, { opacity: 0.6 }),
+    rect(ghWin.x - 6, ghWin.y - 6, ghWin.w + 12, ghWin.h + 12, '#2a211a'),
+    gatehouseWindow,
+    rect(ghWin.x - 10, ghWin.y + ghWin.h + 4, ghWin.w + 20, 6, '#7d766f'),
+    // The bell tower, rising over the roofs.
+    rect(tw.x + 10, 150, tw.w - 20, 500, '#625c57'),
+    line(masonry(tw.x + 10, 152, tw.w - 20, 498, 24, 44, 1224), JOINT, 1.6),
+    rect(tw.x + 10, 320, tw.w - 20, 330, STAIN, { opacity: 0.35 }),
+    line(grain(tw.x + 10, 316, tw.w - 20, 300, 4, 1225), '#c9c2b0', 1.2, { opacity: 0.35 }),
+    line(seg(tw.x + tw.w - 11, 152, tw.w + tw.x - 11, 650), STONE_LIT, 2, { opacity: 0.6 }),
+    rect(tw.x, 140, tw.w, 14, '#4f4a46'),
+    rect(tw.x + 4, 40, tw.w - 8, 100, '#5a5550'),
+    path('M1040 140 L1040 82 Q1040 56 1090 56 Q1140 56 1140 82 L1140 140 Z', '#14171c'),
+    path('M1068 76 L1112 76 Q1116 110 1128 124 L1052 124 Q1064 110 1068 76 Z', 'url(#adva-n-bell)'),
+    line('M1052 124 h76', '#9cc4ae', 1.5),
+    line('M1090 56 v20', IRON, 3),
+    rect(tw.x - 6, 34, tw.w + 12, 10, '#3f3b44'),
+    path(`M${tw.x - 10} 36 L1090 -40 L${tw.x + tw.w + 10} 36 Z`, '#3f3b44'),
+    line(tiles(1090, 1090, -40, tw.x - 10, tw.x + tw.w + 10, 36, 10, 14), '#25222a', 1.2),
+    line(`M${tw.x - 10} 36 L1090 -40`, '#8c7d72', 2, { opacity: 0.55 }),
+    line(range(5).map((i) => seg(tw.x + 30 + i * 30, 330 + hash(i, 1226) * 20, tw.x + 34 + i * 30, 360 + hash(i, 1226) * 30)).join(''), STAIN, 2, { opacity: 0.6 }),
+    // The row of houses along the lane.
+    shoreHouse({ x: 670, w: 320, base: 690, eaveY: 400, ridgeY: 306, inset: 50, wall: '#5c5652', roof: '#45393a', seed: 1231, windows: [[700, 452], [930, 452]], door: [880, 46] }),
+    shoreHouse({ x: 1188, w: 190, base: 700, eaveY: 430, ridgeY: 360, inset: 34, wall: '#58545a', roof: '#3f3b44', seed: 1232, windows: [[1300, 480]], door: [1214, 44], hole: true }),
+    shoreHouse({ x: 290, w: 370, base: 690, eaveY: 380, ridgeY: 286, inset: 52, wall: '#625b56', roof: '#4a3d3a', seed: 1233, chimney: 600 }),
+    path(smoke(609, 254, 1234, 7), '#cfd3d8', { opacity: 0.28 }),
+    path(smoke(613, 232, 1235, 5), '#cfd3d8', { opacity: 0.18 }),
+    windowPane(326, 450, 40, 52, true),
+    ellipse(632, 640, 80, 90, 'url(#adva-n-fire)'),
+    rect(606, 582, 52, 108, '#2a211a'),
+    rect(612, 588, 40, 102, '#d9893f'),
+    path('M612 640 L652 630 L652 690 L612 690 Z', '#f3c071', { opacity: 0.6 }),
+    line(range(5).map((i) => `M${442 + i * 32} 396l0 6`).join('') + 'M436 400 Q520 426 604 400', '#a08560', 2),
+    // Tower base, door and the beam.
+    rect(tw.x, 650, tw.w, 16, '#7d766f'),
+    rect(tw.x - 10, 666, tw.w + 20, 18, '#6a645e'),
+    line(seg(tw.x, 651, tw.x + tw.w, 651) + seg(tw.x - 10, 667, tw.x + tw.w + 10, 667), STONE_LIT, 1.5),
+    rect(1040, 610, 100, 40, '#4a4540'),
+    path(doorD, '#2e211a'),
+    path('M1054 610 L1054 504 Q1054 476 1090 476 Q1126 476 1126 504 L1126 610 Z', '#5a3e2b'),
+    line(doorB.seams, '#2e211a', 2),
+    line(doorB.grain, '#47311f', 1.2),
+    line('M1054 520 h72 M1054 580 h72', '#2b2724', 6),
+    line(ell(1112, 552, 7, 7), '#a8823b', 3),
+    line(doorD.replace(/ Z$/, ''), RIM, 2.5, { opacity: 0.7 }),
+    // The boathouse.
+    path(`M${bh.x} 440 L${bh.x + bh.w} 432 L${bh.x + bh.w} 670 L${bh.x} 670 Z`, '#5a4a3c'),
+    line(bhBoards.seams, '#2e2219', 2),
+    line(bhBoards.grain, '#46382c', 1.1),
+    rect(bh.x, 560, bh.w, 110, STAIN, { opacity: 0.4 }),
+    line(grain(bh.x, 540, bh.w, 60, 3, 1236), '#c9c2b0', 1.2, { opacity: 0.35 }),
+    path(`M${bh.x + 36} 670 L${bh.x + 36} 492 L${bh.x + 174} 488 L${bh.x + 174} 670 Z`, '#121316'),
+    path(`M${bh.x + 174} 488 L${bh.x + 214} 502 L${bh.x + 214} 664 L${bh.x + 174} 670 Z`, '#4a3a2c'),
+    line(grain(bh.x + 176, 494, 36, 170, 2, 1237, true), '#2e2219', 1.2),
+    line(`M${bh.x + 36} 670 L${bh.x + 36} 492 L${bh.x + 174} 488`, RIM, 2.5, { opacity: 0.7 }),
+    path(bhRoof, '#3f3b44'),
+    line(tiles(bh.x - 10, bh.x + bh.w + 10, 368, bh.x - 26, bh.x + bh.w + 26, 446, 13, 16), '#25222a', 1.2, { 'clip-path': 'url(#adva-n-bhroof)' }),
+    path(`M${bh.x + 90} 400 L${bh.x + 120} 398 L${bh.x + 134} 440 L${bh.x + 84} 444 Z`, '#14171c'),
+    line(`M${bh.x - 10} 370 Q${bh.x + bh.w / 2} 404 ${bh.x + bh.w + 10} 362`, RIM, 2.5, { opacity: 0.7 }),
+    line(weedHang(bh.x - 20, bh.x + bh.w + 20, 452, 16, 30, 1238), WEED, 1.6),
+    line(`M${bh.x + 8} 470 L${bh.x - 6} 676 M${bh.x + bh.w - 4} 466 L${bh.x + bh.w + 6} 676`, '#3a2c21', 8),
+    // The lane: ground, cobbles, mud and puddles.
+    path('M0 686 L1600 692 L1600 900 L0 900 Z', 'url(#adva-n-ground)'),
+    path(cobbles, '#6a645c', { opacity: 0.8 }),
+    path(ell(300, 760, 90, 10) + ell(1230, 742, 70, 8) + ell(1450, 800, 110, 12), '#7d7f8f', { opacity: 0.5 }),
+    path(range(10).map((i) => ell(100 + i * 150 + hash(i, 1239) * 60, 700 + hash(i, 1240) * 8, 40 + hash(i, 1241) * 30, 6)).join(''), '#3f3830'),
+    line(tufts(0, 694, 1600, 700, 46, 16, 1242), WEED, 1.6),
+    line(`M${gh.x + 20} 760 Q${gh.x + 60} 730 ${gh.x + 110} 756`, '#7a6e62', 2, { opacity: 0.5 }),
+    // The memorial stone.
+    ellipse(mm.x + 85, mm.y + 208, 96, 8, SHADOW, { opacity: 0.4 }),
+    rect(mm.x + 2, mm.y + 192, mm.w - 4, 18, '#6a645e'),
+    line(seg(mm.x + 2, mm.y + 193, mm.x + mm.w - 2, mm.y + 193), STONE_LIT, 1.5),
+    path(stoneD, '#7b766e'),
+    path(`M${mm.x + 16} ${mm.y + 196} L${mm.x + 16} ${mm.y + 120} Q${mm.x + 85} ${mm.y + 140} ${mm.x + 154} ${mm.y + 120} L${mm.x + 154} ${mm.y + 196} Z`, STAIN, { opacity: 0.3 }),
+    line(`M${mm.x + 60} ${mm.y + 36} q12 -10 25 0 q12 10 25 0`, '#3a3632', 3),
+    line(nameRows, '#3a3632', 2.5),
+    line(nameRows, '#a8a196', 1, { transform: 'translate(0 2)', opacity: 0.6 }),
+    path(scar, '#3e3a36'),
+    line(scar.replace(/Z$/, ''), '#b5ada0', 1.2, { opacity: 0.7 }),
+    path(pebbles(mm.x + 20, mm.x + 150, mm.y + 204, mm.y + 214, 7, 1243, 4), '#a8a196'),
+    line(stoneD.replace(/ Z$/, ''), RIM, 2.5, { opacity: 0.7 }),
+    // The net-mender outside the house with the fire.
+    mender,
+    // Barrels and a broken cart wheel by the houses.
+    barrel(940, 694, 40, 54, 1244),
+    line(ell(1330, 670, 28, 28), DARK_WOOD, 6),
+    line(range(3).map((i) => seg(1330 + 26 * Math.cos(i), 670 + 26 * Math.sin(i), 1330 - 26 * Math.cos(i), 670 - 26 * Math.sin(i))).join(''), DARK_WOOD, 3),
+    beam,
+    // Steps down to the landing.
+    path(`M${sp.x - 20} ${sp.y} L${sp.x + sp.w + 20} ${sp.y} L${sp.x + sp.w + 60} 900 L${sp.x - 60} 900 Z`, '#2a2622'),
+    path(treads, '#7a736a'),
+    line(nosings, STONE_LIT, 2),
+    line(nosings, RIM, 1.2, { opacity: 0.5, transform: 'translate(0 -2)' }),
+    path(`M${sp.x - 30} ${sp.y - 6} L${sp.x + 10} ${sp.y - 6} L${sp.x - 20} 900 L${sp.x - 70} 900 Z M${sp.x + sp.w - 10} ${sp.y - 6} L${sp.x + sp.w + 30} ${sp.y - 6} L${sp.x + sp.w + 70} 900 L${sp.x + sp.w + 20} 900 Z`, '#5f5953'),
+    line(seg(sp.x - 30, sp.y - 5, sp.x + 10, sp.y - 5) + seg(sp.x + sp.w - 10, sp.y - 5, sp.x + sp.w + 30, sp.y - 5), STONE_LIT, 2),
+    line(tufts(sp.x - 60, 900, sp.x - 20, sp.y, 5, 18, 1245) + tufts(sp.x + sp.w + 20, sp.y, sp.x + sp.w + 60, 900, 5, 18, 1246), WEED, 1.8)
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Boathouse (inside)
+
+function boathouse(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.boathouse;
+  const ropeGone = has(state, 'rope');
+  const poleGone = has(state, 'pole') || has(state, 'rake');
+  const headGone = has(state, 'rake-head') || has(state, 'rake');
+  const r = s.rope;
+  const rh = s['rake-head'];
+  const dr = s.door;
+
+  const wall = boards(0, 200, 1600, 560, 58, 1301, true);
+  const rafterL = range(5).map((i) => seg(800 - 160 * i, 40 + 10 * i, 800 - 160 * i - 240, 200)).join('');
+  const rafterR = range(5).map((i) => seg(800 + 160 * i, 40 + 10 * i, 800 + 160 * i + 240, 200)).join('');
+  const roofSlits = range(9)
+    .map((i) => {
+      const x = 80 + i * 170 + hash(i, 1302) * 60;
+      return box(x, 70 + hash(i, 1303) * 90, 30 + hash(i, 1304) * 40, 2.5);
+    })
+    .join('');
+
+  const hullD = 'M300 418 Q760 446 1250 400 Q1222 482 1120 516 Q760 548 384 514 Q322 476 300 418 Z';
+  const hullStrakes = [20, 42, 66, 92].map((o) => `M290 ${418 + o} Q760 ${446 + o} ${1258 - o * 0.6} ${400 + o * 0.98}`).join('');
+  const gaps = box(560, 470, 90, 16) + box(860, 486, 120, 14) + box(1040, 458, 60, 14);
+
+  // Floor: mud with duckboards towards the door; light from the doorway.
+  const duck = range(3)
+    .map((i) => `M${880 + i * 70} 900 L${948 + i * 70} 900 L${1372 + i * 52} 704 L${1340 + i * 52} 704 Z`)
+    .join('');
+  const duckJoints = range(3)
+    .map((i) => range(4).map((j) => seg(880 + i * 70 + (j + 1) * 98, 900 - (j + 1) * 41, 948 + i * 70 + (j + 1) * 87, 900 - (j + 1) * 41)).join(''))
+    .join('');
+
+  const coil = range(4)
+    .map((i) => ell(r.x + 110, 690 - i * 15, 96 - i * 8, 24 - i * 2))
+    .join('');
+  const rope = ropeGone
+    ? g({}, ellipse(r.x + 110, 692, 90, 18, '#2e2620', { opacity: 0.6 }))
+    : g(
+        {},
+        path(range(4).map((i) => ell(r.x + 110, 690 - i * 15, 100 - i * 8, 28 - i * 2)).join(''), '#8a7050'),
+        line(coil, '#5f4a32', 2),
+        line(range(4).map((i) => `M${r.x + 14 + i * 8} ${690 - i * 15}q96 ${30 - i * 2} ${192 - i * 16} 0`).join(''), '#b89a70', 2, { opacity: 0.8, transform: 'translate(0 -5)' }),
+        ellipse(r.x + 110, 640, 40, 9, '#3a2c21'),
+        line(`M${r.x + 200} 690 q30 10 18 40 q-8 22 22 30`, '#8a7050', 6),
+        path(ell(r.x + 60, 698, 26, 6) + ell(r.x + 150, 690, 20, 5), '#4a4038', { opacity: 0.7 }),
+        line(`M${r.x + 14} 685 Q${r.x + 20} 652 ${r.x + 110} 640 Q${r.x + 200} 652 ${r.x + 206} 685`, RIM, 2.5, { opacity: 0.75 })
+      );
+
+  const pole = poleGone
+    ? g({}, line('M738 214 L760 736', '#4a3d33', 10, { opacity: 0.5 }))
+    : g(
+        {},
+        line('M724 742 L804 210', '#2e2219', 15),
+        line('M724 742 L804 210', '#8a6a48', 11),
+        line('M727 730 L801 222', '#c9a678', 2, { opacity: 0.7 }),
+        line('M724 742 L730 702', '#3a3d42', 13),
+        line('M804 210 L800 236', '#3a3d42', 13),
+        line('M719 740 L800 206', RIM, 2.5, { opacity: 0.75 })
+      );
+
+  const tines = range(9).map((i) => seg(rh.x + 30 + i * 20, 650, rh.x + 26 + i * 20, 706)).join('');
+  const head = headGone
+    ? g({}, path(box(rh.x + 20, 706, 180, 6), '#6a4030', { opacity: 0.5 }))
+    : g(
+        {},
+        line(tines, '#2b2e33', 6),
+        line(tines, '#7a4a2e', 2, { transform: 'translate(-1.5 0)' }),
+        rect(rh.x + 18, 638, 184, 16, '#3a3d42', { rx: 4 }),
+        line(`M${rh.x + 110} 640 L${rh.x + 150} 590`, '#3a3d42', 16),
+        ellipse(rh.x + 150, 590, 10, 8, '#15171a'),
+        path(ell(rh.x + 60, 646, 8, 3) + ell(rh.x + 150, 648, 10, 3) + ell(rh.x + 128, 610, 5, 4), '#8a4f2c', { opacity: 0.8 }),
+        line(`M${rh.x + 20} 639 h180 M${rh.x + 104} 636 L${rh.x + 142} 586`, RIM, 2.5, { opacity: 0.75 })
+      );
+
+  return g(
+    { class: 'adva-boathouse' },
+    defs(
+      linear('adva-b-wall', [[0, '#2a221c'], [1, '#3e332a']]),
+      linear('adva-b-floor', [[0, '#3a3029'], [1, '#221c18']]),
+      linear('adva-b-out', [[0, '#4c5370'], [0.7, '#a98479'], [1, '#d9a983']]),
+      linear('adva-b-spill', [[0, '#a98479', 0.35], [1, '#a98479', 0]]),
+      linear('adva-b-pool', [[0, '#6a6674'], [1, '#3a3d4a']])
+    ),
+    // Back wall of boards with mud lines where the water stood.
+    rect(0, 0, 1600, 900, 'url(#adva-b-wall)'),
+    line(wall.grain, '#241d18', 1.2, { opacity: 0.8 }),
+    line(wall.seams, '#18130f', 3),
+    line(wall.seams, '#5a4a3c', 1, { transform: 'translate(2 0)', opacity: 0.4 }),
+    rect(0, 470, 1600, 300, STAIN, { opacity: 0.45 }),
+    line(grain(0, 452, 1600, 40, 3, 1305), '#9a9080', 1.5, { opacity: 0.45 }),
+    line(grain(0, 560, 1600, 30, 2, 1306), '#8a8070', 1.2, { opacity: 0.3 }),
+    line(weedHang(0, 1600, 470, 60, 30, 1307), '#3e4630', 1.4, { opacity: 0.9 }),
+    // Roof: boards, sagging ridge, rafters, slits and a hole of dusk light.
+    rect(0, 0, 1600, 200, '#1d1813'),
+    line(grain(0, 0, 1600, 200, 10, 1308), '#2a221c', 1.5),
+    path(roofSlits, '#a98479', { opacity: 0.6 }),
+    path('M1000 96 L1060 84 L1104 120 L1080 150 L1020 140 Z', 'url(#adva-b-out)'),
+    line('M1010 100 L1070 132 M1040 90 L1050 146', '#1d1813', 4),
+    line(rafterL + rafterR, '#2e241c', 14),
+    line(rafterL + rafterR, '#5a4636', 1.5, { transform: 'translate(-5 -3)', opacity: 0.6 }),
+    line('M0 50 Q800 92 1600 50', '#2e241c', 26),
+    line('M0 38 Q800 80 1600 38', '#6a5444', 2),
+    rect(0, 196, 1600, 26, '#2e241c'),
+    line(grain(0, 196, 1600, 26, 2, 1309), '#1d1712', 1.2),
+    line('M0 221 h1600', '#6a5444', 2),
+    // Tools on the wall: crossed oars, a saw, hooks with nets, a lantern.
+    line('M90 260 L250 500 M250 260 L90 500', '#6a5038', 8),
+    path('M76 236 L100 228 L116 272 L96 280 Z M264 236 L240 228 L224 272 L244 280 Z', '#7a5c40'),
+    path('M470 252 L494 252 L494 380 L470 396 Z', '#7d8288'),
+    line(range(12).map((i) => `M470 ${258 + i * 11}l-4 5l4 5`).join(''), '#5c6167', 1.5),
+    rect(474, 240, 16, 18, '#5a4532', { rx: 3 }),
+    path(ell(580, 250, 3, 3) + ell(640, 250, 3, 3) + ell(1220, 250, 3, 3) + ell(1290, 250, 3, 3), '#141210'),
+    path('M560 250 L660 250 L650 340 Q610 370 570 340 Z M1200 250 L1310 250 L1300 360 Q1255 390 1210 360 Z', '#6e6858', { opacity: 0.5 }),
+    line(range(9).map((i) => seg(560 + i * 12, 250, 572 + i * 10, 350) + seg(1200 + i * 13, 250, 1212 + i * 11, 370)).join(''), '#a99f86', 1.2, { opacity: 0.7 }),
+    line('M1160 236 v24', '#2a211a', 3),
+    path('M1148 262 L1172 262 L1176 302 L1144 302 Z', '#5a5e64', { stroke: '#2a211a', 'stroke-width': 3 }),
+    rect(1142, 302, 36, 7, '#2a211a'),
+    // The hull on trestles.
+    line('M430 500 L400 770 M430 500 L470 770 M1100 492 L1070 770 M1100 492 L1140 770', '#3a2c21', 12),
+    line('M410 700 h52 M1080 700 h52', '#3a2c21', 8),
+    ellipse(780, 772, 420, 14, SHADOW, { opacity: 0.4 }),
+    path(hullD, '#5a4030'),
+    path(gaps, '#161210'),
+    line(hullStrakes, '#3a2a1d', 2.5),
+    line(hullStrakes, '#7a5a40', 1, { transform: 'translate(0 3)', opacity: 0.6 }),
+    line(range(6).map((i) => seg(600 + i * 26, 472, 600 + i * 26, 484)).join(''), '#5a4030', 4),
+    line('M300 418 Q760 446 1250 400', '#2e2219', 8),
+    line('M300 415 Q760 443 1250 397', '#9a7a58', 2, { opacity: 0.7 }),
+    path(range(8).map((i) => ell(420 + i * 100 + hash(i, 1310) * 40, 504 + hash(i, 1311) * 10, 14 + hash(i, 1312) * 10, 3)).join(''), '#3a3029', { opacity: 0.6 }),
+    // Floor.
+    rect(0, 740, 1600, 160, 'url(#adva-b-floor)'),
+    rect(0, 734, 1600, 8, '#18130f'),
+    path(ell(560, 830, 120, 14) + ell(260, 870, 90, 10) + ell(860, 880, 70, 8), 'url(#adva-b-pool)', { opacity: 0.7 }),
+    path(`M${dr.x} ${dr.y + dr.h} L${dr.x + dr.w} ${dr.y + dr.h} L${dr.x + dr.w + 80} 900 L${dr.x - 240} 900 Z`, 'url(#adva-b-spill)'),
+    path(duck, '#5a4532'),
+    line(duckJoints, '#2e2219', 2),
+    line(range(3).map((i) => seg(882 + i * 70, 898, 1341 + i * 52, 706)).join(''), '#a08566', 1.5),
+    path(pebbles(0, 1600, 760, 900, 40, 1313, 6), '#4f463d'),
+    line(cracks(0, 900, 760, 890, 16, 1314), '#18130f', 1.4, { opacity: 0.7 }),
+    // Odds and ends: bucket, fish traps, anchor.
+    path('M520 790 L576 790 L570 750 L526 750 Z', '#5a5e64'),
+    line('M524 760 h48 M522 780 h52', '#3a3d42', 3),
+    line('M526 752 Q548 722 570 752', '#3a3d42', 2.5),
+    barrel(20, 830, 62, 86, 1318),
+    barrel(170, 812, 44, 60, 1319),
+    // A chain with a hook hanging from the ridge, a shelf with tins.
+    line(chainLinks(300, 60, 302, 140, 304, 230, 16), IRON, 2.5),
+    line('M304 232 q0 16 -10 16 q-8 0 -8 -8', IRON, 4),
+    rect(300, 360, 140, 8, '#4a3828'),
+    path(box(310, 332, 22, 28) + box(340, 340, 18, 20) + box(370, 328, 26, 32) + box(404, 342, 16, 18), '#5a5e64'),
+    line('M310 333 h22 M370 329 h26', '#a3aab0', 1.5),
+    path('M310 368 l0 20 l16 -20 Z M420 368 l0 20 l16 -20 Z', '#3a2c21'),
+    line('M640 790 L640 730 M616 744 h48 M600 780 Q640 812 680 780', IRON, 7),
+    line(ell(640, 724, 8, 8), IRON, 4),
+    // The rope on its crate.
+    crate(r.x + 10, 700, 200, 70, 1315),
+    rope,
+    // The rake head on a low bench.
+    rect(rh.x - 30, 708, 280, 18, '#5a4532'),
+    line(seg(rh.x - 30, 709, rh.x + 250, 709), '#a08566', 1.5),
+    line(`M${rh.x - 16} 726 L${rh.x - 22} 780 M${rh.x + 236} 726 L${rh.x + 242} 780`, '#3a2c21', 9),
+    head,
+    // The pole, leaning on the wall plate.
+    pole,
+    // Door to the lane, open: the lane outside.
+    rect(dr.x - 16, dr.y - 16, dr.w + 32, dr.h + 16, '#3a2c21'),
+    rect(dr.x, dr.y, dr.w, dr.h, 'url(#adva-b-out)'),
+    path(`M${dr.x} ${dr.y + 200} L${dr.x + 120} ${dr.y + 180} L${dr.x + 120} ${dr.y + dr.h} L${dr.x} ${dr.y + dr.h} Z`, '#5c5652'),
+    line(masonry(dr.x, dr.y + 200, 120, dr.h - 200, 18, 30, 1316), JOINT, 1.2),
+    path(`M${dr.x + 120} ${dr.y + 160} L${dr.x + dr.w} ${dr.y + 150} L${dr.x + dr.w} ${dr.y + dr.h} L${dr.x + 120} ${dr.y + dr.h} Z`, '#4f4a4c'),
+    path(box(dr.x + 140, dr.y + 220, 26, 34), '#f3c071'),
+    path(`M${dr.x} ${dr.y + dr.h - 60} L${dr.x + dr.w} ${dr.y + dr.h - 70} L${dr.x + dr.w} ${dr.y + dr.h} L${dr.x} ${dr.y + dr.h} Z`, '#57514a'),
+    path(`M${dr.x + dr.w} ${dr.y} L${dr.x + dr.w + 46} ${dr.y - 30} L${dr.x + dr.w + 46} ${dr.y + dr.h + 30} L${dr.x + dr.w} ${dr.y + dr.h} Z`, '#3d2e23'),
+    line(grain(dr.x + dr.w + 4, dr.y - 20, 38, dr.h + 40, 3, 1317, true), '#241a13', 1.3),
+    line(`M${dr.x - 15} ${dr.y + dr.h} L${dr.x - 15} ${dr.y - 15} L${dr.x + dr.w + 15} ${dr.y - 15}`, RIM, 2.5, { opacity: 0.7 })
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Bell chamber
+
+/** Faint old carvings scattered over the wall: tallies, waves, small boats. */
+function carvings(seed: number, spots: readonly (readonly [number, number])[]): string {
+  return spots
+    .map(([x, y], i) => {
+      const kind = Math.floor(hash(i, seed) * 3);
+      if (kind === 0) return range(4 + (i % 3)).map((j) => seg(x + j * 7, y, x + j * 7, y + 22)).join('') + seg(x - 3, y + 16, x + 34, y + 6);
+      if (kind === 1) return `M${x} ${y}q8 -8 16 0q8 8 16 0q8 -8 16 0`;
+      return `M${x} ${y}q22 12 44 0M${x + 22} ${y + 4}v-24l14 16Z`;
+    })
+    .join('');
+}
+
+function tower(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.tower;
+  const roped = isSet(state, 'bell-rope');
+  const mk = s.marks;
+  const dr = s.door;
+  const bc = s.bell.x + s.bell.w / 2;
+
+  const bellD = `M${bc - 70} 196 Q${bc} 176 ${bc + 70} 196 Q${bc + 100} 210 ${bc + 102} 262 Q${bc + 106} 342 ${bc + 140} 400 Q${bc + 160} 420 ${bc + 162} 434 L${bc - 162} 434 Q${bc - 160} 420 ${bc - 140} 400 Q${bc - 106} 342 ${bc - 102} 262 Q${bc - 100} 210 ${bc - 70} 196 Z`;
+  const patina = range(10)
+    .map((i) => {
+      const x = bc - 80 + i * 17 + hash(i, 1401) * 8;
+      return `M${r1(x)} ${r1(214 + hash(i, 1402) * 30)}q${r1((x - bc) * 0.06)} 60 ${r1((x - bc) * 0.3)} ${r1(120 + hash(i, 1403) * 60)}`;
+    })
+    .join('');
+
+  // The marks under a carved bell: three dots close together, a gap, one long line.
+  const glyphBell = `M${mk.x + 108} ${mk.y + 46} Q${mk.x + 120} ${mk.y + 40} ${mk.x + 132} ${mk.y + 46} Q${mk.x + 136} ${mk.y + 72} ${mk.x + 148} ${mk.y + 86} L${mk.x + 92} ${mk.y + 86} Q${mk.x + 104} ${mk.y + 72} ${mk.x + 108} ${mk.y + 46} Z`;
+  const dotY = mk.y + 160;
+  const dots = ell(mk.x + 46, dotY, 9, 9) + ell(mk.x + 72, dotY, 9, 9) + ell(mk.x + 98, dotY, 9, 9);
+  const dash = `M${mk.x + 140} ${dotY - 7}h70q5 0 5 7q0 7 -5 7h-70q-5 0 -5 -7q0 -7 5 -7Z`;
+
+  const floorLines = range(26)
+    .map((i) => {
+      const xb = -700 + i * 120;
+      return seg(800 + (xb - 800) * 0.45, 720, xb, 900);
+    })
+    .join('');
+
+  const rope = roped
+    ? g(
+        {},
+        line(`M${bc} 462 Q${bc + 6} 600 ${bc + 14} 766`, '#5f4a32', 6),
+        line(`M${bc} 462 Q${bc + 6} 600 ${bc + 14} 766`, '#a08560', 4),
+        line(range(14).map((i) => `M${bc - 2 + i * 0.9} ${470 + i * 21}l4 6`).join(''), '#5f4a32', 1.5),
+        line(ell(bc + 46, 772, 40, 9) + ell(bc + 46, 770, 26, 6), '#a08560', 4),
+        line(`M${bc - 4} 464 l8 0`, '#5f4a32', 4)
+      )
+    : line(`M${bc} 462 l2 12 M${bc} 462 l-3 10`, '#5f4a32', 2.5);
+
+  return g(
+    { class: 'adva-tower' },
+    defs(
+      linear('adva-t-wall', [[0, '#3e3834'], [1, '#544c45']]),
+      linear('adva-t-sky', DUSK),
+      linear('adva-t-lake', [[0, '#8f8288'], [0.2, '#5f6879'], [1, '#3a4252']]),
+      linear('adva-t-mist', MIST, false),
+      linear('adva-t-bell', [[0, '#2c463e'], [0.3, '#6f9a86'], [0.55, '#4f7a68'], [1, '#22382f']], false),
+      linear('adva-t-floor', [[0, '#3d2f25'], [1, '#2a201a']]),
+      linear('adva-t-shaft', [[0, '#14110f'], [1, '#2e2620']]),
+      radial('adva-t-sun', [[0, '#ffd9a6', 0.8], [0.4, '#f0a978', 0.3], [1, '#f0a978', 0]]),
+      clip('adva-t-arch', 'M560 600 L560 300 Q560 150 800 150 Q1040 150 1040 300 L1040 600 Z')
+    ),
+    // Stone walls covered in old carvings.
+    rect(0, 0, 1600, 900, 'url(#adva-t-wall)'),
+    line(masonry(0, 120, 1600, 600, 40, 90, 1404), '#2e2925', 2),
+    line(masonry(0, 120, 1600, 600, 40, 90, 1404), '#7a7066', 1, { transform: 'translate(1.5 2)', opacity: 0.35 }),
+    line(carvings(1405, [[90, 220], [460, 260], [120, 720], [1120, 640], [1490, 230], [1500, 520], [1160, 260], [470, 470], [60, 450], [1490, 690]]), '#2a2522', 2, { opacity: 0.8 }),
+    // The arched opening onto the lake.
+    g(
+      { 'clip-path': 'url(#adva-t-arch)' },
+      rect(540, 140, 520, 470, 'url(#adva-t-sky)'),
+      ellipse(700, 420, 200, 130, 'url(#adva-t-sun)'),
+      ellipse(700, 418, 18, 18, '#f8d6a8'),
+      path(cloud(580, 230, 260, 41) + cloud(860, 200, 200, 42), '#3c4460'),
+      path('M540 412 Q640 396 760 404 T1060 400 L1060 424 L540 424 Z', '#3a4152'),
+      path('M920 404 L936 392 L952 404 Z', '#2a2f3a'),
+      path(box(930, 406, 4, 5), '#f2bf6e'),
+      path('M790 424 L790 396 L798 384 L806 396 L806 424 Z M826 424 L826 404 L832 396 L838 404 L838 424 Z', '#46505f'),
+      rect(540, 422, 520, 190, 'url(#adva-t-lake)'),
+      path(range(9).map((j) => box(700 - (60 - j * 5) / 2 + (hash(j, 1406) - 0.5) * 20, 428 + j * 7, 60 - j * 5, 3)).join(''), '#f3c79c', { opacity: 0.5 }),
+      mist('adva-t-mist', 410, 20, 0.2),
+      line(ripples(540, 1060, 440, 600, 30, 1407), '#8f95a4', 1.4, { opacity: 0.45 })
+    ),
+    path('M536 604 L536 300 Q536 126 800 126 Q1064 126 1064 300 L1064 604 L1040 604 L1040 300 Q1040 150 800 150 Q560 150 560 300 L560 604 Z', '#5d5550'),
+    line(range(11).map((i) => {
+      const a = Math.PI * (i / 10);
+      return seg(800 - 240 * Math.cos(a), 300 - 150 * Math.sin(a), 800 - 264 * Math.cos(a), 300 - 174 * Math.sin(a));
+    }).join(''), '#2e2925', 2),
+    rect(520, 600, 560, 26, '#6a625a'),
+    line(seg(520, 601, 1080, 601), STONE_LIT, 2),
+    path('M610 600 q4 -16 16 -16 q10 0 12 8 l12 -2 l-10 6 q0 4 -4 4 Z', '#1d2027'),
+    // Roof rafters converging overhead.
+    path('M0 0 L1600 0 L1600 110 L800 -10 L0 110 Z', '#241c16'),
+    line(range(7).map((i) => `M0 ${16 + i * 15}L${800 - i * 0} ${-30 + i * 2}L1600 ${16 + i * 15}`).join(''), '#1a140f', 1.5),
+    line(range(9).map((i) => seg(100 + i * 175, 0, 100 + i * 175 + (i < 4 ? -30 : 30), 90)).join(''), '#3a2c21', 8),
+    line('M0 120 L800 -20 L1600 120 M300 70 L800 -20 L1300 70', '#2e241c', 18),
+    line('M0 112 L800 -28 M300 62 L800 -28', '#5a4636', 1.5, { opacity: 0.6 }),
+    // The bell beam and the bell.
+    rect(400, 110, 800, 38, '#3a2c21'),
+    line(grain(400, 110, 800, 38, 3, 1408), '#241b14', 1.3),
+    line('M400 111 h800', '#8a6c4e', 2),
+    rect(bc - 44, 146, 88, 30, '#2e2219'),
+    line(`M${bc - 40} 150 v60 M${bc + 40} 150 v60`, IRON, 6),
+    path(ell(bc - 40, 200, 3, 3) + ell(bc + 40, 200, 3, 3), '#8d939b'),
+    line(`M${bc - 18} 196 q0 -22 18 -22 q18 0 18 22`, '#3f6a5a', 8),
+    path(bellD, 'url(#adva-t-bell)'),
+    line(patina, '#9cc4ae', 1.6, { opacity: 0.45 }),
+    line(`M${bc - 104} 262 Q${bc} 250 ${bc + 104} 262 M${bc - 136} 392 Q${bc} 378 ${bc + 136} 392 M${bc - 148} 406 Q${bc} 392 ${bc + 148} 406`, '#22382f', 3),
+    line(`M${bc - 104} 266 Q${bc} 254 ${bc + 104} 266`, '#9cc4ae', 1.2, { opacity: 0.6 }),
+    ellipse(bc, 434, 162, 16, '#2c463e'),
+    ellipse(bc, 436, 146, 11, '#0f1513'),
+    line(`M${bc - 86} 214 Q${bc - 96} 300 ${bc - 128} 392`, '#bfe0cc', 3, { opacity: 0.5 }),
+    line(`M${bc} 430 L${bc} 450`, IRON, 6),
+    ellipse(bc, 456, 14, 12, '#2b2e33'),
+    line(bellD.replace(/ Z$/, ''), RIM, 2.5, { opacity: 0.7 }),
+    // Floor boards.
+    rect(0, 720, 1600, 180, 'url(#adva-t-floor)'),
+    rect(0, 714, 1600, 8, '#1d1712'),
+    line(floorLines, '#1e1712', 2.5),
+    line(floorLines, '#5a4636', 1, { transform: 'translate(2 0)', opacity: 0.45 }),
+    path('M640 724 L960 724 L1060 900 L540 900 Z', '#d9a983', { opacity: 0.05 }),
+    path(range(6).map((i) => `M${300 + i * 210} ${780 + hash(i, 1409) * 80}l10 -6 l4 8 Z`).join(''), '#c9c2b0', { opacity: 0.5 }),
+    rope,
+    // A ladder to the beam, an old lantern, a bird on the beam.
+    line('M1108 712 L1150 150 M1168 712 L1206 150', '#4a3828', 9),
+    line(range(10).map((i) => seg(1112 + i * 3.9, 660 - i * 54, 1171 + i * 3.6, 660 - i * 54)).join(''), '#4a3828', 6),
+    line('M1113 700 L1154 152', '#8a6c4e', 1.5, { opacity: 0.7 }),
+    path('M470 716 L500 716 L496 684 L474 684 Z', '#5a5e64', { stroke: '#2a211a', 'stroke-width': 3 }),
+    path('M468 684 L502 684 L485 670 Z', '#2a211a'),
+    path('M560 110 q4 -16 16 -16 q10 0 12 8 l12 -2 l-10 6 q0 4 -4 4 Z', '#1d2027'),
+    line('M572 110 l-2 6 M580 110 l2 6', '#1d2027', 1.5),
+    // The marks panel: a dressed stone slab with the carved bell and the call below it.
+    ellipse(mk.x + mk.w / 2, mk.y + mk.h / 2, mk.w * 0.7, mk.h * 0.6, '#d9a983', { opacity: 0.08 }),
+    rect(mk.x, mk.y, mk.w, mk.h, '#837a70', { rx: 6 }),
+    line(grain(mk.x + 6, mk.y + 6, mk.w - 12, mk.h - 12, 6, 1410), '#6f675e', 1.2),
+    rect(mk.x, mk.y, mk.w, mk.h, 'none', { rx: 6, stroke: '#3a3531', 'stroke-width': 5 }),
+    path(glyphBell + ell(mk.x + 120, mk.y + 94, 6, 6), '#1f1c1a'),
+    line(`M${mk.x + 94} ${mk.y + 88} h52`, '#b5aa98', 1.5),
+    path(dots + dash, '#1f1c1a'),
+    line(`M${mk.x + 38} ${dotY + 8} q8 4 16 0 M${mk.x + 64} ${dotY + 8} q8 4 16 0 M${mk.x + 90} ${dotY + 8} q8 4 16 0 M${mk.x + 140} ${dotY + 7.5} h70`, '#b5aa98', 1.5),
+    line(range(5).map((i) => seg(mk.x + 30 + i * 9, mk.y + 260, mk.x + 30 + i * 9, mk.y + 284)).join('') + `M${mk.x + 120} ${mk.y + 270}q10 -8 20 0q10 8 20 0`, '#5a524a', 1.6),
+    line(`M${mk.x - 2} ${mk.y + mk.h} L${mk.x - 2} ${mk.y - 2} L${mk.x + mk.w + 2} ${mk.y - 2}`, RIM, 2.5, { opacity: 0.7 }),
+    // Stairs down: a doorway with the top of a winding stair.
+    rect(dr.x - 18, dr.y - 18, dr.w + 36, dr.h + 18, '#5d5550'),
+    path(`M${dr.x} ${dr.y + dr.h} L${dr.x} ${dr.y + 80} Q${dr.x} ${dr.y} ${dr.x + dr.w / 2} ${dr.y} Q${dr.x + dr.w} ${dr.y} ${dr.x + dr.w} ${dr.y + 80} L${dr.x + dr.w} ${dr.y + dr.h} Z`, 'url(#adva-t-shaft)'),
+    ...range(6).map((i) => {
+      const y = dr.y + dr.h - 8 - i * 34;
+      const xl = dr.x + 8 + i * 16;
+      const xr = dr.x + dr.w - 8 - i * 22;
+      return g(
+        { opacity: r1(1 - i * 0.15) },
+        path(`M${xl} ${y}L${xr} ${y - 10}L${xr} ${y + 6}L${xl} ${y + 12}Z`, '#6a625a'),
+        path(`M${xl} ${y + 12}L${xr} ${y + 6}L${xr} ${y + 22}L${xl} ${y + 30}Z`, '#2e2925'),
+        line(seg(xl, y, xr, y - 10), '#9a9086', 1.5)
+      );
+    }),
+    line(`M${dr.x + dr.w - 30} ${dr.y + 60} Q${dr.x + dr.w - 10} ${dr.y + 200} ${dr.x + dr.w - 40} ${dr.y + dr.h}`, '#3a2c21', 6),
+    line(`M${dr.x - 17} ${dr.y + dr.h} L${dr.x - 17} ${dr.y - 17} L${dr.x + dr.w + 17} ${dr.y - 17}`, RIM, 2.5, { opacity: 0.7 }),
+    rect(dr.x - 30, dr.y + dr.h, dr.w + 60, 14, '#6a625a'),
+    line(seg(dr.x - 30, dr.y + dr.h + 1, dr.x + dr.w + 30, dr.y + dr.h + 1), STONE_LIT, 1.5)
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Gatehouse
+
+function gatehouse(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.gatehouse;
+  const called = isSet(state, 'warden-called');
+  const win = { x: 670, y: 282, w: 240, h: 200 };
+  const wl = s.lane;
+  const gp = s.gate;
+
+  const shutterB = boards(win.x + 4, win.y + 4, win.w - 8, win.h - 8, 30, 1501, true);
+  const shutter = g(
+    {},
+    rect(win.x, win.y, win.w, win.h, '#4a3828'),
+    line(shutterB.seams, '#2e2219', 2.5),
+    line(shutterB.grain, '#3a2c21', 1.2),
+    line(seg(win.x + win.w / 2, win.y + 4, win.x + win.w / 2, win.y + win.h - 4), '#f3c071', 1.5, { opacity: 0.7 }),
+    path(box(win.x + 4, win.y + 30, win.w - 8, 16) + box(win.x + 4, win.y + 100, win.w - 8, 16) + box(win.x + 4, win.y + 154, win.w - 8, 16), '#2b2e33'),
+    path(range(3).map((j) => range(8).map((i) => ell(win.x + 18 + i * 29, win.y + 38 + [0, 70, 124][j]!, 2.2, 2.2)).join('')).join(''), '#8d939b'),
+    rect(win.x + win.w / 2 - 14, win.y + 64, 28, 28, '#2b2e33', { rx: 3 }),
+    line(ell(win.x + win.w / 2, win.y + 84, 7, 7), '#5a5e64', 3),
+    line(`M${win.x} ${win.y + win.h} L${win.x} ${win.y} L${win.x + win.w} ${win.y}`, RIM, 2.5, { opacity: 0.75 })
+  );
+
+  const hx = 790;
+  const warden = g(
+    {},
+    rect(win.x, win.y, win.w, win.h, 'url(#adva-g-room)'),
+    rect(win.x + 20, win.y + 70, 90, 6, '#4a3626'),
+    path(box(win.x + 30, win.y + 50, 14, 20) + box(win.x + 56, win.y + 44, 18, 26) + box(win.x + 84, win.y + 56, 12, 14), '#6a4c33'),
+    ellipse(win.x + 200, win.y + 70, 40, 40, 'url(#adva-g-lamp)'),
+    rect(win.x + 192, win.y + 60, 16, 22, '#ffe3a3', { stroke: '#2a211a', 'stroke-width': 2 }),
+    // The open shutter leaves against the wall.
+    rect(win.x - 92, win.y - 4, 74, win.h + 8, '#4a3828'),
+    rect(win.x + win.w + 18, win.y - 4, 74, win.h + 8, '#4a3828'),
+    line(grain(win.x - 88, win.y, 66, win.h, 4, 1502, true) + grain(win.x + win.w + 22, win.y, 66, win.h, 4, 1503, true), '#2e2219', 1.3),
+    path(box(win.x - 92, win.y + 30, 74, 12) + box(win.x - 92, win.y + 150, 74, 12) + box(win.x + win.w + 18, win.y + 30, 74, 12) + box(win.x + win.w + 18, win.y + 150, 74, 12), '#2b2e33'),
+    // The warden: an old man, a keeper's coat over his shoulders, leaning on the sill.
+    path(`M${hx - 120} ${win.y + win.h} Q${hx - 118} ${win.y + 130} ${hx - 70} ${win.y + 112} Q${hx} ${win.y + 96} ${hx + 70} ${win.y + 112} Q${hx + 118} ${win.y + 130} ${hx + 120} ${win.y + win.h} Z`, '#2f3a4a'),
+    path(`M${hx - 40} ${win.y + 108} L${hx} ${win.y + 170} L${hx + 40} ${win.y + 108} Z`, '#8a7a62'),
+    line(`M${hx - 46} ${win.y + 106} L${hx - 8} ${win.y + 176} M${hx + 46} ${win.y + 106} L${hx + 8} ${win.y + 176}`, '#3e4c60', 10),
+    path(ell(hx - 22, win.y + 150, 4.5, 4.5) + ell(hx + 22, win.y + 150, 4.5, 4.5) + ell(hx - 58, win.y + 132, 7, 7), '#c9a052'),
+    rect(hx - 12, win.y + 66, 24, 46, '#a6876c'),
+    ellipse(hx, win.y + 56, 32, 38, '#b89a80'),
+    path(`M${hx - 30} ${win.y + 60} Q${hx - 36} ${win.y + 26} ${hx - 18} ${win.y + 22} L${hx - 22} ${win.y + 50} Z M${hx + 30} ${win.y + 60} Q${hx + 36} ${win.y + 26} ${hx + 18} ${win.y + 22} L${hx + 22} ${win.y + 50} Z`, '#d8d4cc'),
+    path(`M${hx - 26} ${win.y + 68} Q${hx - 20} ${win.y + 118} ${hx} ${win.y + 122} Q${hx + 20} ${win.y + 118} ${hx + 26} ${win.y + 68} Q${hx} ${win.y + 80} ${hx - 26} ${win.y + 68} Z`, '#d8d4cc'),
+    line(`M${hx - 18} ${win.y + 48} h10 M${hx + 8} ${win.y + 48} h10`, '#e6e2da', 3),
+    line(`M${hx - 15} ${win.y + 56} h6 M${hx + 9} ${win.y + 56} h6`, '#3a2a20', 2.5),
+    line(`M${hx} ${win.y + 56} l-4 14 l6 0`, '#8a6a52', 2),
+    line(`M${hx - 8} ${win.y + 80} q8 3 16 0`, '#6e5040', 2),
+    // Forearms on the sill.
+    path(`M${hx - 110} ${win.y + win.h - 28} L${hx + 110} ${win.y + win.h - 28} L${hx + 116} ${win.y + win.h + 2} L${hx - 116} ${win.y + win.h + 2} Z`, '#26303d'),
+    ellipse(hx - 40, win.y + win.h - 12, 18, 12, '#b89a80'),
+    ellipse(hx + 34, win.y + win.h - 14, 18, 12, '#b89a80'),
+    line(`M${hx - 118} ${win.y + win.h - 4} Q${hx - 116} ${win.y + 130} ${hx - 70} ${win.y + 112} Q${hx} ${win.y + 96} ${hx + 70} ${win.y + 112}M${hx - 32} ${win.y + 46} Q${hx - 26} ${win.y + 18} ${hx} ${win.y + 18}`, RIM, 2.5, { opacity: 0.75 })
+  );
+
+  let cobbles = '';
+  for (let y = 752, row = 0; y < 910; row++) {
+    const ry = 3 + (y - 748) * 0.05;
+    const rx = ry * 2.2;
+    for (let x = -rx + (row % 2) * rx * 1.15, i = 0; x < 1620; x += rx * 2.5, i++) {
+      if (hash(i, row + 1504) < 0.2) continue;
+      cobbles += ell(x + (hash(i, row) - 0.5) * rx * 0.5, y, rx * (0.8 + hash(i, row + 60) * 0.3), ry);
+    }
+    y += ry * 2.4;
+  }
+
+  return g(
+    { class: 'adva-gatehouse' },
+    defs(
+      linear('adva-g-sky', DUSK),
+      linear('adva-g-ground', [[0, '#57514a'], [1, '#3a352f']]),
+      linear('adva-g-room', [[0, '#7a4f30'], [1, '#c98a4a']]),
+      radial('adva-g-lamp', [[0, '#ffd38a', 0.8], [1, '#ffd38a', 0]]),
+      radial('adva-winglow', WIN_GLOW)
+    ),
+    rect(0, 0, 1600, 900, 'url(#adva-g-sky)'),
+    path(cloud(200, 40, 300, 51) + cloud(1100, 30, 360, 52), '#3c4460'),
+    // The dam: a wall of stone across the whole valley, with a railing on its crest.
+    damFace(0, 1600, 84, 770, 1505),
+    line('M0 50 h1600 M0 64 h1600', '#2f343b', 3),
+    line(range(33).map((i) => seg(i * 50, 48, i * 50, 76)).join(''), '#2f343b', 4),
+    line(range(30).map((i) => seg(30 + i * 54, 300 + hash(i, 1506) * 40, 30 + i * 54, 330 + hash(i, 1506) * 40)).join(''), '#c9c2b0', 1, { opacity: 0.2 }),
+    line('M0 330 Q400 322 800 334 T1600 326', '#c9c2b0', 2, { opacity: 0.3 }),
+    rect(0, 334, 1600, 440, STAIN, { opacity: 0.25 }),
+    // Iron rungs up the dam face.
+    line(range(10).map((i) => `M1250 ${140 + i * 50}h30`).join('') + 'M1250 130 v500 M1280 130 v500', '#2b2e33', 4),
+    // The gatehouse built into the dam.
+    path(smoke(1076, 52, 1507, 7), '#cfd3d8', { opacity: 0.22 }),
+    rect(1060, 70, 32, 110, '#4f4a46'),
+    line(masonry(1060, 72, 32, 106, 12, 16, 1508), JOINT, 1),
+    rect(1054, 64, 44, 10, '#3a3533'),
+    ellipse(800, 744, 420, 12, SHADOW, { opacity: 0.4 }),
+    rect(420, 226, 760, 516, '#6e665e'),
+    line(masonry(420, 230, 760, 512, 30, 60, 1509), JOINT, 1.8),
+    line(masonry(420, 230, 760, 512, 30, 60, 1509), '#a39a8e', 1, { transform: 'translate(1.5 2)', opacity: 0.35 }),
+    rect(420, 500, 760, 242, STAIN, { opacity: 0.3 }),
+    line(grain(420, 490, 760, 60, 3, 1510), '#c9c2b0', 1.2, { opacity: 0.35 }),
+    line(seg(1178, 230, 1178, 742), STONE_LIT, 2, { opacity: 0.6 }),
+    path('M396 238 L440 150 L1160 150 L1204 238 Z', '#433d40'),
+    line(tiles(440, 1160, 150, 396, 1204, 238, 11, 15), '#25222a', 1.3),
+    line('M396 238 L440 150 L1160 150', '#8c7d72', 2, { opacity: 0.6 }),
+    rect(390, 236, 820, 8, '#2a2427'),
+    line(weedHang(400, 1200, 244, 40, 24, 1511), WEED, 1.5),
+    // Window: stone surround, then shutter or warden.
+    rect(win.x - 22, win.y - 24, win.w + 44, 24, '#837a70'),
+    line(range(7).map((i) => seg(win.x - 22 + (i + 1) * ((win.w + 44) / 8), win.y - 24, win.x - 22 + (i + 1) * ((win.w + 44) / 8), win.y)).join(''), JOINT, 1.4),
+    rect(win.x - 14, win.y, 14, win.h, '#7a7268'),
+    rect(win.x + win.w, win.y, 14, win.h, '#7a7268'),
+    called ? ellipse(win.x + win.w / 2, win.y + win.h / 2, 260, 180, 'url(#adva-winglow)') : g({}),
+    called ? warden : shutter,
+    rect(win.x - 28, win.y + win.h, win.w + 56, 20, '#8a8278'),
+    line(seg(win.x - 28, win.y + win.h + 1, win.x + win.w + 28, win.y + win.h + 1), STONE_LIT, 2),
+    path(`M${win.x - 28} ${win.y + win.h + 20} h${win.w + 56} l-10 10 h${-win.w - 36} Z`, '#4f4a46'),
+    // Lantern bracket, woodpile, bench, water butt.
+    line('M1000 300 h50 v24', '#2b2e33', 5),
+    path('M1036 324 L1064 324 L1060 360 L1040 360 Z', '#5a5e64', { stroke: '#2a211a', 'stroke-width': 3 }),
+    ...range(14).map((i) => {
+      const row = Math.floor(i / 5);
+      const col = i % 5;
+      return ellipse(470 + col * 26 + row * 13, 728 - row * 22, 12, 11, '#6a4a30');
+    }),
+    path(range(14).map((i) => ell(470 + (i % 5) * 26 + Math.floor(i / 5) * 13, 728 - Math.floor(i / 5) * 22, 7, 7)).join(''), '#b08a5c'),
+    rect(940, 680, 170, 12, '#5a4532'),
+    line('M952 692 L948 742 M1098 692 L1102 742', '#3a2c21', 8),
+    line('M940 681 h170', '#a08566', 1.5),
+    barrel(1190, 744, 56, 80, 1512),
+    // Back to the lane: the corner of the last house and the lane going off.
+    shoreHouse({ x: -60, w: 300, base: 760, eaveY: 470, ridgeY: 400, inset: 40, wall: '#58545a', roof: '#3f3b44', seed: 1513, windows: [[120, 540]], door: [40, 50] }),
+    line('M252 474 L200 402 L-40 402 M240 474 L240 760', RIM, 2, { opacity: 0.6 }),
+    // Path along the foot of the dam to the gate, and the gate arch far along it.
+    path('M1430 760 L1430 520 A80 80 0 0 1 1590 520 L1590 760 Z', '#4f4a46'),
+    path('M1446 760 L1446 524 A64 64 0 0 1 1574 524 L1574 760 Z', '#2e2219'),
+    line('M1446 580 h128 M1446 660 h128', '#1a1c20', 6),
+    line('M1430 760 L1430 520 A80 80 0 0 1 1590 520', RIM, 2, { opacity: 0.6 }),
+    // Ground.
+    rect(0, 740, 1600, 160, 'url(#adva-g-ground)'),
+    path(cobbles, '#6a645c', { opacity: 0.8 }),
+    path(`M${gp.x - 40} 900 L${gp.x + 60} 760 L${gp.x + gp.w} 760 L${gp.x + gp.w + 30} 900 Z`, '#6a5e50', { opacity: 0.3 }),
+    line(tufts(420, 742, 1180, 742, 24, 14, 1516), WEED, 1.6),
+    path(range(8).map((i) => ell(450 + i * 95 + hash(i, 1517) * 40, 520 + hash(i, 1518) * 200, 14 + hash(i, 1519) * 12, 6)).join(''), '#5d6a48', { opacity: 0.45 }),
+    path(`M${wl.x + 260} 900 L${wl.x + 180} 770 L${wl.x - 30} 770 L${wl.x - 30} 900 Z`, '#6a5e50', { opacity: 0.3 }),
+    path(ell(820, 830, 120, 12) + ell(1250, 870, 90, 10), '#7d7f8f', { opacity: 0.5 }),
+    line(tufts(0, 748, 1600, 752, 40, 16, 1514), WEED, 1.6),
+    path(pebbles(0, 1600, 760, 900, 40, 1515, 5), '#7a7066')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Gate of the sluice works
+
+function gate(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.gate;
+  const open = isSet(state, 'gate-open');
+  const gt = s.gate;
+  const cx = gt.x + gt.w / 2;
+  const springY = 410;
+  const rad = gt.w / 2;
+  const bottom = gt.y + gt.h;
+  const archD = `M${gt.x} ${bottom} L${gt.x} ${springY} A${rad} ${rad} 0 0 1 ${gt.x + gt.w} ${springY} L${gt.x + gt.w} ${bottom} Z`;
+
+  const voussoirs = range(13)
+    .map((i) => {
+      const a = Math.PI * (i / 12);
+      return seg(cx - rad * Math.cos(a), springY - rad * Math.sin(a), cx - (rad + 66) * Math.cos(a), springY - (rad + 66) * Math.sin(a));
+    })
+    .join('');
+
+  const doorB = boards(gt.x, gt.y, gt.w, gt.h, 40, 1601, true);
+  const bands = [300, 430, 580, 700];
+  const rivets = bands.map((y) => range(12).map((i) => ell(gt.x + 20 + i * 40, y + 9, 2.6, 2.6)).join('')).join('');
+  const closed = g(
+    {},
+    path(archD, '#3d2e23'),
+    g({ 'clip-path': 'url(#adva-x-arch)' }, line(doorB.seams, '#241a13', 2.5), line(doorB.grain, '#33261c', 1.3), path(bands.map((y) => box(gt.x, y, gt.w, 18)).join(''), '#2b2e33'), path(rivets, '#8d939b'), line(bands.map((y) => seg(gt.x, y + 1, gt.x + gt.w, y + 1)).join(''), '#5a5e64', 1.5)),
+    line(seg(cx, gt.y, cx, bottom), '#15110e', 4),
+    line(`M${gt.x + 6} 362 h150 q16 0 16 -12 q0 -10 -10 -10 M${gt.x + 6} 642 h150 q16 0 16 12 q0 10 -10 10 M${gt.x + gt.w - 6} 362 h-150 q-16 0 -16 -12 q0 -10 10 -10 M${gt.x + gt.w - 6} 642 h-150 q-16 0 -16 12 q0 10 10 10`, '#2b2e33', 12),
+    path(range(4).map((i) => ell(gt.x + 24 + i * 40, 362, 2.6, 2.6) + ell(gt.x + 24 + i * 40, 642, 2.6, 2.6) + ell(gt.x + gt.w - 24 - i * 40, 362, 2.6, 2.6) + ell(gt.x + gt.w - 24 - i * 40, 642, 2.6, 2.6)).join(''), '#8d939b'),
+    path(box(gt.x - 10, 340, 16, 44) + box(gt.x - 10, 620, 16, 44) + box(gt.x + gt.w - 6, 340, 16, 44) + box(gt.x + gt.w - 6, 620, 16, 44), '#2b2e33'),
+    // The lock across the seam.
+    rect(cx - 90, 470, 180, 20, '#2b2e33'),
+    rect(cx - 54, 446, 108, 110, '#5a5e64', { rx: 8, stroke: '#2b2e33', 'stroke-width': 6 }),
+    line(`M${cx - 48} 452 h96`, '#a3aab0', 2),
+    svg('circle', { cx, cy: 492, r: 11, fill: '#15171a' }),
+    path(`M${cx - 6} 498 L${cx + 6} 498 L${cx + 4} 526 L${cx - 4} 526 Z`, '#15171a'),
+    path(ell(cx - 40, 462, 3, 3) + ell(cx + 40, 462, 3, 3) + ell(cx - 40, 540, 3, 3) + ell(cx + 40, 540, 3, 3), '#2b2e33'),
+    line(`M${cx - 54} 456 q0 -10 10 -10 h88`, RIM, 2.5, { opacity: 0.8 }),
+    line(archD.replace(/ Z$/, ''), RIM, 2.5, { opacity: 0.7 })
+  );
+
+  // Open: a dark passage into the dam with a glimpse of the sluice machinery.
+  const vp = { x: cx, y: 470 };
+  const far = { x0: cx - 90, x1: cx + 90, y0: 380, y1: 560 };
+  const teeth = (gx: number, gy: number, r: number, n: number) =>
+    range(n)
+      .map((i) => {
+        const a = (i / n) * Math.PI * 2;
+        return box(gx + (r + 4) * Math.cos(a) - 4, gy + (r + 4) * Math.sin(a) - 4, 8, 8);
+      })
+      .join('');
+  const opened = g(
+    {},
+    path(archD, 'url(#adva-x-passage)'),
+    g(
+      { 'clip-path': 'url(#adva-x-arch)' },
+      path(`M${far.x0} ${far.y1} L${far.x0} ${far.y0 + 50} A90 50 0 0 1 ${far.x1} ${far.y0 + 50} L${far.x1} ${far.y1} Z`, 'url(#adva-x-far)'),
+      line(`M${far.x0 + 20} ${far.y1} v-120 M${far.x1 - 20} ${far.y1} v-120`, '#4a6a66', 1.5, { opacity: 0.6 }),
+      line(masonry(gt.x, gt.y, 90, gt.h, 30, 40, 1612) + masonry(gt.x + gt.w - 90, gt.y, 90, gt.h, 30, 40, 1613), '#262a2e', 1.2),
+      line(seg(gt.x, bottom, far.x0, far.y1) + seg(gt.x + gt.w, bottom, far.x1, far.y1) + seg(gt.x, gt.y + 60, far.x0, far.y0) + seg(gt.x + gt.w, gt.y + 60, far.x1, far.y0), '#3a3e44', 2),
+      line(range(8).map((i) => seg(gt.x + (i / 7) * gt.w, bottom, far.x0 + (i / 7) * (far.x1 - far.x0), far.y1)).join(''), '#2a2d32', 1.5),
+      line(range(5).map((i) => {
+        const t = 0.15 + i * 0.18;
+        const y = bottom + (far.y1 - bottom) * t;
+        return seg(gt.x + (far.x0 - gt.x) * t, y, gt.x + gt.w + (far.x1 - gt.x - gt.w) * t, y);
+      }).join(''), '#2a2d32', 1.5),
+      // Machinery: a big toothed wheel, a smaller one, a shaft and a hanging chain.
+      path(teeth(cx + 70, 440, 76, 20), '#3a3e44'),
+      line(ell(cx + 70, 440, 76, 76) + ell(cx + 70, 440, 18, 18), '#3a3e44', 9),
+      line(range(3).map((i) => seg(cx + 70 + 76 * Math.cos((i * Math.PI) / 3), 440 + 76 * Math.sin((i * Math.PI) / 3), cx + 70 - 76 * Math.cos((i * Math.PI) / 3), 440 - 76 * Math.sin((i * Math.PI) / 3))).join(''), '#3a3e44', 6),
+      line(`M${cx + 6} 368 A76 76 0 0 1 ${cx + 120} 382`, '#6f8a86', 2, { opacity: 0.7 }),
+      path(teeth(cx - 50, 500, 36, 12), '#33373d'),
+      line(ell(cx - 50, 500, 36, 36), '#33373d', 7),
+      line(`M${cx - 50} 500 L${cx + 70} 440 M${cx - 50} 300 L${cx - 50} 640`, '#2b2e33', 8),
+      line(chainLinks(cx - 120, 300, cx - 118, 420, cx - 116, 560, 18), '#3a3e44', 2.5),
+      // The doors swung inwards.
+      path(`M${gt.x + 4} ${bottom} L${gt.x + 70} ${bottom - 44} L${gt.x + 70} ${gt.y + 170} L${gt.x + 4} ${gt.y + 120} Z`, '#2e2219'),
+      path(`M${gt.x + gt.w - 4} ${bottom} L${gt.x + gt.w - 70} ${bottom - 44} L${gt.x + gt.w - 70} ${gt.y + 170} L${gt.x + gt.w - 4} ${gt.y + 120} Z`, '#2e2219'),
+      line(bands.map((y) => seg(gt.x + 4, y, gt.x + 70, y - 18 + (y - 300) * 0.05) + seg(gt.x + gt.w - 4, y, gt.x + gt.w - 70, y - 18 + (y - 300) * 0.05)).join(''), '#1a1c20', 7),
+      rect(cx - 140, 340, 280, 14, '#2b2e33', { transform: `rotate(-8 ${cx} 347)` })
+    ),
+    ellipse(vp.x, bottom - 4, 200, 14, '#2f4a48', { opacity: 0.4 }),
+    line(archD.replace(/ Z$/, ''), RIM, 2.5, { opacity: 0.7 })
+  );
+
+  const slabs = range(6)
+    .map((r) => {
+      const y = 770 + r * 24 + r * r * 1.5;
+      return seg(0, y, 1600, y) + range(9).map((i) => {
+        const x = (i + (r % 2) * 0.5) * 200 + hash(i, 1602 + r) * 30;
+        return seg(x, y, x + (x - 800) * 0.06, y + 24 + r * 3);
+      }).join('');
+    })
+    .join('');
+
+  return g(
+    { class: 'adva-gate' },
+    defs(
+      linear('adva-x-sky', DUSK),
+      linear('adva-x-ground', [[0, '#5d5853'], [1, '#3a3531']]),
+      linear('adva-x-passage', [[0, '#0f1114'], [0.6, '#1b2224'], [1, '#121416']]),
+      linear('adva-x-water', [[0, '#6a7385'], [1, '#2e3644']]),
+      linear('adva-x-far', [[0, '#3c5a56'], [1, '#1c2a2a']]),
+      clip('adva-x-arch', archD)
+    ),
+    rect(0, 0, 1600, 900, 'url(#adva-x-sky)'),
+    path(cloud(100, 20, 300, 61) + cloud(1000, 16, 380, 62), '#3c4460'),
+    damFace(0, 1600, 46, 780, 1603),
+    line('M0 330 Q400 322 800 336 T1600 326', '#c9c2b0', 2, { opacity: 0.3 }),
+    rect(0, 336, 1600, 444, STAIN, { opacity: 0.25 }),
+    line(weedHang(0, 1600, 334, 80, 30, 1606), WEED, 1.6),
+    // Lantern brackets, an iron ladder and a gauge of notches beside the gate.
+    line('M340 300 h-50 v26 M1260 300 h50 v26', '#2b2e33', 5),
+    path('M276 326 L304 326 L300 364 L280 364 Z M1296 326 L1324 326 L1320 364 L1300 364 Z', '#5a5e64', { stroke: '#2a211a', 'stroke-width': 3 }),
+    line(range(12).map((i) => `M1460 ${150 + i * 50}h34`).join('') + 'M1460 140 v620 M1494 140 v620', '#2b2e33', 4),
+    rect(1160, 380, 20, 380, '#7d766f'),
+    line(range(15).map((i) => `M1160 ${400 + i * 24}h${i % 5 === 0 ? 20 : 10}`).join(''), '#2b2e33', 3),
+    // The gate surround: dressed stone, an arch of wedge stones, a keystone.
+    ellipse(cx, bottom + 14, gt.w / 2 + 160, 12, SHADOW, { opacity: 0.4 }),
+    rect(gt.x - 120, gt.y - 70, gt.w + 240, bottom - gt.y + 80, '#6e6862'),
+    line(masonry(gt.x - 120, gt.y - 66, gt.w + 240, bottom - gt.y + 76, 34, 66, 1604), JOINT, 1.6),
+    line(masonry(gt.x - 120, gt.y - 66, gt.w + 240, bottom - gt.y + 76, 34, 66, 1604), '#a39a8e', 1, { transform: 'translate(1.5 2)', opacity: 0.3 }),
+    rect(gt.x - 140, gt.y - 90, gt.w + 280, 24, '#7d766f'),
+    line(seg(gt.x - 140, gt.y - 89, gt.x + gt.w + 140, gt.y - 89), STONE_LIT, 2),
+    path(`M${gt.x - 140} ${gt.y - 66} h${gt.w + 280} l-12 10 h${-gt.w - 256} Z`, '#4f4a46'),
+    path(box(gt.x - 140, bottom - 50, 50, 60) + box(gt.x + gt.w + 90, bottom - 50, 50, 60), '#7d766f'),
+    rect(gt.x - 120, 540, gt.w + 240, bottom - 530, STAIN, { opacity: 0.3 }),
+    line(grain(gt.x - 120, 520, gt.w + 240, 50, 3, 1611), '#c9c2b0', 1.2, { opacity: 0.3 }),
+    path(`M${cx - rad - 66} ${springY} A${rad + 66} ${rad + 66} 0 0 1 ${cx + rad + 66} ${springY} L${cx + rad} ${springY} A${rad} ${rad} 0 0 0 ${cx - rad} ${springY} Z`, '#7d766f'),
+    line(voussoirs, JOINT, 2),
+    path(`M${cx - 26} ${springY - rad - 74} L${cx + 26} ${springY - rad - 74} L${cx + 18} ${springY - rad + 4} L${cx - 18} ${springY - rad + 4} Z`, '#8a8278'),
+    line(`M${cx - rad - 64} ${springY} A${rad + 64} ${rad + 64} 0 0 1 ${cx + rad + 64} ${springY}`, STONE_LIT, 2, { opacity: 0.7 }),
+    line(seg(gt.x - 80, gt.y - 40, gt.x + gt.w + 80, gt.y - 40), STONE_LIT, 2),
+    open ? opened : closed,
+    // Mooring rings and a drain spout in the wall.
+    line(ell(300, 600, 14, 16) + ell(1300, 600, 14, 16), IRON, 5),
+    rect(1340, 640, 60, 24, '#2b2e33'),
+    path('M1346 664 Q1350 720 1360 790 L1372 790 Q1362 720 1360 664 Z', '#8f95a4', { opacity: 0.5 }),
+    // Ground: a stone apron with a drain channel.
+    rect(0, 770, 1600, 130, 'url(#adva-x-ground)'),
+    line(slabs, '#3a3531', 2),
+    line(slabs, '#8a8278', 1, { transform: 'translate(0 2)', opacity: 0.35 }),
+    path('M1320 790 L1400 790 L1440 900 L1340 900 Z', 'url(#adva-x-water)'),
+    line(ripples(1330, 1430, 800, 900, 8, 1607), '#a9b0bd', 1.4, { opacity: 0.6 }),
+    line(tufts(0, 776, 1600, 776, 40, 14, 1608), WEED, 1.6),
+    path(ell(700, 840, 90, 8) + ell(1000, 880, 70, 8), '#7d7f8f', { opacity: 0.45 }),
+    line('M420 820 L560 806 M470 816 l20 -18 M520 810 l14 12 M1080 850 L1200 862 M1120 854 l-10 -16', '#3a2c21', 5),
+    path(pebbles(300, 1300, 790, 900, 40, 1614, 5), '#7a7066'),
+    line(cracks(200, 1300, 790, 890, 16, 1615), '#3a3531', 1.4, { opacity: 0.6 }),
+    // The way back: the path along the dam foot, the gatehouse chimney smoking far off.
+    path('M0 520 L180 520 L180 780 L0 780 Z', '#6a645e'),
+    line(masonry(0, 524, 180, 256, 26, 50, 1609), JOINT, 1.4),
+    path('M-10 528 L90 470 L200 528 Z', '#433d40'),
+    line(tiles(90, 90, 470, -10, 200, 528, 10, 14), '#25222a', 1.2),
+    line('M-10 528 L90 470 L200 528 M180 530 L180 780', RIM, 2, { opacity: 0.6 }),
+    path(smoke(130, 440, 1610, 6), '#cfd3d8', { opacity: 0.22 }),
+    rect(122, 450, 16, 40, '#4f4a46'),
+    path(box(60, 590, 40, 36), isSet(state, 'warden-called') ? '#f3c071' : '#4a3828'),
+    path('M40 900 L150 780 L280 780 L300 900 Z', '#6a5e50', { opacity: 0.55 }),
+    line('M150 780 L40 900 M280 780 L300 900', '#8a8278', 1.5, { opacity: 0.6 })
   );
 }
 
@@ -1361,7 +2275,7 @@ function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
-const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing };
+const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing, lane, boathouse, tower, gatehouse, gate };
 
 export const prologueArt: ArtProvider = {
   render(scene: Scene, state: Readonly<AdventureState>): SVGElement {
