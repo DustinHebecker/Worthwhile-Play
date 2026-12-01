@@ -1006,12 +1006,362 @@ function hut(state: Readonly<AdventureState>): SVGGElement {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Chapter 1: the keepers' shore. Shared bits.
+
+const has = (state: Readonly<AdventureState>, item: string): boolean => state.items.includes(item) || state.used.includes(item);
+const isSet = (state: Readonly<AdventureState>, flag: string): boolean => (state.flags[flag] ?? 0) > 0;
+
+const DUSK: readonly Stop[] = [[0, '#212a3c'], [0.45, '#4c5370'], [0.82, '#a98479'], [1, '#e2b48c']];
+const MIST: readonly Stop[] = [[0, '#e3e6eb', 0], [0.3, '#e3e6eb', 1], [0.7, '#e3e6eb', 1], [1, '#e3e6eb', 0]];
+const WIN_GLOW: readonly Stop[] = [[0, '#ffc06a', 0.45], [1, '#ffc06a', 0]];
+const JOINT = '#3f3b37';
+const STONE_LIT = '#9a938a';
+const WEED = '#56633f';
+const IRON = '#2f343b';
+const STAIN = '#2d3129';
+
+/** Dry cracks in a mud flat: short zigzags with a side branch, larger towards the viewer (`y1`). */
+function cracks(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const v = (i + hash(i, seed)) / count;
+    let x = x0 + (x1 - x0) * hash(i, seed + 1);
+    let y = y0 + (y1 - y0) * v;
+    const s = 6 + 26 * v;
+    d += `M${r1(x)} ${r1(y)}`;
+    for (let k = 0; k < 4; k++) {
+      x += (0.4 + hash(i * 7 + k, seed + 2)) * s;
+      y += (hash(i * 7 + k, seed + 3) - 0.5) * s * 0.5;
+      d += `L${r1(x)} ${r1(y)}`;
+      if (k === 1) d += `l${r1((hash(i, seed + 4) - 0.5) * s)} ${r1(s * 0.35)}M${r1(x)} ${r1(y)}`;
+    }
+  }
+  return d;
+}
+
+/** Pebbles as small flat ellipses, larger towards the viewer. */
+function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, size = 6): string {
+  return range(count)
+    .map((i) => {
+      const v = hash(i, seed + 1);
+      const s = size * (0.4 + v) * (0.6 + hash(i, seed + 2) * 0.6);
+      return ell(x0 + (x1 - x0) * hash(i, seed), y0 + (y1 - y0) * v, s, s * 0.45);
+    })
+    .join('');
+}
+
+/** Strands of dried weed hanging down from a line. */
+function weedHang(x0: number, x1: number, y: number, count: number, len: number, seed: number): string {
+  return range(count)
+    .map((i) => {
+      const x = x0 + ((x1 - x0) * (i + hash(i, seed))) / count;
+      const l = len * (0.4 + hash(i, seed + 1) * 0.6);
+      const sway = (hash(i, seed + 2) - 0.5) * 10;
+      return `M${r1(x)} ${r1(y)}q${r1(sway)} ${r1(l * 0.5)} ${r1(sway * 0.4)} ${r1(l)}`;
+    })
+    .join('');
+}
+
+/** Bird footprints across mud: three toes each. */
+const prints = (pts: readonly (readonly [number, number])[]): string => pts.map(([x, y]) => `M${x} ${y}l-6 -7M${x} ${y}l0 -9M${x} ${y}l6 -7M${x} ${y}l0 3`).join('');
+
+/** An empty window opening in a drowned house: dark hole, a rotten frame remnant and a stone sill. */
+function emptyWindow(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
+  return g(
+    {},
+    rect(x - 5, y - 5, w + 10, h + 10, '#4b4744'),
+    rect(x, y, w, h, '#15171b'),
+    line(seg(x + w * 0.5, y, x + w * 0.5 + (hash(seed, 1) - 0.5) * 6, y + h * 0.55) + seg(x, y + h * 0.45, x + w * 0.4, y + h * 0.45), '#3a2c21', 3),
+    rect(x - 9, y + h + 3, w + 18, 7, '#5a554f'),
+    line(seg(x - 8, y + h + 3.5, x + w + 8, y + h + 3.5), STONE_LIT, 1.5),
+    line(weedHang(x - 6, x + w + 6, y + h + 10, 4, 22, seed), WEED, 1.5)
+  );
+}
+
+interface ShoreHouse {
+  x: number;
+  w: number;
+  base: number;
+  eaveY: number;
+  ridgeY: number;
+  inset: number;
+  wall: string;
+  roof: string;
+  seed: number;
+  windows?: readonly (readonly [number, number])[];
+  door?: readonly [number, number];
+  chimney?: number;
+  hole?: boolean;
+}
+
+/** A stone house that stood under water for a century: stained walls, tide lines, weed, an open door. */
+function shoreHouse(h: ShoreHouse): SVGGElement {
+  const roofD = `M${h.x - 12} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY} L${h.x + h.w + 12} ${h.eaveY + 4} Z`;
+  const wallH = h.base - h.eaveY;
+  const hole = h.hole ? path(`M${h.x + h.w * 0.45} ${h.eaveY + 2} L${h.x + h.w * 0.5} ${h.ridgeY + 14} L${h.x + h.w * 0.66} ${h.ridgeY + 22} L${h.x + h.w * 0.7} ${h.eaveY + 2} Z`, '#15171b') : g({});
+  const rafters = h.hole ? line(range(4).map((i) => seg(h.x + h.w * (0.5 + i * 0.055), h.ridgeY + 14, h.x + h.w * (0.48 + i * 0.06), h.eaveY + 2)).join(''), '#3a2c21', 3) : g({});
+  const [dx, dw] = h.door ?? [0, 0];
+  const dh = Math.min(wallH - 20, 96);
+  return g(
+    {},
+    h.chimney === undefined ? g({}) : g({}, rect(h.chimney, h.ridgeY - 26, 18, 40, '#3a3236'), line(masonry(h.chimney, h.ridgeY - 26, 18, 40, 8, 9, h.seed), '#2a2427', 1)),
+    rect(h.x, h.eaveY, h.w, wallH, h.wall),
+    line(masonry(h.x, h.eaveY + 4, h.w, wallH - 4, 16, 30, h.seed), SHADOW, 1, { opacity: 0.35 }),
+    rect(h.x, h.eaveY + wallH * 0.35, h.w, wallH * 0.65, STAIN, { opacity: 0.35 }),
+    line(grain(h.x, h.eaveY + wallH * 0.3, h.w, wallH * 0.6, 4, h.seed + 1), '#c9c2b0', 1.2, { opacity: 0.35 }),
+    line(grain(h.x, h.eaveY + wallH * 0.32, h.w, wallH * 0.6, 3, h.seed + 2), STAIN, 2, { opacity: 0.5 }),
+    path(roofD, h.roof),
+    line(tiles(h.x + h.inset, h.x + h.w - h.inset, h.ridgeY, h.x - 12, h.x + h.w + 12, h.eaveY + 4, 10, 13), '#25222a', 1.2),
+    hole,
+    rafters,
+    line(`M${h.x - 12} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY}`, '#8c7d72', 2, { opacity: 0.55 }),
+    rect(h.x - 12, h.eaveY + 3, h.w + 24, 5, '#2a2427'),
+    line(weedHang(h.x - 10, h.x + h.w + 10, h.eaveY + 8, Math.round(h.w / 14), 26, h.seed + 3), WEED, 1.6),
+    ...(h.windows ?? []).map(([wx, wy], i) => emptyWindow(wx, wy, 30, 40, h.seed + i)),
+    h.door === undefined
+      ? g({})
+      : g(
+          {},
+          rect(dx - 5, h.base - dh - 5, dw + 10, dh + 5, '#4b4744'),
+          rect(dx, h.base - dh, dw, dh, '#121316'),
+          path(`M${dx} ${h.base - dh} L${dx + dw * 0.32} ${h.base - dh + 8} L${dx + dw * 0.32} ${h.base - 4} L${dx} ${h.base} Z`, '#4a3a2c'),
+          line(seg(dx + dw * 0.16, h.base - dh + 6, dx + dw * 0.16, h.base - 4), '#2e2219', 1.5)
+        ),
+    path(range(Math.round(h.w / 30)).map((i) => ell(h.x + 10 + i * 30 + hash(i, h.seed) * 12, h.base + 1, 14 + hash(i, h.seed + 1) * 10, 5)).join(''), '#4a4038')
+  );
+}
+
+/** A big dam wall face: blocks, buttresses, weep stains and a parapet. `top` is the crest line at x0..x1. */
+function damFace(x0: number, x1: number, top: number, bottom: number, seed: number, far = false): SVGGElement {
+  const face = far ? '#4f566b' : '#5a5f6c';
+  const joints = far ? '#454b5e' : '#454955';
+  const pillars = range(Math.floor((x1 - x0) / 170))
+    .map((i) => box(x0 + 60 + i * 170, top + 14, far ? 14 : 26, bottom - top - 14))
+    .join('');
+  const weeps = range(Math.round((x1 - x0) / 40))
+    .map((i) => {
+      const x = x0 + (x1 - x0) * hash(i, seed + 5);
+      const len = (bottom - top) * (0.2 + hash(i, seed + 6) * 0.6);
+      return box(x, top + 16 + hash(i, seed + 7) * 20, 3 + hash(i, seed + 8) * 6, len);
+    })
+    .join('');
+  return g(
+    {},
+    rect(x0, top, x1 - x0, bottom - top, face),
+    line(masonry(x0, top + 16, x1 - x0, bottom - top - 16, far ? 14 : 26, far ? 40 : 70, seed), joints, far ? 1 : 1.6),
+    path(weeps, '#353a45', { opacity: far ? 0.3 : 0.45 }),
+    path(pillars, far ? '#596078' : '#666b78'),
+    line(range(Math.floor((x1 - x0) / 170)).map((i) => seg(x0 + 60 + i * 170, top + 16, x0 + 60 + i * 170, bottom)).join(''), '#8a8fa0', 1.5, { opacity: far ? 0.4 : 0.6 }),
+    rect(x0, top, x1 - x0, 16, far ? '#5d6479' : '#6d7282'),
+    line(seg(x0, top + 1, x1, top + 1), '#a8a9b4', 1.5, { opacity: 0.7 }),
+    path(range(Math.round((x1 - x0) / 28)).map((i) => box(x0 + i * 28 + 6, top - 8, 14, 8)).join(''), far ? '#4f566b' : '#5d6270')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Landing
+
+function landing(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.landing;
+  const keyGone = has(state, 'gate-key');
+  const k = s.keeper;
+  const st = s.steps;
+
+  // Stone steps climbing along the quay wall: a tread (top face) and a riser per step, from the mud upwards.
+  const stepN = 11;
+  let treads = '';
+  let risers = '';
+  let edges = '';
+  let stepJoints = '';
+  for (let i = 0; i < stepN; i++) {
+    const t = i / (stepN - 1);
+    const xl = st.x + 10 + t * 90;
+    const xr = st.x + st.w - 70 + t * 70;
+    const y = st.y + st.h - 20 - t * (st.h - 50);
+    risers += box(xl, y, xr - xl, 26 + (1 - t) * 8);
+    treads += `M${r1(xl)} ${r1(y)}L${r1(xl + 10)} ${r1(y - 9)}L${r1(xr + 8)} ${r1(y - 9)}L${r1(xr)} ${r1(y)}Z`;
+    edges += seg(xl + 1, y, xr - 1, y);
+    stepJoints += seg(xl + (xr - xl) * (0.3 + hash(i, 1101) * 0.4), y + 2, xl + (xr - xl) * (0.3 + hash(i, 1101) * 0.4), y + 24);
+  }
+  const quay = 'M1170 372 L1600 344 L1600 800 L1170 780 Z';
+
+  // The ferry, grounded with its bow towards the wreck; the keeper sits on the bow.
+  const hullD = 'M-60 628 Q170 668 396 586 Q388 650 330 712 Q170 760 -60 748 Z';
+  const ferryStrakes = [18, 38, 60, 84].map((o) => `M-60 ${628 + o} Q170 ${668 + o} ${396 - o * 0.55} ${586 + o}`).join('');
+
+  const keeper = g(
+    {},
+    path(`M${k.x + 26} 618 Q${k.x + 24} 540 ${k.x + 40} 482 Q${k.x + 50} 444 ${k.x + 72} 436 Q${k.x + 100} 444 ${k.x + 112} 484 Q${k.x + 124} 540 ${k.x + 130} 618 Z`, '#363c48'),
+    line(`M${k.x + 56} 470 Q${k.x + 48} 540 ${k.x + 44} 612 M${k.x + 76} 476 Q${k.x + 78} 540 ${k.x + 80} 614 M${k.x + 96} 480 Q${k.x + 104} 540 ${k.x + 112} 612`, '#22262e', 3),
+    path(`M${k.x + 86} 590 L${k.x + 148} 598 Q${k.x + 158} 602 ${k.x + 156} 614 L${k.x + 150} 668 L${k.x + 134} 668 L${k.x + 132} 620 L${k.x + 84} 620 Z`, '#2f343f'),
+    line(`M${k.x + 98} 600 L${k.x + 146} 604`, '#4a5160', 2),
+    ellipse(k.x + 144, 670, 15, 6, '#1a1c22'),
+    line(`M${k.x + 40} 566 Q${k.x + 72} 576 ${k.x + 108} 566`, '#7a6650', 4),
+    path(`M${k.x + 42} ${k.y + 112} Q${k.x + 40} ${k.y + 50} ${k.x + 72} ${k.y + 32} Q${k.x + 106} ${k.y + 50} ${k.x + 108} ${k.y + 112} Q${k.x + 92} ${k.y + 128} ${k.x + 72} ${k.y + 128} Q${k.x + 54} ${k.y + 128} ${k.x + 42} ${k.y + 112} Z`, '#363c48'),
+    ellipse(k.x + 82, k.y + 98, 15, 19, '#14171c'),
+    ellipse(k.x + 88, k.y + 104, 4, 3, '#6a5a4c', { opacity: 0.8 }),
+    // Hands mending a rope across the lap.
+    line(`M${k.x + 70} 590 q30 -14 60 -4 q20 8 30 30 q8 22 -6 50`, '#a08560', 4),
+    line(ell(k.x + 62, 600, 18, 6), '#a08560', 3.5),
+    path(`M${k.x + 98} 540 Q${k.x + 116} 560 ${k.x + 112} 584 L${k.x + 100} 588 Q${k.x + 98} 566 ${k.x + 88} 552 Z`, '#2c313b'),
+    ellipse(k.x + 106, 588, 8, 6, '#9c8370'),
+    ellipse(k.x + 128, 584, 7, 6, '#9c8370'),
+    line(`M${k.x + 44} ${k.y + 110} Q${k.x + 42} ${k.y + 52} ${k.x + 72} ${k.y + 34}M${k.x + 28} 616 Q${k.x + 26} 540 ${k.x + 42} 482`, RIM, 3, { opacity: 0.75 })
+  );
+
+  // The wreck: two broken halves sunk into the mud, ribs showing.
+  const bowHalf = 'M716 716 Q744 650 836 628 L872 640 L866 652 L884 660 L878 676 L896 690 L890 742 Q800 756 726 742 Z';
+  const sternHalf = 'M944 704 L962 690 L956 678 L976 670 L972 660 Q1070 640 1152 660 L1150 726 Q1060 752 952 748 Z';
+  const ribs =
+    range(5).map((i) => `M${742 + i * 30} ${742 - i * 2}Q${746 + i * 30} ${690 - i * 8} ${770 + i * 26} ${652 - i * 3}`).join('') +
+    range(5).map((i) => `M${982 + i * 34} ${748 - i}Q${990 + i * 34} ${700} ${986 + i * 34} ${664 - i * 2}`).join('');
+  const wreckRim = 'M720 712 Q746 652 836 630 M972 662 Q1070 642 1150 662';
+
+  const glint = keyGone
+    ? g({})
+    : g(
+        {},
+        ellipse(1110, 764, 64, 22, 'url(#adva-l-glint)'),
+        path('M1100 766 Q1110 756 1122 762 L1118 768 Q1108 770 1100 766 Z', '#c9a052'),
+        ellipse(1112, 763, 6, 2.5, '#fff3c8'),
+        line('M1112 746 v34 M1090 763 h44', '#fff3c8', 1.8, { opacity: 0.9 }),
+        line('M1102 754 l20 18 M1122 754 l-20 18', '#fff3c8', 1, { opacity: 0.6 })
+      );
+  // Once the key is out: rake drag marks through the mud under the stern.
+  const drag = keyGone ? line(range(5).map((i) => `M${1070 + i * 12} 760 Q${1060 + i * 14} 800 ${1000 + i * 18} 846`).join(''), '#2a231e', 2.5, { opacity: 0.7 }) : g({});
+
+  const roofs: ShoreHouse[] = [
+    { x: 760, w: 170, base: 430, eaveY: 352, ridgeY: 300, inset: 30, wall: '#55524f', roof: '#3d3a40', seed: 1111, windows: [[800, 380]] },
+    { x: 950, w: 220, base: 420, eaveY: 330, ridgeY: 262, inset: 36, wall: '#5c5652', roof: '#45393a', seed: 1112, windows: [[1110, 360]], chimney: 1120 },
+    { x: 1190, w: 220, base: 380, eaveY: 300, ridgeY: 226, inset: 40, wall: '#59555a', roof: '#3f3b44', seed: 1113, hole: true },
+    { x: 1440, w: 180, base: 370, eaveY: 286, ridgeY: 218, inset: 34, wall: '#5f5958', roof: '#463c3c', seed: 1114 }
+  ];
+
+  return g(
+    { class: 'adva-landing' },
+    defs(
+      linear('adva-l-sky', DUSK),
+      linear('adva-l-water', [[0, '#8f8288'], [0.15, '#5f6879'], [1, '#2e3644']]),
+      linear('adva-l-mist', MIST, false),
+      linear('adva-l-mud', [[0, '#5e544b'], [0.25, '#4b4239'], [1, '#2a241f']]),
+      linear('adva-l-pool', [[0, '#b39088'], [1, '#55607a']]),
+      radial('adva-l-sun', [[0, '#ffd9a6', 0.85], [0.35, '#f0a978', 0.3], [1, '#f0a978', 0]]),
+      radial('adva-l-glow', [[0, '#ffd38a', 0.9], [1, '#ffd38a', 0]]),
+      radial('adva-l-glint', [[0, '#fff0b8', 0.9], [0.4, '#f3d27a', 0.35], [1, '#f3d27a', 0]]),
+      radial('adva-winglow', WIN_GLOW),
+      clip('adva-l-hull', hullD)
+    ),
+    // Sky, low sun, clouds.
+    rect(0, 0, 1600, 900, 'url(#adva-l-sky)'),
+    ellipse(380, 392, 300, 200, 'url(#adva-l-sun)'),
+    ellipse(380, 388, 28, 28, '#f8d6a8'),
+    path(cloud(60, 140, 360, 21) + cloud(560, 80, 420, 22) + cloud(1120, 120, 400, 23), '#c99683', { transform: 'translate(0 6)', opacity: 0.8 }),
+    path(cloud(60, 140, 360, 21) + cloud(560, 80, 420, 22) + cloud(1120, 120, 400, 23), '#3c4460'),
+    line(birds([[470, 230, 9], [494, 220, 7], [514, 236, 8]]), '#1e2330', 2.5),
+    // The dam far behind the shore, with its sluice house on the crest.
+    path('M520 402 Q560 300 640 196 L700 196 L700 402 Z', '#454b5d'),
+    damFace(660, 1600, 172, 402, 1121, true),
+    rect(1250, 120, 80, 56, '#4f566b'),
+    path('M1240 122 L1290 96 L1340 122 Z', '#3f4557'),
+    path(box(1262, 136, 10, 16) + box(1306, 136, 10, 16), '#2f3443'),
+    // The far shore of the lake (the village side), and the drowned towers.
+    path('M0 392 Q120 370 260 384 T520 380 L560 402 L0 402 Z', '#3a4152'),
+    path('M60 380 L82 366 L104 380 Z', '#2a2f3a'),
+    rect(66, 380, 34, 18, '#2d323e'),
+    path(box(74, 386, 5, 6), '#f2bf6e'),
+    path('M430 400 L430 360 L440 346 L450 360 L450 400 Z M470 400 L470 372 L478 362 L486 372 L486 400 Z', '#46505f'),
+    // Lake water, fog band.
+    rect(0, 400, 900, 200, 'url(#adva-l-water)'),
+    path(range(10).map((j) => box(380 - (80 - j * 6) / 2 + (hash(j, 1131) - 0.5) * 24, 406 + j * 7, 80 - j * 6, 3)).join(''), '#f3c79c', { opacity: 0.5 }),
+    mist('adva-l-mist', 386, 26, 0.2),
+    mist('adva-l-mist', 430, 12, 0.08),
+    line(ripples(0, 900, 410, 580, 40, 1132), '#8f95a4', 1.5, { opacity: 0.4 }),
+    // The shore rising to the houses, and their roofs.
+    path('M560 560 Q700 470 880 430 L1170 400 L1600 370 L1600 600 L560 600 Z', '#3b3d36'),
+    ...roofs.map((h) => shoreHouse(h)),
+    path(smoke(1129, 228, 1133, 6), '#c9ccd2', { opacity: 0.22 }),
+    path('M1150 120 L1150 250 L1190 250 L1190 120 L1170 100 Z', '#4a4650'),
+    path(box(1160, 132, 20, 30), '#1d2027'),
+    line(tufts(600, 540, 1170, 420, 26, 18, 1134), '#56633f', 1.8),
+    // Mud flat that was lake bottom: wet edge, pools, cracks, pebbles, footprints.
+    path('M0 586 Q200 574 420 590 T860 584 Q1000 600 1170 640 L1600 640 L1600 900 L0 900 Z', 'url(#adva-l-mud)'),
+    line('M0 586 Q200 574 420 590 T860 584', '#9a8f86', 2, { opacity: 0.6 }),
+    path(ell(560, 640, 90, 10) + ell(260, 820, 130, 18) + ell(1040, 860, 110, 14) + ell(640, 760, 60, 8), 'url(#adva-l-pool)', { opacity: 0.75 }),
+    line(ell(560, 640, 90, 10) + ell(260, 820, 130, 18) + ell(1040, 860, 110, 14) + ell(640, 760, 60, 8), '#2a241f', 1.5, { opacity: 0.6 }),
+    line(cracks(0, 1150, 610, 890, 60, 1141), '#2a231e', 1.6, { opacity: 0.8 }),
+    line(cracks(0, 1150, 612, 892, 40, 1142), '#7a6e62', 1, { opacity: 0.45, transform: 'translate(0 2)' }),
+    path(pebbles(0, 1160, 600, 900, 70, 1143, 7), '#6f665c'),
+    line(prints([[480, 720], [500, 736], [486, 756], [508, 772], [492, 792], [514, 808]]), '#2a231e', 1.6),
+    path(box(600, 610, 8, 40) + box(624, 618, 7, 30) + box(180, 790, 10, 56), '#2b2219'),
+    line(chainLinks(560, 880, 620, 850, 700, 872, 9), IRON, 3),
+    // Iron ring on a mooring stone; the ferry tied to it.
+    rect(470, 676, 64, 50, '#605a55', { rx: 4 }),
+    path('M470 676 L480 666 L544 666 L534 676 Z', '#7d766f'),
+    line(masonry(470, 676, 64, 50, 25, 32, 1151), JOINT, 1.4),
+    line(ell(502, 700, 12, 14), IRON, 4),
+    line('M494 690 q8 -6 16 0', '#8d939b', 1.5),
+    ellipse(-40, 760, 470, 22, SHADOW, { opacity: 0.35 }),
+    path(hullD, '#6b4a33'),
+    g({ 'clip-path': 'url(#adva-l-hull)' }, line(ferryStrakes, '#4b3424', 2.5), line(ferryStrakes, '#8a6446', 1, { transform: 'translate(0 3)', opacity: 0.7 }), rect(-60, 712, 470, 60, '#3a2e26', { opacity: 0.7 })),
+    line('M-60 628 Q170 668 396 586', '#3a2a1d', 9),
+    line('M-60 625 Q170 665 396 583', '#9a7a58', 2.5, { opacity: 0.8 }),
+    line('M396 586 l8 -14', '#3a2a1d', 8),
+    line('M404 578 Q450 630 492 690', '#a08560', 3.5),
+    path(ell(320, 730, 60, 8) + ell(120, 756, 80, 8), '#4a4038'),
+    // The ferry keeper's lamp on the bow post, still burning.
+    rect(384, 470, 10, 110, DARK_WOOD),
+    rect(384, 470, 40, 7, DARK_WOOD),
+    ellipse(414, 512, 90, 80, 'url(#adva-l-glow)'),
+    path('M404 486 L424 486 L420 478 L408 478 Z', '#2a211a'),
+    rect(402, 486, 24, 32, '#ffe3a3', { stroke: '#2a211a', 'stroke-width': 3 }),
+    line('M414 487 v30', '#2a211a', 2),
+    rect(399, 517, 30, 6, '#2a211a'),
+    keeper,
+    // The broken wreck.
+    ellipse(940, 752, 250, 18, SHADOW, { opacity: 0.4 }),
+    path(bowHalf, '#1d1b1a'),
+    path(sternHalf, '#1a1817'),
+    line(ribs, '#36312d', 4),
+    line('M730 724 Q800 712 886 716 M958 730 Q1050 720 1150 708', '#2c2826', 3),
+    path('M1144 652 L1160 656 L1158 734 L1146 736 Z', '#24211f'),
+    line('M1156 700 L1176 744 L1186 742', '#24211f', 6),
+    line(keyGone ? 'M0 0' : wreckRim, RIM, 2.5, { opacity: 0.75 }),
+    line(keyGone ? wreckRim : 'M0 0', '#5a524b', 2, { opacity: 0.6 }),
+    path('M700 750 Q730 730 770 740 Q820 734 860 744 Q900 736 940 746 Q990 738 1040 746 Q1100 734 1170 748 Q1120 766 1040 762 Q960 770 880 762 Q790 770 700 750 Z', '#4f463d'),
+    line('M712 746 Q740 734 770 742 Q820 736 860 746 M940 748 Q990 740 1040 748 Q1100 738 1160 748', '#7a6e62', 1.5, { opacity: 0.6 }),
+    glint,
+    drag,
+    // Quay wall with the steps up to the lane.
+    path(quay, '#5c5751'),
+    line(masonry(1170, 370, 430, 420, 30, 64, 1161), JOINT, 1.8),
+    path('M1170 560 L1600 540 L1600 800 L1170 780 Z', STAIN, { opacity: 0.45 }),
+    line(seg(1170, 560, 1600, 540), '#c9c2b0', 1.5, { opacity: 0.4 }),
+    line('M1170 372 L1600 344', STONE_LIT, 2),
+    line(weedHang(1172, 1600, 560, 30, 40, 1162), WEED, 2),
+    path(risers, '#57524c'),
+    path(treads, '#8a837a'),
+    line(stepJoints, JOINT, 1.5),
+    line(edges, SHADOW, 1.5, { opacity: 0.5 }),
+    line(treads.replace(/Z/g, ''), RIM, 1.5, { opacity: 0.55 }),
+    line(tufts(st.x + 10, st.y + st.h - 30, st.x + 110, st.y + 30, 10, 16, 1163), WEED, 2),
+    path(range(6).map((i) => ell(st.x + 30 + i * 12, st.y + st.h - 20 - i * 46, 16, 5)).join(''), '#4f5a3a', { opacity: 0.8 }),
+    path('M1170 780 Q1300 790 1400 796 T1600 800 L1600 830 Q1400 816 1170 800 Z', '#3a322c'),
+    line(pebbles(1180, 1600, 800, 880, 0, 1) + cracks(1180, 1600, 810, 880, 14, 1164), '#2a231e', 1.6, { opacity: 0.8 }),
+    path(pebbles(1180, 1600, 800, 890, 20, 1165, 7), '#6f665c'),
+    // Foreground mud lip and a few reeds.
+    path('M0 860 Q300 846 600 862 T1170 858 L1170 900 L0 900 Z', '#221d19'),
+    line(reeds(1110, 1200, 905, 70, 140, 7, 1171).stems, '#1d2018', 3),
+    path(reeds(1110, 1200, 905, 70, 140, 7, 1171).heads, '#2b1f16')
+  );
+}
+
 /** Alternating herb colours for hanging bundles. */
 function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
-const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut };
+const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing };
 
 export const prologueArt: ArtProvider = {
   render(scene: Scene, state: Readonly<AdventureState>): SVGElement {
