@@ -79,7 +79,7 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapter 1 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: prologue and chapters 1–2 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -172,8 +172,34 @@ test('adventure-a: prologue and chapter 1 can be played by tapping the picture (
   await tap('gate', 'use');
   await select('gate-key');
   await tap('gate', 'useItem');
+  await id(page, 'chapter-continue').click();
+  // Chapter 2: the sluice works. A wrong order floods the stair; the keepers' wheel resets the water.
+  await tap('passage', 'use');
+  await tap('lodge', 'use');
+  await tap('crank', 'take');
+  await tap('oil-can', 'take');
+  await tap('door', 'use');
+  await tap('gallery', 'use');
+  await select('crank');
+  await tap('heron', 'useItem');
+  await select('oil-can');
+  await tap('frog', 'useItem');
+  await tap('heron', 'use');
+  await tap('fish', 'use');
+  await tap('gauges', 'use');
+  await tap('stair', 'examine');
+  await expect(id(page, 'outcome')).toHaveText(en['hs.gauges.stair.examine.1'] as string);
+  await tap('gallery', 'use');
+  await tap('wheel', 'use');
+  await expect.poll(async () => (await saved(page)).flags['room']).toBe(3);
+  await tap('frog', 'use');
+  await tap('heron', 'use');
+  await tap('fish', 'use');
+  await tap('hall', 'use');
+  await tap('stair', 'use');
+  await tap('shaft', 'use');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('shore-end');
+  await expect.poll(async () => (await saved(page)).ended).toBe('works-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

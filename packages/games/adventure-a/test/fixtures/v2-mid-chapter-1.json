@@ -1,0 +1,90 @@
+{
+  "v": 1,
+  "content": 2,
+  "seed": 22,
+  "scene": "lane",
+  "selected": "pole",
+  "flags": {
+    "keeper-ready": 1,
+    "chain-open": 1,
+    "crossed": 1
+  },
+  "items": [
+    "rope",
+    "pole",
+    "rake-head"
+  ],
+  "used": [
+    "lamp",
+    "oil",
+    "lamp-filled",
+    "lamp-lit"
+  ],
+  "clues": [
+    "ferry-rule",
+    "fog-fear",
+    "heron-notches",
+    "chain-code",
+    "bell-call",
+    "mender-story"
+  ],
+  "visited": [
+    "jetty",
+    "square",
+    "hut",
+    "landing",
+    "lane",
+    "boathouse"
+  ],
+  "goalsDone": [
+    "ask-keeper",
+    "light-lamp",
+    "open-lock",
+    "cross"
+  ],
+  "dialogue": null,
+  "hints": {
+    "find-warden": 1
+  },
+  "chapter": 1,
+  "log": [
+    "scene.jetty.enter.0",
+    "hs.jetty.keeper.talk.0",
+    "dlg.keeper.hello",
+    "dlg.keeper.hello.crossing",
+    "dlg.keeper.crossing",
+    "dlg.keeper.crossing.bye",
+    "hs.jetty.lamp.take.0",
+    "hs.jetty.path.use.0",
+    "hs.square.board.examine.0",
+    "hs.square.door.use.0",
+    "hs.hut.flask.take.0",
+    "combo.lamp.oil.0",
+    "hs.hut.hearth.item.lamp-filled.0",
+    "deduce.ferry-rule.heron-notches.0",
+    "scene.jetty.enter.1",
+    "hs.jetty.keeper.item.lamp-lit.0",
+    "hs.jetty.lock.use.0",
+    "hs.jetty.boat.use.0",
+    "scene.landing.enter.0",
+    "chapter.prologue",
+    "hs.landing.steps.use.0",
+    "hs.lane.mender.talk.0",
+    "dlg.mender.hello",
+    "dlg.mender.hello.bell",
+    "dlg.mender.bell",
+    "dlg.mender.bell.more",
+    "dlg.mender.hello",
+    "dlg.mender.hello.night",
+    "dlg.mender.night",
+    "dlg.mender.night.bye",
+    "hs.lane.boathouse.use.0",
+    "hs.boathouse.rope.take.0",
+    "hs.boathouse.pole.take.0",
+    "hs.boathouse.rake-head.take.0",
+    "goal.find-warden.hint.1",
+    "hs.boathouse.door.use.0"
+  ],
+  "actions": 28,
+  "ended": null
+}

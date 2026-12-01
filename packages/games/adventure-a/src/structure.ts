@@ -1,10 +1,15 @@
-import type { Adventure, Cond, Shape } from '@wp/adventure-engine';
+import type { Adventure, Cond, Hotspot, Rule, Shape } from '@wp/adventure-engine';
 
 /**
  * Adventure A (docs/design/adventures.md § 10.1): a lakeside valley below a reservoir that has sunk low for
  * the first time in a century.
  *
  * - Prologue (increment A1), region `village`: the jetty, the village square, the ferry keeper's hut.
+ * - Chapter 2 (increment A3), region `works`: inside the dam — the hall, the keepers' lodge, the wheel gallery,
+ *   the gauge room and the archive stair. The first mechanism (`network`): three sluices, marked with the tally
+ *   board's creatures, drain the flooded reading room; opened in the wrong order they flood the stair down to
+ *   the archive (the keepers' wheel resets the water: no losing state). The plan that tells which creature
+ *   opens which channel is torn in two.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -66,17 +71,78 @@ export const SHAPES = {
   },
   gate: {
     back: { x: 40, y: 520, w: 220, h: 300 },
-    gate: { x: 560, y: 170, w: 480, h: 580 }
+    gate: { x: 560, y: 170, w: 480, h: 580 },
+    passage: { x: 600, y: 230, w: 400, h: 520 }
+  },
+  hall: {
+    out: { x: 40, y: 360, w: 220, h: 420 },
+    plaque: { x: 660, y: 220, w: 280, h: 200 },
+    lodge: { x: 380, y: 360, w: 200, h: 360 },
+    gallery: { x: 1060, y: 340, w: 230, h: 380 },
+    stair: { x: 1340, y: 420, w: 230, h: 360 }
+  },
+  lodge: {
+    desk: { x: 220, y: 480, w: 360, h: 220 },
+    coat: { x: 720, y: 220, w: 170, h: 380 },
+    crank: { x: 1000, y: 300, w: 180, h: 160 },
+    'oil-can': { x: 1060, y: 560, w: 150, h: 160 },
+    door: { x: 1350, y: 280, w: 200, h: 440 }
+  },
+  gallery: {
+    heron: { x: 200, y: 380, w: 240, h: 300 },
+    fish: { x: 560, y: 380, w: 240, h: 300 },
+    frog: { x: 920, y: 380, w: 240, h: 300 },
+    wheel: { x: 1240, y: 300, w: 260, h: 380 },
+    hall: { x: 40, y: 700, w: 300, h: 180 },
+    gauges: { x: 1300, y: 720, w: 280, h: 160 }
+  },
+  gauges: {
+    room: { x: 260, y: 200, w: 200, h: 500 },
+    stair: { x: 700, y: 200, w: 200, h: 500 },
+    sump: { x: 1140, y: 200, w: 200, h: 500 },
+    gallery: { x: 40, y: 720, w: 300, h: 160 }
+  },
+  stair: {
+    shaft: { x: 520, y: 200, w: 560, h: 600 },
+    hall: { x: 40, y: 400, w: 220, h: 400 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
 const notTaken = (item: string): Cond => ({ not: { any: [{ has: item }, { used: item }] } });
 const got = (item: string): Cond => ({ any: [{ has: item }, { used: item }] });
 
+/**
+ * A sluice wheel in the gallery: turning it toggles its sluice and lets the water settle. `ready` is the
+ * repair it needs first (the heron wheel lacks its crank, the frog wheel is rusted fast).
+ */
+function wheel(creature: 'heron' | 'fish' | 'frog', ready: Cond | undefined, items: Readonly<Record<string, readonly Rule[]>>): Hotspot {
+  const open = `${creature}-open`;
+  const turn = [
+    { when: { flag: open }, then: [{ set: open, to: 0 }, { flow: 'works' }] },
+    { then: [{ set: open, to: 1 }, { flow: 'works' }] }
+  ] as const;
+  return {
+    id: creature,
+    shape: SHAPES.gallery[creature],
+    on: { use: ready ? [{ when: { not: ready } }, ...turn] : turn },
+    items
+  };
+}
+
+/** A gauge column: what it shows depends on its basin's level (one text per level, 0…max). */
+function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotspot {
+  return {
+    id,
+    shape: SHAPES.gauges[id],
+    on: { examine: Array.from({ length: max + 1 }, (_, n) => ({ when: { flag: basin, eq: n } })) }
+  };
+}
+
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 2,
-  start: { scene: 'jetty' },
+  contentVersion: 3,
+  // The reading room has stood full since the flood (chapter 2's network starts here).
+  start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
     'chain-open': { max: 1 },
     'keeper-ready': { max: 1 },
@@ -85,9 +151,20 @@ export const ADVENTURE_A: Adventure = {
     'bell-rope': { max: 1 },
     'warden-called': { max: 1 },
     'warden-trusts': { max: 1 },
-    'gate-open': { max: 1 }
+    'gate-open': { max: 1 },
+    // Chapter 2: basins (levels) and sluices of the works, and the wheels' repairs.
+    room: { max: 3 },
+    'stair-water': { max: 2 },
+    sump: { max: 1 },
+    spill: { max: 2 },
+    'heron-open': { max: 1 },
+    'fish-open': { max: 1 },
+    'frog-open': { max: 1 },
+    'heron-crank': { max: 1 },
+    'frog-free': { max: 1 },
+    descended: { max: 1 }
   },
-  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }],
+  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'plan-top' }, { id: 'plan-bottom' }],
   clues: [
     { id: 'ferry-rule' },
     { id: 'fog-fear' },
@@ -99,7 +176,9 @@ export const ADVENTURE_A: Adventure = {
     { id: 'mender-story' },
     { id: 'warden-story' },
     { id: 'key-lost' },
-    { id: 'night-contradiction' }
+    { id: 'night-contradiction' },
+    { id: 'plaque-warning' },
+    { id: 'sluice-plan' }
   ],
   scenes: [
     {
@@ -253,16 +332,106 @@ export const ADVENTURE_A: Adventure = {
         {
           id: 'gate',
           shape: SHAPES.gate.gate,
+          visible: { not: { flag: 'gate-open' } },
           on: { use: [{ when: { has: 'gate-key' } }, {}] },
           items: { 'gate-key': [{ when: { flag: 'warden-trusts' }, then: [{ take: 'gate-key' }, { set: 'gate-open', to: 1 }] }, {}] }
         },
-        { id: 'back', shape: SHAPES.gate.back, on: { use: [{ then: [{ go: 'gatehouse' }] }] } }
+        { id: 'back', shape: SHAPES.gate.back, on: { use: [{ then: [{ go: 'gatehouse' }] }] } },
+        { id: 'passage', shape: SHAPES.gate.passage, visible: { flag: 'gate-open' }, on: { use: [{ then: [{ go: 'hall' }] }] } }
+      ]
+    },
+    // ── Chapter 2: the sluice works ───────────────────────────────────────────────────────────────
+    {
+      id: 'hall',
+      region: 'works',
+      onEnter: [{ when: { not: { visited: 'gallery' } } }, {}],
+      hotspots: [
+        { id: 'plaque', shape: SHAPES.hall.plaque, on: { examine: [{ then: [{ learn: 'plaque-warning' }] }] } },
+        { id: 'lodge', shape: SHAPES.hall.lodge, on: { use: [{ then: [{ go: 'lodge' }] }] } },
+        { id: 'gallery', shape: SHAPES.hall.gallery, on: { use: [{ then: [{ go: 'gallery' }] }] } },
+        {
+          id: 'stair',
+          shape: SHAPES.hall.stair,
+          on: { use: [{ then: [{ go: 'stair' }] }] }
+        },
+        { id: 'out', shape: SHAPES.hall.out, on: { use: [{ then: [{ go: 'gate' }] }] } }
+      ]
+    },
+    {
+      id: 'lodge',
+      region: 'works',
+      hotspots: [
+        { id: 'desk', shape: SHAPES.lodge.desk, on: { use: [{ when: notTaken('plan-top'), then: [{ give: 'plan-top' }] }, {}] } },
+        { id: 'coat', shape: SHAPES.lodge.coat, on: { use: [{ when: notTaken('plan-bottom'), then: [{ give: 'plan-bottom' }] }, {}] } },
+        { id: 'crank', shape: SHAPES.lodge.crank, visible: notTaken('crank'), on: { take: [{ then: [{ give: 'crank' }] }] } },
+        { id: 'oil-can', shape: SHAPES.lodge['oil-can'], visible: notTaken('oil-can'), on: { take: [{ then: [{ give: 'oil-can' }] }] } },
+        { id: 'door', shape: SHAPES.lodge.door, on: { use: [{ then: [{ go: 'hall' }] }] } }
+      ]
+    },
+    {
+      id: 'gallery',
+      region: 'works',
+      hotspots: [
+        wheel('heron', { flag: 'heron-crank' }, { crank: [{ then: [{ take: 'crank' }, { set: 'heron-crank', to: 1 }] }] }),
+        wheel('fish', undefined, {}),
+        wheel('frog', { flag: 'frog-free' }, { 'oil-can': [{ when: { flag: 'frog-free' } }, { then: [{ set: 'frog-free', to: 1 }] }] }),
+        {
+          id: 'wheel',
+          shape: SHAPES.gallery.wheel,
+          // The keepers' wheel shuts every sluice and lets the old channels refill the reading room: a reset.
+          on: {
+            use: [
+              {
+                then: [
+                  { set: 'heron-open', to: 0 },
+                  { set: 'fish-open', to: 0 },
+                  { set: 'frog-open', to: 0 },
+                  { set: 'room', to: 3 },
+                  { set: 'stair-water', to: 0 },
+                  { set: 'sump', to: 0 },
+                  { set: 'spill', to: 0 }
+                ]
+              }
+            ]
+          }
+        },
+        { id: 'gauges', shape: SHAPES.gallery.gauges, on: { use: [{ then: [{ go: 'gauges' }] }] } },
+        { id: 'hall', shape: SHAPES.gallery.hall, on: { use: [{ then: [{ go: 'hall' }] }] } }
+      ]
+    },
+    {
+      id: 'gauges',
+      region: 'works',
+      hotspots: [
+        gauge('room', 'room', 3),
+        gauge('stair', 'stair-water', 2),
+        gauge('sump', 'sump', 1),
+        { id: 'gallery', shape: SHAPES.gauges.gallery, on: { use: [{ then: [{ go: 'gallery' }] }] } }
+      ]
+    },
+    {
+      id: 'stair',
+      region: 'works',
+      hotspots: [
+        {
+          id: 'shaft',
+          shape: SHAPES.stair.shaft,
+          on: {
+            use: [
+              { when: { flag: 'stair-water' } },
+              { when: { flag: 'room' } },
+              { then: [{ set: 'descended', to: 1 }] }
+            ]
+          }
+        },
+        { id: 'hall', shape: SHAPES.stair.hall, on: { use: [{ then: [{ go: 'hall' }] }] } }
       ]
     }
   ],
   combinations: [
     { items: ['lamp', 'oil'], rules: [{ then: [{ take: 'lamp' }, { take: 'oil' }, { give: 'lamp-filled' }] }] },
-    { items: ['pole', 'rake-head'], rules: [{ then: [{ take: 'pole' }, { take: 'rake-head' }, { give: 'rake' }] }] }
+    { items: ['pole', 'rake-head'], rules: [{ then: [{ take: 'pole' }, { take: 'rake-head' }, { give: 'rake' }] }] },
+    { items: ['plan-top', 'plan-bottom'], rules: [{ then: [{ take: 'plan-top' }, { take: 'plan-bottom' }, { learn: 'sluice-plan' }] }] }
   ],
   deductions: [
     { clues: ['ferry-rule', 'heron-notches'], rules: [{ then: [{ learn: 'chain-code' }] }] },
@@ -326,11 +495,29 @@ export const ADVENTURE_A: Adventure = {
     { id: 'ask-warden', active: { flag: 'warden-called' }, done: { knows: 'warden-story' } },
     { id: 'find-key', active: { knows: 'key-lost' }, done: got('gate-key') },
     { id: 'win-warden', active: { knows: 'warden-story' }, done: { flag: 'warden-trusts' } },
-    { id: 'open-gate', active: { all: [{ flag: 'warden-trusts' }, got('gate-key')] }, done: { flag: 'gate-open' } }
+    { id: 'open-gate', active: { all: [{ flag: 'warden-trusts' }, got('gate-key')] }, done: { flag: 'gate-open' } },
+    { id: 'enter-works', active: { flag: 'gate-open' }, done: { visited: 'gallery' } },
+    { id: 'read-plan', active: { visited: 'gallery' }, done: { knows: 'sluice-plan' } },
+    { id: 'fix-wheels', active: { visited: 'gallery' }, done: { all: [{ flag: 'heron-crank' }, { flag: 'frog-free' }] } },
+    { id: 'drain-room', active: { visited: 'gallery' }, done: { all: [{ flag: 'room', eq: 0 }, { flag: 'stair-water', eq: 0 }] } },
+    { id: 'descend', active: { goal: 'drain-room' }, done: { flag: 'descended' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
-    { id: 'shore', done: { flag: 'gate-open' } }
+    { id: 'shore', done: { flag: 'gate-open' } },
+    { id: 'works', done: { flag: 'descended' } }
   ],
-  endings: [{ id: 'shore-end', when: { flag: 'gate-open' } }]
+  endings: [{ id: 'works-end', when: { flag: 'descended' } }],
+  networks: [
+    {
+      id: 'works',
+      basins: ['room', 'stair-water', 'sump', 'spill'],
+      // Declaration order is the order in which open sluices take water (design § 3.6).
+      sluices: [
+        { flag: 'heron-open', from: 'room', to: 'stair-water' },
+        { flag: 'fish-open', from: 'stair-water', to: 'spill' },
+        { flag: 'frog-open', from: 'room', to: 'sump' }
+      ]
+    }
+  ]
 };
