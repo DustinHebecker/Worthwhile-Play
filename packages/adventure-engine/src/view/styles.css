@@ -40,6 +40,7 @@
   /* Physical offsets are set inline from the place's position: the picture is never mirrored. */
   position: absolute;
   z-index: 1;
+  inline-size: max-content;
   max-inline-size: min(22rem, 90%);
   margin: 0.5rem 0;
   padding: 0.5rem;
