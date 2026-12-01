@@ -10,6 +10,7 @@ import {
   observedCells,
   resolveTurn,
   revealedEmitters,
+  runTicks,
   updateIntel,
   STRATEGY_RULESET,
   validateCommand,
@@ -210,12 +211,17 @@ describe('vision properties', () => {
             const truth = r.events.map((ev) => (ev.t === 'sold' && ev.side !== side ? JSON.stringify({ ...ev, refund: undefined }) : JSON.stringify(ev)));
             // `missing` exists in reports only (an own unit found lost long after it died unseen).
             for (const ev of r.reported?.[side] ?? []) if (ev.t !== 'missing' && ev.t !== 'flash') expect(truth).toContain(JSON.stringify(ev));
-            // A `flash` names a hostile unit that exists, stands where it says and the side does not observe.
+            // A `flash` names a hostile unit that exists, stood where it says and the side did not observe
+            // at the flash's tick. The same turn may reveal it later (a unit walks into sight), so it is
+            // judged on the turn replayed up to that tick (a prefix of the same deterministic run).
             for (const ev of r.reported?.[side] ?? []) {
               if (ev.t !== 'flash') continue;
-              expect(r.world.entities.find((e) => e.id === ev.id)).toMatchObject({ side: ev.side, kind: ev.kind, x: ev.x, y: ev.y });
+              expect(r.world.entities.some((e) => e.id === ev.id && e.side === ev.side && e.kind === ev.kind)).toBe(true);
               expect(ev.side).not.toBe(side);
-              expect(r.world.intel?.[side]?.some((rep) => rep.id === ev.id && rep.live) ?? false).toBe(false);
+              const upTo = runTicks(before, rs, plan, ev.tick - before.tick);
+              expect(upTo.reported?.[side]).toContainEqual(ev);
+              expect(upTo.world.entities.find((e) => e.id === ev.id)).toMatchObject({ side: ev.side, kind: ev.kind, x: ev.x, y: ev.y });
+              expect(upTo.world.intel?.[side]?.some((rep) => rep.id === ev.id && rep.live) ?? false).toBe(false);
             }
             // A `missing` names an own unit that no longer exists and that the side no longer reports.
             for (const ev of r.reported?.[side] ?? []) {
@@ -504,5 +510,27 @@ describe('muzzle flash (owner decision 2026-10-17)', () => {
     expect([...at(0, [{ t: 'fire', tick: 1, id: squad.id, target: scout.id }])]).toEqual([]);
     expect([...at(0, [{ t: 'hit', tick: 1, id: squad.id, side: 0, damage: 5 }])]).toEqual([]);
     expect([...muzzleFlashes(w, rs, 0, [], undefined)]).toEqual([]);
+  });
+});
+
+describe('muzzle flash and a shooter revealed later in the same turn (orchestrator report 2026-12-01)', () => {
+  // Found by fast-check (seed -356545663): a tower out of sight fires at a squad in radio cover at
+  // tick 2 (flash); the squad walks on and sees the tower itself at tick 6, so the turn ends with
+  // the tower reported live. The flash was right at its tick and stays: it tells who fired from where.
+  it('the flash stands, and the shooter was unobserved at its tick', () => {
+    let w: World = createWorld(
+      { map: open(8, 4), sides: 2, seed: 1, entities: [{ side: 0, kind: 'rifles', x: 0, y: 0 }, { side: 1, kind: 'tower-artillery', x: 0, y: 1 }, { side: 0, kind: 'command-post', x: 6, y: 0 }, { side: 0, kind: 'rifles', x: 5, y: 0 }] },
+      BASE_RULESET
+    );
+    w = { ...w, ruleset: rs.id };
+    delete w.intel;
+    const plan: Command[] = [{ side: 0, unit: 4, order: { type: 'move', x: 0, y: 0 } }];
+    const r = resolveTurn(w, rs, [plan]);
+    const flash = r.reported![0]!.find((ev) => ev.t === 'flash');
+    expect(flash).toMatchObject({ t: 'flash', id: 2, side: 1, kind: 'tower-artillery', x: 0, y: 1 });
+    expect(r.world.intel![0]!.some((rep) => rep.id === 2 && rep.live)).toBe(true);
+    const upTo = runTicks(w, rs, plan, flash!.tick - w.tick);
+    expect(upTo.reported![0]).toContainEqual(flash);
+    expect(upTo.world.intel![0]!.some((rep) => rep.id === 2 && rep.live)).toBe(false);
   });
 });

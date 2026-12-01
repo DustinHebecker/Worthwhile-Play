@@ -174,8 +174,12 @@ export const visibleHotspots = (c: Compiled, s: AdventureState): Hotspot[] =>
 export const activeGoals = (c: Compiled, s: AdventureState): string[] =>
   c.adv.goals.filter((g) => !s.goalsDone.includes(g.id) && holds(g.active, s)).map((g) => g.id);
 
-const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean =>
-  scene !== s.scene && s.visited.includes(scene) && c.scenes.get(scene)?.map !== false && c.scenes.get(s.scene)?.map !== false;
+/** The map travels between visited scenes of the current region (a region is a chapter's area: crossing to another one is a story step). */
+const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean => {
+  const to = c.scenes.get(scene);
+  const here = c.scenes.get(s.scene);
+  return scene !== s.scene && s.visited.includes(scene) && to !== undefined && here !== undefined && to.map !== false && here.map !== false && to.region === here.region;
+};
 
 const isPerson = (hs: Hotspot): boolean => hs.on?.talk !== undefined || hs.clues !== undefined;
 
