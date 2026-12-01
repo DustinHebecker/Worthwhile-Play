@@ -1,0 +1,63 @@
+{
+  "v": 1,
+  "content": 1,
+  "seed": 11,
+  "scene": "jetty",
+  "selected": null,
+  "flags": {
+    "keeper-ready": 1,
+    "chain-open": 1,
+    "crossed": 1
+  },
+  "items": [],
+  "used": [
+    "lamp",
+    "oil",
+    "lamp-filled",
+    "lamp-lit"
+  ],
+  "clues": [
+    "ferry-rule",
+    "fog-fear",
+    "heron-notches",
+    "chain-code"
+  ],
+  "visited": [
+    "jetty",
+    "square",
+    "hut"
+  ],
+  "goalsDone": [
+    "ask-keeper",
+    "light-lamp",
+    "open-lock",
+    "cross"
+  ],
+  "dialogue": null,
+  "hints": {},
+  "chapter": 1,
+  "log": [
+    "scene.jetty.enter.0",
+    "hs.jetty.lamp.take.0",
+    "hs.jetty.keeper.talk.0",
+    "dlg.keeper.hello",
+    "dlg.keeper.hello.crossing",
+    "dlg.keeper.crossing",
+    "dlg.keeper.crossing.bye",
+    "hs.jetty.path.use.0",
+    "hs.square.board.examine.0",
+    "deduce.ferry-rule.heron-notches.0",
+    "hs.square.door.use.0",
+    "hs.hut.flask.take.0",
+    "combo.lamp.oil.0",
+    "hs.hut.hearth.item.lamp-filled.0",
+    "scene.jetty.enter.1",
+    "hs.jetty.keeper.item.lamp-lit.0",
+    "hs.jetty.lock.use.0",
+    "hs.jetty.boat.use.0",
+    "chapter.prologue",
+    "ending.prologue-end"
+  ],
+  "actions": 15,
+  "ended": "prologue-end"
+}

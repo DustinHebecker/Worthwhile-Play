@@ -1,0 +1,34 @@
+{
+  "v": 1,
+  "content": 1,
+  "seed": 12,
+  "scene": "jetty",
+  "selected": "lamp",
+  "flags": {},
+  "items": [
+    "lamp"
+  ],
+  "used": [],
+  "clues": [],
+  "visited": [
+    "jetty"
+  ],
+  "goalsDone": [],
+  "dialogue": {
+    "id": "keeper",
+    "node": "hello"
+  },
+  "hints": {
+    "ask-keeper": 1
+  },
+  "chapter": 0,
+  "log": [
+    "scene.jetty.enter.0",
+    "goal.ask-keeper.hint.1",
+    "hs.jetty.lamp.take.0",
+    "hs.jetty.keeper.talk.0",
+    "dlg.keeper.hello"
+  ],
+  "actions": 4,
+  "ended": null
+}
