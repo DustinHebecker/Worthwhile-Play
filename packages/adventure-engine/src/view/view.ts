@@ -4,7 +4,7 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled } from '../compile';
 import { activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
 import { clueKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, optionKey, sceneKey } from '../text';
-import type { Action, AdventureState, GameEvent, Hotspot } from '../types';
+import type { Action, AdventureState, GameEvent, Hotspot, Shape } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
 
 /** Content texts of one locale: text key → text. */
@@ -40,6 +40,45 @@ export function browserSpeech(): Speech | undefined {
 }
 
 const VERBS = ['examine', 'take', 'use', 'talk'] as const;
+const VIEW_W = 1600;
+const VIEW_H = 900;
+/** Share of the picture height a popover needs beside a place before it goes on top of the place instead. */
+const POP_ROOM = 0.34;
+const pct = (v: number): string => `${Math.round(v * 10000) / 100}%`;
+
+/** The bounding box of a hotspot shape, in scene units. */
+export function shapeBox(shape: Shape): { x: number; y: number; w: number; h: number } {
+  if (!('points' in shape)) return { x: shape.x, y: shape.y, w: shape.w, h: shape.h };
+  const xs = shape.points.map((p) => p[0]);
+  const ys = shape.points.map((p) => p[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+/**
+ * Where the actions of a place open on the picture (as CSS offsets of the picture box): beside the place —
+ * below or above, wherever there is more room — or on top of it when neither side has room; horizontally
+ * centred on it, or aligned to its edge near the picture's edges. The picture is never mirrored, so these are
+ * physical picture positions (the figure is always left-to-right).
+ */
+export function popoverPlacement(shape: Shape): Record<string, string> {
+  const b = shapeBox(shape);
+  const below = 1 - (b.y + b.h) / VIEW_H;
+  const above = b.y / VIEW_H;
+  const style: Record<string, string> = {};
+  if (below >= POP_ROOM && below >= above) style['top'] = pct((b.y + b.h) / VIEW_H);
+  else if (above >= POP_ROOM) style['bottom'] = pct(1 - b.y / VIEW_H);
+  else style['top'] = pct(b.y / VIEW_H);
+  const cx = (b.x + b.w / 2) / VIEW_W;
+  if (cx < 0.25) style['left'] = pct(Math.max(0, b.x / VIEW_W));
+  else if (cx > 0.75) style['right'] = pct(Math.max(0, 1 - (b.x + b.w) / VIEW_W));
+  else {
+    style['left'] = pct(cx);
+    style['transform'] = 'translateX(-50%)';
+  }
+  return style;
+}
 const same = (a: Action, b: Action): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -53,6 +92,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
   const { compiled: c, art, speech } = options;
   let state: AdventureState | undefined;
   let menuFor: string | null = null;
+  /** Where the open menu is shown: on the picture (pointer, touch) or in the list of things (keyboard). */
+  let menuAt: 'picture' | 'list' = 'list';
+  /** The place whose popover shows the clues to present (kept apart so the popover stays small). */
+  let cluesFor: string | null = null;
   let marked: string[] = [];
   let lastText: string[] = [];
   let chapterBreak: string | null = null;
@@ -101,10 +144,12 @@ export function createAdventureView(context: GameContext, options: AdventureView
     state = r.state;
     lastText = r.out.text.map(text);
     onEvents(r.out.events);
-    // After an action on a place, its menu closes and the keyboard focus returns to the place (if still there).
+    // After an action on a place, its menu closes; from the list, the keyboard focus returns to the place (if
+    // still there). From the picture, the focus stays put: moving it to the list would scroll the page away.
     if ('hs' in action) {
+      if (menuAt === 'list') keepFocus(`hs-${action.hs}`);
+      else focusKey = null;
       menuFor = null;
-      keepFocus(`hs-${action.hs}`);
     }
     marked = marked.filter((m) => state?.clues.includes(m));
     context.requestSave();
@@ -125,32 +170,88 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   // ── Rendering ─────────────────────────────────────────────────────────────────────────────────
 
-  function picture(s: AdventureState, spots: readonly Hotspot[]): SVGSVGElement {
+  function picture(s: AdventureState, spots: readonly Hotspot[], acts: readonly Action[]): HTMLElement {
     const scene = c.scenes.get(s.scene);
     const pic = svg('svg', { viewBox: VIEW_BOX, class: reveal ? 'wp-adv__picture wp-adv__picture--reveal' : 'wp-adv__picture', role: 'img', 'aria-label': text(sceneKey(s.scene, 'desc')) });
     if (scene) pic.append(art.render(scene, s));
+    // A tap on the picture beside every place closes an open popover.
+    pic.addEventListener('click', () => {
+      if (menuFor === null || menuAt !== 'picture') return;
+      menuFor = null;
+      render();
+    });
     for (const hs of spots) {
       const shape = shapeElement(hs.shape);
-      shape.setAttribute('class', menuFor === hs.id ? 'wp-adv__spot wp-adv__spot--open' : 'wp-adv__spot');
+      const open = menuFor === hs.id && menuAt === 'picture';
+      shape.setAttribute('class', open ? 'wp-adv__spot wp-adv__spot--open' : 'wp-adv__spot');
       shape.setAttribute('data-testid', `spot-${hs.id}`);
-      // Pointer and touch only: the first tap opens the actions (never acts directly). Keyboard and screen
-      // readers use the "things here" list, which offers the same actions.
+      // Pointer and touch: a tap opens the place's actions right there on the picture (never acts directly).
+      // Keyboard and screen readers use the "things here" list, which offers the same actions.
       shape.setAttribute('aria-hidden', 'true');
-      shape.addEventListener('click', () => {
-        menuFor = menuFor === hs.id ? null : hs.id;
+      const title = svg('title');
+      title.textContent = hotspotName(hs.id);
+      shape.append(title);
+      shape.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const opening = !open;
+        menuFor = opening ? hs.id : null;
+        menuAt = 'picture';
+        cluesFor = null;
+        focusKey = null;
         render();
-        // The actions open in the list below the picture: bring them into view (phones; review L4).
-        const opened = main.querySelector<HTMLElement>('.wp-adv__menu');
-        if (opened && typeof opened.scrollIntoView === 'function') opened.scrollIntoView({ block: 'nearest' });
+        if (opening) placePopover();
       });
       pic.append(shape);
     }
-    return pic;
+    const stage = h('div', { class: 'wp-adv__stage' }, pic);
+    const hs = menuAt === 'picture' && menuFor ? spots.find((x) => x.id === menuFor) : undefined;
+    if (hs) {
+      const pop = menu(s, hs, acts, 'picture');
+      for (const [k, v] of Object.entries(popoverPlacement(hs.shape))) pop.style.setProperty(k, v);
+      stage.append(pop);
+    }
+    return stage;
   }
 
-  function menu(s: AdventureState, hs: Hotspot, acts: readonly Action[]): HTMLElement {
-    const list = h('div', { class: 'wp-adv__menu', role: 'group', 'aria-label': hotspotName(hs.id) });
+  /** Keeps an opened popover inside the picture and in view (phones pan wide pictures; review L4). */
+  function placePopover(): void {
+    const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
+    const stage = pop?.parentElement;
+    if (!pop || !stage) return;
+    const p = pop.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    const margin = parseFloat(getComputedStyle(pop).marginTop) || 0;
+    if (p.height > 0 && p.bottom + margin > box.bottom) {
+      pop.style.setProperty('top', `${Math.max(0, box.height - p.height - margin)}px`);
+      pop.style.removeProperty('bottom');
+    } else if (p.height > 0 && p.top < box.top) {
+      pop.style.setProperty('top', '0px');
+      pop.style.removeProperty('bottom');
+    }
+    if (typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function menu(s: AdventureState, hs: Hotspot, acts: readonly Action[], at: 'picture' | 'list'): HTMLElement {
+    const pop = at === 'picture';
+    const list = h('div', {
+      class: pop ? 'wp-adv__menu wp-adv__menu--pop' : 'wp-adv__menu',
+      role: 'group',
+      'aria-label': hotspotName(hs.id),
+      // The picture is always left-to-right; the actions on it follow the page's reading direction.
+      ...(pop ? { dir: root.closest('[dir]')?.getAttribute('dir') ?? 'ltr', 'data-testid': 'popover' } : {})
+    });
     const offered = (a: Action): boolean => acts.some((b) => same(a, b));
+    if (pop) list.append(h('p', { class: 'wp-adv__pop-title' }, hotspotName(hs.id)));
+    const close = button(t('adv.close'), `act-close-${hs.id}`, () => ((menuFor = null), pop ? (focusKey = null) : keepFocus(`hs-${hs.id}`), render()));
+    const presentButtons = s.clues.flatMap((clue) => {
+      const a: Action = { a: 'present', clue, hs: hs.id };
+      return offered(a) ? [button(t('adv.present', { clue: text(clueKey(clue)) }), `act-present-${clue}-${hs.id}`, () => act(a))] : [];
+    });
+    // On the picture, the clues to present open as a second step: a popover with every clue would cover it.
+    if (pop && cluesFor === hs.id) {
+      list.append(...presentButtons, button(t('adv.back'), `back-${hs.id}`, () => ((cluesFor = null), render(), placePopover())), close);
+      return list;
+    }
     if (s.selected) {
       const a: Action = { a: 'useItem', item: s.selected, hs: hs.id };
       if (offered(a)) list.append(button(t('adv.useItem', { item: itemName(s.selected) }), `act-useItem-${hs.id}`, () => act(a), { class: 'wp-adv__btn wp-adv__btn--primary' }));
@@ -159,11 +260,9 @@ export function createAdventureView(context: GameContext, options: AdventureView
       const a: Action = { a: verb, hs: hs.id };
       if (offered(a)) list.append(button(t(`adv.verb.${verb}`), `act-${verb}-${hs.id}`, () => act(a)));
     }
-    for (const clue of s.clues) {
-      const a: Action = { a: 'present', clue, hs: hs.id };
-      if (offered(a)) list.append(button(t('adv.present', { clue: text(clueKey(clue)) }), `act-present-${clue}-${hs.id}`, () => act(a)));
-    }
-    list.append(button(t('adv.close'), `act-close-${hs.id}`, () => ((menuFor = null), keepFocus(`hs-${hs.id}`), render())));
+    if (pop && presentButtons.length > 0) list.append(button(t('adv.presentMenu'), `present-${hs.id}`, () => ((cluesFor = hs.id), render(), placePopover())));
+    else list.append(...presentButtons);
+    list.append(close);
     return list;
   }
 
@@ -172,8 +271,17 @@ export function createAdventureView(context: GameContext, options: AdventureView
       h(
         'li',
         {},
-        button(hotspotName(hs.id), `hs-${hs.id}`, () => ((menuFor = menuFor === hs.id ? null : hs.id), render()), { 'aria-expanded': menuFor === hs.id ? 'true' : 'false' }),
-        menuFor === hs.id ? menu(s, hs, acts) : null
+        button(
+          hotspotName(hs.id),
+          `hs-${hs.id}`,
+          () => {
+            menuFor = menuFor === hs.id && menuAt === 'list' ? null : hs.id;
+            menuAt = 'list';
+            render();
+          },
+          { 'aria-expanded': menuFor === hs.id && menuAt === 'list' ? 'true' : 'false' }
+        ),
+        menuFor === hs.id && menuAt === 'list' ? menu(s, hs, acts, 'list') : null
       )
     );
     return h('section', { class: 'wp-adv__things', 'aria-labelledby': 'wp-adv-things' }, h('h3', { id: 'wp-adv-things' }, t('adv.things')), h('ul', { class: 'wp-adv__list' }, ...items));
@@ -313,17 +421,19 @@ export function createAdventureView(context: GameContext, options: AdventureView
         ? h('label', { class: 'wp-adv__toggle' }, h('input', { type: 'checkbox', 'data-testid': 'read-aloud', checked: readAloud, onchange: (e: Event) => ((readAloud = (e.target as HTMLInputElement).checked), readAloud || speech.cancel()) }), t('adv.readAloud'))
         : null
     );
+    // Picture first, and what the player needs next to it right below: the outcome of the last action and the
+    // conversation or the inventory — so playing on the picture needs no scrolling to a menu.
+    const talk = dialogue(s, acts);
     main.append(
       h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)),
-      h('figure', { class: 'wp-adv__figure' }, picture(s, spots)),
-      tools,
-      h('p', { class: 'wp-adv__desc' }, text(sceneKey(s.scene, 'desc'))),
+      h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
-      live
+      live,
+      talk ?? inventory(s),
+      tools,
+      h('p', { class: 'wp-adv__desc' }, text(sceneKey(s.scene, 'desc')))
     );
-    const talk = dialogue(s, acts);
-    if (talk) main.append(talk);
-    else main.append(things(s, acts, spots), inventory(s));
+    if (!talk) main.append(things(s, acts, spots));
     main.append(journal(s), map(acts), hints(s));
     for (const d of main.querySelectorAll('details')) if (open.has(d.getAttribute('data-testid'))) d.setAttribute('open', '');
     restoreFocus(null);
@@ -338,7 +448,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && menuFor) {
-      keepFocus(`hs-${menuFor}`);
+      if (menuAt === 'list') keepFocus(`hs-${menuFor}`);
       menuFor = null;
       render();
     }

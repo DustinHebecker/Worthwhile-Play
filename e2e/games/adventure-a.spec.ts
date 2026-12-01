@@ -76,6 +76,45 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   expect((await saved(page)).ended).toBe('prologue-end');
 });
 
+test('adventure-a: the prologue can be played by tapping the picture; actions open on it, beside the place', async ({ page }) => {
+  await startGame(page, 'adventure-a');
+  const figure = root(page).locator('.wp-adv__figure');
+  /** Tap a place on the picture and choose an action in the popover that opens there. */
+  const tap = async (hs: string, action: string) => {
+    await id(page, `spot-${hs}`).click();
+    const pop = id(page, 'popover');
+    await expect(pop).toBeInViewport();
+    const [p, f] = await Promise.all([pop.boundingBox(), figure.boundingBox()]);
+    expect(p && f && p.y >= f.y - 1 && p.y + p.height <= f.y + f.height + 1, `${hs}: popover inside the picture`).toBe(true);
+    await pop.getByTestId(`act-${action}-${hs}`).click();
+    await expect(id(page, 'popover')).toHaveCount(0);
+  };
+  await tap('lamp', 'take');
+  await tap('keeper', 'talk');
+  await id(page, 'opt-crossing').click();
+  await id(page, 'opt-bye').click();
+  await tap('path', 'use');
+  await tap('board', 'examine');
+  await id(page, 'journal').locator('summary').click();
+  await id(page, 'clue-ferry-rule').click();
+  await id(page, 'clue-heron-notches').click();
+  await id(page, 'connect').click();
+  await tap('door', 'use');
+  await tap('flask', 'take');
+  await id(page, 'item-lamp').click();
+  await id(page, 'item-oil').click();
+  await id(page, 'item-lamp-filled').click();
+  await tap('hearth', 'useItem');
+  await tap('door', 'use');
+  await tap('path', 'use');
+  await id(page, 'item-lamp-lit').click();
+  await tap('keeper', 'useItem');
+  await tap('lock', 'use');
+  await tap('boat', 'use');
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  expect((await saved(page)).ended).toBe('prologue-end');
+});
+
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {
   await startGame(page, 'adventure-a');
   await id(page, 'spot-path').click({ force: true });
