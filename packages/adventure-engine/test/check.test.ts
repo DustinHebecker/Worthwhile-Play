@@ -283,3 +283,21 @@ describe('checkAdventure: exact boundaries', () => {
     expect(errorsOf(adv)).toContain('never shown: "scene.cellar.enter.0" (its rule, option or chapter can never fire)');
   });
 });
+
+describe('state identity in the explorer', () => {
+  const base = abstractOf(initialState(C(), 1));
+  it('treats collections as sets: the order of pickups, clues, visits and goals does not matter', () => {
+    const a = { ...base, items: ['rope', 'hook'], used: ['x', 'y'], clues: ['shifts', 'ledger-dates'], visited: ['yard', 'cellar'], goalsDone: ['g1', 'g2'] };
+    const b = { ...base, items: ['hook', 'rope'], used: ['y', 'x'], clues: ['ledger-dates', 'shifts'], visited: ['cellar', 'yard'], goalsDone: ['g2', 'g1'] };
+    expect(keyOf(a)).toBe(keyOf(b));
+    // Sorting copies: the states themselves keep their order.
+    expect(a.items).toEqual(['rope', 'hook']);
+  });
+
+  it('still tells apart states with different contents', () => {
+    const k = keyOf(base);
+    for (const patch of [{ items: ['rope'] }, { used: ['rope'] }, { clues: ['shifts'] }, { visited: [...base.visited, 'cellar'] }, { goalsDone: ['g'] }, { scene: 'cellar' }, { flags: { x: 1 } }, { chapter: 1 }, { ended: 'e' }, { dialogue: { id: 'keeper', node: 'hello' } }]) {
+      expect(keyOf({ ...base, ...patch }), JSON.stringify(patch)).not.toBe(k);
+    }
+  });
+});
