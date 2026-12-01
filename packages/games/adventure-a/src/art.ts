@@ -2270,12 +2270,1137 @@ function gate(state: Readonly<AdventureState>): SVGGElement {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Chapter 2: inside the dam. Shared bits: cold stone and iron, brass fittings, a few hanging lamps, dripping water.
+
+const VAULT_DARK = '#1a1d23';
+const WALL = '#474c56';
+const WALL_JOINT = '#2b2f36';
+const WALL_LIT = '#9aa0ab';
+const PIER = '#555b66';
+const BRASS = '#b58c3e';
+const BRASS_DARK = '#5c4720';
+const BRASS_LIT = '#f0d48e';
+const IRON_LIT = '#7d848e';
+const BLACK_WATER = '#06080b';
+const DROP = '#b9c6d6';
+const LAMP_GLOW: readonly Stop[] = [[0, '#ffcf86', 0.42], [0.35, '#ffb35c', 0.15], [1, '#ffb35c', 0]];
+const STONE_FLOOR: readonly Stop[] = [[0, '#3a3d44'], [1, '#202328']];
+
+type Creature = 'heron' | 'fish' | 'frog';
+
+/** A stone wall face: fill, joints with a faint lit lower edge, and darker weep stains. */
+function stoneWall(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number, fill = WALL): SVGGElement {
+  const joints = masonry(x, y, w, h, rowH, stoneW, seed);
+  const weeps = range(Math.round(w / 55))
+    .map((i) => box(x + w * hash(i, seed + 5), y + h * hash(i, seed + 6) * 0.25, 2 + hash(i, seed + 7) * 5, h * (0.12 + hash(i, seed + 8) * 0.45)))
+    .join('');
+  return g(
+    {},
+    rect(x, y, w, h, fill),
+    path(weeps, '#23272e', { opacity: 0.4 }),
+    line(joints, WALL_LIT, 1, { transform: 'translate(1.5 2)', opacity: 0.22 }),
+    line(joints, WALL_JOINT, 1.6)
+  );
+}
+
+/** An arched opening (or its outline): straight jambs from `bottom` up to `spring`, a round head. */
+const archD = (x: number, w: number, spring: number, bottom: number): string => `M${x} ${bottom}V${spring}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${spring}V${bottom}`;
+
+/** Wedge-stone joints of an arch ring: from radius r out to r + depth. */
+function voussoirs(cx: number, spring: number, r: number, depth: number, count: number): string {
+  return range(count + 1)
+    .map((i) => {
+      const a = Math.PI * (i / count);
+      return seg(cx - r * Math.cos(a), spring - r * Math.sin(a), cx - (r + depth) * Math.cos(a), spring - (r + depth) * Math.sin(a));
+    })
+    .join('');
+}
+
+/** A stone arch ring with wedge joints and a lit outer edge, around an opening of width w. */
+function archRing(x: number, w: number, spring: number, bottom: number, depth: number, count: number, fill = PIER): SVGGElement {
+  const r = w / 2;
+  const cx = x + r;
+  return g(
+    {},
+    path(`M${x - depth} ${bottom}V${spring}A${r + depth} ${r + depth} 0 0 1 ${x + w + depth} ${spring}V${bottom}H${x + w}V${spring}A${r} ${r} 0 0 0 ${x} ${spring}V${bottom}Z`, fill),
+    line(voussoirs(cx, spring, r, depth, count) + range(Math.floor((bottom - spring) / 34)).map((i) => seg(x - depth, spring + 34 * (i + 1), x, spring + 34 * (i + 1)) + seg(x + w, spring + 34 * (i + 1) - 17, x + w + depth, spring + 34 * (i + 1) - 17)).join(''), WALL_JOINT, 1.8),
+    line(`M${x - depth + 1} ${bottom}V${spring}A${r + depth - 1} ${r + depth - 1} 0 0 1 ${x + w + depth - 1} ${spring}`, WALL_LIT, 1.6, { opacity: 0.45 })
+  );
+}
+
+/** A lamp hanging on a chain from `top`, its body at y; lights a soft pool around it. */
+function hangingLamp(x: number, top: number, y: number, glow: string): SVGGElement {
+  const n = Math.max(2, Math.round((y - top) / 12));
+  return g(
+    {},
+    ellipse(x, y + 26, 300, 260, `url(#${glow})`),
+    line(chainLinks(x, top, x, (top + y) / 2, x, y - 10, n), IRON, 2.2),
+    path(`M${x - 17} ${y + 2}L${x + 17} ${y + 2}L${x + 9} ${y - 10}L${x - 9} ${y - 10}Z`, '#1d2025'),
+    path(`M${x - 14} ${y + 2}L${x + 14} ${y + 2}L${x + 17} ${y + 42}L${x - 17} ${y + 42}Z`, '#ffe3a3', { stroke: '#1d2025', 'stroke-width': 3 }),
+    ellipse(x, y + 26, 6, 10, '#fff6df'),
+    line(`M${x - 7} ${y + 3}l-2 38M${x + 7} ${y + 3}l2 38`, '#1d2025', 1.8),
+    rect(x - 21, y + 42, 42, 7, '#1d2025', { rx: 2 }),
+    line(`M${x - 16} ${y + 3}h32`, BRASS_LIT, 1.5, { opacity: 0.8 })
+  );
+}
+
+/** Water dripping from the vault: a drop hanging and one falling over each puddle, rings where they land. Spots are [x, top, floor]. */
+function drips(spots: readonly (readonly [number, number, number])[], seed: number): SVGGElement {
+  let drops = '';
+  let pools = '';
+  let rings = '';
+  spots.forEach(([x, top, floor], i) => {
+    const fall = top + 40 + hash(i, seed) * (floor - top - 90);
+    drops += `M${x} ${top}q-4 8 0 11q4 -3 0 -11Z` + `M${x} ${r1(fall)}q-3 6 0 8q3 -2 0 -8Z`;
+    pools += ell(x + (hash(i, seed + 1) - 0.5) * 30, floor + 2, 46 + hash(i, seed + 2) * 50, 7 + hash(i, seed + 3) * 4);
+    rings += ell(x, floor, 9, 2.2) + ell(x, floor, 20, 4.5);
+  });
+  return g({}, path(pools, '#56616f', { opacity: 0.4 }), line(rings, '#a9b4c4', 1.2, { opacity: 0.55 }), path(drops, DROP, { opacity: 0.85 }));
+}
+
+/** Flagstone joints in perspective from y0 down to the bottom edge, running towards a vanishing point (vx, vy). */
+function flagstones(y0: number, vx: number, vy: number, seed: number): string {
+  let d = '';
+  for (let r = 0, y = y0; y < 900; r++) {
+    const h = 20 + r * 14;
+    if (r > 0) d += seg(0, y, 1600, y);
+    for (let i = -3; i < 13; i++) {
+      const x = (i + (r % 2) * 0.5) * 150 + (hash(i + 3, seed + r) - 0.5) * 50;
+      const k = (y + h - vy) / (y - vy);
+      d += seg(x, y, vx + (x - vx) * k, y + h);
+    }
+    y += h;
+  }
+  return d;
+}
+
+/** The tally board's creature glyphs (heron, fish, frog), centred on (x, y) and scaled by k. */
+function creature(kind: Creature, x: number, y: number, k: number, color: string): SVGGElement {
+  const at = { transform: `translate(${x} ${y}) scale(${k})` };
+  if (kind === 'heron') return g(at, line('M-4 22l0 -16M4 22l0 -16M-12 -4q-6 -12 2 -22l-14 4', color, 3), ellipse(0, 0, 14, 7, color));
+  if (kind === 'fish') return g(at, ellipse(-6, 0, 20, 10, color), path('M11 0l14 -10l0 20Z', color));
+  return g(at, ellipse(0, 0, 18, 13, color), line('M-15 7l-8 8M15 7l8 8M-7 -11l0 -6M7 -11l0 -6', color, 3));
+}
+
+/** The keepers' mark: a ring around a wave, a sluice post rising from it and a sill below. */
+const keepersMark = (x: number, y: number, s: number): string =>
+  ell(x, y, s, s) + `M${r1(x - s * 0.62)} ${r1(y + s * 0.12)}q${r1(s * 0.31)} ${r1(-s * 0.32)} ${r1(s * 0.62)} 0t${r1(s * 0.62)} 0` + seg(x, y - s * 0.78, x, y - s * 0.16) + seg(x - s * 0.36, y + s * 0.52, x + s * 0.36, y + s * 0.52);
+
+/** The vault over a works room: a dark barrel vault with courses, a rib along its lunette and ribs over the piers. */
+function vault(fill: string, lunetteY: number, apexY: number, piers: readonly number[], seed: number): SVGGElement {
+  const q = (dy: number) => `M-20 ${lunetteY - dy}Q800 ${apexY - dy} 1620 ${lunetteY - dy}`;
+  const lun = (x: number) => {
+    const t = (x + 20) / 1640;
+    return (1 - t) * (1 - t) * lunetteY + 2 * t * (1 - t) * apexY + t * t * lunetteY;
+  };
+  let joints = range(6).map((k) => q(28 + k * 46)).join('');
+  for (let k = 0; k < 6; k++)
+    for (let i = 0; i < 9; i++) {
+      const x = i * 200 + (k % 2) * 100 + hash(i, seed + k) * 40;
+      const y = lun(x) - 28 - k * 46;
+      joints += seg(x, y, x + (x - 800) * 0.02, y - 46);
+    }
+  const ribs = piers.map((x) => `M${x} ${r1(lun(x))}Q${x + (800 - x) * 0.2} ${r1(lun(x) - 260)} 800 ${apexY - 240}`).join('');
+  return g(
+    {},
+    path(`M-20 -20H1620V${lunetteY}Q800 ${apexY} -20 ${lunetteY}Z`, `url(#${fill})`),
+    line(joints, '#14161a', 1.5, { opacity: 0.8 }),
+    line(ribs, '#40454f', 22),
+    line(ribs, WALL_LIT, 1.5, { opacity: 0.35, transform: 'translate(-10 0)' }),
+    line(q(0), '#555b66', 24),
+    line(q(11), WALL_LIT, 1.8, { opacity: 0.5 }),
+    line(q(-11), SHADOW, 3, { opacity: 0.5 })
+  );
+}
+
+/** Steps going down into a well in the floor: treads darkening towards the far end, nosings, side walls and a lit lip. */
+function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: number, steps: number, seed: number): SVGGElement {
+  let treads = '';
+  let noses = '';
+  const fills: string[] = [];
+  const bands = range(steps).map((i) => {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    const y0 = nearY + (farY - nearY) * t0;
+    const y1 = nearY + (farY - nearY) * t1;
+    const a0 = xl + inset * t0 + 14;
+    const b0 = xr - inset * t0 - 14;
+    const a1 = xl + inset * t1 + 14;
+    const b1 = xr - inset * t1 - 14;
+    noses += seg(a0, y0, b0, y0);
+    treads += grain(a1, y1, b1 - a1, y0 - y1, 1, seed + i);
+    const shade = Math.round(70 - 62 * t1);
+    fills.push(`rgb(${shade} ${shade + 3} ${shade + 9})`);
+    return `M${r1(a0)} ${r1(y0)}L${r1(b0)} ${r1(y0)}L${r1(b1)} ${r1(y1)}L${r1(a1)} ${r1(y1)}Z`;
+  });
+  return g(
+    {},
+    path(`M${xl} ${nearY}L${xr} ${nearY}L${xr - inset} ${farY}L${xl + inset} ${farY}Z`, '#07080a'),
+    ...bands.map((d, i) => path(d, fills[i] ?? '#111')),
+    line(treads, '#1b1e23', 1.2, { opacity: 0.6 }),
+    line(noses, '#8a8f99', 1.6, { opacity: 0.55 }),
+    path(`M${xl} ${nearY}L${xl + 14} ${nearY}L${xl + inset + 14} ${farY}L${xl + inset} ${farY}Z M${xr} ${nearY}L${xr - 14} ${nearY}L${xr - inset - 14} ${farY}L${xr - inset} ${farY}Z`, '#2b2f36'),
+    line(`M${xl - 4} ${nearY}H${xr + 4}`, WALL_LIT, 3, { opacity: 0.6 })
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Hall
+
+function hall(): SVGGElement {
+  const s = SHAPES.hall;
+  const o = s.out;
+  const l = s.lodge;
+  const p = s.plaque;
+  const ga = s.gallery;
+  const st = s.stair;
+  const floorY = 720;
+  const piers = [300, 600, 980, 1298];
+
+  // The way out: a deep arch with the dusk at the far end of the passage.
+  const ox = o.x + 22;
+  const ow = 176;
+  const oSpring = 480;
+  const farX = ox + 60;
+  const farW = 56;
+  const farSpring = 566;
+  const farBottom = 668;
+
+  // The low lodge door with the keepers' mark above it.
+  const dx = l.x + 36;
+  const dw = 128;
+  const dTop = 510;
+  const doorD = `M${dx} ${floorY}V${dTop + 44}Q${dx} ${dTop} ${dx + dw / 2} ${dTop}Q${dx + dw} ${dTop} ${dx + dw} ${dTop + 44}V${floorY}Z`;
+  const doorB = boards(dx, dTop, dw, floorY - dTop, 32, 2011, true);
+
+  // The plaque: engraved rule lines (no text), the keepers' mark at the head.
+  const px = p.x + 22;
+  const py = p.y + 26;
+  const pw = p.w - 44;
+  const ph = p.h - 52;
+  const rules = range(5)
+    .map((i) => {
+      const y = py + 62 + i * 18;
+      let d = '';
+      for (let x = px + 26; x < px + pw - 30; ) {
+        const w = 12 + hash(i * 13 + x, 2012) * 30;
+        const end = Math.min(x + w, px + pw - 26 - (i === 4 ? 70 : 0));
+        if (end > x + 4) d += seg(x, y, end, y);
+        x += w + 7;
+      }
+      return d;
+    })
+    .join('');
+
+  // The gallery arch and the stair portal.
+  const gx = ga.x + 22;
+  const gw = 186;
+  const gSpring = 450;
+  const sx = st.x + 26;
+  const sw = 178;
+  const sSpring = 528;
+
+  return g(
+    { class: 'adva-hall' },
+    defs(
+      linear('adva-wh-vault', [[0, '#101216'], [1, '#2a2e36']]),
+      linear('adva-wh-floor', STONE_FLOOR),
+      linear('adva-wh-dusk', DUSK),
+      linear('adva-wh-tunnel', [[0, '#0b0d10'], [0.55, '#1b1f25'], [1, '#2a2a2c']]),
+      linear('adva-wh-arch', [[0, '#0c1012'], [0.55, '#18221f'], [1, '#101413']]),
+      linear('adva-wh-down', [[0, '#16191d'], [0.6, '#08090b'], [1, '#020203']]),
+      linear('adva-wh-bronze', [[0, '#c0904a'], [0.5, '#9a6f36'], [1, '#6e4c24']]),
+      linear('adva-wh-spill', [[0, '#e2b48c', 0.22], [1, '#e2b48c', 0]]),
+      radial('adva-wh-lamp', LAMP_GLOW),
+      radial('adva-wh-far', [[0, '#9fd0bf', 0.45], [1, '#9fd0bf', 0]])
+    ),
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 100, 1600, floorY - 100, 30, 72, 2001),
+    vault('adva-wh-vault', 300, -60, piers.map((x) => x + 18), 2002),
+    // Piers between the openings, rising into the ribs.
+    path(piers.map((x) => box(x, 150, 36, floorY - 150)).join(''), PIER),
+    line(piers.map((x) => range(14).map((i) => seg(x, 170 + i * 40, x + 36, 170 + i * 40)).join('')).join(''), WALL_JOINT, 1.5),
+    line(piers.map((x) => seg(x + 1, 150, x + 1, floorY)).join(''), WALL_LIT, 1.6, { opacity: 0.4 }),
+    path(piers.map((x) => box(x - 8, floorY - 34, 52, 34) + box(x - 6, 300, 48, 14)).join(''), '#5f6571'),
+    // A water line along the wall where the hall once stood flooded, and dripping streaks under it.
+    line('M0 616 Q400 610 800 618 T1600 612', '#c9c2b0', 1.6, { opacity: 0.25 }),
+    rect(0, 618, 1600, floorY - 618, '#252a24', { opacity: 0.3 }),
+    line(weedHang(0, 1600, 618, 60, 18, 2003), WEED, 1.4, { opacity: 0.7 }),
+    // Way out: the passage back to the gate, dusk at its end.
+    archRing(ox, ow, oSpring, floorY, 30, 11),
+    path(archD(ox, ow, oSpring, floorY) + 'Z', 'url(#adva-wh-tunnel)'),
+    line(seg(ox, floorY, farX, farBottom) + seg(ox + ow, floorY, farX + farW, farBottom) + seg(ox, oSpring, farX, farSpring) + seg(ox + ow, oSpring, farX + farW, farSpring) + range(4).map((i) => seg(ox + 4, 520 + i * 48, farX, 590 + i * 20)).join(''), '#33373e', 2),
+    path(archD(farX, farW, farSpring, farBottom) + 'Z', 'url(#adva-wh-dusk)'),
+    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${farX + farW} ${farBottom - 22}Q${farX + 30} ${farBottom - 34} ${farX} ${farBottom - 18}Z`, '#3c4354'),
+    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${ox + ow + 120} 800L${ox - 50} 800Z`, 'url(#adva-wh-spill)'),
+    line(archD(ox, ow, oSpring, floorY), RIM, 2.5, { opacity: 0.7 }),
+    // The lodge door: stone frame, lintel with the keepers' mark, boards, straps, ring; warm light under it.
+    rect(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, '#5c626d'),
+    line(masonry(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, 34, 40, 2013), WALL_JOINT, 1.6),
+    rect(dx - 30, dTop - 82, dw + 60, 52, '#666c78'),
+    line(seg(dx - 30, dTop - 81, dx + dw + 30, dTop - 81), WALL_LIT, 1.6, { opacity: 0.6 }),
+    line(keepersMark(dx + dw / 2, dTop - 56, 17), '#2b2f36', 3.5),
+    line(keepersMark(dx + dw / 2, dTop - 56, 17), WALL_LIT, 1, { transform: 'translate(1 1.5)', opacity: 0.5 }),
+    path(doorD, '#3d2e23'),
+    line(doorB.seams, '#241a13', 2.5),
+    line(doorB.grain, '#33261c', 1.2),
+    path(box(dx, dTop + 60, dw, 14) + box(dx, floorY - 70, dw, 14), '#2b2724'),
+    path(range(4).map((i) => ell(dx + 16 + i * 32, dTop + 67, 2, 2) + ell(dx + 16 + i * 32, floorY - 63, 2, 2)).join(''), '#8d8f93'),
+    line(ell(dx + dw - 28, dTop + 128, 9, 9), '#a8823b', 3.5),
+    rect(dx + 4, floorY - 4, dw - 8, 4, '#f3b061', { opacity: 0.85 }),
+    path(`M${dx + 4} ${floorY}L${dx + dw - 4} ${floorY}L${dx + dw + 30} ${floorY + 30}L${dx - 30} ${floorY + 30}Z`, '#f3b061', { opacity: 0.12 }),
+    line(doorD.slice(0, doorD.length - 1), RIM, 2.5, { opacity: 0.7 }),
+    // The bronze plaque on two iron pins, green where water ran over it.
+    rect(px - 6, py - 6, pw + 12, ph + 12, SHADOW, { opacity: 0.35, rx: 8, transform: 'translate(6 8)' }),
+    rect(px, py, pw, ph, 'url(#adva-wh-bronze)', { rx: 6, stroke: '#4a3516', 'stroke-width': 4 }),
+    rect(px + 10, py + 10, pw - 20, ph - 20, 'none', { rx: 4, stroke: '#5e4219', 'stroke-width': 2 }),
+    line(keepersMark(px + pw / 2, py + 34, 15), '#4a3516', 3),
+    line(seg(px + pw / 2 - 90, py + 34, px + pw / 2 - 26, py + 34) + seg(px + pw / 2 + 26, py + 34, px + pw / 2 + 90, py + 34), '#4a3516', 2),
+    line(rules, '#4a3516', 3),
+    line(rules, '#e7c27a', 1, { transform: 'translate(0 2)', opacity: 0.45 }),
+    path(range(9).map((i) => box(px + 16 + i * 25 + hash(i, 2014) * 10, py + ph - 14 - (10 + hash(i, 2017) * 26), 3 + hash(i, 2016) * 4, 10 + hash(i, 2017) * 26)).join(''), '#4f8a76', { opacity: 0.45 }),
+    path(ell(px + 14, py + 14, 5, 5) + ell(px + pw - 14, py + 14, 5, 5) + ell(px + 14, py + ph - 14, 5, 5) + ell(px + pw - 14, py + ph - 14, 5, 5), '#3a2a12'),
+    line(`M${px + 2} ${py + ph - 4}V${py + 6}Q${px + 2} ${py + 2} ${px + 8} ${py + 2}H${px + pw - 4}`, RIM, 2.5, { opacity: 0.85 }),
+    // A stone bench under the plaque.
+    ellipse(800, floorY + 4, 150, 8, SHADOW, { opacity: 0.4 }),
+    path(box(690, 640, 220, 18) + box(706, 658, 24, floorY - 658) + box(870, 658, 24, floorY - 658), '#5f6571'),
+    line('M690 641 h220', WALL_LIT, 1.6, { opacity: 0.5 }),
+    // Archway to the wheel gallery: dark, a far lamp and the rim of a great wheel.
+    archRing(gx, gw, gSpring, floorY, 34, 13),
+    path(archD(gx, gw, gSpring, floorY) + 'Z', 'url(#adva-wh-arch)'),
+    ellipse(gx + gw * 0.62, 500, 90, 110, 'url(#adva-wh-far)'),
+    line(ell(gx + gw * 0.42, 560, 62, 62) + ell(gx + gw * 0.42, 560, 12, 12), '#0a0d0e', 7),
+    line(range(3).map((i) => {
+      const a = (i * Math.PI) / 3 + 0.3;
+      return seg(gx + gw * 0.42 + 62 * Math.cos(a), 560 + 62 * Math.sin(a), gx + gw * 0.42 - 62 * Math.cos(a), 560 - 62 * Math.sin(a));
+    }).join(''), '#0a0d0e', 5),
+    line(range(6).map((i) => seg(gx + i * (gw / 5), floorY, gx + gw * 0.3 + i * (gw * 0.08), 640)).join('') + seg(gx + gw * 0.3, 640, gx + gw * 0.7, 640), '#2a3331', 1.5),
+    line(`M${gx + gw * 0.62} 440v30`, '#0a0d0e', 2),
+    path(box(gx + gw * 0.62 - 6, 470, 12, 16), '#e9d7a0'),
+    line(archD(gx, gw, gSpring, floorY), RIM, 2.5, { opacity: 0.7 }),
+    // The archive stair: a portal into darkness, the steps going down in front of it.
+    archRing(sx, sw, sSpring, floorY, 28, 11),
+    path(archD(sx, sw, sSpring, floorY) + 'Z', 'url(#adva-wh-down)'),
+    path(`M${sx} ${sSpring - 30}` + range(7).map(() => 'h22v28').join('') + `V${floorY}H${sx}Z`, '#1c2025'),
+    line(`M${sx} ${sSpring - 30}` + range(7).map(() => 'h22v28').join(''), '#4a505a', 2),
+    line(archD(sx, sw, sSpring, floorY), RIM, 2.5, { opacity: 0.7 }),
+    // Floor: flagstones, a drain gutter along the wall.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-wh-floor)'),
+    rect(0, floorY, 1600, 6, '#16181c'),
+    line(flagstones(floorY + 6, 800, 420, 2004), '#16181c', 2),
+    line(flagstones(floorY + 6, 800, 420, 2004), '#6d727c', 1, { transform: 'translate(0 2)', opacity: 0.3 }),
+    path(`M${farX} ${floorY + 6}L${farX + farW + 60} ${floorY + 6}L${ox + ow + 220} 900L${ox - 70} 900Z`, 'url(#adva-wh-spill)', { opacity: 0.7 }),
+    // The stair well in the floor, with an iron rail down each side.
+    stairWell(st.x - 4, st.x + st.w + 8, 836, floorY + 2, 30, 7, 2018),
+    line(`M${st.x + 4} 640L${st.x + 4} 840M${st.x + st.w} 640L${st.x + st.w} 840`, IRON, 6),
+    line(`M${st.x} 640Q${st.x + 30} 690 ${sx + 26} ${floorY - 4}M${st.x + st.w + 4} 640Q${st.x + st.w - 26} 690 ${sx + sw - 26} ${floorY - 4}`, IRON, 4),
+    line(`M${st.x} 639h8M${st.x + st.w - 4} 639h8`, IRON_LIT, 2),
+    line(`M${st.x - 4} 836H${st.x + st.w + 8}`, RIM, 2.5, { opacity: 0.7 }),
+    // Lamps, drips and a few things the keepers left.
+    hangingLamp(480, -10, 300, 'adva-wh-lamp'),
+    hangingLamp(800, -40, 120, 'adva-wh-lamp'),
+    hangingLamp(1176, -10, 280, 'adva-wh-lamp'),
+    drips([[640, 90, 800], [950, 40, 836], [1240, 110, 770], [360, 130, 860], [1500, 150, 860]], 2005),
+    barrel(612, floorY + 40, 50, 74, 2006),
+    line(ell(940, 790, 34, 8) + ell(940, 789, 24, 6), '#7d6a4e', 4),
+    path('M200 860 l60 -8 l4 8 l-60 8 Z', '#3a2c21'),
+    path(pebbles(100, 1500, 740, 900, 30, 2007, 5), '#5d616a')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Lodge
+
+/** A row of logbooks standing on a shelf (base y), in three cloth colours; returns one path per colour plus their bands. */
+function logbooks(x0: number, x1: number, base: number, seed: number): { covers: [string, string, string]; bands: string } {
+  const covers: [string, string, string] = ['', '', ''];
+  let bands = '';
+  let x = x0;
+  for (let i = 0; x < x1 - 12; i++) {
+    const w = 13 + hash(i, seed) * 11;
+    const h = 52 + hash(i, seed + 1) * 26;
+    if (hash(i, seed + 2) < 0.12) {
+      x += w + 6; // a gap where a book was taken out
+      continue;
+    }
+    const k = Math.floor(hash(i, seed + 3) * 3) as 0 | 1 | 2;
+    covers[k] += box(x, base - h, w, h);
+    bands += seg(x + 1, base - h + 10, x + w - 1, base - h + 10) + seg(x + 1, base - 12, x + w - 1, base - 12);
+    x += w + 1;
+  }
+  return { covers, bands };
+}
+
+function lodge(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.lodge;
+  const crankGone = has(state, 'crank');
+  const canGone = has(state, 'oil-can');
+  const d = s.desk;
+  const c = s.coat;
+  const k = s.crank;
+  const oc = s['oil-can'];
+  const dr = s.door;
+  const floorY = 760;
+
+  const wains = boards(0, 560, 1600, floorY - 560, 46, 2101, true);
+  const floorLines = range(30)
+    .map((i) => {
+      const xb = -900 + i * 115;
+      const xt = 800 + ((xb - 800) * 0.32);
+      return seg(xt, floorY, xb, 900);
+    })
+    .join('');
+  const floorJoints = range(16)
+    .map((i) => {
+      const y = floorY + 12 + hash(i, 2102) * 120;
+      const x = hash(i, 2103) * 1500;
+      return seg(x, y, x + 5, y + 16);
+    })
+    .join('');
+
+  // Shelves over the desk, full of logbooks.
+  const shelfA = logbooks(d.x + 8, d.x + d.w - 60, 330, 2104);
+  const shelfB = logbooks(d.x + 40, d.x + d.w - 10, 440, 2105);
+  const cloth = ['#5d3a2e', '#3f4a3c', '#6b5634'];
+
+  // Desk: top, a pedestal with the drawer, a leg; a chair behind it.
+  const top = d.y + 40;
+  const pedX = d.x + 190;
+  const drawer = { x: pedX + 10, y: top + 30, w: 150, h: 46 };
+
+  // The coat on its peg.
+  const cx = c.x + c.w / 2;
+  const coatD = `M${cx - 18} ${c.y + 34}Q${cx - 60} ${c.y + 46} ${cx - 66} ${c.y + 90}L${cx - 82} ${c.y + 360}Q${cx} ${c.y + 376} ${cx + 82} ${c.y + 360}L${cx + 66} ${c.y + 90}Q${cx + 60} ${c.y + 46} ${cx + 18} ${c.y + 34}Z`;
+
+  // The crank on its nail: socket, arm and wooden grip.
+  const nx = k.x + 90;
+  const ny = k.y + 24;
+  const crankShape = `M${nx - 16} ${ny - 6}h32v34h-9v78h44q10 0 10 10t-10 10h-60v-98h-7Z`;
+
+  // The oil can on the tool chest: tapered body, a cap, a long spout and a handle.
+  const ox = oc.x + 80;
+  const ob = oc.y + 140;
+  const canD = `M${ox - 36} ${ob}L${ox - 26} ${ob - 58}Q${ox} ${ob - 76} ${ox + 26} ${ob - 58}L${ox + 36} ${ob}Z`;
+  const spout = `M${ox + 18} ${ob - 52}L${oc.x + oc.w - 8} ${oc.y + 10}`;
+
+  const st = { x: 900, y: 600, w: 120 };
+  const doorB = boards(dr.x, dr.y, dr.w, floorY - 20 - dr.y, 40, 2113, true);
+
+  return g(
+    { class: 'adva-lodge' },
+    defs(
+      linear('adva-wl-vault', [[0, '#121418'], [1, '#2c2f36']]),
+      linear('adva-wl-floor', [[0, '#3a2c22'], [1, '#221a14']]),
+      linear('adva-wl-tin', [[0, '#6f767e'], [0.4, '#b9bfc5'], [1, '#5a6068']], false),
+      linear('adva-wl-coat', [[0, '#3d4434'], [1, '#2b3126']]),
+      radial('adva-wl-lamp', LAMP_GLOW),
+      radial('adva-wl-fire', [[0, '#ff9a4d', 0.55], [0.5, '#ff7a33', 0.15], [1, '#ff7a33', 0]])
+    ),
+    // Walls: stone above a boarded dado, a low vault.
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 80, 1600, 480, 28, 64, 2106, '#4b4b51'),
+    vault('adva-wl-vault', 150, 20, [300, 1300], 2107),
+    rect(0, 560, 1600, floorY - 560, '#4a3628'),
+    line(wains.grain, '#3a2a1f', 1.2),
+    line(wains.seams, '#261c15', 2.5),
+    rect(0, 552, 1600, 12, '#5a4532'),
+    line('M0 553 h1600', '#a08566', 1.5),
+    ellipse(st.x + st.w / 2, 660, 380, 260, 'url(#adva-wl-fire)'),
+    // Floor: boards and a rag rug.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-wl-floor)'),
+    rect(0, floorY - 6, 1600, 8, '#1d1712'),
+    line(floorLines, '#1a130e', 2.5),
+    line(floorJoints, '#1a130e', 2),
+    ellipse(760, 840, 230, 36, '#4a3a4a'),
+    line(ell(760, 840, 205, 30) + ell(760, 840, 150, 22) + ell(760, 840, 90, 13), '#6e5a6a', 4),
+    // Bunks on the left: two tiers, blankets and a pillow.
+    path(box(6, 300, 14, floorY - 300) + box(186, 300, 14, floorY - 300), '#4a3626'),
+    path(box(0, 430, 200, 22) + box(0, 650, 200, 22), '#5a412e'),
+    path(box(0, 402, 194, 30) + box(0, 622, 194, 30), '#8c826e'),
+    path(`M60 404Q120 396 194 404V452Q150 470 112 458Q80 470 60 452Z M40 624Q120 616 194 624V680Q140 700 100 684Q60 700 40 680Z`, '#6a3f35'),
+    line(`M60 420Q127 412 194 420M40 640Q117 632 194 640M72 440h112M54 664h130`, '#8a5a48', 2.5),
+    path(ell(28, 398, 26, 10) + ell(20, 618, 22, 10), '#b6ad98'),
+    line(`M6 300h14M186 300h14`, '#a08566', 2),
+    // Shelves with logbooks above the desk.
+    rect(d.x - 10, 330, d.w + 20, 12, '#5a412e'),
+    rect(d.x - 10, 440, d.w + 20, 12, '#5a412e'),
+    line(`M${d.x - 10} 331h${d.w + 20}M${d.x - 10} 441h${d.w + 20}`, '#a08566', 1.5),
+    path(`M${d.x + 6} 342l0 26l22 -26Z M${d.x + d.w - 28} 342l22 0l0 26Z M${d.x + 6} 452l0 26l22 -26Z M${d.x + d.w - 28} 452l22 0l0 26Z`, '#3a2c21'),
+    ...shelfA.covers.map((dd, i) => path(dd, cloth[i] ?? '#555')),
+    ...shelfB.covers.map((dd, i) => path(dd, cloth[(i + 1) % 3] ?? '#555')),
+    line(shelfA.bands + shelfB.bands, '#c9a052', 1.5, { opacity: 0.55 }),
+    path(`M${d.x + d.w - 52} 330l-4 -46h34l-4 46Z`, '#7a4f36'),
+    path(`M${d.x + 6} 440l0 -20h44l0 20Z M${d.x + 10} 420l0 -14h36l0 14Z`, '#4f3b2c'),
+    // Chair behind the desk.
+    path(box(d.x + 70, top - 100, 12, 100) + box(d.x + 150, top - 100, 12, 100), '#4a3626'),
+    path(box(d.x + 70, top - 104, 92, 14) + box(d.x + 74, top - 66, 84, 8), '#5a412e'),
+    // The desk with its drawer; on it a logbook open, an inkwell and a candle.
+    ellipse(d.x + d.w / 2, floorY + 2, d.w / 2 + 30, 9, SHADOW, { opacity: 0.45 }),
+    rect(d.x + 14, top + 18, 18, floorY - top - 18, '#4a3626'),
+    rect(pedX, top + 18, d.w - 190 - 10, floorY - top - 18, '#5a412e'),
+    line(grain(pedX, top + 18, d.w - 200, floorY - top - 18, 4, 2108), '#4a3626', 1.2),
+    rect(drawer.x, drawer.y, drawer.w, drawer.h, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
+    rect(drawer.x, drawer.y + 70, drawer.w, 120, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
+    path(`M${drawer.x + drawer.w / 2 - 18} ${drawer.y + 20}h36v8h-36Z`, '#a8823b'),
+    ellipse(drawer.x + drawer.w / 2, drawer.y + 130, 6, 6, '#a8823b'),
+    rect(d.x, top, d.w, 22, '#6b4f38'),
+    line(grain(d.x, top, d.w, 22, 2, 2109), '#4a3626', 1.2),
+    path(`M${d.x + 40} ${top}L${d.x + 60} ${top - 12}L${d.x + 120} ${top - 8}L${d.x + 180} ${top - 12}L${d.x + 196} ${top}Z`, '#d8ccb0'),
+    line(`M${d.x + 120} ${top - 8}L${d.x + 118} ${top}` + range(4).map((i) => `M${d.x + 66 + i * 12} ${top - 9 + i * 2}l40 0M${d.x + 128 + i * 12} ${top - 8 + i * 2}l38 0`).join(''), '#7a6e5a', 1.2),
+    path(`M${d.x + 216} ${top}l2 -18h18l2 18Z`, '#23262b'),
+    line(`M${d.x + 230} ${top - 18}l22 -34`, '#d8ccb0', 2),
+    path(box(d.x + 260, top - 18, 70, 6) + box(d.x + 262, top - 12, 66, 6) + box(d.x + 258, top - 6, 72, 6), '#5d3a2e'),
+    rect(d.x + 300, top - 52, 10, 34, '#e8dcc0'),
+    path(`M${d.x + 292} ${top - 18}h26l-4 -6h-18Z`, BRASS),
+    ellipse(d.x + 305, top - 60, 4, 9, '#ffd38a'),
+    ellipse(d.x + 305, top - 54, 70, 60, 'url(#adva-wl-lamp)'),
+    line(`M${d.x} ${top + 1}h${d.w}M${drawer.x} ${drawer.y + 1}h${drawer.w}`, RIM, 2.5, { opacity: 0.8 }),
+    // A peg rail with the coat, a cap and a scarf.
+    rect(c.x - 40, c.y + 4, c.w + 90, 12, '#5a412e'),
+    line(`M${c.x - 40} ${c.y + 5}h${c.w + 90}`, '#a08566', 1.5),
+    path(ell(c.x - 14, c.y + 20, 5, 5) + ell(cx, c.y + 20, 5, 5) + ell(c.x + c.w + 30, c.y + 20, 5, 5), '#2a211a'),
+    path(`M${c.x - 34} ${c.y + 24}q20 -12 40 0l-4 14h-32Z`, '#3a3f48'),
+    path(`M${c.x + c.w + 22} ${c.y + 22}l16 0l-4 150l-10 0Z M${c.x + c.w + 34} ${c.y + 22}l10 0l6 120l-10 0Z`, '#7a3f32'),
+    line(range(5).map((i) => `M${c.x + c.w + 20 + i * 3} ${c.y + 170}l-2 12`).join(''), '#7a3f32', 2),
+    path(coatD, SHADOW, { opacity: 0.3, transform: 'translate(10 12)' }),
+    path(coatD, 'url(#adva-wl-coat)'),
+    path(`M${cx - 66} ${c.y + 96}Q${cx - 92} ${c.y + 220} ${cx - 86} ${c.y + 300}L${cx - 68} ${c.y + 300}Q${cx - 70} ${c.y + 200} ${cx - 54} ${c.y + 120}Z M${cx + 66} ${c.y + 96}Q${cx + 92} ${c.y + 220} ${cx + 86} ${c.y + 300}L${cx + 68} ${c.y + 300}Q${cx + 70} ${c.y + 200} ${cx + 54} ${c.y + 120}Z`, '#2b3126'),
+    path(`M${cx - 18} ${c.y + 34}L${cx} ${c.y + 150}L${cx + 18} ${c.y + 34}L${cx + 30} ${c.y + 60}L${cx + 4} ${c.y + 170}L${cx - 4} ${c.y + 170}L${cx - 30} ${c.y + 60}Z`, '#232820'),
+    line(`M${cx} ${c.y + 170}L${cx + 2} ${c.y + 368}M${cx - 40} ${c.y + 240}h28M${cx - 46} ${c.y + 300}h30`, '#1c2019', 2.5),
+    path(ell(cx + 10, c.y + 200, 4, 4) + ell(cx + 10, c.y + 250, 4, 4) + ell(cx + 10, c.y + 300, 4, 4), '#a8823b'),
+    path(`M${cx + 24} ${c.y + 236}h44l-2 40h-40Z`, '#2b3126'),
+    path(`M${cx + 34} ${c.y + 238}l8 -22l20 6l-6 18Z`, '#e3d8bd'),
+    line(`M${cx + 24} ${c.y + 237}h44`, '#1c2019', 2),
+    line(`M${cx - 18} ${c.y + 36}Q${cx - 60} ${c.y + 48} ${cx - 66} ${c.y + 92}L${cx - 82} ${c.y + 360}`, RIM, 2.5, { opacity: 0.75 }),
+    path(`M${cx - 44} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z M${cx + 12} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z`, '#2b221b'),
+    // The stove: iron box on legs, a glowing grate, a kettle, the pipe up into the vault.
+    rect(st.x + 34, 120, 18, st.y - 120, '#26292e'),
+    line(`M${st.x + 34} 120h18M${st.x + 34} 300h18M${st.x + 34} 460h18`, '#3c4148', 5),
+    path(`M${st.x + 34} 128 q0 -40 -40 -40h-60v18h60q22 0 22 22Z`, '#26292e'),
+    line(`M${st.x + 50} ${st.y}V128`, IRON_LIT, 1.5, { opacity: 0.5 }),
+    ellipse(st.x + st.w / 2, floorY + 2, 80, 7, SHADOW, { opacity: 0.45 }),
+    path(box(st.x + 8, floorY - 24, 10, 24) + box(st.x + st.w - 18, floorY - 24, 10, 24), '#1d2025'),
+    rect(st.x, st.y, st.w, floorY - st.y - 22, '#2f343b', { rx: 6 }),
+    rect(st.x - 6, st.y - 8, st.w + 12, 12, '#23262b', { rx: 3 }),
+    rect(st.x + 20, st.y + 50, st.w - 40, 60, '#1a1c20', { rx: 4 }),
+    path(range(5).map((i) => box(st.x + 28 + i * 14, st.y + 60, 6, 40)).join(''), '#ff8a3d'),
+    path(range(5).map((i) => box(st.x + 29 + i * 14, st.y + 80, 4, 18)).join(''), '#ffd38a'),
+    line(`M${st.x + 4} ${st.y + 6}h${st.w - 8}`, IRON_LIT, 1.5, { opacity: 0.6 }),
+    path(`M${st.x + 62} ${st.y - 8}q0 -36 26 -36q26 0 26 36Z`, '#3c4148'),
+    line(`M${st.x + 112} ${st.y - 26}l14 -10M${st.x + 76} ${st.y - 38}q12 -20 24 0`, '#3c4148', 4),
+    path(smoke(st.x + 128, st.y - 46, 2110, 4), '#cfd3d8', { opacity: 0.16 }),
+    // The crank on its nail (gone once taken: a clean shape on the wall where it hung).
+    line(`M${nx} ${ny - 4}l0 -6`, '#1d2025', 4),
+    crankGone
+      ? path(crankShape, '#5a5f68', { opacity: 0.35 })
+      : g(
+          {},
+          path(crankShape, SHADOW, { opacity: 0.35, transform: 'translate(6 7)' }),
+          path(crankShape, '#3c4148'),
+          rect(nx - 6, ny + 6, 12, 12, '#0b0d12'),
+          rect(nx + 16, ny + 106, 58, 20, '#7a5a3c', { rx: 9 }),
+          line(`M${nx + 22} ${ny + 110}h44`, '#a8865f', 2),
+          line(`M${nx - 16} ${ny + 28}v-34h32M${nx - 7} ${ny + 30}v84`, RIM, 2.5, { opacity: 0.8 })
+        ),
+    // A rope coil and a tide board with a scratched grid beside the door.
+    line(ell(1240, 330, 22, 40) + ell(1240, 332, 14, 30), '#a08560', 4),
+    rect(1210, 400, 110, 140, '#6b5a44', { stroke: '#3a2c21', 'stroke-width': 4 }),
+    line(range(5).map((i) => seg(1216, 420 + i * 24, 1314, 420 + i * 24)).join('') + range(3).map((i) => seg(1240 + i * 28, 404, 1240 + i * 28, 536)).join(''), '#3a2c21', 1.5),
+    line('M1222 512 L1250 470 L1278 492 L1306 430', '#2b3f5a', 3),
+    // Tool chest with the oil can on it (gone once taken: a ring of old oil).
+    ellipse(oc.x + oc.w / 2, floorY + 2, 110, 7, SHADOW, { opacity: 0.45 }),
+    rect(oc.x - 20, ob, oc.w + 40, floorY - ob, '#5a412e'),
+    line(grain(oc.x - 20, ob, oc.w + 40, floorY - ob, 3, 2111), '#4a3626', 1.2),
+    line(`M${oc.x - 20} ${ob + 14}h${oc.w + 40}`, '#3a2c21', 3),
+    line(`M${oc.x - 20} ${ob + 1}h${oc.w + 40}`, '#a08566', 1.5),
+    path(box(oc.x - 4, ob + 26, 16, 6) + box(oc.x + oc.w - 12, ob + 26, 16, 6), '#2b2724'),
+    canGone
+      ? ellipse(ox, ob + 2, 34, 4, '#2a2016', { opacity: 0.8 })
+      : g(
+          {},
+          ellipse(ox, ob + 2, 40, 5, SHADOW, { opacity: 0.4 }),
+          line(`M${ox - 28} ${ob - 46}Q${ox - 60} ${ob - 46} ${ox - 56} ${ob - 20}Q${ox - 52} ${ob - 6} ${ox - 32} ${ob - 10}`, '#4a5058', 6),
+          line(spout, '#4a5058', 7),
+          line(spout, '#c9ced3', 1.5, { opacity: 0.7, transform: 'translate(-1 -2)' }),
+          path(canD, 'url(#adva-wl-tin)', { stroke: '#3a3f46', 'stroke-width': 3 }),
+          line(`M${ox - 32} ${ob - 18}h64M${ox - 28} ${ob - 44}h56`, '#3a3f46', 3),
+          rect(ox - 8, ob - 84, 16, 14, '#4a5058', { rx: 3 }),
+          path(`M${oc.x + oc.w - 9} ${oc.y + 12}q-2 6 0 9q2 -3 0 -9Z`, '#c8a25a'),
+          line(`M${ox - 25} ${ob - 56}Q${ox} ${ob - 74} ${ox + 25} ${ob - 56}`, RIM, 2.5, { opacity: 0.85 })
+        ),
+    // Door back to the hall.
+    path(`M${dr.x - 24} ${floorY}V${dr.y + 50}Q${dr.x - 24} ${dr.y - 24} ${dr.x + dr.w / 2} ${dr.y - 24}Q${dr.x + dr.w + 24} ${dr.y - 24} ${dr.x + dr.w + 24} ${dr.y + 50}V${floorY}Z`, '#5c626d'),
+    line(masonry(dr.x - 24, dr.y - 24, dr.w + 48, floorY - dr.y + 24, 36, 40, 2112), WALL_JOINT, 1.4),
+    path(`M${dr.x} ${floorY - 20}V${dr.y + 50}Q${dr.x} ${dr.y} ${dr.x + dr.w / 2} ${dr.y}Q${dr.x + dr.w} ${dr.y} ${dr.x + dr.w} ${dr.y + 50}V${floorY - 20}Z`, '#3d2e23'),
+    line(doorB.seams, '#241a13', 2.5),
+    line(doorB.grain, '#33261c', 1.2),
+    path(box(dr.x, dr.y + 70, dr.w, 16) + box(dr.x, floorY - 100, dr.w, 16), '#2b2724'),
+    line(ell(dr.x + 30, dr.y + 240, 11, 11), '#a8823b', 4),
+    rect(dr.x - 30, floorY - 20, dr.w + 60, 20, '#5f6571'),
+    line(`M${dr.x - 30} ${floorY - 19}h${dr.w + 60}`, WALL_LIT, 1.5, { opacity: 0.6 }),
+    line(`M${dr.x} ${floorY - 20}V${dr.y + 50}Q${dr.x} ${dr.y} ${dr.x + dr.w / 2} ${dr.y}Q${dr.x + dr.w} ${dr.y} ${dr.x + dr.w} ${dr.y + 50}V${floorY - 20}`, RIM, 2.5, { opacity: 0.7 }),
+    // The keepers' lamp and a drip from the vault into a bucket.
+    hangingLamp(560, 40, 190, 'adva-wl-lamp'),
+    path(`M1262 ${floorY + 30}l6 -44h52l6 44Z`, '#6a4c33'),
+    line(`M1264 ${floorY + 2}h60M1266 ${floorY + 20}h56`, '#2b2724', 4),
+    ellipse(1294, floorY - 14, 26, 5, '#2a3340'),
+    line(ell(1294, floorY - 14, 12, 2.5), '#a9b4c4', 1.2, { opacity: 0.6 }),
+    path(`M1294 150q-4 8 0 11q4 -3 0 -11ZM1294 520q-3 6 0 8q3 -2 0 -8Z`, DROP, { opacity: 0.85 })
+  );
+}
+
+/** The near arch we came through, framing the left edge: a dark pier whose soffit curves away overhead. */
+function nearArch(x: number): SVGGElement {
+  const curve = `M${x + 300} -20Q${x + 40} -4 ${x} 320V900`;
+  const joints =
+    range(14).map((i) => seg(-20, 340 + i * 42, x, 340 + i * 42)).join('') +
+    range(7)
+      .map((i) => {
+        const t = (i + 1) / 8;
+        const px = (1 - t) * (1 - t) * (x + 300) + 2 * t * (1 - t) * (x + 40) + t * t * x;
+        const py = (1 - t) * (1 - t) * -20 + 2 * t * (1 - t) * -4 + t * t * 320;
+        return seg(px, py, -20, py - 30 * (1 - t));
+      })
+      .join('');
+  return g({}, path(`${curve}H-20V-20Z`, '#2a2e35'), line(joints, '#1d2025', 1.5), line(curve, '#c9a77a', 2.5, { opacity: 0.55 }));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Gallery
+
+interface SluiceWheel {
+  cx: number;
+  cy: number;
+  r: number;
+  seed: number;
+  mark: Creature | 'keepers';
+  /** The hub: a fitted crank, an empty square socket (crank missing) or a plain axle nut. */
+  hub: 'crank' | 'socket' | 'nut';
+  rust: boolean;
+  oiled: boolean;
+  /** Sluice state shown by the dial's pointer (null: no dial). */
+  open: boolean | null;
+}
+
+/** A sluice wheel on its stone plinth: iron rim with handle knobs, a marked plate above, a dial with a pointer below. */
+function sluiceWheel(w: SluiceWheel): SVGGElement {
+  const { cx, cy, r } = w;
+  const base = 700;
+  const plinthTop = cy + Math.round(r * 0.55);
+  const polar = (a: number, rr: number): readonly [number, number] => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+  const n = w.mark === 'keepers' ? 8 : 6;
+  const spokes = range(n)
+    .map((i) => {
+      const a = (i * 2 * Math.PI) / n + 0.3;
+      const [x0, y0] = polar(a, 18);
+      const [x1, y1] = polar(a, r - 6);
+      return seg(x0, y0, x1, y1);
+    })
+    .join('');
+  const knobs = range(8).map((i) => ell(...polar((i * Math.PI) / 4 + 0.15, r + 15), 7, 7)).join('');
+  const stems = range(8)
+    .map((i) => {
+      const a = (i * Math.PI) / 4 + 0.15;
+      return seg(...polar(a, r), ...polar(a, r + 14));
+    })
+    .join('');
+  const [ax, ay] = polar(3.6, r + 6);
+  const [bx, by] = polar(5.3, r + 6);
+  const rimLight = `M${r1(ax)} ${r1(ay)}A${r + 6} ${r + 6} 0 0 1 ${r1(bx)} ${r1(by)}`;
+
+  // Plate above the wheel with its mark.
+  const plateW = w.mark === 'keepers' ? 110 : 84;
+  const plateY = cy - r - 66;
+  const plate = g(
+    {},
+    line(seg(cx, cy, cx, plateY + 40), IRON, 9),
+    rect(cx - plateW / 2, plateY, plateW, 50, BRASS, { rx: 8, stroke: BRASS_DARK, 'stroke-width': 3 }),
+    line(`M${cx - plateW / 2 + 4} ${plateY + 4}h${plateW - 8}`, BRASS_LIT, 1.5, { opacity: 0.8 }),
+    w.mark === 'keepers' ? line(keepersMark(cx, plateY + 25, 16), '#3d372f', 3.5) : creature(w.mark, cx + (w.mark === 'heron' ? 4 : 0), plateY + 25, 0.82, '#3d372f')
+  );
+
+  // Dial on the plinth: a shut-gate sign on the left, flowing water on the right, a pointer at one of them.
+  let dial: SVGGElement = g({});
+  if (w.open !== null) {
+    const dy = base - 8;
+    const sa = -Math.PI / 2 - 0.95;
+    const oa = -Math.PI / 2 + 0.95;
+    const [sx, sy] = [cx + 40 * Math.cos(sa), dy + 40 * Math.sin(sa)];
+    const [fx, fy] = [cx + 40 * Math.cos(oa), dy + 40 * Math.sin(oa)];
+    const a = w.open ? oa + 0.12 : sa - 0.12;
+    const tip = [cx + 30 * Math.cos(a), dy + 30 * Math.sin(a)] as const;
+    const head = (k: number) => [tip[0] + 11 * Math.cos(a + k), tip[1] + 11 * Math.sin(a + k)] as const;
+    dial = g(
+      {},
+      path(`M${cx - 58} ${dy}A58 58 0 0 1 ${cx + 58} ${dy}Z`, BRASS, { stroke: BRASS_DARK, 'stroke-width': 3 }),
+      path(box(sx - 7, sy - 9, 14, 18), '#3d372f'),
+      line(seg(sx - 12, sy - 11, sx - 12, sy + 11) + seg(sx + 12, sy - 11, sx + 12, sy + 11) + `M${r1(fx - 12)} ${r1(fy - 5)}q6 -6 12 0t12 0M${r1(fx - 12)} ${r1(fy + 5)}q6 -6 12 0t12 0`, '#3d372f', 3),
+      line(`M${cx} ${dy}L${r1(tip[0])} ${r1(tip[1])}`, '#1d2025', 6),
+      path(`M${r1(tip[0] + 8 * Math.cos(a))} ${r1(tip[1] + 8 * Math.sin(a))}L${r1(head(2.3)[0])} ${r1(head(2.3)[1])}L${r1(head(-2.3)[0])} ${r1(head(-2.3)[1])}Z`, '#1d2025'),
+      ellipse(cx, dy, 7, 7, '#1d2025'),
+      line(`M${cx - 56} ${dy - 2}A56 56 0 0 1 ${cx - 18} ${dy - 53}`, BRASS_LIT, 1.5, { opacity: 0.8 })
+    );
+  }
+
+  // Hub: crank, empty socket or nut.
+  let hub: SVGGElement;
+  if (w.hub === 'crank') {
+    const [ex, ey] = polar(0.75, r * 0.62);
+    hub = g(
+      {},
+      line(`M${cx} ${cy}L${r1(ex)} ${r1(ey)}`, '#1d2025', 18),
+      line(`M${cx} ${cy}L${r1(ex)} ${r1(ey)}`, '#5a616c', 12),
+      ellipse(ex + 3, ey + 4, 15, 15, '#5a412e'),
+      ellipse(ex, ey, 13, 13, '#7a5a3c', { stroke: '#3a2c21', 'stroke-width': 2 }),
+      line(`M${r1(ex - 8)} ${r1(ey - 5)}a10 10 0 0 1 10 -6`, '#c9a77a', 2),
+      ellipse(cx, cy, 16, 16, '#3c4148', { stroke: '#1d2025', 'stroke-width': 3 }),
+      line(`M${cx - 4} ${cy - 6}L${r1(ex - 4)} ${r1(ey - 6)}`, RIM, 2, { opacity: 0.8 })
+    );
+  } else if (w.hub === 'socket') {
+    hub = g({}, ellipse(cx, cy, 20, 20, '#3a4048', { stroke: '#1d2025', 'stroke-width': 3 }), rect(cx - 8, cy - 8, 16, 16, '#050608'), line(`M${cx - 8} ${cy + 8}h16v-16`, IRON_LIT, 1.5, { opacity: 0.7 }));
+  } else {
+    hub = g({}, ellipse(cx, cy, 20, 20, '#3a4048', { stroke: '#1d2025', 'stroke-width': 3 }), path(range(6).map((i) => `${i ? 'L' : 'M'}${r1(cx + 10 * Math.cos((i * Math.PI) / 3))} ${r1(cy + 10 * Math.sin((i * Math.PI) / 3))}`).join('') + 'Z', '#2b3036'));
+  }
+
+  const rust = w.rust
+    ? g(
+        {},
+        path(range(18).map((i) => ell(...polar(hash(i, w.seed) * Math.PI * 2, r - 4 + (hash(i, w.seed + 1) - 0.5) * 12), 6 + hash(i, w.seed + 2) * 9, 4 + hash(i, w.seed + 3) * 5)).join('') + ell(cx, cy, 24, 22) + range(6).map((i) => ell(...polar(hash(i, w.seed + 4) * Math.PI * 2, 30 + hash(i, w.seed + 5) * (r - 40)), 5 + hash(i, w.seed + 6) * 5, 4)).join(''), '#7a3e1c'),
+        path(range(14).map((i) => ell(...polar(hash(i, w.seed + 7) * Math.PI * 2, r - 2 + (hash(i, w.seed + 8) - 0.5) * 8), 2 + hash(i, w.seed + 9) * 5, 2 + hash(i, w.seed + 10) * 3)).join('') + ell(cx - 6, cy - 4, 10, 8), '#b0652e'),
+        path(range(6).map((i) => box(cx - 50 + i * 18 + hash(i, w.seed + 11) * 8, plinthTop - 10, 3 + hash(i, w.seed + 12) * 4, 40 + hash(i, w.seed + 13) * 80)).join(''), '#7a3e1c', { opacity: 0.55 })
+      )
+    : g({});
+  const oil = w.oiled
+    ? g(
+        {},
+        line(ell(cx, cy, 26, 26), '#15171a', 3, { opacity: 0.7 }),
+        line(`M${cx - 14} ${cy - 12}A18 18 0 0 1 ${cx + 8} ${cy - 17}`, '#e8eef5', 2.5, { opacity: 0.7 }),
+        path(`M${cx + 4} ${cy + 26}q-4 8 0 11q4 -3 0 -11Z`, '#c8a25a')
+      )
+    : g({});
+
+  return g(
+    {},
+    plate,
+    ellipse(cx, base + 4, 96, 9, SHADOW, { opacity: 0.45 }),
+    rect(cx - 64, plinthTop, 128, base - plinthTop, '#5a606b'),
+    line(masonry(cx - 64, plinthTop + 4, 128, base - plinthTop - 4, 30, 44, w.seed + 20), WALL_JOINT, 1.4),
+    rect(cx - 74, plinthTop - 12, 148, 14, '#666c78'),
+    line(`M${cx - 74} ${plinthTop - 11}h148`, WALL_LIT, 1.5, { opacity: 0.6 }),
+    line(`M${cx - 52} ${plinthTop - 12}L${cx} ${cy}L${cx + 52} ${plinthTop - 12}`, IRON, 12),
+    dial,
+    line(stems, '#2b3036', 5),
+    path(knobs, '#3a4048', { stroke: '#1d2025', 'stroke-width': 2 }),
+    line(spokes, '#2b3036', 9),
+    line(ell(cx, cy, r, r), '#2b3036', 14),
+    line(ell(cx, cy, r - 9, r - 9), '#3c434c', 2),
+    hub,
+    rust,
+    oil,
+    line(rimLight, RIM, 2.5, { opacity: 0.8 })
+  );
+}
+
+function gallery(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.gallery;
+  const floorY = 700;
+  const centre = (k: Creature) => s[k].x + s[k].w / 2;
+  const kw = s.wheel;
+  const kcx = kw.x + kw.w / 2;
+  const kcy = 480;
+  const piers = [130, 500, 860, 1210];
+  const pipes = [centre('heron') + 125, centre('fish') + 125, centre('frog') + 108, kcx + 150];
+  const back = s.hall;
+  const down = s.gauges;
+
+  const pipeD = pipes.map((x) => box(x - 14, 196, 28, floorY + 8 - 196)).join('');
+  const flanges = pipes.map((x) => box(x - 20, 300, 40, 10) + box(x - 20, 520, 40, 10)).join('') + range(8).map((i) => box(60 + i * 220, 140, 10, 60)).join('');
+  const runs = 'M-10 150h1620v20h-1620Z M-10 182h1620v14h-1620Z';
+  const elbows = pipes.map((x) => `M${x - 14} 196q0 -12 -12 -14h52q-12 2 -12 14Z`).join('');
+
+  return g(
+    { class: 'adva-gallery' },
+    defs(
+      linear('adva-wg-vault', [[0, '#101216'], [1, '#2a2e36']]),
+      linear('adva-wg-floor', STONE_FLOOR),
+      linear('adva-wg-warm', [[0, '#f3b061', 0.3], [1, '#f3b061', 0]], false),
+      radial('adva-wg-lamp', LAMP_GLOW),
+      radial('adva-wg-below', [[0, '#f3b061', 0.4], [1, '#f3b061', 0]])
+    ),
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 80, 1600, floorY - 80, 30, 80, 2201),
+    vault('adva-wg-vault', 130, -40, piers.map((x) => x + 18), 2202),
+    path(piers.map((x) => box(x, 196, 36, floorY - 196)).join(''), PIER),
+    line(piers.map((x) => range(12).map((i) => seg(x, 220 + i * 40, x + 36, 220 + i * 40)).join('')).join(''), WALL_JOINT, 1.5),
+    line(piers.map((x) => seg(x + 1, 196, x + 1, floorY)).join(''), WALL_LIT, 1.4, { opacity: 0.35 }),
+    // Old flood line and stains low on the wall.
+    line('M0 590 Q400 584 800 592 T1600 586', '#c9c2b0', 1.6, { opacity: 0.22 }),
+    rect(0, 592, 1600, floorY - 592, '#252a24', { opacity: 0.3 }),
+    // Pipes: two runs under the vault, a drop to the floor beside each wheel.
+    path(runs + pipeD + elbows, '#343941'),
+    path(flanges, '#2b3036'),
+    line('M-10 151h1620M-10 183h1620', IRON_LIT, 1.5, { opacity: 0.5 }),
+    line(pipes.map((x) => seg(x - 7, 200, x - 7, floorY)).join(''), IRON_LIT, 2, { opacity: 0.45 }),
+    line(pipes.map((x) => seg(x + 9, 200, x + 9, floorY)).join(''), SHADOW, 3, { opacity: 0.35 }),
+    path(pipes.map((x) => ell(x, floorY + 8, 26, 6)).join(''), '#1d2025'),
+    path(pipes.map((x) => box(x - 64, 612, 50, 16)).join(''), '#3a4048'),
+    // The four wheels.
+    ...(['heron', 'fish', 'frog'] as const).map((k, i) =>
+      sluiceWheel({
+        cx: centre(k),
+        cy: 520,
+        r: 84,
+        seed: 2210 + i * 40,
+        mark: k,
+        hub: k === 'heron' ? (isSet(state, 'heron-crank') ? 'crank' : 'socket') : 'nut',
+        rust: k === 'frog' && !isSet(state, 'frog-free'),
+        oiled: k === 'frog' && isSet(state, 'frog-free'),
+        open: isSet(state, `${k}-open`)
+      })
+    ),
+    sluiceWheel({ cx: kcx, cy: kcy, r: 112, seed: 2330, mark: 'keepers', hub: 'nut', rust: false, oiled: false, open: null }),
+    // Floor: flagstones, iron grates over the channels, puddles.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-wg-floor)'),
+    rect(0, floorY, 1600, 6, '#16181c'),
+    line(flagstones(floorY + 6, 800, 420, 2203), '#16181c', 2),
+    line(flagstones(floorY + 6, 800, 420, 2203), '#6d727c', 1, { transform: 'translate(0 2)', opacity: 0.3 }),
+    path(pipes.map((x) => ell(x, floorY + 8, 26, 6)).join(''), '#1d2025'),
+    path(box(470, 790, 220, 34) + box(930, 790, 220, 34), '#121418'),
+    line(range(11).map((i) => seg(480 + i * 20, 792, 476 + i * 20, 822) + seg(940 + i * 20, 792, 936 + i * 20, 822)).join(''), '#3c424b', 4),
+    line('M470 791h220M930 791h220', IRON_LIT, 1.5, { opacity: 0.5 }),
+    // Back to the hall: a near pier and warm lamplight falling through the arch onto two worn steps.
+    path(`M${back.x - 40} 900L${back.x + 40} ${back.y}L${back.x + back.w + 60} ${back.y}L${back.x + back.w + 160} 900Z`, 'url(#adva-wg-warm)'),
+    ...range(3).map((i) => {
+      const y = 900 - (i + 1) * 54;
+      const x1 = back.x + back.w - i * 80;
+      return g(
+        {},
+        path(`M${back.x - 40} ${y}L${x1} ${y}L${x1 + 30} ${y + 22}L${back.x - 40} ${y + 22}Z`, '#8a7f72'),
+        rect(back.x - 40, y + 22, x1 - back.x + 70, 32, '#4a4f59'),
+        line(grain(back.x - 30, y + 26, x1 - back.x + 50, 26, 2, 2204 + i), '#30343b', 1.2),
+        line(`M${back.x - 40} ${y + 22}H${x1 + 30}L${x1} ${y}`, RIM, 2, { opacity: 0.7 })
+      );
+    }),
+    nearArch(back.x + 14),
+    // Steps down to the gauge room, lit from below.
+    ellipse(down.x + down.w / 2, down.y + 20, 150, 50, 'url(#adva-wg-below)'),
+    stairWell(down.x + 4, down.x + down.w, 900, down.y + 6, 34, 6, 2206),
+    line(`M${down.x + 8} 900L${down.x + 8} ${down.y - 50}M${down.x + 8} ${down.y - 50}L${down.x + 44} ${down.y + 10}`, IRON, 6),
+    line(`M${down.x + 4} ${down.y + 6}H${down.x + down.w}`, RIM, 2.5, { opacity: 0.65 }),
+    // Lamps and drips.
+    hangingLamp(500, 40, 236, 'adva-wg-lamp'),
+    hangingLamp(860, -10, 236, 'adva-wg-lamp'),
+    hangingLamp(1200, 40, 236, 'adva-wg-lamp'),
+    drips([[420, 210, 820], [760, 200, 860], [1110, 210, 830], [1236, 200, 880]], 2207),
+    path(pebbles(300, 1300, 720, 900, 26, 2208, 5), '#5d616a')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Gauge room
+
+/** Small brass-plate signs for what a gauge measures: a book (reading room), steps (stair shaft), a basin (sump). */
+function gaugeSign(kind: 'room' | 'stair' | 'sump', x: number, y: number): string {
+  if (kind === 'room') return `M${x - 16} ${y - 8}q8 -4 16 0q8 -4 16 0v18q-8 -4 -16 0q-8 -4 -16 0ZM${x} ${y - 8}v18`;
+  if (kind === 'stair') return `M${x - 18} ${y + 12}h8v-7h8v-7h8v-7h8v-7h4`;
+  return `M${x - 18} ${y - 6}q0 16 18 16q18 0 18 -16ZM${x - 22} ${y - 6}h44`;
+}
+
+/** A glass gauge column in a brass frame: water up to `level` of `max`, a float on it, scratched marks beside it. */
+function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'stair' | 'sump', seed: number): SVGGElement {
+  const top = 274;
+  const bottom = 646;
+  const h = bottom - top;
+  const wy = bottom - (h * Math.min(level, max)) / max;
+  const fy = Math.max(wy - 9, top + 12);
+  const marks = range(max)
+    .map((k) => {
+      const y = bottom - (h * (k + 1)) / max;
+      return seg(cx - 104, y, cx - 56, y + (hash(k, seed) - 0.5) * 3) + range(k + 1).map((j) => seg(cx - 100 + j * 11, y - 22, cx - 97 + j * 11, y - 5)).join('');
+    })
+    .join('');
+  return g(
+    {},
+    // Scratched marks on the stone beside the glass (dark groove, pale edge).
+    line(marks, '#1d2025', 4),
+    line(marks, '#cfc8ba', 1.6, { transform: 'translate(1 1)', opacity: 0.8 }),
+    // Frame: side rods, clamps, cap and foot.
+    ellipse(cx, 702, 96, 8, SHADOW, { opacity: 0.45 }),
+    line(seg(cx - 46, 250, cx - 46, 660) + seg(cx + 46, 250, cx + 46, 660), BRASS_DARK, 9),
+    line(seg(cx - 48, 252, cx - 48, 656) + seg(cx + 44, 252, cx + 44, 656), BRASS, 3),
+    rect(cx - 34, top - 2, 68, h + 4, '#141b22'),
+    wy < bottom ? rect(cx - 34, wy, 68, bottom - wy, `url(#adva-wm-water)`) : g({}),
+    wy < bottom ? line(`M${cx - 34} ${r1(wy)}q34 6 68 0`, '#9fc3d6', 2.5, { opacity: 0.8 }) : g({}),
+    ellipse(cx, fy, 22, 9, '#c79a52', { stroke: '#5c4720', 'stroke-width': 2.5 }),
+    line(`M${cx - 18} ${r1(fy - 3)}q18 -6 36 0`, '#f0d48e', 1.5),
+    rect(cx - 26, top + 6, 10, h - 12, '#ffffff', { opacity: 0.12, rx: 4 }),
+    rect(cx + 18, top + 6, 4, h - 12, '#ffffff', { opacity: 0.08 }),
+    rect(cx - 34, top - 2, 68, h + 4, 'none', { stroke: '#7a8b96', 'stroke-width': 2, opacity: 0.6 }),
+    path(box(cx - 54, 330, 108, 12) + box(cx - 54, 460, 108, 12) + box(cx - 54, 590, 108, 12), BRASS),
+    line(`M${cx - 54} 331h108M${cx - 54} 461h108M${cx - 54} 591h108`, BRASS_LIT, 1.2, { opacity: 0.8 }),
+    path(`M${cx - 62} ${top}Q${cx - 62} 222 ${cx} 214Q${cx + 62} 222 ${cx + 62} ${top}Z`, BRASS, { stroke: BRASS_DARK, 'stroke-width': 3 }),
+    ellipse(cx, 246, 26, 22, '#e2c27a', { stroke: BRASS_DARK, 'stroke-width': 2.5 }),
+    line(gaugeSign(kind, cx, 248), '#3d372f', 3),
+    rect(cx - 66, bottom, 132, 20, BRASS, { stroke: BRASS_DARK, 'stroke-width': 3 }),
+    rect(cx - 74, 664, 148, 38, '#5a606b'),
+    line(`M${cx - 74} 665h148`, WALL_LIT, 1.4, { opacity: 0.6 }),
+    line(`M${cx - 60} ${top}Q${cx - 60} 224 ${cx} 216M${cx - 64} ${bottom + 2}h128`, RIM, 2.5, { opacity: 0.85 })
+  );
+}
+
+function gauges(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.gauges;
+  const floorY = 702;
+  const back = s.gallery;
+  const col = (k: 'room' | 'stair' | 'sump') => s[k].x + s[k].w / 2;
+  const level = (flag: string) => state.flags[flag] ?? 0;
+
+  return g(
+    { class: 'adva-gauges' },
+    defs(
+      linear('adva-wm-vault', [[0, '#101216'], [1, '#2a2e36']]),
+      linear('adva-wm-floor', STONE_FLOOR),
+      linear('adva-wm-water', [[0, '#3a6478'], [1, '#14262f']]),
+      linear('adva-wm-warm', [[0, '#f3b061', 0.28], [1, '#f3b061', 0]]),
+      radial('adva-wm-lamp', LAMP_GLOW)
+    ),
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 60, 1600, floorY - 60, 28, 66, 2301),
+    vault('adva-wm-vault', 170, 10, [560, 1040], 2302),
+    // A manifold pipe low on the wall feeding the three columns.
+    rect(0, 690, 1600, 14, '#343941'),
+    line('M0 691h1600', IRON_LIT, 1.5, { opacity: 0.5 }),
+    path(range(9).map((i) => box(i * 200 + 20, 686, 12, 22)).join(''), '#2b3036'),
+    gaugeColumn(col('room'), level('room'), 3, 'room', 2303),
+    gaugeColumn(col('stair'), level('stair-water'), 2, 'stair', 2304),
+    gaugeColumn(col('sump'), level('sump'), 1, 'sump', 2305),
+    // A lectern with the keepers' log between the columns, a bench and a bucket.
+    path('M1008 702l20 -160h60l20 160Z', '#4a3626'),
+    path('M994 548l130 -30l8 26l-130 30Z', '#5a412e'),
+    path('M1006 540l56 -14l4 14l-56 14Z M1066 526l56 -14l4 14l-56 14Z', '#d8ccb0'),
+    line('M1008 535l118 -28', '#a08566', 1.5),
+    path(box(520, 650, 120, 14) + box(530, 664, 12, 38) + box(618, 664, 12, 38), '#4a3626'),
+    line('M520 651h120', '#a08566', 1.5),
+    path('M548 650l4 -30h40l4 30Z', '#6a4c33'),
+    line('M552 628h40M550 642h44', '#2b2724', 3),
+    // Floor and the steps back up to the gallery.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-wm-floor)'),
+    rect(0, floorY, 1600, 6, '#16181c'),
+    line(flagstones(floorY + 6, 800, 420, 2306), '#16181c', 2),
+    line(flagstones(floorY + 6, 800, 420, 2306), '#6d727c', 1, { transform: 'translate(0 2)', opacity: 0.3 }),
+    path(`M${back.x - 40} 900L${back.x + 20} ${back.y - 40}L${back.x + back.w} ${back.y - 40}L${back.x + back.w + 120} 900Z`, 'url(#adva-wm-warm)'),
+    ...range(3).map((i) => {
+      const y = 900 - (i + 1) * 54;
+      const x1 = back.x + back.w - i * 80;
+      return g(
+        {},
+        path(`M${back.x - 40} ${y}L${x1} ${y}L${x1 + 30} ${y + 22}L${back.x - 40} ${y + 22}Z`, '#8a7f72'),
+        rect(back.x - 40, y + 22, x1 - back.x + 70, 32, '#4a4f59'),
+        line(grain(back.x - 30, y + 26, x1 - back.x + 50, 26, 2, 2307 + i), '#30343b', 1.2),
+        line(`M${back.x - 40} ${y + 22}H${x1 + 30}L${x1} ${y}`, RIM, 2, { opacity: 0.7 })
+      );
+    }),
+    nearArch(back.x + 14),
+    // Lamps and drips.
+    hangingLamp(580, 20, 150, 'adva-wm-lamp'),
+    hangingLamp(1020, 20, 150, 'adva-wm-lamp'),
+    drips([[480, 140, 800], [1420, 160, 840], [1000, 160, 870]], 2308),
+    path(pebbles(200, 1500, 720, 900, 22, 2309, 5), '#5d616a')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Stair head
+
+function stair(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.stair;
+  const water = state.flags['stair-water'] ?? 0;
+  const seep = (state.flags.room ?? 0) > 0;
+  const cx = s.shaft.x + s.shaft.w / 2;
+  const back = s.hall;
+  // Rings down the shaft: t = 0 at the rim, 1 at the floor far below.
+  const ring = (t: number) => {
+    const u = Math.pow(t, 0.7);
+    return { cy: 500 + 76 * u, rx: 270 - 178 * u, ry: 232 - 160 * u };
+  };
+  const at = (t: number, a: number, f = 1): readonly [number, number] => {
+    const r = ring(t);
+    return [cx + f * r.rx * Math.cos(a), r.cy + f * r.ry * Math.sin(a)];
+  };
+  const pt = (p: readonly [number, number]) => `${r1(p[0])} ${r1(p[1])}`;
+  const waterT = water >= 2 ? 0.18 : water === 1 ? 0.56 : 2;
+  const wr = ring(Math.min(waterT, 1));
+
+  // Shaft walls: darker rings going down, courses and joints.
+  const shades = range(9).map((i) => {
+    const t = i / 8;
+    const r = ring(t);
+    const v = Math.round(74 - 64 * Math.pow(t, 0.6));
+    return ellipse(cx, r.cy, r.rx, r.ry, `rgb(${v} ${v + 4} ${v + 11})`);
+  });
+  let courses = '';
+  let joints = '';
+  for (let i = 1; i < 16; i++) {
+    const t = i / 16;
+    const r = ring(t);
+    courses += ell(cx, r.cy, r.rx, r.ry);
+    const t1 = (i + 1) / 16;
+    for (let j = 0; j < 14; j++) {
+      const a = ((j + (i % 2) * 0.5) / 14) * Math.PI * 2;
+      joints += `M${pt(at(t, a))}L${pt(at(t1, a))}`;
+    }
+  }
+
+  // Spiral treads from the rim down, wall to an open well; deeper treads first, in bands that darken with depth.
+  const N = 30;
+  const dA = (Math.PI * 2) / 13;
+  const a0 = -0.4;
+  const inner = 0.5;
+  const treads: SVGElement[] = [];
+  for (let band = 4; band >= 0; band--) {
+    let tops = '';
+    let risers = '';
+    let noses = '';
+    for (let j = N - 1; j >= 0; j--) {
+      if (Math.floor((j * 5) / N) !== band) continue;
+      const t = (j / N) * 0.94;
+      const t1 = ((j + 1) / N) * 0.94;
+      if (t >= waterT) continue;
+      const a = a0 + j * dA;
+      tops += `M${pt(at(t, a))}L${pt(at(t, a + dA))}L${pt(at(t, a + dA, inner))}L${pt(at(t, a, inner))}Z`;
+      risers += `M${pt(at(t, a + dA))}L${pt(at(t1, a + dA))}L${pt(at(t1, a + dA, inner))}L${pt(at(t, a + dA, inner))}Z`;
+      noses += `M${pt(at(t, a + dA))}L${pt(at(t, a + dA, inner))}`;
+    }
+    if (!tops) continue;
+    const v = Math.round(100 - band * 15);
+    const d = Math.round(v * 0.5);
+    treads.push(path(tops, `rgb(${v} ${v + 3} ${v + 9})`), path(risers, `rgb(${d} ${d + 2} ${d + 6})`), line(noses, '#c9ced6', 1.5, { opacity: 0.55 - band * 0.09 }));
+  }
+  // An iron handrail along the inner edge of the first turn.
+  const railEnd = Math.min(0.42, waterT - 0.02);
+  const railAt = (t: number): readonly [number, number] => at(t, a0 + (t / 0.94) * N * dA, inner);
+  const rail = range(40)
+    .map((i) => {
+      const [x, y] = railAt((i / 39) * railEnd);
+      return `${i ? 'L' : 'M'}${r1(x)} ${r1(y - 24)}`;
+    })
+    .join('');
+  const posts = range(7)
+    .map((i) => {
+      const [x, y] = railAt(((i + 0.3) / 7) * railEnd);
+      return seg(x, y, x, y - 24);
+    })
+    .join('');
+
+  // The bottom: a small floor and the reading room door on the far side.
+  const bot = ring(1);
+  const doorBase = bot.cy - bot.ry * 0.45;
+  const doorD = `M${cx - 30} ${r1(doorBase)}V${r1(doorBase - 44)}Q${cx - 30} ${r1(doorBase - 72)} ${cx} ${r1(doorBase - 72)}Q${cx + 30} ${r1(doorBase - 72)} ${cx + 30} ${r1(doorBase - 44)}V${r1(doorBase)}Z`;
+
+  // The way back: a doorway in the side wall, drawn flat and sheared into perspective.
+  const skew = 0.5;
+  const wallW = back.x + back.w + 40;
+  const bx = back.x + 30;
+  const bw = back.w - 50;
+  const bTop = back.y - 40;
+
+  return g(
+    { class: 'adva-stair' },
+    defs(
+      linear('adva-ws-floor', [[0, '#3c3f46'], [1, '#2a2d33']]),
+      linear('adva-ws-warm', [[0, '#e9b071', 0.55], [1, '#5a3a24', 0.25]]),
+      radial('adva-ws-lamp', LAMP_GLOW),
+      radial('adva-ws-sheen', [[0, '#8fa6bd', 0.35], [1, '#8fa6bd', 0]]),
+      radial('adva-ws-dark', [[0, '#000', 0], [0.6, '#000', 0], [1, '#000', 0.5]])
+    ),
+    // The chamber at the head of the stair: back wall, floor around the shaft.
+    rect(0, 0, 1600, 900, 'url(#adva-ws-floor)'),
+    stoneWall(0, 0, 1600, 150, 26, 70, 2401),
+    rect(0, 146, 1600, 8, '#1d2025'),
+    line(flagstones(154, 800, -300, 2402), '#1d2025', 2),
+    line(flagstones(154, 800, -300, 2402), '#7d828c', 1, { transform: 'translate(0 2)', opacity: 0.25 }),
+    // A niche with the keepers' mark and an iron ring in the back wall.
+    path(archD(1360, 90, 76, 140) + 'Z', '#23262c'),
+    line(keepersMark(1405, 100, 18), WALL_LIT, 2.5, { opacity: 0.6 }),
+    line(ell(560, 96, 14, 16), IRON, 5),
+    // Kerb around the shaft.
+    ellipse(cx, 512, 304, 266, SHADOW, { opacity: 0.35 }),
+    ellipse(cx, 506, 300, 262, '#5f6571'),
+    line(range(28).map((i) => {
+      const a = (i / 28) * Math.PI * 2;
+      return seg(cx + 272 * Math.cos(a), 500 + 234 * Math.sin(a), cx + 300 * Math.cos(a), 506 + 262 * Math.sin(a));
+    }).join(''), WALL_JOINT, 1.6),
+    line(`M${cx - 298} 500A298 260 0 0 1 ${cx + 298} 500`, WALL_LIT, 2, { opacity: 0.5 }),
+    // Down the shaft.
+    ...shades,
+    line(courses, '#14161a', 1.4, { opacity: 0.7 }),
+    line(joints, '#14161a', 1.2, { opacity: 0.6 }),
+    ellipse(cx, bot.cy, bot.rx, bot.ry, '#17191d'),
+    line(seg(cx - bot.rx * 0.8, bot.cy + 10, cx + bot.rx * 0.8, bot.cy + 10) + seg(cx - bot.rx * 0.6, bot.cy + 34, cx + bot.rx * 0.6, bot.cy + 34), '#0c0d10', 1.5),
+    path(doorD, '#4a3626', { stroke: '#6d737e', 'stroke-width': 5 }),
+    line(seg(cx - 10, doorBase - 68, cx - 10, doorBase) + seg(cx + 10, doorBase - 68, cx + 10, doorBase) + `M${cx - 30} ${r1(doorBase - 30)}h60`, '#2a1f17', 2.5),
+    ellipse(cx + 18, doorBase - 22, 3, 3, '#a8823b'),
+    seep ? path(`M${cx - 34} ${r1(doorBase)}h68q-8 16 -34 20q-26 -4 -34 -20Z`, '#2c4a5a', { opacity: 0.85 }) : g({}),
+    seep ? line(`M${cx - 30} ${r1(doorBase + 1)}h60`, '#a9d0e4', 3) : g({}),
+    // Standing black water.
+    waterT < 1
+      ? g(
+          {},
+          ellipse(cx, wr.cy, wr.rx, wr.ry, BLACK_WATER),
+          ellipse(cx + wr.rx * 0.25, wr.cy - wr.ry * 0.2, wr.rx * 0.5, wr.ry * 0.4, 'url(#adva-ws-sheen)'),
+          line(ripples(cx - wr.rx * 0.7, cx + wr.rx * 0.7, wr.cy - wr.ry * 0.5, wr.cy + wr.ry * 0.5, 16, 2403), '#8fa6bd', 1.3, { opacity: 0.4 }),
+          line(ell(cx, wr.cy, wr.rx - 2, wr.ry - 2), '#8fa6bd', 1.5, { opacity: 0.3 }),
+          line(ell(cx - 60, wr.cy + 20, 14, 4) + ell(cx - 60, wr.cy + 20, 30, 8), '#a9b4c4', 1.2, { opacity: 0.5 })
+        )
+      : g({}),
+    ...treads,
+    // The landing slab where the stair starts.
+    path(`M${pt(at(0, a0 - 0.9))}A270 232 0 0 1 ${pt(at(0, a0))}L${pt(at(0, a0, inner))}A135 116 0 0 0 ${pt(at(0, a0 - 0.9, inner))}Z`, '#6a707b'),
+    line(`M${pt(at(0, a0))}L${pt(at(0, a0, inner))}`, '#c9ced6', 1.5, { opacity: 0.6 }),
+    line(posts, '#1d2025', 3),
+    line(rail, '#1d2025', 4),
+    line(rail, IRON_LIT, 1.2, { opacity: 0.6, transform: 'translate(0 -1.5)' }),
+    line(`M${cx - 270} 500A270 232 0 0 1 ${cx + 270} 500`, RIM, 2.5, { opacity: 0.65 }),
+    // A hoist beside the shaft: post, arm, pulley and a chain down into the dark.
+    ellipse(1150, 560, 30, 9, SHADOW, { opacity: 0.4 }),
+    rect(1140, 230, 20, 330, '#4a3626'),
+    line('M1142 232v326', '#a08566', 1.5),
+    rect(900, 222, 260, 18, '#4a3626'),
+    line('M900 223h260', '#a08566', 1.5),
+    line('M1150 300L1080 232', '#4a3626', 10),
+    line(ell(930, 254, 14, 14), IRON, 5),
+    line(chainLinks(944, 254, 952, 420, 938, waterT < 1 ? wr.cy - 30 : 600, 26), IRON, 2.4),
+    // Way back to the hall.
+    g(
+      { transform: `matrix(1 ${skew} 0 1 0 0)` },
+      rect(0, -40, wallW, 1000, '#3d424b'),
+      line(masonry(0, -40, wallW, 1000, 34, 76, 2405), WALL_JOINT, 1.5),
+      path(archD(bx - 26, bw + 52, bTop + 100, 720) + 'Z', '#555b66'),
+      line(voussoirs(bx + bw / 2, bTop + 100, bw / 2, 26, 9), WALL_JOINT, 1.6),
+      path(archD(bx, bw, bTop + 100, 720) + 'Z', 'url(#adva-ws-warm)'),
+      path(`M${bx + 30} 720V${bTop + 160}Q${bx + 30} ${bTop + 110} ${bx + bw / 2} ${bTop + 106}Q${bx + bw - 30} ${bTop + 110} ${bx + bw - 30} ${bTop + 160}V720Z`, '#e9b071', { opacity: 0.22 }),
+      line(range(5).map((i) => seg(bx + 4, 720 - i * 14, bx + bw - 4, 720 - i * 14)).join(''), '#5a3a24', 2, { opacity: 0.5 }),
+      line(archD(bx, bw, bTop + 100, 720), RIM, 2.5, { opacity: 0.7 })
+    ),
+    line(`M${wallW} 150V900`, WALL_LIT, 2, { opacity: 0.4 }),
+    // A lamp on a bracket, buckets and a coil of rope.
+    line('M1300 120h-60v34', '#1d2025', 5),
+    hangingLamp(1240, 154, 160, 'adva-ws-lamp'),
+    path(`M1370 820l6 -50h64l6 50Z M1450 790l5 -40h50l5 40Z`, '#6a4c33'),
+    line('M1374 786h68M1372 806h72M1454 760h52M1452 778h56', '#2b2724', 4),
+    line(ell(1460, 690, 40, 12) + ell(1460, 688, 28, 8), '#a08560', 4),
+    path(`M700 160q-4 8 0 11q4 -3 0 -11ZM880 150q-4 8 0 11q4 -3 0 -11ZM706 330q-3 6 0 8q3 -2 0 -8ZM874 420q-3 6 0 8q3 -2 0 -8Z`, DROP, { opacity: 0.85 }),
+    rect(0, 0, 1600, 900, 'url(#adva-ws-dark)')
+  );
+}
+
 /** Alternating herb colours for hanging bundles. */
 function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
-const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing, lane, boathouse, tower, gatehouse, gate };
+const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing, lane, boathouse, tower, gatehouse, gate, hall, lodge, gallery, gauges, stair };
 
 export const prologueArt: ArtProvider = {
   render(scene: Scene, state: Readonly<AdventureState>): SVGElement {
