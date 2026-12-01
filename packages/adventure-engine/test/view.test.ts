@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { createTestContext } from '@wp/testing';
 import type { GameModule } from '@wp/game-core';
-import { ADVENTURE_UI_MESSAGES, type AdventureState, type Speech } from '../src';
+import { ADVENTURE_UI_MESSAGES, popoverPlacement, shapeBox, type AdventureState, type Speech } from '../src';
 import { fixtureGame } from './game';
 
 const game = fixtureGame();
@@ -48,16 +48,90 @@ describe('adventure view', () => {
     expect(q('item-rope')?.textContent).toBe('en:item.rope.name');
   });
 
-  it('a tap on the picture opens the same actions (never acts directly)', () => {
-    const { q, state } = setup();
+  it('a tap on the picture opens the same actions right there on the picture (never acts directly)', () => {
+    const { root, q, state } = setup();
     q('spot-keeper')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(state().dialogue).toBeNull();
-    expect(q('act-talk-keeper')).not.toBeNull();
+    const pop = q('popover');
+    expect(pop?.parentElement?.classList.contains('wp-adv__stage')).toBe(true);
+    expect(pop?.querySelector('[data-testid="act-talk-keeper"]')).not.toBeNull();
+    expect(pop?.textContent).toContain('en:hs.yard.keeper.name');
+    // Only one menu at a time: the list entry stays closed.
+    expect(q('hs-keeper')?.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelectorAll('[data-testid="act-talk-keeper"]').length).toBe(1);
     expect(q('spot-keeper')?.getAttribute('aria-hidden')).toBe('true');
+    expect(q('spot-keeper')?.querySelector('title')?.textContent).toBe('en:hs.yard.keeper.name');
   });
 
-  it('a tap on the picture scrolls the opened actions into view (phones, review L4)', () => {
-    const { root, q } = setup();
+  it('acting on the picture closes the popover, keeps the page in place and shows the outcome below the picture', () => {
+    const { root, q, click, state } = setup();
+    q('spot-rope')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    click('act-take-rope');
+    expect(state().items).toEqual(['rope']);
+    expect(q('popover')).toBeNull();
+    expect(root.contains(document.activeElement) && document.activeElement !== root).toBe(false);
+    const order = [...root.querySelectorAll('.wp-adv > *')].map((e) => e.className.split(' ')[0]);
+    expect(order.indexOf('wp-adv__outcome')).toBe(order.indexOf('wp-adv__figure') + 1);
+    expect(order.indexOf('wp-adv__inventory')).toBeLessThan(order.indexOf('wp-adv__things'));
+  });
+
+  it('the popover closes with a second tap, a tap beside every place, its close button or Escape', () => {
+    const { root, q, click } = setup();
+    const tap = (id: string) => q(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    tap('spot-keeper');
+    tap('spot-keeper');
+    expect(q('popover')).toBeNull();
+    tap('spot-keeper');
+    root.querySelector('svg')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(q('popover')).toBeNull();
+    tap('spot-keeper');
+    click('act-close-keeper');
+    expect(q('popover')).toBeNull();
+    tap('spot-keeper');
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(q('popover')).toBeNull();
+    // A tap on another place moves the popover there.
+    tap('spot-keeper');
+    tap('spot-rope');
+    expect(q('popover')?.getAttribute('aria-label')).toBe('en:hs.yard.rope.name');
+  });
+
+  it('on the picture, clues to present open as a second step, with a way back', () => {
+    const { q, click, state } = setup();
+    const at = (hs: string, verb: string) => (click(`hs-${hs}`), click(`act-${verb}-${hs}`));
+    const tap = (id: string) => q(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    at('keeper', 'talk');
+    click('opt-shifts');
+    click('opt-thanks');
+    at('stair', 'use');
+    at('ledger', 'examine');
+    click('clue-shifts');
+    click('clue-ledger-dates');
+    click('connect');
+    click('travel-yard');
+    tap('spot-keeper');
+    expect(q('act-talk-keeper')).not.toBeNull();
+    expect(q('act-present-gate-unwatched-keeper')).toBeNull();
+    click('present-keeper');
+    expect(q('act-talk-keeper')).toBeNull();
+    expect(q('popover')?.textContent).toContain('en:clue.gate-unwatched');
+    click('back-keeper');
+    expect(q('act-present-gate-unwatched-keeper')).toBeNull();
+    click('present-keeper');
+    click('act-present-gate-unwatched-keeper');
+    expect(state().items).toContain('chest-key');
+    expect(q('popover')).toBeNull();
+    // Reopened, the popover starts with the actions again.
+    tap('spot-keeper');
+    expect(q('act-talk-keeper')).not.toBeNull();
+    // The text view lists the clues directly.
+    click('hs-keeper');
+    expect(q('present-keeper')).toBeNull();
+    expect(q('act-present-gate-unwatched-keeper')).not.toBeNull();
+  });
+
+  it('a tap on the picture brings the popover into view (phones, review L4)', () => {
+    const { q } = setup();
     const calls: unknown[] = [];
     const original = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
@@ -65,8 +139,8 @@ describe('adventure view', () => {
     };
     try {
       q('spot-stair')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      expect(calls).toEqual([['wp-adv__menu', { block: 'nearest' }]]);
-      expect(root.querySelector('.wp-adv__menu')?.getAttribute('aria-label')).toBe('en:hs.yard.stair.name');
+      expect(calls).toEqual([['wp-adv__menu wp-adv__menu--pop', { block: 'nearest', inline: 'nearest' }]]);
+      expect(q('popover')?.getAttribute('aria-label')).toBe('en:hs.yard.stair.name');
     } finally {
       HTMLElement.prototype.scrollIntoView = original;
     }
@@ -203,5 +277,35 @@ describe('adventure view', () => {
     const keys = Object.keys(ADVENTURE_UI_MESSAGES.en ?? {}).sort();
     for (const l of SUPPORTED_LOCALES) expect(Object.keys(ADVENTURE_UI_MESSAGES[l] ?? {}).sort(), l).toEqual(keys);
     expect(keys.filter((k) => k.startsWith('adv.refuse.')).length).toBe(11);
+  });
+});
+
+describe('popover placement', () => {
+  it('measures rectangles and polygons', () => {
+    expect(shapeBox({ x: 10, y: 20, w: 30, h: 40 })).toEqual({ x: 10, y: 20, w: 30, h: 40 });
+    expect(shapeBox({ points: [[100, 50], [300, 10], [200, 400]] })).toEqual({ x: 100, y: 10, w: 200, h: 390 });
+  });
+
+  it('opens below a place with room below, centred on it', () => {
+    expect(popoverPlacement({ x: 700, y: 100, w: 200, h: 200 })).toEqual({ top: '33.33%', left: '50%', transform: 'translateX(-50%)' });
+  });
+
+  it('opens above a place near the bottom, aligned to the picture edge near the edges', () => {
+    expect(popoverPlacement({ x: 100, y: 600, w: 200, h: 200 })).toEqual({ bottom: '33.33%', left: '6.25%' });
+    expect(popoverPlacement({ x: 1400, y: 600, w: 200, h: 200 })).toEqual({ bottom: '33.33%', right: '0%' });
+  });
+
+  it('prefers the side with more room, and goes on top of a place that leaves room on neither side', () => {
+    const centred = { left: '46.88%', transform: 'translateX(-50%)' };
+    expect(popoverPlacement({ x: 700, y: 500, w: 100, h: 80 })).toEqual({ bottom: '44.44%', ...centred });
+    expect(popoverPlacement({ x: 700, y: 320, w: 100, h: 100 })).toEqual({ top: '46.67%', ...centred });
+    expect(popoverPlacement({ x: 700, y: 270, w: 100, h: 300 })).toEqual({ top: '63.33%', ...centred });
+    expect(popoverPlacement({ x: 700, y: 310, w: 100, h: 300 })).toEqual({ bottom: '65.56%', ...centred });
+    expect(popoverPlacement({ x: 700, y: 200, w: 100, h: 600 })).toEqual({ top: '22.22%', left: '46.88%', transform: 'translateX(-50%)' });
+  });
+
+  it('boundaries: exactly a quarter from an edge is still centred', () => {
+    expect(popoverPlacement({ x: 300, y: 0, w: 200, h: 100 }).left).toBe('25%');
+    expect(popoverPlacement({ x: 1100, y: 0, w: 200, h: 100 }).left).toBe('75%');
   });
 });

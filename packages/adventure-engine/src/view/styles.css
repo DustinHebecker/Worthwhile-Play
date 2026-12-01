@@ -14,7 +14,8 @@
   border: 1px solid var(--wp-border);
 }
 /* Never narrower than 640 CSS px, so a 110-unit hit area is at least 44 px (docs/design/adventures.md § 6); narrower screens pan. */
-.wp-adv__picture { display: block; inline-size: max(100%, 640px); block-size: auto; }
+.wp-adv__stage { position: relative; inline-size: max(100%, 640px); }
+.wp-adv__picture { display: block; inline-size: 100%; block-size: auto; }
 /* Pictures depict a world: they are not mirrored in right-to-left locales. */
 [dir='rtl'] .wp-adv__figure { direction: ltr; }
 .wp-adv__spot {
@@ -35,6 +36,21 @@
 .wp-adv__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .wp-adv__list--row { display: flex; flex-wrap: wrap; }
 .wp-adv__menu { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; padding-inline-start: 1rem; }
+.wp-adv__menu--pop {
+  /* Physical offsets are set inline from the place's position: the picture is never mirrored. */
+  position: absolute;
+  z-index: 1;
+  max-inline-size: min(22rem, 90%);
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 2px solid var(--wp-accent);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.35);
+  max-block-size: calc(100% - 1rem);
+  overflow-y: auto;
+}
+.wp-adv__pop-title { flex-basis: 100%; margin: 0; font-weight: 600; }
 .wp-adv__btn {
   min-block-size: var(--wp-touch);
   min-inline-size: var(--wp-touch);
