@@ -130,6 +130,32 @@ describe('adventure view', () => {
     expect(q('act-present-gate-unwatched-keeper')).not.toBeNull();
   });
 
+  it('a new clue is announced below the picture as new in the journal; marks clear after every connection attempt', () => {
+    const { q, click, state } = setup();
+    click('hs-keeper');
+    click('act-talk-keeper');
+    click('opt-shifts');
+    expect(q('outcome')?.textContent).toContain('New in the journal: en:clue.shifts');
+    click('opt-thanks');
+    click('hs-stair');
+    click('act-use-stair');
+    click('hs-ledger');
+    click('act-examine-ledger');
+    expect(state().clues).toEqual(['shifts', 'ledger-dates']);
+    // A wrong pair: the marks clear, so the next two taps mark a fresh pair instead of unmarking one.
+    click('clue-shifts');
+    click('clue-shifts');
+    expect(q('clue-shifts')?.getAttribute('aria-pressed')).toBe('false');
+    click('clue-shifts');
+    click('clue-ledger-dates');
+    click('connect');
+    expect(state().clues).toContain('gate-unwatched');
+    expect(q('clue-shifts')?.getAttribute('aria-pressed')).toBe('false');
+    expect(q('clue-ledger-dates')?.getAttribute('aria-pressed')).toBe('false');
+    expect(q('connect')).toBeNull();
+    expect(q('outcome')?.textContent).toContain('New in the journal: en:clue.gate-unwatched');
+  });
+
   it('a tap on the picture brings the popover into view (phones, review L4)', () => {
     const { q } = setup();
     const calls: unknown[] = [];
