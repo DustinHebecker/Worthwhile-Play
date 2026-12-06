@@ -79,7 +79,7 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–2 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: prologue and chapters 1–3 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -198,8 +198,29 @@ test('adventure-a: prologue and chapters 1–2 can be played by tapping the pict
   await tap('hall', 'use');
   await tap('stair', 'use');
   await tap('shaft', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 3: the archive. The rake from chapter 1 reaches the keys; three cards give the shelf mark.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.reading-room.name'] as string);
+  await tap('desk', 'use');
+  await tap('cell', 'use');
+  await select('rake');
+  await tap('keys', 'useItem');
+  await tap('chest', 'use');
+  await tap('door', 'use');
+  await tap('catalogue', 'use');
+  for (const card of ['sluice', 'town', 'scratched']) await tap(card, 'examine');
+  await connect('card-scratched', 'card-sluice');
+  await connect('card-scratched', 'card-town');
+  await connect('section-heron', 'shelf-four');
+  await tap('back', 'use');
+  await select('stacks-key');
+  await tap('gate', 'useItem');
+  await tap('heron', 'use');
+  await select('ledger');
+  await id(page, 'item-blotter').click();
+  await tap('trapdoor', 'use');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('works-end');
+  await expect.poll(async () => (await saved(page)).ended).toBe('archive-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

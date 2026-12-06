@@ -135,6 +135,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
   function act(action: Action): void {
     if (!state || paused) return;
     const r = step(c, state, action);
+    // A connection attempt, right or wrong, clears the marks: the next pair starts fresh (owner play-test).
+    if (action.a === 'deduce') marked = [];
     if (!r.out.ok) {
       lastText = [t(`adv.refuse.${r.out.reason}`)];
       render();
@@ -160,6 +162,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
   function onEvents(events: readonly GameEvent[]): void {
     for (const e of events) {
       if (e.type === 'chapter') chapterBreak = e.chapter;
+      // Say where a new clue went, so the journal (and connecting clues in it) is noticed (owner play-test).
+      if (e.type === 'learned') lastText.push(t('adv.learned', { clue: text(clueKey(e.clue)) }));
       if (e.type === 'ended' && !finishedSent && state) {
         finishedSent = true;
         const hints = Object.values(state.hints).reduce((n, v) => n + v, 0);
