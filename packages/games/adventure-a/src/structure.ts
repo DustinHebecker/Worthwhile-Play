@@ -887,8 +887,11 @@ export const ADVENTURE_A: Adventure = {
       foe: 'hound-wounds',
       self: 'fatigue',
       step: 'hound-step',
-      // It growls (open to a strike), lunges (hard), snaps (quick), sinks into the silt (strikes find nothing).
-      intents: [{ id: 'growl', hits: 0 }, { id: 'lunge', hits: 2 }, { id: 'snap', hits: 1 }, { id: 'sink', hits: 0, guard: true }],
+      // It growls (open to a strike), lunges (hard), snaps (quick), sinks into the silt. Only the growl leaves it
+      // open: in motion or under the silt a strike finds nothing, so trading blows wears the player out first
+      // (three strikes in a row take 3 of 4 strength and the next lunge ends the fight; the checker's shortest
+      // solution proves no shortcut past the three full cycles).
+      intents: [{ id: 'growl', hits: 0 }, { id: 'lunge', hits: 2, guard: true }, { id: 'snap', hits: 1, guard: true }, { id: 'sink', hits: 0, guard: true }],
       moves: [
         { id: 'strike', damage: 1, item: 'gaff' },
         { id: 'brace', damage: 0, blocks: ['lunge'] },

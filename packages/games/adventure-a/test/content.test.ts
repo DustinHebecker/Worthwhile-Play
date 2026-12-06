@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { compile, initialState, step, stateHash, type Catalogue } from '@wp/adventure-engine';
+import { compile, initialState, step, stateHash, type Action, type Catalogue } from '@wp/adventure-engine';
 import { checkAdventure } from '@wp/adventure-engine/check';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
@@ -11,7 +11,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 3263914107;
+const PINNED_END_HASH = 1252616727;
 
 describe('Adventure A (prologue, chapters 1–5): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {
@@ -35,6 +35,16 @@ describe('Adventure A (prologue, chapters 1–5): content', () => {
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_A.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
+  });
+
+  it('the hound cannot be beaten by trading blows: striking every turn wears the player out', () => {
+    const c = compile(ADVENTURE_A);
+    const run = (s: ReturnType<typeof initialState>, actions: readonly Action[]) => actions.reduce((x, a) => step(c, x, a).state, s);
+    const pit = run(initialState(c, 1), WALKTHROUGH.slice(0, WALKTHROUGH.findIndex((a) => a.a === 'fight')));
+    const after = run(pit, Array.from({ length: 6 }, () => ({ a: 'fight', move: 'strike' }) as const));
+    expect(after.flags['hound-gone'] ?? 0).toBe(0);
+    expect(after.flags['hound-wounds'] ?? 0).toBe(0);
+    expect(after.log).toContain('duel.hound.lost');
   });
 
   it('stays within the text budget (design § 4.2: hard cap 14 k English words for the whole adventure)', () => {

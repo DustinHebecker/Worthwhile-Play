@@ -124,7 +124,6 @@ const HOUND_ROUND: readonly Action[] = [
 
 export const CHAPTER_5_WALK: readonly Action[] = [
   { a: 'use', hs: 'office' },
-  { a: 'examine', hs: 'desk' },
   { a: 'use', hs: 'moulds' },
   { a: 'use', hs: 'door' },
   { a: 'use', hs: 'pit' },
