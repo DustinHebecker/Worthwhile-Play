@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { compile, initialState, step, stateHash, type Catalogue } from '@wp/adventure-engine';
+import { compile, initialState, step, stateHash, type Action, type Catalogue } from '@wp/adventure-engine';
 import { checkAdventure } from '@wp/adventure-engine/check';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
@@ -11,9 +11,9 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 4281959424;
+const PINNED_END_HASH = 1252616727;
 
-describe('Adventure A (prologue, chapters 1–3): content', () => {
+describe('Adventure A (prologue, chapters 1–5): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {
     const r = checkAdventure(ADVENTURE_A, { texts });
     expect(r.errors).toEqual([]);
@@ -29,16 +29,27 @@ describe('Adventure A (prologue, chapters 1–3): content', () => {
       expect(r.out.ok, JSON.stringify(a)).toBe(true);
       return r.state;
     }, initialState(c, 1));
-    expect(end.ended).toBe('archive-end');
-    expect(end.chapter).toBe(4);
-    expect([...end.goalsDone].sort()).toEqual(['ask-keeper', 'ask-warden', 'cross', 'descend', 'drain-room', 'enter-stacks', 'enter-works', 'find-key', 'find-ledger', 'find-warden', 'fix-wheels', 'go-down', 'light-lamp', 'open-gate', 'open-lock', 'open-tower', 'read-cards', 'read-ledger', 'read-plan', 'win-warden']);
+    expect(end.ended).toBe('foundry-end');
+    expect(end.chapter).toBe(6);
+    // Every goal of the adventure so far is done by the golden walkthrough.
+    expect([...end.goalsDone].sort()).toEqual(ADVENTURE_A.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
   });
 
+  it('the hound cannot be beaten by trading blows: striking every turn wears the player out', () => {
+    const c = compile(ADVENTURE_A);
+    const run = (s: ReturnType<typeof initialState>, actions: readonly Action[]) => actions.reduce((x, a) => step(c, x, a).state, s);
+    const pit = run(initialState(c, 1), WALKTHROUGH.slice(0, WALKTHROUGH.findIndex((a) => a.a === 'fight')));
+    const after = run(pit, Array.from({ length: 6 }, () => ({ a: 'fight', move: 'strike' }) as const));
+    expect(after.flags['hound-gone'] ?? 0).toBe(0);
+    expect(after.flags['hound-wounds'] ?? 0).toBe(0);
+    expect(after.log).toContain('duel.hound.lost');
+  });
+
   it('stays within the text budget (design § 4.2: hard cap 14 k English words for the whole adventure)', () => {
     const words = Object.values(texts.en ?? {}).reduce((n, t) => n + t.split(/\s+/).length, 0);
-    expect(words).toBeLessThan(8000);
+    expect(words).toBeLessThan(10000);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {

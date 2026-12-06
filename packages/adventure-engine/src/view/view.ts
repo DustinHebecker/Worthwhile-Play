@@ -2,8 +2,8 @@ import './styles.css';
 import type { GameContext, GameInstance, NewGameOptions } from '@wp/game-core';
 import { announce, clear, h } from '@wp/ui';
 import type { Compiled } from '../compile';
-import { activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
-import { clueKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, optionKey, sceneKey } from '../text';
+import { activeDuel, activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
+import { clueKey, duelKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, optionKey, sceneKey } from '../text';
 import type { Action, AdventureState, GameEvent, Hotspot, Shape } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
 
@@ -394,6 +394,33 @@ export function createAdventureView(context: GameContext, options: AdventureView
     );
   }
 
+  /**
+   * The fight in this scene, while it lasts (§ 10.4): the foe's remaining strength and the player's, in words
+   * (the dots are decoration), and one button per move — right below the picture, no menu to open.
+   */
+  function fightPanel(s: AdventureState): HTMLElement | null {
+    const d = activeDuel(c, s);
+    if (!d || s.dialogue) return null;
+    const max = (f: string): number => c.flags.get(f) ?? 0;
+    const wounds = s.flags[d.foe] ?? 0;
+    const taken = s.flags[d.self] ?? 0;
+    const left = (f: string, n: number): string => `${'●'.repeat(max(f) - n)}${'○'.repeat(n)}`;
+    return h(
+      'section',
+      { class: 'wp-adv__fight', 'data-testid': 'fight', 'aria-label': text(duelKey(d.id, 'name')) },
+      h(
+        'p',
+        {},
+        h('span', { 'aria-hidden': 'true' }, left(d.foe, wounds), ' '),
+        t('adv.fight.foe', { name: text(duelKey(d.id, 'name')), left: max(d.foe) - wounds, max: max(d.foe) }),
+        ' · ',
+        h('span', { 'aria-hidden': 'true' }, left(d.self, taken), ' '),
+        t('adv.fight.self', { left: max(d.self) - taken, max: max(d.self) })
+      ),
+      h('div', { class: 'wp-adv__menu' }, ...d.moves.map((m) => button(text(moveKey(d.id, m.id)), `move-${m.id}`, () => act({ a: 'fight', move: m.id }))))
+    );
+  }
+
   function render(): void {
     const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.getAttribute('data-testid')));
     clear(main);
@@ -432,6 +459,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
       h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)),
       h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
+      ...[fightPanel(s)].filter((x) => x !== null),
       live,
       talk ?? inventory(s),
       tools,
