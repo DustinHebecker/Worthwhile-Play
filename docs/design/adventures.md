@@ -1,6 +1,6 @@
 # Adventure engine and the two original adventures — design
 
-Status: **Owner decisions recorded (2026-10-14, 2026-11-23)**; engine core (E1) in progress. This is the leading design document for roadmap milestone M8. It consolidates the adventure workstream's first draft and the orchestrator's draft (formerly `docs/design/adventure.md`, Q1–Q11), and records the owner's answers (section 0). Numbers marked *(calibrate)* are first estimates; the vertical slices confirm or correct them.
+Status: **Owner decisions recorded (2026-10-14, 2026-11-23, 2026-12-06)**; engine core (E1) in progress. This is the leading design document for roadmap milestone M8. It consolidates the adventure workstream's first draft and the orchestrator's draft (formerly `docs/design/adventure.md`, Q1–Q11), and records the owner's answers (section 0). Numbers marked *(calibrate)* are first estimates; the vertical slices confirm or correct them.
 
 Scope:
 
@@ -37,6 +37,13 @@ Follow-up decisions (2026-11-23, owner in this session):
 | E1 | Start | **Go** for the engine core (E1). | § 11. |
 | O2 | Time inside rooms | **Short scenarios may run in real time**, as long as they can be restarted at any moment — a restart is effectively a pause, nothing is lost. | § 9.3: rooms may be `realtime`; the simulation stays beat-based, a clock only dispatches beats; pause, restart and single-step are always available. |
 | O1 | Earth locations in B | **Both**: an 18th-century harbour town **and** a Bronze-Age site. No strong focus on clocks or calendars; instead **physical cause and effect**, e.g. something falls down, you need to get something up, so you place it on the fallen thing and run time backwards to carry it up. | § 9.7 and § 10.2. |
+
+Play-test decisions (2026-12-06, owner in this session, after playing chapters 1–2):
+
+| # | Topic | Decision | Consequence |
+|---|---|---|---|
+| P1 | Enemies | **Both kinds**: enemies met as **puzzles** (outwitted by observation, items, timing) **and** enemies to **fight**. Fights are turn-based (no reaction time, no reflex focus), with weapons as items. | A new design section (combat) before chapter 4; no death stays (a lost fight sends you back to its start, nothing is lost); fights must stay solvable by reasoning and be checked like every other mechanism. |
+| P2 | Connecting and showing clues | Connecting two clues in the journal and then showing the result to a person was hard to discover. **In conversations, a new topic appears by itself** once the matching clues are known; connecting in the journal stays for real deduction puzzles (such as the index cards of chapter 3). | Chapter 1's warden gets a topic for the two accounts of the flood night; the view already announces new clues ("New in the journal") and clears marks after each connection. |
 
 Remaining open points: see section 13.
 
