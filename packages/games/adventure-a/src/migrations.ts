@@ -9,16 +9,37 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 2 → 3 (chapter 2 added): the reading room inside the dam starts full (a start flag older saves never got),
  * and a save that ended with chapter 1 continues at the open gate, where the passage into the works now is.
+ *
+ * 3 → 4 (chapter 3 added): the keepers' plan is read at the desk instead of being carried in two halves. A save
+ * holding either half (or having used them) knows the plan; the halves leave the inventory and the selection.
+ * A save that ended with chapter 2 continues in the reading room of the archive.
  */
+
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s['visited']).includes(scene) ? list(s['visited']) : [...list(s['visited']), scene]);
+const HALVES = ['plan-top', 'plan-bottom'];
 export const MIGRATIONS: ContentMigrations = {
   1: (s) => {
     if (s['ended'] !== 'prologue-end') return s;
-    const visited = Array.isArray(s['visited']) ? (s['visited'] as unknown[]) : [];
-    return { ...s, ended: null, dialogue: null, scene: 'landing', visited: visited.includes('landing') ? visited : [...visited, 'landing'] };
+    return { ...s, ended: null, dialogue: null, scene: 'landing', visited: visit(s, 'landing') };
   },
   2: (s) => {
     const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? (s['flags'] as Record<string, unknown>) : {};
     const out = { ...s, flags: { ...flags, room: 3 } };
-    return s['ended'] === 'shore-end' ? { ...out, ended: null, dialogue: null, scene: 'gate' } : out;
+    return s['ended'] === 'shore-end' ? { ...out, ended: null, dialogue: null, scene: 'gate', visited: visit(s, 'gate') } : out;
+  },
+  3: (s) => {
+    const items = list(s['items']);
+    const used = list(s['used']);
+    const hadHalf = [...items, ...used].some((x) => HALVES.includes(x as string));
+    const clues = list(s['clues']);
+    const out: Record<string, unknown> = {
+      ...s,
+      items: items.filter((x) => !HALVES.includes(x as string)),
+      used: used.filter((x) => !HALVES.includes(x as string)),
+      clues: hadHalf && !clues.includes('sluice-plan') ? [...clues, 'sluice-plan'] : clues,
+      selected: HALVES.includes(s['selected'] as string) ? null : s['selected']
+    };
+    return s['ended'] === 'works-end' ? { ...out, ended: null, dialogue: null, scene: 'reading-room', visited: visit(s, 'reading-room') } : out;
   }
 };

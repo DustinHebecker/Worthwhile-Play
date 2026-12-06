@@ -8,8 +8,13 @@ import type { Adventure, Cond, Hotspot, Rule, Shape } from '@wp/adventure-engine
  * - Chapter 2 (increment A3), region `works`: inside the dam — the hall, the keepers' lodge, the wheel gallery,
  *   the gauge room and the archive stair. The first mechanism (`network`): three sluices, marked with the tally
  *   board's creatures, drain the flooded reading room; opened in the wrong order they flood the stair down to
- *   the archive (the keepers' wheel resets the water: no losing state). The plan that tells which creature
- *   opens which channel is torn in two.
+ *   the archive (the keepers' wheel resets the water: no losing state). The keepers' plan in the lodge tells
+ *   which creature opens which channel. Each chapter's way in is one way (the state space stays per chapter).
+ * - Chapter 3 (increment A4), region `archive`: the drowned library — the reading room, the archivist's cell, the
+ *   catalogue and the stacks. Deduction: three faded index cards (read with a magnifier), one with its shelf mark
+ *   scratched out; the other two give the rule (subject → creature section, year → shelf). The flood-night
+ *   ledger found that way names who gave the order and shows the way down to the Undercroft. The rake from
+ *   chapter 1 reaches the archivist's keys.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -105,6 +110,30 @@ export const SHAPES = {
   stair: {
     shaft: { x: 520, y: 200, w: 560, h: 600 },
     hall: { x: 40, y: 400, w: 220, h: 400 }
+  },
+  'reading-room': {
+    desk: { x: 520, y: 520, w: 380, h: 200 },
+    catalogue: { x: 80, y: 300, w: 240, h: 420 },
+    cell: { x: 1020, y: 360, w: 180, h: 340 },
+    gate: { x: 1300, y: 240, w: 260, h: 500 }
+  },
+  cell: {
+    keys: { x: 640, y: 160, w: 200, h: 200 },
+    chest: { x: 260, y: 540, w: 300, h: 180 },
+    door: { x: 1340, y: 300, w: 200, h: 420 }
+  },
+  catalogue: {
+    sluice: { x: 280, y: 300, w: 260, h: 220 },
+    town: { x: 670, y: 300, w: 260, h: 220 },
+    scratched: { x: 1060, y: 300, w: 260, h: 220 },
+    back: { x: 40, y: 700, w: 320, h: 180 }
+  },
+  stacks: {
+    heron: { x: 140, y: 200, w: 300, h: 520 },
+    fish: { x: 540, y: 200, w: 300, h: 520 },
+    frog: { x: 940, y: 200, w: 300, h: 520 },
+    trapdoor: { x: 1300, y: 640, w: 260, h: 200 },
+    back: { x: 1330, y: 220, w: 230, h: 360 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
@@ -129,6 +158,14 @@ function wheel(creature: 'heron' | 'fish' | 'frog', ready: Cond | undefined, ite
   };
 }
 
+/**
+ * An index card in the catalogue: faded, readable only through the magnifier. Reading it puts the card's
+ * content in the journal.
+ */
+function card(id: 'sluice' | 'town' | 'scratched'): Hotspot {
+  return { id, shape: SHAPES.catalogue[id], on: { examine: [{ when: { has: 'magnifier' }, then: [{ learn: `card-${id}` }] }, {}] } };
+}
+
 /** A gauge column: what it shows depends on its basin's level (one text per level, 0…max). */
 function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotspot {
   return {
@@ -140,7 +177,7 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
 
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 3,
+  contentVersion: 4,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -162,9 +199,12 @@ export const ADVENTURE_A: Adventure = {
     'frog-open': { max: 1 },
     'heron-crank': { max: 1 },
     'frog-free': { max: 1 },
-    descended: { max: 1 }
+    descended: { max: 1 },
+    // Chapter 3.
+    'stacks-open': { max: 1 },
+    undercroft: { max: 1 }
   },
-  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'plan-top' }, { id: 'plan-bottom' }],
+  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }],
   clues: [
     { id: 'ferry-rule' },
     { id: 'fog-fear' },
@@ -178,7 +218,14 @@ export const ADVENTURE_A: Adventure = {
     { id: 'key-lost' },
     { id: 'night-contradiction' },
     { id: 'plaque-warning' },
-    { id: 'sluice-plan' }
+    { id: 'sluice-plan' },
+    { id: 'card-sluice' },
+    { id: 'card-town' },
+    { id: 'card-scratched' },
+    { id: 'section-heron' },
+    { id: 'shelf-four' },
+    { id: 'ledger-mark' },
+    { id: 'ledger-entry' }
   ],
   scenes: [
     {
@@ -353,16 +400,16 @@ export const ADVENTURE_A: Adventure = {
           id: 'stair',
           shape: SHAPES.hall.stair,
           on: { use: [{ then: [{ go: 'stair' }] }] }
-        },
-        { id: 'out', shape: SHAPES.hall.out, on: { use: [{ then: [{ go: 'gate' }] }] } }
+        }
       ]
     },
     {
       id: 'lodge',
       region: 'works',
       hotspots: [
-        { id: 'desk', shape: SHAPES.lodge.desk, on: { use: [{ when: notTaken('plan-top'), then: [{ give: 'plan-top' }] }, {}] } },
-        { id: 'coat', shape: SHAPES.lodge.coat, on: { use: [{ when: notTaken('plan-bottom'), then: [{ give: 'plan-bottom' }] }, {}] } },
+        // The keepers' plan is read where it lies (content version 4; it used to be two halves to carry and join).
+        { id: 'desk', shape: SHAPES.lodge.desk, on: { use: [{ when: { not: { knows: 'sluice-plan' } }, then: [{ learn: 'sluice-plan' }] }, {}] } },
+        { id: 'coat', shape: SHAPES.lodge.coat },
         { id: 'crank', shape: SHAPES.lodge.crank, visible: notTaken('crank'), on: { take: [{ then: [{ give: 'crank' }] }] } },
         { id: 'oil-can', shape: SHAPES.lodge['oil-can'], visible: notTaken('oil-can'), on: { take: [{ then: [{ give: 'oil-can' }] }] } },
         { id: 'door', shape: SHAPES.lodge.door, on: { use: [{ then: [{ go: 'hall' }] }] } }
@@ -420,23 +467,81 @@ export const ADVENTURE_A: Adventure = {
             use: [
               { when: { flag: 'stair-water' } },
               { when: { flag: 'room' } },
-              { then: [{ set: 'descended', to: 1 }] }
+              { then: [{ set: 'descended', to: 1 }, { go: 'reading-room' }] }
             ]
           }
         },
         { id: 'hall', shape: SHAPES.stair.hall, on: { use: [{ then: [{ go: 'hall' }] }] } }
+      ]
+    },
+    // ── Chapter 3: the archive (one way in: the stair from the works) ─────────────────────────────
+    {
+      id: 'reading-room',
+      region: 'archive',
+      onEnter: [{ when: { not: { visited: 'catalogue' } } }, {}],
+      hotspots: [
+        { id: 'desk', shape: SHAPES['reading-room'].desk, on: { use: [{ when: notTaken('magnifier'), then: [{ give: 'magnifier' }] }, {}] } },
+        { id: 'catalogue', shape: SHAPES['reading-room'].catalogue, on: { use: [{ then: [{ go: 'catalogue' }] }] } },
+        { id: 'cell', shape: SHAPES['reading-room'].cell, on: { use: [{ then: [{ go: 'cell' }] }] } },
+        {
+          id: 'gate',
+          shape: SHAPES['reading-room'].gate,
+          on: { use: [{ when: { flag: 'stacks-open' }, then: [{ go: 'stacks' }] }, {}] },
+          items: { 'stacks-key': [{ then: [{ take: 'stacks-key' }, { set: 'stacks-open', to: 1 }, { go: 'stacks' }] }] }
+        }
+      ]
+    },
+    {
+      id: 'cell',
+      region: 'archive',
+      hotspots: [
+        {
+          id: 'keys',
+          shape: SHAPES.cell.keys,
+          visible: { all: [notTaken('stacks-key'), { not: { flag: 'stacks-open' } }] },
+          on: { take: [{}] },
+          // The rake from the keepers' shore reaches over the flooded floor.
+          items: { rake: [{ then: [{ give: 'stacks-key' }] }] }
+        },
+        { id: 'chest', shape: SHAPES.cell.chest, on: { use: [{ when: notTaken('blotter'), then: [{ give: 'blotter' }] }, {}] } },
+        { id: 'door', shape: SHAPES.cell.door, on: { use: [{ then: [{ go: 'reading-room' }] }] } }
+      ]
+    },
+    {
+      id: 'catalogue',
+      region: 'archive',
+      hotspots: [
+        card('sluice'),
+        card('town'),
+        card('scratched'),
+        { id: 'back', shape: SHAPES.catalogue.back, on: { use: [{ then: [{ go: 'reading-room' }] }] } }
+      ]
+    },
+    {
+      id: 'stacks',
+      region: 'archive',
+      hotspots: [
+        { id: 'heron', shape: SHAPES.stacks.heron, on: { use: [{ when: { all: [{ knows: 'ledger-mark' }, notTaken('ledger')] }, then: [{ give: 'ledger' }] }, { when: got('ledger') }, {}] } },
+        { id: 'fish', shape: SHAPES.stacks.fish, on: { use: [{}] } },
+        { id: 'frog', shape: SHAPES.stacks.frog, on: { use: [{}] } },
+        { id: 'trapdoor', shape: SHAPES.stacks.trapdoor, visible: { knows: 'ledger-entry' }, on: { use: [{ then: [{ set: 'undercroft', to: 1 }] }] } },
+        { id: 'back', shape: SHAPES.stacks.back, on: { use: [{ then: [{ go: 'reading-room' }] }] } }
       ]
     }
   ],
   combinations: [
     { items: ['lamp', 'oil'], rules: [{ then: [{ take: 'lamp' }, { take: 'oil' }, { give: 'lamp-filled' }] }] },
     { items: ['pole', 'rake-head'], rules: [{ then: [{ take: 'pole' }, { take: 'rake-head' }, { give: 'rake' }] }] },
-    { items: ['plan-top', 'plan-bottom'], rules: [{ then: [{ take: 'plan-top' }, { take: 'plan-bottom' }, { learn: 'sluice-plan' }] }] }
+    // The blotter lifts the stuck pages apart; the ledger stays readable in the journal.
+    { items: ['ledger', 'blotter'], rules: [{ then: [{ take: 'blotter' }, { learn: 'ledger-entry' }] }] }
   ],
   deductions: [
     { clues: ['ferry-rule', 'heron-notches'], rules: [{ then: [{ learn: 'chain-code' }] }] },
     { clues: ['bell-call', 'bell-marks'], rules: [{ then: [{ learn: 'call-pattern' }] }] },
-    { clues: ['mender-story', 'warden-story'], rules: [{ then: [{ learn: 'night-contradiction' }] }] }
+    { clues: ['mender-story', 'warden-story'], rules: [{ then: [{ learn: 'night-contradiction' }] }] },
+    { clues: ['card-scratched', 'card-sluice'], rules: [{ then: [{ learn: 'section-heron' }] }] },
+    { clues: ['card-scratched', 'card-town'], rules: [{ then: [{ learn: 'shelf-four' }] }] },
+    { clues: ['section-heron', 'shelf-four'], rules: [{ then: [{ learn: 'ledger-mark' }] }] }
   ],
   dialogues: [
     {
@@ -500,14 +605,20 @@ export const ADVENTURE_A: Adventure = {
     { id: 'read-plan', active: { visited: 'gallery' }, done: { knows: 'sluice-plan' } },
     { id: 'fix-wheels', active: { visited: 'gallery' }, done: { all: [{ flag: 'heron-crank' }, { flag: 'frog-free' }] } },
     { id: 'drain-room', active: { visited: 'gallery' }, done: { all: [{ flag: 'room', eq: 0 }, { flag: 'stair-water', eq: 0 }] } },
-    { id: 'descend', active: { goal: 'drain-room' }, done: { flag: 'descended' } }
+    { id: 'descend', active: { goal: 'drain-room' }, done: { flag: 'descended' } },
+    { id: 'enter-stacks', active: { flag: 'descended' }, done: { flag: 'stacks-open' } },
+    { id: 'read-cards', active: { flag: 'descended' }, done: { knows: 'ledger-mark' } },
+    { id: 'find-ledger', active: { all: [{ knows: 'ledger-mark' }, { flag: 'stacks-open' }] }, done: got('ledger') },
+    { id: 'read-ledger', active: got('ledger'), done: { knows: 'ledger-entry' } },
+    { id: 'go-down', active: { knows: 'ledger-entry' }, done: { flag: 'undercroft' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
     { id: 'shore', done: { flag: 'gate-open' } },
-    { id: 'works', done: { flag: 'descended' } }
+    { id: 'works', done: { flag: 'descended' } },
+    { id: 'archive', done: { flag: 'undercroft' } }
   ],
-  endings: [{ id: 'works-end', when: { flag: 'descended' } }],
+  endings: [{ id: 'archive-end', when: { flag: 'undercroft' } }],
   networks: [
     {
       id: 'works',
