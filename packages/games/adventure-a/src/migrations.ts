@@ -13,6 +13,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * 3 → 4 (chapter 3 added): the keepers' plan is read at the desk instead of being carried in two halves. A save
  * holding either half (or having used them) knows the plan; the halves leave the inventory and the selection.
  * A save that ended with chapter 2 continues in the reading room of the archive.
+ *
+ * 4 → 5 (chapter 4 added): a save that ended with chapter 3 continues at the foot of the stair into the
+ * Undercroft. (Chapter 1's warden also gained a conversation topic; that needs nothing in a save.)
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -41,5 +44,6 @@ export const MIGRATIONS: ContentMigrations = {
       selected: HALVES.includes(s['selected'] as string) ? null : s['selected']
     };
     return s['ended'] === 'works-end' ? { ...out, ended: null, dialogue: null, scene: 'reading-room', visited: visit(s, 'reading-room') } : out;
-  }
+  },
+  4: (s) => (s['ended'] === 'archive-end' ? { ...s, ended: null, dialogue: null, scene: 'stair-foot', visited: visit(s, 'stair-foot') } : s)
 };

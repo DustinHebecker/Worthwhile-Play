@@ -94,4 +94,24 @@ export const CHAPTER_3_WALK: readonly Action[] = [
   { a: 'use', hs: 'trapdoor' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK];
+/** Chapter 4, from the foot of the stair to the open foundry gate. Five waits let both lanterns look away. */
+export const CHAPTER_4_WALK: readonly Action[] = [
+  { a: 'use', hs: 'street' },
+  { a: 'use', hs: 'doorway' },
+  { a: 'use', hs: 'doorway' },
+  { a: 'use', hs: 'doorway' },
+  { a: 'use', hs: 'doorway' },
+  { a: 'use', hs: 'doorway' },
+  { a: 'use', hs: 'house' },
+  { a: 'talk', hs: 'echo' },
+  { a: 'choose', option: 'order' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'foundry' },
+  { a: 'choose', option: 'bye' },
+  { a: 'take', hs: 'gaff' },
+  { a: 'use', hs: 'square' },
+  { a: 'useItem', item: 'gaff', hs: 'gate' },
+  { a: 'use', hs: 'gate' }
+];
+
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK];
