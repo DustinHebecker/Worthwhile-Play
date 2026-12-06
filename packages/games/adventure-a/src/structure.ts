@@ -24,6 +24,12 @@ import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventur
  *   growls, brace for the lunge, step aside from the snap, wait while it sinks — wins it. The key to the
  *   master's strongbox hides in the mould of the dam bell (the tower-and-key seal from chapter 4); his letter
  *   shows the way to the council chamber.
+ * - Chapter 6 (increment A7), region `council`: the drowned council chamber. The clerk's shade guards the records
+ *   and is answered, not fought (P1): its three questions — who called the session, what was decided, whose
+ *   hand carried it out — are answered by showing clues from the journal. Two deductions (the cut-out vote page
+ *   and the prised-off name plate, then the ballot slips) show that the deciding vote came from a councillor
+ *   whose name was removed everywhere; told that, the shade unchains the water-gate to the canals, which the
+ *   gaff turns.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -181,6 +187,23 @@ export const SHAPES = {
     hound: { x: 600, y: 380, w: 420, h: 300 },
     strongbox: { x: 1180, y: 600, w: 260, h: 200 },
     stairs: { x: 60, y: 260, w: 240, h: 460 }
+  },
+  antechamber: {
+    board: { x: 260, y: 220, w: 360, h: 300 },
+    coats: { x: 1180, y: 240, w: 240, h: 460 },
+    doors: { x: 680, y: 200, w: 380, h: 560 }
+  },
+  chamber: {
+    table: { x: 420, y: 520, w: 760, h: 240 },
+    minutes: { x: 80, y: 380, w: 220, h: 360 },
+    clerk: { x: 1240, y: 260, w: 200, h: 440 },
+    records: { x: 1440, y: 220, w: 140, h: 500 },
+    antechamber: { x: 620, y: 120, w: 360, h: 300 }
+  },
+  records: {
+    slips: { x: 640, y: 440, w: 300, h: 220 },
+    'water-gate': { x: 1120, y: 200, w: 400, h: 560 },
+    door: { x: 80, y: 240, w: 220, h: 480 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
@@ -238,7 +261,7 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
 
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 5,
+  contentVersion: 6,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -276,7 +299,12 @@ export const ADVENTURE_A: Adventure = {
     'hound-step': { max: 3 },
     'hound-gone': { max: 1 },
     'box-open': { max: 1 },
-    'furnace-open': { max: 1 }
+    'furnace-open': { max: 1 },
+    // Chapter 6: the clerk's questions answered so far, the records, the shade's account, the water-gate.
+    'clerk-q': { max: 3 },
+    'records-open': { max: 1 },
+    'clerk-told': { max: 1 },
+    'canal-gate': { max: 1 }
   },
   items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }, { id: 'box-key' }],
   clues: [
@@ -307,7 +335,13 @@ export const ADVENTURE_A: Adventure = {
     { id: 'foundry-bar' },
     { id: 'hound-ways' },
     { id: 'bell-mould' },
-    { id: 'furnace-way' }
+    { id: 'furnace-way' },
+    { id: 'summons' },
+    { id: 'seat-plates' },
+    { id: 'minutes-gap' },
+    { id: 'first-councillor' },
+    { id: 'vote-tally' },
+    { id: 'nameless-vote' }
   ],
   scenes: [
     {
@@ -707,7 +741,16 @@ export const ADVENTURE_A: Adventure = {
         {
           id: 'furnace',
           shape: SHAPES['foundry-hall'].furnace,
-          on: { use: [{ when: { knows: 'furnace-way' }, then: [{ set: 'furnace-open', to: 1 }] }, {}] }
+          on: {
+            use: [
+              {
+                when: { knows: 'furnace-way' },
+                // Chapter exit: the fight's counters go back to rest (the hound is gone for good).
+                then: [{ set: 'furnace-open', to: 1 }, { set: 'fatigue', to: 0 }, { set: 'hound-wounds', to: 0 }, { set: 'hound-step', to: 0 }, { go: 'antechamber' }]
+              },
+              {}
+            ]
+          }
         },
         { id: 'office', shape: SHAPES['foundry-hall'].office, on: { use: [{ then: [{ go: 'office' }] }] } },
         { id: 'pit', shape: SHAPES['foundry-hall'].pit, on: { use: [{ then: [{ go: 'casting-pit' }] }] } }
@@ -749,6 +792,59 @@ export const ADVENTURE_A: Adventure = {
         },
         { id: 'stairs', shape: SHAPES['casting-pit'].stairs, on: { use: [{ then: [{ go: 'foundry-hall' }] }] } }
       ]
+    },
+    // ── Chapter 6: the council chamber (one way in: the passage behind the great furnace) ────────────────
+    {
+      id: 'antechamber',
+      region: 'council',
+      onEnter: [{ when: { not: { visited: 'chamber' } } }, {}],
+      hotspots: [
+        { id: 'board', shape: SHAPES.antechamber.board, on: { examine: [{ then: [{ learn: 'summons' }] }] } },
+        { id: 'coats', shape: SHAPES.antechamber.coats },
+        { id: 'doors', shape: SHAPES.antechamber.doors, on: { use: [{ then: [{ go: 'chamber' }] }] } }
+      ]
+    },
+    {
+      id: 'chamber',
+      region: 'council',
+      onEnter: [{ when: { not: { flag: 'clerk-q' } } }, {}],
+      hotspots: [
+        { id: 'table', shape: SHAPES.chamber.table, on: { examine: [{ then: [{ learn: 'seat-plates' }] }] } },
+        { id: 'minutes', shape: SHAPES.chamber.minutes, on: { examine: [{ then: [{ learn: 'minutes-gap' }] }] } },
+        {
+          id: 'clerk',
+          shape: SHAPES.chamber.clerk,
+          on: {
+            // Looking at the shade repeats its current question (one text per question, then its thanks).
+            examine: [0, 1, 2, 3].map((n) => ({ when: { flag: 'clerk-q', eq: n } })),
+            talk: [{ then: [{ dialogue: 'clerk' }] }]
+          },
+          // Owner decision P1: the shade is answered, not fought. Each answer is a clue shown to it, in order;
+          // a known answer shown too early or again is turned away with a word on what it asks now.
+          clues: {
+            summons: [{ when: { flag: 'clerk-q', eq: 0 }, then: [{ set: 'clerk-q', to: 1 }] }, {}],
+            'ledger-entry': [{ when: { flag: 'clerk-q', eq: 1 }, then: [{ set: 'clerk-q', to: 2 }] }, { when: { flag: 'clerk-q', eq: 0 } }, {}],
+            'master-seal': [{ when: { flag: 'clerk-q', eq: 2 }, then: [{ set: 'clerk-q', to: 3 }, { set: 'records-open', to: 1 }] }, { when: { flag: 'clerk-q', lte: 1 } }, {}]
+          }
+        },
+        { id: 'records', shape: SHAPES.chamber.records, on: { use: [{ when: { flag: 'records-open' }, then: [{ go: 'records' }] }, {}] } },
+        { id: 'antechamber', shape: SHAPES.chamber.antechamber, on: { use: [{ then: [{ go: 'antechamber' }] }] } }
+      ]
+    },
+    {
+      id: 'records',
+      region: 'council',
+      hotspots: [
+        { id: 'slips', shape: SHAPES.records.slips, on: { examine: [{ then: [{ learn: 'vote-tally' }] }] } },
+        {
+          id: 'water-gate',
+          shape: SHAPES.records['water-gate'],
+          on: { use: [{ when: { not: { flag: 'clerk-told' } } }, {}] },
+          // The shade unchains it; the wheel is rusted stiff, and the gaff's hook gives the leverage.
+          items: { gaff: [{ when: { flag: 'clerk-told' }, then: [{ set: 'canal-gate', to: 1 }] }, {}] }
+        },
+        { id: 'door', shape: SHAPES.records.door, on: { use: [{ then: [{ go: 'chamber' }] }] } }
+      ]
     }
   ],
   combinations: [
@@ -764,7 +860,9 @@ export const ADVENTURE_A: Adventure = {
     { clues: ['card-scratched', 'card-sluice'], rules: [{ then: [{ learn: 'section-heron' }] }] },
     { clues: ['card-scratched', 'card-town'], rules: [{ then: [{ learn: 'shelf-four' }] }] },
     { clues: ['section-heron', 'shelf-four'], rules: [{ then: [{ learn: 'ledger-mark' }] }] },
-    { clues: ['watch-a', 'watch-b'], rules: [{ then: [{ learn: 'watch-gap' }] }] }
+    { clues: ['watch-a', 'watch-b'], rules: [{ then: [{ learn: 'watch-gap' }] }] },
+    { clues: ['minutes-gap', 'seat-plates'], rules: [{ then: [{ learn: 'first-councillor' }] }] },
+    { clues: ['first-councillor', 'vote-tally'], rules: [{ then: [{ learn: 'nameless-vote' }] }] }
   ],
   dialogues: [
     {
@@ -839,6 +937,24 @@ export const ADVENTURE_A: Adventure = {
         { id: 'grandson', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
         { id: 'foundry', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
       ]
+    },
+    {
+      id: 'clerk',
+      nodes: [
+        {
+          id: 'hello',
+          options: [
+            { id: 'who', next: 'who' },
+            { id: 'night', when: { knows: 'ledger-entry' }, next: 'night' },
+            // P2: the conclusion of the chapter becomes the topic that moves the shade.
+            { id: 'vote', when: { all: [{ knows: 'nameless-vote' }, { not: { flag: 'clerk-told' } }] }, next: 'vote', then: [{ set: 'clerk-told', to: 1 }] },
+            { id: 'bye', next: null }
+          ]
+        },
+        { id: 'who', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'night', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'vote', options: [{ id: 'bye', next: null }] }
+      ]
     }
   ],
   goals: [
@@ -869,7 +985,12 @@ export const ADVENTURE_A: Adventure = {
     { id: 'beat-hound', active: { flag: 'foundry-open' }, done: { flag: 'hound-gone' } },
     { id: 'find-box-key', active: { flag: 'foundry-open' }, done: got('box-key') },
     { id: 'open-box', active: { all: [{ flag: 'hound-gone' }, got('box-key')] }, done: { flag: 'box-open' } },
-    { id: 'go-on', active: { knows: 'furnace-way' }, done: { flag: 'furnace-open' } }
+    { id: 'go-on', active: { knows: 'furnace-way' }, done: { flag: 'furnace-open' } },
+    { id: 'answer-clerk', active: { visited: 'antechamber' }, done: { flag: 'records-open' } },
+    { id: 'find-vote', active: { flag: 'records-open' }, done: { knows: 'vote-tally' } },
+    { id: 'name-voter', active: { knows: 'vote-tally' }, done: { knows: 'nameless-vote' } },
+    { id: 'tell-clerk', active: { knows: 'nameless-vote' }, done: { flag: 'clerk-told' } },
+    { id: 'follow', active: { flag: 'clerk-told' }, done: { flag: 'canal-gate' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
@@ -877,9 +998,10 @@ export const ADVENTURE_A: Adventure = {
     { id: 'works', done: { flag: 'descended' } },
     { id: 'archive', done: { flag: 'undercroft' } },
     { id: 'undercroft', done: { flag: 'foundry-open' } },
-    { id: 'foundry', done: { flag: 'furnace-open' } }
+    { id: 'foundry', done: { flag: 'furnace-open' } },
+    { id: 'council', done: { flag: 'canal-gate' } }
   ],
-  endings: [{ id: 'foundry-end', when: { flag: 'furnace-open' } }],
+  endings: [{ id: 'council-end', when: { flag: 'canal-gate' } }],
   duels: [
     {
       id: 'hound',

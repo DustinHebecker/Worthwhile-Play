@@ -135,4 +135,24 @@ export const CHAPTER_5_WALK: readonly Action[] = [
   { a: 'use', hs: 'furnace' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK];
+export const CHAPTER_6_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'board' },
+  { a: 'use', hs: 'doors' },
+  { a: 'present', clue: 'summons', hs: 'clerk' },
+  { a: 'present', clue: 'ledger-entry', hs: 'clerk' },
+  { a: 'present', clue: 'master-seal', hs: 'clerk' },
+  { a: 'examine', hs: 'table' },
+  { a: 'examine', hs: 'minutes' },
+  { a: 'deduce', x: 'minutes-gap', y: 'seat-plates' },
+  { a: 'use', hs: 'records' },
+  { a: 'examine', hs: 'slips' },
+  { a: 'deduce', x: 'first-councillor', y: 'vote-tally' },
+  { a: 'use', hs: 'door' },
+  { a: 'talk', hs: 'clerk' },
+  { a: 'choose', option: 'vote' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'records' },
+  { a: 'useItem', item: 'gaff', hs: 'water-gate' }
+];
+
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];
