@@ -1,8 +1,8 @@
 import { pairKey, type Compiled } from './compile';
 import {
-  chapterKey, clueOnKey, comboKey, deduceKey, endingKey, enterKey, hintKey, hotspotKey, itemOnKey, lineKey, optionKey, verbKey
+  chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
 } from './text';
-import type { Action, AdventureState, Cond, Effect, GameEvent, Hotspot, RefusalReason, Rule, StepResult, Verb } from './types';
+import type { Action, AdventureState, Cond, Duel, Effect, GameEvent, Hotspot, RefusalReason, Rule, StepResult, Verb } from './types';
 
 /** Text keys kept in `state.log` (display only). */
 export const LOG_MAX = 50;
@@ -76,6 +76,7 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
       }
     } else if ('go' in e) enter(w, e.go, hops + 1);
     else if ('flow' in e) flow(w, e.flow);
+    else if ('duel' in e) duel(w, e.duel, e.move, hops);
     else {
       const node = w.c.dialogues.get(e.dialogue)?.nodes[0];
       if (node) {
@@ -98,6 +99,35 @@ function flow(w: Work, id: string): void {
     setFlag(w, sl.from, level(sl.from) - 1);
     setFlag(w, sl.to, level(sl.to) + 1);
   }
+}
+
+/** One turn of a fight: the move meets the foe's current intent; then the next intent is announced (§ 10.4). */
+function duel(w: Work, id: string, moveId: string, hops: number): void {
+  const d = w.c.duels.get(id);
+  const move = d?.moves.find((m) => m.id === moveId);
+  if (!d || !move) return;
+  const { s } = w;
+  const max = (f: string): number => w.c.flags.get(f) ?? 0;
+  const intent = d.intents[own(s.flags, d.step) % d.intents.length] as Duel['intents'][number];
+  const armed = move.item === undefined || s.items.includes(move.item);
+  const dealt = intent.guard || !armed ? 0 : move.damage;
+  setFlag(w, d.foe, own(s.flags, d.foe) + dealt);
+  if (own(s.flags, d.foe) >= max(d.foe)) {
+    setFlag(w, d.step, 0);
+    w.text.push(duelKey(id, 'won'));
+    apply(w, d.won, hops);
+    return;
+  }
+  const taken = move.blocks?.includes(intent.id) ? 0 : intent.hits;
+  setFlag(w, d.self, own(s.flags, d.self) + taken);
+  if (own(s.flags, d.self) >= max(d.self)) {
+    for (const f of [d.foe, d.self, d.step]) setFlag(w, f, 0);
+    w.text.push(duelKey(id, 'lost'), intentKey(id, (d.intents[0] as Duel['intents'][number]).id));
+    return;
+  }
+  const next = (own(s.flags, d.step) + 1) % d.intents.length;
+  setFlag(w, d.step, next);
+  w.text.push(intentKey(id, (d.intents[next] as Duel['intents'][number]).id));
 }
 
 /** Moves to a scene and runs its first matching onEnter rule. */
@@ -195,6 +225,10 @@ const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean => {
   return scene !== s.scene && s.visited.includes(scene) && to !== undefined && here !== undefined && to.map !== false && here.map !== false && to.region === here.region;
 };
 
+/** The fight of the current scene, while its foe still stands. */
+export const activeDuel = (c: Compiled, s: AdventureState): Duel | undefined =>
+  c.adv.duels?.find((d) => d.scene === s.scene && own(s.flags, d.foe) < (c.flags.get(d.foe) ?? 0));
+
 const isPerson = (hs: Hotspot): boolean => hs.on?.talk !== undefined || hs.clues !== undefined;
 
 /**
@@ -220,6 +254,7 @@ export function available(c: Compiled, s: AdventureState): Action[] {
   for (let i = 0; i < s.items.length; i++) for (let j = i + 1; j < s.items.length; j++) out.push({ a: 'combine', x: s.items[i] as string, y: s.items[j] as string });
   for (let i = 0; i < s.clues.length; i++) for (let j = i + 1; j < s.clues.length; j++) out.push({ a: 'deduce', x: s.clues[i] as string, y: s.clues[j] as string });
   for (const scene of s.visited) if (canTravel(c, s, scene)) out.push({ a: 'travel', scene });
+  for (const m of activeDuel(c, s)?.moves ?? []) out.push({ a: 'fight', move: m.id });
   out.push({ a: 'select', item: null }, ...s.items.map((item): Action => ({ a: 'select', item })), ...hints);
   return out;
 }
@@ -313,6 +348,12 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       if (action.item !== null && !s.items.includes(action.item)) return refuse(state, 'not-held');
       s.selected = action.item;
       break;
+    case 'fight': {
+      const d = activeDuel(c, s);
+      if (!d || !d.moves.some((m) => m.id === action.move)) return refuse(state, 'not-here');
+      duel(w, d.id, action.move, 0);
+      break;
+    }
     case 'hint': {
       const tier = own(s.hints, action.goal) + 1;
       if (!activeGoals(c, s).includes(action.goal) || tier > HINT_TIERS) return refuse(state, 'no-hint');
@@ -359,6 +400,8 @@ export function isActionShape(v: unknown): v is Action {
       return keys === 'a,item' && (a.item === null || str(a.item));
     case 'hint':
       return keys === 'a,goal' && str(a.goal);
+    case 'fight':
+      return keys === 'a,move' && str(a.move);
     default:
       return false;
   }

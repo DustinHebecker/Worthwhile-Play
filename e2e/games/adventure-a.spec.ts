@@ -79,7 +79,7 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–3 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: prologue and chapters 1–5 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -219,8 +219,38 @@ test('adventure-a: prologue and chapters 1–3 can be played by tapping the pict
   await select('ledger');
   await id(page, 'item-blotter').click();
   await tap('trapdoor', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 4: the Undercroft. Wait in the doorway until both lanterns look away; the echo opens topics.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.stair-foot.name'] as string);
+  await tap('street', 'use');
+  await tap('house', 'use');
+  await expect(id(page, 'outcome')).toHaveText(en['hs.street.house.use.2'] as string);
+  for (let n = 0; n < 5; n++) await tap('doorway', 'use');
+  await tap('house', 'use');
+  await tap('echo', 'talk');
+  for (const o of ['order', 'more', 'foundry', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('gaff', 'take');
+  await tap('square', 'use');
+  await select('gaff');
+  await tap('gate', 'useItem');
+  await tap('gate', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 5: the foundry. The key hides in the bell's mould; the hound is fought with labelled moves.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.foundry-hall.name'] as string);
+  await tap('office', 'use');
+  await tap('desk', 'examine');
+  await tap('moulds', 'use');
+  await tap('door', 'use');
+  await tap('pit', 'use');
+  for (let round = 0; round < 2; round++) for (const m of ['strike', 'brace', 'sidestep', 'brace']) await id(page, `move-${m}`).click();
+  await id(page, 'move-strike').click();
+  await expect(id(page, 'fight')).toHaveCount(0);
+  await select('box-key');
+  await tap('strongbox', 'useItem');
+  await tap('stairs', 'use');
+  await tap('furnace', 'use');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('archive-end');
+  await expect.poll(async () => (await saved(page)).ended).toBe('foundry-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

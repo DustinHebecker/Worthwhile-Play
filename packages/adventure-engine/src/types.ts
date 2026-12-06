@@ -35,7 +35,9 @@ export type Effect =
   | { readonly go: Id }
   | { readonly dialogue: Id }
   /** Lets the water of a network settle (see `Network`). */
-  | { readonly flow: Id };
+  | { readonly flow: Id }
+  /** Plays one turn of a fight with the given move (see `Duel`). */
+  | { readonly duel: Id; readonly move: Id };
 
 /** Effects apply in order when `when` holds (or is absent). Its text key is derived from its position. */
 export interface Rule {
@@ -140,6 +142,31 @@ export interface Network {
   readonly sluices: readonly { readonly flag: Id; readonly from: Id; readonly to: Id }[];
 }
 
+/**
+ * A turn-based fight (design § 10.4, mechanism `duel`): no dice and no reaction time. The foe follows a cycle
+ * of telegraphed intents; each turn the player's move and the foe's current intent resolve, then the next
+ * intent is announced (text `duel.<id>.intent.<intent>`). Wounds are flags counting up from 0: the foe is
+ * beaten when `foe` reaches its max (`duel.<id>.won`, then `won` effects); the player is worn out when `self`
+ * reaches its max (`duel.<id>.lost`): the fight starts over (wounds and `step` back to 0) — no death.
+ */
+export interface Duel {
+  readonly id: Id;
+  /** The scene where the fight takes place (its status shows there). */
+  readonly scene: Id;
+  /** Flag: wounds dealt to the foe; its max is the foe's health. */
+  readonly foe: Id;
+  /** Flag: wounds the player has taken; its max is the player's stamina. */
+  readonly self: Id;
+  /** Flag: position in the intent cycle (max ≥ intents − 1). */
+  readonly step: Id;
+  /** The foe's cycle: how hard it hits this turn, and whether it guards (then strikes do nothing). */
+  readonly intents: readonly { readonly id: Id; readonly hits: number; readonly guard?: boolean }[];
+  /** The player's moves: wounds dealt (if `item`, only while it is held), intents fully blocked. */
+  readonly moves: readonly { readonly id: Id; readonly damage: number; readonly item?: Id; readonly blocks?: readonly Id[] }[];
+  /** Applied once when the foe is beaten. */
+  readonly won?: readonly Effect[];
+}
+
 export interface Ending {
   readonly id: Id;
   readonly when: Cond;
@@ -161,6 +188,7 @@ export interface Adventure {
   readonly chapters: readonly Chapter[];
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
+  readonly duels?: readonly Duel[];
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────────
@@ -174,7 +202,9 @@ export type Action =
   | { readonly a: 'choose'; readonly option: Id }
   | { readonly a: 'travel'; readonly scene: Id }
   | { readonly a: 'select'; readonly item: Id | null }
-  | { readonly a: 'hint'; readonly goal: Id };
+  | { readonly a: 'hint'; readonly goal: Id }
+  /** One move in the fight of the current scene (while the foe stands). */
+  | { readonly a: 'fight'; readonly move: Id };
 
 // ── State ───────────────────────────────────────────────────────────────────────────────────────
 

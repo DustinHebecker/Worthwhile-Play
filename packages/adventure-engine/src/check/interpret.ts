@@ -9,7 +9,7 @@
  */
 import type { Compiled } from '../compile';
 import {
-  chapterKey, clueOnKey, comboKey, deduceKey, endingKey, enterKey, itemOnKey, lineKey, optionKey, verbKey
+  chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
 } from '../text';
 import type { Action, AdventureState, Cond, Effect, Rule } from '../types';
 
@@ -190,6 +190,37 @@ class Run {
         }
         return;
       }
+      case 'duel': {
+        // Written independently of the engine: compute the whole turn first, then write the flags once.
+        const { duel: id, move: moveId } = e as { duel: string; move: string };
+        const d = this.c.adv.duels?.find((x) => x.id === id);
+        const mv = d?.moves.find((x) => x.id === moveId);
+        if (!d || !mv) return;
+        const at = flagOf(s, d.step) % d.intents.length;
+        const intent = d.intents[at] as { id: string; hits: number; guard?: boolean };
+        const wounds = flagOf(s, d.foe) + (intent.guard === true || (mv.item !== undefined && s.items.indexOf(mv.item) < 0) ? 0 : mv.damage);
+        if (wounds >= max(d.foe)) {
+          setFlag(d.foe, wounds);
+          setFlag(d.step, 0);
+          this.fired.push(duelKey(id, 'won'));
+          this.effects(d.won ?? [], depth);
+          return;
+        }
+        const taken = flagOf(s, d.self) + ((mv.blocks ?? []).indexOf(intent.id) >= 0 ? 0 : intent.hits);
+        if (taken >= max(d.self)) {
+          setFlag(d.foe, 0);
+          setFlag(d.self, 0);
+          setFlag(d.step, 0);
+          this.fired.push(duelKey(id, 'lost'), intentKey(id, (d.intents[0] as { id: string }).id));
+          return;
+        }
+        const next = at + 1 === d.intents.length ? 0 : at + 1;
+        setFlag(d.foe, wounds);
+        setFlag(d.self, taken);
+        setFlag(d.step, next);
+        this.fired.push(intentKey(id, (d.intents[next] as { id: string }).id));
+        return;
+      }
       default:
         throw new Error(`checker: unknown effect ${JSON.stringify(e)}`);
     }
@@ -299,6 +330,16 @@ export function moves(c: Compiled, s: AState): Move[] {
   for (const ded of c.adv.deductions) {
     const [x, y] = ded.clues;
     if (s.clues.indexOf(x) >= 0 && s.clues.indexOf(y) >= 0) attempt({ a: 'deduce', x, y }, (run) => run.rule(ded.rules, (n) => deduceKey(x, y, n)));
+  }
+  // Fight moves in the scene's fight while its foe stands (looked up independently of the engine).
+  for (const d of c.adv.duels ?? []) {
+    if (d.scene !== s.scene || flagOf(s, d.foe) >= (c.flags.get(d.foe) ?? 0)) continue;
+    for (const mv of d.moves) {
+      attempt({ a: 'fight', move: mv.id }, (run) => {
+        run.effects([{ duel: d.id, move: mv.id }], 0);
+        return true;
+      });
+    }
   }
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
