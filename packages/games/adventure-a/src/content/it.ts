@@ -488,6 +488,5 @@ export const it: Catalogue = {
   "goal.go-down.hint.1": "Il libro nomina una via per scendere.",
   "goal.go-down.hint.2": "Si trova sotto lo scaffale dell'airone.",
   "goal.go-down.hint.3": "Usa la botola sotto lo scaffale dell'airone nel deposito.",
-  "chapter.archive": "Il capitolo 3 è concluso: il libro della notte ha parlato, e una scala scende nella città sommersa.",
-  "ending.archive-end": "Qui finisce il capitolo 3 di questa avventura. La città bassa arriverà in un capitolo successivo."
+  "chapter.archive": "Il capitolo 3 è concluso: il libro della notte ha parlato, e una scala scende nella città sommersa."
 };

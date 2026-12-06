@@ -488,6 +488,5 @@ export const pt: Catalogue = {
   "goal.go-down.hint.1": "O livro fala de um caminho para baixo.",
   "goal.go-down.hint.2": "Ele fica sob a estante da garça.",
   "goal.go-down.hint.3": "Use o alçapão sob a estante da garça no depósito.",
-  "chapter.archive": "O capítulo 3 está concluído: o livro da noite falou, e uma escada desce até a cidade submersa.",
-  "ending.archive-end": "Aqui termina o capítulo 3 desta aventura. A cidade baixa virá num capítulo futuro."
+  "chapter.archive": "O capítulo 3 está concluído: o livro da noite falou, e uma escada desce até a cidade submersa."
 };

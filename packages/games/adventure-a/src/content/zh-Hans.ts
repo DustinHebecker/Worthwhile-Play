@@ -488,6 +488,5 @@ export const zhHans: Catalogue = {
   "goal.go-down.hint.1": "守夜簿提到了一条往下的路。",
   "goal.go-down.hint.2": "它就在苍鹭书柜底下。",
   "goal.go-down.hint.3": "使用书库里苍鹭书柜下的活板门。",
-  "chapter.archive": "第3章完成：守夜簿开口说话了，一道楼梯通向沉没的城镇。",
-  "ending.archive-end": "本冒险的第3章到此结束。下城将在之后的章节中到来。"
+  "chapter.archive": "第3章完成：守夜簿开口说话了，一道楼梯通向沉没的城镇。"
 };

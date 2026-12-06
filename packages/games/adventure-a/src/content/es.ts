@@ -488,6 +488,5 @@ export const es: Catalogue = {
   "goal.go-down.hint.1": "El libro de la noche habla de un camino de bajada.",
   "goal.go-down.hint.2": "Está bajo el armario de la garza.",
   "goal.go-down.hint.3": "Usa la trampilla bajo el armario de la garza en los depósitos.",
-  "chapter.archive": "El capítulo 3 ha terminado: el libro de la noche ha hablado, y una escalera baja hacia la ciudad sumergida.",
-  "ending.archive-end": "Aquí termina el capítulo 3 de esta aventura. La Ciudad Baja llegará en un capítulo posterior."
+  "chapter.archive": "El capítulo 3 ha terminado: el libro de la noche ha hablado, y una escalera baja hacia la ciudad sumergida."
 };

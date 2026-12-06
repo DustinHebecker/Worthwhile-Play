@@ -488,6 +488,5 @@ export const pl: Catalogue = {
   "goal.go-down.hint.1": "Księga wspomina o zejściu w dół.",
   "goal.go-down.hint.2": "Jest pod regałem czapli.",
   "goal.go-down.hint.3": "Użyj klapy pod regałem czapli w magazynie.",
-  "chapter.archive": "Rozdział 3 jest ukończony: księga nocna przemówiła, a schody prowadzą w dół, do zatopionego miasta.",
-  "ending.archive-end": "Tu kończy się rozdział 3 tej przygody. Dolne Miasto pojawi się w jednym z kolejnych rozdziałów."
+  "chapter.archive": "Rozdział 3 jest ukończony: księga nocna przemówiła, a schody prowadzą w dół, do zatopionego miasta."
 };

@@ -15,6 +15,10 @@ import type { Adventure, Cond, Hotspot, Rule, Shape } from '@wp/adventure-engine
  *   scratched out; the other two give the rule (subject → creature section, year → shelf). The flood-night
  *   ledger found that way names who gave the order and shows the way down to the Undercroft. The rake from
  *   chapter 1 reaches the archivist's keys.
+ * - Chapter 4 (increment A5), region `undercroft`: the drowned lower town below the archive. The Drowned Watch
+ *   (two lanterns sweeping the street on cycles of three and two) is passed by watching, not fighting; the echo
+ *   of the night keeper opens conversation topics as clues are known (P2); the keepers' gaff, the first weapon,
+ *   lies in his house. The chapter ends at the foundry gate.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -134,6 +138,29 @@ export const SHAPES = {
     frog: { x: 940, y: 200, w: 300, h: 520 },
     trapdoor: { x: 150, y: 730, w: 300, h: 150 },
     back: { x: 1330, y: 220, w: 230, h: 360 }
+  },
+  'stair-foot': {
+    street: { x: 1280, y: 300, w: 280, h: 460 },
+    plaque: { x: 560, y: 260, w: 260, h: 220 }
+  },
+  street: {
+    doorway: { x: 120, y: 300, w: 240, h: 440 },
+    'lantern-a': { x: 560, y: 160, w: 180, h: 220 },
+    'lantern-b': { x: 900, y: 200, w: 180, h: 220 },
+    house: { x: 1300, y: 300, w: 260, h: 440 },
+    back: { x: 600, y: 760, w: 400, h: 130 }
+  },
+  house: {
+    echo: { x: 640, y: 260, w: 220, h: 420 },
+    gaff: { x: 1060, y: 220, w: 140, h: 520 },
+    hearth: { x: 200, y: 420, w: 320, h: 300 },
+    door: { x: 1350, y: 300, w: 200, h: 420 },
+    square: { x: 40, y: 740, w: 320, h: 140 }
+  },
+  'old-square': {
+    bell: { x: 600, y: 200, w: 360, h: 380 },
+    gate: { x: 1220, y: 260, w: 320, h: 480 },
+    house: { x: 40, y: 360, w: 240, h: 380 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
@@ -166,6 +193,18 @@ function card(id: 'sluice' | 'town' | 'scratched'): Hotspot {
   return { id, shape: SHAPES.catalogue[id], on: { examine: [{ when: { has: 'magnifier' }, then: [{ learn: `card-${id}` }] }, {}] } };
 }
 
+/**
+ * A lantern of the Drowned Watch: looking at it tells where in its sweep it is (one text per position) and
+ * notes its sweep in the journal.
+ */
+function lantern(id: 'lantern-a' | 'lantern-b', clue: string, last: number): Hotspot {
+  return {
+    id,
+    shape: SHAPES.street[id],
+    on: { examine: Array.from({ length: last + 1 }, (_, n) => ({ when: { flag: id, eq: n }, then: [{ learn: clue }] })) }
+  };
+}
+
 /** A gauge column: what it shows depends on its basin's level (one text per level, 0…max). */
 function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotspot {
   return {
@@ -177,7 +216,7 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
 
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 4,
+  contentVersion: 5,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -202,9 +241,15 @@ export const ADVENTURE_A: Adventure = {
     descended: { max: 1 },
     // Chapter 3.
     'stacks-open': { max: 1 },
-    undercroft: { max: 1 }
+    undercroft: { max: 1 },
+    // Chapter 4: the two lanterns of the Drowned Watch (positions in their sweep), the foundry gate.
+    'lantern-a': { max: 2 },
+    'lantern-b': { max: 1 },
+    'street-crossed': { max: 1 },
+    'gate-levered': { max: 1 },
+    'foundry-open': { max: 1 }
   },
-  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }],
+  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }],
   clues: [
     { id: 'ferry-rule' },
     { id: 'fog-fear' },
@@ -225,7 +270,12 @@ export const ADVENTURE_A: Adventure = {
     { id: 'section-heron' },
     { id: 'shelf-four' },
     { id: 'ledger-mark' },
-    { id: 'ledger-entry' }
+    { id: 'ledger-entry' },
+    { id: 'watch-a' },
+    { id: 'watch-b' },
+    { id: 'watch-gap' },
+    { id: 'master-seal' },
+    { id: 'foundry-bar' }
   ],
   scenes: [
     {
@@ -467,7 +517,16 @@ export const ADVENTURE_A: Adventure = {
             use: [
               { when: { flag: 'stair-water' } },
               { when: { flag: 'room' } },
-              { then: [{ set: 'descended', to: 1 }, { go: 'reading-room' }] }
+              // Leaving the works settles its wheels (they no longer matter): one state, not one per wheel position.
+              {
+                then: [
+                  { set: 'descended', to: 1 },
+                  { set: 'heron-open', to: 0 },
+                  { set: 'fish-open', to: 0 },
+                  { set: 'frog-open', to: 0 },
+                  { go: 'reading-room' }
+                ]
+              }
             ]
           }
         },
@@ -524,8 +583,87 @@ export const ADVENTURE_A: Adventure = {
         { id: 'heron', shape: SHAPES.stacks.heron, on: { use: [{ when: { all: [{ knows: 'ledger-mark' }, notTaken('ledger')] }, then: [{ give: 'ledger' }] }, { when: got('ledger') }, {}] } },
         { id: 'fish', shape: SHAPES.stacks.fish, on: { use: [{}] } },
         { id: 'frog', shape: SHAPES.stacks.frog, on: { use: [{}] } },
-        { id: 'trapdoor', shape: SHAPES.stacks.trapdoor, visible: { knows: 'ledger-entry' }, on: { use: [{ then: [{ set: 'undercroft', to: 1 }] }] } },
+        { id: 'trapdoor', shape: SHAPES.stacks.trapdoor, visible: { knows: 'ledger-entry' }, on: { use: [{ then: [{ set: 'undercroft', to: 1 }, { go: 'stair-foot' }] }] } },
         { id: 'back', shape: SHAPES.stacks.back, on: { use: [{ then: [{ go: 'reading-room' }] }] } }
+      ]
+    },
+    // ── Chapter 4: the Undercroft (one way in: the trapdoor) ──────────────────────────────────────
+    {
+      id: 'stair-foot',
+      region: 'undercroft',
+      onEnter: [{ when: { not: { visited: 'street' } } }, {}],
+      hotspots: [
+        { id: 'plaque', shape: SHAPES['stair-foot'].plaque },
+        { id: 'street', shape: SHAPES['stair-foot'].street, on: { use: [{ then: [{ go: 'street' }] }] } }
+      ]
+    },
+    {
+      id: 'street',
+      region: 'undercroft',
+      hotspots: [
+        // Waiting in the doorway lets both lanterns sweep on: A over three places, B over two.
+        {
+          id: 'doorway',
+          shape: SHAPES.street.doorway,
+          on: {
+            use: [
+              { when: { all: [{ flag: 'lantern-a', eq: 2 }, { flag: 'lantern-b', eq: 1 }] }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }] },
+              { when: { flag: 'lantern-a', eq: 2 }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 1 }] },
+              { when: { flag: 'lantern-b', eq: 1 }, then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 0 }] },
+              { then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 1 }] }
+            ]
+          }
+        },
+        lantern('lantern-a', 'watch-a', 2),
+        lantern('lantern-b', 'watch-b', 1),
+        {
+          id: 'house',
+          shape: SHAPES.street.house,
+          on: {
+            use: [
+              // Across only while both lanterns look away: A at its far end, B turned to the water.
+              { when: { flag: 'street-crossed' }, then: [{ go: 'house' }] },
+              { when: { all: [{ flag: 'lantern-a', eq: 2 }, { flag: 'lantern-b', eq: 1 }] }, then: [{ set: 'street-crossed', to: 1 }, { go: 'house' }] },
+              {}
+            ]
+          }
+        },
+        { id: 'back', shape: SHAPES.street.back, on: { use: [{ then: [{ go: 'stair-foot' }] }] } }
+      ]
+    },
+    {
+      id: 'house',
+      region: 'undercroft',
+      onEnter: [{ when: { not: { visited: 'old-square' } } }, {}],
+      hotspots: [
+        { id: 'echo', shape: SHAPES.house.echo, on: { talk: [{ then: [{ dialogue: 'echo' }] }] } },
+        { id: 'gaff', shape: SHAPES.house.gaff, visible: notTaken('gaff'), on: { take: [{ then: [{ give: 'gaff' }] }] } },
+        { id: 'hearth', shape: SHAPES.house.hearth },
+        { id: 'door', shape: SHAPES.house.door, on: { use: [{ then: [{ go: 'street' }] }] } },
+        { id: 'square', shape: SHAPES.house.square, on: { use: [{ then: [{ go: 'old-square' }] }] } }
+      ]
+    },
+    {
+      id: 'old-square',
+      region: 'undercroft',
+      hotspots: [
+        { id: 'bell', shape: SHAPES['old-square'].bell },
+        {
+          id: 'gate',
+          shape: SHAPES['old-square'].gate,
+          // Through the gate the Watch is left behind: its lanterns no longer matter (one state per chapter end).
+          on: {
+            use: [
+              { when: { flag: 'gate-levered' }, then: [{ set: 'foundry-open', to: 1 }, { set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }] },
+              { when: { knows: 'foundry-bar' } },
+              {}
+            ]
+          },
+          items: {
+            gaff: [{ when: { knows: 'foundry-bar' }, then: [{ set: 'gate-levered', to: 1 }] }, {}]
+          }
+        },
+        { id: 'house', shape: SHAPES['old-square'].house, on: { use: [{ then: [{ go: 'house' }] }] } }
       ]
     }
   ],
@@ -541,7 +679,8 @@ export const ADVENTURE_A: Adventure = {
     { clues: ['mender-story', 'warden-story'], rules: [{ then: [{ learn: 'night-contradiction' }] }] },
     { clues: ['card-scratched', 'card-sluice'], rules: [{ then: [{ learn: 'section-heron' }] }] },
     { clues: ['card-scratched', 'card-town'], rules: [{ then: [{ learn: 'shelf-four' }] }] },
-    { clues: ['section-heron', 'shelf-four'], rules: [{ then: [{ learn: 'ledger-mark' }] }] }
+    { clues: ['section-heron', 'shelf-four'], rules: [{ then: [{ learn: 'ledger-mark' }] }] },
+    { clues: ['watch-a', 'watch-b'], rules: [{ then: [{ learn: 'watch-gap' }] }] }
   ],
   dialogues: [
     {
@@ -582,11 +721,39 @@ export const ADVENTURE_A: Adventure = {
           options: [
             { id: 'gate', next: 'gate', then: [{ learn: 'warden-story' }, { learn: 'key-lost' }] },
             { id: 'keepers', next: 'keepers' },
+            // Owner decision P2: once both accounts of the flood night are known, they become a topic.
+            {
+              id: 'accounts',
+              when: { all: [{ knows: 'mender-story' }, { knows: 'warden-story' }, { not: { flag: 'warden-trusts' } }] },
+              next: 'accounts',
+              then: [{ learn: 'night-contradiction' }, { set: 'warden-trusts', to: 1 }]
+            },
             { id: 'bye', next: null }
           ]
         },
         { id: 'gate', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
-        { id: 'keepers', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
+        { id: 'keepers', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'accounts', options: [{ id: 'bye', next: null }] }
+      ]
+    },
+    {
+      id: 'echo',
+      nodes: [
+        {
+          id: 'hello',
+          options: [
+            { id: 'night', next: 'night' },
+            // Topics open as the matching clues are known (P2).
+            { id: 'order', when: { knows: 'ledger-entry' }, next: 'order', then: [{ learn: 'master-seal' }] },
+            { id: 'grandson', when: { knows: 'mender-story' }, next: 'grandson' },
+            { id: 'foundry', when: { knows: 'master-seal' }, next: 'foundry', then: [{ learn: 'foundry-bar' }] },
+            { id: 'bye', next: null }
+          ]
+        },
+        { id: 'night', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'order', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'grandson', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'foundry', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
       ]
     }
   ],
@@ -610,15 +777,20 @@ export const ADVENTURE_A: Adventure = {
     { id: 'read-cards', active: { flag: 'descended' }, done: { knows: 'ledger-mark' } },
     { id: 'find-ledger', active: { all: [{ knows: 'ledger-mark' }, { flag: 'stacks-open' }] }, done: got('ledger') },
     { id: 'read-ledger', active: got('ledger'), done: { knows: 'ledger-entry' } },
-    { id: 'go-down', active: { knows: 'ledger-entry' }, done: { flag: 'undercroft' } }
+    { id: 'go-down', active: { knows: 'ledger-entry' }, done: { flag: 'undercroft' } },
+    { id: 'pass-watch', active: { flag: 'undercroft' }, done: { flag: 'street-crossed' } },
+    { id: 'hear-echo', active: { flag: 'street-crossed' }, done: { knows: 'foundry-bar' } },
+    { id: 'find-gaff', active: { knows: 'foundry-bar' }, done: got('gaff') },
+    { id: 'open-foundry', active: { all: [{ knows: 'foundry-bar' }, got('gaff')] }, done: { flag: 'foundry-open' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
     { id: 'shore', done: { flag: 'gate-open' } },
     { id: 'works', done: { flag: 'descended' } },
-    { id: 'archive', done: { flag: 'undercroft' } }
+    { id: 'archive', done: { flag: 'undercroft' } },
+    { id: 'undercroft', done: { flag: 'foundry-open' } }
   ],
-  endings: [{ id: 'archive-end', when: { flag: 'undercroft' } }],
+  endings: [{ id: 'undercroft-end', when: { flag: 'foundry-open' } }],
   networks: [
     {
       id: 'works',

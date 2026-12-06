@@ -488,6 +488,5 @@ export const nl: Catalogue = {
   "goal.go-down.hint.1": "Het nachtboek noemt een weg omlaag.",
   "goal.go-down.hint.2": "Hij ligt onder de reigerkast.",
   "goal.go-down.hint.3": "Gebruik het valluik onder de reigerkast in het magazijn.",
-  "chapter.archive": "Hoofdstuk 3 is voltooid: het nachtboek heeft gesproken, en een trap leidt omlaag naar de verdronken stad.",
-  "ending.archive-end": "Hier eindigt hoofdstuk 3 van dit avontuur. De Benedenstad volgt in een later hoofdstuk."
+  "chapter.archive": "Hoofdstuk 3 is voltooid: het nachtboek heeft gesproken, en een trap leidt omlaag naar de verdronken stad."
 };

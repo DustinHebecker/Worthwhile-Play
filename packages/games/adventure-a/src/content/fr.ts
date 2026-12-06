@@ -488,6 +488,5 @@ export const fr: Catalogue = {
   "goal.go-down.hint.1": "Le registre de nuit parle d'un chemin vers le bas.",
   "goal.go-down.hint.2": "Il se trouve sous l'armoire du héron.",
   "goal.go-down.hint.3": "Utilise la trappe sous l'armoire du héron dans la réserve.",
-  "chapter.archive": "Le chapitre 3 est terminé : le registre de nuit a parlé, et un escalier descend vers la ville engloutie.",
-  "ending.archive-end": "Ici s'achève le chapitre 3 de cette aventure. La Ville basse suivra dans un chapitre ultérieur."
+  "chapter.archive": "Le chapitre 3 est terminé : le registre de nuit a parlé, et un escalier descend vers la ville engloutie."
 };

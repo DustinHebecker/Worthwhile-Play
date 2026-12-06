@@ -488,6 +488,5 @@ export const tr: Catalogue = {
   "goal.go-down.hint.1": "Defter aşağı inen bir yoldan söz ediyor.",
   "goal.go-down.hint.2": "Yol balıkçıl dolabının altında.",
   "goal.go-down.hint.3": "Kitap deposunda balıkçıl dolabının altındaki kapağı kullan.",
-  "chapter.archive": "3. bölüm tamamlandı: gece defteri konuştu ve bir merdiven aşağıya, batık kasabaya iniyor.",
-  "ending.archive-end": "Bu maceranın 3. bölümü burada bitiyor. Aşağı Kasaba daha sonraki bir bölümde gelecek."
+  "chapter.archive": "3. bölüm tamamlandı: gece defteri konuştu ve bir merdiven aşağıya, batık kasabaya iniyor."
 };

@@ -488,6 +488,5 @@ export const ja: Catalogue = {
   "goal.go-down.hint.1": "帳簿には、下りる道のことが書かれています。",
   "goal.go-down.hint.2": "その道は、サギの書架の下にあります。",
   "goal.go-down.hint.3": "書庫で、サギの書架の下の跳ね上げ戸を使いましょう。",
-  "chapter.archive": "第3章完了。夜の帳簿が語り、階段が沈んだ町へと下りています。",
-  "ending.archive-end": "この冒険の第3章は、ここで終わります。下の町の物語は、のちの章で続きます。"
+  "chapter.archive": "第3章完了。夜の帳簿が語り、階段が沈んだ町へと下りています。"
 };

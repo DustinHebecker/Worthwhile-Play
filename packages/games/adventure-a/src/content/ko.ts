@@ -488,6 +488,5 @@ export const ko: Catalogue = {
   "goal.go-down.hint.1": "장부에 내려가는 길이 적혀 있습니다.",
   "goal.go-down.hint.2": "그 길은 왜가리 서가 밑에 있습니다.",
   "goal.go-down.hint.3": "서고에서 왜가리 서가 밑의 바닥문을 사용하세요.",
-  "chapter.archive": "3장 완료: 야간 장부가 입을 열었고, 계단이 물에 잠긴 도시로 내려갑니다.",
-  "ending.archive-end": "이 모험의 3장은 여기서 끝납니다. 아래 도시 이야기는 다음 장에서 이어집니다."
+  "chapter.archive": "3장 완료: 야간 장부가 입을 열었고, 계단이 물에 잠긴 도시로 내려갑니다."
 };
