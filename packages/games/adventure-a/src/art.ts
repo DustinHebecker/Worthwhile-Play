@@ -2458,7 +2458,7 @@ function hall(): SVGGElement {
   const floorY = 720;
   const piers = [300, 600, 980, 1298];
 
-  // The way out: a deep arch with the dusk at the far end of the passage.
+  // The way back out (closed since the gate fell shut behind us): a deep, dark arch with a bar lowered across it.
   const ox = o.x + 22;
   const ow = 176;
   const oSpring = 480;
@@ -2506,12 +2506,10 @@ function hall(): SVGGElement {
     defs(
       linear('adva-wh-vault', [[0, '#101216'], [1, '#2a2e36']]),
       linear('adva-wh-floor', STONE_FLOOR),
-      linear('adva-wh-dusk', DUSK),
-      linear('adva-wh-tunnel', [[0, '#0b0d10'], [0.55, '#1b1f25'], [1, '#2a2a2c']]),
+      linear('adva-wh-tunnel', [[0, '#08090b'], [0.6, '#101215'], [1, '#17191c']]),
       linear('adva-wh-arch', [[0, '#0c1012'], [0.55, '#18221f'], [1, '#101413']]),
       linear('adva-wh-down', [[0, '#16191d'], [0.6, '#08090b'], [1, '#020203']]),
       linear('adva-wh-bronze', [[0, '#c0904a'], [0.5, '#9a6f36'], [1, '#6e4c24']]),
-      linear('adva-wh-spill', [[0, '#e2b48c', 0.22], [1, '#e2b48c', 0]]),
       radial('adva-wh-lamp', LAMP_GLOW),
       radial('adva-wh-far', [[0, '#9fd0bf', 0.45], [1, '#9fd0bf', 0]])
     ),
@@ -2527,14 +2525,16 @@ function hall(): SVGGElement {
     line('M0 616 Q400 610 800 618 T1600 612', '#c9c2b0', 1.6, { opacity: 0.25 }),
     rect(0, 618, 1600, floorY - 618, '#252a24', { opacity: 0.3 }),
     line(weedHang(0, 1600, 618, 60, 18, 2003), WEED, 1.4, { opacity: 0.7 }),
-    // Way out: the passage back to the gate, dusk at its end.
+    // The passage back to the gate: dark to its end, a heavy bar lowered across it in iron brackets.
     archRing(ox, ow, oSpring, floorY, 30, 11),
     path(archD(ox, ow, oSpring, floorY) + 'Z', 'url(#adva-wh-tunnel)'),
-    line(seg(ox, floorY, farX, farBottom) + seg(ox + ow, floorY, farX + farW, farBottom) + seg(ox, oSpring, farX, farSpring) + seg(ox + ow, oSpring, farX + farW, farSpring) + range(4).map((i) => seg(ox + 4, 520 + i * 48, farX, 590 + i * 20)).join(''), '#33373e', 2),
-    path(archD(farX, farW, farSpring, farBottom) + 'Z', 'url(#adva-wh-dusk)'),
-    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${farX + farW} ${farBottom - 22}Q${farX + 30} ${farBottom - 34} ${farX} ${farBottom - 18}Z`, '#3c4354'),
-    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${ox + ow + 120} 800L${ox - 50} 800Z`, 'url(#adva-wh-spill)'),
-    line(archD(ox, ow, oSpring, floorY), RIM, 2.5, { opacity: 0.7 }),
+    line(seg(ox, floorY, farX, farBottom) + seg(ox + ow, floorY, farX + farW, farBottom) + seg(ox, oSpring, farX, farSpring) + seg(ox + ow, oSpring, farX + farW, farSpring), '#1d2025', 2),
+    path(archD(farX, farW, farSpring, farBottom) + 'Z', '#050607'),
+    path(box(ox - 18, 566, 26, 44) + box(ox + ow - 8, 566, 26, 44), IRON),
+    path(`M${ox - 34} 574L${ox + ow + 34} 586L${ox + ow + 34} 616L${ox - 34} 604Z`, '#3d2e23'),
+    line(grain(ox - 30, 578, ow + 60, 30, 3, 2019), '#2a1f17', 1.4),
+    line(`M${ox - 34} 575L${ox + ow + 34} 587`, '#7a6248', 1.6, { opacity: 0.6 }),
+    path(box(ox - 22, 570, 34, 8) + box(ox + ow - 12, 582, 34, 8) + ell(ox + 40, 590, 3, 3) + ell(ox + ow - 40, 598, 3, 3), '#23262b'),
     // The lodge door: stone frame, lintel with the keepers' mark, boards, straps, ring; warm light under it.
     rect(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, '#5c626d'),
     line(masonry(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, 34, 40, 2013), WALL_JOINT, 1.6),
@@ -2590,7 +2590,6 @@ function hall(): SVGGElement {
     rect(0, floorY, 1600, 6, '#16181c'),
     line(flagstones(floorY + 6, 800, 420, 2004), '#16181c', 2),
     line(flagstones(floorY + 6, 800, 420, 2004), '#6d727c', 1, { transform: 'translate(0 2)', opacity: 0.3 }),
-    path(`M${farX} ${floorY + 6}L${farX + farW + 60} ${floorY + 6}L${ox + ow + 220} 900L${ox - 70} 900Z`, 'url(#adva-wh-spill)', { opacity: 0.7 }),
     // The stair well in the floor, with an iron rail down each side.
     stairWell(st.x - 4, st.x + st.w + 8, 836, floorY + 2, 30, 7, 2018),
     line(`M${st.x + 4} 640L${st.x + 4} 840M${st.x + st.w} 640L${st.x + st.w} 840`, IRON, 6),
@@ -2740,9 +2739,15 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     rect(d.x + 14, top + 18, 18, floorY - top - 18, '#4a3626'),
     rect(pedX, top + 18, d.w - 190 - 10, floorY - top - 18, '#5a412e'),
     line(grain(pedX, top + 18, d.w - 200, floorY - top - 18, 4, 2108), '#4a3626', 1.2),
-    rect(drawer.x, drawer.y, drawer.w, drawer.h, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
     rect(drawer.x, drawer.y + 70, drawer.w, 120, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
-    path(`M${drawer.x + drawer.w / 2 - 18} ${drawer.y + 20}h36v8h-36Z`, '#a8823b'),
+    // The drawer stands pulled out: the keepers' plan lies in it, torn across but whole.
+    path(`M${drawer.x - 2} ${top + 22}H${drawer.x + drawer.w + 2}L${drawer.x + drawer.w + 12} ${top + 52}H${drawer.x - 12}Z`, '#241a13'),
+    path(`M${drawer.x + 6} ${top + 25}H${drawer.x + drawer.w - 6}L${drawer.x + drawer.w + 2} ${top + 50}H${drawer.x - 2}Z`, '#d8ccb0'),
+    path(`M${drawer.x + 60} ${top + 25}l6 5l-5 4l7 5l-4 4l6 7l-3 0l-6 -7l4 -4l-7 -5l5 -4l-6 -5Z`, '#241a13', { opacity: 0.75 }),
+    line(range(3).map((i) => `M${drawer.x + 10 - i * 3} ${top + 31 + i * 7}h44M${drawer.x + 80} ${top + 31 + i * 7}h${54 + i * 3}`).join(''), '#7a6e5a', 1.2),
+    line(`M${drawer.x + 104} ${top + 36}l10 -6l10 6l-10 6Z`, '#5a3a2a', 1.5),
+    rect(drawer.x - 12, top + 52, drawer.w + 24, drawer.h, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
+    path(`M${drawer.x + drawer.w / 2 - 18} ${top + 72}h36v8h-36Z`, '#a8823b'),
     ellipse(drawer.x + drawer.w / 2, drawer.y + 130, 6, 6, '#a8823b'),
     rect(d.x, top, d.w, 22, '#6b4f38'),
     line(grain(d.x, top, d.w, 22, 2, 2109), '#4a3626', 1.2),
@@ -2755,7 +2760,7 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     path(`M${d.x + 292} ${top - 18}h26l-4 -6h-18Z`, BRASS),
     ellipse(d.x + 305, top - 60, 4, 9, '#ffd38a'),
     ellipse(d.x + 305, top - 54, 70, 60, 'url(#adva-wl-lamp)'),
-    line(`M${d.x} ${top + 1}h${d.w}M${drawer.x} ${drawer.y + 1}h${drawer.w}`, RIM, 2.5, { opacity: 0.8 }),
+    line(`M${d.x} ${top + 1}h${d.w}M${drawer.x - 12} ${top + 53}h${drawer.w + 24}`, RIM, 2.5, { opacity: 0.8 }),
     // A peg rail with the coat, a cap and a scarf.
     rect(c.x - 40, c.y + 4, c.w + 90, 12, '#5a412e'),
     line(`M${c.x - 40} ${c.y + 5}h${c.w + 90}`, '#a08566', 1.5),
@@ -2770,7 +2775,6 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     line(`M${cx} ${c.y + 170}L${cx + 2} ${c.y + 368}M${cx - 40} ${c.y + 240}h28M${cx - 46} ${c.y + 300}h30`, '#1c2019', 2.5),
     path(ell(cx + 10, c.y + 200, 4, 4) + ell(cx + 10, c.y + 250, 4, 4) + ell(cx + 10, c.y + 300, 4, 4), '#a8823b'),
     path(`M${cx + 24} ${c.y + 236}h44l-2 40h-40Z`, '#2b3126'),
-    path(`M${cx + 34} ${c.y + 238}l8 -22l20 6l-6 18Z`, '#e3d8bd'),
     line(`M${cx + 24} ${c.y + 237}h44`, '#1c2019', 2),
     line(`M${cx - 18} ${c.y + 36}Q${cx - 60} ${c.y + 48} ${cx - 66} ${c.y + 92}L${cx - 82} ${c.y + 360}`, RIM, 2.5, { opacity: 0.75 }),
     path(`M${cx - 44} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z M${cx + 12} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z`, '#2b221b'),
