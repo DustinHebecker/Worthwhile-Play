@@ -540,6 +540,7 @@ Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each c
 
 - **Puzzle encounters** use what exists (flags, rules, mechanisms): an enemy's pattern is observable, and passing it is a puzzle with a reset, never a reflex test.
 - **Fights** are a mechanism kind **`duel`** (engine): a foe with health, the player's stamina and a *cycle of telegraphed intents* (e.g. "it crouches to spring" → a heavy blow next). Each turn the player picks a move (strike with a held weapon, block, dodge, use an item); the move and the foe's current intent resolve deterministically (no dice), then the foe's next intent is shown. Health and stamina are flags. Winning is reading the cycle and planning; losing restarts the fight from its start (no death, nothing lost). The checker explores fights like every mechanism (bounded integers), and the interpreter resolves turns independently.
+- **Balance rule (no button-mashing):** striking every turn must lose. A foe is open only on some intents (the others `guard`), and its hits over one cycle must exceed what the player can take before the foe falls to strikes alone. Each adventure pins this with a test, and the checker's shortest solution shows there is no shortcut past the intended number of cycles (found in A6: the first draft of the silt hound fell to three strikes in a row).
 
 ## 12. Intellectual-property guardrails
 
