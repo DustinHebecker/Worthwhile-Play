@@ -10,7 +10,7 @@ describe('adventure A art', () => {
   const draw = (id: string, state: Readonly<AdventureState> = s0) => prologueArt.render(c.scenes.get(id)!, state);
   const html = (id: string, state: Readonly<AdventureState> = s0) => draw(id, state).outerHTML;
 
-  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square'])('draws %s, within the node budget', (id) => {
+  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square', 'foundry-hall', 'office', 'casting-pit'])('draws %s, within the node budget', (id) => {
     const el = draw(id);
     expect(el.querySelectorAll('*').length).toBeGreaterThan(10);
     expect(el.querySelectorAll('*').length).toBeLessThan(400);
@@ -202,5 +202,39 @@ describe('adventure A art', () => {
     expect(before).not.toContain('url(#adva-uq-foundry)"');
     expect(levered).not.toContain('url(#adva-uq-foundry)"');
     expect(open).toContain('url(#adva-uq-foundry)"');
+  });
+
+  it('foundry hall: the great furnace is walled up until it is opened, then shows the passage behind it', () => {
+    const before = html('foundry-hall');
+    const after = html('foundry-hall', withFlags({ 'furnace-open': 1 }));
+    expect(after).not.toBe(before);
+    expect(before).not.toContain('url(#adva-ff-pass)"');
+    expect(after).toContain('url(#adva-ff-pass)"');
+  });
+
+  it('office: the dam bell mould stands on its shelf until the key is taken, then lies emptied on the floor', () => {
+    const before = html('office');
+    expect(before).not.toContain('rotate(-90)');
+    for (const after of [html('office', withFlags({}, ['box-key'])), html('office', { ...s0, used: ['box-key'] })]) {
+      expect(after).not.toBe(before);
+      expect(after).toContain('rotate(-90)');
+    }
+  });
+
+  it('casting pit: the hound shows each move of its cycle and is gone once beaten', () => {
+    const poses = [0, 1, 2, 3].map((n) => html('casting-pit', withFlags({ 'hound-step': n })));
+    expect(new Set(poses).size).toBe(4);
+    for (const p of poses) expect(p).toContain('fill="#e4e8d6"');
+    const gone = html('casting-pit', withFlags({ 'hound-gone': 1 }));
+    expect(gone).not.toContain('url(#adva-fp-hound)');
+    expect(gone).not.toContain('fill="#e4e8d6"');
+  });
+
+  it('casting pit: the strongbox opens', () => {
+    const shut = html('casting-pit', withFlags({ 'hound-gone': 1 }));
+    const open = html('casting-pit', withFlags({ 'hound-gone': 1, 'box-open': 1 }));
+    expect(open).not.toBe(shut);
+    expect(shut).not.toContain('fill="#d8ccb0"');
+    expect(open).toContain('fill="#d8ccb0"');
   });
 });
