@@ -275,7 +275,7 @@ Size: ≤ 12 kB (A), ≤ 16 kB (B), hard caps on every array, asserted. Resuming
 ### 5.2 Versioning and content updates
 
 - `stateVersion` + `migrateState` as usual (ADR 0002).
-- **Content ids are append-only** (never renamed, removed or repurposed after release). Incompatible content changes ship pure `contentMigrations[from]`; migration fixtures from every released content version are tested. `isValidState` checks structure against the bundled structure (every id known, flags in range, items unique, arrays within caps, room consistent) — synchronous, never throws, fuzzed by the contract suite.
+- **Content ids are append-only** (never renamed, removed or repurposed after release). *Deliberate exceptions so far*: content version 4 removed the items `plan-top` and `plan-bottom` (the torn plan became a single read at the desk, so no optional item survives a chapter); the 3 → 4 migration turns held or used halves into the known clue. Such a removal needs an owner-visible reason, a migration and fixtures — it is not a precedent for casual renames. Incompatible content changes ship pure `contentMigrations[from]`; migration fixtures from every released content version are tested. `isValidState` checks structure against the bundled structure (every id known, flags in range, items unique, arrays within caps, room consistent) — synchronous, never throws, fuzzed by the contract suite.
 
 ### 5.3 Determinism and properties (fast-check over random `available()` walks)
 
