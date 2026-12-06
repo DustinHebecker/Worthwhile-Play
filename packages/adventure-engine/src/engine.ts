@@ -1,8 +1,8 @@
 import { pairKey, type Compiled } from './compile';
 import {
-  chapterKey, clueOnKey, comboKey, deduceKey, endingKey, enterKey, hintKey, hotspotKey, itemOnKey, lineKey, optionKey, verbKey
+  chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
 } from './text';
-import type { Action, AdventureState, Cond, Effect, GameEvent, Hotspot, RefusalReason, Rule, StepResult, Verb } from './types';
+import type { Action, AdventureState, Cond, Duel, Effect, GameEvent, Hotspot, RefusalReason, Rule, StepResult, Verb } from './types';
 
 /** Text keys kept in `state.log` (display only). */
 export const LOG_MAX = 50;
@@ -76,6 +76,7 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
       }
     } else if ('go' in e) enter(w, e.go, hops + 1);
     else if ('flow' in e) flow(w, e.flow);
+    else if ('duel' in e) duel(w, e.duel, e.move, hops);
     else {
       const node = w.c.dialogues.get(e.dialogue)?.nodes[0];
       if (node) {
@@ -98,6 +99,35 @@ function flow(w: Work, id: string): void {
     setFlag(w, sl.from, level(sl.from) - 1);
     setFlag(w, sl.to, level(sl.to) + 1);
   }
+}
+
+/** One turn of a fight: the move meets the foe's current intent; then the next intent is announced (§ 10.4). */
+function duel(w: Work, id: string, moveId: string, hops: number): void {
+  const d = w.c.duels.get(id);
+  const move = d?.moves.find((m) => m.id === moveId);
+  if (!d || !move) return;
+  const { s } = w;
+  const max = (f: string): number => w.c.flags.get(f) ?? 0;
+  const intent = d.intents[own(s.flags, d.step) % d.intents.length] as Duel['intents'][number];
+  const armed = move.item === undefined || s.items.includes(move.item);
+  const dealt = intent.guard || !armed ? 0 : move.damage;
+  setFlag(w, d.foe, own(s.flags, d.foe) + dealt);
+  if (own(s.flags, d.foe) >= max(d.foe)) {
+    setFlag(w, d.step, 0);
+    w.text.push(duelKey(id, 'won'));
+    apply(w, d.won, hops);
+    return;
+  }
+  const taken = move.blocks?.includes(intent.id) ? 0 : intent.hits;
+  setFlag(w, d.self, own(s.flags, d.self) + taken);
+  if (own(s.flags, d.self) >= max(d.self)) {
+    for (const f of [d.foe, d.self, d.step]) setFlag(w, f, 0);
+    w.text.push(duelKey(id, 'lost'), intentKey(id, (d.intents[0] as Duel['intents'][number]).id));
+    return;
+  }
+  const next = (own(s.flags, d.step) + 1) % d.intents.length;
+  setFlag(w, d.step, next);
+  w.text.push(intentKey(id, (d.intents[next] as Duel['intents'][number]).id));
 }
 
 /** Moves to a scene and runs its first matching onEnter rule. */

@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES } from '@wp/localization';
 import { createTestContext } from '@wp/testing';
 import type { GameModule } from '@wp/game-core';
 import { ADVENTURE_UI_MESSAGES, popoverPlacement, shapeBox, type AdventureState, type Speech } from '../src';
+import { FIGHT } from './fight';
 import { fixtureGame } from './game';
 
 const game = fixtureGame();
@@ -333,5 +334,31 @@ describe('popover placement', () => {
   it('boundaries: exactly a quarter from an edge is still centred', () => {
     expect(popoverPlacement({ x: 300, y: 0, w: 200, h: 100 }).left).toBe('25%');
     expect(popoverPlacement({ x: 1100, y: 0, w: 200, h: 100 }).left).toBe('75%');
+  });
+});
+
+describe('fight status', () => {
+  it('shows the foe and the player strength in words while the fight lasts, and hides it once won', async () => {
+    const g = fixtureGame(undefined, FIGHT);
+    await g.preload?.('en');
+    const ctx = createTestContext(g as GameModule<unknown>);
+    const inst = g.create(ctx.context);
+    inst.newGame({ seed: 1 });
+    const root = ctx.context.root;
+    const q = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    expect(q('fight')?.textContent).toContain('en:duel.hound.name: strength 3 of 3');
+    expect(q('fight')?.textContent).toContain('Your strength: 3 of 3');
+    // Strength is shown as text; the dots are hidden from screen readers.
+    expect(q('fight')?.querySelector('[aria-hidden="true"]')?.textContent).toBe('●●● ');
+    q('hs-hound')?.click();
+    q('act-use-hound')?.click();
+    expect(q('fight')?.textContent).toContain('strength 2 of 3');
+    expect(q('outcome')?.textContent).toContain('en:duel.hound.intent.crouch');
+    // Brace through the crouch and the spring, strike at the circle — twice.
+    for (const verb of ['talk', 'talk', 'use', 'talk', 'talk', 'use']) {
+      q('hs-hound')?.click();
+      q(`act-${verb}-hound`)?.click();
+    }
+    expect(q('fight')).toBeNull();
   });
 });

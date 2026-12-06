@@ -519,6 +519,28 @@ Agent use (≤ 4 concurrent): engine/checker in this session; view kit and A1 co
 
 ---
 
+### 10.3 Adventure A, extended (owner 2026-12-06: about 13 chapters instead of 5; quality kept)
+
+Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each chapter is one region, entered one way:
+
+| Ch. | Region | Core | Enemies (P1) |
+|---|---|---|---|
+| 4 | *The Undercroft* — the drowned lower town | echoes replay the flood night; sightlines | **puzzle**: the Drowned Watch patrols; pass by reading its pattern |
+| 5 | *The foundry* | bells and moulds; items | **fight**: the silt hound (first fight, the keepers' gaff as weapon) |
+| 6 | *The council chamber* | who in the council gave the order (dialogue topics, P2) | **puzzle**: the clerk's shade guards the records — answered, not fought |
+| 7 | *The canals* | raft, a second `network` | **fight**: eels under the raft |
+| 8 | *The old shafts* | an older site below the town: reliefs (`tiles`) | **puzzle**: a blind guardian that hears every step |
+| 9 | *The echo halls* | the whole night replayed; light (`beam`) | **fight**: the council's warden-shade |
+| 10 | *The wall of names* | whose name was chiselled from the memorial (chapter 1) | — |
+| 11 | *The heart of the dam* | counterweights, levels and light together | **fight**: the dam's guardian, in phases |
+| 12 | *The decision* | two endings, neither "bad" (§ 10.1) | — |
+| 13 | *Epilogue* | back on the surface; the village changed by the ending | — |
+
+### 10.4 Encounters and fights (P1)
+
+- **Puzzle encounters** use what exists (flags, rules, mechanisms): an enemy's pattern is observable, and passing it is a puzzle with a reset, never a reflex test.
+- **Fights** are a mechanism kind **`duel`** (engine): a foe with health, the player's stamina and a *cycle of telegraphed intents* (e.g. "it crouches to spring" → a heavy blow next). Each turn the player picks a move (strike with a held weapon, block, dodge, use an item); the move and the foe's current intent resolve deterministically (no dice), then the foe's next intent is shown. Health and stamina are flags. Winning is reading the cycle and planning; losing restarts the fight from its start (no death, nothing lost). The checker explores fights like every mechanism (bounded integers), and the interpreter resolves turns independently.
+
 ## 12. Intellectual-property guardrails
 
 Deliberately avoided because they are characteristic of the references: masks or mask fragments as quest structure; a lone knight or kingdom-saving hero; townsfolk turned to stone; restoring a sun or a sun temple; a realm of the dead modelled on the reference's world; named realms/dimensions; armour or power suits granting time powers; an authoritarian alternate-history regime or occupied city; shooting or combat framing; any names, items, creatures or level layouts from either game. Each content PR is checked against this list; no reference title appears in shipped text.

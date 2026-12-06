@@ -1,4 +1,4 @@
-import { VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Network, type Rule, type Scene, type Verb } from './types';
+import { VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Duel, type Network, type Rule, type Scene, type Verb } from './types';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -27,6 +27,7 @@ export interface Compiled {
   readonly goals: ReadonlySet<string>;
   readonly endings: ReadonlySet<string>;
   readonly networks: ReadonlyMap<string, Network>;
+  readonly duels: ReadonlyMap<string, Duel>;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}+${b}` : `${b}+${a}`);
@@ -66,6 +67,7 @@ export function compile(adv: Adventure): Compiled {
   }
 
   const networks = unique(adv.networks ?? [], 'network');
+  const duels = unique(adv.duels ?? [], 'duel');
   for (const net of networks.values()) checkNetwork(net, flags, fail);
 
   const cond = (c: Cond, where: string): void => {
@@ -110,6 +112,12 @@ export function compile(adv: Adventure): Compiled {
     if ('go' in e) return void (scenes.has(e.go) || fail(`${where}: unknown scene "${e.go}"`));
     if ('dialogue' in e) return void (dialogues.has(e.dialogue) || fail(`${where}: unknown dialogue "${e.dialogue}"`));
     if ('flow' in e) return void (networks.has(e.flow) || fail(`${where}: unknown network "${e.flow}"`));
+    if ('duel' in e) {
+      const d = duels.get(e.duel);
+      if (!d) return fail(`${where}: unknown duel "${e.duel}"`);
+      if (!d.moves.some((m) => m.id === e.move)) fail(`${where}: duel "${e.duel}" has no move "${e.move}"`);
+      return;
+    }
     fail(`${where}: unknown effect ${JSON.stringify(e)}`);
   };
   const rules = (list: readonly Rule[], where: string): void =>
@@ -186,6 +194,32 @@ export function compile(adv: Adventure): Compiled {
   for (const e of adv.endings) cond(e.when, `ending ${e.id}`);
   if (adv.endings.length === 0) fail('an adventure needs at least one ending');
 
+  for (const d of duels.values()) {
+    const where = `duel "${d.id}"`;
+    if (!scenes.has(d.scene)) fail(`${where}: unknown scene "${d.scene}"`);
+    const own = [d.foe, d.self, d.step];
+    for (const f of own) if (!flags.has(f)) fail(`${where}: "${f}" is not a flag`);
+    if (new Set(own).size !== own.length) fail(`${where}: foe, self and step must be three different flags`);
+    if (d.intents.length === 0 || d.moves.length === 0) fail(`${where} needs at least one intent and one move`);
+    if ((flags.get(d.step) ?? 0) < d.intents.length - 1) fail(`${where}: step flag "${d.step}" cannot count ${d.intents.length} intents`);
+    const intents = new Set<string>();
+    for (const i of d.intents) {
+      if (!isId(i.id) || intents.has(i.id)) fail(`${where}: bad or duplicate intent "${i.id}"`);
+      intents.add(i.id);
+      if (!Number.isInteger(i.hits) || i.hits < 0) fail(`${where}: intent "${i.id}" hits must be a whole number ≥ 0`);
+    }
+    const moves = new Set<string>();
+    for (const m of d.moves) {
+      if (!isId(m.id) || moves.has(m.id)) fail(`${where}: bad or duplicate move "${m.id}"`);
+      moves.add(m.id);
+      if (!Number.isInteger(m.damage) || m.damage < 0) fail(`${where}: move "${m.id}" damage must be a whole number ≥ 0`);
+      if (m.item !== undefined && !items.has(m.item)) fail(`${where}: move "${m.id}" needs unknown item "${m.item}"`);
+      for (const b of m.blocks ?? []) if (!intents.has(b)) fail(`${where}: move "${m.id}" blocks unknown intent "${b}"`);
+    }
+    if (!d.moves.some((m) => m.damage > 0)) fail(`${where}: no move ever wounds the foe`);
+    d.won?.forEach((e) => effect(e, `${where} won`));
+  }
+
   if (!scenes.has(adv.start.scene)) fail(`start scene "${adv.start.scene}" is unknown`);
   for (const i of adv.start.items ?? []) if (!items.has(i)) fail(`start item "${i}" is unknown`);
   for (const [f, v] of Object.entries(adv.start.flags ?? {})) {
@@ -194,7 +228,7 @@ export function compile(adv: Adventure): Compiled {
   }
 
   if (errors.length > 0) throw new Error(`Invalid adventure "${adv.id}":\n- ${errors.join('\n- ')}`);
-  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks };
+  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels };
 }
 
 /** A network's basins and sluices are known flags, each basin once, and the sluices form no cycle. */

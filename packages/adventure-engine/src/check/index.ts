@@ -51,6 +51,8 @@ const isRuleKey = (k: string): boolean => {
   if (kind === 'goal' || kind === 'item' || kind === 'clue') return false;
   if (kind === 'scene') return parts.length !== 3;
   if (kind === 'hs') return parts.length !== 4;
+  // A fight's name is shown by the view's fight status, not by a rule.
+  if (kind === 'duel') return parts[2] !== 'name';
   return true;
 };
 
@@ -82,6 +84,7 @@ function usage(adv: Adventure): { conds: Cond[]; effects: Effect[] } {
   }
   adv.combinations.forEach((x) => rules(x.rules));
   adv.deductions.forEach((x) => rules(x.rules));
+  for (const d of adv.duels ?? []) es.push(...(d.won ?? []));
   for (const d of adv.dialogues) for (const n of d.nodes) for (const o of n.options) {
     addCond(o.when);
     es.push(...(o.then ?? []));
@@ -121,8 +124,13 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
     // A flow reads its network's sluices and basins and changes the basins.
     const flowsInto = (e: (typeof es)[number]): boolean => 'flow' in e && (c.networks.get(e.flow)?.basins.includes(f) ?? false);
     const readByFlow = es.some((e) => 'flow' in e && (flowsInto(e) || (c.networks.get(e.flow)?.sluices.some((sl) => sl.flag === f) ?? false)));
-    const written = startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e));
-    const read = readByFlow || cs.some((x) => 'flag' in x && x.flag === f);
+    // A fight's turn reads and writes its foe, self and step flags.
+    const fights = (e: (typeof es)[number]): boolean => {
+      const d = 'duel' in e ? c.duels.get(e.duel) : undefined;
+      return d !== undefined && [d.foe, d.self, d.step].includes(f);
+    };
+    const written = startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e));
+    const read = readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
     if (!written) errors.push(`flag "${f}" is never set`);
     if (!read) warnings.push(`flag "${f}" is never read`);
   }
@@ -132,6 +140,7 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
     const usedSomewhere =
       adv.combinations.some((x) => x.items.includes(item)) ||
       adv.scenes.some((sc) => sc.hotspots.some((hs) => hs.items?.[item] !== undefined)) ||
+      (adv.duels ?? []).some((d) => d.moves.some((m) => m.item === item)) ||
       cs.some((x) => ('has' in x && x.has === item) || ('used' in x && x.used === item));
     if (!usedSomewhere) warnings.push(`item "${item}" is never used`);
   }

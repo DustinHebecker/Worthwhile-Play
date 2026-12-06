@@ -3,7 +3,7 @@ import type { GameContext, GameInstance, NewGameOptions } from '@wp/game-core';
 import { announce, clear, h } from '@wp/ui';
 import type { Compiled } from '../compile';
 import { activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
-import { clueKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, optionKey, sceneKey } from '../text';
+import { clueKey, duelKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, optionKey, sceneKey } from '../text';
 import type { Action, AdventureState, GameEvent, Hotspot, Shape } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
 
@@ -394,6 +394,25 @@ export function createAdventureView(context: GameContext, options: AdventureView
     );
   }
 
+  /** The fight in this scene, while it lasts: the foe's remaining strength and the player's, in words (§ 10.4). */
+  function fightStatus(s: AdventureState): HTMLElement | null {
+    const d = c.adv.duels?.find((x) => x.scene === s.scene);
+    if (!d) return null;
+    const max = (f: string): number => c.flags.get(f) ?? 0;
+    const wounds = s.flags[d.foe] ?? 0;
+    if (wounds >= max(d.foe)) return null;
+    const left = (f: string, n: number): string => `${'●'.repeat(max(f) - n)}${'○'.repeat(n)}`;
+    return h(
+      'p',
+      { class: 'wp-adv__fight', 'data-testid': 'fight' },
+      h('span', { 'aria-hidden': 'true' }, left(d.foe, wounds), ' '),
+      t('adv.fight.foe', { name: text(duelKey(d.id, 'name')), left: max(d.foe) - wounds, max: max(d.foe) }),
+      ' · ',
+      h('span', { 'aria-hidden': 'true' }, left(d.self, s.flags[d.self] ?? 0), ' '),
+      t('adv.fight.self', { left: max(d.self) - (s.flags[d.self] ?? 0), max: max(d.self) })
+    );
+  }
+
   function render(): void {
     const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.getAttribute('data-testid')));
     clear(main);
@@ -432,6 +451,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
       h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)),
       h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
+      ...[fightStatus(s)].filter((x) => x !== null),
       live,
       talk ?? inventory(s),
       tools,
