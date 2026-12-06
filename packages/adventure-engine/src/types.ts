@@ -202,7 +202,9 @@ export type Action =
   | { readonly a: 'choose'; readonly option: Id }
   | { readonly a: 'travel'; readonly scene: Id }
   | { readonly a: 'select'; readonly item: Id | null }
-  | { readonly a: 'hint'; readonly goal: Id };
+  | { readonly a: 'hint'; readonly goal: Id }
+  /** One move in the fight of the current scene (while the foe stands). */
+  | { readonly a: 'fight'; readonly move: Id };
 
 // ── State ───────────────────────────────────────────────────────────────────────────────────────
 

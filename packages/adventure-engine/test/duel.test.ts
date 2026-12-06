@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { available, compile, initialState, step, textKeys, type Adventure, type AdventureState, type Duel, type Effect, type Scene } from '../src';
+import { activeDuel, available, compile, initialState, isActionShape, step, textKeys, type Adventure, type AdventureState, type Duel, type Effect, type Scene } from '../src';
 import { abstractOf, checkAdventure, keyOf, moves } from '../src/check';
 import { FIGHT, HOUND } from './fight';
 
@@ -77,8 +77,23 @@ describe('duel: turns', () => {
     expect(r.metrics.shortestSolution).toBe(6);
   });
 
+  it('the fight action: offered while the foe stands in its scene, refused elsewhere or after the win', () => {
+    const s = initialState(C, 1);
+    expect(activeDuel(C, s)?.id).toBe('hound');
+    expect(available(C, s).filter((a) => a.a === 'fight')).toEqual([{ a: 'fight', move: 'strike' }, { a: 'fight', move: 'brace' }]);
+    expect(f(step(C, s, { a: 'fight', move: 'strike' }).state)).toEqual([1, 0, 1]);
+    expect(step(C, s, { a: 'fight', move: 'bite' }).out).toMatchObject({ ok: false, reason: 'not-here' });
+    const won = { ...s, flags: { 'hound-wounds': 3, safe: 1 } };
+    expect(activeDuel(C, won)).toBeUndefined();
+    expect(available(C, { ...won, ended: null }).some((a) => a.a === 'fight')).toBe(false);
+    expect(step(C, { ...won, ended: null }, { a: 'fight', move: 'strike' }).out).toMatchObject({ ok: false, reason: 'not-here' });
+    expect(isActionShape({ a: 'fight', move: 'strike' })).toBe(true);
+    expect(isActionShape({ a: 'fight', move: 3 })).toBe(false);
+    expect(isActionShape({ a: 'fight', move: 'strike', hs: 'x' })).toBe(false);
+  });
+
   it('text keys name the fight, its outcome and every intent', () => {
-    expect(textKeys(FIGHT)).toEqual(expect.arrayContaining(['duel.hound.name', 'duel.hound.won', 'duel.hound.lost', 'duel.hound.intent.circle', 'duel.hound.intent.crouch', 'duel.hound.intent.spring']));
+    expect(textKeys(FIGHT)).toEqual(expect.arrayContaining(['duel.hound.name', 'duel.hound.won', 'duel.hound.lost', 'duel.hound.intent.circle', 'duel.hound.intent.crouch', 'duel.hound.intent.spring', 'duel.hound.move.strike', 'duel.hound.move.brace']));
   });
 });
 

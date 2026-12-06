@@ -52,7 +52,7 @@ const isRuleKey = (k: string): boolean => {
   if (kind === 'scene') return parts.length !== 3;
   if (kind === 'hs') return parts.length !== 4;
   // A fight's name is shown by the view's fight status, not by a rule.
-  if (kind === 'duel') return parts[2] !== 'name';
+  if (kind === 'duel') return parts[2] !== 'name' && parts[2] !== 'move';
   return true;
 };
 
@@ -129,8 +129,10 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
       const d = 'duel' in e ? c.duels.get(e.duel) : undefined;
       return d !== undefined && [d.foe, d.self, d.step].includes(f);
     };
-    const written = startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e));
-    const read = readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
+    // The fight action plays any duel's turns too, so a duel's own flags count as read and written.
+    const duelFlag = [...c.duels.values()].some((d) => [d.foe, d.self, d.step].includes(f));
+    const written = duelFlag || startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e));
+    const read = duelFlag || readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
     if (!written) errors.push(`flag "${f}" is never set`);
     if (!read) warnings.push(`flag "${f}" is never read`);
   }

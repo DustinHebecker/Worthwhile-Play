@@ -350,15 +350,14 @@ describe('fight status', () => {
     expect(q('fight')?.textContent).toContain('Your strength: 3 of 3');
     // Strength is shown as text; the dots are hidden from screen readers.
     expect(q('fight')?.querySelector('[aria-hidden="true"]')?.textContent).toBe('●●● ');
-    q('hs-hound')?.click();
-    q('act-use-hound')?.click();
+    // One labelled button per move, right in the fight panel.
+    expect(q('move-strike')?.textContent).toBe('en:duel.hound.move.strike');
+    q('move-strike')?.click();
     expect(q('fight')?.textContent).toContain('strength 2 of 3');
     expect(q('outcome')?.textContent).toContain('en:duel.hound.intent.crouch');
     // Brace through the crouch and the spring, strike at the circle — twice.
-    for (const verb of ['talk', 'talk', 'use', 'talk', 'talk', 'use']) {
-      q('hs-hound')?.click();
-      q(`act-${verb}-hound`)?.click();
-    }
+    for (const move of ['brace', 'brace', 'strike', 'brace', 'brace', 'strike']) q(`move-${move}`)?.click();
     expect(q('fight')).toBeNull();
+    expect(q('move-strike')).toBeNull();
   });
 });

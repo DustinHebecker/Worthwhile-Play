@@ -225,6 +225,10 @@ const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean => {
   return scene !== s.scene && s.visited.includes(scene) && to !== undefined && here !== undefined && to.map !== false && here.map !== false && to.region === here.region;
 };
 
+/** The fight of the current scene, while its foe still stands. */
+export const activeDuel = (c: Compiled, s: AdventureState): Duel | undefined =>
+  c.adv.duels?.find((d) => d.scene === s.scene && own(s.flags, d.foe) < (c.flags.get(d.foe) ?? 0));
+
 const isPerson = (hs: Hotspot): boolean => hs.on?.talk !== undefined || hs.clues !== undefined;
 
 /**
@@ -250,6 +254,7 @@ export function available(c: Compiled, s: AdventureState): Action[] {
   for (let i = 0; i < s.items.length; i++) for (let j = i + 1; j < s.items.length; j++) out.push({ a: 'combine', x: s.items[i] as string, y: s.items[j] as string });
   for (let i = 0; i < s.clues.length; i++) for (let j = i + 1; j < s.clues.length; j++) out.push({ a: 'deduce', x: s.clues[i] as string, y: s.clues[j] as string });
   for (const scene of s.visited) if (canTravel(c, s, scene)) out.push({ a: 'travel', scene });
+  for (const m of activeDuel(c, s)?.moves ?? []) out.push({ a: 'fight', move: m.id });
   out.push({ a: 'select', item: null }, ...s.items.map((item): Action => ({ a: 'select', item })), ...hints);
   return out;
 }
@@ -343,6 +348,12 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       if (action.item !== null && !s.items.includes(action.item)) return refuse(state, 'not-held');
       s.selected = action.item;
       break;
+    case 'fight': {
+      const d = activeDuel(c, s);
+      if (!d || !d.moves.some((m) => m.id === action.move)) return refuse(state, 'not-here');
+      duel(w, d.id, action.move, 0);
+      break;
+    }
     case 'hint': {
       const tier = own(s.hints, action.goal) + 1;
       if (!activeGoals(c, s).includes(action.goal) || tier > HINT_TIERS) return refuse(state, 'no-hint');
@@ -389,6 +400,8 @@ export function isActionShape(v: unknown): v is Action {
       return keys === 'a,item' && (a.item === null || str(a.item));
     case 'hint':
       return keys === 'a,goal' && str(a.goal);
+    case 'fight':
+      return keys === 'a,move' && str(a.move);
     default:
       return false;
   }

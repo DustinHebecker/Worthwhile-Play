@@ -9,7 +9,7 @@ import type { Adventure, Rule, Verb } from './types';
  *   combo.<a>.<b>.<n>  (a < b)        deduce.<a>.<b>.<n>  (a < b)
  *   dlg.<dialogue>.<node> | dlg.<dialogue>.<node>.<option>
  *   goal.<goal>.title | .hint.1-3     chapter.<chapter>     ending.<ending>
- *   duel.<duel>.name | .won | .lost | .intent.<intent>
+ *   duel.<duel>.name | .won | .lost | .intent.<intent> | .move.<move>  (name and moves label the fight panel)
  *
  * `<n>` is the index of the rule in its list. Ids contain no dots, so keys are unambiguous.
  */
@@ -32,6 +32,7 @@ export const chapterKey = (chapter: string): string => `chapter.${chapter}`;
 export const endingKey = (ending: string): string => `ending.${ending}`;
 export const intentKey = (duel: string, intent: string): string => `duel.${duel}.intent.${intent}`;
 export const duelKey = (duel: string, part: 'name' | 'won' | 'lost'): string => `duel.${duel}.${part}`;
+export const moveKey = (duel: string, move: string): string => `duel.${duel}.move.${move}`;
 
 /** Every text key the adventure can show, in a stable order (the reference for translation completeness). */
 export function textKeys(adv: Adventure): string[] {
@@ -61,6 +62,7 @@ export function textKeys(adv: Adventure): string[] {
   for (const d of adv.duels ?? []) {
     keys.push(duelKey(d.id, 'name'), duelKey(d.id, 'won'), duelKey(d.id, 'lost'));
     for (const i of d.intents) keys.push(intentKey(d.id, i.id));
+    for (const m of d.moves) keys.push(moveKey(d.id, m.id));
   }
   return keys;
 }

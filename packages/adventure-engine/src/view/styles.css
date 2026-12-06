@@ -78,4 +78,5 @@
 .wp-adv__line { margin: 0; font-style: italic; }
 .wp-adv h3, .wp-adv h4 { margin: 0.25rem 0; font-size: 1rem; }
 @media (prefers-reduced-motion: reduce) { .wp-adv * { transition: none !important; animation: none !important; } }
-.wp-adv__fight { margin: 0; font-weight: 600; }
+.wp-adv__fight { display: grid; gap: 0.25rem; }
+.wp-adv__fight p { margin: 0; font-weight: 600; }
