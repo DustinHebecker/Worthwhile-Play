@@ -238,7 +238,7 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
 
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 6,
+  contentVersion: 5,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {

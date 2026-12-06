@@ -11,9 +11,9 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 3164240148;
+const PINNED_END_HASH = 3263914107;
 
-describe('Adventure A (prologue, chapters 1–4): content', () => {
+describe('Adventure A (prologue, chapters 1–5): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {
     const r = checkAdventure(ADVENTURE_A, { texts });
     expect(r.errors).toEqual([]);
@@ -29,8 +29,8 @@ describe('Adventure A (prologue, chapters 1–4): content', () => {
       expect(r.out.ok, JSON.stringify(a)).toBe(true);
       return r.state;
     }, initialState(c, 1));
-    expect(end.ended).toBe('undercroft-end');
-    expect(end.chapter).toBe(5);
+    expect(end.ended).toBe('foundry-end');
+    expect(end.chapter).toBe(6);
     // Every goal of the adventure so far is done by the golden walkthrough.
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_A.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.

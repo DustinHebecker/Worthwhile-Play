@@ -114,4 +114,26 @@ export const CHAPTER_4_WALK: readonly Action[] = [
   { a: 'use', hs: 'gate' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK];
+/** The hound's cycle is growl, lunge, snap, sink: strike on the growl, brace for the lunge, sidestep the snap. */
+const HOUND_ROUND: readonly Action[] = [
+  { a: 'fight', move: 'strike' },
+  { a: 'fight', move: 'brace' },
+  { a: 'fight', move: 'sidestep' },
+  { a: 'fight', move: 'brace' }
+];
+
+export const CHAPTER_5_WALK: readonly Action[] = [
+  { a: 'use', hs: 'office' },
+  { a: 'examine', hs: 'desk' },
+  { a: 'use', hs: 'moulds' },
+  { a: 'use', hs: 'door' },
+  { a: 'use', hs: 'pit' },
+  ...HOUND_ROUND,
+  ...HOUND_ROUND,
+  { a: 'fight', move: 'strike' },
+  { a: 'useItem', item: 'box-key', hs: 'strongbox' },
+  { a: 'use', hs: 'stairs' },
+  { a: 'use', hs: 'furnace' }
+];
+
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK];

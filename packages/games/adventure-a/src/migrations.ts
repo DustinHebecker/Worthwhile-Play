@@ -14,7 +14,7 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * holding either half (or having used them) knows the plan; the halves leave the inventory and the selection.
  * A save that ended with chapter 2 continues in the reading room of the archive.
  *
- * 4 → 5 (chapter 4 added): a save that ended with chapter 3 continues at the foot of the stair into the
+ * 4 → 5 (chapters 4 and 5 added in one release): a save that ended with chapter 3 continues at the foot of the stair into the
  * Undercroft. (Chapter 1's warden also gained a conversation topic; that needs nothing in a save.)
  */
 
