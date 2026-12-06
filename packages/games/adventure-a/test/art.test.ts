@@ -10,7 +10,7 @@ describe('adventure A art', () => {
   const draw = (id: string, state: Readonly<AdventureState> = s0) => prologueArt.render(c.scenes.get(id)!, state);
   const html = (id: string, state: Readonly<AdventureState> = s0) => draw(id, state).outerHTML;
 
-  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks'])('draws %s, within the node budget', (id) => {
+  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square'])('draws %s, within the node budget', (id) => {
     const el = draw(id);
     expect(el.querySelectorAll('*').length).toBeGreaterThan(10);
     expect(el.querySelectorAll('*').length).toBeLessThan(400);
@@ -176,5 +176,31 @@ describe('adventure A art', () => {
   it('stacks: the trapdoor shows only once the ledger has told of it', () => {
     expect(html('stacks')).not.toContain('url(#adva-as-trap)');
     expect(html('stacks', { ...s0, clues: ['ledger-entry'] })).toContain('url(#adva-as-trap)');
+  });
+
+  it('street: lantern A walks near, middle, far; lantern B turns between street and water', () => {
+    const a = [0, 1, 2].map((n) => html('street', withFlags({ 'lantern-a': n })));
+    expect(new Set(a).size).toBe(3);
+    const b = [0, 1].map((n) => html('street', withFlags({ 'lantern-b': n })));
+    expect(b[0]).not.toBe(b[1]);
+  });
+
+  it('house: the gaff leaves the wall once taken', () => {
+    expect(html('house')).toContain('url(#adva-uh-gaff)');
+    expect(html('house', withFlags({}, ['gaff']))).not.toContain('url(#adva-uh-gaff)');
+    expect(html('house', { ...s0, used: ['gaff'] })).not.toContain('url(#adva-uh-gaff)');
+  });
+
+  it('old square: the gate is barred until levered, and open onto the foundry once opened', () => {
+    const bar = 'M1244 550h272v26h-272Z';
+    const before = html('old-square');
+    const levered = html('old-square', withFlags({ 'gate-levered': 1 }));
+    const open = html('old-square', withFlags({ 'gate-levered': 1, 'foundry-open': 1 }));
+    expect(before).toContain(bar);
+    expect(levered).not.toContain(bar);
+    expect(open).not.toContain(bar);
+    expect(before).not.toContain('url(#adva-uq-foundry)"');
+    expect(levered).not.toContain('url(#adva-uq-foundry)"');
+    expect(open).toContain('url(#adva-uq-foundry)"');
   });
 });
