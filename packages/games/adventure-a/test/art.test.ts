@@ -10,7 +10,7 @@ describe('adventure A art', () => {
   const draw = (id: string, state: Readonly<AdventureState> = s0) => prologueArt.render(c.scenes.get(id)!, state);
   const html = (id: string, state: Readonly<AdventureState> = s0) => draw(id, state).outerHTML;
 
-  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair'])('draws %s, within the node budget', (id) => {
+  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks'])('draws %s, within the node budget', (id) => {
     const el = draw(id);
     expect(el.querySelectorAll('*').length).toBeGreaterThan(10);
     expect(el.querySelectorAll('*').length).toBeLessThan(400);
@@ -66,6 +66,21 @@ describe('adventure A art', () => {
 
   const withFlags = (flags: Record<string, number>, items: string[] = []) => ({ ...s0, items, flags: { ...s0.flags, ...flags } });
 
+  it('hall: the way back out is dark and barred, with no rim light', () => {
+    const el = draw('hall');
+    expect(el.outerHTML).not.toContain('adva-wh-dusk');
+    expect(el.outerHTML).not.toContain('adva-wh-spill');
+    const rims = [...el.querySelectorAll('[stroke="#f2d3a0"]')].map((e) => e.getAttribute('d') ?? '');
+    expect(rims.length).toBeGreaterThan(0);
+    expect(rims.filter((d) => d.startsWith('M62 720V480'))).toEqual([]); // the old way out carries no rim light
+  });
+
+  it('lodge: the coat hides no paper; the drawer stands open on the plan', () => {
+    const el = html('lodge');
+    expect(el).not.toContain('#e3d8bd');
+    expect(el).toContain('fill="#d8ccb0"');
+  });
+
   it('lodge: the crank and the oil can leave the picture once taken', () => {
     const before = html('lodge');
     expect(before).toContain('M1074 352v-34h32');
@@ -110,5 +125,56 @@ describe('adventure A art', () => {
     expect(levels[2]).toContain('fill="#06080b"');
     expect(html('stair', withFlags({ room: 3 }))).toContain('#a9d0e4');
     expect(html('stair', withFlags({ room: 0 }))).not.toContain('#a9d0e4');
+  });
+
+  it('reading room: the magnifier leaves the desk once taken', () => {
+    expect(html('reading-room')).toContain('url(#adva-ar-brass)');
+    expect(html('reading-room', withFlags({}, ['magnifier']))).not.toContain('url(#adva-ar-brass)');
+    expect(html('reading-room', { ...s0, used: ['magnifier'] })).not.toContain('url(#adva-ar-brass)');
+  });
+
+  it('reading room: the grille is padlocked until the stacks are opened, then shows the shelves', () => {
+    const before = html('reading-room');
+    const after = html('reading-room', withFlags({ 'stacks-open': 1 }));
+    expect(before).toContain('url(#adva-ar-lock)');
+    expect(before).not.toContain('url(#adva-ar-shelves)"');
+    expect(after).not.toContain('url(#adva-ar-lock)');
+    expect(after).toContain('url(#adva-ar-shelves)"');
+  });
+
+  it('cell: the keys leave the hook once fished out (or once the stacks are open)', () => {
+    expect(html('cell')).toContain('#8a8478');
+    expect(html('cell', withFlags({}, ['stacks-key']))).not.toContain('#8a8478');
+    expect(html('cell', { ...s0, used: ['stacks-key'] })).not.toContain('#8a8478');
+    expect(html('cell', withFlags({ 'stacks-open': 1 }))).not.toContain('#8a8478');
+  });
+
+  it('cell: the chest is empty once the blotting paper is taken', () => {
+    expect(html('cell')).toContain('#ead8cf');
+    expect(html('cell', withFlags({}, ['blotter']))).not.toContain('#ead8cf');
+    expect(html('cell', { ...s0, used: ['blotter'] })).not.toContain('#ead8cf');
+  });
+
+  it('catalogue: each card shows its shelf mark legibly only once it has been read', () => {
+    const before = html('catalogue');
+    expect(before).not.toContain('#1c2433');
+    const read = ['card-sluice', 'card-town', 'card-scratched'].map((c) => html('catalogue', { ...s0, clues: [c] }));
+    for (const r of read) expect(r).not.toBe(before);
+    expect(new Set(read).size).toBe(3);
+    expect(read[0]).toContain('#1c2433');
+    expect(read[1]).toContain('#1c2433');
+    // The third card's mark is scraped away: nothing legible appears there.
+    expect(read[2]).not.toContain('#1c2433');
+  });
+
+  it('stacks: the ledger leaves the heron case once taken', () => {
+    expect(html('stacks')).toContain('#cdbf9c');
+    expect(html('stacks', withFlags({}, ['ledger']))).not.toContain('#cdbf9c');
+    expect(html('stacks', { ...s0, used: ['ledger'] })).not.toContain('#cdbf9c');
+  });
+
+  it('stacks: the trapdoor shows only once the ledger has told of it', () => {
+    expect(html('stacks')).not.toContain('url(#adva-as-trap)');
+    expect(html('stacks', { ...s0, clues: ['ledger-entry'] })).toContain('url(#adva-as-trap)');
   });
 });

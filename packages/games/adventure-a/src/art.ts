@@ -7,7 +7,7 @@ import { SHAPES } from './structure';
  * rim highlights, and texture drawn as fine lines (wood grain, stone joints, roof tiles). Mist is only a light
  * hint near the horizon. Objects are drawn where the structure puts their hotspots (`SHAPES`) and carry a
  * warmer rim light than the decoration around them; a changed state (lamp taken, chain open, key fished out,
- * beam levered aside, bell roped, warden called, gate open) changes the picture. Pictures carry no information
+ * beam levered aside, bell roped, warden called, gate open, a card read, the stacks unlocked) changes the picture. Pictures carry no information
  * that the text does not: they are decoration for sighted players. Irregular scatter uses a deterministic hash,
  * so a scene always draws the same.
  *
@@ -2458,7 +2458,7 @@ function hall(): SVGGElement {
   const floorY = 720;
   const piers = [300, 600, 980, 1298];
 
-  // The way out: a deep arch with the dusk at the far end of the passage.
+  // The way back out (closed since the gate fell shut behind us): a deep, dark arch with a bar lowered across it.
   const ox = o.x + 22;
   const ow = 176;
   const oSpring = 480;
@@ -2506,12 +2506,10 @@ function hall(): SVGGElement {
     defs(
       linear('adva-wh-vault', [[0, '#101216'], [1, '#2a2e36']]),
       linear('adva-wh-floor', STONE_FLOOR),
-      linear('adva-wh-dusk', DUSK),
-      linear('adva-wh-tunnel', [[0, '#0b0d10'], [0.55, '#1b1f25'], [1, '#2a2a2c']]),
+      linear('adva-wh-tunnel', [[0, '#08090b'], [0.6, '#101215'], [1, '#17191c']]),
       linear('adva-wh-arch', [[0, '#0c1012'], [0.55, '#18221f'], [1, '#101413']]),
       linear('adva-wh-down', [[0, '#16191d'], [0.6, '#08090b'], [1, '#020203']]),
       linear('adva-wh-bronze', [[0, '#c0904a'], [0.5, '#9a6f36'], [1, '#6e4c24']]),
-      linear('adva-wh-spill', [[0, '#e2b48c', 0.22], [1, '#e2b48c', 0]]),
       radial('adva-wh-lamp', LAMP_GLOW),
       radial('adva-wh-far', [[0, '#9fd0bf', 0.45], [1, '#9fd0bf', 0]])
     ),
@@ -2527,14 +2525,16 @@ function hall(): SVGGElement {
     line('M0 616 Q400 610 800 618 T1600 612', '#c9c2b0', 1.6, { opacity: 0.25 }),
     rect(0, 618, 1600, floorY - 618, '#252a24', { opacity: 0.3 }),
     line(weedHang(0, 1600, 618, 60, 18, 2003), WEED, 1.4, { opacity: 0.7 }),
-    // Way out: the passage back to the gate, dusk at its end.
+    // The passage back to the gate: dark to its end, a heavy bar lowered across it in iron brackets.
     archRing(ox, ow, oSpring, floorY, 30, 11),
     path(archD(ox, ow, oSpring, floorY) + 'Z', 'url(#adva-wh-tunnel)'),
-    line(seg(ox, floorY, farX, farBottom) + seg(ox + ow, floorY, farX + farW, farBottom) + seg(ox, oSpring, farX, farSpring) + seg(ox + ow, oSpring, farX + farW, farSpring) + range(4).map((i) => seg(ox + 4, 520 + i * 48, farX, 590 + i * 20)).join(''), '#33373e', 2),
-    path(archD(farX, farW, farSpring, farBottom) + 'Z', 'url(#adva-wh-dusk)'),
-    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${farX + farW} ${farBottom - 22}Q${farX + 30} ${farBottom - 34} ${farX} ${farBottom - 18}Z`, '#3c4354'),
-    path(`M${farX} ${farBottom}L${farX + farW} ${farBottom}L${ox + ow + 120} 800L${ox - 50} 800Z`, 'url(#adva-wh-spill)'),
-    line(archD(ox, ow, oSpring, floorY), RIM, 2.5, { opacity: 0.7 }),
+    line(seg(ox, floorY, farX, farBottom) + seg(ox + ow, floorY, farX + farW, farBottom) + seg(ox, oSpring, farX, farSpring) + seg(ox + ow, oSpring, farX + farW, farSpring), '#1d2025', 2),
+    path(archD(farX, farW, farSpring, farBottom) + 'Z', '#050607'),
+    path(box(ox - 18, 566, 26, 44) + box(ox + ow - 8, 566, 26, 44), IRON),
+    path(`M${ox - 34} 574L${ox + ow + 34} 586L${ox + ow + 34} 616L${ox - 34} 604Z`, '#3d2e23'),
+    line(grain(ox - 30, 578, ow + 60, 30, 3, 2019), '#2a1f17', 1.4),
+    line(`M${ox - 34} 575L${ox + ow + 34} 587`, '#7a6248', 1.6, { opacity: 0.6 }),
+    path(box(ox - 22, 570, 34, 8) + box(ox + ow - 12, 582, 34, 8) + ell(ox + 40, 590, 3, 3) + ell(ox + ow - 40, 598, 3, 3), '#23262b'),
     // The lodge door: stone frame, lintel with the keepers' mark, boards, straps, ring; warm light under it.
     rect(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, '#5c626d'),
     line(masonry(dx - 22, dTop - 70, dw + 44, floorY - dTop + 70, 34, 40, 2013), WALL_JOINT, 1.6),
@@ -2590,7 +2590,6 @@ function hall(): SVGGElement {
     rect(0, floorY, 1600, 6, '#16181c'),
     line(flagstones(floorY + 6, 800, 420, 2004), '#16181c', 2),
     line(flagstones(floorY + 6, 800, 420, 2004), '#6d727c', 1, { transform: 'translate(0 2)', opacity: 0.3 }),
-    path(`M${farX} ${floorY + 6}L${farX + farW + 60} ${floorY + 6}L${ox + ow + 220} 900L${ox - 70} 900Z`, 'url(#adva-wh-spill)', { opacity: 0.7 }),
     // The stair well in the floor, with an iron rail down each side.
     stairWell(st.x - 4, st.x + st.w + 8, 836, floorY + 2, 30, 7, 2018),
     line(`M${st.x + 4} 640L${st.x + 4} 840M${st.x + st.w} 640L${st.x + st.w} 840`, IRON, 6),
@@ -2740,9 +2739,15 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     rect(d.x + 14, top + 18, 18, floorY - top - 18, '#4a3626'),
     rect(pedX, top + 18, d.w - 190 - 10, floorY - top - 18, '#5a412e'),
     line(grain(pedX, top + 18, d.w - 200, floorY - top - 18, 4, 2108), '#4a3626', 1.2),
-    rect(drawer.x, drawer.y, drawer.w, drawer.h, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
     rect(drawer.x, drawer.y + 70, drawer.w, 120, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
-    path(`M${drawer.x + drawer.w / 2 - 18} ${drawer.y + 20}h36v8h-36Z`, '#a8823b'),
+    // The drawer stands pulled out: the keepers' plan lies in it, torn across but whole.
+    path(`M${drawer.x - 2} ${top + 22}H${drawer.x + drawer.w + 2}L${drawer.x + drawer.w + 12} ${top + 52}H${drawer.x - 12}Z`, '#241a13'),
+    path(`M${drawer.x + 6} ${top + 25}H${drawer.x + drawer.w - 6}L${drawer.x + drawer.w + 2} ${top + 50}H${drawer.x - 2}Z`, '#d8ccb0'),
+    path(`M${drawer.x + 60} ${top + 25}l6 5l-5 4l7 5l-4 4l6 7l-3 0l-6 -7l4 -4l-7 -5l5 -4l-6 -5Z`, '#241a13', { opacity: 0.75 }),
+    line(range(3).map((i) => `M${drawer.x + 10 - i * 3} ${top + 31 + i * 7}h44M${drawer.x + 80} ${top + 31 + i * 7}h${54 + i * 3}`).join(''), '#7a6e5a', 1.2),
+    line(`M${drawer.x + 104} ${top + 36}l10 -6l10 6l-10 6Z`, '#5a3a2a', 1.5),
+    rect(drawer.x - 12, top + 52, drawer.w + 24, drawer.h, '#6b4f38', { stroke: '#3a2c21', 'stroke-width': 3 }),
+    path(`M${drawer.x + drawer.w / 2 - 18} ${top + 72}h36v8h-36Z`, '#a8823b'),
     ellipse(drawer.x + drawer.w / 2, drawer.y + 130, 6, 6, '#a8823b'),
     rect(d.x, top, d.w, 22, '#6b4f38'),
     line(grain(d.x, top, d.w, 22, 2, 2109), '#4a3626', 1.2),
@@ -2755,7 +2760,7 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     path(`M${d.x + 292} ${top - 18}h26l-4 -6h-18Z`, BRASS),
     ellipse(d.x + 305, top - 60, 4, 9, '#ffd38a'),
     ellipse(d.x + 305, top - 54, 70, 60, 'url(#adva-wl-lamp)'),
-    line(`M${d.x} ${top + 1}h${d.w}M${drawer.x} ${drawer.y + 1}h${drawer.w}`, RIM, 2.5, { opacity: 0.8 }),
+    line(`M${d.x} ${top + 1}h${d.w}M${drawer.x - 12} ${top + 53}h${drawer.w + 24}`, RIM, 2.5, { opacity: 0.8 }),
     // A peg rail with the coat, a cap and a scarf.
     rect(c.x - 40, c.y + 4, c.w + 90, 12, '#5a412e'),
     line(`M${c.x - 40} ${c.y + 5}h${c.w + 90}`, '#a08566', 1.5),
@@ -2770,7 +2775,6 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
     line(`M${cx} ${c.y + 170}L${cx + 2} ${c.y + 368}M${cx - 40} ${c.y + 240}h28M${cx - 46} ${c.y + 300}h30`, '#1c2019', 2.5),
     path(ell(cx + 10, c.y + 200, 4, 4) + ell(cx + 10, c.y + 250, 4, 4) + ell(cx + 10, c.y + 300, 4, 4), '#a8823b'),
     path(`M${cx + 24} ${c.y + 236}h44l-2 40h-40Z`, '#2b3126'),
-    path(`M${cx + 34} ${c.y + 238}l8 -22l20 6l-6 18Z`, '#e3d8bd'),
     line(`M${cx + 24} ${c.y + 237}h44`, '#1c2019', 2),
     line(`M${cx - 18} ${c.y + 36}Q${cx - 60} ${c.y + 48} ${cx - 66} ${c.y + 92}L${cx - 82} ${c.y + 360}`, RIM, 2.5, { opacity: 0.75 }),
     path(`M${cx - 44} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z M${cx + 12} ${floorY}l2 -46h30l2 46h10q6 0 6 6h-56Z`, '#2b221b'),
@@ -3395,12 +3399,976 @@ function stair(state: Readonly<AdventureState>): SVGGElement {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Chapter 3: the drowned archive. Shared bits: grey mud over everything the flood left, swollen wood and paper,
+// black standing water; the only warm light is the lamp we carry (a glow from the viewer's side).
+
+const MUD = '#5e5d55';
+const MUD_DARK = '#34332e';
+const MUD_LIT = '#9a968a';
+const PAPER = '#d8ccb0';
+const PULP = '#a9a089';
+const OAK = '#563f2d';
+const OAK_DARK = '#33261b';
+const OAK_LIT = '#9c8162';
+const SILT_WALL = '#464b4d';
+const FADED_INK = '#4a4236';
+const MARK_INK = '#1c2433'; // a card's shelf mark, drawn legibly only once it has been read through the magnifier
+const BLOTTER = '#ead8cf';
+const KEY_IRON = '#8a8478';
+const BARE_SPINE = '#cdbf9c';
+const CLOTH = ['#5a4038', '#434a40', '#6a5a40'] as const;
+const CARRIED_GLOW: readonly Stop[] = [[0, '#ffc77a', 0.3], [0.45, '#ffb35c', 0.1], [1, '#ffb35c', 0]];
+const VIGNETTE: readonly Stop[] = [[0, '#000', 0], [0.62, '#000', 0], [1, '#000', 0.5]];
+
+/** Books on shelves, collected into one path per cloth colour plus their bands. */
+interface Books {
+  covers: [string, string, string];
+  bands: string;
+}
+const bookPile = (): Books => ({ covers: ['', '', ''], bands: '' });
+
+/** Swollen books standing on a shelf (base y) from x0 to x1: bulging spines, gaps, now and then one leaning over. */
+function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: number, maxH: number, seed: number): void {
+  let x = x0;
+  for (let i = 0; x < x1 - 10; i++) {
+    const w = 11 + hash(i, seed) * 12;
+    const h = minH + hash(i, seed + 1) * (maxH - minH);
+    const r = hash(i, seed + 2);
+    if (r < 0.09) {
+      x += w + 7; // a gap where a volume rotted away
+      continue;
+    }
+    const lean = r > 0.9 ? Math.min(h * 0.45, 22) : 0;
+    if (x + w + lean > x1) break;
+    const k = Math.floor(hash(i, seed + 3) * 3) as 0 | 1 | 2;
+    const bulge = 1.5 + hash(i, seed + 4) * 3;
+    into.covers[k] += `M${r1(x)} ${r1(base)}L${r1(x + lean)} ${r1(base - h)}H${r1(x + lean + w)}Q${r1(x + w + lean / 2 + bulge)} ${r1(base - h / 2)} ${r1(x + w)} ${r1(base)}Z`;
+    into.bands += seg(x + lean * 0.86 + 1.5, base - h + 9, x + lean * 0.86 + w - 1.5, base - h + 9) + seg(x + 1.5, base - 10, x + w - 1.5, base - 10);
+    x += w + 1 + lean;
+  }
+}
+
+/** The covers and bands of a pile of books as elements (cloth colours dulled by silt). */
+const drawBooks = (b: Books, shift = 0): SVGElement[] => [...b.covers.map((d, i) => path(d, CLOTH[(i + shift) % 3] ?? '#555')), line(b.bands, '#b39a5c', 1.4, { opacity: 0.45 })];
+
+/** Grey mud over a floor band: ridges with a lit crest, standing puddles, scraps of paper pulp and drying cracks. */
+function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): SVGGElement {
+  let ridges = '';
+  let pools = '';
+  let scraps = '';
+  for (let i = 0; i < count; i++) {
+    const v = (i + hash(i, seed)) / count;
+    const y = y0 + (y1 - y0) * v;
+    const len = 30 + 170 * v * (0.4 + hash(i, seed + 1) * 0.6);
+    const x = x0 + (x1 - x0 - len) * hash(i, seed + 2);
+    ridges += `M${r1(x)} ${r1(y)}q${r1(len * 0.3)} ${r1(-3 - v * 4)} ${r1(len * 0.55)} -1t${r1(len * 0.45)} 1`;
+    if (hash(i, seed + 3) > 0.55) {
+      const sx = x0 + (x1 - x0) * hash(i, seed + 5);
+      const sy = y0 + (y1 - y0) * hash(i, seed + 6);
+      const k = 4 + 12 * ((sy - y0) / (y1 - y0));
+      scraps += `M${r1(sx)} ${r1(sy)}l${r1(k)} ${r1(-k * 0.3)}l${r1(k * 0.3)} ${r1(k * 0.5)}l${r1(-k * 0.9)} ${r1(k * 0.25)}Z`;
+    }
+    if (hash(i, seed + 4) > 0.8) pools += ell(x + len / 2, y + 5, len * 0.42, 3 + v * 7);
+  }
+  return g(
+    {},
+    path(pools, '#202427', { opacity: 0.75 }),
+    line(ripples(x0, x1, y0 + 10, y1, Math.round(count / 3), seed + 7), '#7d8994', 1, { opacity: 0.18 }),
+    line(ridges, MUD_DARK, 2.2, { opacity: 0.7 }),
+    line(ridges, MUD_LIT, 1.2, { transform: 'translate(0 -2.5)', opacity: 0.45 }),
+    line(cracks(x0, x1, y0 + 20, y1, Math.round(count / 4), seed + 8), MUD_DARK, 1.2, { opacity: 0.6 }),
+    path(scraps, PULP, { opacity: 0.7 })
+  );
+}
+
+/** Weeds of silt hanging from a ledge (dark strands with a pale tip of dried mud). */
+const siltHang = (x0: number, x1: number, y: number, count: number, len: number, seed: number): SVGGElement =>
+  g({}, line(weedHang(x0, x1, y, count, len, seed), '#4f5546', 1.4, { opacity: 0.75 }), line(weedHang(x0, x1, y, count, len * 0.4, seed), MUD_LIT, 1.4, { opacity: 0.35 }));
+
+/** A sole print in the mud (ours): an oval and a heel, turned by `a`. */
+const soles = (pts: readonly (readonly [number, number, number])[]): string =>
+  pts.map(([x, y, s]) => ell(x, y, 13 * s, 5 * s) + ell(x + 20 * s, y + 1, 7 * s, 4.5 * s)).join('');
+
+/** An iron grille in an arch: a fixed fan above the transom, two leaves below that are shut (meeting in the middle) or folded open against the jambs. */
+function grille(x: number, w: number, spring: number, bottom: number, open: boolean): { fan: string; leaves: string; rails: string } {
+  const r = w / 2;
+  const cx = x + r;
+  const fan = range(7).map((i) => {
+    const a = Math.PI * ((i + 1) / 8);
+    return seg(cx - 14 * Math.cos(a), spring - 14 * Math.sin(a), cx - (r - 3) * Math.cos(a), spring - (r - 3) * Math.sin(a));
+  }).join('') + `M${cx - 16} ${spring}A16 16 0 0 1 ${cx + 16} ${spring}` + `M${x + 2} ${spring}H${x + w - 2}`;
+  let leaves = '';
+  let rails = '';
+  if (open) {
+    // Each leaf swung back against its jamb: narrow, bars crowded together.
+    for (const side of [0, 1]) {
+      const hx = side ? x + w : x;
+      const fx = side ? x + w - 34 : x + 34;
+      for (let i = 0; i <= 5; i++) {
+        const bx = hx + ((fx - hx) * i) / 5;
+        leaves += seg(bx, spring + 4 + i * 2, bx, bottom - 4 - i * 2);
+      }
+      rails += seg(hx, spring + 40, fx, spring + 48) + seg(hx, (spring + bottom) / 2, fx, (spring + bottom) / 2) + seg(hx, bottom - 16, fx, bottom - 24);
+    }
+  } else {
+    for (let bx = x + 12; bx < x + w - 4; bx += 20) leaves += seg(bx, spring + 2, bx, bottom - 2);
+    rails = seg(x, spring + 40, x + w, spring + 40) + seg(x, (spring + bottom) / 2 + 20, x + w, (spring + bottom) / 2 + 20) + seg(x, bottom - 16, x + w, bottom - 16) + seg(cx, spring, cx, bottom);
+    leaves += range(Math.floor(w / 20)).map((i) => `M${x + 12 + i * 20 - 4} ${spring + 30}l4 -8l4 8`).join('');
+  }
+  return { fan, leaves, rails };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Reading room
+
+/** A small reading desk further back (silhouette path): slanted top, rail, legs. */
+const backDesk = (x: number, base: number, w: number): string =>
+  `M${x} ${base - 52}L${x + 8} ${base - 66}H${x + w - 8}L${x + w} ${base - 52}Z` + box(x, base - 52, w, 9) + box(x + 6, base - 43, 7, 43) + box(x + w - 13, base - 43, 7, 43) + box(x + 13, base - 18, w - 26, 4);
+
+/** A heap of mud on a base line from `from` to `to`: a smooth, irregular crest. */
+function mound(y: number, from: number, to: number, hMin: number, hMax: number, step: number, seed: number): string {
+  const n = Math.max(2, Math.round((to - from) / step));
+  const dx = (to - from) / n;
+  const h = (i: number) => (i === 0 || i === n ? 0 : hMin + hash(i, seed) * (hMax - hMin) * Math.sin((Math.PI * i) / n));
+  // Smoothed polyline: each crest point is a control point, the curve runs through the midpoints between them.
+  let d = `M${r1(from)} ${r1(y)}`;
+  for (let i = 1; i < n; i++) d += `Q${r1(from + dx * i)} ${r1(y - h(i))} ${r1(from + dx * (i + 0.5))} ${r1(y - (h(i) + h(i + 1)) / 2)}`;
+  return d + `L${r1(to)} ${r1(y)}Z`;
+}
+
+/** A reading desk standing in the mud: legs and pigeonholes, a slanted top with a front rail, mud on it and heaped round its feet. */
+function readingDesk(x0: number, x1: number, back: number, front: number, base: number, seed: number): SVGGElement {
+  const w = x1 - x0;
+  const k = w / 380;
+  const rail = 18 * k;
+  const holes = range(5).map((i) => box(x0 + 34 * k + i * 64 * k, front + rail + 6 * k, 52 * k, 30 * k)).join('');
+  const heap = (y: number, from: number, to: number, hMin: number, hMax: number, sd: number): string => mound(y, from, to, hMin * k, hMax * k, 50 * k, sd);
+  return g(
+    {},
+    ellipse((x0 + x1) / 2, base, w * 0.6, 14 * k, SHADOW, { opacity: 0.45 }),
+    path(box(x0 + 12 * k, front + rail, 16 * k, base - front - rail) + box(x1 - 28 * k, front + rail, 16 * k, base - front - rail) + box(x0 + 28 * k, base - 56 * k, w - 56 * k, 9 * k), '#3f2e21'),
+    rect(x0 + 24 * k, front + rail, w - 48 * k, 44 * k, '#2a2019'),
+    path(holes, '#14100c'),
+    path(heap(front + rail + 36 * k, x0 + 34 * k, x1 - 40 * k, 4, 14, seed), MUD, { opacity: 0.8 }),
+    path(`M${x0} ${front}L${x0 + 18 * k} ${back}H${x1 - 18 * k}L${x1} ${front}Z`, '#6b4f38'),
+    line(grain(x0 + 20 * k, back + 4 * k, w - 40 * k, front - back - 8 * k, 4, seed + 1), '#4a3626', 1.2),
+    rect(x0 - 6 * k, front, w + 12 * k, rail, OAK),
+    line(`M${x0 - 6 * k} ${front + rail - 1}h${w + 12 * k}`, OAK_DARK, 2),
+    path(heap(front, x0 + 20 * k, x0 + w * 0.45, 8, 30, seed + 2) + heap(front, x1 - w * 0.25, x1 - 10 * k, 6, 20, seed + 3), MUD),
+    line(`M${x0 + 34 * k} ${front - 12 * k}q${30 * k} ${-16 * k} ${70 * k} ${-14 * k}`, MUD_LIT, 1.4, { opacity: 0.55 }),
+    path(heap(base + 6 * k, x0 - 50 * k, x1 + 50 * k, 20, 70, seed + 4), MUD),
+    line(heap(base + 6 * k, x0 - 50 * k, x1 + 50 * k, 20, 70, seed + 4).slice(0, -1), MUD_LIT, 1.4, { opacity: 0.4, transform: 'translate(0 2)' })
+  );
+}
+
+function readingRoom(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES['reading-room'];
+  const wallY = 700;
+  const open = isSet(state, 'stacks-open');
+  const magnifier = !has(state, 'magnifier');
+  const piers = [334, 972, 1250];
+
+  // Wall bookcases between the piers: swollen books, many shelves half emptied by the water.
+  const wallBooks = bookPile();
+  [330, 420, 510, 600].forEach((b, i) => {
+    swollenBooks(wallBooks, 392, 640, b, 44, 72, 3101 + i * 7);
+    swollenBooks(wallBooks, 676, 944, b, 44, 72, 3131 + i * 7);
+  });
+
+  // The catalogue cabinet: a tall carcass of small drawers.
+  const cab = s.catalogue;
+  const cx0 = cab.x + 6;
+  const cx1 = cab.x + 216;
+  const cTop = cab.y;
+  const cBase = cab.y + cab.h - 4;
+  const cols = 4;
+  const rows = 11;
+  const dw = (cx1 - cx0 - 24) / cols;
+  const dh = (cBase - 34 - (cTop + 22)) / rows;
+  let fronts = '';
+  let holes = '';
+  let pulls = '';
+  let holders = '';
+  let out = '';
+  let outCards = '';
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const x = cx0 + 12 + i * dw;
+      const y = cTop + 22 + j * dh;
+      const k = i * rows + j;
+      if (k === 14 || k === 31) {
+        holes += box(x + 3, y + 3, dw - 6, dh - 6);
+        continue;
+      }
+      if (k === 5 || k === 40) {
+        out += box(x - 2, y + 8, dw + 4, dh - 3) + `M${r1(x + 3)} ${r1(y + 8)}l4 -7h${r1(dw - 14)}l4 7Z`;
+        outCards += range(4).map((n) => seg(x + 8 + n * 2, y + 1 - n, x + dw - 8 - n * 2, y + 1 - n)).join('');
+        continue;
+      }
+      const warp = (hash(k, 3102) - 0.5) * 3;
+      fronts += box(x + 3, y + 3 + warp, dw - 6, dh - 6);
+      pulls += ell(x + dw / 2, y + dh * 0.68 + warp, 3, 2.4);
+      holders += box(x + dw / 2 - 8, y + 7 + warp, 16, 7);
+    }
+
+  // The reading desk with the magnifier (the near one), half buried in mud.
+  const d = s.desk;
+  const dx0 = d.x - 20;
+  const dx1 = d.x + d.w + 20;
+  const back = 556;
+  const front = 606;
+  const base = 772;
+  const mx = dx1 - 110;
+  const my = front - 22;
+
+  // The narrow cell door, swollen in its frame and standing ajar.
+  const c = s.cell;
+  const ox0 = c.x + 22;
+  const ox1 = c.x + c.w - 22;
+  const oTop = c.y + 32;
+  const leafX = ox0 + 86;
+  const leafD = `M${ox0} ${oTop}L${leafX} ${oTop + 14}Q${leafX + 7} ${(oTop + wallY) / 2} ${leafX} ${wallY - 10}L${ox0} ${wallY}Q${ox0 - 6} ${(oTop + wallY) / 2} ${ox0} ${oTop}Z`;
+  const leafSeams = range(3)
+    .map((i) => {
+      const t = (i + 1) / 4;
+      return `M${r1(ox0 + 86 * t)} ${r1(oTop + 14 * t)}Q${r1(ox0 + 86 * t + 5)} ${(oTop + wallY) / 2} ${r1(ox0 + 86 * t)} ${r1(wallY - 10 * t)}`;
+    })
+    .join('');
+
+  // The iron grille of the stacks.
+  const gt = s.gate;
+  const gx = gt.x + 22;
+  const gw = gt.w - 44;
+  const gSpring = 400;
+  const gr = grille(gx, gw, gSpring, wallY, open);
+  const gcx = gx + gw / 2;
+  const behind = bookPile();
+  if (open) [470, 548, 626, 700].forEach((b, i) => swollenBooks(behind, gx + 30, gx + gw - 30, b, 34, 54, 3141 + i * 5));
+
+  return g(
+    { class: 'adva-reading-room' },
+    defs(
+      linear('adva-ar-vault', [[0, '#0f1114'], [1, '#272b30']]),
+      linear('adva-ar-mud', [[0, '#4b4a44'], [1, '#2c2b27']]),
+      linear('adva-ar-stain', [[0, MUD, 0], [0.5, MUD, 0.45], [1, MUD, 0.85]]),
+      linear('adva-ar-dark', [[0, '#050607'], [1, '#111315']]),
+      linear('adva-ar-shelves', [[0, '#1a1712'], [0.7, '#3a2e22'], [1, '#2a2119']]),
+      linear('adva-ar-brass', [[0, '#f0d48e'], [0.5, '#b58c3e'], [1, '#6e5222']]),
+      linear('adva-ar-lock', [[0, '#5b6068'], [1, '#262a30']], false),
+      radial('adva-ar-lamp', CARRIED_GLOW),
+      radial('adva-ar-cellwater', [[0, '#8fa6bd', 0.35], [1, '#8fa6bd', 0]]),
+      radial('adva-ar-vignette', VIGNETTE)
+    ),
+    // Walls and the low vault; the flood stood to the crown, a silt line just under it.
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 90, 1600, wallY - 90, 30, 70, 3103, SILT_WALL),
+    vault('adva-ar-vault', 200, 70, piers.map((x) => x + 18), 3104),
+    line('M0 236 Q800 226 1600 236', '#c9c2b0', 1.6, { opacity: 0.22 }),
+    rect(0, 560, 1600, wallY - 560, MUD, { opacity: 0.35 }),
+    line('M0 560 Q400 554 800 562 T1600 556', MUD_LIT, 1.4, { opacity: 0.35 }),
+    path(piers.map((x) => box(x, 180, 36, wallY - 180)).join(''), PIER),
+    line(piers.map((x) => range(13).map((i) => seg(x, 200 + i * 40, x + 36, 200 + i * 40)).join('')).join(''), WALL_JOINT, 1.5),
+    line(piers.map((x) => seg(x + 1, 180, x + 1, wallY)).join(''), WALL_LIT, 1.4, { opacity: 0.35 }),
+    // Wall bookcases: back boards, shelves, swollen books; mud lies on the lower shelves.
+    rect(380, 250, 576, wallY - 250, '#1b1916'),
+    ...drawBooks(wallBooks),
+    path([330, 420, 510, 600].map((b) => box(380, b, 576, 9)).join('') + box(380, 238, 576, 14) + box(372, 250, 14, wallY - 250) + box(651, 250, 14, wallY - 250) + box(950, 250, 14, wallY - 250), OAK),
+    line([330, 420, 510, 600].map((b) => seg(380, b + 1, 956, b + 1)).join('') + seg(372, 239, 964, 239), OAK_LIT, 1.3, { opacity: 0.55 }),
+    path([420, 510, 600].map((b, i) => `M${410 + i * 170} ${b}q30 -14 60 -6q20 -10 46 6Z`).join('') + `M690 ${wallY}q60 -40 120 -22q40 -16 90 22Z`, MUD),
+    rect(380, 470, 576, wallY - 470, 'url(#adva-ar-stain)'),
+    siltHang(380, 956, 252, 34, 26, 3105),
+    // The far reading desks in a row along the wall.
+    ellipse(680, wallY + 18, 400, 14, SHADOW, { opacity: 0.35 }),
+    path(backDesk(372, wallY + 16, 150) + backDesk(560, wallY + 16, 150) + backDesk(820, wallY + 16, 140), '#3a2c21'),
+    line(seg(380, wallY - 50, 514, wallY - 50) + seg(568, wallY - 50, 702, wallY - 50) + seg(828, wallY - 50, 952, wallY - 50), OAK_LIT, 1.3, { opacity: 0.5 }),
+    path(`M372 ${wallY + 18}q40 -26 80 -8q30 -14 70 8Z M820 ${wallY + 18}q40 -22 76 -6q34 -12 64 6Z`, MUD),
+    // Floor: mud from wall to wall.
+    rect(0, wallY, 1600, 900 - wallY, 'url(#adva-ar-mud)'),
+    rect(0, wallY, 1600, 5, '#1c1b18'),
+    mudFloor(0, 1600, wallY + 14, 890, 56, 3106),
+    path(soles([[300, 892, 1.2], [356, 862, 1.1], [372, 830, 1.05], [420, 808, 1], [430, 786, 0.95], [470, 770, 0.9]]), '#23221e', { opacity: 0.55 }),
+    ellipse(820, 760, 820, 300, 'url(#adva-ar-lamp)'),
+    // The catalogue cabinet: carcass, side, drawers (two half out, two rotted away), mud up its lower third.
+    ellipse((cx0 + cx1) / 2 + 20, cBase + 6, 140, 10, SHADOW, { opacity: 0.45 }),
+    path(`M${cx1} ${cTop + 8}L${cx1 + 30} ${cTop - 4}V${cBase - 12}L${cx1} ${cBase}Z`, '#2b2017'),
+    path(`M${cx0} ${cTop + 8}L${cx0 + 30} ${cTop - 4}H${cx1 + 30}L${cx1} ${cTop + 8}Z`, '#6a5038'),
+    rect(cx0, cTop + 8, cx1 - cx0, cBase - cTop - 8, OAK_DARK),
+    rect(cx0 - 6, cTop + 4, cx1 - cx0 + 12, 18, OAK),
+    rect(cx0 - 4, cBase - 30, cx1 - cx0 + 8, 30, OAK),
+    path(fronts, OAK),
+    line(fronts, OAK_LIT, 1, { opacity: 0.35, transform: 'translate(-1 -1)' }),
+    path(holes, '#0b0a09'),
+    path(holes, PULP, { opacity: 0.35, transform: 'translate(0 7)' }),
+    path(out, '#6a5038', { stroke: OAK_DARK, 'stroke-width': 2 }),
+    line(outCards, PAPER, 1.6, { opacity: 0.8 }),
+    path(holders, '#8f7440'),
+    path(pulls, '#8f7440'),
+    path(`M${cx0} ${cBase}V${cBase - 200}H${cx1}L${cx1 + 30} ${cBase - 212}V${cBase - 12}L${cx1} ${cBase}Z`, 'url(#adva-ar-stain)'),
+    line(range(7).map((i) => seg(cx0 + 14 + i * 30, cBase - 168, cx0 + 16 + i * 30, cBase - 120 + hash(i, 3107) * 40)).join(''), MUD_DARK, 2, { opacity: 0.5 }),
+    path(`M${cx0 - 20} ${cBase + 8}q60 -40 130 -20q60 -20 130 22Z`, MUD),
+    line(`M${cx0 - 6} ${cTop + 5}H${cx1 + 6}M${cx1} ${cTop + 8}V${cBase}`, RIM, 2.5, { opacity: 0.75 }),
+    // The cell door, ajar: dark beyond, a gleam of standing water, the leaf warped.
+    rect(c.x, c.y, c.w, wallY - c.y, '#5a606b'),
+    line(masonry(c.x, c.y, c.w, wallY - c.y, 34, 46, 3108), WALL_JOINT, 1.4),
+    rect(c.x - 8, c.y, c.w + 16, 30, '#666c78'),
+    line(`M${c.x - 8} ${c.y + 1}h${c.w + 16}`, WALL_LIT, 1.5, { opacity: 0.6 }),
+    rect(ox0, oTop, ox1 - ox0, wallY - oTop, '#07080a'),
+    ellipse(ox1 - 20, wallY - 30, 50, 26, 'url(#adva-ar-cellwater)'),
+    line(`M${leafX + 8} ${wallY - 26}h30M${leafX + 14} ${wallY - 16}h20`, '#8fa6bd', 1.2, { opacity: 0.5 }),
+    path(leafD, '#4a3626'),
+    line(leafSeams, '#2a1f17', 2),
+    path(`M${ox0} ${oTop + 50}L${leafX} ${oTop + 60}v12L${ox0} ${oTop + 64}Z M${ox0} ${wallY - 80}L${leafX} ${wallY - 82}v12L${ox0} ${wallY - 66}Z`, '#26292e'),
+    path(`M${ox0} ${wallY - 120}L${leafX} ${wallY - 112}V${wallY - 10}L${ox0} ${wallY}Z`, MUD, { opacity: 0.55 }),
+    ellipse(leafX - 12, (oTop + wallY) / 2 + 10, 4, 5, '#8f7440'),
+    path(`M${ox0 - 6} ${wallY + 2}q40 18 120 10q30 -2 50 -12Z`, '#25292b', { opacity: 0.8 }),
+    line(`M${ox0} ${wallY}V${oTop}H${ox1}V${wallY}`, RIM, 2.5, { opacity: 0.7 }),
+    // The grille of the stacks: shut with a padlock, or folded open onto the shelves behind.
+    archRing(gx, gw, gSpring, wallY, 28, 11),
+    path(archD(gx, gw, gSpring, wallY) + 'Z', open ? 'url(#adva-ar-shelves)' : 'url(#adva-ar-dark)'),
+    open
+      ? g(
+          {},
+          path(box(gx + 22, 400, 10, wallY - 400) + box(gx + gw - 32, 400, 10, wallY - 400) + [470, 548, 626].map((b) => box(gx + 22, b, gw - 44, 6)).join(''), '#3a2c21'),
+          ...drawBooks(behind, 1),
+          rect(gx + 22, 590, gw - 44, wallY - 590, MUD, { opacity: 0.3 }),
+          ellipse(gcx, 520, 80, 120, 'url(#adva-ar-lamp)')
+        )
+      : line(range(4).map((i) => seg(gx + 24, 470 + i * 70, gx + gw - 24, 470 + i * 70)).join('') + seg(gx + 40, 420, gx + 40, wallY) + seg(gx + gw - 40, 420, gx + gw - 40, wallY), '#1a1c1f', 4),
+    line(gr.fan + gr.leaves, '#22262b', 5),
+    line(gr.rails, '#22262b', 7),
+    line(gr.leaves, IRON_LIT, 1.2, { opacity: 0.45, transform: 'translate(-1.5 0)' }),
+    open
+      ? g({})
+      : g(
+          {},
+          path(box(gcx - 22, 552, 18, 22) + box(gcx + 4, 552, 18, 22), '#2b3036'),
+          line(`M${gcx - 9} 572v-14a9 9 0 0 1 18 0v14`, '#2b3036', 5),
+          path(`M${gcx - 16} 570h32v30q0 8 -8 8h-16q-8 0 -8 -8Z`, 'url(#adva-ar-lock)', { stroke: '#15171a', 'stroke-width': 2 }),
+          path(`M${gcx} 582a3.5 3.5 0 1 1 0.1 0l2.5 12h-5Z`, '#0b0d12'),
+          line(`M${gcx - 14} 574v24`, IRON_LIT, 1.4, { opacity: 0.7 })
+        ),
+    path(box(gt.x - 4, wallY, gt.w + 8, 16), '#5f6571'),
+    path(`M${gt.x - 4} ${wallY + 16}H${gt.x + gt.w + 4}L${gt.x + gt.w + 14} ${wallY + 34}H${gt.x - 14}Z`, '#3d424b'),
+    line(`M${gt.x - 4} ${wallY + 1}H${gt.x + gt.w + 4}`, WALL_LIT, 1.5, { opacity: 0.55 }),
+    path(`M${gt.x - 30} ${wallY + 40}q90 -30 160 -10q60 -24 140 10Z`, MUD),
+    line(archD(gx, gw, gSpring, wallY), RIM, 2.5, { opacity: 0.7 }),
+    // The near reading desk: on it a swollen book and the magnifier; two more desks at the edges of the room, nearer still.
+    readingDesk(dx0, dx1, back, front, base, 3109),
+    path(`M${dx0 + 200} ${front - 4}l6 -36l56 -2l-2 36Z`, '#4f3e30'),
+    path(`M${dx0 + 204} ${front - 8}l5 -28l48 -2l-2 28Z`, PULP),
+    line(`M${dx0 + 214} ${front - 30}h32M${dx0 + 212} ${front - 22}h32M${dx0 + 211} ${front - 14}h30`, '#7a6e5a', 1.2),
+    magnifier
+      ? g(
+          {},
+          ellipse(mx, my + 10, 36, 8, SHADOW, { opacity: 0.35 }),
+          line(`M${mx - 28} ${my + 8}L${mx - 74} ${my + 20}`, '#3a2c21', 10),
+          line(`M${mx - 30} ${my + 6}L${mx - 72} ${my + 17}`, '#8a6a4a', 3),
+          path(ell(mx, my, 32, 14), '#c9d6dc', { opacity: 0.35 }),
+          line(ell(mx, my, 32, 14), 'url(#adva-ar-brass)', 5.5),
+          line(`M${mx - 16} ${my - 6}q12 -6 26 -4`, '#ffffff', 2, { opacity: 0.7 }),
+          line(`M${mx - 32} ${my - 2}a32 14 0 0 1 60 -6`, RIM, 2.5, { opacity: 0.9 })
+        )
+      : g({}, path(ell(mx, my, 32, 14), '#7d6a52', { opacity: 0.6 }), line(ell(mx, my, 32, 14), MUD_DARK, 2)),
+    line(`M${dx0} ${front + 1}L${dx0 + 18} ${back}H${dx1 - 18}L${dx1} ${front + 1}`, RIM, 2.5, { opacity: 0.8 }),
+    // A chair half sunk and tilted, books thrown down.
+    g(
+      { transform: 'rotate(-14 1130 800)' },
+      path('M1094 672l9 -2l6 100l-9 0Z' + box(1100, 770, 8, 44) + box(1160, 770, 8, 44) + box(1106, 794, 56, 6), '#3f2e21'),
+      path('M1092 760h84v12h-84Z M1097 690l9 -1l1 14l-9 1Z M1099 720l9 -1l1 14l-9 1Z', '#4f3a2a'),
+      line('M1093 761h82M1095 673l8 -2', OAK_LIT, 1.3, { opacity: 0.5 })
+    ),
+    path('M1060 830q40 -40 90 -30q40 -14 80 30Z', MUD),
+    path('M1220 860l46 -14l8 18l-46 14Z M640 880l40 -6l2 16l-40 6Z M180 600l40 -10l4 12l-40 10Z', '#5a4038'),
+    path('M1228 856l40 -12l2 4l-40 12Z', PULP, { opacity: 0.7 }),
+    readingDesk(-80, 250, 792, 836, 940, 3112),
+    readingDesk(1330, 1680, 806, 852, 960, 3113),
+    drips([[560, 110, 780], [1110, 150, 800], [260, 170, 840], [1460, 160, 860]], 3110),
+    rect(0, 0, 1600, 900, 'url(#adva-ar-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The archivist's cell
+
+function cell(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.cell;
+  const wallY = 620;
+  const keysHere = !has(state, 'stacks-key') && !isSet(state, 'stacks-open');
+  const blotterHere = !has(state, 'blotter');
+  const skew = 0.5;
+  const sideX = 1320; // where the right-hand wall meets the back wall
+  const sideY = (x: number) => wallY + skew * (x - sideX);
+
+  // The ring of keys on its hook, high above the water.
+  const k = s.keys;
+  const hx = k.x + 100;
+  const hy = k.y + 22;
+  const rcx = hx - 6;
+  const rcy = hy + 40;
+  let keyShafts = '';
+  let keyBits = '';
+  let keyBows = '';
+  range(5).forEach((i) => {
+    const a = -0.55 + i * 0.27;
+    const len = 70 + hash(i, 3201) * 26;
+    const sx = Math.sin(a);
+    const cy = Math.cos(a);
+    const [x0, y0] = [rcx + 22 * sx, rcy + 22 * cy];
+    const [x1, y1] = [x0 + len * sx, y0 + len * cy];
+    keyBows += ell(x0 + 8 * sx, y0 + 8 * cy, 8, 8);
+    keyShafts += seg(x0 + 15 * sx, y0 + 15 * cy, x1, y1);
+    const nx = cy;
+    const ny = -sx;
+    const bw = 10 + hash(i, 3202) * 6;
+    keyBits += `M${r1(x1)} ${r1(y1)}L${r1(x1 + nx * bw)} ${r1(y1 + ny * bw)}L${r1(x1 + nx * bw - sx * 14)} ${r1(y1 + ny * bw - cy * 14)}L${r1(x1 + nx * bw * 0.5 - sx * 10)} ${r1(y1 + ny * bw * 0.5 - cy * 10)}L${r1(x1 - sx * 16)} ${r1(y1 - cy * 16)}Z`;
+  });
+
+  // The chest: an open lid leaning back, the oilcloth lining, blotting paper inside until it is taken.
+  const ch = s.chest;
+  const bx0 = ch.x + 10;
+  const bx1 = ch.x + ch.w - 10;
+  const lip = 616;
+  const rimBack = 586;
+  const cBase = 712;
+  const bands = boards(bx0, lip, bx1 - bx0, cBase - lip, 32, 3203, false);
+
+  // The door back to the reading room, in the right-hand wall (drawn flat and sheared into perspective).
+  const dr = s.door;
+  const ox = dr.x + 30;
+  const ow = dr.w - 60;
+  const oTop = wallY - 330;
+
+  // Black water over the sunk half of the floor.
+  const waterD = `M600 ${wallY}H${sideX}L1600 ${sideY(1600)}V900H470Q500 820 536 740Q566 680 600 ${wallY}Z`;
+
+  return g(
+    { class: 'adva-cell' },
+    defs(
+      linear('adva-ac-vault', [[0, '#0f1114'], [1, '#272b30']]),
+      linear('adva-ac-floor', [[0, '#3c3024'], [1, '#221a13']]),
+      linear('adva-ac-water', [[0, '#0b0e12'], [1, BLACK_WATER]]),
+      linear('adva-ac-beyond', [[0, '#1d1e20'], [0.6, '#3d3a33'], [1, '#585143']]),
+      linear('adva-ac-stain', [[0, MUD, 0], [0.5, MUD, 0.4], [1, MUD, 0.8]]),
+      linear('adva-ac-oilcloth', [[0, '#3f4a38'], [1, '#262d22']]),
+      radial('adva-ac-lamp', CARRIED_GLOW),
+      radial('adva-ac-sheen', [[0, '#8fa6bd', 0.4], [1, '#8fa6bd', 0]]),
+      linear('adva-ac-reflect', [[0, SILT_WALL, 0.45], [1, SILT_WALL, 0]]),
+      radial('adva-ac-vignette', VIGNETTE)
+    ),
+    // Back wall and a low vault, the flood line close under it; the wall has settled and cracked with the floor.
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 70, sideX, wallY - 70, 28, 62, 3204, SILT_WALL),
+    vault('adva-ac-vault', 130, 30, [], 3205),
+    line('M0 164 Q660 156 1320 166', '#c9c2b0', 1.6, { opacity: 0.22 }),
+    line(cracks(820, 1260, 240, 560, 5, 3206), '#1d2025', 2),
+    rect(0, 470, sideX, wallY - 470, 'url(#adva-ac-stain)'),
+    // A shelf with jars and candle stubs, a framed print gone to pulp.
+    rect(960, 330, 260, 12, OAK),
+    line('M960 331h260', OAK_LIT, 1.3, { opacity: 0.55 }),
+    path('M972 342l0 22l18 -22Z M1200 342l18 0l0 22Z', OAK_DARK),
+    path('M984 330v-34q0 -8 8 -8h12q8 0 8 8v34Z M1030 330v-22h22v22Z M1070 330l4 -46h26l4 46Z M1140 330v-16h8v16Z M1160 330v-10h8v10Z', '#4f5a5e'),
+    path('M988 300h20v6h-20Z M1074 296h26v6h-26Z', '#6e7c80', { opacity: 0.7 }),
+    path('M1142 314h6v-6h-6Z M1162 320h6v-4h-6Z', PAPER),
+    rect(520, 300, 120, 150, OAK_DARK),
+    rect(530, 310, 100, 130, PULP),
+    path('M540 360q30 -40 60 -10q20 20 20 60h-80Z', '#8a8270', { opacity: 0.6 }),
+    // The floor: boards on the dry side, broken off where it sank; black water over the rest.
+    rect(0, wallY, 1600, 900 - wallY, 'url(#adva-ac-floor)'),
+    rect(0, wallY, sideX, 5, '#1c1712'),
+    line(range(12).map((i) => {
+      const xb = -400 + i * 90;
+      return seg(300 + (xb - 300) * 0.4, wallY, xb, 900);
+    }).join(''), '#1a130e', 2.5),
+    mudFloor(0, 600, wallY + 12, 890, 22, 3207),
+    path(waterD, 'url(#adva-ac-water)'),
+    path('M600 621l-30 50l14 4l26 -48Z M548 700l-46 40l10 8l44 -40Z M520 790l-60 34l6 10l60 -34Z', '#3a2c21'),
+    line('M600 621l-30 50M548 700l-46 40M520 790l-60 34', OAK_LIT, 1.3, { opacity: 0.5 }),
+    path(`M600 ${wallY}H${sideX}L1400 ${wallY + 40}V${wallY + 90}H566Z`, 'url(#adva-ac-reflect)'),
+    line(range(9).map((i) => seg(620 + hash(i, 3212) * 640, wallY + 8 + i * 9, 680 + hash(i, 3212) * 640 + hash(i, 3213) * 90, wallY + 8 + i * 9)).join(''), '#9aa0ab', 1.4, { opacity: 0.3 }),
+    ellipse(940, 760, 380, 100, 'url(#adva-ac-sheen)'),
+    line(ripples(640, 1500, 650, 890, 26, 3208), '#8fa6bd', 1.3, { opacity: 0.35 }),
+    line(`M600 ${wallY}H${sideX}`, '#8fa6bd', 1.4, { opacity: 0.45 }),
+    // Things the water took: a stool on its side, papers afloat.
+    path('M1040 792l70 -10l4 14l-70 10Z M1056 790l-18 -46l10 -4l18 46Z M1096 784l8 -48l10 2l-8 48Z', '#3f2e21'),
+    // The archivist's writing table, sunk to its knees and leaning; a candlestick still on it.
+    path('M1090 604l8 60h10l-6 -58Z M1226 590l4 66h10l-4 -66Z M1150 600l2 40h8l-2 -40Z', '#33261b'),
+    path('M1070 600l170 -18l4 14l-170 18Z', OAK),
+    line('M1070 601l170 -18', OAK_LIT, 1.4, { opacity: 0.6 }),
+    path('M1186 588l-2 -10h14l-2 10Z M1189 578v-30h8v30Z', '#8f7440'),
+    path('M1188 548h10v-10h-10Z', PAPER),
+    line('M1092 678h22M1226 670h20M1148 652h16', '#8fa6bd', 1.2, { opacity: 0.5 }),
+    path('M820 700l40 -6l6 10l-40 6Z M900 820l50 -4l2 12l-50 4Z M1180 690l34 -6l4 8l-34 6Z', PULP, { opacity: 0.55 }),
+    line(ell(760, 820, 14, 3) + ell(760, 820, 30, 7) + ell(1200, 760, 10, 2.5) + ell(1200, 760, 24, 6), '#a9b4c4', 1.2, { opacity: 0.5 }),
+    path('M760 300q-4 8 0 11q4 -3 0 -11ZM760 640q-3 6 0 8q3 -2 0 -8ZM1200 240q-4 8 0 11q4 -3 0 -11Z', DROP, { opacity: 0.85 }),
+    // The cot against the back wall: headboard, sagging straw mattress, a blanket half on the floor.
+    ellipse(120, wallY + 40, 210, 10, SHADOW, { opacity: 0.4 }),
+    path(box(-20, 586, 300, 14) + box(266, 470, 16, 180) + box(10, 600, 12, 50), '#3f2e21'),
+    path(`M-20 584Q120 600 266 584V560Q120 574 -20 556Z`, '#8c826e'),
+    path(ell(214, 552, 42, 14), '#b6ad98'),
+    path(`M-20 572Q60 584 150 570L166 640Q146 660 126 640Q106 660 86 642L70 600Q30 596 -20 586Z`, '#4f5a52'),
+    line(`M-10 584Q60 594 146 582M98 610l20 34`, '#6a7a70', 2),
+    line(`M266 471h16M-20 585Q120 601 266 585`, OAK_LIT, 1.4, { opacity: 0.5 }),
+    // The chest.
+    ellipse((bx0 + bx1) / 2, cBase + 4, (bx1 - bx0) / 2 + 30, 10, SHADOW, { opacity: 0.5 }),
+    path(`M${bx0 + 12} ${rimBack}L${bx0 - 2} ${rimBack - 92}H${bx1 + 2}L${bx1 - 12} ${rimBack}Z`, OAK_DARK),
+    path(`M${bx0 + 26} ${rimBack - 6}L${bx0 + 14} ${rimBack - 80}H${bx1 - 14}L${bx1 - 26} ${rimBack - 6}Z`, 'url(#adva-ac-oilcloth)'),
+    line(`M${bx0 + 40} ${rimBack - 70}q50 24 34 60M${bx1 - 60} ${rimBack - 74}q-26 30 -8 66`, '#5a6a52', 1.5, { opacity: 0.7 }),
+    path(`M${bx0 + 24} ${rimBack}L${bx0 + 16} ${rimBack - 92}h16l6 92Z M${bx1 - 40} ${rimBack}l6 -92h16l-8 92Z`, '#2b2724'),
+    line(`M${bx0 - 2} ${rimBack - 91}H${bx1 + 2}`, OAK_LIT, 1.5, { opacity: 0.6 }),
+    path(`M${bx0 + 2} ${lip}L${bx0 + 12} ${rimBack}H${bx1 - 12}L${bx1 - 2} ${lip}Z`, '#262d22'),
+    blotterHere
+      ? g(
+          {},
+          path(`M${bx0 + 30} ${lip - 6}L${bx0 + 38} ${rimBack + 6}H${bx1 - 38}L${bx1 - 30} ${lip - 6}Z`, BLOTTER),
+          path(`M${bx0 + 30} ${lip - 6}H${bx1 - 30}V${lip}H${bx0 + 30}Z`, '#cbb6ad'),
+          line(range(3).map((i) => `M${bx0 + 32} ${lip - 4 + i * 2}H${bx1 - 32}`).join(''), '#a8938a', 0.8),
+          line(`M${bx0 + 38} ${rimBack + 7}H${bx1 - 38}`, RIM, 2, { opacity: 0.8 })
+        )
+      : line(`M${bx0 + 40} ${lip - 6}q40 -10 80 -2t90 -4M${bx0 + 60} ${rimBack + 10}q50 8 120 0`, '#5a6a52', 1.5, { opacity: 0.7 }),
+    path(`M${bx0 + 6} ${lip}q30 6 60 0l-4 22q-26 6 -50 -2Z M${bx1 - 70} ${lip}q30 6 62 0l-2 18q-30 6 -56 -2Z`, '#3f4a38'),
+    rect(bx0, lip, bx1 - bx0, cBase - lip, OAK),
+    line(bands.seams, OAK_DARK, 2),
+    line(bands.grain, '#47342a', 1.2),
+    path(box(bx0 + 30, lip, 16, cBase - lip) + box(bx1 - 46, lip, 16, cBase - lip), '#2b2724'),
+    path(range(4).map((i) => ell(bx0 + 38, lip + 14 + i * 26, 2, 2) + ell(bx1 - 38, lip + 14 + i * 26, 2, 2)).join(''), '#8d8f93'),
+    path(`M${(bx0 + bx1) / 2 - 16} ${lip + 6}h32v34h-32Z`, '#3a3f46'),
+    path(`M${(bx0 + bx1) / 2} ${lip + 18}a3 3 0 1 1 0.1 0l2 10h-4.2Z`, '#0b0d12'),
+    path(mound(cBase + 8, bx0 - 30, bx1 + 30, 6, 22, 40, 3209), MUD),
+    line(`M${bx0 + 2} ${lip + 1}L${bx0 + 12} ${rimBack}H${bx1 - 12}L${bx1 - 2} ${lip + 1}Z`, RIM, 2.5, { opacity: 0.8 }),
+    // The keys on their hook above the water (only the hook once they are fished out).
+    path(`M${hx - 12} ${hy - 22}h24v16h-24Z`, '#2b3036'),
+    line(`M${hx} ${hy - 8}v14q0 12 -10 12`, IRON, 5),
+    keysHere
+      ? g(
+          {},
+          line(keyShafts, SHADOW, 5, { opacity: 0.4, transform: 'translate(8 10)' }),
+          line(ell(rcx, rcy, 22, 22), KEY_IRON, 4),
+          line(keyBows, KEY_IRON, 4),
+          line(keyShafts, KEY_IRON, 4.5),
+          path(keyBits, KEY_IRON),
+          line(`M${rcx - 20} ${rcy - 6}a22 22 0 0 1 36 -14`, RIM, 2.5, { opacity: 0.9 }),
+          line(keyShafts, '#e8dfcc', 1, { opacity: 0.5, transform: 'translate(-1.5 0)' }),
+          line(`M${rcx - 40} ${wallY + 70}h80M${rcx - 24} ${wallY + 84}h52M${rcx - 10} ${wallY + 98}h24`, KEY_IRON, 2, { opacity: 0.35 })
+        )
+      : path(ell(rcx, rcy + 40, 34, 50), '#2b2f33', { opacity: 0.35 }),
+    // The right-hand wall with the door back to the reading room, and stepping stones to it through the water.
+    g(
+      { transform: `matrix(1 ${skew} 0 1 0 ${-skew * sideX})` },
+      rect(sideX, -500, 360, wallY + 500, '#40454c'),
+      line(masonry(sideX, -500, 360, wallY + 500, 32, 70, 3210), WALL_JOINT, 1.5),
+      rect(sideX, 460, 360, wallY - 460, 'url(#adva-ac-stain)'),
+      path(box(ox - 22, oTop - 24, ow + 44, wallY - oTop + 24), '#5a606b'),
+      line(masonry(ox - 22, oTop - 24, ow + 44, wallY - oTop + 24, 36, 40, 3211), WALL_JOINT, 1.4),
+      rect(ox, oTop, ow, wallY - oTop, 'url(#adva-ac-beyond)'),
+      path(box(ox, oTop, 26, wallY - oTop), '#4a3626'),
+      line(`M${ox + 9} ${oTop}V${wallY}M${ox + 18} ${oTop}V${wallY}`, '#2a1f17', 1.5),
+      path(`M${ox + 30} ${wallY}h${ow - 40}l-10 -40h${-ow + 60}Z`, '#5a5246', { opacity: 0.5 }),
+      line(`M${ox} ${wallY}V${oTop}H${ox + ow}V${wallY}`, RIM, 2.5, { opacity: 0.7 })
+    ),
+    line(`M${sideX} 0V${wallY}`, WALL_LIT, 2, { opacity: 0.35 }),
+    path(ell(1250, 864, 72, 24) + ell(1340, 794, 58, 18) + ell(1420, 748, 46, 14), '#2e3237'),
+    path(ell(1250, 856, 68, 18) + ell(1340, 788, 54, 13) + ell(1420, 743, 42, 10), '#5f6571'),
+    line(`M1182 856a70 20 0 0 1 136 -6M1286 786a56 15 0 0 1 108 -4M1378 742a44 12 0 0 1 84 -3`, WALL_LIT, 1.5, { opacity: 0.55 }),
+    ellipse(640, 760, 700, 380, 'url(#adva-ac-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-ac-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The catalogue (close view of the cabinet)
+
+type CardId = 'sluice' | 'town' | 'scratched';
+
+/** A card's head pictogram (a sluice gate or the town hall), centred on (0, 0). */
+function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
+  if (kind === 'gate')
+    return {
+      fill: box(-17, -8, 34, 14) + ell(0, -27, 6, 6),
+      strokes: 'M-22 16V-17M22 16V-17M-28 -17H28M0 -17V-21M-34 20q6 -5 11 0t11 0t11 0t11 0t11 0t11 0'
+    };
+  return {
+    fill: 'M-30 -6L0 -24L30 -6Z' + box(-7, -38, 14, 14) + 'M-34 16H34V21H-34Z',
+    strokes: 'M-26 -4V14M-13 -4V14M0 -4V14M13 -4V14M26 -4V14M-28 -5H28M0 -38V-46'
+  };
+}
+
+/** One open drawer of the catalogue with its card standing up in it. */
+function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SVGGElement {
+  const top = 248;
+  const front = 440;
+  const head = cardHead(id === 'town' ? 'hall' : 'gate');
+  const lines = range(4)
+    .map((i) => {
+      const y = 334 + i * 11;
+      let d = '';
+      for (let x = cx - 70; x < cx + 66 - (i === 3 ? 50 : 0); ) {
+        const w = 10 + hash(i * 17 + x, seed) * 26;
+        const end = Math.min(x + w, cx + 70);
+        if (end > x + 4) d += seg(x, y, end, y);
+        x += w + 6;
+      }
+      return d;
+    })
+    .join('');
+  const foxing = range(7).map((i) => ell(cx - 80 + hash(i, seed + 1) * 160, top + 10 + hash(i, seed + 2) * 170, 4 + hash(i, seed + 3) * 10, 3 + hash(i, seed + 4) * 7)).join('');
+  // The shelf mark at the card's foot: a creature and notches once read, a smudge before; the third card is scraped bare.
+  let foot: SVGElement;
+  if (id === 'scratched') {
+    const gouges = range(16)
+      .map((i) => {
+        const x = cx - 66 + hash(i, seed + 5) * 120;
+        const y = 390 + hash(i, seed + 6) * 40;
+        return `M${r1(x)} ${r1(y)}l${r1(10 + hash(i, seed + 7) * 16)} ${r1(-4 + hash(i, seed + 8) * 8)}`;
+      })
+      .join('');
+    foot = g(
+      {},
+      path(`M${cx - 74} 386q20 -6 50 -2q40 -6 94 2l2 48q-40 6 -82 2q-40 4 -64 -2Z`, '#e9e0c9'),
+      line(gouges, '#8c7f66', known ? 2 : 1.4, { opacity: known ? 0.9 : 0.6 }),
+      line(range(10).map((i) => `M${r1(cx - 70 + i * 14)} 390l${r1(4 + hash(i, seed + 9) * 6)} 42`).join(''), '#b8aa8c', 1, { opacity: 0.6 })
+    );
+  } else if (known) {
+    const notches = id === 'sluice' ? 3 : 4;
+    foot = g(
+      {},
+      creature(id === 'sluice' ? 'heron' : 'fish', cx - 34, id === 'sluice' ? 414 : 412, 0.85, MARK_INK),
+      line(range(notches).map((i) => seg(cx + 12 + i * 14, 392, cx + 15 + i * 14, 430)).join(''), MARK_INK, 4)
+    );
+  } else {
+    foot = path(ell(cx - 30, 412, 24, 14) + ell(cx + 32, 410, 28, 16), '#9c8f74', { opacity: 0.3 });
+  }
+  return g(
+    {},
+    // The slot the drawer came out of, the drawer's inside running back into it.
+    path(box(cx - 90, 288, 180, 96), '#070605'),
+    path(`M${cx - 88} 300H${cx + 88}L${cx + 104} ${front}H${cx - 104}Z`, OAK_DARK),
+    line(`M${cx - 88} 300L${cx - 104} ${front}M${cx + 88} 300L${cx + 104} ${front}`, '#1f170f', 3),
+    // Cards behind ours, just their tops.
+    path(range(3).map((i) => box(cx - 84 + i * 3, 290 + i * 9, 168 - i * 6, 8)).join(''), '#b4a888'),
+    // The card.
+    path(`M${cx - 88} ${front}V${top + 4}Q${cx - 88} ${top} ${cx - 84} ${top}H${cx + 82}l6 6V${front}Z`, PAPER),
+    path(foxing, '#b89a68', { opacity: 0.22 }),
+    path(head.fill, FADED_INK, { transform: `translate(${cx} 290) scale(0.9)`, opacity: known ? 0.85 : 0.55 }),
+    line(head.strokes, FADED_INK, 3, { transform: `translate(${cx} 290) scale(0.9)`, opacity: known ? 0.85 : 0.55 }),
+    line(seg(cx - 76, 322, cx + 76, 322), '#8a6a5a', 1.4, { opacity: 0.6 }),
+    line(lines, FADED_INK, 2, { opacity: known ? 0.6 : 0.14 }),
+    foot,
+    line(`M${cx - 88} ${front}V${top + 4}Q${cx - 88} ${top} ${cx - 84} ${top}H${cx + 82}l6 6`, RIM, 2.5, { opacity: 0.85 }),
+    // The drawer front, pulled out towards us.
+    ellipse(cx, front + 92, 120, 10, SHADOW, { opacity: 0.5 }),
+    rect(cx - 108, front, 216, 84, OAK, { stroke: OAK_DARK, 'stroke-width': 3 }),
+    path(box(cx - 32, front + 14, 64, 26), '#8f7440'),
+    path(box(cx - 26, front + 18, 52, 18), '#b9ab8a'),
+    line(`M${cx - 14} ${front + 62}a14 10 0 0 0 28 0`, '#8f7440', 4),
+    line(`M${cx - 106} ${front + 2}H${cx + 106}`, OAK_LIT, 1.5, { opacity: 0.7 })
+  );
+}
+
+function catalogue(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.catalogue;
+  const knows = (clue: string) => state.clues.includes(clue);
+  const colW = 195;
+  const rowH = 110;
+  const left = 118;
+  const topY = 60;
+  const cardCols = [s.sluice, s.town, s.scratched].map((c) => Math.round((c.x + c.w / 2 - left) / colW - 0.5));
+
+  // The drawer fronts: rotted shut, swollen, stained; a few gone; mud thicker towards the floor.
+  let fronts = '';
+  let stained = '';
+  let muddy = '';
+  let holes = '';
+  let holders = '';
+  let labels = '';
+  let pulls = '';
+  let splits = '';
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 6; j++) {
+      if (j === 2 && cardCols.includes(i)) continue;
+      const x = left + i * colW;
+      const y = topY + j * rowH;
+      const n = i * 6 + j;
+      if (n === 9 || n === 40) {
+        holes += box(x + 10, y + 10, colW - 20, rowH - 20);
+        continue;
+      }
+      const warp = (hash(n, 3301) - 0.5) * 6;
+      const d = box(x + 9, y + 9 + warp, colW - 18, rowH - 18);
+      if (j >= 4) muddy += d;
+      else if (hash(n, 3302) > 0.6) stained += d;
+      else fronts += d;
+      holders += box(x + colW / 2 - 32, y + 22 + warp, 64, 26);
+      labels += box(x + colW / 2 - 26, y + 26 + warp, 52, 18);
+      pulls += `M${x + colW / 2 - 14} ${r1(y + 70 + warp)}a14 10 0 0 0 28 0`;
+      if (hash(n, 3303) > 0.55) splits += `M${r1(x + 20 + hash(n, 3304) * 120)} ${r1(y + 12 + warp)}l${r1(6 - hash(n, 3305) * 12)} ${r1(30 + hash(n, 3306) * 40)}l${r1(4 - hash(n, 3307) * 8)} ${r1(20 + hash(n, 3308) * 10)}`;
+    }
+
+  const b = s.back;
+
+  return g(
+    { class: 'adva-catalogue' },
+    defs(
+      linear('adva-ak-carcass', [[0, '#2e231a'], [1, '#1f1812']]),
+      linear('adva-ak-mud', [[0, MUD, 0], [0.55, MUD, 0.55], [1, MUD, 0.9]]),
+      linear('adva-ak-floor', [[0, '#3d3c37'], [1, '#26251f']]),
+      radial('adva-ak-lamp', CARRIED_GLOW),
+      radial('adva-ak-vignette', VIGNETTE)
+    ),
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    // Behind on the left: the reading room in the dark.
+    stoneWall(0, 0, left, 760, 30, 60, 3309, '#33373b'),
+    // The cabinet: carcass, cornice, its side towards the room, plinth.
+    path(`M${left} 40L${left - 46} 60V770L${left} 760Z`, '#241b14'),
+    rect(left, 40, 1600 - left, 720, 'url(#adva-ak-carcass)'),
+    rect(left - 10, 14, 1610 - left, 34, OAK),
+    line(`M${left - 10} 15H1600M${left - 10} 46H1600`, OAK_LIT, 1.4, { opacity: 0.55 }),
+    line(range(9).map((i) => seg(left + i * colW, 48, left + i * colW, 720)).join('') + range(7).map((j) => seg(left, topY + j * rowH, 1600, topY + j * rowH)).join(''), '#15100b', 4),
+    path(fronts, OAK),
+    path(stained, '#4b3727'),
+    path(muddy, '#4f4537'),
+    line(fronts + stained, OAK_LIT, 1.4, { opacity: 0.35, transform: 'translate(-1.5 -1.5)' }),
+    line(fronts + stained + muddy, '#1b140e', 1.4, { opacity: 0.6, transform: 'translate(1.5 1.5)' }),
+    path(holes, '#070605'),
+    path(holes, PULP, { opacity: 0.35, transform: 'translate(0 40) scale(1 0.5)' }),
+    path(holders, '#7c6436'),
+    path(labels, '#8f8670'),
+    line(pulls, '#7c6436', 4),
+    line(splits, '#1b140e', 2),
+    rect(left, 470, 1600 - left, 290, 'url(#adva-ak-mud)'),
+    path([500, 610, 720].map((y, i) => mound(y, left, 1600, 2, 9 + i * 4, 60, 3315 + i)).join(''), MUD),
+    line(range(14).map((i) => seg(left + 40 + hash(i, 3318) * 1400, 470 + hash(i, 3319) * 60, left + 42 + hash(i, 3318) * 1400, 540 + hash(i, 3320) * 160)).join(''), MUD_DARK, 2.5, { opacity: 0.45 }),
+    siltHang(left, 1600, 48, 70, 22, 3310),
+    rect(left - 4, 720, 1604 - left, 40, OAK_DARK),
+    line(`M${left - 4} 721H1600`, OAK_LIT, 1.2, { opacity: 0.4 }),
+    // The three drawers that still open, each with its card.
+    catalogueCard('sluice', s.sluice.x + s.sluice.w / 2, knows('card-sluice'), 3311),
+    catalogueCard('town', s.town.x + s.town.w / 2, knows('card-town'), 3321),
+    catalogueCard('scratched', s.scratched.x + s.scratched.w / 2, knows('card-scratched'), 3331),
+    // The floor, our tracks in the mud leading back into the room, the corner of a reading desk behind us.
+    rect(0, 760, 1600, 140, 'url(#adva-ak-floor)'),
+    mudFloor(0, 1600, 772, 892, 30, 3312),
+    path(mound(770, -40, 1640, 4, 20, 90, 3313), MUD),
+    path(soles([[560, 806, 1], [500, 836, 1.05], [440, 810, 1.05], [380, 846, 1.1], [330, 818, 1.1]]), '#1a1915', { opacity: 0.75 }),
+    path(`M${b.x - 60} ${b.y + 130}L${b.x + 230} ${b.y + 70}L${b.x + 300} ${b.y + 110}L${b.x - 60} ${b.y + 200}Z`, '#6b4f38'),
+    path(`M${b.x - 60} ${b.y + 200}L${b.x + 300} ${b.y + 110}V${b.y + 130}L${b.x - 60} ${b.y + 222}Z M${b.x + 250} ${b.y + 124}h18v80h-18Z`, OAK_DARK),
+    path(`M${b.x + 70} ${b.y + 120}l70 -20l10 18l-70 20Z`, '#5a4038'),
+    path(`M${b.x + 76} ${b.y + 118}l60 -16l4 6l-60 16Z`, PULP),
+    path(mound(b.y + 118, b.x + 20, b.x + 200, 6, 20, 30, 3314), MUD, { transform: 'rotate(-10 140 810)' }),
+    line(`M${b.x - 60} ${b.y + 130}L${b.x + 230} ${b.y + 70}L${b.x + 300} ${b.y + 110}`, RIM, 2.5, { opacity: 0.8 }),
+    ellipse(800, 420, 900, 520, 'url(#adva-ak-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-ak-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The stacks
+
+/** Shelf boards of a stacks case (top to bottom), the base each row of books stands on. */
+const STACK_SHELVES = [332, 424, 516, 608, 700] as const;
+
+/** A tall book case: crown with a brass plaque and its creature, uprights notched 1–5 by the shelves, swollen books. */
+function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 'here' | 'gone' | null, side: -1 | 0 | 1): SVGGElement {
+  const top = 200;
+  const base = 720;
+  const cx = (x0 + x1) / 2;
+  const ix0 = x0 + 22;
+  const ix1 = x1 - 22;
+  const books = bookPile();
+  const lx = cx + 34; // the night ledger's place on the fourth shelf
+  STACK_SHELVES.forEach((b, i) => {
+    if (ledger && i === 3) {
+      swollenBooks(books, ix0 + 2, lx - 3, b, 54, 80, seed + i * 7);
+      swollenBooks(books, lx + 14, ix1 - 2, b, 54, 80, seed + i * 7 + 3);
+    } else swollenBooks(books, ix0 + 2, ix1 - 2, b, 54, 80, seed + i * 7);
+  });
+  // Notches cut into the left upright beside each shelf: one for the top shelf, five for the lowest.
+  const notches = STACK_SHELVES.map((b, i) => range(i + 1).map((n) => seg(x0 + 5, b - 64 + n * 9, x0 + 17, b - 62 + n * 9)).join('')).join('');
+  const shelfBoards = STACK_SHELVES.map((b) => box(ix0, b, ix1 - ix0, 10)).join('');
+  const ledgerEl =
+    ledger === 'here'
+      ? g(
+          {},
+          path(`M${lx} ${STACK_SHELVES[3]}V${STACK_SHELVES[3] - 74}H${lx + 11}V${STACK_SHELVES[3]}Z`, BARE_SPINE),
+          line(`M${lx + 2} ${STACK_SHELVES[3] - 60}l7 -3M${lx + 2} ${STACK_SHELVES[3] - 44}l7 2M${lx + 3} ${STACK_SHELVES[3] - 30}l6 -4M${lx + 2} ${STACK_SHELVES[3] - 14}l7 1`, '#8c7f66', 1.2),
+          line(`M${lx} ${STACK_SHELVES[3]}V${STACK_SHELVES[3] - 74}H${lx + 11}`, RIM, 2, { opacity: 0.9 })
+        )
+      : ledger === 'gone'
+        ? path(box(lx, STACK_SHELVES[3] - 74, 11, 74), '#0b0a08')
+        : g({});
+  // One side face shows, the one turned towards the middle of the room.
+  const sx = side > 0 ? x1 : x0;
+  const sideFace = side ? path(`M${sx} ${top - 14}l${side * 18} 10V${base - 12}l${-side * 18} 12Z`, '#2a1f17') : g({});
+  return g(
+    {},
+    ellipse(cx, base + 4, (x1 - x0) / 2 + 30, 10, SHADOW, { opacity: 0.5 }),
+    sideFace,
+    rect(ix0, top + 40, ix1 - ix0, base - top - 40, '#171512'),
+    ...drawBooks(books, seed % 3),
+    ledgerEl,
+    path(shelfBoards, OAK),
+    line(STACK_SHELVES.map((b) => seg(ix0, b + 1, ix1, b + 1)).join(''), OAK_LIT, 1.3, { opacity: 0.55 }),
+    rect(x0, top, 22, base - top, OAK),
+    rect(ix1, top, 22, base - top, OAK),
+    line(grain(x0, top, 22, base - top, 2, seed + 40, true) + grain(ix1, top, 22, base - top, 2, seed + 41, true), OAK_DARK, 1.2),
+    line(notches, '#1b140e', 3.5),
+    line(notches, '#d9c7a4', 1.2, { transform: 'translate(0.8 1.4)', opacity: 0.75 }),
+    rect(x0 - 10, top - 14, x1 - x0 + 20, 22, OAK),
+    rect(x0, top + 8, x1 - x0, 32, '#47342a'),
+    line(`M${x0 - 10} ${top - 13}h${x1 - x0 + 20}`, OAK_LIT, 1.4, { opacity: 0.6 }),
+    rect(cx - 44, top + 4, 88, 42, BRASS, { rx: 6, stroke: BRASS_DARK, 'stroke-width': 3 }),
+    line(`M${cx - 40} ${top + 8}h80`, BRASS_LIT, 1.4, { opacity: 0.8 }),
+    creature(kind, cx + (kind === 'heron' ? 4 : 0), top + 25, 0.66, '#3d372f'),
+    rect(x0, base - 120, x1 - x0, 120, 'url(#adva-as-stain)'),
+    path(mound(base + 8, x0 - 40, x1 + 40, 6, 26, 40, seed + 50), MUD),
+    line(`M${x0 - 10} ${top - 14}h${x1 - x0 + 20}M${x1 + 1} ${top + 8}V${base}`, RIM, 2.5, { opacity: 0.7 })
+  );
+}
+
+function stacks(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.stacks;
+  const wallY = 660;
+  const ledgerGone = has(state, 'ledger');
+  const trapdoor = state.clues.includes('ledger-entry');
+  const piers = [466, 866, 1268];
+  const caseX = (k: Creature) => [s[k].x + 12, s[k].x + s[k].w - 12] as const;
+
+  // The open grille back to the reading room.
+  const b = s.back;
+  const gx = b.x + 20;
+  const gw = b.w - 40;
+  const gSpring = 340;
+  const gr = grille(gx, gw, gSpring, wallY, true);
+
+  // The trapdoor in the floor: a quad in perspective, planks, an iron ring.
+  const t = s.trapdoor;
+  const tq = { bl: [t.x + 16, t.y + 186], br: [t.x + t.w - 14, t.y + 186], fr: [t.x + t.w - 44, t.y + 78], fl: [t.x + 44, t.y + 78] } as const;
+  const trapD = `M${tq.bl[0]} ${tq.bl[1]}L${tq.br[0]} ${tq.br[1]}L${tq.fr[0]} ${tq.fr[1]}L${tq.fl[0]} ${tq.fl[1]}Z`;
+  const planks = range(4)
+    .map((i) => {
+      const u = (i + 1) / 5;
+      return seg(tq.bl[0] + (tq.br[0] - tq.bl[0]) * u, tq.bl[1], tq.fl[0] + (tq.fr[0] - tq.fl[0]) * u, tq.fl[1]);
+    })
+    .join('');
+  const ringX = (tq.bl[0] + tq.br[0]) / 2;
+  const ringY = tq.bl[1] - 34;
+
+  // Floorboards in perspective, under a film of mud.
+  const floorLines = range(26)
+    .map((i) => {
+      const xb = -700 + i * 120;
+      return seg(800 + (xb - 800) * 0.42, wallY, xb, 900);
+    })
+    .join('');
+
+  // Books the water threw down.
+  const fallen = bookPile();
+  range(9).forEach((i) => {
+    const x = 100 + hash(i, 3401) * 1150;
+    const y = 760 + hash(i, 3402) * 110;
+    const w = 40 + hash(i, 3403) * 30;
+    const a = (hash(i, 3404) - 0.5) * 0.6;
+    const k = Math.floor(hash(i, 3405) * 3) as 0 | 1 | 2;
+    fallen.covers[k] += `M${r1(x)} ${r1(y)}l${r1(w * Math.cos(a))} ${r1(w * Math.sin(a))}l${r1(-12 * Math.sin(a) - 4)} ${r1(14 * Math.cos(a))}l${r1(-w * Math.cos(a))} ${r1(-w * Math.sin(a))}Z`;
+  });
+
+  return g(
+    { class: 'adva-stacks' },
+    defs(
+      linear('adva-as-vault', [[0, '#0d0f12'], [1, '#24282d']]),
+      linear('adva-as-floor', [[0, '#3a2e23'], [1, '#211912']]),
+      linear('adva-as-stain', [[0, MUD, 0], [0.6, MUD, 0.45], [1, MUD, 0.8]]),
+      linear('adva-as-beyond', [[0, '#16171a'], [0.6, '#38342d'], [1, '#4f493c']]),
+      linear('adva-as-trap', [[0, '#3a2c21'], [1, '#6b4f38']]),
+      radial('adva-as-lamp', CARRIED_GLOW),
+      radial('adva-as-draught', [[0, '#9fb4c6', 0.3], [1, '#9fb4c6', 0]]),
+      radial('adva-as-vignette', VIGNETTE)
+    ),
+    // A tall room: high vault, piers between the cases, the silt line far up the wall.
+    rect(0, 0, 1600, 900, VAULT_DARK),
+    stoneWall(0, 60, 1600, wallY - 60, 32, 74, 3406, SILT_WALL),
+    vault('adva-as-vault', 150, -40, piers.map((x) => x + 18), 3407),
+    line('M0 196 Q800 188 1600 196', '#c9c2b0', 1.6, { opacity: 0.2 }),
+    path(piers.map((x) => box(x, 140, 36, wallY - 140)).join(''), PIER),
+    line(piers.map((x) => range(13).map((i) => seg(x, 160 + i * 40, x + 36, 160 + i * 40)).join('')).join(''), WALL_JOINT, 1.5),
+    line(piers.map((x) => seg(x + 1, 140, x + 1, wallY)).join(''), WALL_LIT, 1.4, { opacity: 0.35 }),
+    rect(0, 480, 1600, wallY - 480, 'url(#adva-as-stain)'),
+    // The grille back to the reading room, folded open; the room beyond lies dim.
+    archRing(gx, gw, gSpring, wallY, 26, 11),
+    path(archD(gx, gw, gSpring, wallY) + 'Z', 'url(#adva-as-beyond)'),
+    path(`M${gx + 30} ${wallY}l14 -44h${gw - 88}l14 44Z M${gx + 50} ${wallY - 44}v-20h${gw - 100}v20Z`, '#2a2019'),
+    line(gr.fan + gr.leaves, '#22262b', 5),
+    line(gr.rails, '#22262b', 7),
+    line(gr.leaves, IRON_LIT, 1.2, { opacity: 0.45, transform: 'translate(-1.5 0)' }),
+    path(box(b.x, wallY, b.w, 14), '#5f6571'),
+    line(archD(gx, gw, gSpring, wallY), RIM, 2.5, { opacity: 0.7 }),
+    // Floor.
+    rect(0, wallY, 1600, 900 - wallY, 'url(#adva-as-floor)'),
+    rect(0, wallY, 1600, 5, '#1c1712'),
+    line(floorLines, '#1a130e', 2.5),
+    rect(0, wallY, 1600, 900 - wallY, MUD, { opacity: 0.35 }),
+    mudFloor(0, 1600, wallY + 12, 890, 40, 3408),
+    // The three cases.
+    bookCase('heron', ...caseX('heron'), 3410, ledgerGone ? 'gone' : 'here', 1),
+    bookCase('fish', ...caseX('fish'), 3420, null, 0),
+    bookCase('frog', ...caseX('frog'), 3430, null, -1),
+    // A library ladder against the fish case, fallen books.
+    line(`M${s.fish.x + s.fish.w - 60} 290L${s.fish.x + s.fish.w + 40} 760M${s.fish.x + s.fish.w - 16} 284L${s.fish.x + s.fish.w + 84} 754`, '#4a3626', 9),
+    line(range(9).map((i) => {
+      const u = (i + 1) / 10;
+      return seg(s.fish.x + s.fish.w - 60 + 100 * u, 290 + 470 * u, s.fish.x + s.fish.w - 16 + 100 * u, 284 + 470 * u);
+    }).join(''), '#4a3626', 6),
+    line(`M${s.fish.x + s.fish.w - 64} 290L${s.fish.x + s.fish.w + 36} 760`, OAK_LIT, 1.3, { opacity: 0.5 }),
+    ...drawBooks(fallen),
+    // The trapdoor: only a faint seam in the boards until the ledger tells of it.
+    trapdoor
+      ? g(
+          {},
+          ellipse(ringX, (tq.bl[1] + tq.fl[1]) / 2, t.w * 0.7, 80, 'url(#adva-as-draught)'),
+          path(trapD, 'url(#adva-as-trap)'),
+          line(planks, '#1a130e', 2),
+          path(`M${tq.bl[0] + 30} ${tq.bl[1] - 30}L${tq.br[0] - 30} ${tq.br[1] - 30}l-4 -12L${tq.bl[0] + 34} ${tq.bl[1] - 42}Z M${tq.fl[0] + 16} ${tq.fl[1] + 30}L${tq.fr[0] - 16} ${tq.fr[1] + 30}l-2 -8L${tq.fl[0] + 18} ${tq.fl[1] + 22}Z`, '#26292e'),
+          path(box(tq.fl[0] + 30, tq.fl[1] - 6, 30, 12) + box(tq.fr[0] - 60, tq.fr[1] - 6, 30, 12), '#2b3036'),
+          line(trapD, '#0b0a08', 4),
+          path(box(ringX - 8, ringY - 6, 16, 10), '#2b3036'),
+          path(`M${tq.fl[0]} ${tq.fl[1]}L${tq.fr[0]} ${tq.fr[1]}l4 -7L${tq.fl[0] - 4} ${tq.fl[1] - 7}Z`, '#050505'),
+          ellipse(ringX + 4, ringY + 16, 30, 14, SHADOW, { opacity: 0.5 }),
+          line(ell(ringX, ringY + 12, 28, 15), IRON, 7),
+          line(`M${ringX - 26} ${ringY + 8}a28 15 0 0 1 52 0`, RIM, 2.5, { opacity: 0.9 }),
+          line(`M${tq.bl[0]} ${tq.bl[1]}L${tq.br[0]} ${tq.br[1]}L${tq.fr[0]} ${tq.fr[1]}L${tq.fl[0]} ${tq.fl[1]}Z`, RIM, 2, { opacity: 0.55 })
+        )
+      : line(`M${tq.bl[0]} ${tq.bl[1]}L${tq.br[0]} ${tq.br[1]}M${tq.fl[0]} ${tq.fl[1]}L${tq.fr[0]} ${tq.fr[1]}`, '#1a130e', 1.5, { opacity: 0.4 }),
+    ellipse(780, 700, 860, 420, 'url(#adva-as-lamp)'),
+    drips([[500, 120, 800], [900, 140, 860], [1290, 150, 790]], 3409),
+    rect(0, 0, 1600, 900, 'url(#adva-as-vignette)')
+  );
+}
+
 /** Alternating herb colours for hanging bundles. */
 function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
-const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = { jetty, square, hut, landing, lane, boathouse, tower, gatehouse, gate, hall, lodge, gallery, gauges, stair };
+const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGElement>> = {
+  jetty,
+  square,
+  hut,
+  landing,
+  lane,
+  boathouse,
+  tower,
+  gatehouse,
+  gate,
+  hall,
+  lodge,
+  gallery,
+  gauges,
+  stair,
+  'reading-room': readingRoom,
+  cell,
+  catalogue,
+  stacks
+};
 
 export const prologueArt: ArtProvider = {
   render(scene: Scene, state: Readonly<AdventureState>): SVGElement {
