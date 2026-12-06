@@ -132,7 +132,7 @@ export const SHAPES = {
     heron: { x: 140, y: 200, w: 300, h: 520 },
     fish: { x: 540, y: 200, w: 300, h: 520 },
     frog: { x: 940, y: 200, w: 300, h: 520 },
-    trapdoor: { x: 1300, y: 640, w: 260, h: 200 },
+    trapdoor: { x: 150, y: 730, w: 300, h: 150 },
     back: { x: 1330, y: 220, w: 230, h: 360 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
