@@ -1,4 +1,4 @@
-import type { Adventure, Cond, Hotspot, Rule, Shape } from '@wp/adventure-engine';
+import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventure-engine';
 
 /**
  * Adventure A (docs/design/adventures.md § 10.1): a lakeside valley below a reservoir that has sunk low for
@@ -19,6 +19,11 @@ import type { Adventure, Cond, Hotspot, Rule, Shape } from '@wp/adventure-engine
  *   (two lanterns sweeping the street on cycles of three and two) is passed by watching, not fighting; the echo
  *   of the night keeper opens conversation topics as clues are known (P2); the keepers' gaff, the first weapon,
  *   lies in his house. The chapter ends at the foundry gate.
+ * - Chapter 5 (increment A6), region `foundry`: the master of works' foundry. The first fight (mechanism `duel`):
+ *   the silt hound guards the casting pit; it telegraphs every move, and reading its cycle — strike while it
+ *   growls, brace for the lunge, step aside from the snap, wait while it sinks — wins it. The key to the
+ *   master's strongbox hides in the mould of the dam bell (the tower-and-key seal from chapter 4); his letter
+ *   shows the way to the council chamber.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -161,11 +166,28 @@ export const SHAPES = {
     bell: { x: 600, y: 200, w: 360, h: 380 },
     gate: { x: 1220, y: 260, w: 320, h: 480 },
     house: { x: 40, y: 360, w: 240, h: 380 }
+  },
+  'foundry-hall': {
+    furnace: { x: 560, y: 200, w: 420, h: 480 },
+    office: { x: 100, y: 300, w: 220, h: 420 },
+    pit: { x: 1260, y: 520, w: 300, h: 300 }
+  },
+  office: {
+    moulds: { x: 220, y: 220, w: 520, h: 420 },
+    desk: { x: 900, y: 480, w: 380, h: 220 },
+    door: { x: 1360, y: 280, w: 200, h: 420 }
+  },
+  'casting-pit': {
+    hound: { x: 600, y: 380, w: 420, h: 300 },
+    strongbox: { x: 1180, y: 600, w: 260, h: 200 },
+    stairs: { x: 60, y: 260, w: 240, h: 460 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
 const notTaken = (item: string): Cond => ({ not: { any: [{ has: item }, { used: item }] } });
 const got = (item: string): Cond => ({ any: [{ has: item }, { used: item }] });
+/** Waiting in the doorway, you watch both lanterns: their rounds go into the journal. */
+const WATCHED: readonly Effect[] = [{ learn: 'watch-a' }, { learn: 'watch-b' }];
 
 /**
  * A sluice wheel in the gallery: turning it toggles its sluice and lets the water settle. `ready` is the
@@ -216,7 +238,7 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
 
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 5,
+  contentVersion: 6,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -247,9 +269,16 @@ export const ADVENTURE_A: Adventure = {
     'lantern-b': { max: 1 },
     'street-crossed': { max: 1 },
     'gate-levered': { max: 1 },
-    'foundry-open': { max: 1 }
+    'foundry-open': { max: 1 },
+    // Chapter 5: the silt hound (wounds dealt, wounds taken, place in its cycle), the strongbox, the way on.
+    'hound-wounds': { max: 3 },
+    fatigue: { max: 4 },
+    'hound-step': { max: 3 },
+    'hound-gone': { max: 1 },
+    'box-open': { max: 1 },
+    'furnace-open': { max: 1 }
   },
-  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }],
+  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }, { id: 'box-key' }],
   clues: [
     { id: 'ferry-rule' },
     { id: 'fog-fear' },
@@ -275,7 +304,10 @@ export const ADVENTURE_A: Adventure = {
     { id: 'watch-b' },
     { id: 'watch-gap' },
     { id: 'master-seal' },
-    { id: 'foundry-bar' }
+    { id: 'foundry-bar' },
+    { id: 'hound-ways' },
+    { id: 'bell-mould' },
+    { id: 'furnace-way' }
   ],
   scenes: [
     {
@@ -607,10 +639,10 @@ export const ADVENTURE_A: Adventure = {
           shape: SHAPES.street.doorway,
           on: {
             use: [
-              { when: { all: [{ flag: 'lantern-a', eq: 2 }, { flag: 'lantern-b', eq: 1 }] }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }] },
-              { when: { flag: 'lantern-a', eq: 2 }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 1 }] },
-              { when: { flag: 'lantern-b', eq: 1 }, then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 0 }] },
-              { then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 1 }] }
+              { when: { all: [{ flag: 'lantern-a', eq: 2 }, { flag: 'lantern-b', eq: 1 }] }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }, ...WATCHED] },
+              { when: { flag: 'lantern-a', eq: 2 }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 1 }, ...WATCHED] },
+              { when: { flag: 'lantern-b', eq: 1 }, then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 0 }, ...WATCHED] },
+              { then: [{ add: 'lantern-a', by: 1 }, { set: 'lantern-b', to: 1 }, ...WATCHED] }
             ]
           }
         },
@@ -654,7 +686,7 @@ export const ADVENTURE_A: Adventure = {
           // Through the gate the Watch is left behind: its lanterns no longer matter (one state per chapter end).
           on: {
             use: [
-              { when: { flag: 'gate-levered' }, then: [{ set: 'foundry-open', to: 1 }, { set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }] },
+              { when: { flag: 'gate-levered' }, then: [{ set: 'foundry-open', to: 1 }, { set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }, { go: 'foundry-hall' }] },
               { when: { knows: 'foundry-bar' } },
               {}
             ]
@@ -664,6 +696,58 @@ export const ADVENTURE_A: Adventure = {
           }
         },
         { id: 'house', shape: SHAPES['old-square'].house, on: { use: [{ then: [{ go: 'house' }] }] } }
+      ]
+    },
+    // ── Chapter 5: the foundry (one way in: the gate from the old square) ───────────────────────────
+    {
+      id: 'foundry-hall',
+      region: 'foundry',
+      onEnter: [{ when: { not: { visited: 'casting-pit' } } }, {}],
+      hotspots: [
+        {
+          id: 'furnace',
+          shape: SHAPES['foundry-hall'].furnace,
+          on: { use: [{ when: { knows: 'furnace-way' }, then: [{ set: 'furnace-open', to: 1 }] }, {}] }
+        },
+        { id: 'office', shape: SHAPES['foundry-hall'].office, on: { use: [{ then: [{ go: 'office' }] }] } },
+        { id: 'pit', shape: SHAPES['foundry-hall'].pit, on: { use: [{ then: [{ go: 'casting-pit' }] }] } }
+      ]
+    },
+    {
+      id: 'office',
+      region: 'foundry',
+      hotspots: [
+        {
+          id: 'moulds',
+          shape: SHAPES.office.moulds,
+          on: {
+            examine: [{ then: [{ learn: 'bell-mould' }] }],
+            // The master's seal (chapter 4) tells which mould is the dam bell's: the key is hidden in it.
+            use: [{ when: notTaken('box-key'), then: [{ give: 'box-key' }] }, {}]
+          }
+        },
+        { id: 'desk', shape: SHAPES.office.desk, on: { examine: [{ then: [{ learn: 'hound-ways' }] }] } },
+        { id: 'door', shape: SHAPES.office.door, on: { use: [{ then: [{ go: 'foundry-hall' }] }] } }
+      ]
+    },
+    {
+      id: 'casting-pit',
+      region: 'foundry',
+      hotspots: [
+        {
+          id: 'hound',
+          shape: SHAPES['casting-pit'].hound,
+          visible: { not: { flag: 'hound-gone' } },
+          // The moves are in the fight panel (the duel below); looking at the hound tells its habits.
+          on: { examine: [{ then: [{ learn: 'hound-ways' }] }] }
+        },
+        {
+          id: 'strongbox',
+          shape: SHAPES['casting-pit'].strongbox,
+          on: { use: [{ when: { flag: 'hound-gone' } }, {}] },
+          items: { 'box-key': [{ when: { not: { flag: 'hound-gone' } } }, { then: [{ take: 'box-key' }, { set: 'box-open', to: 1 }, { learn: 'furnace-way' }] }] }
+        },
+        { id: 'stairs', shape: SHAPES['casting-pit'].stairs, on: { use: [{ then: [{ go: 'foundry-hall' }] }] } }
       ]
     }
   ],
@@ -781,16 +865,38 @@ export const ADVENTURE_A: Adventure = {
     { id: 'pass-watch', active: { flag: 'undercroft' }, done: { flag: 'street-crossed' } },
     { id: 'hear-echo', active: { flag: 'street-crossed' }, done: { knows: 'foundry-bar' } },
     { id: 'find-gaff', active: { knows: 'foundry-bar' }, done: got('gaff') },
-    { id: 'open-foundry', active: { all: [{ knows: 'foundry-bar' }, got('gaff')] }, done: { flag: 'foundry-open' } }
+    { id: 'open-foundry', active: { all: [{ knows: 'foundry-bar' }, got('gaff')] }, done: { flag: 'foundry-open' } },
+    { id: 'beat-hound', active: { flag: 'foundry-open' }, done: { flag: 'hound-gone' } },
+    { id: 'find-box-key', active: { flag: 'foundry-open' }, done: got('box-key') },
+    { id: 'open-box', active: { all: [{ flag: 'hound-gone' }, got('box-key')] }, done: { flag: 'box-open' } },
+    { id: 'go-on', active: { knows: 'furnace-way' }, done: { flag: 'furnace-open' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
     { id: 'shore', done: { flag: 'gate-open' } },
     { id: 'works', done: { flag: 'descended' } },
     { id: 'archive', done: { flag: 'undercroft' } },
-    { id: 'undercroft', done: { flag: 'foundry-open' } }
+    { id: 'undercroft', done: { flag: 'foundry-open' } },
+    { id: 'foundry', done: { flag: 'furnace-open' } }
   ],
-  endings: [{ id: 'undercroft-end', when: { flag: 'foundry-open' } }],
+  endings: [{ id: 'foundry-end', when: { flag: 'furnace-open' } }],
+  duels: [
+    {
+      id: 'hound',
+      scene: 'casting-pit',
+      foe: 'hound-wounds',
+      self: 'fatigue',
+      step: 'hound-step',
+      // It growls (open to a strike), lunges (hard), snaps (quick), sinks into the silt (strikes find nothing).
+      intents: [{ id: 'growl', hits: 0 }, { id: 'lunge', hits: 2 }, { id: 'snap', hits: 1 }, { id: 'sink', hits: 0, guard: true }],
+      moves: [
+        { id: 'strike', damage: 1, item: 'gaff' },
+        { id: 'brace', damage: 0, blocks: ['lunge'] },
+        { id: 'sidestep', damage: 0, blocks: ['snap'] }
+      ],
+      won: [{ set: 'hound-gone', to: 1 }]
+    }
+  ],
   networks: [
     {
       id: 'works',
