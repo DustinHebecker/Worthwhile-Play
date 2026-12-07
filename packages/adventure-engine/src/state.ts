@@ -56,10 +56,10 @@ function isValidTime(c: Compiled, time: unknown, scene: unknown, flags: unknown)
   if (!Object.entries(stages).every(([id, n]) => c.rooms.has(id) && isInt(n, 1, c.rooms.get(id)?.def.stages.length))) return false;
   const run = time.room;
   if (run === null) return true;
-  if (!isRecord(run) || Object.keys(run).sort().join(',') !== 'beat,effects,history,id,objects' || typeof run.id !== 'string') return false;
-  const room = c.rooms.get(run.id);
+  if (!isRecord(run) || Object.keys(run).sort().join(',') !== 'beat,effects,history,id,objects') return false;
+  const room = c.rooms.get(run.id as string);
   if (!room || room.def.scene !== scene || !isInt(run.beat, 0)) return false;
-  const solved = Object.hasOwn(stages, run.id) ? (stages[run.id] as number) : 0;
+  const solved = Object.hasOwn(stages, room.def.id) ? (stages[room.def.id] as number) : 0;
   if (solved >= room.def.stages.length) return false;
   const { objects, effects, history } = run;
   if (!isRecord(objects) || !isRecord(effects) || !isRecord(history)) return false;

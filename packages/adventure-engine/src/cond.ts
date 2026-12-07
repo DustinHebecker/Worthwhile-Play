@@ -25,7 +25,8 @@ export function holds(cond: Cond, s: AdventureState, c?: Compiled): boolean {
   if ('obj' in cond) {
     const run = s.time?.room;
     const o = c?.objects.get(cond.obj);
-    if (!run || !o || o.room !== run.id || !Object.hasOwn(run.objects, cond.obj)) return false;
+    // An object of another room is not among the run's objects.
+    if (!run || !o || !Object.hasOwn(run.objects, cond.obj)) return false;
     return Math.floor((run.objects[cond.obj] as number) / o.every) === o.index.get(cond.is);
   }
   if ('room' in cond) {

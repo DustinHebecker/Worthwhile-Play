@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   available, canonicalJson, compile, initialState, isActionShape, isValidAdventureState, stateHash, step, textKeys,
-  type Action, type Adventure, type AdventureState, type Compiled, type TimeObject
+  type Action, type Adventure, type AdventureState, type Compiled, type TimeObject, type TimeRule, holds
 } from '../src';
 import { SUBSTEPS } from '../src/time';
 import { abstractOf, checkAdventure, explore, keyOf, moves, pathTo, startState } from '../src/check';
@@ -26,7 +26,7 @@ const refusal = (c: Compiled, s: AdventureState, a: Action): string | null => {
 };
 
 /** One room with a 12-state dial (every 2, all marks) and a two-state ticker (every 1); never solved. */
-const clock = (dial: Partial<TimeObject> = {}, flags: Record<string, number> = {}): Compiled => {
+const clock = (dial: Partial<TimeObject> = {}, flags: Record<string, number> = {}, rules: TimeRule[] = []): Compiled => {
   const states = Array.from({ length: 12 }, (_, i) => `s${i}`);
   return compile({
     id: 'clock',
@@ -56,6 +56,7 @@ const clock = (dial: Partial<TimeObject> = {}, flags: Record<string, number> = {
             { id: 'dial', hs: 'dial', states, next: Object.fromEntries(states.map((s, i) => [s, states[(i + 1) % 12] as string])), holdable: true, scalable: true, rewindable: true, ...dial },
             { id: 'ticker', hs: 'ticker', states: ['a', 'b'], next: { a: 'b', b: 'a' }, every: 1, holdable: true, scalable: true, rewindable: true }
           ],
+          rules,
           stages: [{ goal: { flag: 'done' } }]
         }
       ]
@@ -147,6 +148,25 @@ describe('time rooms: scales and beats (§ 9.3)', () => {
   });
 });
 
+describe('time rooms: room rules (§ 9.3 step 3)', () => {
+  const step12 = (i: number): TimeRule => ({ when: { obj: 'dial', is: `s${i}` }, then: [{ obj: 'dial', to: `s${i + 1}` }] });
+
+  it('run in order within a round: a chain written forwards settles in one round', () => {
+    const c = C0({ every: 1 }, {}, Array.from({ length: 11 }, (_, i) => step12(i)));
+    expect(pos(initialState(c, 1), 'dial')).toBe(11);
+  });
+
+  it('stop after 8 rounds: a chain written backwards moves one state per round', () => {
+    const c = C0({ every: 1 }, {}, Array.from({ length: 11 }, (_, i) => step12(10 - i)));
+    expect(pos(initialState(c, 1), 'dial')).toBe(8);
+  });
+
+  it('setting an object to the state it is in keeps its phase', () => {
+    const c = C0({ every: 4 }, {}, [{ when: { obj: 'dial', is: 's0' }, then: [{ obj: 'dial', to: 's0' }] }]);
+    expect(pos(play(c, [{ a: 'wait', beats: 3 }]), 'dial')).toBe(6);
+  });
+});
+
 describe('time rooms: powers and device rules (§ 9.4)', () => {
   it('T1: only marked objects are offered powers, and only granted ones', () => {
     const duct = play(SC, [{ a: 'use', hs: 'duct-door' }]);
@@ -158,6 +178,22 @@ describe('time rooms: powers and device rules (§ 9.4)', () => {
     expect(refusal(SC, duct, { a: 'power', power: 'hold', obj: 'shutter' })).toBe('not-here');
     expect(refusal(SC, duct, { a: 'power', power: 'hold', obj: 'nothing' })).toBe('not-here');
     expect(refusal(SC, initialState(SC, 1), { a: 'power', power: 'hold', obj: 'fan' })).toBe('not-here');
+  });
+
+  it('T1: an object on a hidden hotspot is not offered powers and refuses them', () => {
+    const c = C0();
+    const hidden = compile({ ...c.adv, scenes: c.adv.scenes.map((sc) => ({ ...sc, hotspots: sc.hotspots.map((h) => (h.id === 'dial' ? { ...h, visible: { flag: 'done' } } : h)) })) });
+    const s = initialState(hidden, 1);
+    expect(available(hidden, s).some((a) => (a.a === 'power' || a.a === 'release') && a.obj === 'dial')).toBe(false);
+    expect(available(hidden, s)).toContainEqual({ a: 'power', power: 'hold', obj: 'ticker' });
+    expect(refusal(hidden, s, { a: 'power', power: 'hold', obj: 'dial' })).toBe('not-here');
+  });
+
+  it('T1: an object of another room is not here, even on a hotspot with the same id', () => {
+    const gate = { ...LAB.objects[3]!, hs: 'back', holdable: true };
+    const c = compile({ ...STATION, time: { ...STATION.time!, rooms: [DUCT, { ...LAB, objects: [...LAB.objects.slice(0, 3), gate] }, GARDEN] } });
+    const duct = play(c, [{ a: 'use', hs: 'duct-door' }]);
+    expect(refusal(c, duct, { a: 'power', power: 'hold', obj: 'gate' })).toBe('not-here');
   });
 
   it('T2: hold makes the object rigid until released (release is free)', () => {
@@ -247,6 +283,32 @@ describe('time rooms: powers and device rules (§ 9.4)', () => {
   });
 });
 
+describe('time rooms: blocked powers', () => {
+  it('an entry without a power blocks every power; one without a condition always blocks', () => {
+    const any = C0({ blocked: [{ when: { obj: 'ticker', is: 'b' } }, { power: 'slow' }] });
+    const s = initialState(any, 1);
+    expect(step(any, s, { a: 'power', power: 'slow', obj: 'dial' }).out).toEqual({ ok: true, text: ['obj.dial.blocked.1'], events: [] });
+    expect(step(any, s, { a: 'power', power: 'hold', obj: 'dial' }).state.time?.room?.effects).toEqual({ dial: 'hold' });
+    const ticking = { ...s, time: { stages: {}, room: { ...run(s)!, objects: { dial: 0, ticker: 1 }, history: { dial: [0], ticker: [1] } } } };
+    expect(step(any, ticking, { a: 'power', power: 'hold', obj: 'dial' }).out).toEqual({ ok: true, text: ['obj.dial.blocked.0'], events: [] });
+  });
+});
+
+describe('time rooms: conditions', () => {
+  it('without the compiled adventure, object conditions and "all stages" are false; explicit stage counts work', () => {
+    const s = play(SC, [{ a: 'use', hs: 'duct-door' }]);
+    expect(holds({ obj: 'fan', is: 'p0' }, s, SC)).toBe(true);
+    expect(holds({ obj: 'fan', is: 'p0' }, s)).toBe(false);
+    expect(holds({ obj: 'shutter', is: 'open' }, s, SC)).toBe(false);
+    const solved = { ...s, time: { stages: { duct: 1 }, room: null } };
+    expect(holds({ room: 'duct' }, solved, SC)).toBe(true);
+    expect(holds({ room: 'duct' }, solved)).toBe(false);
+    expect(holds({ room: 'duct', stages: 1 }, solved)).toBe(true);
+    expect(holds({ room: 'lab', stages: 1 }, solved)).toBe(false);
+    expect(holds({ room: 'lab', stages: 1 }, initialState(compile(WATCHTOWER), 1))).toBe(false);
+  });
+});
+
 describe('time rooms: goals, failure, stages, reset (§ 9.2)', () => {
   const lab = () => play(SC, [{ a: 'use', hs: 'lab-door' }]);
 
@@ -291,6 +353,16 @@ describe('time rooms: goals, failure, stages, reset (§ 9.2)', () => {
     expect(left.time).toEqual(s.time);
   });
 
+  it('a solved stage that leaves the room ends the run there; the next stage waits for the return', () => {
+    const c = compile({ ...STATION, time: { ...STATION.time!, rooms: [DUCT, LAB, { ...GARDEN, stages: [{ ...GARDEN.stages[0]!, solved: [{ go: 'hall' }] }, GARDEN.stages[1]!] }] } });
+    const s = play(c, STATION_WALKTHROUGH.slice(0, 15));
+    expect(s.scene).toBe('hall');
+    expect(s.time).toEqual({ stages: { duct: 1, lab: 1, garden: 1 }, room: null });
+    expect(play(c, [{ a: 'use', hs: 'garden-door' }], s).time?.room).toMatchObject({ id: 'garden', objects: { cell: 16, vine: 0 } });
+    const duct = play(SC, STATION_WALKTHROUGH.slice(0, 5));
+    expect([duct.scene, duct.time?.room]).toEqual(['hall', null]);
+  });
+
   it('room conditions: { room } needs every stage, { room, stages } at least that many', () => {
     const s = play(SC, STATION_WALKTHROUGH.slice(0, 15));
     const c = compile({ ...STATION, endings: [{ id: 'part', when: { room: 'garden', stages: 1 } }] });
@@ -324,6 +396,14 @@ describe('time rooms: saves', () => {
     const restored = JSON.parse(JSON.stringify(s)) as AdventureState;
     const rest: Action[] = [{ a: 'release', obj: 'cell' }, { a: 'power', power: 'rewind', obj: 'vine', k: 1 }, { a: 'wait', beats: 2 }];
     expect(stateHash(play(SC, rest, restored))).toBe(stateHash(play(SC, rest, s)));
+  });
+
+  it('every state of the walkthrough is valid', () => {
+    let s = initialState(SC, 1);
+    for (const a of STATION_WALKTHROUGH) {
+      s = step(SC, s, a).state;
+      expect(isValidAdventureState(SC, s), JSON.stringify(a)).toBe(true);
+    }
   });
 
   it('every state on random walks is valid', () => {

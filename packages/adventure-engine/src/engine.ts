@@ -4,7 +4,7 @@ import {
   blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, verbKey
 } from './text';
 import {
-  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, needsNormalizing, normalizeTime, powerRefusal, pushHistory, rewind, RING, setObject, settleRules, startRoom, timeOf
+  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, RING, setObject, settleRules, startRoom, timeOf
 } from './time';
 import { POWERS, type Action, type AdventureState, type Duel, type Effect, type GameEvent, type Hotspot, type RefusalReason, type RoomRun, type Rule, type StepResult, type Verb } from './types';
 
@@ -227,7 +227,8 @@ const isPerson = (hs: Hotspot): boolean => hs.on?.talk !== undefined || hs.clues
  */
 export function available(c: Compiled, state: AdventureState): Action[] {
   if (state.ended !== null) return [];
-  const s = needsNormalizing(c, state) ? normalized(c, state) : state;
+  // Time rooms: queries see the state as `step` will (a save from before time rooms starts its room).
+  const s = c.rooms.size > 0 ? normalized(c, state) : state;
   const hints: Action[] = activeGoals(c, s).filter((g) => own(s.hints, g) < HINT_TIERS).map((goal) => ({ a: 'hint', goal }));
   if (s.dialogue) {
     const node = c.nodes.get(`${s.dialogue.id}/${s.dialogue.node}`);
@@ -275,7 +276,7 @@ function roomActions(c: Compiled, s: AdventureState, spots: readonly Hotspot[]):
     for (const power of POWERS) {
       if (!granted(c, s, power) || !marked(o, power)) continue;
       if (power !== 'rewind') out.push({ a: 'power', power, obj: def.id });
-      else for (let k = 1; k < (cur.run.history[def.id]?.length ?? 0); k++) out.push({ a: 'power', power, obj: def.id, k });
+      else for (let k = 1; k < (cur.run.history[def.id] as number[]).length; k++) out.push({ a: 'power', power, obj: def.id, k });
     }
   }
   for (let beats = 1; beats <= MAX_WAIT; beats++) out.push({ a: 'wait', beats });
@@ -285,7 +286,7 @@ function roomActions(c: Compiled, s: AdventureState, spots: readonly Hotspot[]):
 
 /** Whether the current stage's failure condition holds. */
 const failing = (c: Compiled, s: AdventureState, room: CompiledRoom): boolean => {
-  const failure = room.def.stages[own(s.time?.stages ?? {}, room.def.id)]?.failure;
+  const failure = room.def.stages[own(timeOf(s).stages, room.def.id)]?.failure;
   return failure !== undefined && holds(failure, s, c);
 };
 

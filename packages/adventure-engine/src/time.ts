@@ -5,7 +5,7 @@
  */
 import { holds, own } from './cond';
 import type { Compiled, CompiledObject, CompiledRoom } from './compile';
-import type { AdventureState, Power, RefusalReason, RoomRun, TimeEffect, TimeState } from './types';
+import type { AdventureState, Power, RefusalReason, RoomRun, TimeContent, TimeEffect, TimeState } from './types';
 
 /** Sub-steps per beat for each scale (§ 9.3): integers, so `hasten(1) ≡ normal(4)` and `slow(2) ≡ normal(1)`. */
 export const SUBSTEPS: Readonly<Record<TimeEffect | 'normal', number>> = { hold: 0, slow: 1, normal: 2, hasten: 8 };
@@ -31,15 +31,19 @@ export const timeOf = (s: AdventureState): TimeState => (s.time ??= { stages: {}
 /** The room in progress and its definition. */
 export function current(c: Compiled, s: AdventureState): { run: RoomRun; room: CompiledRoom } | undefined {
   const run = s.time?.room;
-  const room = run ? c.rooms.get(run.id) : undefined;
-  return run && room ? { run, room } : undefined;
+  // A run always names a room of this adventure (isValidState and the engine guarantee it).
+  return run ? { run, room: c.rooms.get(run.id) as CompiledRoom } : undefined;
 }
 
-/** Puts an object into a state (position at phase 0); a no-op when it is in that state already. Returns whether it changed. */
+/**
+ * Puts an object into a state (position at phase 0); a no-op when it is in that state already (its phase is
+ * kept). Returns whether it changed. `compile` allows `{ obj, to }` only for objects of the room whose scene the
+ * rule belongs to, and a run exists only in its own scene, so the object is always one of the run's.
+ */
 export function setObject(c: Compiled, run: RoomRun, obj: string, state: string): boolean {
-  const o = c.objects.get(obj);
-  const to = o?.index.get(state);
-  if (!o || to === undefined || o.room !== run.id || stateIndex(o, run.objects[obj] ?? 0) === to) return false;
+  const o = c.objects.get(obj) as CompiledObject;
+  const to = o.index.get(state) as number;
+  if (stateIndex(o, run.objects[obj] as number) === to) return false;
   run.objects[obj] = to * o.every;
   return true;
 }
@@ -97,22 +101,14 @@ export function enterRoom(c: Compiled, s: AdventureState, scene: string): void {
   if (id !== undefined) startRoom(c, s, id);
 }
 
-/** Brings a state into the shape the engine expects: a room scene with an unsolved stage has its run. */
+/**
+ * Brings a valid state into the shape the engine works with: saves from before time rooms get the time part, and
+ * a room scene with an unsolved stage gets its run (isValidState already rejects a run of another scene).
+ */
 export function normalizeTime(c: Compiled, s: AdventureState): void {
   if (c.rooms.size === 0) return;
-  const t = timeOf(s);
   const id = c.roomOfScene.get(s.scene);
-  if (t.room && t.room.id !== id) t.room = null;
-  if (!t.room && id !== undefined) startRoom(c, s, id);
-}
-
-/** Whether `normalizeTime` would change the state (so queries copy only when needed). */
-export function needsNormalizing(c: Compiled, s: AdventureState): boolean {
-  if (c.rooms.size === 0) return false;
-  const id = c.roomOfScene.get(s.scene);
-  const run = s.time?.room ?? null;
-  if (!s.time || (run && run.id !== id)) return true;
-  return !run && id !== undefined && own(s.time.stages, id) < (c.rooms.get(id)?.def.stages.length ?? 0);
+  if (!timeOf(s).room && id !== undefined) startRoom(c, s, id);
 }
 
 /**
@@ -138,7 +134,7 @@ export function advance(c: Compiled, s: AdventureState, room: CompiledRoom, run:
 /** The power flag is set (the story granted it). */
 export const granted = (c: Compiled, s: AdventureState, power: Power): boolean => {
   const flag = c.adv.time?.powers[power];
-  return flag !== undefined && own(s.flags, flag) > 0;
+  return own(s.flags, flag ?? '') > 0;
 };
 
 export const marked = (o: CompiledObject, power: Power): boolean => o.def[MARK[power]] === true;
@@ -154,8 +150,9 @@ export function powerRefusal(c: Compiled, s: AdventureState, power: Power, obj: 
   if (!granted(c, s, power)) return 'no-power';
   if (!marked(o, power)) return 'not-marked';
   if (Object.hasOwn(cur.run.effects, obj)) return 'busy';
-  if (power === 'rewind') return k >= (cur.run.history[obj]?.length ?? 0) ? 'beyond-memory' : null;
-  return Object.keys(cur.run.effects).length >= own(s.flags, c.adv.time?.capacity ?? '') ? 'capacity' : null;
+  // Marked rewindable ⇒ it has a ring; rooms exist ⇒ the device (and its capacity flag) exists.
+  if (power === 'rewind') return k >= (cur.run.history[obj] as number[]).length ? 'beyond-memory' : null;
+  return Object.keys(cur.run.effects).length >= own(s.flags, (c.adv.time as TimeContent).capacity) ? 'capacity' : null;
 }
 
 /** First `blocked` entry of the object that refuses this power now (rules T4/T8), or -1. */
