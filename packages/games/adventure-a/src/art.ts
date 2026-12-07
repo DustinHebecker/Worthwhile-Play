@@ -1,5 +1,8 @@
 import { svg, type ArtProvider, type AdventureState, type Scene } from '@wp/adventure-engine';
 import { SHAPES } from './structure';
+import { ART_LATE_A } from './art-late-a';
+import { ART_LATE_B } from './art-late-b';
+import { ART_LATE_C } from './art-late-c';
 
 /**
  * Code-drawn scenes for Adventure A (owner decision Q1: vector art drawn in code, swappable later).
@@ -17,34 +20,34 @@ import { SHAPES } from './structure';
 type Attrs = Record<string, string | number>;
 type Stop = readonly [number, string, number?];
 
-const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
+export const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
   const el = svg('g', attrs);
   el.append(...children);
   return el;
 };
-const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
-const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
-const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
+export const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
+export const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
+export const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
 /** A stroked, unfilled path (texture lines, ropes, outlines). */
-const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
+export const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
   path(d, 'none', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra });
 
-function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
+export function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
   const grad = svg('linearGradient', vertical ? { id, x1: 0, y1: 0, x2: 0, y2: 1 } : { id, x1: 0, y1: 0, x2: 1, y2: 0 });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
+export function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
   const grad = svg('radialGradient', { id });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-const defs = (...children: SVGElement[]): SVGDefsElement => {
+export const defs = (...children: SVGElement[]): SVGDefsElement => {
   const d = svg('defs');
   d.append(...children);
   return d;
 };
-function clip(id: string, d: string): SVGClipPathElement {
+export function clip(id: string, d: string): SVGClipPathElement {
   const c = svg('clipPath', { id });
   c.append(path(d, '#000'));
   return c;
@@ -53,20 +56,20 @@ function clip(id: string, d: string): SVGClipPathElement {
 // ---------------------------------------------------------------------------------------------------------
 // Geometry helpers (all return path data strings, so many shapes share one element).
 
-const r1 = (v: number): number => Math.round(v * 10) / 10;
-const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
+export const r1 = (v: number): number => Math.round(v * 10) / 10;
+export const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
 /** Deterministic pseudo-random value in [0, 1) for decorative scatter. */
-const hash = (i: number, k = 0): number => {
+export const hash = (i: number, k = 0): number => {
   const v = Math.sin(i * 127.1 + k * 311.7 + 0.5) * 43758.5453;
   return v - Math.floor(v);
 };
-const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
-const ell = (cx: number, cy: number, rx: number, ry: number): string =>
+export const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
+export const ell = (cx: number, cy: number, rx: number, ry: number): string =>
   `M${r1(cx - rx)} ${r1(cy)}a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(2 * rx)} 0a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(-2 * rx)} 0Z`;
-const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
+export const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
 
 /** Gently wavy grain lines inside a box (horizontal unless `vertical`). */
-function grain(x: number, y: number, w: number, h: number, count: number, seed: number, vertical = false): string {
+export function grain(x: number, y: number, w: number, h: number, count: number, seed: number, vertical = false): string {
   return range(count)
     .map((i) => {
       const t = (i + 0.3 + hash(i, seed) * 0.4) / count;
@@ -84,7 +87,7 @@ function grain(x: number, y: number, w: number, h: number, count: number, seed: 
 }
 
 /** Board seams plus grain for a surface of vertical (or horizontal) boards. */
-function boards(x: number, y: number, w: number, h: number, boardW: number, seed: number, vertical = true): { seams: string; grain: string } {
+export function boards(x: number, y: number, w: number, h: number, boardW: number, seed: number, vertical = true): { seams: string; grain: string } {
   const n = Math.max(1, Math.round((vertical ? w : h) / boardW));
   const size = (vertical ? w : h) / n;
   let seams = '';
@@ -102,7 +105,7 @@ function boards(x: number, y: number, w: number, h: number, boardW: number, seed
 }
 
 /** Running-bond stone joints inside a box. */
-function masonry(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number): string {
+export function masonry(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number): string {
   let d = '';
   for (let r = 0; r * rowH < h - 2; r++) {
     const top = y + r * rowH;
@@ -118,7 +121,7 @@ function masonry(x: number, y: number, w: number, h: number, rowH: number, stone
 }
 
 /** Scalloped tile rows on a roof face that runs from a top edge (xl0..xr0 at y0) to an eave (xl1..xr1 at y1). */
-function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y1: number, rowH: number, tileW: number): string {
+export function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y1: number, rowH: number, tileW: number): string {
   let d = '';
   for (let y = y0 + rowH; y <= y1 + 0.1; y += rowH) {
     const f = (y - y0) / (y1 - y0);
@@ -137,17 +140,17 @@ function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y
 }
 
 /** A flat cloud: a union of ellipses. */
-const cloud = (x: number, y: number, w: number, seed: number): string =>
+export const cloud = (x: number, y: number, w: number, seed: number): string =>
   range(5)
     .map((i) => ell(x + w * (0.12 + i * 0.19), y - hash(i, seed) * w * 0.06, w * (0.12 + hash(i, seed + 1) * 0.06), w * (0.045 + hash(i, seed + 2) * 0.03)))
     .join('') + ell(x + w / 2, y + w * 0.02, w * 0.5, w * 0.035);
 
 /** Small birds in flight as two-arc strokes. */
-const birds = (pts: readonly (readonly [number, number, number])[]): string =>
+export const birds = (pts: readonly (readonly [number, number, number])[]): string =>
   pts.map(([x, y, s]) => `M${x - s} ${y}q${s / 2} ${-s * 0.6} ${s} 0q${s / 2} ${-s * 0.6} ${s} 0`).join('');
 
 /** Grass tufts scattered along a line from (x0, y0) to (x1, y1). */
-function tufts(x0: number, y0: number, x1: number, y1: number, count: number, size: number, seed: number): string {
+export function tufts(x0: number, y0: number, x1: number, y1: number, count: number, size: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const t = (i + hash(i, seed)) / count;
@@ -163,7 +166,7 @@ function tufts(x0: number, y0: number, x1: number, y1: number, count: number, si
 }
 
 /** Reed stems and their seed heads, rising from a base line. */
-function reeds(x0: number, x1: number, base: number, minH: number, maxH: number, count: number, seed: number): { stems: string; heads: string } {
+export function reeds(x0: number, x1: number, base: number, minH: number, maxH: number, count: number, seed: number): { stems: string; heads: string } {
   let stems = '';
   let heads = '';
   for (let i = 0; i < count; i++) {
@@ -178,7 +181,7 @@ function reeds(x0: number, x1: number, base: number, minH: number, maxH: number,
 }
 
 /** Short horizontal ripple strokes in a band of water; longer towards the viewer. */
-function ripples(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
+export function ripples(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const v = (i + hash(i, seed)) / count;
@@ -191,7 +194,7 @@ function ripples(x0: number, x1: number, y0: number, y1: number, count: number, 
 }
 
 /** Chain links along a quadratic curve. */
-function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, count: number): string {
+export function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, count: number): string {
   return range(count + 1)
     .map((i) => {
       const t = i / count;
@@ -203,13 +206,13 @@ function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, 
 }
 
 /** Rising chimney smoke: puffs that grow and drift. */
-const smoke = (x: number, y: number, seed: number, count = 6): string =>
+export const smoke = (x: number, y: number, seed: number, count = 6): string =>
   range(count)
     .map((i) => ell(x + i * i * 2.6 + (hash(i, seed) - 0.5) * 6, y - i * 18, 5 + i * 2.4, 4 + i * 1.6))
     .join('');
 
 /** A window with frame, glazing bars and sill; lit windows glow warm. */
-function windowPane(x: number, y: number, w: number, h: number, lit: boolean, frame = '#2a211a'): SVGGElement {
+export function windowPane(x: number, y: number, w: number, h: number, lit: boolean, frame = '#2a211a'): SVGGElement {
   return g(
     {},
     lit ? ellipse(x + w / 2, y + h / 2, w * 1.4, h * 1.2, 'url(#adva-winglow)') : g({}),
@@ -223,7 +226,7 @@ function windowPane(x: number, y: number, w: number, h: number, lit: boolean, fr
 }
 
 /** A standing barrel with staves, hoops and a rim highlight; `base` is the bottom edge. */
-function barrel(x: number, base: number, w: number, h: number, seed: number): SVGGElement {
+export function barrel(x: number, base: number, w: number, h: number, seed: number): SVGGElement {
   const top = base - h;
   const bulge = w * 0.08;
   const staves = range(4)
@@ -245,7 +248,7 @@ function barrel(x: number, base: number, w: number, h: number, seed: number): SV
 }
 
 /** A wooden crate with frame boards, a diagonal brace and nails. */
-function crate(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
+export function crate(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
   const nails = [ell(x + 6, y + 6, 1.6, 1.6), ell(x + w - 6, y + 6, 1.6, 1.6), ell(x + 6, y + h - 6, 1.6, 1.6), ell(x + w - 6, y + h - 6, 1.6, 1.6)].join('');
   const b = boards(x, y, w, h, h / 3, seed, false);
   return g(
@@ -264,18 +267,18 @@ function crate(x: number, y: number, w: number, h: number, seed: number): SVGGEl
 // ---------------------------------------------------------------------------------------------------------
 // Shared palette bits.
 
-const SHADOW = '#0b0d12';
-const DARK_WOOD = '#3a2c21';
-const RIM = '#f2d3a0'; // warm rim light: marks objects you can interact with
+export const SHADOW = '#0b0d12';
+export const DARK_WOOD = '#3a2c21';
+export const RIM = '#f2d3a0'; // warm rim light: marks objects you can interact with
 
 /** A soft horizontal mist band (a light hint only). */
-const mist = (id: string, y: number, h: number, opacity: number) => rect(-50, y, 1700, h, `url(#${id})`, { opacity, rx: h / 2 });
+export const mist = (id: string, y: number, h: number, opacity: number) => rect(-50, y, 1700, h, `url(#${id})`, { opacity, rx: h / 2 });
 
 // ---------------------------------------------------------------------------------------------------------
 // Jetty
 
 /** Drowned towers far out in the lake (the goal of the adventure). */
-function towers(): SVGGElement {
+export function towers(): SVGGElement {
   const c = '#46505f';
   const slits = [box(312, 400, 5, 12), box(312, 430, 5, 12), box(398, 350, 8, 16), box(398, 390, 8, 16), box(398, 430, 8, 14), box(482, 415, 5, 12), box(1196, 380, 8, 16), box(1196, 420, 8, 14)].join('');
   return g(
@@ -287,7 +290,7 @@ function towers(): SVGGElement {
   );
 }
 
-function jetty(state: Readonly<AdventureState>): SVGGElement {
+export function jetty(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.jetty;
   const lampTaken = state.items.includes('lamp') || state.used.includes('lamp');
   const chainOpen = (state.flags['chain-open'] ?? 0) > 0;
@@ -558,7 +561,7 @@ interface House {
 }
 
 /** A house in the back row, long side facing the square, with a tiled roof. */
-function backHouse(h: House): SVGGElement {
+export function backHouse(h: House): SVGGElement {
   const base = 548;
   const b = boards(h.x, h.eaveY, h.w, base - h.eaveY, 18, h.seed, false);
   const roofD = `M${h.x - 14} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY} L${h.x + h.w + 14} ${h.eaveY + 4} Z`;
@@ -578,7 +581,7 @@ function backHouse(h: House): SVGGElement {
   );
 }
 
-function square(state: Readonly<AdventureState>): SVGGElement {
+export function square(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.square;
   const read = state.clues.includes('heron-notches');
   const b = s.board;
@@ -783,7 +786,7 @@ function square(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Hut
 
-function hut(state: Readonly<AdventureState>): SVGGElement {
+export function hut(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.hut;
   const oilTaken = state.items.includes('oil') || state.used.includes('oil');
   const f = s.flask;
@@ -1010,20 +1013,20 @@ function hut(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Chapter 1: the keepers' shore. Shared bits.
 
-const has = (state: Readonly<AdventureState>, item: string): boolean => state.items.includes(item) || state.used.includes(item);
-const isSet = (state: Readonly<AdventureState>, flag: string): boolean => (state.flags[flag] ?? 0) > 0;
+export const has = (state: Readonly<AdventureState>, item: string): boolean => state.items.includes(item) || state.used.includes(item);
+export const isSet = (state: Readonly<AdventureState>, flag: string): boolean => (state.flags[flag] ?? 0) > 0;
 
-const DUSK: readonly Stop[] = [[0, '#212a3c'], [0.45, '#4c5370'], [0.82, '#a98479'], [1, '#e2b48c']];
-const MIST: readonly Stop[] = [[0, '#e3e6eb', 0], [0.3, '#e3e6eb', 1], [0.7, '#e3e6eb', 1], [1, '#e3e6eb', 0]];
-const WIN_GLOW: readonly Stop[] = [[0, '#ffc06a', 0.45], [1, '#ffc06a', 0]];
-const JOINT = '#3f3b37';
-const STONE_LIT = '#9a938a';
-const WEED = '#56633f';
-const IRON = '#2f343b';
-const STAIN = '#2d3129';
+export const DUSK: readonly Stop[] = [[0, '#212a3c'], [0.45, '#4c5370'], [0.82, '#a98479'], [1, '#e2b48c']];
+export const MIST: readonly Stop[] = [[0, '#e3e6eb', 0], [0.3, '#e3e6eb', 1], [0.7, '#e3e6eb', 1], [1, '#e3e6eb', 0]];
+export const WIN_GLOW: readonly Stop[] = [[0, '#ffc06a', 0.45], [1, '#ffc06a', 0]];
+export const JOINT = '#3f3b37';
+export const STONE_LIT = '#9a938a';
+export const WEED = '#56633f';
+export const IRON = '#2f343b';
+export const STAIN = '#2d3129';
 
 /** Dry cracks in a mud flat: short zigzags with a side branch, larger towards the viewer (`y1`). */
-function cracks(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
+export function cracks(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const v = (i + hash(i, seed)) / count;
@@ -1042,7 +1045,7 @@ function cracks(x0: number, x1: number, y0: number, y1: number, count: number, s
 }
 
 /** Pebbles as small flat ellipses, larger towards the viewer. */
-function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, size = 6): string {
+export function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, size = 6): string {
   return range(count)
     .map((i) => {
       const v = hash(i, seed + 1);
@@ -1053,7 +1056,7 @@ function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, 
 }
 
 /** Strands of dried weed hanging down from a line. */
-function weedHang(x0: number, x1: number, y: number, count: number, len: number, seed: number): string {
+export function weedHang(x0: number, x1: number, y: number, count: number, len: number, seed: number): string {
   return range(count)
     .map((i) => {
       const x = x0 + ((x1 - x0) * (i + hash(i, seed))) / count;
@@ -1065,10 +1068,10 @@ function weedHang(x0: number, x1: number, y: number, count: number, len: number,
 }
 
 /** Bird footprints across mud: three toes each. */
-const prints = (pts: readonly (readonly [number, number])[]): string => pts.map(([x, y]) => `M${x} ${y}l-6 -7M${x} ${y}l0 -9M${x} ${y}l6 -7M${x} ${y}l0 3`).join('');
+export const prints = (pts: readonly (readonly [number, number])[]): string => pts.map(([x, y]) => `M${x} ${y}l-6 -7M${x} ${y}l0 -9M${x} ${y}l6 -7M${x} ${y}l0 3`).join('');
 
 /** An empty window opening in a drowned house: dark hole, a rotten frame remnant and a stone sill. */
-function emptyWindow(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
+export function emptyWindow(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
   return g(
     {},
     rect(x - 5, y - 5, w + 10, h + 10, '#4b4744'),
@@ -1097,7 +1100,7 @@ interface ShoreHouse {
 }
 
 /** A stone house that stood under water for a century: stained walls, tide lines, weed, an open door. */
-function shoreHouse(h: ShoreHouse): SVGGElement {
+export function shoreHouse(h: ShoreHouse): SVGGElement {
   const roofD = `M${h.x - 12} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY} L${h.x + h.w + 12} ${h.eaveY + 4} Z`;
   const wallH = h.base - h.eaveY;
   const hole = h.hole ? path(`M${h.x + h.w * 0.45} ${h.eaveY + 2} L${h.x + h.w * 0.5} ${h.ridgeY + 14} L${h.x + h.w * 0.66} ${h.ridgeY + 22} L${h.x + h.w * 0.7} ${h.eaveY + 2} Z`, '#15171b') : g({});
@@ -1134,7 +1137,7 @@ function shoreHouse(h: ShoreHouse): SVGGElement {
 }
 
 /** A big dam wall face: blocks, buttresses, weep stains and a parapet. `top` is the crest line at x0..x1. */
-function damFace(x0: number, x1: number, top: number, bottom: number, seed: number, far = false): SVGGElement {
+export function damFace(x0: number, x1: number, top: number, bottom: number, seed: number, far = false): SVGGElement {
   const face = far ? '#4f566b' : '#5a5f6c';
   const joints = far ? '#454b5e' : '#454955';
   const pillars = range(Math.floor((x1 - x0) / 170))
@@ -1163,7 +1166,7 @@ function damFace(x0: number, x1: number, top: number, bottom: number, seed: numb
 // ---------------------------------------------------------------------------------------------------------
 // Landing
 
-function landing(state: Readonly<AdventureState>): SVGGElement {
+export function landing(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.landing;
   const keyGone = has(state, 'gate-key');
   const k = s.keeper;
@@ -1360,7 +1363,7 @@ function landing(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Lane
 
-function lane(state: Readonly<AdventureState>): SVGGElement {
+export function lane(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.lane;
   const towerOpen = isSet(state, 'tower-open');
   const wardenUp = isSet(state, 'warden-called');
@@ -1612,7 +1615,7 @@ function lane(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Boathouse (inside)
 
-function boathouse(state: Readonly<AdventureState>): SVGGElement {
+export function boathouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.boathouse;
   const ropeGone = has(state, 'rope');
   const poleGone = has(state, 'pole') || has(state, 'rake');
@@ -1793,7 +1796,7 @@ function boathouse(state: Readonly<AdventureState>): SVGGElement {
 // Bell chamber
 
 /** Faint old carvings scattered over the wall: tallies, waves, small boats. */
-function carvings(seed: number, spots: readonly (readonly [number, number])[]): string {
+export function carvings(seed: number, spots: readonly (readonly [number, number])[]): string {
   return spots
     .map(([x, y], i) => {
       const kind = Math.floor(hash(i, seed) * 3);
@@ -1804,7 +1807,7 @@ function carvings(seed: number, spots: readonly (readonly [number, number])[]): 
     .join('');
 }
 
-function tower(state: Readonly<AdventureState>): SVGGElement {
+export function tower(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.tower;
   const roped = isSet(state, 'bell-rope');
   const mk = s.marks;
@@ -1960,7 +1963,7 @@ function tower(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Gatehouse
 
-function gatehouse(state: Readonly<AdventureState>): SVGGElement {
+export function gatehouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gatehouse;
   const called = isSet(state, 'warden-called');
   const win = { x: 670, y: 282, w: 240, h: 200 };
@@ -2109,7 +2112,7 @@ function gatehouse(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Gate of the sluice works
 
-function gate(state: Readonly<AdventureState>): SVGGElement {
+export function gate(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gate;
   const open = isSet(state, 'gate-open');
   const gt = s.gate;
@@ -2273,24 +2276,24 @@ function gate(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Chapter 2: inside the dam. Shared bits: cold stone and iron, brass fittings, a few hanging lamps, dripping water.
 
-const VAULT_DARK = '#1a1d23';
-const WALL = '#474c56';
-const WALL_JOINT = '#2b2f36';
-const WALL_LIT = '#9aa0ab';
-const PIER = '#555b66';
-const BRASS = '#b58c3e';
-const BRASS_DARK = '#5c4720';
-const BRASS_LIT = '#f0d48e';
-const IRON_LIT = '#7d848e';
-const BLACK_WATER = '#06080b';
-const DROP = '#b9c6d6';
-const LAMP_GLOW: readonly Stop[] = [[0, '#ffcf86', 0.42], [0.35, '#ffb35c', 0.15], [1, '#ffb35c', 0]];
-const STONE_FLOOR: readonly Stop[] = [[0, '#3a3d44'], [1, '#202328']];
+export const VAULT_DARK = '#1a1d23';
+export const WALL = '#474c56';
+export const WALL_JOINT = '#2b2f36';
+export const WALL_LIT = '#9aa0ab';
+export const PIER = '#555b66';
+export const BRASS = '#b58c3e';
+export const BRASS_DARK = '#5c4720';
+export const BRASS_LIT = '#f0d48e';
+export const IRON_LIT = '#7d848e';
+export const BLACK_WATER = '#06080b';
+export const DROP = '#b9c6d6';
+export const LAMP_GLOW: readonly Stop[] = [[0, '#ffcf86', 0.42], [0.35, '#ffb35c', 0.15], [1, '#ffb35c', 0]];
+export const STONE_FLOOR: readonly Stop[] = [[0, '#3a3d44'], [1, '#202328']];
 
 type Creature = 'heron' | 'fish' | 'frog';
 
 /** A stone wall face: fill, joints with a faint lit lower edge, and darker weep stains. */
-function stoneWall(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number, fill = WALL): SVGGElement {
+export function stoneWall(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number, fill = WALL): SVGGElement {
   const joints = masonry(x, y, w, h, rowH, stoneW, seed);
   const weeps = range(Math.round(w / 55))
     .map((i) => box(x + w * hash(i, seed + 5), y + h * hash(i, seed + 6) * 0.25, 2 + hash(i, seed + 7) * 5, h * (0.12 + hash(i, seed + 8) * 0.45)))
@@ -2305,10 +2308,10 @@ function stoneWall(x: number, y: number, w: number, h: number, rowH: number, sto
 }
 
 /** An arched opening (or its outline): straight jambs from `bottom` up to `spring`, a round head. */
-const archD = (x: number, w: number, spring: number, bottom: number): string => `M${x} ${bottom}V${spring}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${spring}V${bottom}`;
+export const archD = (x: number, w: number, spring: number, bottom: number): string => `M${x} ${bottom}V${spring}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${spring}V${bottom}`;
 
 /** Wedge-stone joints of an arch ring: from radius r out to r + depth. */
-function voussoirs(cx: number, spring: number, r: number, depth: number, count: number): string {
+export function voussoirs(cx: number, spring: number, r: number, depth: number, count: number): string {
   return range(count + 1)
     .map((i) => {
       const a = Math.PI * (i / count);
@@ -2318,7 +2321,7 @@ function voussoirs(cx: number, spring: number, r: number, depth: number, count: 
 }
 
 /** A stone arch ring with wedge joints and a lit outer edge, around an opening of width w. */
-function archRing(x: number, w: number, spring: number, bottom: number, depth: number, count: number, fill = PIER): SVGGElement {
+export function archRing(x: number, w: number, spring: number, bottom: number, depth: number, count: number, fill = PIER): SVGGElement {
   const r = w / 2;
   const cx = x + r;
   return g(
@@ -2330,7 +2333,7 @@ function archRing(x: number, w: number, spring: number, bottom: number, depth: n
 }
 
 /** A lamp hanging on a chain from `top`, its body at y; lights a soft pool around it. */
-function hangingLamp(x: number, top: number, y: number, glow: string): SVGGElement {
+export function hangingLamp(x: number, top: number, y: number, glow: string): SVGGElement {
   const n = Math.max(2, Math.round((y - top) / 12));
   return g(
     {},
@@ -2346,7 +2349,7 @@ function hangingLamp(x: number, top: number, y: number, glow: string): SVGGEleme
 }
 
 /** Water dripping from the vault: a drop hanging and one falling over each puddle, rings where they land. Spots are [x, top, floor]. */
-function drips(spots: readonly (readonly [number, number, number])[], seed: number): SVGGElement {
+export function drips(spots: readonly (readonly [number, number, number])[], seed: number): SVGGElement {
   let drops = '';
   let pools = '';
   let rings = '';
@@ -2360,7 +2363,7 @@ function drips(spots: readonly (readonly [number, number, number])[], seed: numb
 }
 
 /** Flagstone joints in perspective from y0 down to the bottom edge, running towards a vanishing point (vx, vy). */
-function flagstones(y0: number, vx: number, vy: number, seed: number): string {
+export function flagstones(y0: number, vx: number, vy: number, seed: number): string {
   let d = '';
   for (let r = 0, y = y0; y < 900; r++) {
     const h = 20 + r * 14;
@@ -2376,7 +2379,7 @@ function flagstones(y0: number, vx: number, vy: number, seed: number): string {
 }
 
 /** The tally board's creature glyphs (heron, fish, frog), centred on (x, y) and scaled by k. */
-function creature(kind: Creature, x: number, y: number, k: number, color: string): SVGGElement {
+export function creature(kind: Creature, x: number, y: number, k: number, color: string): SVGGElement {
   const at = { transform: `translate(${x} ${y}) scale(${k})` };
   if (kind === 'heron') return g(at, line('M-4 22l0 -16M4 22l0 -16M-12 -4q-6 -12 2 -22l-14 4', color, 3), ellipse(0, 0, 14, 7, color));
   if (kind === 'fish') return g(at, ellipse(-6, 0, 20, 10, color), path('M11 0l14 -10l0 20Z', color));
@@ -2384,11 +2387,11 @@ function creature(kind: Creature, x: number, y: number, k: number, color: string
 }
 
 /** The keepers' mark: a ring around a wave, a sluice post rising from it and a sill below. */
-const keepersMark = (x: number, y: number, s: number): string =>
+export const keepersMark = (x: number, y: number, s: number): string =>
   ell(x, y, s, s) + `M${r1(x - s * 0.62)} ${r1(y + s * 0.12)}q${r1(s * 0.31)} ${r1(-s * 0.32)} ${r1(s * 0.62)} 0t${r1(s * 0.62)} 0` + seg(x, y - s * 0.78, x, y - s * 0.16) + seg(x - s * 0.36, y + s * 0.52, x + s * 0.36, y + s * 0.52);
 
 /** The vault over a works room: a dark barrel vault with courses, a rib along its lunette and ribs over the piers. */
-function vault(fill: string, lunetteY: number, apexY: number, piers: readonly number[], seed: number): SVGGElement {
+export function vault(fill: string, lunetteY: number, apexY: number, piers: readonly number[], seed: number): SVGGElement {
   const q = (dy: number) => `M-20 ${lunetteY - dy}Q800 ${apexY - dy} 1620 ${lunetteY - dy}`;
   const lun = (x: number) => {
     const t = (x + 20) / 1640;
@@ -2415,7 +2418,7 @@ function vault(fill: string, lunetteY: number, apexY: number, piers: readonly nu
 }
 
 /** Steps going down into a well in the floor: treads darkening towards the far end, nosings, side walls and a lit lip. */
-function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: number, steps: number, seed: number): SVGGElement {
+export function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: number, steps: number, seed: number): SVGGElement {
   let treads = '';
   let noses = '';
   const fills: string[] = [];
@@ -2448,7 +2451,7 @@ function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: n
 // ---------------------------------------------------------------------------------------------------------
 // Hall
 
-function hall(): SVGGElement {
+export function hall(): SVGGElement {
   const s = SHAPES.hall;
   const o = s.out;
   const l = s.lodge;
@@ -2612,7 +2615,7 @@ function hall(): SVGGElement {
 // Lodge
 
 /** A row of logbooks standing on a shelf (base y), in three cloth colours; returns one path per colour plus their bands. */
-function logbooks(x0: number, x1: number, base: number, seed: number): { covers: [string, string, string]; bands: string } {
+export function logbooks(x0: number, x1: number, base: number, seed: number): { covers: [string, string, string]; bands: string } {
   const covers: [string, string, string] = ['', '', ''];
   let bands = '';
   let x = x0;
@@ -2631,7 +2634,7 @@ function logbooks(x0: number, x1: number, base: number, seed: number): { covers:
   return { covers, bands };
 }
 
-function lodge(state: Readonly<AdventureState>): SVGGElement {
+export function lodge(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.lodge;
   const crankGone = has(state, 'crank');
   const canGone = has(state, 'oil-can');
@@ -2855,7 +2858,7 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
 }
 
 /** The near arch we came through, framing the left edge: a dark pier whose soffit curves away overhead. */
-function nearArch(x: number): SVGGElement {
+export function nearArch(x: number): SVGGElement {
   const curve = `M${x + 300} -20Q${x + 40} -4 ${x} 320V900`;
   const joints =
     range(14).map((i) => seg(-20, 340 + i * 42, x, 340 + i * 42)).join('') +
@@ -2888,7 +2891,7 @@ interface SluiceWheel {
 }
 
 /** A sluice wheel on its stone plinth: iron rim with handle knobs, a marked plate above, a dial with a pointer below. */
-function sluiceWheel(w: SluiceWheel): SVGGElement {
+export function sluiceWheel(w: SluiceWheel): SVGGElement {
   const { cx, cy, r } = w;
   const base = 700;
   const plinthTop = cy + Math.round(r * 0.55);
@@ -3006,7 +3009,7 @@ function sluiceWheel(w: SluiceWheel): SVGGElement {
   );
 }
 
-function gallery(state: Readonly<AdventureState>): SVGGElement {
+export function gallery(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gallery;
   const floorY = 700;
   const centre = (k: Creature) => s[k].x + s[k].w / 2;
@@ -3105,14 +3108,14 @@ function gallery(state: Readonly<AdventureState>): SVGGElement {
 // Gauge room
 
 /** Small brass-plate signs for what a gauge measures: a book (reading room), steps (stair shaft), a basin (sump). */
-function gaugeSign(kind: 'room' | 'stair' | 'sump', x: number, y: number): string {
+export function gaugeSign(kind: 'room' | 'stair' | 'sump', x: number, y: number): string {
   if (kind === 'room') return `M${x - 16} ${y - 8}q8 -4 16 0q8 -4 16 0v18q-8 -4 -16 0q-8 -4 -16 0ZM${x} ${y - 8}v18`;
   if (kind === 'stair') return `M${x - 18} ${y + 12}h8v-7h8v-7h8v-7h8v-7h4`;
   return `M${x - 18} ${y - 6}q0 16 18 16q18 0 18 -16ZM${x - 22} ${y - 6}h44`;
 }
 
 /** A glass gauge column in a brass frame: water up to `level` of `max`, a float on it, scratched marks beside it. */
-function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'stair' | 'sump', seed: number): SVGGElement {
+export function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'stair' | 'sump', seed: number): SVGGElement {
   const top = 274;
   const bottom = 646;
   const h = bottom - top;
@@ -3153,7 +3156,7 @@ function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'sta
   );
 }
 
-function gauges(state: Readonly<AdventureState>): SVGGElement {
+export function gauges(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gauges;
   const floorY = 702;
   const back = s.gallery;
@@ -3217,7 +3220,7 @@ function gauges(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Stair head
 
-function stair(state: Readonly<AdventureState>): SVGGElement {
+export function stair(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.stair;
   const water = state.flags['stair-water'] ?? 0;
   const seep = (state.flags.room ?? 0) > 0;
@@ -3403,33 +3406,33 @@ function stair(state: Readonly<AdventureState>): SVGGElement {
 // Chapter 3: the drowned archive. Shared bits: grey mud over everything the flood left, swollen wood and paper,
 // black standing water; the only warm light is the lamp we carry (a glow from the viewer's side).
 
-const MUD = '#5e5d55';
-const MUD_DARK = '#34332e';
-const MUD_LIT = '#9a968a';
-const PAPER = '#d8ccb0';
-const PULP = '#a9a089';
-const OAK = '#563f2d';
-const OAK_DARK = '#33261b';
-const OAK_LIT = '#9c8162';
-const SILT_WALL = '#464b4d';
-const FADED_INK = '#4a4236';
-const MARK_INK = '#1c2433'; // a card's shelf mark, drawn legibly only once it has been read through the magnifier
-const BLOTTER = '#ead8cf';
-const KEY_IRON = '#8a8478';
-const BARE_SPINE = '#cdbf9c';
-const CLOTH = ['#5a4038', '#434a40', '#6a5a40'] as const;
-const CARRIED_GLOW: readonly Stop[] = [[0, '#ffc77a', 0.3], [0.45, '#ffb35c', 0.1], [1, '#ffb35c', 0]];
-const VIGNETTE: readonly Stop[] = [[0, '#000', 0], [0.62, '#000', 0], [1, '#000', 0.5]];
+export const MUD = '#5e5d55';
+export const MUD_DARK = '#34332e';
+export const MUD_LIT = '#9a968a';
+export const PAPER = '#d8ccb0';
+export const PULP = '#a9a089';
+export const OAK = '#563f2d';
+export const OAK_DARK = '#33261b';
+export const OAK_LIT = '#9c8162';
+export const SILT_WALL = '#464b4d';
+export const FADED_INK = '#4a4236';
+export const MARK_INK = '#1c2433'; // a card's shelf mark, drawn legibly only once it has been read through the magnifier
+export const BLOTTER = '#ead8cf';
+export const KEY_IRON = '#8a8478';
+export const BARE_SPINE = '#cdbf9c';
+export const CLOTH = ['#5a4038', '#434a40', '#6a5a40'] as const;
+export const CARRIED_GLOW: readonly Stop[] = [[0, '#ffc77a', 0.3], [0.45, '#ffb35c', 0.1], [1, '#ffb35c', 0]];
+export const VIGNETTE: readonly Stop[] = [[0, '#000', 0], [0.62, '#000', 0], [1, '#000', 0.5]];
 
 /** Books on shelves, collected into one path per cloth colour plus their bands. */
 interface Books {
   covers: [string, string, string];
   bands: string;
 }
-const bookPile = (): Books => ({ covers: ['', '', ''], bands: '' });
+export const bookPile = (): Books => ({ covers: ['', '', ''], bands: '' });
 
 /** Swollen books standing on a shelf (base y) from x0 to x1: bulging spines, gaps, now and then one leaning over. */
-function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: number, maxH: number, seed: number): void {
+export function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: number, maxH: number, seed: number): void {
   let x = x0;
   for (let i = 0; x < x1 - 10; i++) {
     const w = 11 + hash(i, seed) * 12;
@@ -3450,10 +3453,10 @@ function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: n
 }
 
 /** The covers and bands of a pile of books as elements (cloth colours dulled by silt). */
-const drawBooks = (b: Books, shift = 0): SVGElement[] => [...b.covers.map((d, i) => path(d, CLOTH[(i + shift) % 3] ?? '#555')), line(b.bands, '#b39a5c', 1.4, { opacity: 0.45 })];
+export const drawBooks = (b: Books, shift = 0): SVGElement[] => [...b.covers.map((d, i) => path(d, CLOTH[(i + shift) % 3] ?? '#555')), line(b.bands, '#b39a5c', 1.4, { opacity: 0.45 })];
 
 /** Grey mud over a floor band: ridges with a lit crest, standing puddles, scraps of paper pulp and drying cracks. */
-function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, scrap = PULP): SVGGElement {
+export function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, scrap = PULP): SVGGElement {
   let ridges = '';
   let pools = '';
   let scraps = '';
@@ -3483,15 +3486,15 @@ function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number,
 }
 
 /** Weeds of silt hanging from a ledge (dark strands with a pale tip of dried mud). */
-const siltHang = (x0: number, x1: number, y: number, count: number, len: number, seed: number): SVGGElement =>
+export const siltHang = (x0: number, x1: number, y: number, count: number, len: number, seed: number): SVGGElement =>
   g({}, line(weedHang(x0, x1, y, count, len, seed), '#4f5546', 1.4, { opacity: 0.75 }), line(weedHang(x0, x1, y, count, len * 0.4, seed), MUD_LIT, 1.4, { opacity: 0.35 }));
 
 /** A sole print in the mud (ours): an oval and a heel, turned by `a`. */
-const soles = (pts: readonly (readonly [number, number, number])[]): string =>
+export const soles = (pts: readonly (readonly [number, number, number])[]): string =>
   pts.map(([x, y, s]) => ell(x, y, 13 * s, 5 * s) + ell(x + 20 * s, y + 1, 7 * s, 4.5 * s)).join('');
 
 /** An iron grille in an arch: a fixed fan above the transom, two leaves below that are shut (meeting in the middle) or folded open against the jambs. */
-function grille(x: number, w: number, spring: number, bottom: number, open: boolean): { fan: string; leaves: string; rails: string } {
+export function grille(x: number, w: number, spring: number, bottom: number, open: boolean): { fan: string; leaves: string; rails: string } {
   const r = w / 2;
   const cx = x + r;
   const fan = range(7).map((i) => {
@@ -3523,11 +3526,11 @@ function grille(x: number, w: number, spring: number, bottom: number, open: bool
 // Reading room
 
 /** A small reading desk further back (silhouette path): slanted top, rail, legs. */
-const backDesk = (x: number, base: number, w: number): string =>
+export const backDesk = (x: number, base: number, w: number): string =>
   `M${x} ${base - 52}L${x + 8} ${base - 66}H${x + w - 8}L${x + w} ${base - 52}Z` + box(x, base - 52, w, 9) + box(x + 6, base - 43, 7, 43) + box(x + w - 13, base - 43, 7, 43) + box(x + 13, base - 18, w - 26, 4);
 
 /** A heap of mud on a base line from `from` to `to`: a smooth, irregular crest. */
-function mound(y: number, from: number, to: number, hMin: number, hMax: number, step: number, seed: number): string {
+export function mound(y: number, from: number, to: number, hMin: number, hMax: number, step: number, seed: number): string {
   const n = Math.max(2, Math.round((to - from) / step));
   const dx = (to - from) / n;
   const h = (i: number) => (i === 0 || i === n ? 0 : hMin + hash(i, seed) * (hMax - hMin) * Math.sin((Math.PI * i) / n));
@@ -3538,7 +3541,7 @@ function mound(y: number, from: number, to: number, hMin: number, hMax: number, 
 }
 
 /** A reading desk standing in the mud: legs and pigeonholes, a slanted top with a front rail, mud on it and heaped round its feet. */
-function readingDesk(x0: number, x1: number, back: number, front: number, base: number, seed: number): SVGGElement {
+export function readingDesk(x0: number, x1: number, back: number, front: number, base: number, seed: number): SVGGElement {
   const w = x1 - x0;
   const k = w / 380;
   const rail = 18 * k;
@@ -3562,7 +3565,7 @@ function readingDesk(x0: number, x1: number, back: number, front: number, base: 
   );
 }
 
-function readingRoom(state: Readonly<AdventureState>): SVGGElement {
+export function readingRoom(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['reading-room'];
   const wallY = 700;
   const open = isSet(state, 'stacks-open');
@@ -3791,7 +3794,7 @@ function readingRoom(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The archivist's cell
 
-function cell(state: Readonly<AdventureState>): SVGGElement {
+export function cell(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.cell;
   const wallY = 620;
   const keysHere = !has(state, 'stacks-key') && !isSet(state, 'stacks-open');
@@ -3981,7 +3984,7 @@ function cell(state: Readonly<AdventureState>): SVGGElement {
 type CardId = 'sluice' | 'town' | 'scratched';
 
 /** A card's head pictogram (a sluice gate or the town hall), centred on (0, 0). */
-function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
+export function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
   if (kind === 'gate')
     return {
       fill: box(-17, -8, 34, 14) + ell(0, -27, 6, 6),
@@ -3994,7 +3997,7 @@ function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
 }
 
 /** One open drawer of the catalogue with its card standing up in it. */
-function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SVGGElement {
+export function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SVGGElement {
   const top = 248;
   const front = 440;
   const head = cardHead(id === 'town' ? 'hall' : 'gate');
@@ -4065,7 +4068,7 @@ function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SV
   );
 }
 
-function catalogue(state: Readonly<AdventureState>): SVGGElement {
+export function catalogue(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.catalogue;
   const knows = (clue: string) => state.clues.includes(clue);
   const colW = 195;
@@ -4165,10 +4168,10 @@ function catalogue(state: Readonly<AdventureState>): SVGGElement {
 // The stacks
 
 /** Shelf boards of a stacks case (top to bottom), the base each row of books stands on. */
-const STACK_SHELVES = [332, 424, 516, 608, 700] as const;
+export const STACK_SHELVES = [332, 424, 516, 608, 700] as const;
 
 /** A tall book case: crown with a brass plaque and its creature, uprights notched 1–5 by the shelves, swollen books. */
-function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 'here' | 'gone' | null, side: -1 | 0 | 1): SVGGElement {
+export function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 'here' | 'gone' | null, side: -1 | 0 | 1): SVGGElement {
   const top = 200;
   const base = 720;
   const cx = (x0 + x1) / 2;
@@ -4225,7 +4228,7 @@ function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 
   );
 }
 
-function stacks(state: Readonly<AdventureState>): SVGGElement {
+export function stacks(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.stacks;
   const wallY = 660;
   const ledgerGone = has(state, 'ledger');
@@ -4347,25 +4350,25 @@ function stacks(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The Undercroft: the drowned lower town, dry in pockets of old air, the lake hanging over its vaults like a sky
 
-const LAKE: readonly Stop[] = [[0, '#24474f'], [0.5, '#132a32'], [1, '#09151b']];
-const LAKE_LINE = '#5f9aa2';
-const LAKE_GLINT = '#b4dcd8';
-const LAKE_GLOW: readonly Stop[] = [[0, '#7fb5b3', 0.35], [1, '#7fb5b3', 0]];
-const TOWN_STONE = '#4b4f57';
-const TOWN_JOINT = '#30333a';
-const SILT_LINE = '#c9c2b0';
-const WATCH = '#97a6b3'; // the Drowned Watch: grey water
-const WATCH_LIT = '#dde8ef';
-const COLD_LIGHT = '#dcefe4';
-const WATCH_GLOW: readonly Stop[] = [[0, COLD_LIGHT, 0.5], [0.35, COLD_LIGHT, 0.16], [1, COLD_LIGHT, 0]];
-const BEAM: readonly Stop[] = [[0, COLD_LIGHT, 0.3], [0.55, COLD_LIGHT, 0.1], [1, COLD_LIGHT, 0]];
-const ECHO = '#c8d7e0';
+export const LAKE: readonly Stop[] = [[0, '#24474f'], [0.5, '#132a32'], [1, '#09151b']];
+export const LAKE_LINE = '#5f9aa2';
+export const LAKE_GLINT = '#b4dcd8';
+export const LAKE_GLOW: readonly Stop[] = [[0, '#7fb5b3', 0.35], [1, '#7fb5b3', 0]];
+export const TOWN_STONE = '#4b4f57';
+export const TOWN_JOINT = '#30333a';
+export const SILT_LINE = '#c9c2b0';
+export const WATCH = '#97a6b3'; // the Drowned Watch: grey water
+export const WATCH_LIT = '#dde8ef';
+export const COLD_LIGHT = '#dcefe4';
+export const WATCH_GLOW: readonly Stop[] = [[0, COLD_LIGHT, 0.5], [0.35, COLD_LIGHT, 0.16], [1, COLD_LIGHT, 0]];
+export const BEAM: readonly Stop[] = [[0, COLD_LIGHT, 0.3], [0.55, COLD_LIGHT, 0.1], [1, COLD_LIGHT, 0]];
+export const ECHO = '#c8d7e0';
 
 /**
  * The lake seen from below, above the vaults: dark water, a paler patch where the far surface lets light
  * through, long ripple bands (longest overhead, nearest), a faint net of light, drifting motes and two fish.
  */
-function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: number, y1: number, seed: number): SVGGElement {
+export function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: number, y1: number, seed: number): SVGGElement {
   let bands = '';
   let net = '';
   let motes = '';
@@ -4405,7 +4408,7 @@ function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: numbe
 }
 
 /** An elliptical stone rib carrying the water overhead: feet at (xl, y) and (xr, y), rise `ry`, thickness t, with wedge joints and a lit underside. */
-function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill: string): SVGGElement {
+export function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill: string): SVGGElement {
   const cx = (xl + xr) / 2;
   const rx = (xr - xl) / 2;
   const n = Math.max(8, Math.round(rx / 36));
@@ -4425,7 +4428,7 @@ function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill:
 }
 
 /** A light cone thrown by a lantern at (lx, ly) towards (tx, ty), `spread` wide at its end, with its own user-space radial falloff. */
-function lightCone(id: string, lx: number, ly: number, tx: number, ty: number, spread: number, stops: readonly Stop[]): SVGGElement {
+export function lightCone(id: string, lx: number, ly: number, tx: number, ty: number, spread: number, stops: readonly Stop[]): SVGGElement {
   const len = Math.hypot(tx - lx, ty - ly);
   const nx = (-(ty - ly) / len) * spread;
   const ny = ((tx - lx) / len) * spread;
@@ -4449,7 +4452,7 @@ type Facing = 'left' | 'right' | 'front' | 'away';
  * water running down it and dripping from the hem; a staff carries a shuttered lantern whose one lens shows
  * which way he looks. Feet at (x, foot), height h. Returns the lantern's centre too.
  */
-function watchman(x: number, foot: number, h: number, facing: Facing, aura: string, seed: number): { el: SVGGElement; lx: number; ly: number } {
+export function watchman(x: number, foot: number, h: number, facing: Facing, aura: string, seed: number): { el: SVGGElement; lx: number; ly: number } {
   const k = h / 100;
   const m = facing === 'left' ? -1 : 1;
   const side = facing === 'left' || facing === 'right';
@@ -4530,10 +4533,10 @@ interface Row {
   top: number;
   base: number;
 }
-const toward = (a: number, b: number, u: number): number => a + (b - a) * u;
+export const toward = (a: number, b: number, u: number): number => a + (b - a) * u;
 
 /** A heron in profile, standing on one leg (feet at the origin, about 100 tall): one filled body and its strokes. */
-function heronRelief(color: string): SVGGElement {
+export function heronRelief(color: string): SVGGElement {
   return g(
     {},
     path('M-16 -52Q2 -66 26 -54Q38 -44 48 -24Q26 -34 6 -34Q-12 -36 -16 -52Z M-17 -95a7 5 0 1 0 14 0a7 5 0 1 0 -14 0Z M-16 -97L-50 -91L-15 -91Z', color),
@@ -4544,7 +4547,7 @@ function heronRelief(color: string): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The foot of the stair
 
-function stairFoot(): SVGGElement {
+export function stairFoot(): SVGGElement {
   const s = SHAPES['stair-foot'];
   const floorY = 740;
   const p = s.plaque;
@@ -4707,7 +4710,7 @@ function stairFoot(): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The drowned street
 
-function street(state: Readonly<AdventureState>): SVGGElement {
+export function street(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.street;
   const a = state.flags['lantern-a'] ?? 0;
   const bWater = (state.flags['lantern-b'] ?? 0) > 0;
@@ -4930,7 +4933,7 @@ function street(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The night keeper's house
 
-function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
+export function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.house;
   const floorY = 700;
   const gaffHere = !has(state, 'gaff');
@@ -5142,13 +5145,13 @@ function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
 // The old square
 
 /** The tower-and-key emblem cast into the bell: a little tower with battlements, a key across it. */
-function towerKey(x: number, y: number, k: number): { body: string; key: string } {
+export function towerKey(x: number, y: number, k: number): { body: string; key: string } {
   const body = `M${x - 14 * k} ${y + 24 * k}V${y - 16 * k}h${6 * k}v${-6 * k}h${5 * k}v${6 * k}h${6 * k}v${-6 * k}h${5 * k}v${6 * k}h${6 * k}V${y + 24 * k}Z`;
   const key = ell(x - 24 * k, y + 6 * k, 7 * k, 7 * k) + seg(x - 17 * k, y + 6 * k, x + 26 * k, y + 6 * k) + `M${x + 18 * k} ${y + 6 * k}v${8 * k}M${x + 25 * k} ${y + 6 * k}v${10 * k}`;
   return { body, key };
 }
 
-function oldSquare(state: Readonly<AdventureState>): SVGGElement {
+export function oldSquare(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['old-square'];
   const levered = isSet(state, 'gate-levered') || isSet(state, 'foundry-open');
   const open = isSet(state, 'foundry-open');
@@ -5321,25 +5324,25 @@ function oldSquare(state: Readonly<AdventureState>): SVGGElement {
 // The foundry: the master of works' abandoned foundry under the lake. Brick as seen from the old square, cold
 // furnaces, patterns and moulds, a casting pit filled with grey silt.
 
-const BRICK = '#4a3a33';
-const BRICK_JOINT = '#30251f';
-const BRICK_LIT = '#8a7064';
-const BRICK_STONE = '#5a4a42';
-const FIREBRICK = '#6e5c4b'; // the paler bricks that wall up the great furnace's mouth
-const SOOT = '#120f0d';
-const SAND = '#6a5a48';
-const SAND_LIT = '#9a8668';
-const SILT = '#6d6a62';
-const SILT_DARK = '#3d3b36';
-const SILT_LIT = '#aaa598';
-const PATTERN = '#8a6a4a'; // the pattern maker's pale wood
-const PATTERN_DARK = '#4f3a28';
-const PATTERN_LIT = '#d0ae82';
-const HOUND_EYE = '#e4e8d6';
-const SOOT_FALL: readonly Stop[] = [[0, SOOT, 0.85], [0.55, SOOT, 0.35], [1, SOOT, 0]];
+export const BRICK = '#4a3a33';
+export const BRICK_JOINT = '#30251f';
+export const BRICK_LIT = '#8a7064';
+export const BRICK_STONE = '#5a4a42';
+export const FIREBRICK = '#6e5c4b'; // the paler bricks that wall up the great furnace's mouth
+export const SOOT = '#120f0d';
+export const SAND = '#6a5a48';
+export const SAND_LIT = '#9a8668';
+export const SILT = '#6d6a62';
+export const SILT_DARK = '#3d3b36';
+export const SILT_LIT = '#aaa598';
+export const PATTERN = '#8a6a4a'; // the pattern maker's pale wood
+export const PATTERN_DARK = '#4f3a28';
+export const PATTERN_LIT = '#d0ae82';
+export const HOUND_EYE = '#e4e8d6';
+export const SOOT_FALL: readonly Stop[] = [[0, SOOT, 0.85], [0.55, SOOT, 0.35], [1, SOOT, 0]];
 
 /** A sooty brick barrel vault seen from below: everything above the curve from (-20, foot) over (800, crown), with arched courses and staggered joints. */
-function brickVault(fill: string, foot: number, crown: number, seed: number): SVGGElement {
+export function brickVault(fill: string, foot: number, crown: number, seed: number): SVGGElement {
   const curve = (dy: number): string => `M-20 ${foot - dy}Q800 ${crown - dy} 1620 ${foot - dy}`;
   const yAt = (x: number, dy: number): number => {
     const t = (x + 20) / 1640;
@@ -5367,7 +5370,7 @@ function brickVault(fill: string, foot: number, crown: number, seed: number): SV
 }
 
 /** A round vent in a vault, barred with iron, the lake hanging dark above it. Its gradients and clip carry `id` as prefix. */
-function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, seed: number): SVGGElement {
+export function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, seed: number): SVGGElement {
   const bars =
     range(5)
       .map((i) => {
@@ -5397,7 +5400,7 @@ function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, se
 }
 
 /** A bell silhouette standing on `base`, centred on x: crown, shoulder, waist and flared lip. */
-function bellD(x: number, base: number, w: number, h: number): string {
+export function bellD(x: number, base: number, w: number, h: number): string {
   const t = base - h;
   const p = (dx: number, dy: number): string => `${r1(x + dx * w)} ${r1(t + dy * h)}`;
   return (
@@ -5411,18 +5414,18 @@ function bellD(x: number, base: number, w: number, h: number): string {
  * a heavy hump over the shoulders, the head carried low, a ragged belly dripping, legs that run down into
  * puddles instead of paws, and a thick tail dragging into the silt it came from.
  */
-const HOUND_BODY =
+export const HOUND_BODY =
   'M-215 -92C-200 -110 -175 -122 -150 -128Q-138 -148 -116 -148Q-100 -148 -92 -170Q-84 -240 -40 -276Q0 -294 40 -272Q110 -234 160 -214Q196 -204 204 -176' +
   'Q230 -140 238 -70Q242 -30 254 -8Q236 -2 226 -20Q216 -60 206 -118Q202 -100 196 -82L214 -40Q220 -18 206 -8Q224 2 196 2H160Q150 -2 166 -12L176 -50Q160 -82 140 -98' +
   'Q118 -110 100 -102Q84 -82 74 -102Q58 -84 46 -106Q30 -86 18 -108Q2 -88 -12 -112Q-30 -114 -44 -100L-52 -40Q-56 -14 -44 -8Q-28 2 -60 2H-98Q-106 -2 -88 -12' +
   'L-86 -60Q-88 -100 -100 -110Q-120 -100 -140 -84Q-170 -72 -200 -78Q-216 -80 -215 -92Z';
 /** Its far legs, a step behind the near ones. */
-const HOUND_FAR = 'M-112 -104L-128 -44Q-134 -14 -124 -8Q-110 2 -138 2H-170Q-178 -2 -160 -12L-148 -56L-138 -100Z M108 -150Q140 -110 150 -60L140 -10Q156 2 130 2H100Q92 -2 108 -12L116 -56Q108 -90 84 -110Z';
-const HOUND_BACK = 'M204 -176Q196 -204 160 -214Q110 -234 40 -272Q0 -294 -40 -276Q-84 -240 -92 -170Q-100 -148 -116 -148Q-138 -148 -150 -128C-175 -122 -200 -110 -215 -92';
+export const HOUND_FAR = 'M-112 -104L-128 -44Q-134 -14 -124 -8Q-110 2 -138 2H-170Q-178 -2 -160 -12L-148 -56L-138 -100Z M108 -150Q140 -110 150 -60L140 -10Q156 2 130 2H100Q92 -2 108 -12L116 -56Q108 -90 84 -110Z';
+export const HOUND_BACK = 'M204 -176Q196 -204 160 -214Q110 -234 40 -272Q0 -294 -40 -276Q-84 -240 -92 -170Q-100 -148 -116 -148Q-138 -148 -150 -128C-175 -122 -200 -110 -215 -92';
 /** Points along its back, from the hips to the neck (for the wet ridge and the streaks running down the flank). */
-const HOUND_SPINE: readonly (readonly [number, number])[] = [[180, -200], [150, -218], [110, -236], [70, -256], [36, -274], [0, -286], [-34, -278], [-62, -256], [-82, -222]];
+export const HOUND_SPINE: readonly (readonly [number, number])[] = [[180, -200], [150, -218], [110, -236], [70, -256], [36, -274], [0, -286], [-34, -278], [-62, -256], [-82, -222]];
 
-function silthound(step: number, seed: number): SVGGElement {
+export function silthound(step: number, seed: number): SVGGElement {
   const intent = ((step % 4) + 4) % 4; // growl, lunge, snap, sink
   const snap = intent === 2;
   // Wet streaks running down the flank from the ridge; ragged tufts of silt standing along the spine.
@@ -5492,7 +5495,7 @@ function silthound(step: number, seed: number): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The foundry hall
 
-function foundryHall(state: Readonly<AdventureState>): SVGGElement {
+export function foundryHall(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['foundry-hall'];
   const open = isSet(state, 'furnace-open');
   const floorY = 700;
@@ -5748,7 +5751,7 @@ function foundryHall(state: Readonly<AdventureState>): SVGGElement {
 // The master's office
 
 /** A sign burnt into a pattern: one of five marks, centred on (x, y). */
-function patternSign(kind: number, x: number, y: number): string {
+export function patternSign(kind: number, x: number, y: number): string {
   switch (kind % 5) {
     case 0:
       return ell(x, y, 6, 6) + ell(x, y, 1.2, 1.2);
@@ -5763,7 +5766,7 @@ function patternSign(kind: number, x: number, y: number): string {
   }
 }
 
-function office(state: Readonly<AdventureState>): SVGGElement {
+export function office(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.office;
   const taken = has(state, 'box-key');
   const floorY = 700;
@@ -5959,7 +5962,7 @@ function office(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The casting pit
 
-function castingPit(state: Readonly<AdventureState>): SVGGElement {
+export function castingPit(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['casting-pit'];
   const gone = isSet(state, 'hound-gone');
   const boxOpen = isSet(state, 'box-open');
@@ -6144,23 +6147,23 @@ function castingPit(state: Readonly<AdventureState>): SVGGElement {
 // gone black with damp, brass gone brown, seep water running down every wall and standing on every floor; the
 // lake presses on the windows and the dome. The town's arms: a tower standing above the water.
 
-const PANEL = '#3f2f23';
-const PANEL_DARK = '#241a13';
-const PANEL_LIT = '#8f7558';
-const PANEL_FIELD = '#4a372a';
-const SEEP = '#9cc0c6'; // seep water catching the light
-const WET = '#161c1e';
-const SHADE = '#b3bcc2'; // the clerk's shade: grey, thin, see-through
-const SHADE_LIT = '#e8eef1';
-const SHADE_DARK = '#59646c';
-const INK = '#10131a';
-const PLATE = '#a08245'; // the brass name plates
-const SLIP = '#cfc3a4';
-const SHADE_FILL: readonly Stop[] = [[0, SHADE, 0.5], [0.7, SHADE, 0.34], [1, SHADE, 0]];
-const SHADE_AURA: readonly Stop[] = [[0, SHADE_LIT, 0.22], [0.5, SHADE_LIT, 0.07], [1, SHADE_LIT, 0]];
+export const PANEL = '#3f2f23';
+export const PANEL_DARK = '#241a13';
+export const PANEL_LIT = '#8f7558';
+export const PANEL_FIELD = '#4a372a';
+export const SEEP = '#9cc0c6'; // seep water catching the light
+export const WET = '#161c1e';
+export const SHADE = '#b3bcc2'; // the clerk's shade: grey, thin, see-through
+export const SHADE_LIT = '#e8eef1';
+export const SHADE_DARK = '#59646c';
+export const INK = '#10131a';
+export const PLATE = '#a08245'; // the brass name plates
+export const SLIP = '#cfc3a4';
+export const SHADE_FILL: readonly Stop[] = [[0, SHADE, 0.5], [0.7, SHADE, 0.34], [1, SHADE, 0]];
+export const SHADE_AURA: readonly Stop[] = [[0, SHADE_LIT, 0.22], [0.5, SHADE_LIT, 0.07], [1, SHADE_LIT, 0]];
 
 /** The town's arms: a shield with a tower (battlements, an arched door, a window) standing above three waves; centred on (cx, cy), 80k wide. */
-function townArms(cx: number, cy: number, k: number): { shield: string; tower: string; waves: string } {
+export function townArms(cx: number, cy: number, k: number): { shield: string; tower: string; waves: string } {
   const p = (x: number, y: number): string => `${r1(cx + x * k)} ${r1(cy + y * k)}`;
   const shield = `M${p(-40, -50)}L${p(40, -50)}L${p(40, 6)}Q${p(40, 42)} ${p(0, 60)}Q${p(-40, 42)} ${p(-40, 6)}Z`;
   const tower =
@@ -6178,7 +6181,7 @@ function townArms(cx: number, cy: number, k: number): { shield: string; tower: s
 }
 
 /** The arms carved in relief (or cast): a sunk shield, the raised tower and waves, light catching their upper edges. */
-function armsRelief(cx: number, cy: number, k: number, ground: string, relief: string, lit: string): SVGGElement {
+export function armsRelief(cx: number, cy: number, k: number, ground: string, relief: string, lit: string): SVGGElement {
   const a = townArms(cx, cy, k);
   const w = Math.max(1, 3 * k);
   return g(
@@ -6193,7 +6196,7 @@ function armsRelief(cx: number, cy: number, k: number, ground: string, relief: s
 }
 
 /** Raised-and-fielded panels in a grid: the sunk border round each panel and the raised field inside it, with lit and shadowed bevels. */
-function panelling(x0: number, x1: number, top: number, bottom: number, cols: number, rows: number, inset = 14): { sunk: string; field: string; lit: string; dark: string } {
+export function panelling(x0: number, x1: number, top: number, bottom: number, cols: number, rows: number, inset = 14): { sunk: string; field: string; lit: string; dark: string } {
   const pw = (x1 - x0) / cols;
   const ph = (bottom - top) / rows;
   let sunk = '';
@@ -6215,7 +6218,7 @@ function panelling(x0: number, x1: number, top: number, bottom: number, cols: nu
 }
 
 /** Seep water running down a wall: wavering wet streaks from the top band, each ending in a drop. */
-function seepTrails(x0: number, x1: number, top: number, bottom: number, count: number, seed: number): { stains: string; shine: string; drops: string } {
+export function seepTrails(x0: number, x1: number, top: number, bottom: number, count: number, seed: number): { stains: string; shine: string; drops: string } {
   let stains = '';
   let shine = '';
   let drops = '';
@@ -6239,7 +6242,7 @@ function seepTrails(x0: number, x1: number, top: number, bottom: number, count: 
  * with ink and its hem thins away into the seep water. 'guard': facing us, the quill raised as if to write;
  * 'aside': stepped back in profile, one open hand showing the way. Feet at (x, foot), about 400 tall.
  */
-function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: string, aura: string): SVGGElement {
+export function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: string, aura: string): SVGGElement {
   const ns = { 'vector-effect': 'non-scaling-stroke' };
   const ripplesD = ell(0, 0, 30, 4) + ell(0, 1, 58, 8) + ell(0, 2, 90, 12);
   if (pose === 'guard') {
@@ -6314,7 +6317,7 @@ function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: stri
 }
 
 /** A tall arched window in a wall, the lake pressing on its leaded panes: (x, top of the arch, w, bottom). Returns the opening's path too. */
-function lakeWindow(x: number, top: number, w: number, bottom: number): { opening: string; lead: string; frame: string } {
+export function lakeWindow(x: number, top: number, w: number, bottom: number): { opening: string; lead: string; frame: string } {
   const r = w / 2;
   const spring = top + r;
   const opening = `M${r1(x)} ${r1(bottom)}V${r1(spring)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x + w)} ${r1(spring)}V${r1(bottom)}Z`;
@@ -6329,7 +6332,7 @@ function lakeWindow(x: number, top: number, w: number, bottom: number): { openin
 }
 
 /** A council chair: an arched crest rail between two posts with finials, a splat, and legs below `seat`; seen from the front or from behind. */
-function councilChair(x: number, top: number, seat: number, foot: number, w: number): { wood: string; dark: string; lit: string } {
+export function councilChair(x: number, top: number, seat: number, foot: number, w: number): { wood: string; dark: string; lit: string } {
   const h = w / 2;
   const wood =
     `M${x - h} ${foot}V${top + 18}Q${x - h} ${top + 2} ${x - h + 6} ${top - 6}Q${x} ${top - 16} ${x + h - 6} ${top - 6}Q${x + h} ${top + 2} ${x + h} ${top + 18}V${foot}H${x + h - 8}V${seat + 10}H${x - h + 8}V${foot}Z` +
@@ -6343,7 +6346,7 @@ function councilChair(x: number, top: number, seat: number, foot: number, w: num
 // ---------------------------------------------------------------------------------------------------------
 // The antechamber
 
-function antechamber(): SVGGElement {
+export function antechamber(): SVGGElement {
   const s = SHAPES.antechamber;
   const floorY = 720;
   const vx = 870;
@@ -6601,7 +6604,7 @@ function antechamber(): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The council chamber
 
-function chamber(state: Readonly<AdventureState>): SVGGElement {
+export function chamber(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.chamber;
   const open = isSet(state, 'records-open');
   // The round wall's foot, seen from inside: a curve from the near left to the near right, highest at the back.
@@ -6870,7 +6873,7 @@ function chamber(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The records room
 
-function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
+export function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.records;
   const told = isSet(state, 'clerk-told') || isSet(state, 'canal-gate');
   const lifted = isSet(state, 'canal-gate');
@@ -7185,30 +7188,30 @@ function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
 // of wet stone over black water, the lake pressing in through broken bays; a lock between the canal head and
 // the lower reach, and in the reach the eels.
 
-const CANAL: readonly Stop[] = [[0, '#10232a'], [0.45, '#0a171d'], [1, '#04080b']];
-const CANAL_LIT = '#6fa3a8';
-const CANAL_STONE = '#41474b';
-const CANAL_JOINT = '#25292c';
-const SLIME = '#3a4733';
-const SLIME_LIT = '#7d8b5e';
-const WETLINE = '#121718';
-const FOAM = '#d9e8e6';
-const ASH = '#b39a74'; // the punt pole: pale ash with an iron shoe
-const ASH_DARK = '#6e5a42';
-const EEL = '#d8d0b2'; // pale as tallow
-const EEL_DARK = '#8a846c';
-const EEL_LIT = '#f4efdc';
-const EEL_MOUTH = '#2a2d2c';
-const GILT = '#c9a04a';
-const GILT_DARK = '#6f5622';
-const GILT_LIT = '#f0d68e';
-const ROBE = '#5b2433';
-const MIST_FILL: readonly Stop[] = [[0, ECHO, 0.46], [0.6, ECHO, 0.28], [1, ECHO, 0]];
-const MIST_AURA: readonly Stop[] = [[0, ECHO, 0.3], [0.5, ECHO, 0.09], [1, ECHO, 0]];
-const COLD_POOL: readonly Stop[] = [[0, COLD_LIGHT, 0.2], [0.6, COLD_LIGHT, 0.06], [1, COLD_LIGHT, 0]];
+export const CANAL: readonly Stop[] = [[0, '#10232a'], [0.45, '#0a171d'], [1, '#04080b']];
+export const CANAL_LIT = '#6fa3a8';
+export const CANAL_STONE = '#41474b';
+export const CANAL_JOINT = '#25292c';
+export const SLIME = '#3a4733';
+export const SLIME_LIT = '#7d8b5e';
+export const WETLINE = '#121718';
+export const FOAM = '#d9e8e6';
+export const ASH = '#b39a74'; // the punt pole: pale ash with an iron shoe
+export const ASH_DARK = '#6e5a42';
+export const EEL = '#d8d0b2'; // pale as tallow
+export const EEL_DARK = '#8a846c';
+export const EEL_LIT = '#f4efdc';
+export const EEL_MOUTH = '#2a2d2c';
+export const GILT = '#c9a04a';
+export const GILT_DARK = '#6f5622';
+export const GILT_LIT = '#f0d68e';
+export const ROBE = '#5b2433';
+export const MIST_FILL: readonly Stop[] = [[0, ECHO, 0.46], [0.6, ECHO, 0.28], [1, ECHO, 0]];
+export const MIST_AURA: readonly Stop[] = [[0, ECHO, 0.3], [0.5, ECHO, 0.09], [1, ECHO, 0]];
+export const COLD_POOL: readonly Stop[] = [[0, COLD_LIGHT, 0.2], [0.6, COLD_LIGHT, 0.06], [1, COLD_LIGHT, 0]];
 
 /** Points along a cubic Bezier (for the eels' bodies and other long curves). */
-function bezPts(p0: readonly [number, number], p1: readonly [number, number], p2: readonly [number, number], p3: readonly [number, number], n: number): [number, number][] {
+export function bezPts(p0: readonly [number, number], p1: readonly [number, number], p2: readonly [number, number], p3: readonly [number, number], n: number): [number, number][] {
   return range(n + 1).map((i) => {
     const t = i / n;
     const u = 1 - t;
@@ -7217,7 +7220,7 @@ function bezPts(p0: readonly [number, number], p1: readonly [number, number], p2
 }
 
 /** A cog's outline: n square teeth round a wheel of radius r. */
-function cogD(cx: number, cy: number, r: number, n: number): string {
+export function cogD(cx: number, cy: number, r: number, n: number): string {
   return (
     range(4 * n)
       .map((k) => {
@@ -7234,7 +7237,7 @@ function cogD(cx: number, cy: number, r: number, n: number): string {
  * toothed rack that lifts the paddle: run up high out of the frame when the paddle is open, down beside the
  * post when it is shut (the pawl then hangs free). Centre x, foot at `base`, the frame on a post `postH` tall.
  */
-function paddleGear(x: number, base: number, postH: number, open: boolean, seed: number): SVGGElement {
+export function paddleGear(x: number, base: number, postH: number, open: boolean, seed: number): SVGGElement {
   const top = base - postH;
   const fTop = top - 62;
   const cy = top - 34;
@@ -7275,10 +7278,10 @@ function paddleGear(x: number, base: number, postH: number, open: boolean, seed:
 // The canal quay
 
 /** The lock's water at the upper gate and at the gauge post, for each level (0 empty, 1 half, 2 full). */
-const LOCK_AT_GATE = [702, 634, 568] as const;
-const LOCK_AT_POST = [736, 652, 600] as const;
+export const LOCK_AT_GATE = [702, 634, 568] as const;
+export const LOCK_AT_POST = [736, 652, 600] as const;
 
-function quay(state: Readonly<AdventureState>): SVGGElement {
+export function quay(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.quay;
   const fill = isSet(state, 'fill-open');
   const level = Math.max(0, Math.min(2, state.flags['lock-water'] ?? 0));
@@ -7579,7 +7582,7 @@ function quay(state: Readonly<AdventureState>): SVGGElement {
  * Our boat's bow from inside it: the gunwales running forward to the stem, ribs and bottom boards between
  * them, and the water lapping round the stem. `tilt` turns it (degrees) when the boat lurches.
  */
-function bow(tilt: number, seed: number, id: string): SVGGElement {
+export function bow(tilt: number, seed: number, id: string): SVGGElement {
   const ribsD = range(4)
     .map((i) => {
       const y = 900 - i * 22;
@@ -7602,10 +7605,10 @@ function bow(tilt: number, seed: number, id: string): SVGGElement {
 }
 
 /** The lock's water on the back wall for each level (0 empty, 1 half, 2 full), and the reach's water seen beyond the lower gate. */
-const LOCK_LINE = [830, 740, 650] as const;
-const REACH_LINE = [574, 538, 502] as const;
+export const LOCK_LINE = [830, 740, 650] as const;
+export const REACH_LINE = [574, 538, 502] as const;
 
-function lockChamber(state: Readonly<AdventureState>): SVGGElement {
+export function lockChamber(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['lock-chamber'];
   const level = Math.max(0, Math.min(2, state.flags['lock-water'] ?? 0));
   const reachLevel = Math.max(0, Math.min(2, state.flags['reach-water'] ?? 0));
@@ -7905,7 +7908,7 @@ function lockChamber(state: Readonly<AdventureState>): SVGGElement {
 // The lower reach
 
 /** A tapering body along a centre line (head first): its outline, and the line of its back fin. */
-function eelD(pts: readonly (readonly [number, number])[], w: number, tail = true): { body: string; fin: string } {
+export function eelD(pts: readonly (readonly [number, number])[], w: number, tail = true): { body: string; fin: string } {
   const n = pts.length;
   const left: string[] = [];
   const right: string[] = [];
@@ -7927,14 +7930,14 @@ function eelD(pts: readonly (readonly [number, number])[], w: number, tail = tru
 }
 
 /** Points along part of an ellipse (for eels circling under the boat), from angle a0 to a1. */
-const loopPts = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number): [number, number][] =>
+export const loopPts = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number): [number, number][] =>
   range(n + 1).map((i) => {
     const a = a0 + ((a1 - a0) * i) / n;
     return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
   });
 
 /** An eel's head with its jaws open, pointing left from the origin (where the neck joins), about 70 long. */
-function eelHead(): SVGGElement {
+export function eelHead(): SVGGElement {
   return g(
     {},
     path('M-4 -2Q-34 -8 -60 -8Q-52 10 -56 28Q-30 10 -4 4Z', EEL_MOUTH),
@@ -7949,7 +7952,7 @@ function eelHead(): SVGGElement {
   );
 }
 
-function reach(state: Readonly<AdventureState>): SVGGElement {
+export function reach(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.reach;
   const gone = isSet(state, 'eels-gone');
   const step = ((state.flags['eel-step'] ?? 0) % 3 + 3) % 3; // circle, rise, drag
@@ -8216,7 +8219,7 @@ function reach(state: Readonly<AdventureState>): SVGGElement {
 }
 
 /** Alternating herb colours for hanging bundles. */
-function i2c(seed: number): string {
+export function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
@@ -8251,7 +8254,11 @@ const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGE
   records: recordsRoom,
   quay,
   'lock-chamber': lockChamber,
-  reach
+  reach,
+  // Chapters 8–13, drawn in their own modules.
+  ...ART_LATE_A,
+  ...ART_LATE_B,
+  ...ART_LATE_C
 };
 
 export const prologueArt: ArtProvider = {

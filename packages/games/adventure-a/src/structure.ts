@@ -1,4 +1,5 @@
 import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventure-engine';
+import { LATE, LATE_SHAPES } from './late';
 
 /**
  * Adventure A (docs/design/adventures.md § 10.1): a lakeside valley below a reservoir that has sunk low for
@@ -46,7 +47,7 @@ import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventur
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
-export const SHAPES = {
+const EARLY_SHAPES = {
   jetty: {
     keeper: { x: 1080, y: 380, w: 150, h: 300 },
     lamp: { x: 300, y: 250, w: 130, h: 200 },
@@ -234,6 +235,9 @@ export const SHAPES = {
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
+/** Hotspot shapes of every scene (chapters 8–13 in `late.ts`). */
+export const SHAPES = { ...EARLY_SHAPES, ...LATE_SHAPES };
+
 const notTaken = (item: string): Cond => ({ not: { any: [{ has: item }, { used: item }] } });
 const got = (item: string): Cond => ({ any: [{ has: item }, { used: item }] });
 /** Waiting in the doorway, you watch both lanterns: their rounds go into the journal. */
@@ -304,7 +308,8 @@ function paddle(id: 'fill' | 'empty' | 'weir', shape: Shape): Hotspot {
   };
 }
 
-export const ADVENTURE_A: Adventure = {
+/** Prologue to chapter 7; `ADVENTURE_A` below adds chapters 8–13 from `late.ts`. */
+const EARLY: Adventure = {
   id: 'adventure-a',
   contentVersion: 7,
   // The reading room has stood full since the flood (chapter 2's network starts here).
@@ -973,7 +978,7 @@ export const ADVENTURE_A: Adventure = {
           id: 'tunnel',
           shape: SHAPES.reach.tunnel,
           // Chapter exit: the canal's water and the fight's counters go back to rest.
-          on: { use: [{ when: { flag: 'eels-gone' }, then: [{ set: 'shafts-reached', to: 1 }, ...CANAL_REST, { set: 'eel-wounds', to: 0 }, { set: 'chill', to: 0 }, { set: 'eel-step', to: 0 }] }, {}] }
+          on: { use: [{ when: { flag: 'eels-gone' }, then: [{ set: 'shafts-reached', to: 1 }, ...CANAL_REST, { set: 'eel-wounds', to: 0 }, { set: 'chill', to: 0 }, { set: 'eel-step', to: 0 }, { go: 'shaft-mouth' }] }, {}] }
         }
       ]
     }
@@ -1155,7 +1160,7 @@ export const ADVENTURE_A: Adventure = {
     { id: 'council', done: { flag: 'canal-gate' } },
     { id: 'canals', done: { flag: 'shafts-reached' } }
   ],
-  endings: [{ id: 'canals-end', when: { flag: 'shafts-reached' } }],
+  endings: [],
   duels: [
     {
       id: 'hound',
@@ -1212,4 +1217,19 @@ export const ADVENTURE_A: Adventure = {
       ]
     }
   ]
+};
+
+export const ADVENTURE_A: Adventure = {
+  ...EARLY,
+  flags: { ...EARLY.flags, ...LATE.flags },
+  items: [...EARLY.items, ...LATE.items],
+  clues: [...EARLY.clues, ...LATE.clues],
+  scenes: [...EARLY.scenes, ...LATE.scenes],
+  combinations: [...EARLY.combinations, ...LATE.combinations],
+  deductions: [...EARLY.deductions, ...LATE.deductions],
+  dialogues: [...EARLY.dialogues, ...LATE.dialogues],
+  goals: [...EARLY.goals, ...LATE.goals],
+  chapters: [...EARLY.chapters, ...LATE.chapters],
+  endings: LATE.endings,
+  duels: [...(EARLY.duels ?? []), ...LATE.duels]
 };

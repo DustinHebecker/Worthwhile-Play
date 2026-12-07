@@ -223,7 +223,7 @@ Saves contain ids only, so a game continues in another language. The UI language
 
 ### 4.2 Text volume and budgets *(calibrate)*
 
-Per adventure (≈ 3 h): 25–32 scenes, ~170 hotspots, ~30 items, ~60 clues. English words: **target 10–12 k, hard cap 14 k** (asserted by a test on the `en` catalogue) — between the leaner first draft (7 k) and the orchestrator's estimate (17–18 k); the slice A1 calibrates words per minute of play. Means to stay lean: show rather than tell (pictorial clues), short looks, few but meaningful NPC lines, hints per goal rather than per state.
+Per adventure (≈ 3 h): 25–32 scenes, ~170 hotspots, ~30 items, ~60 clues. English words: **target 10–12 k, hard cap 14 k** (asserted by a test on the `en` catalogue; for Adventure A extended to 13 chapters by the owner on 2026-12-06 the cap is 18 k, ≈ 1.4 k words per chapter as in chapters 1–7) — between the leaner first draft (7 k) and the orchestrator's estimate (17–18 k); the slice A1 calibrates words per minute of play. Means to stay lean: show rather than tell (pictorial clues), short looks, few but meaningful NPC lines, hints per goal rather than per state.
 
 Sizes (calibration from Deep Read, ADR 0011): ~12 k words ≈ 75 kB raw / ~25 kB gzip for `en`, up to ~2.3× for Hindi. Budgets (CI-checked in the adventure's tests): engine + view ≤ 70 kB gzip; game code + structure + art ≤ 250 kB gzip; each locale chunk ≤ 80 kB gzip (else split per chapter). All locales of one adventure ≈ 1.5–2 MB raw precached — acceptable for Q10.
 
