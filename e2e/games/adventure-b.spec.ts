@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readSave, startGame } from '../../packages/testing/src/e2e';
 import { en } from '../../packages/games/adventure-b/src/content/en';
+import { compile } from '../../packages/adventure-engine/src/compile';
+import { initialState, step } from '../../packages/adventure-engine/src/engine';
+import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
+import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
+import { CHAPTER_1_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -55,7 +60,53 @@ async function playBay(page: Page): Promise<void> {
   await expect(id(page, 'scene-name')).toHaveText(text('scene.duct.name'));
 }
 
-test('adventure-b: the slice can be played by tapping, through both time rooms, with a reload in the middle of the duct', async ({ page }) => {
+const ADV = compile(ADVENTURE_B);
+/** Writes a save to the app's IndexedDB (the record shape the app itself wrote). */
+async function writeSave(page: Page, record: unknown): Promise<void> {
+  await page.evaluate(
+    (rec) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('worthwhile-play');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          db.onversionchange = () => db.close();
+          const put = db.transaction('saves', 'readwrite').objectStore('saves').put(rec);
+          put.onsuccess = () => {
+            db.close();
+            resolve();
+          };
+          put.onerror = () => {
+            db.close();
+            reject(put.error);
+          };
+        };
+      }),
+    record
+  );
+}
+/**
+ * Starts the adventure at a later chapter: the engine plays the golden walkthrough's earlier chapters (in Node), the
+ * result is written as the game's save, and the page resumes it — so each test taps only its own chapter.
+ */
+async function startAt(page: Page, before: readonly Action[]): Promise<void> {
+  await startGame(page, 'adventure-b');
+  await expect.poll(async () => (await readSave(page, 'adventure-b')) !== undefined).toBe(true);
+  const record = (await readSave(page, 'adventure-b')) as { state: AdventureState };
+  const state = before.reduce((s, a) => {
+    const r = step(ADV, s, a);
+    if (!r.out.ok) throw new Error(`walkthrough step refused: ${JSON.stringify(a)}`);
+    return r.state;
+  }, initialState(ADV, record.state.seed));
+  await writeSave(page, { ...record, state });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('game-root')).toBeVisible();
+  const next = id(page, 'chapter-continue');
+  if (await next.isVisible()) await next.click();
+}
+
+test('adventure-b: chapter 1 can be played by tapping, through both time rooms, with a reload in the middle of the duct', async ({ page }) => {
   await startGame(page, 'adventure-b');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.bay.name'));
   await playBay(page);
@@ -118,8 +169,77 @@ test('adventure-b: the slice can be played by tapping, through both time rooms, 
   await expect(id(page, 'scene-name')).toHaveText(text('scene.ring.name'));
   await select(page, 'core');
   await tap(page, 'dock', 'useItem');
+  // The chapter turn: the fold pulls the technician to the Bronze-Age hill.
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.time?.stages]; }).toEqual(['slice-end', { duct: 1, lab: 1 }]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene, s.chapter, s.time?.stages]; }).toEqual([null, 'hill', 1, { duct: 1, lab: 1 }]);
+  await id(page, 'chapter-continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
+  await expect(id(page, 'era')).toContainText(text('era.bronze.name'));
+});
+
+test('adventure-b: chapter 2 (the Bronze-Age site) can be played by tapping, with rewinds and a reload in the middle of the river', async ({ page }) => {
+  await startAt(page, CHAPTER_1_WALK);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
+  // The elder answers gestures: the chip of the cracked stone, held to the tuner, unseals rewind.
+  await tap(page, 'elder', 'talk');
+  for (const o of ['tuner', 'more', 'circle', 'bye']) await id(page, `opt-${o}`).click();
+  await id(page, 'item-tuner').click();
+  await id(page, 'item-shard').click();
+  await expect(id(page, 'outcome')).toContainText(text('combo.shard.tuner.0'));
+  // The painted hide + what rewind does: the plan, shown to the elder, opens the river.
+  await tap(page, 'hide', 'examine');
+  await connect(page, 'hide-signs', 'rewind-rule');
+  await tap(page, 'elder', 'talk');
+  for (const o of ['plan', 'bye']) await id(page, `opt-${o}`).click();
+  // The quarry: free the slab, climb down (it has cracked by then), rewind it back across the crack, cross.
+  await tap(page, 'quarry-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.quarry.name'));
+  await expect(id(page, 'time-hold-slab')).toHaveAttribute('aria-disabled', 'true');
+  await tap(page, 'stake', 'use');
+  await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.across'));
+  await tap(page, 'slope', 'use');
+  await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.cracked'));
+  await id(page, 'time-rewind-slab-1').click();
+  await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.across'));
+  await tap(page, 'slab', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
+  await expect(id(page, 'item-packers')).toBeVisible();
+  // The river bend: load the beam as the raft brushes the bank; it rides on to the rapids.
+  await tap(page, 'river-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.river.name'));
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-raft')).toHaveText(text('obj.raft.bend'));
+  await tap(page, 'beam', 'use');
+  await expect(id(page, 'time-state-raft')).toHaveText(text('obj.raft.rapids'));
+  // Closing the page mid-room loses nothing: the room resumes exactly, its rewind memory included.
+  await expect.poll(async () => (await saved(page)).time?.room?.objects['beam']).toBe(2);
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.river.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'time-state-beam')).toHaveText(text('obj.beam.loaded'));
+  // Rewind the raft three changes back: upstream to the landing, beam and all.
+  await id(page, 'time-rewind-raft-3').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.river.solved.0'));
+  // The stone circle: the boulder hauls the stone up; hold it, pack the pit, rewind the boulder back to the pit.
+  await tap(page, 'circle-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.circle.name'));
+  await tap(page, 'chock', 'use');
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-stone')).toHaveText(text('obj.stone.upright'));
+  await id(page, 'time-hold-stone').click();
+  await select(page, 'packers');
+  await tap(page, 'pit', 'useItem');
+  await expect(id(page, 'time-state-pit')).toHaveText(text('obj.pit.filled'));
+  await id(page, 'time-rewind-rammer-2').click();
+  // The stone stands: the chapter screen (a natural stopping point), and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.circle.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.site'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['stone-raised']]; }).toEqual(['circle-end', 2, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {
