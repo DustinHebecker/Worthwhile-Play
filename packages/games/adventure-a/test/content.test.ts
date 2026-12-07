@@ -11,7 +11,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 889046721;
+const PINNED_END_HASH = 2763429294;
 
 describe('Adventure A (prologue, chapters 1–13): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {

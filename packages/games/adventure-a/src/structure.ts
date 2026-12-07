@@ -311,7 +311,7 @@ function paddle(id: 'fill' | 'empty' | 'weir', shape: Shape): Hotspot {
 /** Prologue to chapter 7; `ADVENTURE_A` below adds chapters 8–13 from `late.ts`. */
 const EARLY: Adventure = {
   id: 'adventure-a',
-  contentVersion: 7,
+  contentVersion: 8,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {

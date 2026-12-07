@@ -22,6 +22,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 6 → 7 (chapter 7 added): a save that ended with chapter 6 continues on the canal quay, the canal head full as
  * the water-gate now leaves it.
+ *
+ * 7 → 8 (chapters 8–13 added, to the end): a save that ended with chapter 7 continues at the mouth of the old
+ * shafts, the canal's water and the eel fight's counters at rest as the chapter exit leaves them.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -62,5 +65,6 @@ export const MIGRATIONS: ContentMigrations = {
     if (s['ended'] !== 'council-end') return s;
     const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? (s['flags'] as Record<string, unknown>) : {};
     return { ...s, flags: { ...flags, 'canal-head': 3 }, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') };
-  }
+  },
+  7: (s) => (s['ended'] === 'canals-end' ? { ...s, ended: null, dialogue: null, scene: 'shaft-mouth', visited: visit(s, 'shaft-mouth') } : s)
 };
