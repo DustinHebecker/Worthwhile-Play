@@ -421,6 +421,53 @@ describe('real-time clock', () => {
   });
 });
 
+describe('time outcome lines', () => {
+  it('wait, hold, slow, hasten and release each replace the old outcome with a line naming the beat (and object)', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('time-wait-1');
+    expect(v.q('outcome')?.textContent).toBe('Beat 1: you wait.');
+    v.click('time-hold-fan');
+    expect(v.q('outcome')?.textContent).toBe('Beat 2: you hold en:hs.duct.fan.name.');
+    v.click('time-release-fan');
+    expect(v.q('outcome')?.textContent).toBe('Beat 2: you release en:hs.duct.fan.name.');
+    v.inst.dispose();
+    const lab = setup();
+    lab.at('lab-door', 'use');
+    lab.click('time-slow-shutter');
+    expect(lab.q('outcome')?.textContent).toBe('Beat 1: you slow en:hs.lab.shutter.name.');
+    lab.click('clock-step');
+    expect(lab.q('outcome')?.textContent).toBe('Beat 2: you wait.');
+    lab.inst.dispose();
+    const garden = setup({ from: played(GARDEN_ENTRY) });
+    garden.click('time-hasten-cell');
+    expect(garden.q('outcome')?.textContent).toBe(`Beat ${garden.run()?.beat}: you hasten en:hs.garden.cell.name.`);
+  });
+
+  it('a clock tick never writes the line: the last outcome stays', () => {
+    const v = setup();
+    v.at('lab-door', 'use');
+    v.click('time-slow-shutter');
+    const said = v.q('outcome')?.textContent;
+    v.click('clock-start');
+    mc.fire(3);
+    expect(v.run()?.beat).toBe(4);
+    expect(v.q('outcome')?.textContent).toBe(said);
+  });
+
+  it('the lines exist in all 16 locales with their placeholders', () => {
+    expect(Object.keys(ADVENTURE_UI_MESSAGES)).toHaveLength(16);
+    for (const [locale, m] of Object.entries(ADVENTURE_UI_MESSAGES)) {
+      expect(m?.['adv.time.did.wait'], locale).toContain('{beat}');
+      for (const k of ['hold', 'slow', 'hasten', 'release']) {
+        const line = m?.[`adv.time.did.${k}`];
+        expect(line, `${locale} ${k}`).toContain('{beat}');
+        expect(line, `${locale} ${k}`).toContain('{obj}');
+      }
+    }
+  });
+});
+
 describe('time texts', () => {
   it('the panel uses only translated interface texts', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
