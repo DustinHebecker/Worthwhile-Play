@@ -57,14 +57,14 @@ export const abstractOf = (s: AdventureState): AState => ({
  * which things were picked up, learned or visited (that order only lays out lists), so states that differ
  * only in it behave alike — without this, every pickup order would count as a separate state.
  */
-export const keyOf = (s: AState): string => {
+export const keyOf = (s: AState, read?: ReadonlySet<string>): string => {
   const set = (xs: readonly string[]): string[] => [...xs].sort();
   return JSON.stringify([
     s.scene,
     Object.keys(s.flags).sort().map((f) => [f, s.flags[f]]),
     set(s.items),
     set(s.used),
-    set(s.clues),
+    set(read ? s.clues.filter((x) => read.has(x)) : s.clues),
     set(s.visited),
     set(s.goalsDone),
     s.dialogue && [s.dialogue.id, s.dialogue.node],
@@ -72,6 +72,29 @@ export const keyOf = (s: AState): string => {
     s.ended
   ]);
 };
+
+/**
+ * The clues some rule can tell apart: read by a condition (`knows`), part of a deduction, or answered by a
+ * hotspot when shown. Any other clue only fills the journal — no rule, goal or action depends on it — so
+ * the explorer may leave it out of a state's identity (`keyOf(s, readClues(c))`). Without this, every
+ * optional clue learned in an early chapter would double the states of every later chapter.
+ */
+export function readClues(c: Compiled): ReadonlySet<string> {
+  const read = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        if (k === 'knows' && typeof x === 'string') read.add(x);
+        walk(x);
+      }
+    }
+  };
+  walk(c.adv);
+  for (const d of c.adv.deductions) d.clues.forEach((x) => read.add(x));
+  for (const h of c.hotspots.values()) Object.keys(h.clues ?? {}).forEach((x) => read.add(x));
+  return read;
+}
 
 const flagOf = (s: AState, f: string): number => (Object.hasOwn(s.flags, f) ? (s.flags[f] as number) : 0);
 
