@@ -600,15 +600,10 @@ function loose(order: readonly CompiledObject[], fail: (m: string) => void): voi
     if (o.on.some((host) => host !== undefined) && (o.def.holdable === true || o.def.scalable === true || o.def.rewindable === true)) fail(`${at}: a loose thing carries no marks (powers reach the object it rests on)`);
     hosts.set(o.def.id, [...on]);
   }
-  // Depth-first search for a cycle: white (absent), grey (on the path), black (done).
-  const mark = new Map<string, 'grey' | 'black'>();
-  const visit = (id: string): boolean => {
-    if (mark.get(id) === 'black') return false;
-    if (mark.get(id) === 'grey') return true;
-    mark.set(id, 'grey');
-    const cyclic = (hosts.get(id) ?? []).some(visit);
-    mark.set(id, 'black');
-    return cyclic;
-  };
-  for (const o of order) if (visit(o.def.id)) return fail(`time object "${o.def.id}": loose things rest on each other in a circle`);
+  // Whether following what an object rests on leads back to it (`path`: hosts already followed, so a circle
+  // elsewhere ends the walk). Rooms hold at most 16 objects.
+  const back = (target: string, id: string, path: readonly string[]): boolean =>
+    id === target || (!path.includes(id) && (hosts.get(id) as string[]).some((h) => back(target, h, [...path, id])));
+  const circle = order.find((o) => (hosts.get(o.def.id) as string[]).some((h) => back(o.def.id, h, [])));
+  if (circle) fail(`time object "${circle.def.id}": loose things rest on each other in a circle`);
 }

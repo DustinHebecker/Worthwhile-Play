@@ -157,11 +157,12 @@ export function powerRefusal(c: Compiled, s: AdventureState, power: Power, obj: 
 
 /**
  * First `blocked` entry of the object that refuses this power now (rules T4/T8), or -1. `into`: a rewind's target
- * state — an entry with `into` refuses only rewinds into one of its states ("solid in the way up there").
+ * state — an entry with `into` refuses only rewinds into one of its states ("solid in the way up there"); such an
+ * entry is always a rewind's (compile), so `into` is given whenever one is read.
  */
 export const blockedBy = (c: Compiled, s: AdventureState, o: CompiledObject, power: Power, into?: string): number =>
   (o.def.blocked ?? []).findIndex(
-    (b) => (b.power === undefined || b.power === power) && (b.into === undefined || (into !== undefined && b.into.includes(into))) && (b.when === undefined || holds(b.when, s, c))
+    (b) => (b.power === undefined || b.power === power) && (b.into === undefined || b.into.includes(into as string)) && (b.when === undefined || holds(b.when, s, c))
   );
 
 /** The state a rewind of k frames would return the object to (the ring holds more than k frames). */

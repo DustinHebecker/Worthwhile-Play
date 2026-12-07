@@ -207,6 +207,19 @@ describe('riding: content validation', () => {
     expect(compileErrors({ ...adv, time: { ...time, rooms: [...time.rooms, other] } })).toBe('Invalid adventure "crane":\n- time object "load": rests on "barge", which is not an object of its room');
   });
 
+  it('names the first object on a circle, also when an object before it only rests on the circle', () => {
+    const adv = withObjects((os) =>
+      os.map((o) =>
+        o.id === 'crate'
+          ? { ...o, rewindable: false, restsOn: { ground: 'load' } }
+          : o.id === 'jib'
+            ? { ...o, next: { clear: 'clear', over: 'over' }, restsOn: { over: 'load' } }
+            : { ...o, restsOn: { crate: 'jib' } }
+      )
+    );
+    expect(compileErrors(adv)).toBe('Invalid adventure "crane":\n- time object "jib": loose things rest on each other in a circle');
+  });
+
   it('chains are fine: a loose thing may rest on a loose thing (no circle)', () => {
     const adv = withObjects((os) => os.map((o) => (o.id === 'jib' ? { ...o, next: { clear: 'clear', over: 'over' }, restsOn: { over: 'load' } } : o)));
     expect(compileErrors(adv)).toBe('');
@@ -258,6 +271,22 @@ describe('riding: the independent interpreter agrees with the engine', () => {
       }),
       { numRuns: 100 }
     );
+  });
+
+  const everywhere = (adv: Adventure): number => {
+    const c = compile(adv);
+    const x = explore(c, 10_000);
+    expect(x.truncated).toBe(false);
+    for (let i = 0; i < x.states.length; i++) agree(c, play(c, pathTo(x, i)));
+    return x.states.length;
+  };
+  it.each<[string, Adventure]>([
+    ['a block into two states', withObject('crate', (o) => ({ ...o, blocked: [{ power: 'rewind', into: ['falling', 'hook'], when: { obj: 'jib', is: 'over' } }] }))],
+    ['a block of every power', withObject('crate', (o) => ({ ...o, blocked: [{ when: { obj: 'jib', is: 'over' } }] }))],
+    ['a block into a state without a condition', withObject('crate', (o) => ({ ...o, blocked: [{ power: 'rewind', into: ['falling'] }] }))],
+    ['rewind not granted', { ...CRANE, start: { ...CRANE.start, flags: { capacity: 1 } } }]
+  ])('on every reachable state with %s', (_, adv) => {
+    expect(everywhere(adv)).toBeGreaterThan(5);
   });
 
   it('the interpreter refuses exactly the rewinds into a blocked state', () => {

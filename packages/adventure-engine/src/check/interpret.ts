@@ -612,7 +612,8 @@ function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: At
       }, b >= 0 ? 0 : 1);
     }
     if (!has('rewind') || o.rewindable !== true) continue;
-    const frames = r.history[o.id] ?? [];
+    // Rewind granted and marked ⇒ the object has its frames.
+    const frames = r.history[o.id] as number[];
     for (let k = 1; k < frames.length; k++) {
       const b = blocked('rewind', named(o, frames[frames.length - 1 - k] as number));
       attempt({ a: 'power', power: 'rewind', obj: o.id, k }, (run) => {
