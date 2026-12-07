@@ -1,4 +1,7 @@
-import { VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Duel, type Network, type Rule, type Scene, type Verb } from './types';
+import {
+  POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Duel, type Network, type Rule, type Scene,
+  type TimeObject, type TimeRoom, type Verb
+} from './types';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -8,6 +11,26 @@ export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
  */
 export const isId = (v: unknown): v is string => typeof v === 'string' && ID_PATTERN.test(v) && !Object.prototype.hasOwnProperty.call(Object.prototype, v);
 export const MAX_FLAG = 1000;
+/** Size caps of time rooms (design § 5.1, § 9.5). */
+export const TIME_CAPS = { objects: 16, rewindable: 12, states: 32, every: 16, stages: 8 } as const;
+
+/** A time object with its transition table as state indexes. */
+export interface CompiledObject {
+  readonly def: TimeObject;
+  readonly room: string;
+  readonly every: number;
+  /** State index by state id. */
+  readonly index: ReadonlyMap<string, number>;
+  /** Successor index per state index. */
+  readonly next: readonly number[];
+  readonly rest: readonly boolean[];
+}
+
+export interface CompiledRoom {
+  readonly def: TimeRoom;
+  /** The room's objects in id order (the order in which they advance, § 9.3). */
+  readonly order: readonly CompiledObject[];
+}
 
 /** An adventure with lookup tables. Built once per adventure; the engine functions take it instead of the raw data. */
 export interface Compiled {
@@ -28,6 +51,11 @@ export interface Compiled {
   readonly endings: ReadonlySet<string>;
   readonly networks: ReadonlyMap<string, Network>;
   readonly duels: ReadonlyMap<string, Duel>;
+  readonly rooms: ReadonlyMap<string, CompiledRoom>;
+  /** Time room by its scene. */
+  readonly roomOfScene: ReadonlyMap<string, string>;
+  /** Time object by id (ids are unique across rooms). */
+  readonly objects: ReadonlyMap<string, CompiledObject>;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}+${b}` : `${b}+${a}`);
@@ -69,11 +97,20 @@ export function compile(adv: Adventure): Compiled {
   const networks = unique(adv.networks ?? [], 'network');
   const duels = unique(adv.duels ?? [], 'duel');
   for (const net of networks.values()) checkNetwork(net, flags, fail);
+  const { rooms, roomOfScene, objects } = indexTime(adv, scenes, flags, fail);
 
-  const cond = (c: Cond, where: string): void => {
-    if ('all' in c) return c.all.forEach((x) => cond(x, where));
-    if ('any' in c) return c.any.forEach((x) => cond(x, where));
-    if ('not' in c) return cond(c.not, where);
+  /** `room`: the time room whose objects the condition may read (inside a room only its own). */
+  const cond = (c: Cond, where: string, room?: string): void => {
+    if ('all' in c) return c.all.forEach((x) => cond(x, where, room));
+    if ('any' in c) return c.any.forEach((x) => cond(x, where, room));
+    if ('not' in c) return cond(c.not, where, room);
+    if ('obj' in c) return objRef(c.obj, c.is, where, room);
+    if ('room' in c) {
+      const r = rooms.get(c.room);
+      if (!r) return fail(`${where}: unknown time room "${c.room}"`);
+      if (c.stages !== undefined && (!Number.isInteger(c.stages) || c.stages < 1 || c.stages > r.def.stages.length)) fail(`${where}: time room "${c.room}" has no stage ${c.stages}`);
+      return;
+    }
     if ('flag' in c) {
       const max = flags.get(c.flag);
       if (max === undefined) return fail(`${where}: unknown flag "${c.flag}"`);
@@ -94,7 +131,18 @@ export function compile(adv: Adventure): Compiled {
     if ('goal' in c) return void (goals.has(c.goal) || fail(`${where}: unknown goal "${c.goal}"`));
     fail(`${where}: unknown condition ${JSON.stringify(c)}`);
   };
-  const effect = (e: Effect, where: string): void => {
+  const objRef = (obj: string, state: string, where: string, room: string | undefined): void => {
+    const o = objects.get(obj);
+    if (!o) return fail(`${where}: unknown time object "${obj}"`);
+    if (!o.index.has(state)) fail(`${where}: time object "${obj}" has no state "${state}"`);
+    if (room !== undefined && o.room !== room) fail(`${where}: time object "${obj}" belongs to another room`);
+  };
+  /** `room`: the time room whose objects the effect may change (`obj` effects exist only there). */
+  const effect = (e: Effect, where: string, room?: string): void => {
+    if ('obj' in e) {
+      if (room === undefined) return fail(`${where}: time objects can only be changed by physical actions inside their room`);
+      return objRef(e.obj, e.to, where, room);
+    }
     if ('set' in e || 'add' in e) {
       const id = 'set' in e ? e.set : e.add;
       const n = 'set' in e ? e.to : e.by;
@@ -120,10 +168,17 @@ export function compile(adv: Adventure): Compiled {
     }
     fail(`${where}: unknown effect ${JSON.stringify(e)}`);
   };
-  const rules = (list: readonly Rule[], where: string): void =>
+  /**
+   * `inRoom`: rules of a hotspot in a time-room scene — they may only change the room's objects (`changes`:
+   * physical actions, which cost a beat) or leave (`go`); everything global comes from solved stages (§ 9.2).
+   */
+  const rules = (list: readonly Rule[], where: string, inRoom?: { room: string; changes: boolean }): void =>
     list.forEach((r, n) => {
-      if (r.when) cond(r.when, `${where}[${n}]`);
-      r.then?.forEach((e) => effect(e, `${where}[${n}]`));
+      if (r.when) cond(r.when, `${where}[${n}]`, inRoom?.room);
+      r.then?.forEach((e) => {
+        if (inRoom && !('obj' in e) && !('go' in e)) fail(`${where}[${n}]: inside time room "${inRoom.room}" rules may only change time objects or leave`);
+        effect(e, `${where}[${n}]`, inRoom?.changes ? inRoom.room : undefined);
+      });
     });
 
   const hotspots = new Map<string, Hotspot>();
@@ -131,21 +186,24 @@ export function compile(adv: Adventure): Compiled {
     if (!isId(scene.region)) fail(`scene "${scene.id}": region "${scene.region}" is not a valid id`);
     unique(scene.hotspots, `hotspot in scene "${scene.id}"`);
     if (scene.onEnter) rules(scene.onEnter, `scene ${scene.id} onEnter`);
+    const room = roomOfScene.get(scene.id);
+    // Physical actions (take, use, use an item) cost a beat and may change time objects; reading never does.
+    const inRoom = (changes: boolean): { room: string; changes: boolean } | undefined => (room === undefined ? undefined : { room, changes });
     for (const hs of scene.hotspots) {
       const where = `hotspot ${scene.id}/${hs.id}`;
       hotspots.set(`${scene.id}/${hs.id}`, hs);
-      if (hs.visible) cond(hs.visible, where);
+      if (hs.visible) cond(hs.visible, where, room);
       for (const [verb, list] of Object.entries(hs.on ?? {})) {
         if (!VERBS.includes(verb as Verb)) fail(`${where}: unknown verb "${verb}"`);
-        rules(list, `${where} ${verb}`);
+        rules(list, `${where} ${verb}`, inRoom(verb === 'take' || verb === 'use'));
       }
       for (const [item, list] of Object.entries(hs.items ?? {})) {
         if (!items.has(item)) fail(`${where}: unknown item "${item}"`);
-        rules(list, `${where} item ${item}`);
+        rules(list, `${where} item ${item}`, inRoom(true));
       }
       for (const [clue, list] of Object.entries(hs.clues ?? {})) {
         if (!clues.has(clue)) fail(`${where}: unknown clue "${clue}"`);
-        rules(list, `${where} clue ${clue}`);
+        rules(list, `${where} clue ${clue}`, inRoom(false));
       }
     }
   }
@@ -197,6 +255,7 @@ export function compile(adv: Adventure): Compiled {
   for (const d of duels.values()) {
     const where = `duel "${d.id}"`;
     if (!scenes.has(d.scene)) fail(`${where}: unknown scene "${d.scene}"`);
+    if (roomOfScene.has(d.scene)) fail(`${where}: a fight cannot take place in a time room`);
     const own = [d.foe, d.self, d.step];
     for (const f of own) if (!flags.has(f)) fail(`${where}: "${f}" is not a flag`);
     if (new Set(own).size !== own.length) fail(`${where}: foe, self and step must be three different flags`);
@@ -220,6 +279,28 @@ export function compile(adv: Adventure): Compiled {
     d.won?.forEach((e) => effect(e, `${where} won`));
   }
 
+  for (const r of rooms.values()) {
+    const where = `time room "${r.def.id}"`;
+    r.def.stages.forEach((st, n) => {
+      for (const [obj, state] of Object.entries(st.entry ?? {})) objRef(obj, state, `${where} stage ${n} entry`, r.def.id);
+      cond(st.goal, `${where} stage ${n} goal`, r.def.id);
+      if (st.failure) cond(st.failure, `${where} stage ${n} failure`, r.def.id);
+      st.solved?.forEach((e) => effect(e, `${where} stage ${n} solved`));
+    });
+    r.def.rules?.forEach((rule, n) => {
+      cond(rule.when, `${where} rule ${n}`, r.def.id);
+      if (rule.then.length === 0) fail(`${where} rule ${n} changes nothing`);
+      rule.then.forEach((e) => ('obj' in e ? effect(e, `${where} rule ${n}`, r.def.id) : fail(`${where} rule ${n}: room rules may only change time objects`)));
+    });
+    for (const o of r.order) {
+      if (o.def.trigger) cond(o.def.trigger, `time object "${o.def.id}" trigger`, r.def.id);
+      o.def.blocked?.forEach((b, n) => {
+        if (b.power !== undefined && !POWERS.includes(b.power)) fail(`time object "${o.def.id}" blocked ${n}: unknown power "${b.power}"`);
+        if (b.when) cond(b.when, `time object "${o.def.id}" blocked ${n}`, r.def.id);
+      });
+    }
+  }
+
   if (!scenes.has(adv.start.scene)) fail(`start scene "${adv.start.scene}" is unknown`);
   for (const i of adv.start.items ?? []) if (!items.has(i)) fail(`start item "${i}" is unknown`);
   for (const [f, v] of Object.entries(adv.start.flags ?? {})) {
@@ -228,7 +309,70 @@ export function compile(adv: Adventure): Compiled {
   }
 
   if (errors.length > 0) throw new Error(`Invalid adventure "${adv.id}":\n- ${errors.join('\n- ')}`);
-  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels };
+  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels, rooms, roomOfScene, objects };
+}
+
+/**
+ * Indexes the time rooms and checks their shape (design § 9): the device's flags exist, each room sits in its
+ * own scene, objects sit on distinct hotspots of that scene, transition tables are total and name known states,
+ * and the size caps hold. Conditions and effects inside rooms are checked by `compile` with the other rules.
+ */
+function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: ReadonlyMap<string, number>, fail: (m: string) => void): Pick<Compiled, 'rooms' | 'roomOfScene' | 'objects'> {
+  const rooms = new Map<string, CompiledRoom>();
+  const roomOfScene = new Map<string, string>();
+  const objects = new Map<string, CompiledObject>();
+  const time = adv.time;
+  if (!time) return { rooms, roomOfScene, objects };
+  if (!flags.has(time.capacity)) fail(`time: capacity "${time.capacity}" is not a flag`);
+  for (const [power, flag] of Object.entries(time.powers)) {
+    if (!POWERS.includes(power as (typeof POWERS)[number])) fail(`time: unknown power "${power}"`);
+    if (flag === undefined || !flags.has(flag)) fail(`time: power "${power}" flag "${flag}" is not a flag`);
+  }
+  for (const room of time.rooms) {
+    const where = `time room "${room.id}"`;
+    if (!isId(room.id)) fail(`time room id "${room.id}" is not a valid id`);
+    if (rooms.has(room.id)) fail(`duplicate time room id "${room.id}"`);
+    const scene = scenes.get(room.scene);
+    if (!scene) fail(`${where}: unknown scene "${room.scene}"`);
+    if (roomOfScene.has(room.scene)) fail(`${where}: scene "${room.scene}" already has a time room`);
+    roomOfScene.set(room.scene, room.id);
+    if (room.stages.length === 0 || room.stages.length > TIME_CAPS.stages) fail(`${where} needs 1–${TIME_CAPS.stages} stages`);
+    if (room.objects.length === 0 || room.objects.length > TIME_CAPS.objects) fail(`${where} needs 1–${TIME_CAPS.objects} time objects`);
+    if (room.objects.filter((o) => o.rewindable).length > TIME_CAPS.rewindable) fail(`${where}: more than ${TIME_CAPS.rewindable} rewindable objects`);
+    const spots = new Set<string>();
+    const order: CompiledObject[] = [];
+    for (const o of room.objects) {
+      const at = `time object "${o.id}"`;
+      if (!isId(o.id)) fail(`time object id "${o.id}" is not a valid id`);
+      if (objects.has(o.id)) fail(`duplicate time object id "${o.id}"`);
+      if (!scene?.hotspots.some((h) => h.id === o.hs)) fail(`${at}: "${o.hs}" is not a hotspot of scene "${room.scene}"`);
+      if (spots.has(o.hs)) fail(`${at}: hotspot "${o.hs}" already holds a time object`);
+      spots.add(o.hs);
+      const every = o.every ?? 2;
+      if (!Number.isInteger(every) || every < 1 || every > TIME_CAPS.every) fail(`${at}: every must be an integer 1…${TIME_CAPS.every}`);
+      if (o.states.length === 0 || o.states.length > TIME_CAPS.states) fail(`${at} needs 1–${TIME_CAPS.states} states`);
+      const index = new Map<string, number>();
+      o.states.forEach((st, i) => {
+        if (!isId(st) || index.has(st)) fail(`${at}: bad or duplicate state "${st}"`);
+        index.set(st, i);
+      });
+      for (const from of Object.keys(o.next)) if (!index.has(from)) fail(`${at}: transition from unknown state "${from}"`);
+      const next = o.states.map((st) => {
+        const to = Object.hasOwn(o.next, st) ? o.next[st] : undefined;
+        if (to === undefined) fail(`${at}: no transition from state "${st}" (the table must be total)`);
+        else if (!index.has(to)) fail(`${at}: transition from "${st}" to unknown state "${to}"`);
+        return index.get(to ?? '') ?? 0;
+      });
+      for (const r of o.rest ?? []) if (!index.has(r)) fail(`${at}: unknown rest state "${r}"`);
+      const rest = o.states.map((st) => (o.rest ?? []).includes(st));
+      const compiled: CompiledObject = { def: o, room: room.id, every, index, next, rest };
+      objects.set(o.id, compiled);
+      order.push(compiled);
+    }
+    order.sort((a, b) => (a.def.id < b.def.id ? -1 : a.def.id > b.def.id ? 1 : 0));
+    rooms.set(room.id, { def: room, order });
+  }
+  return { rooms, roomOfScene, objects };
 }
 
 /** A network's basins and sluices are known flags, each basin once, and the sluices form no cycle. */

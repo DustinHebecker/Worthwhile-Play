@@ -10,6 +10,8 @@ import type { Adventure, Rule, Verb } from './types';
  *   dlg.<dialogue>.<node> | dlg.<dialogue>.<node>.<option>
  *   goal.<goal>.title | .hint.1-3     chapter.<chapter>     ending.<ending>
  *   duel.<duel>.name | .won | .lost | .intent.<intent> | .move.<move>  (name and moves label the fight panel)
+ *   room.<room>.solved.<stage> | .failed.<stage>   (stage = index; `failed` only for stages with a failure)
+ *   obj.<object>.<state> | obj.<object>.blocked.<n>  (a time object's state description; a refused power)
  *
  * `<n>` is the index of the rule in its list. Ids contain no dots, so keys are unambiguous.
  */
@@ -33,6 +35,10 @@ export const endingKey = (ending: string): string => `ending.${ending}`;
 export const intentKey = (duel: string, intent: string): string => `duel.${duel}.intent.${intent}`;
 export const duelKey = (duel: string, part: 'name' | 'won' | 'lost'): string => `duel.${duel}.${part}`;
 export const moveKey = (duel: string, move: string): string => `duel.${duel}.move.${move}`;
+
+export const roomKey = (room: string, outcome: 'solved' | 'failed', stage: number): string => `room.${room}.${outcome}.${stage}`;
+export const objStateKey = (obj: string, state: string): string => `obj.${obj}.${state}`;
+export const blockedKey = (obj: string, n: number): string => `obj.${obj}.blocked.${n}`;
 
 /** Every text key the adventure can show, in a stable order (the reference for translation completeness). */
 export function textKeys(adv: Adventure): string[] {
@@ -63,6 +69,16 @@ export function textKeys(adv: Adventure): string[] {
     keys.push(duelKey(d.id, 'name'), duelKey(d.id, 'won'), duelKey(d.id, 'lost'));
     for (const i of d.intents) keys.push(intentKey(d.id, i.id));
     for (const m of d.moves) keys.push(moveKey(d.id, m.id));
+  }
+  for (const room of adv.time?.rooms ?? []) {
+    room.stages.forEach((st, n) => {
+      keys.push(roomKey(room.id, 'solved', n));
+      if (st.failure) keys.push(roomKey(room.id, 'failed', n));
+    });
+    for (const o of room.objects) {
+      for (const st of o.states) keys.push(objStateKey(o.id, st));
+      o.blocked?.forEach((_, n) => keys.push(blockedKey(o.id, n)));
+    }
   }
   return keys;
 }

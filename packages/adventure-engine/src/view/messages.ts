@@ -52,7 +52,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Diese beiden passen nicht zusammen.",
     "adv.refuse.no-connection": "Diese Hinweise hängen nicht zusammen.",
     "adv.refuse.not-reachable": "Dorthin kommst du von hier nicht.",
-    "adv.refuse.no-hint": "Dazu gibt es keinen weiteren Tipp."
+    "adv.refuse.no-hint": "Dazu gibt es keinen weiteren Tipp.",
+    "adv.refuse.no-power": "Diese Fähigkeit hast du noch nicht.",
+    "adv.refuse.not-marked": "Darauf wirkt das nicht – es ist nicht markiert.",
+    "adv.refuse.busy": "Darauf wirkt schon ein Effekt. Löse ihn zuerst.",
+    "adv.refuse.capacity": "Mehr Effekte gleichzeitig schafft das Gerät nicht. Löse zuerst einen.",
+    "adv.refuse.beyond-memory": "So weit erinnert sich das Gerät nicht zurück."
   },
   en: {
     "adv.things": "Things here",
@@ -100,7 +105,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "These two do not go together.",
     "adv.refuse.no-connection": "These clues do not connect.",
     "adv.refuse.not-reachable": "You cannot go there from here.",
-    "adv.refuse.no-hint": "There is no further hint for this."
+    "adv.refuse.no-hint": "There is no further hint for this.",
+    "adv.refuse.no-power": "You do not have that power yet.",
+    "adv.refuse.not-marked": "That does not react to it – it is not marked.",
+    "adv.refuse.busy": "An effect is already on it. Release it first.",
+    "adv.refuse.capacity": "The device cannot hold more effects at once. Release one first.",
+    "adv.refuse.beyond-memory": "The device does not remember that far back."
   },
   nl: {
     "adv.things": "Hier is",
@@ -148,7 +158,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Deze twee passen niet bij elkaar.",
     "adv.refuse.no-connection": "Deze aanwijzingen hangen niet samen.",
     "adv.refuse.not-reachable": "Daar kom je vanaf hier niet.",
-    "adv.refuse.no-hint": "Hier is geen verdere tip voor."
+    "adv.refuse.no-hint": "Hier is geen verdere tip voor.",
+    "adv.refuse.no-power": "Die kracht heb je nog niet.",
+    "adv.refuse.not-marked": "Dat reageert er niet op – het is niet gemarkeerd.",
+    "adv.refuse.busy": "Daar werkt al een effect op. Laat het eerst los.",
+    "adv.refuse.capacity": "Meer effecten tegelijk kan het apparaat niet aan. Laat er eerst een los.",
+    "adv.refuse.beyond-memory": "Zo ver terug herinnert het apparaat zich niet."
   },
   es: {
     "adv.things": "Aquí hay",
@@ -196,7 +211,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Estos dos no encajan.",
     "adv.refuse.no-connection": "Estas pistas no están relacionadas.",
     "adv.refuse.not-reachable": "Desde aquí no se puede ir allí.",
-    "adv.refuse.no-hint": "No hay más ayudas para esto."
+    "adv.refuse.no-hint": "No hay más ayudas para esto.",
+    "adv.refuse.no-power": "Todavía no tienes ese poder.",
+    "adv.refuse.not-marked": "Eso no reacciona: no está marcado.",
+    "adv.refuse.busy": "Ya tiene un efecto. Suéltalo primero.",
+    "adv.refuse.capacity": "El dispositivo no admite más efectos a la vez. Suelta uno primero.",
+    "adv.refuse.beyond-memory": "El dispositivo no recuerda tan atrás."
   },
   fr: {
     "adv.things": "Ici",
@@ -244,7 +264,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Ces deux-là ne vont pas ensemble.",
     "adv.refuse.no-connection": "Ces indices ne sont pas liés.",
     "adv.refuse.not-reachable": "Impossible d’y aller d’ici.",
-    "adv.refuse.no-hint": "Il n’y a pas d’autre aide pour cela."
+    "adv.refuse.no-hint": "Il n’y a pas d’autre aide pour cela.",
+    "adv.refuse.no-power": "Tu n’as pas encore ce pouvoir.",
+    "adv.refuse.not-marked": "Cela ne réagit pas : ce n’est pas marqué.",
+    "adv.refuse.busy": "Un effet agit déjà dessus. Relâche-le d’abord.",
+    "adv.refuse.capacity": "L’appareil ne peut pas tenir plus d’effets à la fois. Relâches-en un d’abord.",
+    "adv.refuse.beyond-memory": "L’appareil ne se souvient pas d’aussi loin."
   },
   ru: {
     "adv.things": "Здесь есть",
@@ -292,7 +317,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Эти два предмета не сочетаются.",
     "adv.refuse.no-connection": "Эти улики не связаны.",
     "adv.refuse.not-reachable": "Отсюда туда не попасть.",
-    "adv.refuse.no-hint": "Других подсказок к этому нет."
+    "adv.refuse.no-hint": "Других подсказок к этому нет.",
+    "adv.refuse.no-power": "Этой способности у вас пока нет.",
+    "adv.refuse.not-marked": "На это не действует — объект не отмечен.",
+    "adv.refuse.busy": "На нём уже есть эффект. Сначала снимите его.",
+    "adv.refuse.capacity": "Прибор не удержит больше эффектов сразу. Сначала снимите один.",
+    "adv.refuse.beyond-memory": "Прибор не помнит так далеко назад."
   },
   "zh-Hans": {
     "adv.things": "这里有",
@@ -340,7 +370,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "这两样东西不能搭配。",
     "adv.refuse.no-connection": "这些线索之间没有联系。",
     "adv.refuse.not-reachable": "从这里去不了那里。",
-    "adv.refuse.no-hint": "这里没有更多提示了。"
+    "adv.refuse.no-hint": "这里没有更多提示了。",
+    "adv.refuse.no-power": "你还没有这种能力。",
+    "adv.refuse.not-marked": "它不受影响——没有标记。",
+    "adv.refuse.busy": "它已经受到一种效果作用。请先解除。",
+    "adv.refuse.capacity": "装置无法同时维持更多效果。请先解除一个。",
+    "adv.refuse.beyond-memory": "装置记不了那么久以前。"
   },
   ko: {
     "adv.things": "여기에 있는 것",
@@ -388,7 +423,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "이 둘은 어울리지 않습니다.",
     "adv.refuse.no-connection": "이 단서들은 서로 관련이 없습니다.",
     "adv.refuse.not-reachable": "여기서는 그곳에 갈 수 없습니다.",
-    "adv.refuse.no-hint": "이에 대한 추가 힌트가 없습니다."
+    "adv.refuse.no-hint": "이에 대한 추가 힌트가 없습니다.",
+    "adv.refuse.no-power": "아직 그 능력이 없습니다.",
+    "adv.refuse.not-marked": "그것은 반응하지 않습니다. 표시되지 않았습니다.",
+    "adv.refuse.busy": "이미 효과가 걸려 있습니다. 먼저 해제하세요.",
+    "adv.refuse.capacity": "장치는 더 많은 효과를 동시에 유지할 수 없습니다. 먼저 하나를 해제하세요.",
+    "adv.refuse.beyond-memory": "장치는 그렇게 먼 과거를 기억하지 못합니다."
   },
   ja: {
     "adv.things": "ここにあるもの",
@@ -436,7 +476,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "この2つは組み合わせられません。",
     "adv.refuse.no-connection": "これらの手がかりはつながりません。",
     "adv.refuse.not-reachable": "ここからそこへは行けません。",
-    "adv.refuse.no-hint": "これ以上のヒントはありません。"
+    "adv.refuse.no-hint": "これ以上のヒントはありません。",
+    "adv.refuse.no-power": "その力はまだ使えない。",
+    "adv.refuse.not-marked": "それには効かない――印がついていない。",
+    "adv.refuse.busy": "すでに効果がかかっている。先に解除しよう。",
+    "adv.refuse.capacity": "装置はこれ以上の効果を同時に保てない。先にひとつ解除しよう。",
+    "adv.refuse.beyond-memory": "装置はそこまで前を覚えていない。"
   },
   ar: {
     "adv.things": "هنا",
@@ -484,7 +529,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "هذان لا يتوافقان.",
     "adv.refuse.no-connection": "هذه الأدلة غير مترابطة.",
     "adv.refuse.not-reachable": "لا يمكن الذهاب إلى هناك من هنا.",
-    "adv.refuse.no-hint": "لا يوجد تلميح آخر لهذا."
+    "adv.refuse.no-hint": "لا يوجد تلميح آخر لهذا.",
+    "adv.refuse.no-power": "لا تملك هذه القدرة بعد.",
+    "adv.refuse.not-marked": "هذا لا يتأثر بها – فهو غير مُعلَّم.",
+    "adv.refuse.busy": "عليه تأثير بالفعل. أوقفه أولًا.",
+    "adv.refuse.capacity": "لا يستطيع الجهاز إبقاء تأثيرات أكثر في وقت واحد. أوقف واحدًا أولًا.",
+    "adv.refuse.beyond-memory": "لا يتذكر الجهاز إلى هذا الحد في الماضي."
   },
   pt: {
     "adv.things": "Aqui há",
@@ -532,7 +582,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Esses dois não combinam.",
     "adv.refuse.no-connection": "Essas pistas não se relacionam.",
     "adv.refuse.not-reachable": "Daqui não é possível ir até lá.",
-    "adv.refuse.no-hint": "Não há mais dicas para isso."
+    "adv.refuse.no-hint": "Não há mais dicas para isso.",
+    "adv.refuse.no-power": "Você ainda não tem esse poder.",
+    "adv.refuse.not-marked": "Isso não reage: não está marcado.",
+    "adv.refuse.busy": "Já há um efeito nisso. Solte-o primeiro.",
+    "adv.refuse.capacity": "O dispositivo não mantém mais efeitos ao mesmo tempo. Solte um primeiro.",
+    "adv.refuse.beyond-memory": "O dispositivo não se lembra de tão longe."
   },
   it: {
     "adv.things": "Qui c’è",
@@ -580,7 +635,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Questi due non vanno insieme.",
     "adv.refuse.no-connection": "Questi indizi non sono collegati.",
     "adv.refuse.not-reachable": "Da qui non si può andare lì.",
-    "adv.refuse.no-hint": "Non ci sono altri aiuti per questo."
+    "adv.refuse.no-hint": "Non ci sono altri aiuti per questo.",
+    "adv.refuse.no-power": "Non hai ancora quel potere.",
+    "adv.refuse.not-marked": "Non reagisce: non è segnato.",
+    "adv.refuse.busy": "C’è già un effetto. Rilascialo prima.",
+    "adv.refuse.capacity": "Il dispositivo non regge altri effetti insieme. Rilasciane prima uno.",
+    "adv.refuse.beyond-memory": "Il dispositivo non ricorda così indietro."
   },
   pl: {
     "adv.things": "Tutaj jest",
@@ -628,7 +688,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Te dwa nie pasują do siebie.",
     "adv.refuse.no-connection": "Te wskazówki nie są ze sobą powiązane.",
     "adv.refuse.not-reachable": "Stąd nie da się tam dojść.",
-    "adv.refuse.no-hint": "Nie ma więcej podpowiedzi do tego."
+    "adv.refuse.no-hint": "Nie ma więcej podpowiedzi do tego.",
+    "adv.refuse.no-power": "Nie masz jeszcze tej mocy.",
+    "adv.refuse.not-marked": "To na to nie działa – nie jest oznaczone.",
+    "adv.refuse.busy": "Działa już na to efekt. Najpierw go zwolnij.",
+    "adv.refuse.capacity": "Urządzenie nie utrzyma więcej efektów naraz. Najpierw zwolnij jeden.",
+    "adv.refuse.beyond-memory": "Urządzenie nie pamięta tak daleko wstecz."
   },
   tr: {
     "adv.things": "Burada",
@@ -676,7 +741,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Bu ikisi birbirine uymuyor.",
     "adv.refuse.no-connection": "Bu ipuçları birbiriyle bağlantılı değil.",
     "adv.refuse.not-reachable": "Buradan oraya gidilemez.",
-    "adv.refuse.no-hint": "Bunun için başka yardım yok."
+    "adv.refuse.no-hint": "Bunun için başka yardım yok.",
+    "adv.refuse.no-power": "Bu güce henüz sahip değilsin.",
+    "adv.refuse.not-marked": "Bu ona tepki vermiyor – işaretli değil.",
+    "adv.refuse.busy": "Üzerinde zaten bir etki var. Önce onu bırak.",
+    "adv.refuse.capacity": "Cihaz aynı anda daha fazla etkiyi tutamaz. Önce birini bırak.",
+    "adv.refuse.beyond-memory": "Cihaz o kadar geriyi hatırlamıyor."
   },
   uk: {
     "adv.things": "Тут є",
@@ -724,7 +794,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "Ці двоє не поєднуються.",
     "adv.refuse.no-connection": "Ці сліди не пов’язані.",
     "adv.refuse.not-reachable": "Звідси туди не дістатися.",
-    "adv.refuse.no-hint": "Інших порад до цього немає."
+    "adv.refuse.no-hint": "Інших порад до цього немає.",
+    "adv.refuse.no-power": "Цієї здатності у вас ще немає.",
+    "adv.refuse.not-marked": "На це не діє — об’єкт не позначений.",
+    "adv.refuse.busy": "На ньому вже є ефект. Спершу зніміть його.",
+    "adv.refuse.capacity": "Прилад не втримає більше ефектів одночасно. Спершу зніміть один.",
+    "adv.refuse.beyond-memory": "Прилад не пам’ятає так далеко назад."
   },
   hi: {
     "adv.things": "यहाँ है",
@@ -772,7 +847,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.refuse.no-combination": "ये दोनों मेल नहीं खाते।",
     "adv.refuse.no-connection": "ये सुराग आपस में जुड़े नहीं हैं।",
     "adv.refuse.not-reachable": "यहाँ से वहाँ नहीं जा सकते।",
-    "adv.refuse.no-hint": "इसके लिए और कोई संकेत नहीं है।"
+    "adv.refuse.no-hint": "इसके लिए और कोई संकेत नहीं है।",
+    "adv.refuse.no-power": "यह शक्ति अभी आपके पास नहीं है।",
+    "adv.refuse.not-marked": "इस पर असर नहीं होता – यह चिह्नित नहीं है।",
+    "adv.refuse.busy": "इस पर पहले से एक प्रभाव है। पहले उसे छोड़ें।",
+    "adv.refuse.capacity": "उपकरण एक साथ इससे अधिक प्रभाव नहीं रख सकता। पहले एक छोड़ें।",
+    "adv.refuse.beyond-memory": "उपकरण इतना पीछे तक याद नहीं रखता।"
   }
 };
 

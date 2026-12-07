@@ -1,5 +1,6 @@
 export * from './types';
-export { compile, isId, ID_PATTERN, MAX_FLAG, pairKey, type Compiled } from './compile';
+export { compile, isId, ID_PATTERN, MAX_FLAG, pairKey, TIME_CAPS, type Compiled, type CompiledObject, type CompiledRoom } from './compile';
+export { MAX_ROUNDS, MAX_WAIT, RING, SUBSTEPS } from './time';
 export { activeDuel, activeGoals, available, HINT_TIERS, holds, initialState, isActionShape, LOG_MAX, MAX_HOPS, step, visibleHotspots } from './engine';
 export { canonicalJson, isValidAdventureState, stateHash } from './state';
 export { migrateAdventureState, type ContentMigrations } from './migrate';
