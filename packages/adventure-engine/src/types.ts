@@ -26,7 +26,9 @@ export type Cond =
   /** A time object of the room in progress is in the named state (false outside its room). */
   | { readonly obj: Id; readonly is: Id }
   /** At least `stages` stages of a time room are solved (default: all of them). */
-  | { readonly room: Id; readonly stages?: number };
+  | { readonly room: Id; readonly stages?: number }
+  /** A derived era fact (see `EraLink`): its `when` holds and the current era is its era or a later one. */
+  | { readonly link: Id };
 
 export type Effect =
   | { readonly set: Id; readonly to: number }
@@ -43,7 +45,12 @@ export type Effect =
   /** Plays one turn of a fight with the given move (see `Duel`). */
   | { readonly duel: Id; readonly move: Id }
   /** Puts a time object of the room in progress into a state (no-op outside its room). Only inside time rooms. */
-  | ObjEffect;
+  | ObjEffect
+  /**
+   * Story travel (design § 9.1, § 9.6): moves the player to the same location in another era — or to `at`, a scene
+   * of that era. The only way to change eras (map travel and `go` stay within one era).
+   */
+  | { readonly travelEra: Id; readonly at?: Id };
 
 export interface ObjEffect {
   readonly obj: Id;
@@ -85,6 +92,10 @@ export interface Scene {
   readonly onEnter?: readonly Rule[];
   /** Whether the map may travel to and from this scene once visited (default true). */
   readonly map?: boolean;
+  /** Adventures with eras: the era this scene belongs to (required there, forbidden elsewhere). */
+  readonly era?: Id;
+  /** The place this scene shows; the same location in other eras is another scene (`(location, era) → scene`). */
+  readonly location?: Id;
 }
 
 export interface Item {
@@ -258,6 +269,24 @@ export interface TimeContent {
   readonly rooms: readonly TimeRoom[];
 }
 
+// ── Eras (Adventure B, design § 9.1, § 9.6) ─────────────────────────────────────────────────────
+
+/** An era of the adventure's places (text `era.<id>.name`). `Adventure.eras` lists them earliest first. */
+export interface Era {
+  readonly id: Id;
+}
+
+/**
+ * A derived era fact (forward causality, rule T7): "a seedling planted in the earlier era ⇒ its roots have cracked
+ * the floor in the later one". `{ link: id }` holds while `when` holds and the current era is `era` or later.
+ * `when` may only read facts of earlier eras: era flags, time rooms in scenes of earlier eras, earlier links.
+ */
+export interface EraLink {
+  readonly id: Id;
+  readonly era: Id;
+  readonly when: Cond;
+}
+
 export interface Ending {
   readonly id: Id;
   readonly when: Cond;
@@ -267,8 +296,11 @@ export interface Adventure {
   readonly id: Id;
   readonly contentVersion: number;
   readonly start: { readonly scene: Id; readonly items?: readonly Id[]; readonly flags?: Readonly<Record<Id, number>> };
-  /** Flags are integers 0…max (0 = initial). */
-  readonly flags: Readonly<Record<Id, { readonly max: number }>>;
+  /**
+   * Flags are integers 0…max (0 = initial). `era`: the flag is a fact of that era's world (a planted seedling) —
+   * only that era's content may set it, and only content of that era or later ones may read it (§ 9.6).
+   */
+  readonly flags: Readonly<Record<Id, { readonly max: number; readonly era?: Id }>>;
   readonly scenes: readonly Scene[];
   readonly items: readonly Item[];
   readonly clues: readonly Clue[];
@@ -282,6 +314,10 @@ export interface Adventure {
   readonly duels?: readonly Duel[];
   /** Adventure B: time rooms and the device (design § 9). */
   readonly time?: TimeContent;
+  /** Adventure B: the eras, earliest first (design § 9.6). Without them nothing about eras applies. */
+  readonly eras?: readonly Era[];
+  /** Derived era facts (§ 9.6, T7). */
+  readonly links?: readonly EraLink[];
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────────
@@ -394,7 +430,9 @@ export type GameEvent =
   | { readonly type: 'goal'; readonly goal: Id }
   | { readonly type: 'chapter'; readonly chapter: Id }
   | { readonly type: 'ended'; readonly ending: Id }
-  | { readonly type: 'room'; readonly room: Id; readonly stage: number; readonly outcome: 'solved' | 'failed' };
+  | { readonly type: 'room'; readonly room: Id; readonly stage: number; readonly outcome: 'solved' | 'failed' }
+  /** Story travel arrived in another era. */
+  | { readonly type: 'era'; readonly era: Id };
 
 export type Outcome =
   | { readonly ok: true; readonly text: readonly string[]; readonly events: readonly GameEvent[] }

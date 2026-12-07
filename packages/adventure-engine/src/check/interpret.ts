@@ -116,10 +116,20 @@ const per = (o: TimeObject): number => o.every ?? 2;
 /** The named state of an object at a position. */
 const named = (o: TimeObject, pos: number): string => o.states[Math.trunc(pos / per(o))] as string;
 
+/** Eras, looked up from the raw adventure: the position of an era in `eras`, of a scene's era (-1: none). */
+const eraPos = (cc: Compiled, era: string | undefined): number => (cc.adv.eras ?? []).findIndex((e) => e.id === era);
+const sceneEraPos = (cc: Compiled, scene: string): number => eraPos(cc, cc.adv.scenes.find((x) => x.id === scene)?.era);
+
 export function test(c: Cond, s: AState, cc?: Compiled): boolean {
   const kind = Object.keys(c).find((k) => k !== 'eq' && k !== 'gte' && k !== 'lte' && k !== 'is' && k !== 'stages');
   const v = (c as Record<string, unknown>)[kind ?? ''];
   switch (kind) {
+    case 'link': {
+      // A derived fact of a later era does not exist yet in an earlier one.
+      const link = cc?.adv.links?.find((l) => l.id === v);
+      if (!cc || !link || sceneEraPos(cc, s.scene) < eraPos(cc, link.era)) return false;
+      return test(link.when, s, cc);
+    }
     case 'obj': {
       const room = s.room && cc ? roomDef(cc, s.room.id) : undefined;
       const o = room ? objDef(room, v as string) : undefined;
@@ -304,6 +314,13 @@ class Run {
     const s = this.s;
     if ('obj' in e) {
       this.setObj(e.obj, e.to);
+      return;
+    }
+    if ('travelEra' in e) {
+      // Written independently of the engine: search the scenes for the same place in the target era.
+      const here = this.c.adv.scenes.find((x) => x.id === s.scene);
+      const target = e.at ?? this.c.adv.scenes.find((x) => x.era === e.travelEra && x.location !== undefined && x.location === here?.location)?.id;
+      if (target !== undefined) this.enter(target, depth + 1);
       return;
     }
     const [kind] = Object.keys(e);
@@ -524,7 +541,9 @@ export function moves(c: Compiled, s: AState): Move[] {
   if (s.room) roomMoves(c, s, spots, attempt);
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
-      if (scene === s.scene || c.scenes.get(scene)?.map === false || c.scenes.get(scene)?.region !== c.scenes.get(s.scene)?.region) continue;
+      const to = c.scenes.get(scene);
+      const here = c.scenes.get(s.scene);
+      if (scene === s.scene || to?.map === false || to?.region !== here?.region || to?.era !== here?.era) continue;
       attempt({ a: 'travel', scene }, (run) => {
         run.enter(scene, 0);
         return true;

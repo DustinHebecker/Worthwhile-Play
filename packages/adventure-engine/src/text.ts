@@ -12,6 +12,7 @@ import type { Adventure, Rule, Verb } from './types';
  *   duel.<duel>.name | .won | .lost | .intent.<intent> | .move.<move>  (name and moves label the fight panel)
  *   room.<room>.solved.<stage> | .failed.<stage>   (stage = index; `failed` only for stages with a failure)
  *   obj.<object>.<state> | obj.<object>.blocked.<n>  (a time object's state description; a refused power)
+ *   era.<era>.name   (the era badge in the scene header)
  *
  * `<n>` is the index of the rule in its list. Ids contain no dots, so keys are unambiguous.
  */
@@ -39,6 +40,7 @@ export const moveKey = (duel: string, move: string): string => `duel.${duel}.mov
 export const roomKey = (room: string, outcome: 'solved' | 'failed', stage: number): string => `room.${room}.${outcome}.${stage}`;
 export const objStateKey = (obj: string, state: string): string => `obj.${obj}.${state}`;
 export const blockedKey = (obj: string, n: number): string => `obj.${obj}.blocked.${n}`;
+export const eraKey = (era: string): string => `era.${era}.name`;
 
 /** Every text key the adventure can show, in a stable order (the reference for translation completeness). */
 export function textKeys(adv: Adventure): string[] {
@@ -80,5 +82,6 @@ export function textKeys(adv: Adventure): string[] {
       o.blocked?.forEach((_, n) => keys.push(blockedKey(o.id, n)));
     }
   }
+  for (const era of adv.eras ?? []) keys.push(eraKey(era.id));
   return keys;
 }

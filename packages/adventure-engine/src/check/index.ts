@@ -7,6 +7,7 @@ import { MAX_HOPS } from '../engine';
 import { textKeys } from '../text';
 import type { Adventure, Cond, Effect, Rule, Shape } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
+import { keyOf, moves, type AState } from './interpret';
 
 export { abstractOf, keyOf, moves, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
@@ -19,6 +20,8 @@ export const MIN_TARGET = 110;
 export const DEFAULT_BUDGET = 200_000;
 /** Longest shortest solution of a time-room stage, in beats (design § 9.3). */
 export const MAX_ROOM_BEATS = 60;
+/** Story travels between eras on the shortest solution (design § 9.1: "at most ~4 times per playthrough"). */
+export const MAX_ERA_TRAVELS = 4;
 
 export type Catalogues = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
@@ -41,6 +44,8 @@ export interface CheckReport {
     readonly endings: Readonly<Record<string, number>>;
     /** Time rooms: beats on the shortest solution per `room/stage` (the longest over the contexts it is entered in). */
     readonly rooms: Readonly<Record<string, number>>;
+    /** Adventures with eras: changes of era on the shortest solution. */
+    readonly eraTravels?: number;
   };
 }
 
@@ -52,7 +57,7 @@ const placeholders = (t: string): string => [...t.matchAll(PLACEHOLDER)].map((m)
 const isRuleKey = (k: string): boolean => {
   const parts = k.split('.');
   const kind = parts[0] ?? '';
-  if (kind === 'goal' || kind === 'item' || kind === 'clue') return false;
+  if (kind === 'goal' || kind === 'item' || kind === 'clue' || kind === 'era') return false;
   if (kind === 'scene') return parts.length !== 3;
   if (kind === 'hs') return parts.length !== 4;
   // A fight's name is shown by the view's fight status, not by a rule.
@@ -113,6 +118,7 @@ function usage(adv: Adventure): { conds: Cond[]; effects: Effect[] } {
   }
   adv.chapters.forEach((ch) => addCond(ch.done));
   adv.endings.forEach((e) => addCond(e.when));
+  adv.links?.forEach((l) => addCond(l.when));
   return { conds: cs, effects: es };
 }
 
@@ -245,7 +251,61 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   const noGoal = x.states.findIndex((s) => s.ended === null && s.dialogue === null && openGoals(c, s).length === 0);
   if (noGoal >= 0) errors.push(`no open goal (so no hint) after: ${show(pathTo(x, noGoal))}`);
   const rooms = x.truncated ? {} : roomChecks(x, errors);
-  return { states: x.states.length, edges: x.edges.reduce((n, e) => n + e.length, 0), shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1, endings, rooms };
+  const metrics = { states: x.states.length, edges: x.edges.reduce((n, e) => n + e.length, 0), shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1, endings, rooms };
+  if (c.eras.size === 0) return metrics;
+  if (!x.truncated) forwardOnly(c, x, errors);
+  return { ...metrics, eraTravels: eraTravels(c, x, errors) };
+}
+
+/** Changes of era along the shortest solution (story travel, § 9.1); more than MAX_ERA_TRAVELS is an error. */
+function eraTravels(c: Compiled, x: Exploration, errors: string[]): number {
+  const end = x.states.findIndex((s) => s.ended !== null);
+  if (end < 0) return 0;
+  const eras: number[] = [];
+  for (let i: number | undefined = end; i !== undefined; i = x.parent[i]?.[0]) eras.unshift(c.sceneEra.get(x.states[i]?.scene ?? '') ?? -1);
+  const n = eras.filter((e, i) => i > 0 && e !== eras[i - 1]).length;
+  if (n > MAX_ERA_TRAVELS) errors.push(`story travel: the shortest solution changes the era ${n} times (at most ${MAX_ERA_TRAVELS}, design § 9.1)`);
+  return n;
+}
+
+/**
+ * P13, forward causality (§ 9.6, T7): in every reachable state, what the player can do and what it leads to must not
+ * depend on facts of a later era than the current one (era flags and solved time rooms of later-era scenes). The
+ * check compares every state with a copy whose later-era facts are reset: the same moves must exist, fire the same
+ * texts and lead to the same states (later-era facts set aside; a move that arrives in a later era is compared by
+ * its existence only — there those facts may matter). `compile` rejects backward reads where the era of the content
+ * is known; this finds them in content without a place (combinations, deductions, dialogues, goals, chapters).
+ */
+function forwardOnly(c: Compiled, x: Exploration, errors: string[]): void {
+  const laterFacts = (era: number): { flags: string[]; rooms: string[] } => ({
+    flags: [...c.flagEra].filter(([, e]) => e > era).map(([f]) => f),
+    rooms: [...c.rooms.values()].filter((r) => (c.sceneEra.get(r.def.scene) ?? -1) > era).map((r) => r.def.id)
+  });
+  const strip = (s: AState, later: { flags: string[]; rooms: string[] }): AState => {
+    const t = structuredClone(s);
+    for (const f of later.flags) delete t.flags[f];
+    for (const r of later.rooms) delete t.stages[r];
+    return t;
+  };
+  const signature = (s: AState, era: number, later: { flags: string[]; rooms: string[] }): string =>
+    JSON.stringify(
+      moves(c, s)
+        .map((m) => JSON.stringify((c.sceneEra.get(m.next.scene) ?? -1) > era ? [m.action] : [m.action, keyOf(strip(m.next, later)), [...m.fired].sort()]))
+        .sort()
+    );
+  let first = -1;
+  let count = 0;
+  x.states.forEach((s, i) => {
+    const era = c.sceneEra.get(s.scene) ?? -1;
+    const later = laterFacts(era);
+    const t = strip(s, later);
+    if (keyOf(t) === keyOf(s) || signature(s, era, later) === signature(t, era, later)) return;
+    count++;
+    if (first < 0) first = i;
+  });
+  if (first < 0) return;
+  const era = c.adv.eras?.[c.sceneEra.get(x.states[first]?.scene ?? '') ?? -1]?.id;
+  errors.push(`forward causality (P13): in ${count} state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "${era}" after: ${show(pathTo(x, first))}`);
 }
 
 /**

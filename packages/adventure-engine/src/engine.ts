@@ -59,6 +59,7 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
         w.events.push({ type: 'learned', clue: e.learn });
       }
     } else if ('go' in e) enter(w, e.go, hops + 1);
+    else if ('travelEra' in e) travelEra(w, e.travelEra, e.at, hops);
     else if ('obj' in e) {
       const run = s.time?.room;
       if (run) setObject(w.c, run, e.obj, e.to);
@@ -73,6 +74,18 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
       }
     }
   }
+}
+
+/**
+ * Story travel (§ 9.1, § 9.6): to `at`, or to the current scene's location in the target era (`compile` makes sure
+ * one of them exists where the effect can fire). The era is derived from the scene, so nothing else is stored.
+ */
+function travelEra(w: Work, era: string, at: string | undefined, hops: number): void {
+  const loc = w.c.scenes.get(w.s.scene)?.location;
+  const to = at ?? (loc === undefined ? undefined : w.c.sceneAt.get(`${loc}/${era}`));
+  if (to === undefined) return;
+  if (w.c.sceneEra.get(to) !== w.c.sceneEra.get(w.s.scene)) w.events.push({ type: 'era', era });
+  enter(w, to, hops + 1);
 }
 
 /** Lets a network's water settle: the first open sluice that can move a unit downhill does, until none can. */
@@ -207,11 +220,16 @@ export const visibleHotspots = (c: Compiled, s: AdventureState): Hotspot[] =>
 export const activeGoals = (c: Compiled, s: AdventureState): string[] =>
   c.adv.goals.filter((g) => !s.goalsDone.includes(g.id) && holds(g.active, s, c)).map((g) => g.id);
 
-/** The map travels between visited scenes of the current region (a region is a chapter's area: crossing to another one is a story step). */
+/**
+ * The map travels between visited scenes of the current region and era (a region is a chapter's area: crossing to
+ * another one is a story step; so is changing the era).
+ */
 const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean => {
   const to = c.scenes.get(scene);
   const here = c.scenes.get(s.scene);
-  return scene !== s.scene && s.visited.includes(scene) && to !== undefined && here !== undefined && to.map !== false && here.map !== false && to.region === here.region;
+  return (
+    scene !== s.scene && s.visited.includes(scene) && to !== undefined && here !== undefined && to.map !== false && here.map !== false && to.region === here.region && to.era === here.era
+  );
 };
 
 /** The fight of the current scene, while its foe still stands. */

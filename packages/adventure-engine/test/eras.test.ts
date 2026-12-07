@@ -1,0 +1,398 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import {
+  available, compile, holds, initialState, isValidAdventureState, stateHash, step, textKeys,
+  type Action, type Adventure, type AdventureState, type Compiled, type Cond, type Effect, type Hotspot, type Scene
+} from '../src';
+import { abstractOf, checkAdventure, explore, keyOf, MAX_ERA_TRAVELS, moves, pathTo, startState } from '../src/check';
+import { test as interpTest } from '../src/check/interpret';
+import { WATCHTOWER } from './fixture';
+import { EC, ERAS, ERAS_WALKTHROUGH } from './eras';
+
+const box = { x: 100, y: 100, w: 200, h: 200 };
+const play = (c: Compiled, actions: readonly Action[], from = initialState(c, 1)): AdventureState =>
+  actions.reduce((s, a) => {
+    const r = step(c, s, a);
+    expect(r.out.ok, `${JSON.stringify(a)} → ${JSON.stringify(r.out)}`).toBe(true);
+    return r.state;
+  }, from);
+const allTexts = (adv: Adventure) => ({ en: Object.fromEntries(textKeys(adv).map((k) => [k, k])) });
+const withScene = (id: string, change: (s: Scene) => Scene, adv: Adventure = ERAS): Adventure => ({ ...adv, scenes: adv.scenes.map((s) => (s.id === id ? change(s) : s)) });
+const addSpot = (id: string, hs: Hotspot, adv: Adventure = ERAS): Adventure => withScene(id, (s) => ({ ...s, hotspots: [...s.hotspots, hs] }), adv);
+const compileErrors = (adv: Adventure): string => {
+  try {
+    compile(adv);
+    return '';
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
+
+/** In the past, right after story travel. */
+const PAST = ERAS_WALKTHROUGH.slice(0, 1);
+/** Back in the past hall with the seedling rooted. */
+const PLANTED = ERAS_WALKTHROUGH.slice(0, 4);
+/** Back now, before going down. */
+const BACK = ERAS_WALKTHROUGH.slice(0, 5);
+
+describe('eras: story travel (§ 9.1, § 9.6)', () => {
+  it('moves to the same location in the target era and reports the new era', () => {
+    const s0 = initialState(EC, 1);
+    const r = step(EC, s0, { a: 'use', hs: 'console' });
+    expect(r.out.ok).toBe(true);
+    expect(r.state.scene).toBe('hall-past');
+    expect(r.state.flags['console-on']).toBe(1);
+    expect(r.out.ok && r.out.events).toEqual([{ type: 'era', era: 'past' }, { type: 'moved', scene: 'hall-past' }]);
+    expect(r.state.visited).toEqual(['hall-now', 'hall-past']);
+  });
+
+  it('stores nothing new: the era is the current scene’s, so a state has the same shape as before', () => {
+    const s = play(EC, PAST);
+    expect(Object.keys(s).sort()).toEqual(Object.keys(initialState(EC, 1)).sort());
+    expect(EC.sceneEra.get(s.scene)).toBe(0);
+  });
+
+  it('goes to `at` when given', () => {
+    const adv = withScene('hall-now', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'jump', shape: box, on: { use: [{ then: [{ travelEra: 'past', at: 'planter' }] }] } }] }));
+    const c = compile(adv);
+    const r = step(c, initialState(c, 1), { a: 'use', hs: 'jump' });
+    expect(r.state.scene).toBe('planter');
+    expect(r.state.time?.room?.id).toBe('planter');
+    expect(r.out.ok && r.out.events[0]).toEqual({ type: 'era', era: 'past' });
+  });
+
+  it('runs the arrival scene’s onEnter rules', () => {
+    const adv = withScene('hall-past', (s) => ({ ...s, onEnter: [{ when: { not: { visited: 'planter' } } }] }));
+    const c = compile(adv);
+    const r = step(c, initialState(c, 1), { a: 'use', hs: 'console' });
+    expect(r.out.ok && r.out.text).toEqual(['hs.hall-now.console.use.0', 'scene.hall-past.enter.0']);
+  });
+
+  it('the shortest playthrough travels twice and ends in the vault', () => {
+    const s = play(EC, ERAS_WALKTHROUGH);
+    expect(s.ended).toBe('found');
+    expect(s.visited).toEqual(['hall-now', 'hall-past', 'planter', 'vault']);
+  });
+
+  it('a story travel without a target stays put (content `compile` rejects; the engine must not throw)', () => {
+    const forged: Compiled = { ...EC, sceneAt: new Map() };
+    const r = step(forged, initialState(forged, 1), { a: 'use', hs: 'console' });
+    expect(r.out.ok).toBe(true);
+    expect(r.state.scene).toBe('hall-now');
+    expect(r.out.ok && r.out.events).toEqual([]);
+  });
+});
+
+describe('eras: the map never crosses eras', () => {
+  it('travels within the era, never to a visited scene of another era in the same region', () => {
+    const s = play(EC, [...BACK, { a: 'use', hs: 'store-door' }]);
+    const travel = available(EC, s).filter((a) => a.a === 'travel');
+    expect(travel).toEqual([{ a: 'travel', scene: 'hall-now' }]);
+    expect(step(EC, s, { a: 'travel', scene: 'hall-past' }).out).toEqual({ ok: false, reason: 'not-reachable' });
+    expect(step(EC, s, { a: 'travel', scene: 'planter' }).out).toEqual({ ok: false, reason: 'not-reachable' });
+    const past = play(EC, PLANTED);
+    expect(available(EC, past).filter((a) => a.a === 'travel')).toEqual([{ a: 'travel', scene: 'planter' }]);
+  });
+
+  it('the interpreter applies the same boundary', () => {
+    const s = abstractOf(play(EC, [...BACK, { a: 'use', hs: 'store-door' }]));
+    expect(moves(EC, s).filter((m) => m.action.a === 'travel').map((m) => m.action)).toEqual([{ a: 'travel', scene: 'hall-now' }]);
+  });
+});
+
+describe('eras: derived links (forward causality, T7)', () => {
+  const roots: Cond = { link: 'roots' };
+
+  it('hold from their era on, while their earlier-era fact holds', () => {
+    const now = initialState(EC, 1);
+    expect(holds(roots, now, EC)).toBe(false);
+    const planted = play(EC, PLANTED);
+    expect(planted.flags.planted).toBe(1);
+    // In the past the later fact does not exist yet.
+    expect(holds(roots, planted, EC)).toBe(false);
+    expect(holds(roots, { ...planted, scene: 'hall-now' }, EC)).toBe(true);
+    expect(holds(roots, { ...now, scene: 'hall-now', flags: { planted: 1 } }, EC)).toBe(true);
+  });
+
+  it('are false without the compiled adventure, or for an unknown link', () => {
+    const s = { ...play(EC, BACK) };
+    expect(holds(roots, s)).toBe(false);
+    expect(holds({ link: 'nope' }, s, EC)).toBe(false);
+  });
+
+  it('the interpreter agrees, also before the link’s era', () => {
+    for (const s of [initialState(EC, 1), play(EC, PLANTED), play(EC, BACK)]) expect(interpTest(roots, abstractOf(s), EC)).toBe(holds(roots, s, EC));
+    expect(interpTest(roots, abstractOf(play(EC, BACK)))).toBe(false);
+    expect(interpTest({ link: 'nope' }, abstractOf(play(EC, BACK)), EC)).toBe(false);
+  });
+
+  it('open a new route: the crack appears only after planting in the past', () => {
+    // The beacon does nothing before the seedling has rooted.
+    expect(step(EC, play(EC, PAST), { a: 'use', hs: 'beacon' }).state.scene).toBe('hall-past');
+    const back = play(EC, BACK);
+    expect(back.scene).toBe('hall-now');
+    expect(available(EC, back)).toContainEqual({ a: 'use', hs: 'crack' });
+    expect(available(EC, initialState(EC, 1))).not.toContainEqual({ a: 'use', hs: 'crack' });
+  });
+
+  it('chain: a link may read a link of an earlier era', () => {
+    const adv: Adventure = { ...ERAS, eras: [{ id: 'past' }, { id: 'mid' }, { id: 'now' }], links: [{ id: 'sapling', era: 'mid', when: { flag: 'planted' } }, { id: 'roots', era: 'now', when: { link: 'sapling' } }] };
+    const c = compile(adv);
+    expect(holds({ link: 'roots' }, { ...play(c, PLANTED), scene: 'hall-now' }, c)).toBe(true);
+  });
+});
+
+describe('eras: saves', () => {
+  it('a state in each era survives JSON and validates; play continues the same', () => {
+    for (const n of [1, 3, 4, 5]) {
+      const s = play(EC, ERAS_WALKTHROUGH.slice(0, n));
+      const back = JSON.parse(JSON.stringify(s)) as unknown;
+      expect(isValidAdventureState(EC, back)).toBe(true);
+      const rest = ERAS_WALKTHROUGH.slice(n);
+      expect(stateHash(play(EC, rest, back as AdventureState))).toBe(stateHash(play(EC, rest, s)));
+    }
+  });
+
+  it('adventures without eras keep their states and hashes (no era field anywhere)', () => {
+    const c = compile(WATCHTOWER);
+    const s = initialState(c, 7);
+    expect(c.eras.size).toBe(0);
+    expect(c.sceneEra.size).toBe(0);
+    expect(JSON.stringify(s)).not.toContain('era');
+  });
+});
+
+describe('eras: content validation', () => {
+  const expectError = (adv: Adventure, msg: string): void => expect(compileErrors(adv)).toContain(msg);
+
+  it('accepts the fixture', () => {
+    expect(compileErrors(ERAS)).toBe('');
+  });
+
+  it('era ids: valid and unique', () => {
+    expectError({ ...ERAS, eras: [{ id: 'past' }, { id: 'past' }, { id: 'now' }] }, 'duplicate era id "past"');
+    expectError({ ...ERAS, eras: [{ id: 'Past' }, { id: 'now' }] }, 'era id "Past" is not a valid id');
+  });
+
+  it('scenes: a known era required with eras; era and location forbidden without', () => {
+    expectError(withScene('store', ({ era: _, ...s }) => s), 'scene "store": needs a known era (got "undefined")');
+    expectError(withScene('store', (s) => ({ ...s, era: 'later' })), 'scene "store": needs a known era (got "later")');
+    const { eras: _e, ...noEras } = ERAS;
+    expectError(noEras, 'scene "hall-now": era and location need eras (Adventure.eras)');
+    expectError(noEras, 'links need eras (Adventure.eras)');
+    expectError({ ...WATCHTOWER, scenes: WATCHTOWER.scenes.map((s, i) => (i === 0 ? { ...s, location: 'x' } : s)) }, 'era and location need eras');
+  });
+
+  it('(location, era) → scene is unique; locations are ids', () => {
+    expectError(withScene('store', (s) => ({ ...s, location: 'hall' })), 'scene "store": location "hall" already has scene "hall-now" in era "now"');
+    expectError(withScene('store', (s) => ({ ...s, location: 'Hall' })), 'scene "store": location "Hall" is not a valid id');
+    // The same location in two eras is the point.
+    expect(compileErrors(withScene('store', (s) => ({ ...s, location: 'store' })))).toBe('');
+  });
+
+  it('flags: an era fact names a known era', () => {
+    expectError({ ...ERAS, flags: { ...ERAS.flags, planted: { max: 1, era: 'later' } } }, 'flag "planted": unknown era "later"');
+  });
+
+  it('device, fight and network flags cannot be era facts', () => {
+    expectError({ ...ERAS, flags: { ...ERAS.flags, capacity: { max: 1, era: 'now' } } }, 'flag "capacity" belongs to the device or a network and cannot be an era fact');
+    const fight: Adventure = {
+      ...ERAS,
+      flags: { ...ERAS.flags, foe: { max: 1, era: 'now' }, self: { max: 2 }, step: { max: 1 } },
+      duels: [{ id: 'd', scene: 'store', foe: 'foe', self: 'self', step: 'step', intents: [{ id: 'i', hits: 1 }], moves: [{ id: 'm', damage: 1 }] }]
+    };
+    expectError(fight, 'duel "d": fight flag "foe" cannot be an era fact');
+    const net: Adventure = {
+      ...ERAS,
+      flags: { ...ERAS.flags, a: { max: 1, era: 'now' }, b: { max: 1 }, sl: { max: 1 } },
+      networks: [{ id: 'n', basins: ['a', 'b'], sluices: [{ flag: 'sl', from: 'a', to: 'b' }] }]
+    };
+    expectError(net, 'flag "a" belongs to the device or a network and cannot be an era fact');
+  });
+
+  it('era facts are set only by content of their era', () => {
+    expectError(addSpot('hall-now', { id: 'x', shape: box, on: { use: [{ then: [{ set: 'planted', to: 1 }] }] } }), 'hotspot hall-now/x use[0]: flag "planted" is a fact of era "past": only scenes and time rooms of that era may set it');
+    const combo: Adventure = { ...ERAS, items: [{ id: 'a' }, { id: 'b' }], start: { ...ERAS.start, items: ['a', 'b'] }, combinations: [{ items: ['a', 'b'], rules: [{ then: [{ add: 'planted', by: 1 }] }] }] };
+    expectError(combo, 'combination a+b[0]: flag "planted" is a fact of era "past"');
+  });
+
+  it('backward reads: content of an era reads no fact of a later era (flag, room, link)', () => {
+    expectError(addSpot('hall-past', { id: 'x', shape: box, visible: { flag: 'console-on' } }), 'hotspot hall-past/x: reads flag "console-on", a fact of a later era (changes flow only forward)');
+    expectError(addSpot('hall-past', { id: 'x', shape: box, visible: { link: 'roots' } }), 'hotspot hall-past/x: reads link "roots", a fact of a later era');
+    const lateRoom: Adventure = { ...ERAS, time: { ...ERAS.time!, rooms: [{ ...ERAS.time!.rooms[0]!, scene: 'store', objects: [{ ...ERAS.time!.rooms[0]!.objects[0]!, hs: 'back' }], stages: [{ goal: { obj: 'seedling', is: 'rooted' } }] }] } };
+    expectError(addSpot('hall-past', { id: 'x', shape: box, on: { use: [{ when: { room: 'planter' } }] } }, lateRoom), 'hotspot hall-past/x use[0]: reads time room "planter", a fact of a later era');
+    // Reading an earlier era's fact is forward causality.
+    expect(compileErrors(addSpot('hall-now', { id: 'x', shape: box, visible: { flag: 'planted' } }))).toBe('');
+  });
+
+  it('links: known era and ids; only earlier-era facts; no cycles', () => {
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'later', when: { flag: 'planted' } }] }, 'link "roots": unknown era "later"');
+    expectError({ ...ERAS, links: [...ERAS.links!, { id: 'roots', era: 'now', when: { flag: 'planted' } }] }, 'duplicate link id "roots"');
+    expectError(addSpot('hall-now', { id: 'x', shape: box, visible: { link: 'nope' } }), 'hotspot hall-now/x: unknown link "nope"');
+    // Backward: a past link reading a fact of now; same era is not earlier either.
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'past', when: { flag: 'console-on' } }] }, 'link "roots": reads flag "console-on", which is not a fact of an earlier era (backward link)');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { flag: 'console-on' } }] }, 'reads flag "console-on", which is not a fact of an earlier era');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { flag: 'capacity' } }] }, 'reads flag "capacity", which is not a fact of an earlier era');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'past', when: { room: 'planter' } }] }, 'reads time room "planter", which is not a fact of an earlier era');
+    expect(compileErrors({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { all: [{ room: 'planter' }, { not: { flag: 'planted', eq: 0 } }, { any: [{ flag: 'planted' }] }] } }] })).toBe('');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { visited: 'planter' } }] }, 'link "roots": a link reads only era facts (era flags, time rooms, other links), not {"visited":"planter"}');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { flag: 'nope' } }] }, 'link "roots": unknown flag "nope"');
+    const cycle: Adventure = { ...ERAS, links: [{ id: 'a', era: 'now', when: { link: 'b' } }, { id: 'b', era: 'now', when: { link: 'a' } }] };
+    expectError(cycle, 'links form a cycle through "a"');
+    expectError(cycle, 'link "a": reads link "b", which is not a fact of an earlier era (backward link)');
+    expectError({ ...ERAS, links: [{ id: 'a', era: 'now', when: { link: 'a' } }] }, 'links form a cycle through "a"');
+    expectError({ ...ERAS, links: [{ id: 'a', era: 'now', when: { link: 'zz' } }] }, 'link "a": reads link "zz", which is not a fact of an earlier era');
+  });
+
+  it('story travel: a known era, a target, not the current era; never from a dialogue', () => {
+    const travel = (e: Effect, where = 'hall-now'): Adventure => addSpot(where, { id: 'x', shape: box, on: { use: [{ then: [e] }] } });
+    expectError(travel({ travelEra: 'later' }), 'hotspot hall-now/x use[0]: unknown era "later"');
+    expectError(travel({ travelEra: 'now' }), 'hotspot hall-now/x use[0]: already in era "now"');
+    expectError(travel({ travelEra: 'past', at: 'nope' }), 'unknown scene "nope"');
+    expectError(travel({ travelEra: 'past', at: 'store' }), 'scene "store" is not in era "past"');
+    expectError(travel({ travelEra: 'past' }, 'store'), 'hotspot store/x use[0]: scene "store" has no location in era "past" (give `at`)');
+    expectError(travel({ travelEra: 'past' }, 'vault'), 'scene "vault" has no location in era "past"');
+    const combo = (e: Effect): Adventure => ({ ...ERAS, items: [{ id: 'a' }, { id: 'b' }], start: { ...ERAS.start, items: ['a', 'b'] }, combinations: [{ items: ['a', 'b'], rules: [{ then: [e] }] }] });
+    expectError(combo({ travelEra: 'past' }), 'combination a+b[0]: travel to era "past" needs a target scene (`at`): the current place is not known here');
+    expect(compileErrors(combo({ travelEra: 'past', at: 'hall-past' }))).toBe('');
+    const dlg: Adventure = { ...ERAS, dialogues: [{ id: 'd', nodes: [{ id: 'n', options: [{ id: 'o', then: [{ travelEra: 'past', at: 'hall-past' }], next: null }] }] }] };
+    expectError(dlg, 'dialogue d/n/o: dialogue options cannot start dialogues or change scenes');
+    // Inside a time room, hotspot rules only change objects or leave.
+    expectError(addSpot('planter', { id: 'x', shape: box, on: { use: [{ then: [{ travelEra: 'now', at: 'hall-now' }] }] } }), 'inside time room "planter" rules may only change time objects or leave');
+    // A solved stage may travel (story beat after a room).
+    const solvedTravel: Adventure = { ...ERAS, time: { ...ERAS.time!, rooms: [{ ...ERAS.time!.rooms[0]!, stages: [{ goal: { obj: 'seedling', is: 'rooted' }, solved: [{ set: 'planted', to: 1 }, { travelEra: 'now', at: 'hall-now' }] }] }] } };
+    expect(compileErrors(solvedTravel)).toBe('');
+  });
+
+  it('`go` never changes the era', () => {
+    expectError(addSpot('hall-now', { id: 'x', shape: box, on: { use: [{ then: [{ go: 'hall-past' }] }] } }), 'hotspot hall-now/x use[0]: "go" cannot change the era (story travel: travelEra)');
+  });
+
+  it('text keys: one name per era', () => {
+    expect(textKeys(ERAS).filter((k) => k.startsWith('era.'))).toEqual(['era.past.name', 'era.now.name']);
+    expect(textKeys(WATCHTOWER).some((k) => k.startsWith('era.'))).toBe(false);
+  });
+});
+
+describe('eras: the independent interpreter agrees with the engine', () => {
+  const agree = (c: Compiled, s: AdventureState): void => {
+    const abs = abstractOf(s);
+    const interp = new Map(moves(c, abs).map((m) => [JSON.stringify(m.action), keyOf(m.next)]));
+    const seen = new Set<string>();
+    for (const a of available(c, s)) {
+      if (a.a === 'select' || a.a === 'hint') continue;
+      const r = step(c, s, a);
+      const k = JSON.stringify(a);
+      const silentExamine = a.a === 'examine' && interp.get(k) === undefined && r.out.ok && keyOf(abstractOf(r.state)) === keyOf(abs);
+      if (silentExamine) continue;
+      expect(interp.get(k), `${k} in ${keyOf(abs)}`).toBe(r.out.ok ? keyOf(abstractOf(r.state)) : undefined);
+      seen.add(k);
+    }
+    for (const k of interp.keys()) expect(seen.has(k), `interpreter-only move ${k}`).toBe(true);
+  };
+
+  it('on the start state and every reachable state', () => {
+    expect(keyOf(startState(EC).state)).toBe(keyOf(abstractOf(initialState(EC, 1))));
+    const x = explore(EC, 10_000);
+    expect(x.truncated).toBe(false);
+    for (let i = 0; i < x.states.length; i++) {
+      const s = play(EC, pathTo(x, i));
+      expect(keyOf(abstractOf(s))).toBe(keyOf(x.states[i]!));
+      agree(EC, s);
+    }
+  });
+
+  it('on random walks', () => {
+    fc.assert(
+      fc.property(fc.array(fc.nat(10_000), { maxLength: 30 }), (choices) => {
+        let s = initialState(EC, 1);
+        for (const k of choices) {
+          agree(EC, s);
+          const acts = available(EC, s);
+          if (acts.length === 0) return;
+          s = step(EC, s, acts[k % acts.length] as Action).state;
+        }
+      }),
+      { numRuns: 100 }
+    );
+  });
+
+  it('travels with `at` alike', () => {
+    const adv: Adventure = { ...ERAS, items: [{ id: 'a' }, { id: 'b' }], start: { ...ERAS.start, items: ['a', 'b'] }, combinations: [{ items: ['a', 'b'], rules: [{ when: { in: 'hall-now' }, then: [{ travelEra: 'past', at: 'planter' }] }] }] };
+    const c = compile(adv);
+    agree(c, initialState(c, 1));
+    const m = moves(c, abstractOf(initialState(c, 1))).find((x) => x.action.a === 'combine');
+    expect(m?.next.scene).toBe('planter');
+  });
+});
+
+describe('eras: the checker', () => {
+  it('passes the fixture: metrics with era travels', () => {
+    const r = checkAdventure(ERAS, { texts: allTexts(ERAS) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.metrics.shortestSolution).toBe(ERAS_WALKTHROUGH.length);
+    expect(r.metrics.eraTravels).toBe(2);
+    expect(r.metrics.rooms).toEqual({ 'planter/0': 2 });
+  });
+
+  it('reports no era metric for adventures without eras', () => {
+    expect(checkAdventure(WATCHTOWER).metrics.eraTravels).toBeUndefined();
+  });
+
+  it('counts era flags read by links as read, and asks for era names', () => {
+    const texts = allTexts(ERAS);
+    delete (texts.en as Record<string, string>)['era.past.name'];
+    expect(checkAdventure(ERAS, { texts }).errors).toEqual(['en: missing text "era.past.name"']);
+  });
+
+  it(`reports more than ${MAX_ERA_TRAVELS} era travels on the shortest solution`, () => {
+    // The ending needs five trips by the jump buttons and the vault (now): six changes of era.
+    const adv: Adventure = {
+      ...withScene('hall-past', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'jump', shape: box, on: { use: [{ then: [{ add: 'trips', by: 1 }, { travelEra: 'now' }] }] } }] })),
+      flags: { ...ERAS.flags, trips: { max: 9 } },
+      endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { flag: 'trips', gte: 5 }] } }]
+    };
+    const looped = withScene('hall-now', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'jump', shape: box, on: { use: [{ then: [{ add: 'trips', by: 1 }, { travelEra: 'past' }] }] } }] }), adv);
+    const r = checkAdventure(looped);
+    expect(r.metrics.eraTravels).toBe(6);
+    expect(r.errors).toContain('story travel: the shortest solution changes the era 6 times (at most 4, design § 9.1)');
+  });
+
+  it('P13: reports an earlier era depending on a later-era fact through content without a place', () => {
+    // A combination (no era of its own) works in the past only because the console was switched on now.
+    const adv: Adventure = {
+      ...ERAS,
+      items: [{ id: 'lens' }, { id: 'strap' }],
+      clues: [{ id: 'glint' }],
+      start: { ...ERAS.start, items: ['lens', 'strap'] },
+      combinations: [{ items: ['lens', 'strap'], rules: [{ when: { all: [{ flag: 'console-on' }, { not: { visited: 'vault' } }] }, then: [{ learn: 'glint' }] }] }]
+    };
+    const errors = checkAdventure(adv).errors;
+    const p13 = errors.filter((e) => e.startsWith('forward causality (P13)'));
+    expect(p13).toHaveLength(1);
+    expect(p13[0]).toMatch(/^forward causality \(P13\): in \d+ state\(s\) of an earlier era, what the player can do depends on facts of a later era; first in era "past" after: \{"a":"use","hs":"console"\}$/);
+  });
+
+  it('P13: later-era solved rooms count as later facts too', () => {
+    // A goal (no era of its own) is done in the past only by a room solved now.
+    const lateRoom = ERAS.time!.rooms[0]!;
+    const adv: Adventure = {
+      ...withScene('store', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'lamp', shape: box }] })),
+      time: { ...ERAS.time!, rooms: [lateRoom, { id: 'lamp', scene: 'store', objects: [{ id: 'lamp', hs: 'lamp', states: ['off', 'on'], next: { off: 'on', on: 'on' } }], stages: [{ goal: { obj: 'lamp', is: 'on' } }] }] },
+      combinations: [{ items: ['lens', 'strap'], rules: [{ when: { room: 'lamp' }, then: [{ learn: 'glint' }] }] }],
+      items: [{ id: 'lens' }, { id: 'strap' }],
+      clues: [{ id: 'glint' }],
+      start: { ...ERAS.start, items: ['lens', 'strap'] },
+      scenes: [...withScene('store', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'lamp', shape: box }] })).scenes]
+    };
+    const errors = checkAdventure(adv).errors;
+    expect(errors.some((e) => e.startsWith('forward causality (P13)')), errors.join('\n')).toBe(true);
+  });
+
+  it('P13 holds on the fixture although `console-on` (now) is set throughout the past', () => {
+    const x = explore(EC, 10_000);
+    expect(x.states.some((s) => s.scene === 'hall-past' && s.flags['console-on'] === 1)).toBe(true);
+    expect(checkAdventure(ERAS).errors).toEqual([]);
+  });
+});
