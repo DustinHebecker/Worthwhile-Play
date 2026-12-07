@@ -38,6 +38,8 @@ export const GAMES: readonly GameEntry[] = [
   entry('hold-the-line', () => import('@wp/game-hold-the-line')),
   // Owner (2026-12-01): Adventure A's prologue public as a preview; it joins the large games (place 8).
   entry('adventure-a', () => import('@wp/game-adventure-a')),
+  // Owner (2026-12-07): Adventure B's chapter 1 public as a preview, right after Adventure A (place 9).
+  entry('adventure-b', () => import('@wp/game-adventure-b')),
   entry('chess', () => import('@wp/game-chess')),
   entry('minesweeper', () => import('@wp/game-minesweeper')),
   entry('word-guess', () => import('@wp/game-word-guess')),

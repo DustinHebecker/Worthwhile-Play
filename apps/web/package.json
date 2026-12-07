@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@wp/game-adventure-a": "workspace:*",
+    "@wp/game-adventure-b": "workspace:*",
     "@wp/game-ambiguity-detector": "workspace:*",
     "@wp/game-association": "workspace:*",
     "@wp/game-atlas-explorer": "workspace:*",

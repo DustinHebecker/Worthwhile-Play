@@ -85,7 +85,7 @@ Platform capabilities for games (host, ADRs 0002/0011/0012): preferences (small 
 | Strategy | Hybrid "Hold the Line": External Small / External Large / VS Small / VS Large | M7 | 🚧 | catalogue place 7; **VS Small** ("Duel", with production buildings and research by default, the shop as an option) and **External Small** ("Outside force", also alone) built, chosen on the start screen, endless by default (computer opponent easy/normal/hard); next External Large, VS Large; opponents: computer in v1, **hot-seat in the backlog** (owner 2026-10-31); shared core `@wp/td-core` |
 | Adventure | Adventure engine (scenes, hotspots, inventory, dialogue, flags) | M8 | 🚧 | core logic (E1), content checker (E2), view kit (E3) done; first playable slice (Adventure A prologue) public as a preview |
 | Adventure | Adventure A — original dark-fantasy exploration | M8 | 🚧 | prologue (A1) public as a preview (catalogue place 8, owner 2026-12-01); art style under owner review; design reference only |
-| Adventure | Adventure B — original temporal sci-fi (pause/slow/fast-forward/rewind/travel) | M8 | ⏳ | design reference only |
+| Adventure | Adventure B — original temporal sci-fi (pause/slow/fast-forward/rewind/travel) | M8 | 🚧 | time engine (T1, T1b, T2) done; chapter 1 (B1) public as a preview (catalogue place 9, owner 2026-12-07); design reference only |
 | AI | Local AI pack (WebLLM), AI interface, golden eval set | M9 | ⏳ | never required |
 
 ### Owner feedback on the small games (2026-10-14)
