@@ -433,6 +433,16 @@ describe('chooseMove', () => {
     expect(blocks).toBeGreaterThan(0);
   }, 60_000);
 
+  it('in a lost position, medium and hard still block the visible single threat (fast-check seed 344390693)', () => {
+    // Blocking column 2 opens the cell above it, which completes a diagonal: every move loses, so the search
+    // rates them all alike. The level must not look as if it overlooked the threat.
+    const lost = at(STD, B('....... ....... ....1.. ...12.. ...22.. 21.11..'), 2);
+    expect(analyse(lost, SEARCH_DEPTH.hard).best).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    for (const difficulty of ['medium', 'hard'] as const) {
+      for (let seed = 0; seed < 50; seed++) expect(chooseMove(lost, difficulty, createRngFromState(seed))).toBe(2);
+    }
+  });
+
   it('easy sometimes overlooks a single threat, depending on the PRNG', () => {
     const threat = at(STD, B('....... ....... ....... ....... 1.1.... 222.1..'), 1);
     expect(chooseMove(threat, 'easy', stubRng(0.99))).toBe(3);
