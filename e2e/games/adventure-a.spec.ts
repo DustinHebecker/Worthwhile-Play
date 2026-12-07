@@ -79,7 +79,8 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–7 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: the whole adventure (prologue and chapters 1–13) can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+  test.setTimeout(180_000);
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -285,8 +286,59 @@ test('adventure-a: prologue and chapters 1–7 can be played by tapping the pict
   for (const m of ['brace', 'jab', 'brace', 'brace', 'jab']) await id(page, `move-${m}`).click();
   await expect(id(page, 'fight')).toHaveCount(0);
   await tap('tunnel', 'use');
-  await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('canals-end');
+  await id(page, 'chapter-continue').click();
+  // Chapter 8: the old shafts. The carving orders the stones; a pebble down the side shaft turns the guardian.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.shaft-mouth.name'] as string);
+  await tap('relief-door', 'use');
+  for (const st of ['stone-2', 'stone-3', 'stone-3']) await tap(st, 'use');
+  await tap('door', 'use');
+  await tap('rubble', 'take');
+  await select('pebbles');
+  await tap('well', 'useItem');
+  await tap('passage', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 9: the echo halls. Mirrors carry the light; the echoes answer; the lens beats the warden's shade.
+  await tap('mirror-1', 'use');
+  await tap('mirror-2', 'use');
+  await tap('crystal', 'use');
+  await tap('crystal', 'take');
+  await tap('echoes', 'talk');
+  for (const o of ['why', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('archway', 'use');
+  for (const m of ['flash', 'step-back', 'duck', 'duck', 'flash', 'step-back', 'duck', 'duck', 'flash']) await id(page, `move-${m}`).click();
+  await tap('gate', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 10: the wall of names. A rubbing and the founding stone name seat one.
+  await tap('lectern', 'take');
+  await tap('brazier', 'take');
+  await id(page, 'item-charcoal').click();
+  await id(page, 'item-vellum').click();
+  await select('rubbing-kit');
+  await tap('wall', 'useItem');
+  await tap('founding-stone', 'examine');
+  await connect('rubbing', 'guild-stone');
+  await tap('stair', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 11: the guardian in two phases; the lens lights the beam; the great weight balances it.
+  for (const m of ['strike', 'leap', 'brace', 'strike', 'shine', 'shield', 'kneel', 'shine']) await id(page, `move-${m}`).click();
+  await tap('gate', 'use');
+  await select('lens');
+  await tap('socket', 'useItem');
+  await tap('great-weight', 'use');
+  await tap('inner-gate', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 12: the decision (here: the great sluice closed).
+  await tap('venn', 'talk');
+  for (const o of ['guild', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('charter', 'take');
+  await tap('close-wheel', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 13: home. The charter goes to the keepers; the guild's letter waits.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.homecoming.name'] as string);
+  await select('charter');
+  await tap('warden', 'useItem');
+  await tap('road', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('restored-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {
