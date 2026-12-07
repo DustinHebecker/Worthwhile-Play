@@ -303,7 +303,7 @@ describe('adventure view', () => {
   it('shared interface texts exist in all 16 locales with the same keys', () => {
     const keys = Object.keys(ADVENTURE_UI_MESSAGES.en ?? {}).sort();
     for (const l of SUPPORTED_LOCALES) expect(Object.keys(ADVENTURE_UI_MESSAGES[l] ?? {}).sort(), l).toEqual(keys);
-    expect(keys.filter((k) => k.startsWith('adv.refuse.')).length).toBe(11);
+    expect(keys.filter((k) => k.startsWith('adv.refuse.')).length).toBe(16);
   });
 });
 

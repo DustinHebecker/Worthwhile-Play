@@ -1,8 +1,14 @@
-import { pairKey, type Compiled } from './compile';
+import { pairKey, type Compiled, type CompiledRoom } from './compile';
+import { holds, own } from './cond';
 import {
-  chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
+  blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, verbKey
 } from './text';
-import type { Action, AdventureState, Cond, Duel, Effect, GameEvent, Hotspot, RefusalReason, Rule, StepResult, Verb } from './types';
+import {
+  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, RING, setObject, settleRules, startRoom, timeOf
+} from './time';
+import { POWERS, type Action, type AdventureState, type Duel, type Effect, type GameEvent, type Hotspot, type RefusalReason, type RoomRun, type Rule, type StepResult, type Verb } from './types';
+
+export { holds };
 
 /** Text keys kept in `state.log` (display only). */
 export const LOG_MAX = 50;
@@ -11,30 +17,8 @@ export const HINT_TIERS = 3;
 /** Scene changes in one step (onEnter rules may move on). Further moves are ignored; the content checker (`checkAdventure`) reports such loops as errors. */
 export const MAX_HOPS = 8;
 
-/** Own-property read of a state record (`flags`, `hints`): never an inherited `Object.prototype` member. */
-const own = (record: Readonly<Record<string, number>>, key: string): number => (Object.hasOwn(record, key) ? (record[key] as number) : 0);
-
-// ── Conditions ──────────────────────────────────────────────────────────────────────────────────
-
-export function holds(c: Cond, s: AdventureState): boolean {
-  if ('all' in c) return c.all.every((x) => holds(x, s));
-  if ('any' in c) return c.any.some((x) => holds(x, s));
-  if ('not' in c) return !holds(c.not, s);
-  if ('flag' in c) {
-    const v = own(s.flags, c.flag);
-    if (c.eq === undefined && c.gte === undefined && c.lte === undefined) return v !== 0;
-    return (c.eq === undefined || v === c.eq) && (c.gte === undefined || v >= c.gte) && (c.lte === undefined || v <= c.lte);
-  }
-  if ('has' in c) return s.items.includes(c.has);
-  if ('used' in c) return s.used.includes(c.used);
-  if ('knows' in c) return s.clues.includes(c.knows);
-  if ('visited' in c) return s.visited.includes(c.visited);
-  if ('in' in c) return s.scene === c.in;
-  return s.goalsDone.includes(c.goal);
-}
-
-const firstMatch = (rules: readonly Rule[] | undefined, s: AdventureState): number =>
-  rules ? rules.findIndex((r) => r.when === undefined || holds(r.when, s)) : -1;
+const firstMatch = (c: Compiled, rules: readonly Rule[] | undefined, s: AdventureState): number =>
+  rules ? rules.findIndex((r) => r.when === undefined || holds(r.when, s, c)) : -1;
 
 // ── Effects (mutate the step's private working copy) ───────────────────────────────────────────
 
@@ -75,7 +59,10 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
         w.events.push({ type: 'learned', clue: e.learn });
       }
     } else if ('go' in e) enter(w, e.go, hops + 1);
-    else if ('flow' in e) flow(w, e.flow);
+    else if ('obj' in e) {
+      const run = s.time?.room;
+      if (run) setObject(w.c, run, e.obj, e.to);
+    } else if ('flow' in e) flow(w, e.flow);
     else if ('duel' in e) duel(w, e.duel, e.move, hops);
     else {
       const node = w.c.dialogues.get(e.dialogue)?.nodes[0];
@@ -137,8 +124,9 @@ function enter(w: Work, scene: string, hops: number): void {
   s.scene = scene;
   if (!s.visited.includes(scene)) s.visited.push(scene);
   w.events.push({ type: 'moved', scene });
+  enterRoom(w.c, s, scene);
   const rules = w.c.scenes.get(scene)?.onEnter;
-  const n = firstMatch(rules, s);
+  const n = firstMatch(w.c, rules, s);
   if (n >= 0) {
     w.text.push(enterKey(scene, n));
     apply(w, rules?.[n]?.then, hops);
@@ -152,19 +140,19 @@ function settle(w: Work): void {
   for (let changed = true; changed; ) {
     changed = false;
     for (const g of c.adv.goals) {
-      if (!s.goalsDone.includes(g.id) && holds(g.done, s)) {
+      if (!s.goalsDone.includes(g.id) && holds(g.done, s, c)) {
         s.goalsDone.push(g.id);
         w.events.push({ type: 'goal', goal: g.id });
         changed = true;
       }
     }
   }
-  for (let ch = c.adv.chapters[s.chapter]; ch && holds(ch.done, s); ch = c.adv.chapters[s.chapter]) {
+  for (let ch = c.adv.chapters[s.chapter]; ch && holds(ch.done, s, c); ch = c.adv.chapters[s.chapter]) {
     s.chapter++;
     w.text.push(chapterKey(ch.id));
     w.events.push({ type: 'chapter', chapter: ch.id });
   }
-  const ending = c.adv.endings.find((e) => holds(e.when, s));
+  const ending = c.adv.endings.find((e) => holds(e.when, s, c));
   if (ending) {
     s.ended = ending.id;
     s.dialogue = null;
@@ -197,6 +185,7 @@ export function initialState(c: Compiled, seed: number): AdventureState {
     ended: null
   };
   for (const [f, v] of Object.entries(adv.start.flags ?? {})) if (v !== 0) s.flags[f] = v;
+  if (c.rooms.size > 0) s.time = { stages: {}, room: null };
   const w: Work = { c, s, text: [], events: [] };
   enter(w, adv.start.scene, 0);
   settle(w);
@@ -208,15 +197,15 @@ export function initialState(c: Compiled, seed: number): AdventureState {
 
 const visibleHotspot = (c: Compiled, s: AdventureState, id: string): Hotspot | undefined => {
   const hs = c.hotspots.get(`${s.scene}/${id}`);
-  return hs && (hs.visible === undefined || holds(hs.visible, s)) ? hs : undefined;
+  return hs && (hs.visible === undefined || holds(hs.visible, s, c)) ? hs : undefined;
 };
 
 export const visibleHotspots = (c: Compiled, s: AdventureState): Hotspot[] =>
-  (c.scenes.get(s.scene)?.hotspots ?? []).filter((hs) => hs.visible === undefined || holds(hs.visible, s));
+  (c.scenes.get(s.scene)?.hotspots ?? []).filter((hs) => hs.visible === undefined || holds(hs.visible, s, c));
 
 /** Goals that are active and not done, in authored order (journal "open questions", hint panel). */
 export const activeGoals = (c: Compiled, s: AdventureState): string[] =>
-  c.adv.goals.filter((g) => !s.goalsDone.includes(g.id) && holds(g.active, s)).map((g) => g.id);
+  c.adv.goals.filter((g) => !s.goalsDone.includes(g.id) && holds(g.active, s, c)).map((g) => g.id);
 
 /** The map travels between visited scenes of the current region (a region is a chapter's area: crossing to another one is a story step). */
 const canTravel = (c: Compiled, s: AdventureState, scene: string): boolean => {
@@ -236,12 +225,14 @@ const isPerson = (hs: Hotspot): boolean => hs.on?.talk !== undefined || hs.clues
  * and the fuzzers (docs/design/adventures.md § 3.1). Trying may still be refused with an explanation
  * ("nothing happens"), which leaves the state unchanged.
  */
-export function available(c: Compiled, s: AdventureState): Action[] {
-  if (s.ended !== null) return [];
+export function available(c: Compiled, state: AdventureState): Action[] {
+  if (state.ended !== null) return [];
+  // Time rooms: queries see the state as `step` will (a save from before time rooms starts its room).
+  const s = c.rooms.size > 0 ? normalized(c, state) : state;
   const hints: Action[] = activeGoals(c, s).filter((g) => own(s.hints, g) < HINT_TIERS).map((goal) => ({ a: 'hint', goal }));
   if (s.dialogue) {
     const node = c.nodes.get(`${s.dialogue.id}/${s.dialogue.node}`);
-    return [...(node?.options ?? []).filter((o) => o.when === undefined || holds(o.when, s)).map((o): Action => ({ a: 'choose', option: o.id })), ...hints];
+    return [...(node?.options ?? []).filter((o) => o.when === undefined || holds(o.when, s, c)).map((o): Action => ({ a: 'choose', option: o.id })), ...hints];
   }
   const out: Action[] = [];
   const spots = visibleHotspots(c, s);
@@ -255,8 +246,84 @@ export function available(c: Compiled, s: AdventureState): Action[] {
   for (let i = 0; i < s.clues.length; i++) for (let j = i + 1; j < s.clues.length; j++) out.push({ a: 'deduce', x: s.clues[i] as string, y: s.clues[j] as string });
   for (const scene of s.visited) if (canTravel(c, s, scene)) out.push({ a: 'travel', scene });
   for (const m of activeDuel(c, s)?.moves ?? []) out.push({ a: 'fight', move: m.id });
+  out.push(...roomActions(c, s, spots));
   out.push({ a: 'select', item: null }, ...s.items.map((item): Action => ({ a: 'select', item })), ...hints);
   return out;
+}
+
+const normalized = (c: Compiled, state: AdventureState): AdventureState => {
+  const s = structuredClone(state);
+  normalizeTime(c, s);
+  return s;
+};
+
+/**
+ * Time-room actions (§ 9): per object on a visible hotspot (declaration order) its release, or each granted power
+ * it is marked for (rewind once per remembered beat); then wait 1–24 and reset. Capacity is not pre-checked:
+ * trying explains it.
+ */
+function roomActions(c: Compiled, s: AdventureState, spots: readonly Hotspot[]): Action[] {
+  const cur = current(c, s);
+  if (!cur) return [];
+  const out: Action[] = [];
+  for (const def of cur.room.def.objects) {
+    const o = c.objects.get(def.id);
+    if (!o || !spots.some((h) => h.id === def.hs)) continue;
+    if (Object.hasOwn(cur.run.effects, def.id)) {
+      out.push({ a: 'release', obj: def.id });
+      continue;
+    }
+    for (const power of POWERS) {
+      if (!granted(c, s, power) || !marked(o, power)) continue;
+      if (power !== 'rewind') out.push({ a: 'power', power, obj: def.id });
+      else for (let k = 1; k < (cur.run.history[def.id] as number[]).length; k++) out.push({ a: 'power', power, obj: def.id, k });
+    }
+  }
+  for (let beats = 1; beats <= MAX_WAIT; beats++) out.push({ a: 'wait', beats });
+  out.push({ a: 'resetRoom' });
+  return out;
+}
+
+/** Whether the current stage's failure condition holds. */
+const failing = (c: Compiled, s: AdventureState, room: CompiledRoom): boolean => {
+  const failure = room.def.stages[own(timeOf(s).stages, room.def.id)]?.failure;
+  return failure !== undefined && holds(failure, s, c);
+};
+
+/**
+ * The beats of one action (§ 9.3), each: (2) advance the objects → (3) room rules → (4) goal / failure →
+ * (5) history. Step (1), the action, has already been applied. Stops when the run ends (solved).
+ * `wasFailing`: the failure condition before the action (its text shows only when it starts to hold).
+ */
+function beats(w: Work, run: RoomRun, n: number, skip: string | null, wasFailing: boolean): void {
+  const { c, s } = w;
+  const room = c.rooms.get(run.id) as CompiledRoom;
+  const t = timeOf(s);
+  let before = wasFailing;
+  for (let i = 0; i < n && t.room === run; i++) {
+    run.beat++;
+    advance(c, s, room, run, i === 0 ? skip : null);
+    settleRules(c, s, room, run);
+    const stage = own(t.stages, run.id);
+    const def = room.def.stages[stage];
+    if (def && holds(def.goal, s, c)) {
+      t.stages[run.id] = stage + 1;
+      t.room = null;
+      w.text.push(roomKey(run.id, 'solved', stage));
+      w.events.push({ type: 'room', room: run.id, stage, outcome: 'solved' });
+      apply(w, def.solved);
+      // Still here (no `go`): the next stage starts, or the room shows its finished state.
+      if (t.room === null && s.scene === room.def.scene) startRoom(c, s, run.id);
+      return;
+    }
+    const now = failing(c, s, room);
+    if (now && !before) {
+      w.text.push(roomKey(run.id, 'failed', stage));
+      w.events.push({ type: 'room', room: run.id, stage, outcome: 'failed' });
+    }
+    before = now;
+    pushHistory(room, run);
+  }
 }
 
 // ── Step ────────────────────────────────────────────────────────────────────────────────────────
@@ -273,9 +340,15 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
   if (state.dialogue && action.a !== 'choose' && action.a !== 'hint') return refuse(state, 'in-dialogue');
 
   const s = structuredClone(state);
+  normalizeTime(c, s);
   const w: Work = { c, s, text: [], events: [] };
+  // Time rooms: the run before the action, whether its failure held, and the beats the action costs (§ 9.3).
+  const cur = current(c, s);
+  const wasFailing = cur !== undefined && failing(c, s, cur.room);
+  let cost = 0;
+  let skip: string | null = null;
   const run = (rules: readonly Rule[] | undefined, key: (n: number) => string): RefusalReason | null => {
-    const n = firstMatch(rules, s);
+    const n = firstMatch(c, rules, s);
     if (n < 0) return 'nothing-happens';
     w.text.push(key(n));
     apply(w, rules?.[n]?.then);
@@ -293,6 +366,7 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       const rules = hs.on?.[action.a];
       if (action.a === 'examine' && !rules) w.text.push(hotspotKey(s.scene, hs.id, 'desc'));
       else refusal = run(rules, (n) => verbKey(s.scene, hs.id, action.a as Verb, n));
+      if (action.a === 'take' || action.a === 'use') cost = 1;
       break;
     }
     case 'useItem': {
@@ -300,6 +374,7 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       const hs = visibleHotspot(c, s, action.hs);
       if (!hs) return refuse(state, 'not-here');
       refusal = run(hs.items?.[action.item], (n) => itemOnKey(s.scene, hs.id, action.item, n));
+      cost = 1;
       break;
     }
     case 'present': {
@@ -329,7 +404,7 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       if (!s.dialogue) return refuse(state, 'invalid');
       const { id, node } = s.dialogue;
       const option = c.nodes.get(`${id}/${node}`)?.options.find((o) => o.id === action.option);
-      if (!option || (option.when !== undefined && !holds(option.when, s))) return refuse(state, 'invalid');
+      if (!option || (option.when !== undefined && !holds(option.when, s, c))) return refuse(state, 'invalid');
       w.text.push(optionKey(id, node, option.id));
       apply(w, option.then);
       if (option.next === null) s.dialogue = null;
@@ -354,6 +429,35 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       duel(w, d.id, action.move, 0);
       break;
     }
+    case 'power': {
+      const k = action.power === 'rewind' ? action.k : 0;
+      const o = c.objects.get(action.obj);
+      const reason = o && visibleHotspot(c, s, o.def.hs) ? powerRefusal(c, s, action.power, action.obj, k) : 'not-here';
+      if (reason || !o || !cur) return refuse(state, reason ?? 'not-here');
+      const blocked = blockedBy(c, s, o, action.power);
+      if (blocked >= 0) w.text.push(blockedKey(action.obj, blocked));
+      else if (action.power === 'rewind') {
+        rewind(cur.run, action.obj, k);
+        skip = action.obj;
+        cost = 1;
+      } else {
+        cur.run.effects[action.obj] = action.power;
+        cost = 1;
+      }
+      break;
+    }
+    case 'release':
+      if (!cur || !Object.hasOwn(cur.run.effects, action.obj)) return refuse(state, cur && Object.hasOwn(cur.run.objects, action.obj) ? 'nothing-happens' : 'not-here');
+      delete cur.run.effects[action.obj];
+      break;
+    case 'wait':
+      if (!cur) return refuse(state, 'not-here');
+      cost = action.beats;
+      break;
+    case 'resetRoom':
+      if (!cur) return refuse(state, 'not-here');
+      startRoom(c, s, cur.run.id);
+      break;
     case 'hint': {
       const tier = own(s.hints, action.goal) + 1;
       if (!activeGoals(c, s).includes(action.goal) || tier > HINT_TIERS) return refuse(state, 'no-hint');
@@ -363,6 +467,8 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
     }
   }
   if (refusal) return refuse(state, refusal);
+  // Beats pass only while the room of the action is still in progress (leaving or re-entering ends it, T6).
+  if (cur && cost > 0 && s.time?.room === cur.run) beats(w, cur.run, cost, skip, wasFailing);
 
   settle(w);
   s.actions++;
@@ -402,6 +508,15 @@ export function isActionShape(v: unknown): v is Action {
       return keys === 'a,goal' && str(a.goal);
     case 'fight':
       return keys === 'a,move' && str(a.move);
+    case 'power':
+      if (a.power === 'rewind') return keys === 'a,k,obj,power' && str(a.obj) && Number.isInteger(a.k) && (a.k as number) >= 1 && (a.k as number) < RING;
+      return keys === 'a,obj,power' && str(a.obj) && (a.power === 'hold' || a.power === 'slow' || a.power === 'hasten');
+    case 'release':
+      return keys === 'a,obj' && str(a.obj);
+    case 'wait':
+      return keys === 'a,beats' && Number.isInteger(a.beats) && (a.beats as number) >= 1 && (a.beats as number) <= MAX_WAIT;
+    case 'resetRoom':
+      return keys === 'a';
     default:
       return false;
   }
