@@ -24,6 +24,8 @@ export interface CompiledObject {
   /** Successor index per state index. */
   readonly next: readonly number[];
   readonly rest: readonly boolean[];
+  /** Per state index: the host it rests on in that state (rule T4 riding), or undefined. */
+  readonly on: readonly (string | undefined)[];
 }
 
 export interface CompiledRoom {
@@ -364,6 +366,11 @@ export function compile(adv: Adventure): Compiled {
       if (o.def.trigger) cond(o.def.trigger, `time object "${o.def.id}" trigger`, r.def.id, r.def.scene);
       o.def.blocked?.forEach((b, n) => {
         if (b.power !== undefined && !POWERS.includes(b.power)) fail(`time object "${o.def.id}" blocked ${n}: unknown power "${b.power}"`);
+        if (b.into !== undefined) {
+          if (b.power !== 'rewind') fail(`time object "${o.def.id}" blocked ${n}: "into" applies to rewind only`);
+          if (b.into.length === 0) fail(`time object "${o.def.id}" blocked ${n}: "into" names no state`);
+          for (const st of b.into) if (!o.index.has(st)) fail(`time object "${o.def.id}" blocked ${n}: unknown state "${st}"`);
+        }
         if (b.when) cond(b.when, `time object "${o.def.id}" blocked ${n}`, r.def.id, r.def.scene);
       });
     }
@@ -528,11 +535,14 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
       });
       for (const r of o.rest ?? []) if (!index.has(r)) fail(`${at}: unknown rest state "${r}"`);
       const rest = o.states.map((st) => (o.rest ?? []).includes(st));
-      const compiled: CompiledObject = { def: o, room: room.id, every, index, next, rest };
+      for (const st of Object.keys(o.restsOn ?? {})) if (!index.has(st)) fail(`${at}: rests on something in unknown state "${st}"`);
+      const on = o.states.map((st) => (o.restsOn && Object.hasOwn(o.restsOn, st) ? o.restsOn[st] : undefined));
+      const compiled: CompiledObject = { def: o, room: room.id, every, index, next, rest, on };
       objects.set(o.id, compiled);
       order.push(compiled);
     }
     order.sort((a, b) => (a.def.id < b.def.id ? -1 : a.def.id > b.def.id ? 1 : 0));
+    loose(order, fail);
     rooms.set(room.id, { def: room, order });
   }
   return { rooms, roomOfScene, objects };
@@ -567,4 +577,38 @@ function checkNetwork(net: Network, flags: ReadonlyMap<string, number>, fail: (m
     return cyclic;
   };
   if ([...basins].some(visit)) fail(`${where}: its sluices form a cycle`);
+}
+
+/**
+ * Rule T4 riding: a loose thing rests on another object of its room, lies still while it rests, carries no marks
+ * (powers reach its host, never what lies on it), and nothing rests — through others — on itself.
+ */
+function loose(order: readonly CompiledObject[], fail: (m: string) => void): void {
+  const ids = new Set(order.map((o) => o.def.id));
+  const hosts = new Map<string, string[]>();
+  for (const o of order) {
+    const at = `time object "${o.def.id}"`;
+    const on = new Set<string>();
+    o.on.forEach((host, i) => {
+      if (host === undefined) return;
+      const st = o.def.states[i] as string;
+      if (host === o.def.id) fail(`${at}: cannot rest on itself`);
+      else if (!ids.has(host)) fail(`${at}: rests on "${host}", which is not an object of its room`);
+      else on.add(host);
+      if (o.next[i] !== i) fail(`${at}: lies still while it rests on "${host}" (state "${st}" must lead to itself)`);
+    });
+    if (o.on.some((host) => host !== undefined) && (o.def.holdable === true || o.def.scalable === true || o.def.rewindable === true)) fail(`${at}: a loose thing carries no marks (powers reach the object it rests on)`);
+    hosts.set(o.def.id, [...on]);
+  }
+  // Depth-first search for a cycle: white (absent), grey (on the path), black (done).
+  const mark = new Map<string, 'grey' | 'black'>();
+  const visit = (id: string): boolean => {
+    if (mark.get(id) === 'black') return false;
+    if (mark.get(id) === 'grey') return true;
+    mark.set(id, 'grey');
+    const cyclic = (hosts.get(id) ?? []).some(visit);
+    mark.set(id, 'black');
+    return cyclic;
+  };
+  for (const o of order) if (visit(o.def.id)) return fail(`time object "${o.def.id}": loose things rest on each other in a circle`);
 }
