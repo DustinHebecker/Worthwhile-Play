@@ -528,7 +528,7 @@ Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each c
 | 4 | *The Undercroft* — the drowned lower town | echoes replay the flood night; sightlines | **puzzle**: the Drowned Watch patrols; pass by reading its pattern |
 | 5 | *The foundry* | bells and moulds; items | **fight**: the silt hound (first fight, the keepers' gaff as weapon) |
 | 6 | *The council chamber* | who in the council gave the order (dialogue topics, P2): the First Councillor put the motion and cast the deciding vote; his name was removed everywhere | **puzzle**: the clerk's shade guards the records — answered, not fought (its three questions are answered by showing clues, in order) |
-| 7 | *The canals* | raft, a second `network` | **fight**: eels under the raft |
+| 7 | *The canals* | a boat through a lock, a second `network` (the spill takes only what the lock holds: shut the upper paddle first; the lake intake resets) | **fight**: eels under the boat, open only as they rise (punt pole) |
 | 8 | *The old shafts* | an older site below the town: reliefs (`tiles`) | **puzzle**: a blind guardian that hears every step |
 | 9 | *The echo halls* | the whole night replayed; light (`beam`) | **fight**: the council's warden-shade |
 | 10 | *The wall of names* | whose name was chiselled off every stone: the First Councillor's (seeded in chapter 6) | — |
@@ -564,7 +564,7 @@ Deliberately avoided because they are characteristic of the references: masks or
 |---|---|
 | Text volume (~24 k words × 16 locales) dominates effort; AI translation of narrative can read flat | word cap test, writing rules (§ 4.3), glossary, chapter-wise translation, native review listed in the ROADMAP |
 | Code-drawn art misses the atmosphere | owner review at A1; swappable `ArtProvider` (§ 7.2) with licence-reviewed raster art as fallback |
-| Checker state explosion | abstract states, solver verdicts for mechanisms and rooms, closed time rooms, budgets that double as complexity limits |
+| Checker state explosion | abstract states (collections as sets; clues no rule reads left out of the identity), one-way chapters with normalised exits, solver verdicts for mechanisms and rooms, closed time rooms, budgets that double as complexity limits |
 | Fair-but-obscure "adventure logic" | fair-clue rule, explaining refusals, deductions, three-tier hints, owner play-tests per chapter, metrics |
 | Rewind perceived as undo / time rules arbitrary | eight rules on one card, marked objects only, room-local, one power introduced per chapter |
 | Mobile usability with many hotspots | 640 px minimum scene width with pan, hotspot list as primary phone input, target-size check |
