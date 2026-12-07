@@ -30,6 +30,12 @@ import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventur
  *   and the prised-off name plate, then the ballot slips) show that the deciding vote came from a councillor
  *   whose name was removed everywhere; told that, the shade unchains the water-gate to the canals, which the
  *   gaff turns.
+ * - Chapter 7 (increment A8), region `canals`: the canals below the old town. The second mechanism `network`: a
+ *   lock between the canal head and the lower reach, whose spill basin takes only two of the three units of
+ *   water — the upper paddle has to be shut before the boat goes in, or the lock never runs low (the lake intake
+ *   in the lock chamber resets the water: no losing state). The lock keeper's echo opens topics (P2). The
+ *   second fight (`duel`): eels under the boat, open only when they rise to bite; the punt pole is the weapon.
+ *   The wreck of the First Councillor's boat shows where he went: into the old shafts.
  * - Chapter 1 (increment A2), region `shore`: the far shore where the sluice keepers lived — the landing, the
  *   lane, the boathouse, the bell tower, the gatehouse and the gate to the sluice works. Testimony chains
  *   (two accounts of the flood night that cannot both be true), a bell call deduced from carved marks, and a
@@ -204,6 +210,27 @@ export const SHAPES = {
     slips: { x: 640, y: 440, w: 300, h: 220 },
     'water-gate': { x: 1120, y: 200, w: 400, h: 560 },
     door: { x: 80, y: 240, w: 220, h: 480 }
+  },
+  quay: {
+    boat: { x: 520, y: 620, w: 520, h: 180 },
+    pole: { x: 1060, y: 520, w: 120, h: 300 },
+    'fill-paddle': { x: 160, y: 300, w: 220, h: 360 },
+    gauge: { x: 1240, y: 300, w: 120, h: 400 },
+    lock: { x: 1380, y: 360, w: 200, h: 380 }
+  },
+  'lock-chamber': {
+    'empty-paddle': { x: 1180, y: 300, w: 200, h: 340 },
+    weir: { x: 1400, y: 180, w: 180, h: 260 },
+    intake: { x: 60, y: 160, w: 220, h: 260 },
+    marks: { x: 420, y: 220, w: 260, h: 220 },
+    echo: { x: 760, y: 300, w: 200, h: 400 },
+    'upper-gate': { x: 40, y: 460, w: 300, h: 360 },
+    'lower-gate': { x: 1060, y: 640, w: 500, h: 220 }
+  },
+  reach: {
+    eels: { x: 560, y: 560, w: 520, h: 240 },
+    wreck: { x: 160, y: 520, w: 320, h: 220 },
+    tunnel: { x: 1200, y: 240, w: 360, h: 460 }
   }
 } as const satisfies Record<string, Record<string, Shape>>;
 
@@ -259,9 +286,27 @@ function gauge(id: 'room' | 'stair' | 'sump', basin: string, max: number): Hotsp
   };
 }
 
+/** Every water flag of the canals back at rest (chapter 7's intake starts from here; so does the chapter exit). */
+const CANAL_REST: readonly Effect[] = ['canal-head', 'lock-water', 'reach-water', 'canal-spill', 'fill-open', 'empty-open', 'weir-open'].map((f) => ({ set: f, to: 0 }));
+
+/** A paddle (small sluice) of the canals: using it opens or shuts it, then the water settles. */
+function paddle(id: 'fill' | 'empty' | 'weir', shape: Shape): Hotspot {
+  const open = `${id}-open`;
+  return {
+    id: id === 'weir' ? 'weir' : `${id}-paddle`,
+    shape,
+    on: {
+      use: [
+        { when: { flag: open }, then: [{ set: open, to: 0 }, { flow: 'canals' }] },
+        { then: [{ set: open, to: 1 }, { flow: 'canals' }] }
+      ]
+    }
+  };
+}
+
 export const ADVENTURE_A: Adventure = {
   id: 'adventure-a',
-  contentVersion: 6,
+  contentVersion: 7,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -304,9 +349,22 @@ export const ADVENTURE_A: Adventure = {
     'clerk-q': { max: 3 },
     'records-open': { max: 1 },
     'clerk-told': { max: 1 },
-    'canal-gate': { max: 1 }
+    'canal-gate': { max: 1 },
+    // Chapter 7: the canal network (levels and paddles), the eels (wounds, chill, cycle), the way on.
+    'canal-head': { max: 3 },
+    'lock-water': { max: 2 },
+    'reach-water': { max: 2 },
+    'canal-spill': { max: 2 },
+    'fill-open': { max: 1 },
+    'empty-open': { max: 1 },
+    'weir-open': { max: 1 },
+    'eel-wounds': { max: 2 },
+    chill: { max: 3 },
+    'eel-step': { max: 2 },
+    'eels-gone': { max: 1 },
+    'shafts-reached': { max: 1 }
   },
-  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }, { id: 'box-key' }],
+  items: [{ id: 'lamp' }, { id: 'oil' }, { id: 'lamp-filled' }, { id: 'lamp-lit' }, { id: 'rope' }, { id: 'pole' }, { id: 'rake-head' }, { id: 'rake' }, { id: 'gate-key' }, { id: 'crank' }, { id: 'oil-can' }, { id: 'magnifier' }, { id: 'stacks-key' }, { id: 'blotter' }, { id: 'ledger' }, { id: 'gaff' }, { id: 'box-key' }, { id: 'punt-pole' }],
   clues: [
     { id: 'ferry-rule' },
     { id: 'fog-fear' },
@@ -341,7 +399,10 @@ export const ADVENTURE_A: Adventure = {
     { id: 'minutes-gap' },
     { id: 'first-councillor' },
     { id: 'vote-tally' },
-    { id: 'nameless-vote' }
+    { id: 'nameless-vote' },
+    { id: 'lock-rule' },
+    { id: 'eel-ways' },
+    { id: 'councillor-route' }
   ],
   scenes: [
     {
@@ -841,9 +902,79 @@ export const ADVENTURE_A: Adventure = {
           shape: SHAPES.records['water-gate'],
           on: { use: [{ when: { not: { flag: 'clerk-told' } } }, {}] },
           // The shade unchains it; the wheel is rusted stiff, and the gaff's hook gives the leverage.
-          items: { gaff: [{ when: { flag: 'clerk-told' }, then: [{ set: 'canal-gate', to: 1 }] }, {}] }
+          items: {
+            // The canal beyond starts with its head basin full (chapter 7's network).
+            gaff: [{ when: { flag: 'clerk-told' }, then: [{ set: 'canal-gate', to: 1 }, { set: 'canal-head', to: 3 }, { go: 'quay' }] }, {}]
+          }
         },
         { id: 'door', shape: SHAPES.records.door, on: { use: [{ then: [{ go: 'chamber' }] }] } }
+      ]
+    },
+    // ── Chapter 7: the canals (one way in: the water-gate of the records room) ────────────────────────
+    {
+      id: 'quay',
+      region: 'canals',
+      onEnter: [{ when: { not: { visited: 'lock-chamber' } } }, {}],
+      hotspots: [
+        { id: 'boat', shape: SHAPES.quay.boat },
+        { id: 'pole', shape: SHAPES.quay.pole, visible: notTaken('punt-pole'), on: { take: [{ then: [{ give: 'punt-pole' }] }] } },
+        paddle('fill', SHAPES.quay['fill-paddle']),
+        // The gauge post shows the water in the lock (one text per level).
+        { id: 'gauge', shape: SHAPES.quay.gauge, on: { examine: [0, 1, 2].map((n) => ({ when: { flag: 'lock-water', eq: n } })) } },
+        {
+          id: 'lock',
+          shape: SHAPES.quay.lock,
+          on: {
+            use: [
+              { when: { not: { has: 'punt-pole' } } },
+              { when: { flag: 'lock-water', eq: 2 }, then: [{ go: 'lock-chamber' }] },
+              {}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: 'lock-chamber',
+      region: 'canals',
+      hotspots: [
+        paddle('empty', SHAPES['lock-chamber']['empty-paddle']),
+        paddle('weir', SHAPES['lock-chamber'].weir),
+        // The lake intake: the keepers' way to start over (no losing state, as in chapter 2).
+        { id: 'intake', shape: SHAPES['lock-chamber'].intake, on: { use: [{ then: [...CANAL_REST, { set: 'canal-head', to: 1 }, { set: 'lock-water', to: 2 }] }] } },
+        { id: 'marks', shape: SHAPES['lock-chamber'].marks, on: { examine: [{ then: [{ learn: 'lock-rule' }] }] } },
+        { id: 'echo', shape: SHAPES['lock-chamber'].echo, on: { talk: [{ then: [{ dialogue: 'lockkeeper' }] }] } },
+        {
+          id: 'upper-gate',
+          shape: SHAPES['lock-chamber']['upper-gate'],
+          on: { use: [{ when: { flag: 'lock-water', eq: 2 }, then: [{ go: 'quay' }] }, {}] }
+        },
+        {
+          id: 'lower-gate',
+          shape: SHAPES['lock-chamber']['lower-gate'],
+          on: {
+            use: [
+              { when: { all: [{ flag: 'lock-water', eq: 0 }, { flag: 'reach-water', eq: 0 }] }, then: [{ go: 'reach' }] },
+              { when: { not: { flag: 'lock-water', eq: 0 } } },
+              {}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: 'reach',
+      region: 'canals',
+      onEnter: [{ when: { not: { flag: 'eels-gone' } } }, {}],
+      hotspots: [
+        { id: 'eels', shape: SHAPES.reach.eels, visible: { not: { flag: 'eels-gone' } }, on: { examine: [{ then: [{ learn: 'eel-ways' }] }] } },
+        { id: 'wreck', shape: SHAPES.reach.wreck, on: { examine: [{ then: [{ learn: 'councillor-route' }] }] } },
+        {
+          id: 'tunnel',
+          shape: SHAPES.reach.tunnel,
+          // Chapter exit: the canal's water and the fight's counters go back to rest.
+          on: { use: [{ when: { flag: 'eels-gone' }, then: [{ set: 'shafts-reached', to: 1 }, ...CANAL_REST, { set: 'eel-wounds', to: 0 }, { set: 'chill', to: 0 }, { set: 'eel-step', to: 0 }] }, {}] }
+        }
       ]
     }
   ],
@@ -955,6 +1086,24 @@ export const ADVENTURE_A: Adventure = {
         { id: 'night', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
         { id: 'vote', options: [{ id: 'bye', next: null }] }
       ]
+    },
+    {
+      id: 'lockkeeper',
+      nodes: [
+        {
+          id: 'hello',
+          options: [
+            { id: 'lock', next: 'lock', then: [{ learn: 'lock-rule' }] },
+            { id: 'eels', next: 'eels', then: [{ learn: 'eel-ways' }] },
+            // P2: what chapter 6 revealed opens the keeper's memory of that night.
+            { id: 'councillor', when: { knows: 'nameless-vote' }, next: 'councillor' },
+            { id: 'bye', next: null }
+          ]
+        },
+        { id: 'lock', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'eels', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'councillor', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
+      ]
     }
   ],
   goals: [
@@ -990,7 +1139,11 @@ export const ADVENTURE_A: Adventure = {
     { id: 'find-vote', active: { flag: 'records-open' }, done: { knows: 'vote-tally' } },
     { id: 'name-voter', active: { knows: 'vote-tally' }, done: { knows: 'nameless-vote' } },
     { id: 'tell-clerk', active: { knows: 'nameless-vote' }, done: { flag: 'clerk-told' } },
-    { id: 'follow', active: { flag: 'clerk-told' }, done: { flag: 'canal-gate' } }
+    { id: 'follow', active: { flag: 'clerk-told' }, done: { flag: 'canal-gate' } },
+    { id: 'enter-lock', active: { visited: 'quay' }, done: { visited: 'lock-chamber' } },
+    { id: 'lower-lock', active: { visited: 'lock-chamber' }, done: { visited: 'reach' } },
+    { id: 'beat-eels', active: { visited: 'reach' }, done: { flag: 'eels-gone' } },
+    { id: 'go-shafts', active: { flag: 'eels-gone' }, done: { flag: 'shafts-reached' } }
   ],
   chapters: [
     { id: 'prologue', done: { flag: 'crossed' } },
@@ -999,9 +1152,10 @@ export const ADVENTURE_A: Adventure = {
     { id: 'archive', done: { flag: 'undercroft' } },
     { id: 'undercroft', done: { flag: 'foundry-open' } },
     { id: 'foundry', done: { flag: 'furnace-open' } },
-    { id: 'council', done: { flag: 'canal-gate' } }
+    { id: 'council', done: { flag: 'canal-gate' } },
+    { id: 'canals', done: { flag: 'shafts-reached' } }
   ],
-  endings: [{ id: 'council-end', when: { flag: 'canal-gate' } }],
+  endings: [{ id: 'canals-end', when: { flag: 'shafts-reached' } }],
   duels: [
     {
       id: 'hound',
@@ -1020,9 +1174,33 @@ export const ADVENTURE_A: Adventure = {
         { id: 'sidestep', damage: 0, blocks: ['snap'] }
       ],
       won: [{ set: 'hound-gone', to: 1 }]
+    },
+    {
+      id: 'eels',
+      scene: 'reach',
+      foe: 'eel-wounds',
+      self: 'chill',
+      step: 'eel-step',
+      // They circle under the boat, rise to bite (the only moment a jab finds them), and drag at the pole.
+      // Jabbing every turn: one wound, then the drag tips the boat and the cold wins (balance rule, § 10.4).
+      intents: [{ id: 'circle', hits: 0, guard: true }, { id: 'rise', hits: 1 }, { id: 'drag', hits: 2, guard: true }],
+      moves: [
+        { id: 'jab', damage: 1, item: 'punt-pole' },
+        { id: 'brace', damage: 0, blocks: ['drag'] }
+      ],
+      won: [{ set: 'eels-gone', to: 1 }]
     }
   ],
   networks: [
+    {
+      id: 'canals',
+      basins: ['canal-head', 'lock-water', 'reach-water', 'canal-spill'],
+      sluices: [
+        { flag: 'fill-open', from: 'canal-head', to: 'lock-water' },
+        { flag: 'empty-open', from: 'lock-water', to: 'reach-water' },
+        { flag: 'weir-open', from: 'reach-water', to: 'canal-spill' }
+      ]
+    },
     {
       id: 'works',
       basins: ['room', 'stair-water', 'sump', 'spill'],

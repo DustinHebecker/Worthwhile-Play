@@ -19,6 +19,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 5 → 6 (chapter 6 added): a save that ended with chapter 5 continues in the antechamber of the council chamber,
  * with the hound fight's counters at rest as the new chapter exit leaves them.
+ *
+ * 6 → 7 (chapter 7 added): a save that ended with chapter 6 continues on the canal quay, the canal head full as
+ * the water-gate now leaves it.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -54,5 +57,10 @@ export const MIGRATIONS: ContentMigrations = {
     const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? { ...(s['flags'] as Record<string, unknown>) } : {};
     for (const f of ['fatigue', 'hound-wounds', 'hound-step']) delete flags[f];
     return { ...s, flags, ended: null, dialogue: null, scene: 'antechamber', visited: visit(s, 'antechamber') };
+  },
+  6: (s) => {
+    if (s['ended'] !== 'council-end') return s;
+    const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? (s['flags'] as Record<string, unknown>) : {};
+    return { ...s, flags: { ...flags, 'canal-head': 3 }, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') };
   }
 };
