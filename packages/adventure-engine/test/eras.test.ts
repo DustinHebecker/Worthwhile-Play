@@ -264,6 +264,40 @@ describe('eras: content validation', () => {
     expect(compileErrors(solvedTravel)).toBe('');
   });
 
+  it('exact refusals around eras: sluice flags, scenes without eras, links to unknown rooms and links, fight rewards', () => {
+    const net: Adventure = {
+      ...ERAS,
+      flags: { ...ERAS.flags, a: { max: 1 }, b: { max: 1 }, sl: { max: 1, era: 'now' } },
+      networks: [{ id: 'n', basins: ['a', 'b'], sluices: [{ flag: 'sl', from: 'a', to: 'b' }] }]
+    };
+    expectError(net, 'flag "sl" belongs to the device or a network and cannot be an era fact');
+    const { eras: _e, links: _l, ...noEras } = ERAS;
+    // `store` names an era but no location.
+    expectError(noEras, 'scene "store": era and location need eras (Adventure.eras)');
+    expectError({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { room: 'nope' } }] }, 'link "roots": reads time room "nope", which is not a fact of an earlier era (backward link)');
+    // An unknown link is not a cycle.
+    expect(compileErrors({ ...ERAS, links: [{ id: 'roots', era: 'now', when: { link: 'zz' } }] })).not.toContain('cycle');
+    const fight: Adventure = {
+      ...ERAS,
+      flags: { ...ERAS.flags, foe: { max: 1 }, self: { max: 2 }, step: { max: 1 } },
+      duels: [{ id: 'd', scene: 'store', foe: 'foe', self: 'self', step: 'step', intents: [{ id: 'i', hits: 1 }], moves: [{ id: 'm', damage: 1 }], won: [{ set: 'planted', to: 1 }] }]
+    };
+    expectError(fight, 'duel "d" won: flag "planted" is a fact of era "past": only scenes and time rooms of that era may set it');
+  });
+
+  it('a link of the first era may read nothing and be read by a later link', () => {
+    const links = [{ id: 'always', era: 'past', when: { all: [] } }, { id: 'roots', era: 'now', when: { all: [{ flag: 'planted' }, { link: 'always' }] } }];
+    expect(compileErrors({ ...ERAS, links })).toBe('');
+  });
+
+  it('content without a place may `go` anywhere, and refuses unknown networks and clues', () => {
+    const combo = (e: Effect): Adventure => ({ ...ERAS, items: [{ id: 'a' }, { id: 'b' }], start: { ...ERAS.start, items: ['a', 'b'] }, combinations: [{ items: ['a', 'b'], rules: [{ then: [e] }] }] });
+    expect(compileErrors(combo({ go: 'store' }))).toBe('');
+    expect(compileErrors(combo({ go: 'planter' }))).toBe('');
+    expectError(combo({ flow: 'nope' }), 'combination a+b[0]: unknown network "nope"');
+    expectError(combo({ learn: 'nope' }), 'combination a+b[0]: unknown clue "nope"');
+  });
+
   it('`go` never changes the era', () => {
     expectError(addSpot('hall-now', { id: 'x', shape: box, on: { use: [{ then: [{ go: 'hall-past' }] }] } }), 'hotspot hall-now/x use[0]: "go" cannot change the era (story travel: travelEra)');
   });
@@ -409,5 +443,168 @@ describe('eras: the checker', () => {
     const x = explore(ec(), 10_000);
     expect(x.states.some((s) => s.scene === 'hall-past' && s.flags['console-on'] === 1)).toBe(true);
     expect(checkAdventure(ERAS).errors).toEqual([]);
+  });
+});
+
+describe('eras: the checker, exact metrics and reports', () => {
+  /** Three eras: from now, the clock (after a look into the store) sends you on to the hall of the future. */
+  const clock = addSpot('hall-now', { id: 'clock', shape: box, on: { use: [{ when: { visited: 'store' }, then: [{ travelEra: 'future' }] }, {}] } });
+  const THREE: Adventure = {
+    ...clock,
+    eras: [{ id: 'past' }, { id: 'now' }, { id: 'future' }],
+    scenes: [...clock.scenes, { id: 'hall-future', region: 'station', era: 'future', location: 'hall', hotspots: [{ id: 'dust', shape: box }] }],
+    endings: [{ id: 'found', when: { visited: 'vault' } }, { id: 'ahead', when: { visited: 'hall-future' } }]
+  };
+  const p13 = (r: { errors: string[] }): string[] => r.errors.filter((e) => e.startsWith('forward causality (P13)'));
+
+  it('era travels count every change of era on the shortest solution, also between later eras', () => {
+    // Shortest: store, back, clock (now → future); the first moves stay in the era.
+    const r = checkAdventure(THREE);
+    expect(r.metrics.shortestSolution).toBe(3);
+    expect(r.metrics.endings).toEqual({ found: 6, ahead: 3 });
+    expect(r.metrics.eraTravels).toBe(1);
+  });
+
+  it('without a reachable ending: no shortest solution and no era travel', () => {
+    const r = checkAdventure({ ...ERAS, endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { not: { visited: 'vault' } }] } }] });
+    expect(r.metrics.shortestSolution).toBe(-1);
+    expect(r.metrics.eraTravels).toBe(0);
+    expect(r.errors).toContain('ending "found" is unreachable');
+  });
+
+  it('flags read only by a link, an ending or a chapter count as read', () => {
+    const adv: Adventure = {
+      ...ERAS,
+      flags: { ...ERAS.flags, seen: { max: 1 }, told: { max: 1 } },
+      start: { ...ERAS.start, flags: { ...ERAS.start.flags, seen: 1, told: 1 } },
+      // `planted` is read by the link `roots` only.
+      goals: [
+        { id: 'plant', active: { all: [] }, done: { room: 'planter' } },
+        { id: 'vault', active: { room: 'planter' }, done: { visited: 'vault' } }
+      ],
+      chapters: [{ id: 'one', done: { flag: 'told' } }],
+      endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { flag: 'seen' }] } }]
+    };
+    expect(checkAdventure(adv).warnings).toEqual([]);
+    const unread = checkAdventure({ ...adv, links: [], scenes: withScene('hall-now', (s) => ({ ...s, hotspots: s.hotspots.filter((h) => h.id !== 'crack') }), adv).scenes, chapters: [], endings: [{ id: 'found', when: { visited: 'store' } }] });
+    expect(unread.warnings.filter((w) => w.startsWith('flag'))).toEqual(['flag "planted" is never read', 'flag "seen" is never read', 'flag "told" is never read']);
+  });
+
+  /** Starts now with a fact of the future set: the lens and the strap show it, in every state of the earlier eras. */
+  const leaky = (rules: Adventure['combinations'][number]['rules']): Adventure => ({
+    ...THREE,
+    flags: { ...THREE.flags, 'future-on': { max: 1, era: 'future' } },
+    items: [{ id: 'lens' }, { id: 'strap' }],
+    clues: [{ id: 'glint' }, { id: 'spark' }],
+    start: { ...THREE.start, items: ['lens', 'strap'], flags: { ...THREE.start.flags, 'future-on': 1 } },
+    combinations: [{ items: ['lens', 'strap'], rules }]
+  });
+
+  it('P13: a later-era fact that changes where a move leads (both ways possible) is reported, first at the start', () => {
+    const r = checkAdventure(leaky([{ when: { flag: 'future-on' }, then: [{ learn: 'glint' }] }, { then: [{ learn: 'spark' }] }]));
+    expect(p13(r)).toEqual([expect.stringMatching(/^forward causality \(P13\): in \d+ state\(s\) of an earlier era, what the player can do depends on facts of a later era; first in era "now" after: \(start\)$/)]);
+    // Every state outside the future where the player still acts (not ended) shows the leak.
+    const x = explore(compile(leaky([{ when: { flag: 'future-on' }, then: [{ learn: 'glint' }] }, { then: [{ learn: 'spark' }] }])), 10_000);
+    const n = x.states.filter((s) => s.scene !== 'hall-future' && s.ended === null).length;
+    expect(n).toBeGreaterThan(1);
+    expect(p13(r)[0]).toContain(`in ${n} state(s)`);
+  });
+
+  it('P13: a later-era fact that changes only the text a move shows is reported', () => {
+    const r = checkAdventure(leaky([{ when: { flag: 'future-on' } }, {}]));
+    expect(p13(r)).toHaveLength(1);
+  });
+
+  it('P13: a later-era fact that changes which move arrives in a later era is reported (same number of moves)', () => {
+    const base = leaky([{ when: { flag: 'future-on' }, then: [{ travelEra: 'future', at: 'hall-future' }] }]);
+    const adv: Adventure = {
+      ...base,
+      items: [{ id: 'lens' }, { id: 'strap' }, { id: 'glass' }],
+      start: { ...THREE.start, items: ['lens', 'strap', 'glass'], flags: { ...THREE.start.flags, 'future-on': 1 } },
+      combinations: [...base.combinations, { items: ['lens', 'glass'], rules: [{ when: { not: { flag: 'future-on' } }, then: [{ travelEra: 'future', at: 'hall-future' }] }] }]
+    };
+    expect(p13(checkAdventure(adv))).toHaveLength(1);
+  });
+
+  it('P13 is not judged on a truncated exploration (only the budget error)', () => {
+    const r = checkAdventure(leaky([{ when: { flag: 'future-on' }, then: [{ learn: 'glint' }] }, { then: [{ learn: 'spark' }] }]), { budget: 3 });
+    expect(r.errors.some((e) => e.startsWith('state budget exceeded'))).toBe(true);
+    expect(p13(r)).toEqual([]);
+  });
+});
+
+describe('eras: the independent interpreter, edge cases', () => {
+  it('reads a condition whatever the order of its keys (the comparison before the fact)', () => {
+    const start = startState(ec()).state;
+    const inRoom = abstractOf(play(ec(), ERAS_WALKTHROUGH.slice(0, 3)));
+    const solved = abstractOf(play(ec(), PLANTED));
+    expect(interpTest({ eq: 1, flag: 'p-hasten' } as Cond, start, ec())).toBe(true);
+    expect(interpTest({ gte: 1, flag: 'p-hasten' } as Cond, start, ec())).toBe(true);
+    expect(interpTest({ lte: 0, flag: 'p-hasten' } as Cond, start, ec())).toBe(false);
+    expect(interpTest({ is: 'planted', obj: 'seedling' } as Cond, inRoom, ec())).toBe(true);
+    expect(interpTest({ stages: 1, room: 'planter' } as Cond, solved, ec())).toBe(true);
+    expect(interpTest({ stages: 1, room: 'planter' } as Cond, start, ec())).toBe(false);
+  });
+
+  it('a link is false in an unknown scene and in an adventure without links (never throws)', () => {
+    const back = abstractOf(play(ec(), BACK));
+    expect(interpTest({ link: 'roots' }, back, ec())).toBe(true);
+    expect(interpTest({ link: 'roots' }, { ...back, scene: 'nowhere' }, ec())).toBe(false);
+    const { links: _, ...unlinked } = ec().adv;
+    const noLinks: Compiled = { ...ec(), adv: unlinked };
+    expect(interpTest({ link: 'roots' }, back, noLinks)).toBe(false);
+  });
+
+  it('story travel goes to the current scene’s own location in the target era', () => {
+    // A second located scene in the past, listed after the hall's (and the first scene is elsewhere): travel from
+    // the vault must find its own place, not the first located scene of the era or the first scene's place.
+    const jump = addSpot('vault', { id: 'jump', shape: box, on: { use: [{ then: [{ travelEra: 'past' }] }] } });
+    const adv: Adventure = {
+      ...jump,
+      scenes: [...jump.scenes, { id: 'vault-past', region: 'station', era: 'past', location: 'vault', hotspots: [] }],
+      endings: [{ id: 'found', when: { visited: 'vault-past' } }]
+    };
+    const c = compile(adv);
+    const s = abstractOf({ ...play(c, ERAS_WALKTHROUGH.slice(0, 5)), scene: 'vault' });
+    expect(moves(c, s).find((m) => m.action.a === 'use' && m.action.hs === 'jump')?.next.scene).toBe('vault-past');
+    expect(step(c, { ...play(c, ERAS_WALKTHROUGH.slice(0, 5)), scene: 'vault' }, { a: 'use', hs: 'jump' }).state.scene).toBe('vault-past');
+  });
+
+  it('story travel without a matching place stays put (forged content; the interpreter must not throw)', () => {
+    const useConsole = (m: ReturnType<typeof moves>): ReturnType<typeof moves>[number] | undefined => m.find((x) => x.action.a === 'use' && x.action.hs === 'console');
+    const start = startState(ec()).state;
+    // No hall in the past.
+    const noPlace: Compiled = { ...ec(), adv: withScene('hall-past', ({ location: _, ...s }) => s) };
+    expect(useConsole(moves(noPlace, start))?.next.scene).toBe('hall-now');
+    // The current scene has no location: a scene of the past without one (the planter) is no match.
+    const nowhere: Compiled = { ...ec(), adv: withScene('hall-now', ({ location: _, ...s }) => s) };
+    expect(useConsole(moves(nowhere, start))?.next.scene).toBe('hall-now');
+  });
+
+  it('story travel counts as a scene change for the onEnter loop guard (engine and interpreter)', () => {
+    const loop = withScene('hall-past', (s) => ({ ...s, onEnter: [{ then: [{ travelEra: 'now' }] }] }), withScene('hall-now', (s) => ({ ...s, onEnter: [{ then: [{ travelEra: 'past' }] }] })));
+    const c = compile(loop);
+    expect(startState(c).overflow).toBe(true);
+    expect(initialState(c, 1).visited).toEqual(['hall-now', 'hall-past']);
+  });
+
+  it('a story travel to `at` in the current era moves without an era event', () => {
+    const adv: Adventure = { ...ERAS, items: [{ id: 'a' }, { id: 'b' }], start: { ...ERAS.start, items: ['a', 'b'] }, combinations: [{ items: ['a', 'b'], rules: [{ then: [{ travelEra: 'past', at: 'planter' }] }] }] };
+    const c = compile(adv);
+    const r = step(c, play(c, PAST), { a: 'combine', x: 'a', y: 'b' });
+    expect(r.state.scene).toBe('planter');
+    expect(r.out.ok && r.out.events).toEqual([{ type: 'moved', scene: 'planter' }]);
+  });
+
+  it('the map keeps to the region too (engine and interpreter)', () => {
+    const c = compile(withScene('store', (s) => ({ ...s, region: 'annex' })));
+    const s = play(c, [{ a: 'use', hs: 'store-door' }, { a: 'use', hs: 'back' }]);
+    expect(s.visited).toContain('store');
+    expect(available(c, s).filter((a) => a.a === 'travel')).toEqual([]);
+    expect(moves(c, abstractOf(s)).filter((m) => m.action.a === 'travel')).toEqual([]);
+  });
+
+  it('a room condition on an unknown room is false (engine), not an error', () => {
+    expect(holds({ room: 'nope' }, initialState(ec(), 1), ec())).toBe(false);
   });
 });
