@@ -4,7 +4,7 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
-import { clueKey, duelKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey } from '../text';
+import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey } from '../text';
 import { current, granted, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
@@ -40,7 +40,7 @@ export const TEMPO_MS = { normal: 500, half: 1000 } as const;
 export type Tempo = keyof typeof TEMPO_MS;
 
 /** Glyphs of the device (§ 6): always shown together with words, never alone. */
-export const TIME_GLYPHS: Readonly<Record<Power | 'marked', string>> = { marked: '◆', hold: '‖', slow: '◁', hasten: '≫', rewind: '↺' };
+export const TIME_GLYPHS: Readonly<Record<Power | 'marked' | 'era', string>> = { marked: '◆', hold: '‖', slow: '◁', hasten: '≫', rewind: '↺', era: '⧖' };
 const LASTING: readonly TimeEffect[] = ['hold', 'slow', 'hasten'];
 const isMarked = (o: CompiledObject): boolean => o.def.holdable === true || o.def.scalable === true || o.def.rewindable === true;
 
@@ -228,6 +228,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
   function onEvents(events: readonly GameEvent[]): void {
     for (const e of events) {
       if (e.type === 'chapter') chapterBreak = e.chapter;
+      // Story travel: say the new era first, before what the arrival shows.
+      if (e.type === 'era') lastText.unshift(t('adv.era', { era: text(eraKey(e.era)) }));
       // Say where a new clue went, so the journal (and connecting clues in it) is noticed (owner play-test).
       if (e.type === 'learned') lastText.push(t('adv.learned', { clue: text(clueKey(e.clue)) }));
       if (e.type === 'ended' && !finishedSent && state) {
@@ -506,6 +508,12 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   const glyph = (g: string): HTMLElement => h('span', { class: 'wp-adv__glyph', 'aria-hidden': 'true' }, g);
 
+  /** The current era in the scene header (§ 9.6): glyph + its name in words; only in adventures with eras. */
+  function eraBadge(s: AdventureState): HTMLElement | null {
+    const era = c.scenes.get(s.scene)?.era;
+    return era === undefined ? null : h('p', { class: 'wp-adv__tag wp-adv__era', 'data-testid': 'era' }, glyph(TIME_GLYPHS.era), ' ', t('adv.era', { era: text(eraKey(era)) }));
+  }
+
   /**
    * The device panel of a time room (§ 9.4, § 6): the beat, the capacity in use, one row per time object on a
    * visible place (its state in words; for marked ones the mark, its effect and the powers, refused ones
@@ -717,7 +725,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     // conversation or the inventory — so playing on the picture needs no scrolling to a menu.
     const talk = dialogue(s, acts);
     main.append(
-      h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)),
+      ...[h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)), eraBadge(s)].filter((x) => x !== null),
       h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
       ...[fightPanel(s), timePanel(s, spots)].filter((x) => x !== null),

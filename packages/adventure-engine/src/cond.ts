@@ -1,12 +1,12 @@
-import type { Compiled } from './compile';
+import { eraNow, type Compiled } from './compile';
 import type { AdventureState, Cond } from './types';
 
 /** Own-property read of a state record (`flags`, `hints`, `stages`): never an inherited `Object.prototype` member. */
 export const own = (record: Readonly<Record<string, number>>, key: string): number => (Object.hasOwn(record, key) ? (record[key] as number) : 0);
 
 /**
- * Whether a condition holds. Time-room conditions (`obj`, `room` without `stages`) need the compiled adventure
- * (state names, stage counts); without it they are false.
+ * Whether a condition holds. Time-room conditions (`obj`, `room` without `stages`) and era links need the compiled
+ * adventure (state names, stage counts, eras); without it they are false.
  */
 export function holds(cond: Cond, s: AdventureState, c?: Compiled): boolean {
   if ('all' in cond) return cond.all.every((x) => holds(x, s, c));
@@ -28,6 +28,11 @@ export function holds(cond: Cond, s: AdventureState, c?: Compiled): boolean {
     // An object of another room is not among the run's objects.
     if (!run || !o || !Object.hasOwn(run.objects, cond.obj)) return false;
     return Math.floor((run.objects[cond.obj] as number) / o.every) === o.index.get(cond.is);
+  }
+  if ('link' in cond) {
+    // A derived era fact exists from its era on (forward causality, § 9.6): earlier eras never see it.
+    const link = c?.links.get(cond.link);
+    return link !== undefined && c !== undefined && eraNow(c, s.scene) >= (c.eras.get(link.era) ?? 0) && holds(link.when, s, c);
   }
   if ('room' in cond) {
     const need = cond.stages ?? c?.rooms.get(cond.room)?.def.stages.length;
