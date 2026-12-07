@@ -10,7 +10,7 @@ describe('adventure A art', () => {
   const draw = (id: string, state: Readonly<AdventureState> = s0) => prologueArt.render(c.scenes.get(id)!, state);
   const html = (id: string, state: Readonly<AdventureState> = s0) => draw(id, state).outerHTML;
 
-  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square', 'foundry-hall', 'office', 'casting-pit'])('draws %s, within the node budget', (id) => {
+  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square', 'foundry-hall', 'office', 'casting-pit', 'antechamber', 'chamber', 'records'])('draws %s, within the node budget', (id) => {
     const el = draw(id);
     expect(el.querySelectorAll('*').length).toBeGreaterThan(10);
     expect(el.querySelectorAll('*').length).toBeLessThan(400);
@@ -236,5 +236,38 @@ describe('adventure A art', () => {
     expect(open).not.toBe(shut);
     expect(shut).not.toContain('fill="#d8ccb0"');
     expect(open).toContain('fill="#d8ccb0"');
+  });
+
+  it('chamber: the shade guards the shut records door, then stands aside from it once answered', () => {
+    const before = html('chamber');
+    const after = html('chamber', withFlags({ 'clerk-q': 3, 'records-open': 1 }));
+    expect(after).not.toBe(before);
+    // The door: a shut oak leaf, then ajar on the dark room.
+    expect(before).not.toContain('url(#adva-kc-dark)');
+    expect(after).toContain('url(#adva-kc-dark)');
+    // The shade: facing us before the door, then turned aside in profile.
+    expect(before).toContain('M-46 -300Q-60 -290');
+    expect(before).not.toContain('M-30 -302Q-56 -290');
+    expect(after).toContain('M-30 -302Q-56 -290');
+    expect(after).not.toContain('M-46 -300Q-60 -290');
+  });
+
+  it('records: the water-gate is chained, then the chain lies on the floor, then the gate is lifted onto the canal', () => {
+    const chained = html('records', withFlags({ 'records-open': 1 }));
+    const told = html('records', withFlags({ 'records-open': 1, 'clerk-told': 1 }));
+    const lifted = html('records', withFlags({ 'records-open': 1, 'clerk-told': 1, 'canal-gate': 1 }));
+    expect(new Set([chained, told, lifted]).size).toBe(3);
+    const lock = 'M1160 602a26 26 0 1 0 52 0';
+    const fallen = 'M1238 764a22 20 0 1 0 44 0';
+    expect(chained).toContain(lock);
+    expect(told).not.toContain(lock);
+    expect(lifted).not.toContain(lock);
+    expect(chained).not.toContain(fallen);
+    expect(told).toContain(fallen);
+    expect(lifted).toContain(fallen);
+    // The gate's spiked foot: down in the water, then raised clear of it.
+    for (const h of [chained, told]) expect(h).toContain('M1258 724l6 14');
+    expect(lifted).not.toContain('M1258 724l6 14');
+    expect(lifted).toContain('M1258 474l6 14');
   });
 });

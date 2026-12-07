@@ -79,7 +79,7 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–5 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: prologue and chapters 1–6 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -249,8 +249,31 @@ test('adventure-a: prologue and chapters 1–5 can be played by tapping the pict
   await tap('strongbox', 'useItem');
   await tap('stairs', 'use');
   await tap('furnace', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 6: the council chamber. The clerk's shade is answered with clues from the journal, in order.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.antechamber.name'] as string);
+  const present = async (clue: string, hs: string) => {
+    await id(page, `spot-${hs}`).click();
+    await id(page, `present-${hs}`).click();
+    await id(page, `act-present-${clue}-${hs}`).click();
+  };
+  await tap('board', 'examine');
+  await tap('doors', 'use');
+  for (const clue of ['summons', 'ledger-entry', 'master-seal']) await present(clue, 'clerk');
+  await tap('table', 'examine');
+  await tap('minutes', 'examine');
+  await connect('minutes-gap', 'seat-plates');
+  await tap('records', 'use');
+  await tap('slips', 'examine');
+  await connect('first-councillor', 'vote-tally');
+  await tap('door', 'use');
+  await tap('clerk', 'talk');
+  for (const o of ['vote', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('records', 'use');
+  await select('gaff');
+  await tap('water-gate', 'useItem');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('foundry-end');
+  await expect.poll(async () => (await saved(page)).ended).toBe('council-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

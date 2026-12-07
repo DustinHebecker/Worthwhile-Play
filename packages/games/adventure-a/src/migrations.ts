@@ -16,6 +16,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 4 → 5 (chapters 4 and 5 added in one release): a save that ended with chapter 3 continues at the foot of the stair into the
  * Undercroft. (Chapter 1's warden also gained a conversation topic; that needs nothing in a save.)
+ *
+ * 5 → 6 (chapter 6 added): a save that ended with chapter 5 continues in the antechamber of the council chamber,
+ * with the hound fight's counters at rest as the new chapter exit leaves them.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -45,5 +48,11 @@ export const MIGRATIONS: ContentMigrations = {
     };
     return s['ended'] === 'works-end' ? { ...out, ended: null, dialogue: null, scene: 'reading-room', visited: visit(s, 'reading-room') } : out;
   },
-  4: (s) => (s['ended'] === 'archive-end' ? { ...s, ended: null, dialogue: null, scene: 'stair-foot', visited: visit(s, 'stair-foot') } : s)
+  4: (s) => (s['ended'] === 'archive-end' ? { ...s, ended: null, dialogue: null, scene: 'stair-foot', visited: visit(s, 'stair-foot') } : s),
+  5: (s) => {
+    if (s['ended'] !== 'foundry-end') return s;
+    const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? { ...(s['flags'] as Record<string, unknown>) } : {};
+    for (const f of ['fatigue', 'hound-wounds', 'hound-step']) delete flags[f];
+    return { ...s, flags, ended: null, dialogue: null, scene: 'antechamber', visited: visit(s, 'antechamber') };
+  }
 };
