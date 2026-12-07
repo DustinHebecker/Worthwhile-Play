@@ -7,8 +7,8 @@ import { DUCT, LAB, SHAPES } from './structure';
  * fine batched lines — moved to a cold station: steel blues, panel seams and rivets, dim strip lights, a few amber
  * warning accents. Things you can use carry a pale cyan rim. Time objects show their state by shape and position
  * (the rotor's gap, the shutter's height, the plate sunk or raised, the clamp up or down), never by colour alone;
- * marked objects carry a drawn diamond, a held object a clamp ring with two bars, a slowed one two chevrons. The
- * picture is decoration: the text view says everything. No `<text>` and no randomness (scatter uses a hash).
+ * a held rotor gets a dashed clamp ring. Marks and effect glyphs are left to the engine view, which draws its own
+ * mark on every marked time object. The picture is decoration: the text view says everything. No `<text>` and no randomness (scatter uses a hash).
  */
 
 type Attrs = Record<string, string | number>;
@@ -99,7 +99,6 @@ const EDGE = '#7f93ad';
 /** Pale cyan rim: marks the things you can use. */
 const RIM = '#a9e6f5';
 const AMBER = '#e0a03a';
-const AMBER_D = '#6d4a17';
 const LAMP = '#dff3ff';
 const MARK = '#f4e2a8';
 
@@ -119,24 +118,6 @@ const effectOf = (state: St, room: TimeRoom, obj: string): string | undefined =>
   const run = state.time?.room;
   return run && run.id === room.id ? run.effects[obj] : undefined;
 };
-
-/**
- * The mark of a time object the tuner reaches (rule T1): a small diamond plate. A held object adds two upright
- * bars, a slowed one two chevrons — shape, not colour, tells the effect.
- */
-function markGlyph(x: number, y: number, effect: string | undefined): SVGGElement {
-  const diamond = poly([[x, y - 22], [x + 18, y], [x, y + 22], [x - 18, y]]);
-  const bars = effect === 'hold' ? box(x + 30, y - 18, 7, 36) + box(x + 44, y - 18, 7, 36) : '';
-  const chevrons = effect === 'slow' ? `M${x + 52} ${y - 16}L${x + 34} ${y}L${x + 52} ${y + 16}M${x + 70} ${y - 16}L${x + 52} ${y}L${x + 70} ${y + 16}` : '';
-  return g(
-    { class: 'advb-mark', 'data-effect': effect ?? 'none' },
-    ellipse(x + (effect ? 22 : 0), y, effect ? 62 : 32, 32, SHADOW, { opacity: 0.55 }),
-    path(diamond, MARK, { stroke: SHADOW, 'stroke-width': 4 }),
-    path(poly([[x, y - 11], [x + 9, y], [x, y + 11], [x - 9, y]]), AMBER_D),
-    bars ? path(bars, MARK, { stroke: SHADOW, 'stroke-width': 3 }) : g({}),
-    chevrons ? line(chevrons, MARK, 6) : g({})
-  );
-}
 
 // ---------------------------------------------------------------------------------------------------------
 // Shared station parts
@@ -428,11 +409,9 @@ function duct(state: St): SVGGElement {
     path(fanFrame(B.x, B.r), STEEL, { stroke: SEAM, 'stroke-width': 4, 'fill-rule': 'evenodd' }),
     path(rivets(B.x - 26, DUCT_TOP + 20, B.x - 26, DUCT_BOT - 20, 10) + rivets(B.x + 26, DUCT_TOP + 20, B.x + 26, DUCT_BOT - 20, 10), '#6b7c92'),
     rotor(B.x, 420, B.r, 3, GAP_B[fb] ?? 60, eb === 'hold', 0.5, 'b'),
-    markGlyph(B.x, DUCT_TOP - 50, eb),
     path(fanFrame(A.x, A.r), STEEL, { stroke: SEAM, 'stroke-width': 4, 'fill-rule': 'evenodd' }),
     path(rivets(A.x - 26, DUCT_TOP + 20, A.x - 26, DUCT_BOT - 20, 10) + rivets(A.x + 26, DUCT_TOP + 20, A.x + 26, DUCT_BOT - 20, 10), '#6b7c92'),
     rotor(A.x, 420, A.r, 4, GAP_A[fa] ?? 0, ea === 'hold', 0.5, 'a'),
-    markGlyph(A.x, DUCT_TOP - 50, ea),
     // Your hand with the tuner's light; a pushed-back draft shows as streaks.
     ellipse(px, py, 80, 70, 'url(#advb-d-hand)', { class: 'advb-you', 'data-at': me }),
     path(`M${px - 22} ${py + 16}l14 -30h22l8 30Z`, '#232a33', { stroke: '#7fd4ea', 'stroke-width': 2.5 }),
@@ -538,7 +517,6 @@ function lab(state: St): SVGGElement {
   const plate = objectState(state, LAB, 'plate');
   const core = objectState(state, LAB, 'core');
   const shutter = objectState(state, LAB, 'shutter');
-  const es = effectOf(state, LAB, 'shutter');
   const p = s.plate;
   const c = s.core;
   const sh = s.shutter;
@@ -617,8 +595,7 @@ function lab(state: St): SVGGElement {
       line(range(Math.max(1, Math.floor((bottom - sh.y - 130) / 34))).map((i) => seg(fx0, sh.y + 162 + i * 34, fx1, sh.y + 162 + i * 34)).join(''), '#3e4c5e', 5),
       rect(fx0 - 6, bottom - 18, fx1 - fx0 + 12, 22, '#2b3442', { stroke: SEAM, 'stroke-width': 3 })
     ),
-    line(`M${sh.x} ${sh.y}H${sh.x + sh.w}`, RIM, 2.5),
-    markGlyph(sh.x + 60, sh.y + 52, es)
+    line(`M${sh.x} ${sh.y}H${sh.x + sh.w}`, RIM, 2.5)
   );
 }
 

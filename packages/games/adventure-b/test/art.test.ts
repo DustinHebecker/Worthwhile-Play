@@ -54,13 +54,18 @@ describe('adventure B art', () => {
     expect(gaps(waited)).toEqual(['300', '180']);
   });
 
-  it('duct: marked fans carry the diamond; a held fan adds the bars and a dashed clamp ring', () => {
-    const marks = (st: AdventureState) => [...draw(st).querySelectorAll('.advb-mark')].map((e) => e.getAttribute('data-effect'));
-    expect(marks(inDuct)).toEqual(['none', 'none']);
+  it('duct: no mark of its own (the engine view draws the marks); a held fan gets a dashed clamp ring', () => {
+    expect(draw(inDuct).querySelector('.advb-mark')).toBeNull();
     const held = play(DUCT_WALK.slice(0, 2), inDuct);
-    expect(marks(held)).toEqual(['none', 'hold']);
+    expect(held.time?.room?.effects).toEqual({ 'fan-a': 'hold' });
+    expect(draw(held).querySelector('.advb-mark')).toBeNull();
     expect(draw(held).querySelector('.advb-rotor-a ellipse[stroke-dasharray="34 16"]')).not.toBeNull();
     expect(draw(inDuct).querySelector('.advb-rotor-a ellipse[stroke-dasharray="34 16"]')).toBeNull();
+    // The held fan keeps its gap while beats pass; the other turns on: the picture follows the states.
+    const later = play([{ a: 'wait', beats: 2 }], held);
+    const gaps = (st: AdventureState) => [...draw(st).querySelectorAll('.advb-rotor')].map((e) => e.getAttribute('data-gap'));
+    expect(gaps(later)[1]).toBe(gaps(held)[1]);
+    expect(html(later)).not.toBe(html(held));
   });
 
   it('duct: your light moves along the duct, and a push back shows the draft', () => {
@@ -95,10 +100,13 @@ describe('adventure B art', () => {
     expect(objectState(shut, LAB, 'shutter')).toBe('shut');
   });
 
-  it('lab: the shutter carries the diamond, and the chevrons while slowed', () => {
-    const effect = (st: AdventureState) => draw(st).querySelector('.advb-mark')?.getAttribute('data-effect');
-    expect(effect(inLab)).toBe('none');
-    expect(effect(play([{ a: 'power', power: 'slow', obj: 'shutter' }], inLab))).toBe('slow');
+  it('lab: no mark of its own; a slowed shutter still shows its state by height', () => {
+    const slowed = play([{ a: 'power', power: 'slow', obj: 'shutter' }], inLab);
+    expect(draw(inLab).querySelector('.advb-mark')).toBeNull();
+    expect(draw(slowed).querySelector('.advb-mark')).toBeNull();
+    const off = play([{ a: 'use', hs: 'plate' }, { a: 'wait', beats: 4 }], slowed);
+    const height = (st: AdventureState) => draw(st).querySelector('.advb-shutter rect')?.getAttribute('height');
+    expect(height(off)).not.toBe(height(inLab));
   });
 
   it('ring: the card leaves the jacket, then sits in the dock; the core rests in the dock at the end', () => {
