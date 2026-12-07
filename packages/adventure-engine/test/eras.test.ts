@@ -7,7 +7,7 @@ import {
 import { abstractOf, checkAdventure, explore, keyOf, MAX_ERA_TRAVELS, moves, pathTo, startState } from '../src/check';
 import { test as interpTest } from '../src/check/interpret';
 import { WATCHTOWER } from './fixture';
-import { EC, ERAS, ERAS_WALKTHROUGH } from './eras';
+import { ec, ERAS, ERAS_WALKTHROUGH } from './eras';
 
 const box = { x: 100, y: 100, w: 200, h: 200 };
 const play = (c: Compiled, actions: readonly Action[], from = initialState(c, 1)): AdventureState =>
@@ -37,8 +37,8 @@ const BACK = ERAS_WALKTHROUGH.slice(0, 5);
 
 describe('eras: story travel (§ 9.1, § 9.6)', () => {
   it('moves to the same location in the target era and reports the new era', () => {
-    const s0 = initialState(EC, 1);
-    const r = step(EC, s0, { a: 'use', hs: 'console' });
+    const s0 = initialState(ec(), 1);
+    const r = step(ec(), s0, { a: 'use', hs: 'console' });
     expect(r.out.ok).toBe(true);
     expect(r.state.scene).toBe('hall-past');
     expect(r.state.flags['console-on']).toBe(1);
@@ -47,9 +47,9 @@ describe('eras: story travel (§ 9.1, § 9.6)', () => {
   });
 
   it('stores nothing new: the era is the current scene’s, so a state has the same shape as before', () => {
-    const s = play(EC, PAST);
-    expect(Object.keys(s).sort()).toEqual(Object.keys(initialState(EC, 1)).sort());
-    expect(EC.sceneEra.get(s.scene)).toBe(0);
+    const s = play(ec(), PAST);
+    expect(Object.keys(s).sort()).toEqual(Object.keys(initialState(ec(), 1)).sort());
+    expect(ec().sceneEra.get(s.scene)).toBe(0);
   });
 
   it('goes to `at` when given', () => {
@@ -69,13 +69,13 @@ describe('eras: story travel (§ 9.1, § 9.6)', () => {
   });
 
   it('the shortest playthrough travels twice and ends in the vault', () => {
-    const s = play(EC, ERAS_WALKTHROUGH);
+    const s = play(ec(), ERAS_WALKTHROUGH);
     expect(s.ended).toBe('found');
     expect(s.visited).toEqual(['hall-now', 'hall-past', 'planter', 'vault']);
   });
 
   it('a story travel without a target stays put (content `compile` rejects; the engine must not throw)', () => {
-    const forged: Compiled = { ...EC, sceneAt: new Map() };
+    const forged: Compiled = { ...ec(), sceneAt: new Map() };
     const r = step(forged, initialState(forged, 1), { a: 'use', hs: 'console' });
     expect(r.out.ok).toBe(true);
     expect(r.state.scene).toBe('hall-now');
@@ -85,18 +85,18 @@ describe('eras: story travel (§ 9.1, § 9.6)', () => {
 
 describe('eras: the map never crosses eras', () => {
   it('travels within the era, never to a visited scene of another era in the same region', () => {
-    const s = play(EC, [...BACK, { a: 'use', hs: 'store-door' }]);
-    const travel = available(EC, s).filter((a) => a.a === 'travel');
+    const s = play(ec(), [...BACK, { a: 'use', hs: 'store-door' }]);
+    const travel = available(ec(), s).filter((a) => a.a === 'travel');
     expect(travel).toEqual([{ a: 'travel', scene: 'hall-now' }]);
-    expect(step(EC, s, { a: 'travel', scene: 'hall-past' }).out).toEqual({ ok: false, reason: 'not-reachable' });
-    expect(step(EC, s, { a: 'travel', scene: 'planter' }).out).toEqual({ ok: false, reason: 'not-reachable' });
-    const past = play(EC, PLANTED);
-    expect(available(EC, past).filter((a) => a.a === 'travel')).toEqual([{ a: 'travel', scene: 'planter' }]);
+    expect(step(ec(), s, { a: 'travel', scene: 'hall-past' }).out).toEqual({ ok: false, reason: 'not-reachable' });
+    expect(step(ec(), s, { a: 'travel', scene: 'planter' }).out).toEqual({ ok: false, reason: 'not-reachable' });
+    const past = play(ec(), PLANTED);
+    expect(available(ec(), past).filter((a) => a.a === 'travel')).toEqual([{ a: 'travel', scene: 'planter' }]);
   });
 
   it('the interpreter applies the same boundary', () => {
-    const s = abstractOf(play(EC, [...BACK, { a: 'use', hs: 'store-door' }]));
-    expect(moves(EC, s).filter((m) => m.action.a === 'travel').map((m) => m.action)).toEqual([{ a: 'travel', scene: 'hall-now' }]);
+    const s = abstractOf(play(ec(), [...BACK, { a: 'use', hs: 'store-door' }]));
+    expect(moves(ec(), s).filter((m) => m.action.a === 'travel').map((m) => m.action)).toEqual([{ a: 'travel', scene: 'hall-now' }]);
   });
 });
 
@@ -104,35 +104,35 @@ describe('eras: derived links (forward causality, T7)', () => {
   const roots: Cond = { link: 'roots' };
 
   it('hold from their era on, while their earlier-era fact holds', () => {
-    const now = initialState(EC, 1);
-    expect(holds(roots, now, EC)).toBe(false);
-    const planted = play(EC, PLANTED);
+    const now = initialState(ec(), 1);
+    expect(holds(roots, now, ec())).toBe(false);
+    const planted = play(ec(), PLANTED);
     expect(planted.flags.planted).toBe(1);
     // In the past the later fact does not exist yet.
-    expect(holds(roots, planted, EC)).toBe(false);
-    expect(holds(roots, { ...planted, scene: 'hall-now' }, EC)).toBe(true);
-    expect(holds(roots, { ...now, scene: 'hall-now', flags: { planted: 1 } }, EC)).toBe(true);
+    expect(holds(roots, planted, ec())).toBe(false);
+    expect(holds(roots, { ...planted, scene: 'hall-now' }, ec())).toBe(true);
+    expect(holds(roots, { ...now, scene: 'hall-now', flags: { planted: 1 } }, ec())).toBe(true);
   });
 
   it('are false without the compiled adventure, or for an unknown link', () => {
-    const s = { ...play(EC, BACK) };
+    const s = { ...play(ec(), BACK) };
     expect(holds(roots, s)).toBe(false);
-    expect(holds({ link: 'nope' }, s, EC)).toBe(false);
+    expect(holds({ link: 'nope' }, s, ec())).toBe(false);
   });
 
   it('the interpreter agrees, also before the link’s era', () => {
-    for (const s of [initialState(EC, 1), play(EC, PLANTED), play(EC, BACK)]) expect(interpTest(roots, abstractOf(s), EC)).toBe(holds(roots, s, EC));
-    expect(interpTest(roots, abstractOf(play(EC, BACK)))).toBe(false);
-    expect(interpTest({ link: 'nope' }, abstractOf(play(EC, BACK)), EC)).toBe(false);
+    for (const s of [initialState(ec(), 1), play(ec(), PLANTED), play(ec(), BACK)]) expect(interpTest(roots, abstractOf(s), ec())).toBe(holds(roots, s, ec()));
+    expect(interpTest(roots, abstractOf(play(ec(), BACK)))).toBe(false);
+    expect(interpTest({ link: 'nope' }, abstractOf(play(ec(), BACK)), ec())).toBe(false);
   });
 
   it('open a new route: the crack appears only after planting in the past', () => {
     // The beacon does nothing before the seedling has rooted.
-    expect(step(EC, play(EC, PAST), { a: 'use', hs: 'beacon' }).state.scene).toBe('hall-past');
-    const back = play(EC, BACK);
+    expect(step(ec(), play(ec(), PAST), { a: 'use', hs: 'beacon' }).state.scene).toBe('hall-past');
+    const back = play(ec(), BACK);
     expect(back.scene).toBe('hall-now');
-    expect(available(EC, back)).toContainEqual({ a: 'use', hs: 'crack' });
-    expect(available(EC, initialState(EC, 1))).not.toContainEqual({ a: 'use', hs: 'crack' });
+    expect(available(ec(), back)).toContainEqual({ a: 'use', hs: 'crack' });
+    expect(available(ec(), initialState(ec(), 1))).not.toContainEqual({ a: 'use', hs: 'crack' });
   });
 
   it('chain: a link may read a link of an earlier era', () => {
@@ -145,11 +145,11 @@ describe('eras: derived links (forward causality, T7)', () => {
 describe('eras: saves', () => {
   it('a state in each era survives JSON and validates; play continues the same', () => {
     for (const n of [1, 3, 4, 5]) {
-      const s = play(EC, ERAS_WALKTHROUGH.slice(0, n));
+      const s = play(ec(), ERAS_WALKTHROUGH.slice(0, n));
       const back = JSON.parse(JSON.stringify(s)) as unknown;
-      expect(isValidAdventureState(EC, back)).toBe(true);
+      expect(isValidAdventureState(ec(), back)).toBe(true);
       const rest = ERAS_WALKTHROUGH.slice(n);
-      expect(stateHash(play(EC, rest, back as AdventureState))).toBe(stateHash(play(EC, rest, s)));
+      expect(stateHash(play(ec(), rest, back as AdventureState))).toBe(stateHash(play(ec(), rest, s)));
     }
   });
 
@@ -292,25 +292,25 @@ describe('eras: the independent interpreter agrees with the engine', () => {
   };
 
   it('on the start state and every reachable state', () => {
-    expect(keyOf(startState(EC).state)).toBe(keyOf(abstractOf(initialState(EC, 1))));
-    const x = explore(EC, 10_000);
+    expect(keyOf(startState(ec()).state)).toBe(keyOf(abstractOf(initialState(ec(), 1))));
+    const x = explore(ec(), 10_000);
     expect(x.truncated).toBe(false);
     for (let i = 0; i < x.states.length; i++) {
-      const s = play(EC, pathTo(x, i));
+      const s = play(ec(), pathTo(x, i));
       expect(keyOf(abstractOf(s))).toBe(keyOf(x.states[i]!));
-      agree(EC, s);
+      agree(ec(), s);
     }
   });
 
   it('on random walks', () => {
     fc.assert(
       fc.property(fc.array(fc.nat(10_000), { maxLength: 30 }), (choices) => {
-        let s = initialState(EC, 1);
+        let s = initialState(ec(), 1);
         for (const k of choices) {
-          agree(EC, s);
-          const acts = available(EC, s);
+          agree(ec(), s);
+          const acts = available(ec(), s);
           if (acts.length === 0) return;
-          s = step(EC, s, acts[k % acts.length] as Action).state;
+          s = step(ec(), s, acts[k % acts.length] as Action).state;
         }
       }),
       { numRuns: 100 }
@@ -406,7 +406,7 @@ describe('eras: the checker', () => {
   });
 
   it('P13 holds on the fixture although `console-on` (now) is set throughout the past', () => {
-    const x = explore(EC, 10_000);
+    const x = explore(ec(), 10_000);
     expect(x.states.some((s) => s.scene === 'hall-past' && s.flags['console-on'] === 1)).toBe(true);
     expect(checkAdventure(ERAS).errors).toEqual([]);
   });

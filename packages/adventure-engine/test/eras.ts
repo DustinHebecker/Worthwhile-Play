@@ -1,4 +1,4 @@
-import { compile, type Action, type Adventure, type Hotspot, type TimeRoom } from '../src';
+import { compile, type Action, type Adventure, type Compiled, type Hotspot, type TimeRoom } from '../src';
 
 /**
  * Era fixture (design § 9.6, § 9.7 example 5): one hall in two eras, earliest first `past`, then `now`.
@@ -81,7 +81,13 @@ export const ERAS: Adventure = {
   time: { capacity: 'capacity', powers: { hasten: 'p-hasten' }, rooms: [PLANTER] }
 };
 
-export const EC = compile(ERAS);
+let compiled: Compiled | undefined;
+/**
+ * The compiled fixture, built on first use inside a test (not at import): a mutant of `compile` that rejects the
+ * fixture then fails the tests that use it, instead of the whole file failing to load (which mutation testing
+ * cannot count as a kill).
+ */
+export const ec = (): Compiled => (compiled ??= compile(ERAS));
 
 /** A shortest solution (checked by the checker test). */
 export const ERAS_WALKTHROUGH: readonly Action[] = [
