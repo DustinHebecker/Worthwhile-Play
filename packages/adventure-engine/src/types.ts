@@ -243,6 +243,11 @@ export interface TimeRoom {
   readonly objects: readonly TimeObject[];
   readonly rules?: readonly TimeRule[];
   readonly stages: readonly TimeStage[];
+  /**
+   * A short room whose time may also run on its own (§ 9.3, owner O2): the view offers a clock that only
+   * dispatches `wait(1)` at its tempo, paused on entry. The engine's semantics do not change (beats only).
+   */
+  readonly realtime?: boolean;
 }
 
 export interface TimeContent {
