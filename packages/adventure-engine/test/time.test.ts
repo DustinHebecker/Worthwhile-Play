@@ -535,6 +535,7 @@ describe('time rooms: content validation', () => {
     ['an unknown scene', withRoom('duct', (r) => ({ ...r, scene: 'moon' })), 'unknown scene "moon"'],
     ['two rooms in one scene', withRoom('lab', (r) => ({ ...r, scene: 'duct' })), 'scene "duct" already has a time room'],
     ['no stages', withRoom('duct', (r) => ({ ...r, stages: [] })), 'needs 1–8 stages'],
+    ['a realtime flag that is not a boolean', withRoom('duct', (r) => ({ ...r, realtime: 'yes' as never })), 'realtime must be true or false'],
     ['no objects', withRoom('duct', (r) => ({ ...r, objects: [] })), 'needs 1–16 time objects'],
     ['too many rewindable objects', withRoom('duct', (r) => ({ ...r, objects: Array.from({ length: 13 }, (_, i) => ({ id: `o${i}`, hs: 'fan', states: ['a'], next: { a: 'a' }, rewindable: true })) })), 'more than 12 rewindable objects'],
     ['a bad object id', withObj('fan', (o) => ({ ...o, id: 'Fan' })), 'time object id "Fan" is not a valid id'],

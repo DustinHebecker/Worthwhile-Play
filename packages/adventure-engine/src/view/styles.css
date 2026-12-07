@@ -80,3 +80,21 @@
 @media (prefers-reduced-motion: reduce) { .wp-adv * { transition: none !important; animation: none !important; } }
 .wp-adv__fight { display: grid; gap: 0.25rem; }
 .wp-adv__fight p { margin: 0; font-weight: 600; }
+/* Time rooms (§ 9, § 6): states and effects in words; glyphs repeat them, never colour alone. */
+.wp-adv__time { display: grid; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 2px solid var(--wp-border); border-radius: var(--wp-radius); }
+.wp-adv__time-status { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; font-weight: 600; }
+.wp-adv__time-object { display: grid; gap: 0.25rem; padding-block-end: 0.5rem; border-block-end: 1px solid var(--wp-border); }
+.wp-adv__time-name, .wp-adv__time-tags { margin: 0; }
+.wp-adv__time-tags { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.wp-adv__tag { display: inline-flex; align-items: center; gap: 0.25rem; padding-inline: 0.5rem; border: 1px dashed var(--wp-border); border-radius: var(--wp-radius); }
+.wp-adv__tag--effect { border-style: solid; border-width: 2px; font-weight: 600; }
+.wp-adv__glyph { font-weight: 700; }
+/* A refused power stays focusable and says why: dashed border and the reason in words. */
+.wp-adv__btn--refused { border-style: dashed; color: var(--wp-muted); }
+.wp-adv__why { display: block; font-size: 0.85em; }
+.wp-adv__time-failed { display: grid; gap: 0.25rem; padding-inline-start: 0.75rem; border-inline-start: 4px double var(--wp-accent); }
+.wp-adv__time-failed p { margin: 0; font-weight: 600; }
+.wp-adv__clock { display: grid; gap: 0.25rem; }
+.wp-adv__clock .wp-adv__menu, .wp-adv__time .wp-adv__menu { padding-inline-start: 0; margin-block: 0.25rem; }
+.wp-adv__select { min-block-size: var(--wp-touch); min-inline-size: var(--wp-touch); font: inherit; }
+.wp-adv__mark { font-size: 52px; font-weight: 700; fill: var(--wp-accent-contrast); stroke: rgb(0 0 0 / 0.6); stroke-width: 2; paint-order: stroke; pointer-events: none; }
