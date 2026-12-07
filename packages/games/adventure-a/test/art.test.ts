@@ -10,7 +10,7 @@ describe('adventure A art', () => {
   const draw = (id: string, state: Readonly<AdventureState> = s0) => prologueArt.render(c.scenes.get(id)!, state);
   const html = (id: string, state: Readonly<AdventureState> = s0) => draw(id, state).outerHTML;
 
-  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square', 'foundry-hall', 'office', 'casting-pit', 'antechamber', 'chamber', 'records'])('draws %s, within the node budget', (id) => {
+  it.each(['jetty', 'square', 'hut', 'landing', 'lane', 'boathouse', 'tower', 'gatehouse', 'gate', 'hall', 'lodge', 'gallery', 'gauges', 'stair', 'reading-room', 'cell', 'catalogue', 'stacks', 'stair-foot', 'street', 'house', 'old-square', 'foundry-hall', 'office', 'casting-pit', 'antechamber', 'chamber', 'records', 'quay', 'lock-chamber', 'reach'])('draws %s, within the node budget', (id) => {
     const el = draw(id);
     expect(el.querySelectorAll('*').length).toBeGreaterThan(10);
     expect(el.querySelectorAll('*').length).toBeLessThan(400);
@@ -269,5 +269,44 @@ describe('adventure A art', () => {
     for (const h of [chained, told]) expect(h).toContain('M1258 724l6 14');
     expect(lifted).not.toContain('M1258 724l6 14');
     expect(lifted).toContain('M1258 474l6 14');
+  });
+
+  it('quay: the punt pole leaves the wall once taken', () => {
+    const pole = 'stroke="#b39a74"';
+    expect(html('quay')).toContain(pole);
+    expect(html('quay', withFlags({}, ['punt-pole']))).not.toContain(pole);
+    expect(html('quay', { ...s0, used: ['punt-pole'] })).not.toContain(pole);
+  });
+
+  it('quay: the upper paddle is run up when open; the gauge and the lock show the water in the lock', () => {
+    expect(html('quay', withFlags({ 'fill-open': 1 }))).not.toBe(html('quay', withFlags({ 'fill-open': 0 })));
+    const levels = [0, 1, 2].map((n) => html('quay', withFlags({ 'lock-water': n })));
+    expect(new Set(levels).size).toBe(3);
+  });
+
+  it('lock chamber: the water stands at its level; paddle and weir chain show open or shut; the reach shows beyond the gate', () => {
+    const levels = [0, 1, 2].map((n) => html('lock-chamber', withFlags({ 'lock-water': n, 'reach-water': 0 })));
+    expect(new Set(levels).size).toBe(3);
+    const shut = html('lock-chamber', withFlags({ 'lock-water': 1, 'empty-open': 0, 'weir-open': 0 }));
+    const paddle = html('lock-chamber', withFlags({ 'lock-water': 1, 'empty-open': 1, 'weir-open': 0 }));
+    const weir = html('lock-chamber', withFlags({ 'lock-water': 1, 'empty-open': 0, 'weir-open': 1 }));
+    expect(new Set([shut, paddle, weir]).size).toBe(3);
+    const reach = [0, 1, 2].map((n) => html('lock-chamber', withFlags({ 'lock-water': 0, 'reach-water': n })));
+    expect(new Set(reach).size).toBe(3);
+  });
+
+  it('reach: the eels circle, rise with open jaws, coil round the pole, and are gone once beaten', () => {
+    const eel = 'fill="#d8d0b2"';
+    const jaws = 'fill="#2a2d2c"';
+    const poses = [0, 1, 2].map((n) => html('reach', withFlags({ 'eel-step': n })));
+    expect(new Set(poses).size).toBe(3);
+    for (const p of poses) expect(p).toContain(eel);
+    expect(poses[1]).toContain(jaws);
+    expect(poses[0]).not.toContain(jaws);
+    expect(poses[2]).toContain('stroke="#b39a74"');
+    expect(poses[0]).not.toContain('stroke="#b39a74"');
+    const gone = html('reach', withFlags({ 'eels-gone': 1 }));
+    expect(gone).not.toContain(eel);
+    expect(gone).not.toContain('#d8d0b2');
   });
 });

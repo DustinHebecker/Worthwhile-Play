@@ -92,6 +92,25 @@ describe('duel: turns', () => {
     expect(isActionShape({ a: 'fight', move: 'strike', hs: 'x' })).toBe(false);
   });
 
+  it('two fights in one scene are phases: the second starts once the first is beaten (engine and interpreter agree)', () => {
+    const CUB: Duel = { ...HOUND, id: 'cub', foe: 'cub-wounds', self: 'fatigue', step: 'cub-step', won: [{ set: 'safe', to: 1 }] };
+    const adv: Adventure = {
+      ...FIGHT,
+      flags: { ...FIGHT.flags, 'cub-wounds': { max: 1 }, 'cub-step': { max: 2 }, 'hound-down': { max: 1 } },
+      duels: [{ ...HOUND, won: [{ set: 'hound-down', to: 1 }] }, CUB]
+    };
+    const c = compile(adv);
+    const s0 = initialState(c, 1);
+    expect(activeDuel(c, s0)?.id).toBe('hound');
+    const beaten = { ...s0, flags: { 'hound-wounds': 3, 'hound-down': 1 } };
+    expect(activeDuel(c, beaten)?.id).toBe('cub');
+    for (const s of [s0, beaten]) {
+      const interp = moves(c, abstractOf(s)).filter((m) => m.action.a === 'fight').map((m) => keyOf(m.next)).sort();
+      const engine = available(c, s).filter((a) => a.a === 'fight').map((a) => keyOf(abstractOf(step(c, s, a).state))).sort();
+      expect(interp).toEqual(engine);
+    }
+  });
+
   it('text keys name the fight, its outcome and every intent', () => {
     expect(textKeys(FIGHT)).toEqual(expect.arrayContaining(['duel.hound.name', 'duel.hound.won', 'duel.hound.lost', 'duel.hound.intent.circle', 'duel.hound.intent.crouch', 'duel.hound.intent.spring', 'duel.hound.move.strike', 'duel.hound.move.brace']));
   });
