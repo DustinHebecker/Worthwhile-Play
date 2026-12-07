@@ -11,7 +11,17 @@ import type { Compiled } from '../compile';
 import {
   chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
 } from '../text';
-import type { Action, AdventureState, Cond, Effect, Rule } from '../types';
+import type { Action, AdventureState, Cond, Effect, Rule, TimeObject, TimeRoom } from '../types';
+import { blockedKey, objStateKey, roomKey } from '../text';
+
+/** A time room in progress, as the interpreter sees it (the beat counter is display-only and left out). */
+export interface ARoom {
+  id: string;
+  /** Position per object: state index × every + phase (the engine's encoding, so states compare directly). */
+  objects: Record<string, number>;
+  effects: Record<string, string>;
+  history: Record<string, number[]>;
+}
 
 export interface AState {
   scene: string;
@@ -24,6 +34,9 @@ export interface AState {
   dialogue: { id: string; node: string } | null;
   chapter: number;
   ended: string | null;
+  /** Solved stages per time room. */
+  stages: Record<string, number>;
+  room: ARoom | null;
 }
 
 export interface Move {
@@ -33,10 +46,27 @@ export interface Move {
   readonly fired: readonly string[];
   /** The action hit the scene-change limit (an onEnter chain longer than the engine follows). */
   readonly overflow: boolean;
+  /** Beats the action let pass in a time room (0 outside rooms). */
+  readonly beats: number;
+  /** A time room's rules did not settle within the engine's rounds. */
+  readonly unsettled: boolean;
 }
 
 /** Scene changes per action, as specified for the engine (MAX_HOPS). */
 const HOPS = 8;
+/** Time rooms as specified in design § 9.3–9.5: sub-steps per scale, ring length, longest wait, rule rounds. */
+const SCALE: Readonly<Record<string, number>> = { hold: 0, slow: 1, none: 2, hasten: 8 };
+/** Frames per rewindable object; a frame is recorded only when the position changed. */
+const MEMORY = 24;
+const LONGEST_WAIT = 24;
+const ROUNDS = 8;
+
+const copyRoom = (r: ARoom): ARoom => ({
+  id: r.id,
+  objects: { ...r.objects },
+  effects: { ...r.effects },
+  history: Object.fromEntries(Object.entries(r.history).map(([k, v]) => [k, [...v]]))
+});
 
 export const abstractOf = (s: AdventureState): AState => ({
   scene: s.scene,
@@ -48,7 +78,9 @@ export const abstractOf = (s: AdventureState): AState => ({
   goalsDone: [...s.goalsDone],
   dialogue: s.dialogue ? { ...s.dialogue } : null,
   chapter: s.chapter,
-  ended: s.ended
+  ended: s.ended,
+  stages: { ...(s.time?.stages ?? {}) },
+  room: s.time?.room ? copyRoom(s.time.room) : null
 });
 
 /** Canonical key of an abstract state (flags sorted; lists keep their order, which the engine keeps too). */
@@ -69,22 +101,41 @@ export const keyOf = (s: AState): string => {
     set(s.goalsDone),
     s.dialogue && [s.dialogue.id, s.dialogue.node],
     s.chapter,
-    s.ended
+    s.ended,
+    Object.keys(s.stages).sort().map((r) => [r, s.stages[r]]),
+    s.room && [s.room.id, ...[s.room.objects, s.room.effects, s.room.history].map((rec) => Object.keys(rec).sort().map((k) => [k, rec[k]]))]
   ]);
 };
 
 const flagOf = (s: AState, f: string): number => (Object.hasOwn(s.flags, f) ? (s.flags[f] as number) : 0);
 
-export function test(c: Cond, s: AState): boolean {
-  const kind = Object.keys(c).find((k) => k !== 'eq' && k !== 'gte' && k !== 'lte');
+/** Time-room content looked up from the raw adventure (not from `compile`'s indexes). */
+const roomDef = (c: Compiled, id: string): TimeRoom | undefined => c.adv.time?.rooms.find((r) => r.id === id);
+const objDef = (room: TimeRoom, id: string): TimeObject | undefined => room.objects.find((o) => o.id === id);
+const per = (o: TimeObject): number => o.every ?? 2;
+/** The named state of an object at a position. */
+const named = (o: TimeObject, pos: number): string => o.states[Math.trunc(pos / per(o))] as string;
+
+export function test(c: Cond, s: AState, cc?: Compiled): boolean {
+  const kind = Object.keys(c).find((k) => k !== 'eq' && k !== 'gte' && k !== 'lte' && k !== 'is' && k !== 'stages');
   const v = (c as Record<string, unknown>)[kind ?? ''];
   switch (kind) {
+    case 'obj': {
+      const room = s.room && cc ? roomDef(cc, s.room.id) : undefined;
+      const o = room ? objDef(room, v as string) : undefined;
+      return o !== undefined && s.room !== null && named(o, s.room.objects[o.id] ?? 0) === (c as { is: string }).is;
+    }
+    case 'room': {
+      const total = cc ? roomDef(cc, v as string)?.stages.length : undefined;
+      const want = (c as { stages?: number }).stages ?? total;
+      return want !== undefined && (s.stages[v as string] ?? 0) >= want;
+    }
     case 'all':
-      return (v as Cond[]).reduce<boolean>((ok, x) => ok && test(x, s), true);
+      return (v as Cond[]).reduce<boolean>((ok, x) => ok && test(x, s, cc), true);
     case 'any':
-      return (v as Cond[]).reduce<boolean>((ok, x) => ok || test(x, s), false);
+      return (v as Cond[]).reduce<boolean>((ok, x) => ok || test(x, s, cc), false);
     case 'not':
-      return !test(v as Cond, s);
+      return !test(v as Cond, s, cc);
     case 'flag': {
       const { eq, gte, lte } = c as { eq?: number; gte?: number; lte?: number };
       const n = flagOf(s, v as string);
@@ -108,17 +159,136 @@ export function test(c: Cond, s: AState): boolean {
   }
 }
 
-const clone = (s: AState): AState => abstractOf(s as unknown as AdventureState);
+const clone = (s: AState): AState => ({
+  ...abstractOf({ ...s, time: undefined } as unknown as AdventureState),
+  stages: { ...s.stages },
+  room: s.room && copyRoom(s.room)
+});
 
 class Run {
   readonly fired: string[] = [];
   overflow = false;
+  unsettled = false;
+  /** Beats that passed. */
+  beats = 0;
+  /** Room runs started during this action (a new run means the room was left or re-entered). */
+  runs = 0;
+  /** Object rewound by this action (it does not advance in the action's beat). */
+  skip: string | null = null;
   constructor(readonly c: Compiled, readonly s: AState) {}
+
+  // ── Time rooms (written independently of engine.ts / time.ts) ──
+
+  /** Starts the room at its current stage's entry (or clears the run when every stage is solved). */
+  begin(room: TimeRoom): void {
+    this.runs += 1;
+    const stage = room.stages[this.s.stages[room.id] ?? 0];
+    if (!stage) {
+      this.s.room = null;
+      return;
+    }
+    const objects: Record<string, number> = {};
+    for (const o of room.objects) {
+      const want = stage.entry && Object.hasOwn(stage.entry, o.id) ? stage.entry[o.id] : undefined;
+      objects[o.id] = (want === undefined ? 0 : o.states.indexOf(want)) * per(o);
+    }
+    const r: ARoom = { id: room.id, objects, effects: {}, history: {} };
+    this.s.room = r;
+    this.roomRules(room);
+    this.see(room, r);
+    for (const o of room.objects) if (o.rewindable === true) r.history[o.id] = [r.objects[o.id] as number];
+  }
+
+  /** Object states the room shows now (coverage of `obj.<id>.<state>`). */
+  see(room: TimeRoom, r: ARoom): void {
+    for (const o of room.objects) this.fired.push(objStateKey(o.id, named(o, r.objects[o.id] ?? 0)));
+  }
+
+  setObj(id: string, to: string): boolean {
+    const r = this.s.room;
+    const room = r ? roomDef(this.c, r.id) : undefined;
+    const o = room ? objDef(room, id) : undefined;
+    if (!r || !o || named(o, r.objects[id] ?? 0) === to) return false;
+    r.objects[id] = o.states.indexOf(to) * per(o);
+    return true;
+  }
+
+  /** Room rules, round after round, as the engine does (at most 8); notes content that would go on changing. */
+  roomRules(room: TimeRoom): void {
+    const round = (): boolean => {
+      let changed = false;
+      for (const rule of room.rules ?? []) {
+        if (!test(rule.when, this.s, this.c)) continue;
+        for (const e of rule.then) if (this.setObj(e.obj, e.to)) changed = true;
+      }
+      return changed;
+    };
+    for (let n = 0; n < ROUNDS; n++) if (!round()) return;
+    const kept = copyRoom(this.s.room as ARoom);
+    if (!round()) return;
+    this.unsettled = true;
+    Object.assign(this.s.room as ARoom, kept);
+  }
+
+  failing(): boolean {
+    const r = this.s.room;
+    const room = r ? roomDef(this.c, r.id) : undefined;
+    const failure = room?.stages[this.s.stages[room.id] ?? 0]?.failure;
+    return failure !== undefined && test(failure, this.s, this.c);
+  }
+
+  /** `n` beats: advance (id order), rules, goal / failure, memory. Ends early when the stage is solved. */
+  passBeats(n: number, wasFailing: boolean): void {
+    const room = roomDef(this.c, (this.s.room as ARoom).id) as TimeRoom;
+    const ids = room.objects.map((o) => o.id).sort();
+    const run = this.runs;
+    let prev = wasFailing;
+    for (let b = 0; b < n; b++) {
+      const r = this.s.room;
+      if (!r || this.runs !== run) return;
+      this.beats += 1;
+      for (const id of ids) {
+        const o = objDef(room, id) as TimeObject;
+        if (id === (b === 0 ? this.skip : null) || (o.trigger !== undefined && !test(o.trigger, this.s, this.c))) continue;
+        const fx = r.effects[id];
+        let pos = r.objects[id] as number;
+        for (let sub = SCALE[fx ?? 'none'] as number; sub > 0; sub--) {
+          const name = named(o, pos);
+          const to = o.next[name] as string;
+          if (to === name || ((o.rest ?? []).indexOf(name) >= 0 && fx !== 'hasten')) break;
+          pos += 1;
+          if (pos % per(o) === 0) pos = o.states.indexOf(to) * per(o);
+        }
+        r.objects[id] = pos;
+      }
+      this.roomRules(room);
+      this.see(room, r);
+      const k = this.s.stages[room.id] ?? 0;
+      const stage = room.stages[k];
+      if (stage && test(stage.goal, this.s, this.c)) {
+        this.s.stages[room.id] = k + 1;
+        this.s.room = null;
+        this.fired.push(roomKey(room.id, 'solved', k));
+        this.effects(stage.solved ?? [], 0);
+        if (this.s.room === null && this.s.scene === room.scene) this.begin(room);
+        return;
+      }
+      const now = this.failing();
+      if (now && !prev) this.fired.push(roomKey(room.id, 'failed', k));
+      prev = now;
+      for (const o of room.objects) {
+        const h = r.history[o.id];
+        if (!h || h[h.length - 1] === r.objects[o.id]) continue;
+        h.push(r.objects[o.id] as number);
+        if (h.length > MEMORY) h.splice(0, h.length - MEMORY);
+      }
+    }
+  }
 
   rule(rules: readonly Rule[] | undefined, key: (n: number) => string): boolean {
     for (let n = 0; n < (rules?.length ?? 0); n++) {
       const r = rules?.[n] as Rule;
-      if (r.when && !test(r.when, this.s)) continue;
+      if (r.when && !test(r.when, this.s, this.c)) continue;
       this.fired.push(key(n));
       this.effects(r.then ?? [], 0);
       return true;
@@ -132,6 +302,10 @@ class Run {
 
   effect(e: Effect, depth: number): void {
     const s = this.s;
+    if ('obj' in e) {
+      this.setObj(e.obj, e.to);
+      return;
+    }
     const [kind] = Object.keys(e);
     const max = (f: string): number => this.c.flags.get(f) ?? 0;
     const setFlag = (f: string, n: number): void => {
@@ -233,10 +407,13 @@ class Run {
     }
     this.s.scene = scene;
     if (this.s.visited.indexOf(scene) < 0) this.s.visited.push(scene);
+    this.s.room = null;
+    const room = this.c.adv.time?.rooms.find((r) => r.scene === scene);
+    if (room) this.begin(room);
     const rules = this.c.scenes.get(scene)?.onEnter ?? [];
     for (let n = 0; n < rules.length; n++) {
       const r = rules[n] as Rule;
-      if (r.when && !test(r.when, this.s)) continue;
+      if (r.when && !test(r.when, this.s, this.c)) continue;
       this.fired.push(enterKey(scene, n));
       this.effects(r.then ?? [], depth);
       return;
@@ -249,16 +426,16 @@ class Run {
     let before = -1;
     while (before !== s.goalsDone.length) {
       before = s.goalsDone.length;
-      for (const g of c.adv.goals) if (s.goalsDone.indexOf(g.id) < 0 && test(g.done, s)) s.goalsDone.push(g.id);
+      for (const g of c.adv.goals) if (s.goalsDone.indexOf(g.id) < 0 && test(g.done, s, c)) s.goalsDone.push(g.id);
     }
     while (s.chapter < c.adv.chapters.length) {
       const ch = c.adv.chapters[s.chapter];
-      if (!ch || !test(ch.done, s)) break;
+      if (!ch || !test(ch.done, s, c)) break;
       this.fired.push(chapterKey(ch.id));
       s.chapter += 1;
     }
     for (const e of c.adv.endings) {
-      if (!test(e.when, s)) continue;
+      if (!test(e.when, s, c)) continue;
       s.ended = e.id;
       s.dialogue = null;
       this.fired.push(endingKey(e.id));
@@ -267,18 +444,18 @@ class Run {
   }
 }
 
-export function startState(c: Compiled): { state: AState; fired: string[]; overflow: boolean } {
+export function startState(c: Compiled): { state: AState; fired: string[]; overflow: boolean; unsettled: boolean } {
   const flags: Record<string, number> = {};
   for (const [f, n] of Object.entries(c.adv.start.flags ?? {})) if (n > 0) flags[f] = n;
-  const s: AState = { scene: c.adv.start.scene, flags, items: [...(c.adv.start.items ?? [])], used: [], clues: [], visited: [], goalsDone: [], dialogue: null, chapter: 0, ended: null };
+  const s: AState = { scene: c.adv.start.scene, flags, items: [...(c.adv.start.items ?? [])], used: [], clues: [], visited: [], goalsDone: [], dialogue: null, chapter: 0, ended: null, stages: {}, room: null };
   const run = new Run(c, s);
   run.enter(c.adv.start.scene, 0);
   run.settle();
-  return { state: s, fired: run.fired, overflow: run.overflow };
+  return { state: s, fired: run.fired, overflow: run.overflow, unsettled: run.unsettled };
 }
 
 const shown = (c: Compiled, s: AState): string[] =>
-  (c.scenes.get(s.scene)?.hotspots ?? []).filter((h) => !h.visible || test(h.visible, s)).map((h) => h.id);
+  (c.scenes.get(s.scene)?.hotspots ?? []).filter((h) => !h.visible || test(h.visible, s, c)).map((h) => h.id);
 
 /**
  * Every successful action from `s` with its result. Examining without rules, selecting and hints
@@ -287,16 +464,19 @@ const shown = (c: Compiled, s: AState): string[] =>
 export function moves(c: Compiled, s: AState): Move[] {
   if (s.ended !== null) return [];
   const out: Move[] = [];
-  const attempt = (action: Action, body: (run: Run) => boolean): void => {
+  /** `cost`: beats the action lets pass if it succeeds and the room it started in is still running. */
+  const attempt = (action: Action, body: (run: Run) => boolean, cost = 0): void => {
     const run = new Run(c, clone(s));
+    const wasFailing = run.failing();
     if (!body(run)) return;
+    if (cost > 0 && run.s.room !== null && run.runs === 0) run.passBeats(cost, wasFailing);
     run.settle();
-    out.push({ action, next: run.s, fired: run.fired, overflow: run.overflow });
+    out.push({ action, next: run.s, fired: run.fired, overflow: run.overflow, beats: run.beats, unsettled: run.unsettled });
   };
   if (s.dialogue) {
     const { id, node } = s.dialogue;
     for (const o of c.nodes.get(`${id}/${node}`)?.options ?? []) {
-      if (o.when && !test(o.when, s)) continue;
+      if (o.when && !test(o.when, s, c)) continue;
       attempt({ a: 'choose', option: o.id }, (run) => {
         run.fired.push(optionKey(id, node, o.id));
         run.effects(o.then ?? [], 0);
@@ -312,11 +492,11 @@ export function moves(c: Compiled, s: AState): Move[] {
     const hs = c.hotspots.get(`${s.scene}/${hsId}`);
     for (const verb of ['examine', 'take', 'use', 'talk'] as const) {
       const rules = hs?.on?.[verb];
-      if (rules) attempt({ a: verb, hs: hsId }, (run) => run.rule(rules, (n) => verbKey(s.scene, hsId, verb, n)));
+      if (rules) attempt({ a: verb, hs: hsId }, (run) => run.rule(rules, (n) => verbKey(s.scene, hsId, verb, n)), verb === 'take' || verb === 'use' ? 1 : 0);
     }
     for (const item of s.items) {
       const rules = hs?.items?.[item];
-      if (rules) attempt({ a: 'useItem', item, hs: hsId }, (run) => run.rule(rules, (n) => itemOnKey(s.scene, hsId, item, n)));
+      if (rules) attempt({ a: 'useItem', item, hs: hsId }, (run) => run.rule(rules, (n) => itemOnKey(s.scene, hsId, item, n)), 1);
     }
     for (const clue of s.clues) {
       const rules = hs?.clues?.[clue];
@@ -341,6 +521,7 @@ export function moves(c: Compiled, s: AState): Move[] {
       });
     }
   }
+  if (s.room) roomMoves(c, s, spots, attempt);
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
       if (scene === s.scene || c.scenes.get(scene)?.map === false || c.scenes.get(scene)?.region !== c.scenes.get(s.scene)?.region) continue;
@@ -353,6 +534,61 @@ export function moves(c: Compiled, s: AState): Move[] {
   return out;
 }
 
+type Attempt = (action: Action, body: (run: Run) => boolean, cost?: number) => void;
+
+/** Powers, releases, waits and reset inside a time room (rules T1–T5, T8). */
+function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: Attempt): void {
+  const r = s.room as ARoom;
+  const room = roomDef(c, r.id) as TimeRoom;
+  const time = c.adv.time;
+  const has = (p: 'hold' | 'slow' | 'hasten' | 'rewind'): boolean => {
+    const f = time?.powers[p];
+    return f !== undefined && flagOf(s, f) > 0;
+  };
+  const inUse = Object.keys(r.effects).length;
+  for (const o of room.objects) {
+    if (spots.indexOf(o.hs) < 0) continue;
+    if (r.effects[o.id] !== undefined) {
+      attempt({ a: 'release', obj: o.id }, (run) => {
+        delete (run.s.room as ARoom).effects[o.id];
+        return true;
+      });
+      continue;
+    }
+    const blocked = (p: string): number => (o.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === p) && (b.when === undefined || test(b.when, s, c)));
+    for (const p of ['hold', 'slow', 'hasten'] as const) {
+      const mark = p === 'hold' ? o.holdable : o.scalable;
+      if (!has(p) || mark !== true || inUse >= flagOf(s, time?.capacity ?? '')) continue;
+      const b = blocked(p);
+      attempt({ a: 'power', power: p, obj: o.id }, (run) => {
+        if (b >= 0) run.fired.push(blockedKey(o.id, b));
+        else (run.s.room as ARoom).effects[o.id] = p;
+        return true;
+      }, b >= 0 ? 0 : 1);
+    }
+    if (!has('rewind') || o.rewindable !== true) continue;
+    const b = blocked('rewind');
+    for (let k = 1; k < (r.history[o.id]?.length ?? 0); k++) {
+      attempt({ a: 'power', power: 'rewind', obj: o.id, k }, (run) => {
+        if (b >= 0) {
+          run.fired.push(blockedKey(o.id, b));
+          return true;
+        }
+        const ring = (run.s.room as ARoom).history[o.id] as number[];
+        ring.splice(ring.length - k, k);
+        (run.s.room as ARoom).objects[o.id] = ring[ring.length - 1] as number;
+        run.skip = o.id;
+        return true;
+      }, b >= 0 ? 0 : 1);
+    }
+  }
+  for (let n = 1; n <= LONGEST_WAIT; n++) attempt({ a: 'wait', beats: n }, () => true, n);
+  attempt({ a: 'resetRoom' }, (run) => {
+    run.begin(room);
+    return true;
+  });
+}
+
 /** Goals that are active and not done (independent of `activeGoals` in the engine). */
 export const openGoals = (c: Compiled, s: AState): string[] =>
-  c.adv.goals.filter((g) => s.goalsDone.indexOf(g.id) < 0 && test(g.active, s)).map((g) => g.id);
+  c.adv.goals.filter((g) => s.goalsDone.indexOf(g.id) < 0 && test(g.active, s, c)).map((g) => g.id);
