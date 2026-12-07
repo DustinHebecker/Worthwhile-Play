@@ -354,12 +354,13 @@ export function moves(c: Compiled, s: AState): Move[] {
     const [x, y] = ded.clues;
     if (s.clues.indexOf(x) >= 0 && s.clues.indexOf(y) >= 0) attempt({ a: 'deduce', x, y }, (run) => run.rule(ded.rules, (n) => deduceKey(x, y, n)));
   }
-  // Fight moves in the scene's fight while its foe stands (looked up independently of the engine).
-  for (const d of c.adv.duels ?? []) {
-    if (d.scene !== s.scene || flagOf(s, d.foe) >= (c.flags.get(d.foe) ?? 0)) continue;
-    for (const mv of d.moves) {
+  // Fight moves in the scene's fight while its foe stands (looked up independently of the engine). Several
+  // fights in one scene are phases: only the first one still standing, in declaration order, is fought.
+  const fight = (c.adv.duels ?? []).find((d) => d.scene === s.scene && flagOf(s, d.foe) < (c.flags.get(d.foe) ?? 0));
+  if (fight) {
+    for (const mv of fight.moves) {
       attempt({ a: 'fight', move: mv.id }, (run) => {
-        run.effects([{ duel: d.id, move: mv.id }], 0);
+        run.effects([{ duel: fight.id, move: mv.id }], 0);
         return true;
       });
     }

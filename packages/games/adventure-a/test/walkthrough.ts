@@ -172,4 +172,91 @@ export const CHAPTER_7_WALK: readonly Action[] = [
   { a: 'use', hs: 'tunnel' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK];
+const fight = (...moves: string[]): Action[] => moves.map((move) => ({ a: 'fight', move }));
+
+/** The reliefs: first stone wave (as it is), second tower (one turn), third key (two turns). */
+export const CHAPTER_8_WALK: readonly Action[] = [
+  { a: 'use', hs: 'relief-door' },
+  { a: 'use', hs: 'stone-2' },
+  { a: 'use', hs: 'stone-3' },
+  { a: 'use', hs: 'stone-3' },
+  { a: 'use', hs: 'door' },
+  { a: 'take', hs: 'rubble' },
+  { a: 'useItem', item: 'pebbles', hs: 'well' },
+  { a: 'use', hs: 'passage' }
+];
+
+/** The shade watches, sweeps, reaches, fades: flash, step back, duck, wait — three times round. */
+export const CHAPTER_9_WALK: readonly Action[] = [
+  { a: 'use', hs: 'mirror-1' },
+  { a: 'use', hs: 'mirror-2' },
+  { a: 'use', hs: 'crystal' },
+  { a: 'take', hs: 'crystal' },
+  { a: 'talk', hs: 'echoes' },
+  { a: 'choose', option: 'why' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'archway' },
+  ...fight('flash', 'step-back', 'duck', 'duck', 'flash', 'step-back', 'duck', 'duck', 'flash'),
+  { a: 'use', hs: 'gate' }
+];
+
+export const CHAPTER_10_WALK: readonly Action[] = [
+  { a: 'take', hs: 'lectern' },
+  { a: 'take', hs: 'brazier' },
+  { a: 'combine', x: 'charcoal', y: 'vellum' },
+  { a: 'useItem', item: 'rubbing-kit', hs: 'wall' },
+  { a: 'examine', hs: 'founding-stone' },
+  { a: 'deduce', x: 'rubbing', y: 'guild-stone' },
+  { a: 'use', hs: 'stair' }
+];
+
+/** The guardian's shell, then its core; inside, the lens lights the beam and the great weight balances it. */
+export const CHAPTER_11_WALK: readonly Action[] = [
+  ...fight('strike', 'leap', 'brace', 'strike'),
+  ...fight('shine', 'shield', 'kneel', 'shine'),
+  { a: 'use', hs: 'gate' },
+  { a: 'useItem', item: 'lens', hs: 'socket' },
+  { a: 'use', hs: 'great-weight' },
+  { a: 'use', hs: 'inner-gate' }
+];
+
+/** The golden walkthrough closes the great sluice; the checker proves the other ending reachable too. */
+export const CHAPTER_12_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'venn' },
+  { a: 'choose', option: 'guild' },
+  { a: 'choose', option: 'bye' },
+  { a: 'take', hs: 'charter' },
+  { a: 'use', hs: 'close-wheel' }
+];
+
+export const CHAPTER_13_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'charter', hs: 'warden' },
+  { a: 'use', hs: 'road' }
+];
+
+/** Chapters 8–13, after the canals. */
+export const REST_WALK: readonly Action[] = [
+  ...CHAPTER_8_WALK,
+  ...CHAPTER_9_WALK,
+  ...CHAPTER_10_WALK,
+  ...CHAPTER_11_WALK,
+  ...CHAPTER_12_WALK,
+  ...CHAPTER_13_WALK
+];
+
+export const WALKTHROUGH: readonly Action[] = [
+  ...PROLOGUE_WALK,
+  ...CHAPTER_1_WALK,
+  ...CHAPTER_2_WALK,
+  ...CHAPTER_3_WALK,
+  ...CHAPTER_4_WALK,
+  ...CHAPTER_5_WALK,
+  ...CHAPTER_6_WALK,
+  ...CHAPTER_7_WALK,
+  ...CHAPTER_8_WALK,
+  ...CHAPTER_9_WALK,
+  ...CHAPTER_10_WALK,
+  ...CHAPTER_11_WALK,
+  ...CHAPTER_12_WALK,
+  ...CHAPTER_13_WALK
+];
