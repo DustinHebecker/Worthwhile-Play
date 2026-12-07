@@ -7,7 +7,7 @@ import { SHAPES } from './structure';
  * rim highlights, and texture drawn as fine lines (wood grain, stone joints, roof tiles). Mist is only a light
  * hint near the horizon. Objects are drawn where the structure puts their hotspots (`SHAPES`) and carry a
  * warmer rim light than the decoration around them; a changed state (lamp taken, chain open, key fished out,
- * beam levered aside, bell roped, warden called, gate open, a card read, the stacks unlocked, the furnace opened, the hound beaten) changes the picture. Pictures carry no information
+ * beam levered aside, bell roped, warden called, gate open, a card read, the stacks unlocked, the furnace opened, the hound beaten, the records opened, the water-gate unchained and lifted) changes the picture. Pictures carry no information
  * that the text does not: they are decoration for sighted players. Irregular scatter uses a deterministic hash,
  * so a scene always draws the same.
  *
@@ -6139,6 +6139,1047 @@ function castingPit(state: Readonly<AdventureState>): SVGGElement {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Chapter 6: the drowned council chamber, reached through the passage behind the great furnace. Oak panelling
+// gone black with damp, brass gone brown, seep water running down every wall and standing on every floor; the
+// lake presses on the windows and the dome. The town's arms: a tower standing above the water.
+
+const PANEL = '#3f2f23';
+const PANEL_DARK = '#241a13';
+const PANEL_LIT = '#8f7558';
+const PANEL_FIELD = '#4a372a';
+const SEEP = '#9cc0c6'; // seep water catching the light
+const WET = '#161c1e';
+const SHADE = '#b3bcc2'; // the clerk's shade: grey, thin, see-through
+const SHADE_LIT = '#e8eef1';
+const SHADE_DARK = '#59646c';
+const INK = '#10131a';
+const PLATE = '#a08245'; // the brass name plates
+const SLIP = '#cfc3a4';
+const SHADE_FILL: readonly Stop[] = [[0, SHADE, 0.5], [0.7, SHADE, 0.34], [1, SHADE, 0]];
+const SHADE_AURA: readonly Stop[] = [[0, SHADE_LIT, 0.22], [0.5, SHADE_LIT, 0.07], [1, SHADE_LIT, 0]];
+
+/** The town's arms: a shield with a tower (battlements, an arched door, a window) standing above three waves; centred on (cx, cy), 80k wide. */
+function townArms(cx: number, cy: number, k: number): { shield: string; tower: string; waves: string } {
+  const p = (x: number, y: number): string => `${r1(cx + x * k)} ${r1(cy + y * k)}`;
+  const shield = `M${p(-40, -50)}L${p(40, -50)}L${p(40, 6)}Q${p(40, 42)} ${p(0, 60)}Q${p(-40, 42)} ${p(-40, 6)}Z`;
+  const tower =
+    `M${p(-13, 18)}L${p(-13, -22)}L${p(-18, -24)}L${p(-18, -38)}L${p(-11, -38)}L${p(-11, -32)}L${p(-4, -32)}L${p(-4, -38)}L${p(4, -38)}L${p(4, -32)}L${p(11, -32)}L${p(11, -38)}L${p(18, -38)}L${p(18, -24)}L${p(13, -22)}L${p(13, 18)}Z` +
+    `M${p(-5, 18)}L${p(-5, 8)}Q${p(-5, 1)} ${p(0, 1)}Q${p(5, 1)} ${p(5, 8)}L${p(5, 18)}Z` +
+    `M${p(-3, -20)}L${p(3, -20)}L${p(3, -9)}L${p(-3, -9)}Z`;
+  const wave = (y: number, half: number): string => {
+    const n = Math.max(2, Math.round(half / 8));
+    const step = (2 * half * k) / n;
+    let d = `M${p(-half, y)}`;
+    for (let i = 0; i < n; i++) d += `q${r1(step / 2)} ${r1(-5 * k)} ${r1(step)} 0`;
+    return d;
+  };
+  return { shield, tower, waves: wave(27, 32) + wave(37, 28) + wave(47, 18) };
+}
+
+/** The arms carved in relief (or cast): a sunk shield, the raised tower and waves, light catching their upper edges. */
+function armsRelief(cx: number, cy: number, k: number, ground: string, relief: string, lit: string): SVGGElement {
+  const a = townArms(cx, cy, k);
+  const w = Math.max(1, 3 * k);
+  return g(
+    {},
+    path(a.shield, ground),
+    line(a.shield, SHADOW, w, { opacity: 0.55 }),
+    line(a.shield, lit, 1.2, { opacity: 0.35, transform: 'translate(-1 -1)' }),
+    path(a.tower, relief, { 'fill-rule': 'evenodd' }),
+    line(a.waves, relief, w * 1.2),
+    line(a.tower + a.waves, lit, 1.1, { opacity: 0.5, transform: 'translate(-1 -1.2)' })
+  );
+}
+
+/** Raised-and-fielded panels in a grid: the sunk border round each panel and the raised field inside it, with lit and shadowed bevels. */
+function panelling(x0: number, x1: number, top: number, bottom: number, cols: number, rows: number, inset = 14): { sunk: string; field: string; lit: string; dark: string } {
+  const pw = (x1 - x0) / cols;
+  const ph = (bottom - top) / rows;
+  let sunk = '';
+  let field = '';
+  let lit = '';
+  let dark = '';
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const x = x0 + i * pw + inset;
+      const y = top + j * ph + inset;
+      const w = pw - 2 * inset;
+      const h = ph - 2 * inset;
+      sunk += box(x, y, w, h);
+      field += box(x + 9, y + 9, w - 18, h - 18);
+      dark += `M${r1(x)} ${r1(y + h)}V${r1(y)}H${r1(x + w)}` + `M${r1(x + w - 9)} ${r1(y + 9)}V${r1(y + h - 9)}H${r1(x + 9)}`;
+      lit += `M${r1(x + w)} ${r1(y)}V${r1(y + h)}H${r1(x)}` + `M${r1(x + 9)} ${r1(y + h - 9)}V${r1(y + 9)}H${r1(x + w - 9)}`;
+    }
+  return { sunk, field, lit, dark };
+}
+
+/** Seep water running down a wall: wavering wet streaks from the top band, each ending in a drop. */
+function seepTrails(x0: number, x1: number, top: number, bottom: number, count: number, seed: number): { stains: string; shine: string; drops: string } {
+  let stains = '';
+  let shine = '';
+  let drops = '';
+  for (let i = 0; i < count; i++) {
+    const x = x0 + (x1 - x0) * hash(i, seed);
+    const y0 = top + (bottom - top) * hash(i, seed + 1) * 0.3;
+    const len = (bottom - y0) * (0.35 + hash(i, seed + 2) * 0.65);
+    const wob = (hash(i, seed + 3) - 0.5) * 14;
+    const d = `M${r1(x)} ${r1(y0)}q${r1(wob)} ${r1(len * 0.35)} ${r1(wob * 0.3)} ${r1(len * 0.6)}t${r1(-wob * 0.4)} ${r1(len * 0.4)}`;
+    stains += d;
+    if (hash(i, seed + 4) > 0.35) shine += d;
+    const ex = x + wob * 0.3 - wob * 0.4;
+    drops += `M${r1(ex)} ${r1(y0 + len)}q-3 6 0 8q3 -2 0 -8Z`;
+  }
+  return { stains, shine, drops };
+}
+
+/**
+ * The clerk's shade: a thin, stooped figure of grey light in a long clerk's coat with a high collar, sleeve
+ * guards and round spectacles, a quill in one hand and a ledger under the other arm; its fingertips are black
+ * with ink and its hem thins away into the seep water. 'guard': facing us, the quill raised as if to write;
+ * 'aside': stepped back in profile, one open hand showing the way. Feet at (x, foot), about 400 tall.
+ */
+function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: string, aura: string): SVGGElement {
+  const ns = { 'vector-effect': 'non-scaling-stroke' };
+  const ripplesD = ell(0, 0, 30, 4) + ell(0, 1, 58, 8) + ell(0, 2, 90, 12);
+  if (pose === 'guard') {
+    const coat = 'M-46 -300Q-60 -290 -60 -262L-64 -44Q-52 -22 -40 -8Q-20 4 -4 -8Q12 6 30 -4Q50 -18 64 -44L60 -262Q60 -290 46 -300Q0 -312 -46 -300Z';
+    const head = ell(0, -362, 21, 28);
+    const quill = 'M-24 -258Q-50 -294 -66 -352Q-58 -318 -44 -290Q-34 -270 -24 -258Z M-24 -258Q-34 -290 -60 -340Q-40 -306 -24 -258Z';
+    return g(
+      { transform: `translate(${x} ${foot})` },
+      ellipse(0, -210, 120, 250, `url(#${aura})`),
+      line(ripplesD, SHADE_LIT, 1.2, { opacity: 0.35 }),
+      path(coat, `url(#${fill})`),
+      line('M0 -296V-40M-30 -230q-6 90 -10 200M30 -230q6 90 10 200', SHADE_DARK, 1.4, { opacity: 0.45 }),
+      path(range(6).map((i) => ell(4, -282 + i * 30, 2.4, 2.4)).join(''), SHADE_LIT, { opacity: 0.5 }),
+      line('M-40 -8q-6 16 0 30M-12 -4q2 16 -4 32M22 -4q8 14 2 30M50 -22q10 12 6 28', SHADE_LIT, 1.2, { opacity: 0.25 }),
+      // Collar, stock, neck and head.
+      path('M-24 -302L-28 -332Q-14 -322 0 -320Q14 -322 28 -332L24 -302Q0 -294 -24 -302Z', SHADE, { opacity: 0.5 }),
+      path('M-8 -318h16l-3 26h-10Z', SHADE_LIT, { opacity: 0.4 }),
+      path('M-8 -320v-16h16v16Z', SHADE, { opacity: 0.4 }),
+      path(head, SHADE, { opacity: 0.5 }),
+      line('M-20 -372q3 -22 20 -24q17 2 20 24M-14 -384q14 -10 28 0M-21 -366q-6 8 -3 18M21 -366q6 8 3 18', SHADE_LIT, 1.3, { opacity: 0.45 }),
+      line('M-12 -362q4 2.5 8 0M4 -362q4 2.5 8 0M0 -360l-2 10h4M-6 -342q6 2 12 0M-15 -348q2 6 6 8M15 -348q-2 6 -6 8', SHADE_DARK, 1.4, { opacity: 0.8 }),
+      line(ell(-8, -362, 6.5, 5.5) + ell(8, -362, 6.5, 5.5) + 'M-1.5 -363h3M-14.5 -363l-6 -2M14.5 -363l6 -2', SHADE_LIT, 1.5, { opacity: 0.85 }),
+      // Right arm raised with the quill, a sleeve guard over the forearm; the ledger under the left arm.
+      line('M-50 -292Q-74 -252 -64 -206Q-46 -214 -28 -246', SHADE, 18, { opacity: 0.45 }),
+      line('M-62 -210Q-46 -220 -34 -238', SHADE_DARK, 22, { opacity: 0.3 }),
+      line('M-72 -214l14 -12M-50 -238l12 -8M-44 -248l10 -2', SHADE_LIT, 1.4, { opacity: 0.5 }),
+      path('M12 -212L60 -220L64 -150L16 -142Z', SHADE_DARK, { opacity: 0.45 }),
+      line('M16 -146L62 -154M15 -150L61 -158M14 -154L60 -162', SHADE_LIT, 1, { opacity: 0.4 }),
+      line('M50 -292Q74 -250 66 -202Q56 -176 32 -172', SHADE, 18, { opacity: 0.45 }),
+      line('M66 -206Q60 -186 44 -176', SHADE_DARK, 22, { opacity: 0.3 }),
+      line('M56 -206l20 6M40 -186l14 14', SHADE_LIT, 1.4, { opacity: 0.5 }),
+      path(quill, SHADE_LIT, { opacity: 0.5 }),
+      line('M-18 -240L-62 -346', SHADE_LIT, 1.4, { opacity: 0.8 }),
+      path(ell(-24, -250, 9, 8) + ell(30, -172, 9, 8), SHADE, { opacity: 0.6 }),
+      // Ink: fingertips, the nib, a drop about to fall.
+      path(ell(-17, -255, 3, 2.6) + ell(-15, -249, 3, 2.6) + ell(-17, -243, 3, 2.4) + ell(38, -176, 3, 2.6) + ell(39, -170, 3, 2.6) + ell(37, -164, 2.6, 2.4) + 'M-18 -240l-3 8l4 -1Z M-20 -224q-2 4 0 6q2 -2 0 -6Z', INK, { opacity: 0.85 }),
+      line(coat + head, SHADE_LIT, 1.3, { opacity: 0.5, ...ns })
+    );
+  }
+  const coat = 'M-30 -302Q-56 -290 -58 -252L-60 -44Q-44 -18 -24 -8Q-4 2 14 -6Q32 2 46 -16L36 -250Q34 -282 22 -302Q-4 -312 -30 -302Z';
+  const head = ell(22, -354, 21, 28);
+  return g(
+    { transform: `translate(${x} ${foot})` },
+    ellipse(20, -210, 130, 250, `url(#${aura})`),
+    line(ripplesD, SHADE_LIT, 1.2, { opacity: 0.35 }),
+    path(coat, `url(#${fill})`),
+    line('M20 -296L28 -30M-20 -240q-10 100 -20 210', SHADE_DARK, 1.4, { opacity: 0.45 }),
+    path(range(6).map((i) => ell(26, -282 + i * 30, 2.4, 2.4)).join(''), SHADE_LIT, { opacity: 0.5 }),
+    line('M-44 -18q-8 14 -4 30M-16 -6q0 16 -6 30M14 -4q6 14 2 30M40 -14q10 12 8 26', SHADE_LIT, 1.2, { opacity: 0.25 }),
+    // The ledger tucked under the far arm, the quill held low.
+    path('M-48 -262L-22 -264L-20 -196L-46 -194Z', SHADE_DARK, { opacity: 0.45 }),
+    line('M-20 -290Q-38 -240 -30 -178', SHADE, 18, { opacity: 0.45 }),
+    path('M-30 -172Q-12 -136 -2 -84Q-14 -124 -32 -160Z', SHADE_LIT, { opacity: 0.45 }),
+    line('M-30 -170L-4 -86', SHADE_LIT, 1.4, { opacity: 0.8 }),
+    path(ell(-30, -172, 9, 8), SHADE, { opacity: 0.6 }),
+    // Collar, head in profile, bowed a little; the hair tied back.
+    path('M-14 -302L-8 -332Q8 -324 26 -326L22 -302Q4 -296 -14 -302Z', SHADE, { opacity: 0.5 }),
+    path('M6 -318l8 -16h16l-6 16Z', SHADE, { opacity: 0.4 }),
+    path(head, SHADE, { opacity: 0.5 }),
+    path('M41 -362l12 13l-11 3Z', SHADE, { opacity: 0.6 }),
+    line('M41 -362l12 13l-11 3', SHADE_LIT, 1.2, { opacity: 0.6 }),
+    line('M2 -364q8 -26 32 -18M2 -360q-4 12 2 22M2 -350q-16 6 -14 22', SHADE_LIT, 1.3, { opacity: 0.45 }),
+    line('M30 -358q4 2.5 8 0M34 -336q5 1 9 -1M26 -342q4 6 10 6M8 -356q4 -4 8 0', SHADE_DARK, 1.4, { opacity: 0.8 }),
+    line(ell(35, -357, 6, 5.5) + 'M29 -357L8 -354', SHADE_LIT, 1.5, { opacity: 0.85 }),
+    // The near arm held out towards the door, palm open.
+    line('M8 -290Q60 -278 106 -262', SHADE, 18, { opacity: 0.45 }),
+    line('M60 -278Q84 -270 102 -264', SHADE_DARK, 22, { opacity: 0.3 }),
+    path('M104 -272q14 -4 24 -2l18 2q4 3 0 6l-16 -1l16 5q3 3 -1 6l-17 -3l12 7q2 3 -2 5l-16 -6q-12 -3 -18 -12Z', SHADE, { opacity: 0.6 }),
+    path(ell(144, -267, 3, 2.6) + ell(144, -259, 3, 2.6) + ell(137, -251, 3, 2.6) + ell(-24, -168, 3, 2.6) + ell(-22, -162, 3, 2.6) + 'M-4 -86l2 8l3 -7Z', INK, { opacity: 0.85 }),
+    line(coat + head, SHADE_LIT, 1.3, { opacity: 0.5, ...ns })
+  );
+}
+
+/** A tall arched window in a wall, the lake pressing on its leaded panes: (x, top of the arch, w, bottom). Returns the opening's path too. */
+function lakeWindow(x: number, top: number, w: number, bottom: number): { opening: string; lead: string; frame: string } {
+  const r = w / 2;
+  const spring = top + r;
+  const opening = `M${r1(x)} ${r1(bottom)}V${r1(spring)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x + w)} ${r1(spring)}V${r1(bottom)}Z`;
+  let lead = '';
+  // Diamond quarries: two families of diagonals, and the iron mullion and transoms.
+  for (let k = -12; k < 30; k++) {
+    const c = top + k * 26;
+    lead += seg(x, c, x + w, c + w * 0.8) + seg(x + w, c, x, c + w * 0.8);
+  }
+  const frame = seg(x + r, spring - r, x + r, bottom) + range(Math.floor((bottom - spring) / 90)).map((i) => seg(x, spring + 40 + i * 90, x + w, spring + 40 + i * 90)).join('');
+  return { opening, lead, frame };
+}
+
+/** A council chair: an arched crest rail between two posts with finials, a splat, and legs below `seat`; seen from the front or from behind. */
+function councilChair(x: number, top: number, seat: number, foot: number, w: number): { wood: string; dark: string; lit: string } {
+  const h = w / 2;
+  const wood =
+    `M${x - h} ${foot}V${top + 18}Q${x - h} ${top + 2} ${x - h + 6} ${top - 6}Q${x} ${top - 16} ${x + h - 6} ${top - 6}Q${x + h} ${top + 2} ${x + h} ${top + 18}V${foot}H${x + h - 8}V${seat + 10}H${x - h + 8}V${foot}Z` +
+    ell(x - h + 3, top - 10, 5, 6) +
+    ell(x + h - 3, top - 10, 5, 6);
+  const dark = box(x - h + 9, top + 24, w - 18, seat - top - 30) + seg(x - h + 6, top + 20, x + h - 6, top + 20);
+  const lit = `M${x - h + 1} ${seat}V${top + 18}Q${x - h + 1} ${top + 3} ${x - h + 7} ${top - 5}Q${x} ${top - 15} ${x + h - 7} ${top - 5}`;
+  return { wood, dark, lit };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The antechamber
+
+function antechamber(): SVGGElement {
+  const s = SHAPES.antechamber;
+  const floorY = 720;
+  const vx = 870;
+
+  // The double doors: an oak architrave, two leaves under a round head, the arms carved across the meeting stiles.
+  const dr = s.doors;
+  const ox = dr.x + 40;
+  const ow = dr.w - 80;
+  const oSpring = dr.y + 10 + ow / 2;
+  const oTop = dr.y + 10;
+  const mid = ox + ow / 2;
+  const leafD = `M${ox} ${floorY}V${oSpring}A${ow / 2} ${ow / 2} 0 0 1 ${ox + ow} ${oSpring}V${floorY}Z`;
+  const leafPanels = panelling(ox + 8, ox + ow - 8, oSpring + 210, floorY - 14, 2, 2, 16);
+  const upper = `M${ox + 24} ${oSpring + 180}V${oSpring}A${ow / 2 - 24} ${ow / 2 - 24} 0 0 1 ${ox + ow - 24} ${oSpring}V${oSpring + 180}Z`;
+
+  // The notice board: cork in an oak frame, curled notices, pins; the summons at the top.
+  const bd = s.board;
+  const bx = bd.x + 10;
+  const by = bd.y + 10;
+  const bw = bd.w - 20;
+  const bh = bd.h - 20;
+  const notices: readonly (readonly [number, number, number, number, number])[] = [
+    [bx + 24, by + 120, 92, 116, -4],
+    [bx + 128, by + 132, 80, 96, 3],
+    [bx + 222, by + 118, 90, 124, -2],
+    [bx + 40, by + 200, 70, 60, 6],
+    [bx + 180, by + 206, 104, 58, -5]
+  ];
+  let paper = '';
+  let curls = '';
+  let writing = '';
+  let pins = '';
+  notices.forEach(([nx, ny, nw, nh, a], i) => {
+    const c = Math.cos((a * Math.PI) / 180);
+    const sn = Math.sin((a * Math.PI) / 180);
+    const px = (u: number, v: number): number => nx + u * c - v * sn;
+    const py = (u: number, v: number): number => ny + u * sn + v * c;
+    const pt = (u: number, v: number): string => `${r1(px(u, v))} ${r1(py(u, v))}`;
+    const curl = 14 + hash(i, 6101) * 14;
+    paper += `M${pt(0, 0)}L${pt(nw, 0)}L${pt(nw, nh - curl)}Q${pt(nw - curl * 0.2, nh - curl * 0.3)} ${pt(nw - curl, nh)}L${pt(0, nh)}Z`;
+    curls += `M${pt(nw, nh - curl)}Q${pt(nw - curl * 0.9, nh - curl * 0.9)} ${pt(nw - curl, nh)}Q${pt(nw - curl * 0.2, nh - curl * 0.3)} ${pt(nw, nh - curl)}Z`;
+    for (let l = 0; l < Math.floor((nh - 30) / 11); l++) {
+      const len = (nw - 24) * (0.5 + hash(l, 6102 + i) * 0.5);
+      writing += `M${pt(12, 18 + l * 11)}L${pt(12 + len, 18 + l * 11)}`;
+    }
+    pins += ell(px(nw / 2, 6), py(nw / 2, 6), 4, 4);
+  });
+  // The summons, pinned at the top: wider, heavier hand, a seal, and a rough scraped patch where the signature was.
+  const sx = bx + 92;
+  const sy = by + 16;
+  const sw = 170;
+  const sh = 92;
+  const summons = `M${sx} ${sy}H${sx + sw}V${sy + sh - 16}Q${sx + sw - 4} ${sy + sh - 4} ${sx + sw - 18} ${sy + sh}H${sx}Z`;
+  const summonsLines = range(4).map((l) => seg(sx + 16, sy + 18 + l * 12, sx + sw - 16 - (l === 3 ? 60 : hash(l, 6103) * 20), sy + 18 + l * 12)).join('');
+  const scrape = `M${sx + 92} ${sy + 66}q16 -6 34 -2q18 -4 30 4l-2 14q-16 4 -30 0q-18 4 -32 -2Z`;
+  const scratches = range(9).map((i) => seg(sx + 96 + i * 7, sy + 64 + hash(i, 6104) * 4, sx + 90 + i * 7 + hash(i, 6105) * 6, sy + 80 + hash(i, 6106) * 4)).join('');
+
+  // The coat stand: two posts and a rail with seven hooks; six heavy wet coats, the first hook bare.
+  const co = s.coats;
+  const px0 = co.x + 12;
+  const px1 = co.x + co.w - 12;
+  const railY = co.y + 34;
+  const hookX = range(7).map((i) => px0 + 18 + (i * (px1 - px0 - 36)) / 6);
+  const hooks = hookX.map((hx) => `M${r1(hx)} ${railY + 4}v18q0 12 11 12q9 0 10 -9`).join('');
+  const COATS = ['#3d4552', '#4f4031', '#37463b', '#4b3539', '#3f4858', '#534833'] as const;
+  const coatD = (hx: number, i: number): { body: string; folds: string; wet: string; lit: string; collar: string; sleeve: string } => {
+    const len = 320 + hash(i, 6110) * 50;
+    const top = railY + 22;
+    const w = 40 + hash(i, 6111) * 8;
+    const hem = top + len;
+    const body =
+      `M${r1(hx - 8)} ${top}Q${r1(hx - w + 6)} ${top + 4} ${r1(hx - w)} ${top + 34}L${r1(hx - w - 14)} ${r1(hem - 6)}` +
+      `Q${r1(hx - w / 2)} ${r1(hem + 10)} ${r1(hx - 4)} ${r1(hem)}Q${r1(hx + w / 2)} ${r1(hem + 12)} ${r1(hx + w + 12)} ${r1(hem - 4)}L${r1(hx + w)} ${top + 34}Q${r1(hx + w - 6)} ${top + 4} ${r1(hx + 8)} ${top}Z`;
+    const collar = `M${r1(hx - 10)} ${top - 4}Q${r1(hx - 30)} ${top + 6} ${r1(hx - 24)} ${top + 34}L${r1(hx - 2)} ${top + 70}L${r1(hx + 22)} ${top + 34}Q${r1(hx + 30)} ${top + 6} ${r1(hx + 10)} ${top - 4}Z`;
+    const sleeve = `M${r1(hx - w + 2)} ${top + 36}Q${r1(hx - w - 10)} ${top + 120} ${r1(hx - w - 4)} ${top + 200}l18 4Q${r1(hx - w + 10)} ${top + 120} ${r1(hx - w + 16)} ${top + 40}Z`;
+    const folds = range(3).map((f) => `M${r1(hx - w * 0.5 + f * w * 0.55)} ${top + 80}q${r1((hash(f, i + 6112) - 0.5) * 12)} ${r1(len * 0.4)} ${r1((f - 1) * 8)} ${r1(len - 86)}`).join('');
+    const wet = `M${r1(hx - w - 10)} ${r1(hem - 90)}Q${r1(hx)} ${r1(hem - 70)} ${r1(hx + w + 8)} ${r1(hem - 94)}L${r1(hx + w + 12)} ${r1(hem - 4)}Q${r1(hx + w / 2)} ${r1(hem + 12)} ${r1(hx - 4)} ${r1(hem)}Q${r1(hx - w / 2)} ${r1(hem + 10)} ${r1(hx - w - 14)} ${r1(hem - 6)}Z`;
+    const lit = `M${r1(hx - 8)} ${top}Q${r1(hx - w + 6)} ${top + 4} ${r1(hx - w)} ${top + 34}L${r1(hx - w - 14)} ${r1(hem - 6)}`;
+    return { body, folds, wet, lit, collar, sleeve };
+  };
+  const coats = [1, 2, 3, 4, 5, 6].map((i) => ({ i, ...coatD(hookX[i] ?? 0, i) }));
+  const coatDrops = coats
+    .map(({ i }) => {
+      const hx = hookX[i] ?? 0;
+      const yb = railY + 22 + 320 + hash(i, 6110) * 50 + 14;
+      return `M${r1(hx - 6)} ${r1(yb)}q-3 6 0 8q3 -2 0 -8Z` + `M${r1(hx + 14)} ${r1(yb + 22 + hash(i, 6113) * 30)}q-3 6 0 8q3 -2 0 -8Z`;
+    })
+    .join('');
+
+  // The panel we came through, swung open on the dark passage.
+  const pnX = 40;
+  const pnW = 140;
+  const seep = seepTrails(0, 1600, 104, floorY - 20, 22, 6120);
+  const walls = panelling(0, 1600, 112, 470, 8, 1, 18);
+  const dado = panelling(0, 1600, 492, floorY - 10, 16, 1, 10);
+  const floorLines =
+    range(26).map((i) => seg(vx + (-1200 + i * 130 - vx) * 0.25, floorY, -1200 + i * 130, 900)).join('') +
+    [0, 26, 60, 108, 172].map((d) => seg(0, floorY + d, 1600, floorY + d)).join('');
+
+  return g(
+    { class: 'adva-antechamber' },
+    defs(
+      linear('adva-ka-wall', [[0, '#2a211a'], [1, '#3a2b20']]),
+      linear('adva-ka-floor', [[0, '#30353a'], [1, '#14171a']]),
+      linear('adva-ka-pass', [[0, '#050505'], [1, '#1a1512']], false),
+      linear('adva-ka-cork', [[0, '#7a5f3f'], [1, '#5c4630']]),
+      linear('adva-ka-oak', [[0, '#3c2b1f'], [0.5, '#56402e'], [1, '#34261b']], false),
+      linear('adva-ka-lake', LAKE),
+      radial('adva-ka-lakeglow', LAKE_GLOW),
+      radial('adva-ka-cold', [[0, '#9cc0c6', 0.22], [1, '#9cc0c6', 0]]),
+      radial('adva-ka-ember', [[0, '#d88a4a', 0.14], [1, '#d88a4a', 0]]),
+      radial('adva-ka-lamp', CARRIED_GLOW),
+      radial('adva-ka-vignette', VIGNETTE),
+      clip('adva-ka-oculi', ell(120, 60, 46, 46) + ell(1500, 60, 46, 46))
+    ),
+    // Panelled walls, black with damp, under a coffered ceiling.
+    rect(0, 0, 1600, floorY, 'url(#adva-ka-wall)'),
+    path(walls.sunk + dado.sunk, PANEL_DARK),
+    path(walls.field + dado.field, PANEL_FIELD),
+    line(walls.lit + dado.lit, PANEL_LIT, 1.2, { opacity: 0.35 }),
+    line(walls.dark + dado.dark, '#140f0b', 1.6, { opacity: 0.8 }),
+    rect(0, 470, 1600, 22, PANEL),
+    line('M0 471H1600M0 491H1600', PANEL_LIT, 1.3, { opacity: 0.45 }),
+    rect(0, 96, 1600, 16, PANEL),
+    line('M0 97H1600', PANEL_LIT, 1.3, { opacity: 0.45 }),
+    rect(0, 0, 1600, 96, '#1a1511'),
+    path(range(9).map((i) => box(i * 200 - 40, 0, 26, 96)).join(''), '#251c15'),
+    line(range(9).map((i) => seg(i * 200 - 40, 0, i * 200 - 40, 96)).join(''), PANEL_LIT, 1.1, { opacity: 0.3 }),
+    line('M0 30H1600M0 64H1600', '#100c09', 2, { opacity: 0.6 }),
+    line('M0 32H1600M0 66H1600', PANEL_LIT, 1, { opacity: 0.18 }),
+    // Two round lights high in the wall: the lake pressing on them.
+    g({ 'clip-path': 'url(#adva-ka-oculi)' }, lakeAbove('adva-ka-lake', 'adva-ka-lakeglow', 60, 0, 1560, 120, 6121)),
+    line(ell(120, 60, 46, 46) + ell(1500, 60, 46, 46), '#2a211a', 10),
+    line('M120 14V106M74 60H166M1500 14V106M1454 60H1546', '#1d2023', 4),
+    ellipse(120, 160, 120, 90, 'url(#adva-ka-cold)'),
+    ellipse(1500, 160, 120, 90, 'url(#adva-ka-cold)'),
+    // Seep water down the panelling.
+    line(seep.stains, WET, 7, { opacity: 0.35 }),
+    line(seep.shine, SEEP, 1.1, { opacity: 0.35 }),
+    path(seep.drops, SEEP, { opacity: 0.6 }),
+    // The panel we came through, swung open on the passage.
+    path(box(pnX, 130, pnW, floorY - 130), 'url(#adva-ka-pass)'),
+    path(box(pnX + 30, 140, pnW - 30, floorY - 150), '#2a211c', { opacity: 0.55 }),
+    line(masonry(pnX + 30, 140, pnW - 30, floorY - 150, 14, 34, 6122), '#120e0b', 1.2, { opacity: 0.8 }),
+    ellipse(pnX + 90, floorY - 60, 90, 120, 'url(#adva-ka-ember)'),
+    path(`M${pnX} ${floorY}l30 -40h${pnW - 30}V${floorY}Z`, '#1d1916'),
+    line(`M${pnX + 30} ${floorY - 40}h${pnW - 30}`, BRICK_LIT, 1.2, { opacity: 0.35 }),
+    path(`M${pnX + pnW} 130L${pnX + pnW + 34} 112V${floorY + 10}L${pnX + pnW} ${floorY}Z`, PANEL),
+    line(`M${pnX + pnW + 10} 150V${floorY - 10}M${pnX + pnW + 24} 140V${floorY}`, PANEL_DARK, 2),
+    line(`M${pnX + pnW + 34} 112V${floorY + 10}`, PANEL_LIT, 1.2, { opacity: 0.4 }),
+    path(soles([[pnX + 100, floorY + 40, 0.9], [pnX + 170, floorY + 70, 1], [pnX + 250, floorY + 110, 1.1]]), '#0d1011', { opacity: 0.6 }),
+    // Brass sconces either side of the doors, their candles long drowned.
+    ...[dr.x - 40, dr.x + dr.w + 40].map((cx) =>
+      g(
+        {},
+        path(ell(cx, 400, 14, 26), BRASS_DARK),
+        line(ell(cx, 400, 9, 19), '#3a2d14', 1.4),
+        line(`M${cx} 412q0 22 ${cx < 800 ? 22 : -22} 22q${cx < 800 ? 12 : -12} 0 ${cx < 800 ? 12 : -12} -30`, BRASS_DARK, 5),
+        path(`M${cx + (cx < 800 ? 20 : -44)} 382h24l-4 6h-16Z`, BRASS_DARK),
+        path(`M${cx + (cx < 800 ? 26 : -38)} 382v-34h12v34Z`, '#b9ae94'),
+        line(`M${cx + (cx < 800 ? 27 : -37)} 352v14M${cx + (cx < 800 ? 37 : -27)} 350v24`, '#d8ccb0', 2.4, { opacity: 0.8 }),
+        line(`M${cx + (cx < 800 ? 32 : -32)} 348v-6`, '#1c1a18', 1.6),
+        line(`M${cx - 13} 392a14 26 0 0 1 10 -16`, BRASS_LIT, 1.3, { opacity: 0.6 })
+      )
+    ),
+    // The double doors.
+    path(`M${dr.x} ${floorY}V${oSpring}A${dr.w / 2} ${dr.w / 2} 0 0 1 ${dr.x + dr.w} ${oSpring}V${floorY}Z`, PANEL),
+    line(`M${dr.x + 10} ${floorY}V${oSpring}A${dr.w / 2 - 10} ${dr.w / 2 - 10} 0 0 1 ${dr.x + dr.w - 10} ${oSpring}V${floorY}`, PANEL_DARK, 3),
+    path(`M${mid - 18} ${oTop - 12}h36l-6 34h-24Z`, PANEL_FIELD),
+    path(leafD, 'url(#adva-ka-oak)'),
+    path(leafPanels.sunk + upper, PANEL_DARK),
+    path(leafPanels.field, PANEL_FIELD),
+    line(leafPanels.lit, PANEL_LIT, 1.2, { opacity: 0.4 }),
+    line(leafPanels.dark, '#140f0b', 1.6, { opacity: 0.8 }),
+    path(`M${ox + 34} ${oSpring + 170}V${oSpring}A${ow / 2 - 34} ${ow / 2 - 34} 0 0 1 ${ox + ow - 34} ${oSpring}V${oSpring + 170}Z`, '#3a2b20'),
+    armsRelief(mid, oSpring + 60, 1.75, '#2f2219', '#6e553e', '#c9a77c'),
+    line(`M${mid} ${oTop}V${floorY}`, '#140f0b', 3),
+    path(ell(mid - 20, 520, 13, 13) + ell(mid + 20, 520, 13, 13), 'none', { stroke: BRASS_DARK, 'stroke-width': 5 }),
+    path(box(mid - 30, 500, 16, 20) + box(mid + 14, 500, 16, 20), BRASS_DARK),
+    line(`M${mid - 33} 520a13 13 0 0 1 13 -13M${mid + 7} 520a13 13 0 0 1 13 -13`, BRASS_LIT, 1.4, { opacity: 0.7 }),
+    path(box(ox + 4, floorY - 60, ow - 8, 10), '#1d1612', { opacity: 0.6 }),
+    line(`M${ox} ${floorY}V${oSpring}A${ow / 2} ${ow / 2} 0 0 1 ${ox + ow} ${oSpring}V${floorY}`, RIM, 2.5, { opacity: 0.75 }),
+    // Two worn steps before the doors.
+    path(box(dr.x - 10, floorY, dr.w + 20, 18) + box(dr.x - 30, floorY + 18, dr.w + 60, 20), '#4b4a47'),
+    line(`M${dr.x - 10} ${floorY + 1}h${dr.w + 20}M${dr.x - 30} ${floorY + 19}h${dr.w + 60}`, '#9a968e', 1.4, { opacity: 0.5 }),
+    // The bench under the notice board.
+    path(`M${bd.x - 20} 640h${bd.w + 40}v14h${-bd.w - 40}Z`, PANEL),
+    path(box(bd.x, 654, 16, floorY - 654) + box(bd.x + bd.w - 16, 654, 16, floorY - 654) + box(bd.x + bd.w / 2 - 8, 654, 16, floorY - 654), PANEL_DARK),
+    line(`M${bd.x - 20} 641h${bd.w + 40}`, PANEL_LIT, 1.3, { opacity: 0.5 }),
+    path(`M${bd.x + 40} 640v-18l70 -4v22Z`, '#3a3129'),
+    line(`M${bd.x + 40} 622l70 -4`, '#6a5a48', 1.2, { opacity: 0.5 }),
+    // The notice board.
+    rect(bd.x, bd.y, bd.w, bd.h, PANEL_DARK),
+    rect(bx, by, bw, bh, 'url(#adva-ka-cork)'),
+    path(pebbles(bx + 4, bx + bw - 4, by + 4, by + bh - 4, 70, 6123, 2), '#4f3c28', { opacity: 0.6 }),
+    path(range(6).map((i) => ell(bx + 20 + hash(i, 6124) * (bw - 40), by + 30 + hash(i, 6125) * (bh - 60), 3, 3)).join(''), '#2a211a'),
+    path(paper, PAPER),
+    path(curls, '#a8997a'),
+    line(writing, FADED_INK, 1.2, { opacity: 0.55 }),
+    path(summons, '#ddd2b6'),
+    line(summonsLines, '#2e2a24', 1.6, { opacity: 0.75 }),
+    line(`M${sx + 16} ${sy + 66}h60`, '#2e2a24', 1.4, { opacity: 0.6 }),
+    path(scrape, '#bdb196'),
+    line(scratches, '#8a7d62', 1, { opacity: 0.8 }),
+    path(ell(sx + 50, sy + 76, 10, 10), '#5a2a22'),
+    line(ell(sx + 50, sy + 76, 6, 6), '#8a4a3a', 1, { opacity: 0.7 }),
+    path(pins + ell(sx + 12, sy + 6, 4, 4) + ell(sx + sw - 12, sy + 6, 4, 4), '#8d8f93'),
+    line(`M${sx} ${sy + sh}H${sx + sw - 18}Q${sx + sw - 4} ${sy + sh - 4} ${sx + sw} ${sy + sh - 16}`, SHADOW, 3, { opacity: 0.35, transform: 'translate(2 3)' }),
+    line(box(bd.x, bd.y, bd.w, bd.h), RIM, 2.5, { opacity: 0.7 }),
+    line(`M${sx} ${sy + sh}V${sy}H${sx + sw}`, RIM, 1.5, { opacity: 0.6 }),
+    // The coat stand.
+    ellipse((px0 + px1) / 2, floorY + 2, 140, 10, SHADOW, { opacity: 0.5 }),
+    path(box(px0 - 10, floorY - 16, px1 - px0 + 20, 16), '#2a2d31'),
+    path(`M${px0 - 4} ${floorY - 14}h${px1 - px0 + 8}v8h${-(px1 - px0 + 8)}Z`, '#121618'),
+    line(ripples(px0, px1, floorY - 12, floorY - 8, 4, 6126), SEEP, 1, { opacity: 0.5 }),
+    path(box(px0 - 6, co.y + 10, 12, floorY - co.y - 26) + box(px1 - 6, co.y + 10, 12, floorY - co.y - 26) + ell(px0, co.y + 6, 9, 9) + ell(px1, co.y + 6, 9, 9), PANEL),
+    path(box(px0 - 8, railY - 8, px1 - px0 + 16, 16), PANEL),
+    line(`M${px0 - 8} ${railY - 7}h${px1 - px0 + 16}M${px0 - 5} ${floorY - 16}V${co.y + 10}`, PANEL_LIT, 1.3, { opacity: 0.5 }),
+    line(hooks, BRASS_DARK, 4),
+    ...coats.map(({ i, body, sleeve }) => g({}, path(body, COATS[i - 1] ?? '#333'), path(sleeve, '#000', { opacity: 0.22 }))),
+    path(coats.map((c) => c.collar).join(''), '#000', { opacity: 0.28 }),
+    line(coats.map((c) => c.collar).join(''), '#8d949c', 1, { opacity: 0.35 }),
+    line(coats.map((c) => c.folds).join(''), '#111416', 2.4, { opacity: 0.55 }),
+    path(coats.map((c) => c.wet).join(''), '#07090b', { opacity: 0.45 }),
+    line(coats.map((c) => c.lit).join(''), '#a4acb5', 1.4, { opacity: 0.55 }),
+    path(coats.map(({ i }) => range(3).map((b) => ell((hookX[i] ?? 0) + 4, railY + 110 + b * 46, 2.4, 2.4)).join('')).join(''), BRASS_DARK),
+    path(coatDrops, SEEP, { opacity: 0.75 }),
+    path(ell(hookX[0] ?? 0, railY + 4, 6, 6), BRASS_DARK),
+    line(`M${r1(hookX[0] ?? 0)} ${railY + 4}v18q0 12 11 12q9 0 10 -9`, BRASS_LIT, 2, { opacity: 0.9 }),
+    line(`M${px0 - 8} ${railY + 8}V${railY - 8}h${px1 - px0 + 16}V${railY + 8}M${px0 - 6} ${floorY - 16}V${co.y + 10}`, RIM, 2, { opacity: 0.7 }),
+    // The floor: wet flags, the doors and the coats mirrored in standing water.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-ka-floor)'),
+    rect(0, floorY, 1600, 3, '#0b0d0e'),
+    line(floorLines, '#0b0d0e', 1.8, { opacity: 0.8 }),
+    path(ell(870, 820, 520, 54) + ell(1300, 770, 180, 20) + ell(300, 800, 220, 26), WET, { opacity: 0.7 }),
+    g(
+      { transform: `translate(0 ${r1((floorY + 38) * 1.45)}) scale(1 -0.45)`, opacity: 0.3 },
+      path(leafD, '#6a4f38'),
+      armsRelief(mid, oSpring + 60, 1.75, '#2f2219', '#8a6a4e', '#c9a77c'),
+      line(`M${ox} ${floorY}V${oSpring}A${ow / 2} ${ow / 2} 0 0 1 ${ox + ow} ${oSpring}V${floorY}M${mid} ${oTop}V${floorY}`, RIM, 2)
+    ),
+    g(
+      { transform: `translate(0 ${r1(floorY * 1.5)}) scale(1 -0.5)`, opacity: 0.22 },
+      path(coats.map((c) => c.body).join(''), '#3d4552'),
+      path(box(px0 - 6, co.y + 10, 12, floorY - co.y - 26) + box(px1 - 6, co.y + 10, 12, floorY - co.y - 26), PANEL)
+    ),
+    line(range(18).map((i) => seg(400 + i * 60 + hash(i, 6129) * 30, floorY + 30 + hash(i, 6130) * 120, 440 + i * 60 + hash(i, 6129) * 30, floorY + 30 + hash(i, 6130) * 120)).join(''), SEEP, 1, { opacity: 0.25 }),
+    line(ripples(300, 1500, floorY + 30, 880, 26, 6127), SEEP, 1.1, { opacity: 0.3 }),
+    drips([[600, 96, 800], [1080, 96, 760], [1300, 96, 820]], 6128),
+    ellipse(800, 800, 760, 340, 'url(#adva-ka-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-ka-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The council chamber
+
+function chamber(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.chamber;
+  const open = isSet(state, 'records-open');
+  // The round wall's foot, seen from inside: a curve from the near left to the near right, highest at the back.
+  const baseD = (dy: number): string => `M-20 ${740 + dy}Q800 ${380 + dy * 1.5} 1620 ${740 + dy}`;
+  const baseAt = (x: number): number => {
+    const t = (x + 20) / 1640;
+    return (1 - t) * (1 - t) * 740 + 2 * t * (1 - t) * 380 + t * t * 740;
+  };
+  const cornice = (dy: number): string => `M-20 ${150 + dy}Q800 ${40 + dy} 1620 ${150 + dy}`;
+  const corniceAt = (x: number): number => {
+    const t = (x + 20) / 1640;
+    return (1 - t) * (1 - t) * 150 + 2 * t * (1 - t) * 40 + t * t * 150;
+  };
+
+  // The dome: glass between iron ribs, the lake pressing on it.
+  const ribs = range(17)
+    .map((i) => {
+      const x = -60 + i * 107;
+      const y = corniceAt(x);
+      return seg(x, y, 800 + (x - 800) * 0.15, y - 520);
+    })
+    .join('');
+  const rings = [30, 70].map((d) => `M-20 ${150 - d}Q800 ${40 - d * 1.7} 1620 ${150 - d}`).join('');
+
+  // Tall windows round the wall.
+  const wins = [
+    { x: 92, w: 116 },
+    { x: 330, w: 100 },
+    { x: 1150, w: 100 },
+    { x: 1300, w: 90 }
+  ].map((w) => ({ ...w, top: corniceAt(w.x + w.w / 2) + 40, bottom: baseAt(w.x + w.w / 2) - 130 }));
+  const panes = wins.map((w) => lakeWindow(w.x, w.top, w.w, w.bottom));
+  const winClip = panes.map((p) => p.opening).join('');
+  const pilasters = [20, 260, 480, 1080, 1270, 1420].map((x) => ({ x, top: corniceAt(x) + 14, bottom: baseAt(x) }));
+  const wainscot = (dy: number): string => `M-20 ${620 + dy}Q800 ${260 + dy} 1620 ${620 + dy}`;
+  const seep = seepTrails(0, 1600, 120, 560, 24, 6201);
+
+  // The gallery at the back: a landing before the doors to the antechamber, steps fanning down to the floor.
+  const an = s.antechamber;
+  const landY = an.y + an.h;
+  const dx = an.x + 60;
+  const dw = an.w - 120;
+  const dSpring = an.y + 10 + dw / 2;
+  const dMid = dx + dw / 2;
+  const steps = range(5).map((k) => ({ y: landY + k * 24, x0: 610 - k * 16, x1: 990 + k * 16 }));
+
+  // The council table and its seven chairs.
+  const tb = s.table;
+  const tFar = tb.y + 80;
+  const tNear = tb.y + 128;
+  const tx0 = tb.x + 60;
+  const tx1 = tb.x + tb.w - 40;
+  const farX = [650, 820, 990];
+  const nearX = [620, 800, 980];
+  const farChairs = farX.map((x) => councilChair(x, tFar - 66, tFar + 10, tFar + 10, 64));
+  const nearChairs = nearX.map((x) => councilChair(x, tNear - 12, tNear + 120, tNear + 160, 78));
+  const head = councilChair(tb.x + 74, tb.y - 92, tNear + 6, tNear + 104, 74);
+  const plates = farX.map((x) => box(x - 13, tFar - 64, 26, 9)).join('') + nearX.map((x) => box(x - 16, tNear - 10, 32, 11)).join('');
+  const plateLines = farX.map((x) => seg(x - 8, tFar - 60, x + 8, tFar - 60) + seg(x - 6, tFar - 57, x + 4, tFar - 57)).join('') + nearX.map((x) => seg(x - 11, tNear - 6, x + 11, tNear - 6) + seg(x - 9, tNear - 2, x + 5, tNear - 2)).join('');
+  const hx = tb.x + 74;
+  const hy = tb.y - 66;
+
+  // The lectern with the minutes book.
+  const mi = s.minutes;
+  const lx = mi.x + mi.w / 2;
+  const desk = `M${mi.x + 14} ${mi.y + 66}L${mi.x + mi.w - 10} ${mi.y + 36}L${mi.x + mi.w - 4} ${mi.y + 104}L${mi.x + 6} ${mi.y + 130}Z`;
+  const leftPage = `M${mi.x + 26} ${mi.y + 58}Q${mi.x + 70} ${mi.y + 42} ${lx - 2} ${mi.y + 52}L${lx} ${mi.y + 108}Q${mi.x + 68} ${mi.y + 102} ${mi.x + 20} ${mi.y + 118}Z`;
+  const rightPage = `M${lx + 4} ${mi.y + 50}Q${mi.x + 150} ${mi.y + 36} ${mi.x + mi.w - 22} ${mi.y + 32}L${mi.x + mi.w - 18} ${mi.y + 92}Q${mi.x + 150} ${mi.y + 94} ${lx + 6} ${mi.y + 106}Z`;
+  const stub = `M${lx + 2} ${mi.y + 50}L${lx + 16} ${mi.y + 34}L${lx + 18} ${mi.y + 92}L${lx + 4} ${mi.y + 106}Z`;
+  const entry = range(6).map((l) => seg(mi.x + 32 + l * 0.6, mi.y + 64 + l * 8.5, lx - 10 - (l === 5 ? 36 : hash(l, 6202) * 12), mi.y + 60 + l * 8.5)).join('');
+
+  // The clerk's high desk beside the records door, the door itself.
+  const re = s.records;
+  const rx = re.x + 30;
+  const rw = re.w - 60;
+  const rSpring = re.y + 40 + rw / 2;
+  const rBottom = re.y + re.h;
+  const cl = s.clerk;
+
+  return g(
+    { class: 'adva-chamber' },
+    defs(
+      linear('adva-kc-lake', LAKE),
+      radial('adva-kc-lakeglow', LAKE_GLOW),
+      linear('adva-kc-wall', [[0, '#2e3331'], [1, '#3d4240']]),
+      linear('adva-kc-floor', [[0, '#2a2d2e'], [1, '#141718']]),
+      linear('adva-kc-table', [[0, '#5a4330'], [1, '#3b2b1f']]),
+      linear('adva-kc-dark', [[0, '#050607'], [1, '#14181a']]),
+      linear('adva-kc-shade', SHADE_FILL),
+      radial('adva-kc-aura', SHADE_AURA),
+      radial('adva-kc-cold', [[0, '#8fc0c4', 0.3], [1, '#8fc0c4', 0]]),
+      radial('adva-kc-lamp', CARRIED_GLOW),
+      radial('adva-kc-vignette', VIGNETTE),
+      clip('adva-kc-dome', `M-20 -20H1620V150Q800 40 -20 150Z`),
+      clip('adva-kc-wins', winClip)
+    ),
+    // The round wall: plaster above, oak wainscot below, pilasters between the windows.
+    rect(0, 0, 1600, 900, 'url(#adva-kc-wall)'),
+    path(range(16).map((i) => box(hash(i, 6203) * 1560, 160 + hash(i, 6204) * 300, 30 + hash(i, 6205) * 80, 14 + hash(i, 6206) * 40)).join(''), '#323735', { opacity: 0.6 }),
+    path(`${wainscot(0)}V900H-20Z`, PANEL),
+    line(range(30).map((i) => {
+      const x = -20 + i * 56;
+      return seg(x, baseAt(x) - 120 + 10, x, baseAt(x) - 4);
+    }).join(''), PANEL_DARK, 2.5),
+    line(wainscot(0), PANEL_LIT, 1.5, { opacity: 0.5 }),
+    line(wainscot(8), PANEL_DARK, 6),
+    // The windows: the lake hard against the glass, the leading bowed, water running down beneath.
+    g({ 'clip-path': 'url(#adva-kc-wins)' }, lakeAbove('adva-kc-lake', 'adva-kc-lakeglow', 60, 100, 1420, 640, 6207)),
+    ...wins.map((w) => ellipse(w.x + w.w / 2, (w.top + w.bottom) / 2, w.w * 1.6, (w.bottom - w.top) * 0.75, 'url(#adva-kc-cold)')),
+    g({ 'clip-path': 'url(#adva-kc-wins)' }, line(panes.map((p) => p.lead).join(''), '#0f1416', 1.6, { opacity: 0.85 })),
+    line(panes.map((p) => p.frame).join(''), '#1d2224', 5),
+    line(panes.map((p) => p.opening).join(''), '#5a5f5c', 9),
+    line(panes.map((p) => p.opening).join(''), '#a3aaa6', 1.2, { opacity: 0.35, transform: 'translate(-3 -2)' }),
+    line(`M${wins[1]?.x ?? 0} ${(wins[1]?.top ?? 0) + 140}l30 24l14 -10l26 30M${(wins[2]?.x ?? 0) + 20} ${(wins[2]?.top ?? 0) + 200}l20 30l26 -6`, SEEP, 1.4, { opacity: 0.8 }),
+    path(wins.map((w) => box(w.x - 14, w.bottom, w.w + 28, 12)).join(''), '#5a5f5c'),
+    line(seep.stains, WET, 7, { opacity: 0.3 }),
+    line(seep.shine, SEEP, 1.1, { opacity: 0.35 }),
+    path(seep.drops, SEEP, { opacity: 0.6 }),
+    path(pilasters.map((p) => box(p.x - 16, p.top, 32, p.bottom - p.top)).join(''), '#4a4f4c'),
+    line(pilasters.map((p) => seg(p.x - 15, p.top, p.x - 15, p.bottom) + seg(p.x - 6, p.top + 20, p.x - 6, p.bottom - 20) + seg(p.x + 6, p.top + 20, p.x + 6, p.bottom - 20)).join(''), '#2c302e', 1.4),
+    line(pilasters.map((p) => seg(p.x - 16, p.top + 1, p.x - 16, p.bottom)).join(''), '#a3aaa6', 1.2, { opacity: 0.3 }),
+    // The dome: glass between iron ribs, the lake pressing down on it; the cornice round its foot.
+    g(
+      { 'clip-path': 'url(#adva-kc-dome)' },
+      lakeAbove('adva-kc-lake', 'adva-kc-lakeglow', -20, -20, 1620, 150, 6208),
+      line(rings, '#141a1d', 5),
+      line(ribs, '#1b2023', 14),
+      line(ribs, '#6d7a80', 1.2, { opacity: 0.3, transform: 'translate(-6 0)' }),
+      line('M620 40l40 -20l30 10M1040 30l26 14l20 -8', SEEP, 1.4, { opacity: 0.7 })
+    ),
+    line(cornice(0), '#4f5350', 26),
+    line(cornice(10), '#262a29', 6),
+    line(cornice(-12), '#a3aaa6', 1.4, { opacity: 0.4 }),
+    line(range(40).map((i) => {
+      const x = -20 + i * 42;
+      return seg(x, corniceAt(x) - 10, x, corniceAt(x) + 8);
+    }).join(''), '#2c302e', 3),
+    // The gallery and the doors back to the antechamber.
+    path(`M540 ${landY}H1060V${landY + 30}H540Z`, '#4a4d4c'),
+    path(steps.map((st) => `M${st.x0} ${st.y}H${st.x1}L${st.x1 + 10} ${st.y + 24}H${st.x0 - 10}Z`).join(''), '#565957'),
+    path(`M${dMid - 64} ${landY}H${dMid + 64}L${dMid + 84} ${landY + 120}H${dMid - 84}Z`, '#4a2b27'),
+    line(`M${dMid - 54} ${landY}L${dMid - 72} ${landY + 120}M${dMid + 54} ${landY}L${dMid + 72} ${landY + 120}`, '#8a6a3a', 2, { opacity: 0.6 }),
+    path(`M${dMid - 30} ${landY + 30}l26 -6l40 4l-20 10Z M${dMid + 10} ${landY + 80}l30 4l-14 10l-30 -4Z`, '#2a1917', { opacity: 0.8 }),
+    line(steps.map((st) => seg(st.x0, st.y + 1, st.x1, st.y + 1)).join(''), '#a3aaa6', 1.3, { opacity: 0.45 }),
+    line(steps.map((st, k) => range(6).map((j) => seg(st.x0 + 40 + j * 64 + (k % 2) * 30, st.y + 2, st.x0 + 40 + j * 64 + (k % 2) * 30 - 2, st.y + 23)).join('')).join(''), '#3c3f3e', 1.2, { opacity: 0.7 }),
+    line(steps.map((st) => seg(st.x0 - 10, st.y + 24, st.x1 + 10, st.y + 24)).join(''), '#232625', 2),
+    path(`M548 ${landY - 50}h100v8h-100Z M952 ${landY - 50}h100v8h-100Z`, '#4f5350'),
+    line(range(5).map((i) => seg(556 + i * 22, landY - 42, 556 + i * 22, landY) + seg(960 + i * 22, landY - 42, 960 + i * 22, landY)).join(''), '#3a3e3c', 6),
+    path(`M${dx - 22} ${landY}V${dSpring}A${dw / 2 + 22} ${dw / 2 + 22} 0 0 1 ${dx + dw + 22} ${dSpring}V${landY}Z`, PANEL),
+    path(`M${dx} ${landY}V${dSpring}A${dw / 2} ${dw / 2} 0 0 1 ${dx + dw} ${dSpring}V${landY}Z`, '#4a372a'),
+    line(boards(dx, an.y, dw, landY - an.y, 30, 6209, true).grain, PANEL_DARK, 1.2, { opacity: 0.8 }),
+    path(box(dx + 16, dSpring + 76, dw / 2 - 26, 30) + box(dMid + 10, dSpring + 76, dw / 2 - 26, 30) + box(dx + 16, dSpring + 116, dw / 2 - 26, 48) + box(dMid + 10, dSpring + 116, dw / 2 - 26, 48), PANEL_DARK, { opacity: 0.7 }),
+    line(`M${dx + 16} ${dSpring + 164}h${dw / 2 - 26}M${dMid + 10} ${dSpring + 164}h${dw / 2 - 26}M${dx + 16} ${dSpring + 106}h${dw / 2 - 26}M${dMid + 10} ${dSpring + 106}h${dw / 2 - 26}`, PANEL_LIT, 1.1, { opacity: 0.45 }),
+    armsRelief(dMid, dSpring + 6, 0.8, '#2f2219', '#6e553e', '#c9a77c'),
+    line(`M${dMid} ${an.y + 10}V${landY}`, '#140f0b', 2.5),
+    path(ell(dMid - 10, dSpring + 120, 5, 5) + ell(dMid + 10, dSpring + 120, 5, 5), BRASS),
+    line(`M${dx} ${landY}V${dSpring}A${dw / 2} ${dw / 2} 0 0 1 ${dx + dw} ${dSpring}V${landY}`, RIM, 2.2, { opacity: 0.7 }),
+    // The floor: rings of wet flags, the windows mirrored in standing water.
+    path(`${baseD(0)}V920H-20Z`, 'url(#adva-kc-floor)'),
+    line(baseD(0), '#0b0d0e', 3),
+    line([40, 95, 165, 250].map((d) => baseD(d)).join(''), '#0d1011', 1.8, { opacity: 0.8 }),
+    line(range(22).map((i) => {
+      const x = -300 + i * 100;
+      const y = baseAt(Math.max(-20, Math.min(1620, x)));
+      return seg(x, y, 800 + (x - 800) * 2.6, 960);
+    }).join(''), '#0d1011', 1.6, { opacity: 0.7 }),
+    ...wins.map((w) => ellipse(w.x + w.w / 2 + (w.x < 800 ? 40 : -40), w.bottom + 250, w.w * 0.4, 70, 'url(#adva-kc-cold)')),
+    line(wins.map((w) => range(4).map((k) => seg(w.x + w.w * 0.3 + (w.x < 800 ? 40 : -40), w.bottom + 200 + k * 26, w.x + w.w * 0.7 + (w.x < 800 ? 40 : -40), w.bottom + 200 + k * 26)).join('')).join(''), SEEP, 1, { opacity: 0.25 }),
+    path(ell(300, 820, 240, 30) + ell(1250, 800, 220, 26) + ell(800, 880, 300, 24), WET, { opacity: 0.7 }),
+    line(ripples(100, 1500, 760, 890, 24, 6210), SEEP, 1.1, { opacity: 0.3 }),
+    // The lectern and the minutes book.
+    ellipse(lx, mi.y + mi.h, 110, 10, SHADOW, { opacity: 0.5 }),
+    path(`M${lx - 70} ${mi.y + mi.h}l14 -24h112l14 24Z`, PANEL_DARK),
+    path(`M${lx - 15} ${mi.y + mi.h - 24}V${mi.y + 130}h30V${mi.y + mi.h - 24}Z`, PANEL),
+    path(ell(lx, mi.y + 170, 22, 9) + ell(lx, mi.y + 260, 24, 10) + ell(lx, mi.y + mi.h - 40, 26, 10), PANEL_DARK),
+    line(`M${lx - 14} ${mi.y + mi.h - 24}V${mi.y + 130}`, PANEL_LIT, 1.3, { opacity: 0.45 }),
+    path(desk, PANEL),
+    path(`M${mi.x + 6} ${mi.y + 130}L${mi.x + mi.w - 4} ${mi.y + 104}V${mi.y + 116}L${mi.x + 6} ${mi.y + 142}Z`, PANEL_DARK),
+    path(`M${mi.x + 18} ${mi.y + 124}L${lx} ${mi.y + 114}L${mi.x + mi.w - 14} ${mi.y + 98}V${mi.y + 106}L${lx} ${mi.y + 122}L${mi.x + 18} ${mi.y + 132}Z`, '#4a2e24'),
+    path(`M${mi.x + 20} ${mi.y + 118}L${lx} ${mi.y + 108}L${lx} ${mi.y + 116}L${mi.x + 20} ${mi.y + 126}Z M${lx + 6} ${mi.y + 106}L${mi.x + mi.w - 18} ${mi.y + 92}V${mi.y + 100}L${lx + 6} ${mi.y + 114}Z`, '#b8ab8c'),
+    path(leftPage, PAPER),
+    path(rightPage, '#cbbf9e'),
+    line(entry, FADED_INK, 1.4, { opacity: 0.75 }),
+    path(`M${lx + 16} ${mi.y + 38}L${lx + 30} ${mi.y + 40}L${lx + 30} ${mi.y + 96}L${lx + 18} ${mi.y + 92}Z`, '#6a604c', { opacity: 0.45 }),
+    path(stub, '#efe6cf'),
+    line(`M${lx + 16} ${mi.y + 34}L${lx + 18} ${mi.y + 92}`, '#5a5040', 1.6),
+    line(`M${lx + 6} ${mi.y + 60}l6 -6M${lx + 6} ${mi.y + 74}l7 -7`, FADED_INK, 1, { opacity: 0.6 }),
+    line(`M${lx} ${mi.y + 116}q-6 40 2 70M${lx + 8} ${mi.y + 114}q4 34 -2 60`, '#6a2e2a', 3),
+    line(`M${lx + 2} ${mi.y + 50}L${lx + 16} ${mi.y + 34}L${lx + 18} ${mi.y + 92}M${mi.x + 14} ${mi.y + 66}L${mi.x + mi.w - 10} ${mi.y + 36}M${mi.x + 26} ${mi.y + 58}Q${mi.x + 70} ${mi.y + 42} ${lx - 2} ${mi.y + 52}M${lx + 4} ${mi.y + 50}Q${mi.x + 150} ${mi.y + 36} ${mi.x + mi.w - 22} ${mi.y + 32}`, RIM, 2, { opacity: 0.7 }),
+    // The high chair at the head of the table: no plate, only the four nail holes and the clean wood where it was.
+    path(head.wood, '#3a2a1e'),
+    path(head.dark, '#22180f', { opacity: 0.8 }),
+    path(`M${hx - 34} ${tb.y - 96}Q${hx - 40} ${tb.y - 116} ${hx - 22} ${tb.y - 120}Q${hx - 10} ${tb.y - 150} ${hx} ${tb.y - 152}Q${hx + 10} ${tb.y - 150} ${hx + 22} ${tb.y - 120}Q${hx + 40} ${tb.y - 116} ${hx + 34} ${tb.y - 96}Z`, '#3a2a1e'),
+    path(ell(hx, tb.y - 160, 7, 9), '#3a2a1e'),
+    line(`M${hx - 26} ${tb.y - 110}q10 -6 14 -20M${hx + 26} ${tb.y - 110}q-10 -6 -14 -20M${hx - 6} ${tb.y - 128}h12`, '#22180f', 1.6),
+    path(`M${hx - 62} ${tb.y + 8}h28v14h-28Z M${hx + 34} ${tb.y + 8}h28v14h-28Z`, '#3a2a1e'),
+    path(ell(hx - 62, tb.y + 15, 8, 9) + ell(hx + 62, tb.y + 15, 8, 9), '#3a2a1e'),
+    line(`M${hx - 50} ${tb.y + 22}V${tb.y + 70}M${hx + 50} ${tb.y + 22}V${tb.y + 70}`, '#3a2a1e', 7),
+    line(head.lit, PANEL_LIT, 1.3, { opacity: 0.5 }),
+    path(box(hx - 17, hy, 34, 13), '#7a5e44'),
+    path(ell(hx - 13, hy + 3, 1.6, 1.6) + ell(hx + 13, hy + 3, 1.6, 1.6) + ell(hx - 13, hy + 10, 1.6, 1.6) + ell(hx + 13, hy + 10, 1.6, 1.6), '#0c0907'),
+    line(`M${hx - 18} ${hy + 14}l6 -4M${hx + 18} ${hy - 1}l-5 4`, '#1c140e', 1.2),
+    // The far chairs, then the table.
+    ...farChairs.map((c) => path(c.wood, '#3a2a1e')),
+    path(farChairs.map((c) => c.dark).join(''), '#22180f', { opacity: 0.8 }),
+    line(farChairs.map((c) => c.lit).join(''), PANEL_LIT, 1.2, { opacity: 0.45 }),
+    ellipse((tx0 + tx1) / 2, tb.y + tb.h - 6, 400, 16, SHADOW, { opacity: 0.5 }),
+    path(box(tx0 - 10, tNear + 24, 22, tb.h - 152) + box(tx1 - 12, tNear + 24, 22, tb.h - 152), PANEL_DARK),
+    path(ell(tx0 + 1, tNear + 70, 16, 10) + ell(tx1 - 1, tNear + 70, 16, 10), PANEL_DARK),
+    path(`M${tx0 + 40} ${tFar}H${tx1 - 40}L${tx1} ${tNear}H${tx0}Z`, 'url(#adva-kc-table)'),
+    line(grain(tx0 + 40, tFar + 4, tx1 - tx0 - 80, tNear - tFar - 8, 5, 6211), '#33251a', 1.1, { opacity: 0.8 }),
+    path(box(tx0 - 6, tNear, tx1 - tx0 + 12, 24), PANEL),
+    line(`M${tx0 - 6} ${tNear + 1}h${tx1 - tx0 + 12}`, PANEL_LIT, 1.4, { opacity: 0.6 }),
+    path(ell(760, tFar + 26, 120, 10) + ell(980, tFar + 30, 60, 6), '#24282a', { opacity: 0.6 }),
+    line(ell(760, tFar + 26, 70, 5), SEEP, 1, { opacity: 0.4 }),
+    // On the table: papers before each seat, inkwells, a candlestick fallen on its side.
+    path(farX.map((x) => `M${x - 26} ${tFar + 8}l46 -2l4 14l-48 2Z`).join('') + nearX.map((x) => `M${x - 30} ${tNear - 22}l54 -3l6 16l-58 3Z`).join(''), PAPER, { opacity: 0.85 }),
+    path(farX.map((x) => box(x + 28, tFar + 2, 10, 8)).join('') + nearX.map((x) => box(x + 36, tNear - 26, 12, 10)).join(''), '#1d2025'),
+    path(`M880 ${tFar + 14}l90 10l-2 8l-90 -10Z`, BRASS_DARK),
+    path(ell(970, tFar + 28, 12, 6), BRASS_DARK),
+    // The six brass plates (the head chair's is gone).
+    path(plates, PLATE),
+    line(plateLines, '#4a3a1a', 1, { opacity: 0.8 }),
+    line(farX.map((x) => seg(x - 13, tFar - 64, x + 13, tFar - 64)).join('') + nearX.map((x) => seg(x - 16, tNear - 10, x + 16, tNear - 10)).join(''), BRASS_LIT, 1.2, { opacity: 0.7 }),
+    // The near chairs, their backs to us.
+    ...nearChairs.map((c) => path(c.wood, '#3a2a1e')),
+    path(nearChairs.map((c) => c.dark).join(''), '#22180f', { opacity: 0.8 }),
+    line(nearChairs.map((c) => c.lit).join(''), PANEL_LIT, 1.3, { opacity: 0.5 }),
+    path(nearX.map((x) => box(x - 16, tNear - 10, 32, 11)).join(''), PLATE),
+    line(nearX.map((x) => seg(x - 11, tNear - 6, x + 11, tNear - 6) + seg(x - 9, tNear - 2, x + 5, tNear - 2)).join(''), '#4a3a1a', 1, { opacity: 0.8 }),
+    line(`M${tx0 - 6} ${tNear + 24}V${tNear}L${tx0 + 40} ${tFar}H${tx1 - 40}L${tx1 + 6} ${tNear}V${tNear + 24}M${hx - 37} ${tFar}V${tb.y - 96}Q${hx - 40} ${tb.y - 116} ${hx - 22} ${tb.y - 120}Q${hx - 10} ${tb.y - 150} ${hx} ${tb.y - 152}`, RIM, 2, { opacity: 0.65 }),
+    // The clerk's high desk by the records door.
+    path(`M${cl.x + 10} 560l90 -14l4 16l-94 14Z`, PANEL),
+    path(box(cl.x + 16, 574, 10, 140) + box(cl.x + 94, 562, 10, 150), PANEL_DARK),
+    path(`M${cl.x + 22} 552l70 -10v-8l-70 10Z`, '#b8ab8c'),
+    path(box(cl.x + 80, 528, 14, 12), '#1d2025'),
+    line(`M${cl.x + 10} 561l90 -14`, PANEL_LIT, 1.2, { opacity: 0.5 }),
+    // The records door: shut behind the shade, or standing ajar on the dark room.
+    path(`M${rx - 20} ${rBottom}V${rSpring}A${rw / 2 + 20} ${rw / 2 + 20} 0 0 1 ${rx + rw + 20} ${rSpring}V${rBottom}Z`, '#4f5350'),
+    line(voussoirs(rx + rw / 2, rSpring, rw / 2, 20, 7), '#2c302e', 1.6),
+    path(`M${rx} ${rBottom}V${rSpring}A${rw / 2} ${rw / 2} 0 0 1 ${rx + rw} ${rSpring}V${rBottom}Z`, open ? 'url(#adva-kc-dark)' : PANEL),
+    ...(open
+      ? [
+          line(range(5).map((i) => seg(rx + 4, rSpring + 40 + i * 70, rx + rw - 30, rSpring + 46 + i * 70)).join(''), '#2a2a26', 4, { opacity: 0.8 }),
+          path(range(8).map((i) => box(rx + 6 + (i % 3) * 14, rSpring + 18 + Math.floor(i / 3) * 70, 10, 22)).join(''), '#3a3328', { opacity: 0.7 }),
+          path(`M${rx + rw - 22} ${rBottom + 6}V${rSpring - 6}Q${rx + rw - 14} ${rSpring - 30} ${rx + rw} ${rSpring - 34}V${rBottom}Z`, PANEL),
+          line(`M${rx + rw - 22} ${rBottom + 6}V${rSpring - 6}`, PANEL_LIT, 1.4, { opacity: 0.6 }),
+          path(`M${rx} ${rBottom}L${rx + rw - 22} ${rBottom + 6}L${rx + rw - 60} ${rBottom + 40}L${rx - 30} ${rBottom + 34}Z`, '#8fc0c4', { opacity: 0.06 })
+        ]
+      : [
+          line(boards(rx, rSpring - rw / 2, rw, rBottom - rSpring + rw / 2, 20, 6212, true).seams, PANEL_DARK, 2),
+          path(box(rx, rSpring + 40, rw, 12) + box(rx, rBottom - 90, rw, 12), '#2b2724'),
+          line(ell(rx + 18, rSpring + 200, 8, 8), '#8d8f93', 3),
+          path(`M${rx + 14} ${rSpring + 220}h8v14h-8Z`, '#1c1a18')
+        ]),
+    path(box(rx - 26, rBottom, rw + 52, 10), '#5f6571'),
+    line(`M${rx} ${rBottom}V${rSpring}A${rw / 2} ${rw / 2} 0 0 1 ${rx + rw} ${rSpring}V${rBottom}`, RIM, 2.5, { opacity: 0.7 }),
+    // The clerk's shade: before the door, or stepped aside from it.
+    open ? clerkShade(cl.x + 50, 704, 'aside', 'adva-kc-shade', 'adva-kc-aura') : clerkShade(cl.x + cl.w - 26, 708, 'guard', 'adva-kc-shade', 'adva-kc-aura'),
+    drips([[700, 120, 690], [1120, 110, 820], [420, 140, 860]], 6213),
+    ellipse(800, 820, 760, 340, 'url(#adva-kc-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-kc-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The records room
+
+function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.records;
+  const told = isSet(state, 'clerk-told') || isSet(state, 'canal-gate');
+  const lifted = isSet(state, 'canal-gate');
+  const floorY = 720;
+
+  // Shelves along the back wall, crammed with boxes, bundles tied with tape and ledgers.
+  const shX0 = 330;
+  const shX1 = 1100;
+  const shelfY = [250, 370, 490, 610] as const;
+  let boxesD = '';
+  let labels = '';
+  let bundles = '';
+  let tapes = '';
+  let sheets = '';
+  let ledgers = '';
+  shelfY.forEach((y, r) => {
+    for (let x = shX0 + 10, i = 0; x < shX1 - 90; i++) {
+      const kind = hash(i, 6301 + r);
+      if (kind < 0.45) {
+        const w = 54 + hash(i, 6302 + r) * 20;
+        const h = 70 + hash(i, 6303 + r) * 30;
+        boxesD += box(x, y - h, w, h);
+        labels += box(x + w * 0.25, y - h + 16, w * 0.5, 14);
+        x += w + 4;
+      } else if (kind < 0.8) {
+        // A stack of document bundles, each tied round with tape.
+        const n = 2 + Math.floor(hash(i, 6304 + r) * 3);
+        let by = y;
+        for (let k = 0; k < n; k++) {
+          const bh = 18 + hash(k + i, 6305 + r) * 10;
+          const bw = 58 + hash(k + i, 6307 + r) * 10;
+          const off = (hash(k + i, 6308 + r) - 0.5) * 8;
+          by -= bh;
+          bundles += `M${r1(x + off)} ${r1(by + bh)}l2 ${r1(-bh)}h${r1(bw - 4)}l2 ${r1(bh)}Z`;
+          tapes += seg(x + off + bw * 0.5, by, x + off + bw * 0.5, by + bh) + `M${r1(x + off + bw * 0.5)} ${r1(by + 3)}l-5 -6M${r1(x + off + bw * 0.5)} ${r1(by + 3)}l6 -5`;
+          sheets += range(2).map((l) => seg(x + off + 5, by + bh * (0.35 + l * 0.3), x + off + bw - 5, by + bh * (0.35 + l * 0.3))).join('');
+        }
+        x += 74;
+      } else {
+        const w = 70;
+        for (let k = 0; k < 4; k++) ledgers += box(x + k * 17, y - 86 + hash(k + i, 6306) * 12, 15, 86 - hash(k + i, 6306) * 12);
+        x += w + 4;
+      }
+    }
+  });
+
+  // The door back to the chamber, standing open.
+  const dr = s.door;
+  const dx = dr.x + 34;
+  const dw = dr.w - 68;
+  const dSpring = dr.y + 30 + dw / 2;
+  const dBottom = dr.y + dr.h;
+
+  // The reading desk and the ballot box with its seven slips.
+  const sl = s.slips;
+  const dTop = sl.y + 130;
+  const bx = sl.x + 40;
+  const bw = 150;
+  const bTop = dTop - 76;
+  const slipAt = (x: number, y: number, a: number): string => {
+    const c = Math.cos((a * Math.PI) / 180);
+    const sn = Math.sin((a * Math.PI) / 180);
+    const p = (u: number, v: number): string => `${r1(x + u * c - v * sn)} ${r1(y + u * sn + v * c * 0.6)}`;
+    return `M${p(0, 0)}L${p(44, 0)}L${p(44, 28)}L${p(0, 28)}Z`;
+  };
+  // Six slips laid out in two rows of three before the box (aye: a filled dot; nay: a ring), the seventh apart.
+  const slips6: readonly (readonly [number, number, number, boolean])[] = [
+    [sl.x + 200, dTop - 36, -6, true],
+    [sl.x + 252, dTop - 34, 4, false],
+    [sl.x + 204, dTop - 14, 3, false],
+    [sl.x + 254, dTop - 12, -4, true],
+    [sl.x + 152, dTop - 14, -10, true],
+    [sl.x + 140, dTop - 34, 8, false]
+  ];
+  const slipsD = slips6.map(([x, y, a]) => slipAt(x, y, a)).join('');
+  const ayes = slips6.filter((v) => v[3]).map(([x, y]) => ell(x + 28, y + 8, 3.2, 2.4)).join('');
+  const nays = slips6.filter((v) => !v[3]).map(([x, y]) => ell(x + 28, y + 8, 3.4, 2.6)).join('');
+  const notches = slips6.map(([x, y], i) => range(i + 2).map((k) => seg(x + 5 + k * 3, y + 3, x + 5 + k * 3, y + 8)).join('') + seg(x + 6, y + 14, x + 22, y + 14)).join('');
+  // The seventh: seat one, aye, and no name where the others carry one.
+  const s7x = sl.x + 96;
+  const s7y = dTop + 6;
+
+  // The water-gate: an arch onto the canal, an iron gate in it, and the great wheel that lifts it.
+  const wg = s['water-gate'];
+  const ax = wg.x + 130;
+  const aw = wg.w - 150;
+  const aSpring = wg.y + 40 + aw / 2;
+  const aBottom = floorY;
+  const archOpen = `M${ax} ${aBottom}V${aSpring}A${aw / 2} ${aw / 2} 0 0 1 ${ax + aw} ${aSpring}V${aBottom}Z`;
+  const lift = lifted ? 250 : 0;
+  const gateBars =
+    range(Math.floor(aw / 26)).map((i) => seg(ax + 14 + i * 26, wg.y + 20 - lift, ax + 14 + i * 26, aBottom + 6 - lift)).join('') +
+    [0.2, 0.45, 0.7, 0.92].map((f) => seg(ax, wg.y + 20 + (aBottom - wg.y - 20) * f - lift, ax + aw, wg.y + 20 + (aBottom - wg.y - 20) * f - lift)).join('');
+  const gateSpikes = range(Math.floor(aw / 26)).map((i) => `M${ax + 8 + i * 26} ${aBottom + 4 - lift}l6 14l6 -14Z`).join('');
+  const wx = wg.x + 70;
+  const wy = wg.y + 270;
+  const wr = 70;
+  const turn = lifted ? Math.PI / 8 : 0;
+  const spokes = range(8)
+    .map((i) => {
+      const a = (i * Math.PI) / 4 + turn;
+      return seg(wx + 12 * Math.cos(a), wy + 12 * Math.sin(a), wx + wr * Math.cos(a), wy + wr * Math.sin(a));
+    })
+    .join('');
+  const knobs = range(8)
+    .map((i) => {
+      const a = (i * Math.PI) / 4 + turn + Math.PI / 8;
+      return ell(wx + (wr + 12) * Math.cos(a), wy + (wr + 12) * Math.sin(a), 6, 6);
+    })
+    .join('');
+  const handles = range(8)
+    .map((i) => {
+      const a = (i * Math.PI) / 4 + turn + Math.PI / 8;
+      return seg(wx + wr * Math.cos(a), wy + wr * Math.sin(a), wx + (wr + 10) * Math.cos(a), wy + (wr + 10) * Math.sin(a));
+    })
+    .join('');
+  // The chain through the spokes and its seal lock, or the chain fallen in a heap on the floor.
+  const lockX = wx - 4;
+  const lockY = wy + 132;
+  const chainOn =
+    chainLinks(lockX - 12, lockY - 22, wx - 84, wy + 30, wx - 40, wy - 34, 11) +
+    chainLinks(wx - 40, wy - 34, wx + 10, wy - 64, wx + 44, wy + 18, 9) +
+    chainLinks(wx + 44, wy + 18, wx + 36, wy + 96, lockX + 12, lockY - 22, 8) +
+    chainLinks(lockX, lockY + 24, lockX - 30, lockY + 70, wx - 60, floorY - 40, 6);
+  const heap = chainLinks(wx - 90, floorY + 30, wx - 40, floorY + 6, wx + 20, floorY + 34, 10) + chainLinks(wx + 20, floorY + 34, wx - 30, floorY + 50, wx - 60, floorY + 22, 8) + chainLinks(wx - 60, floorY + 22, wx - 20, floorY + 14, wx + 40, floorY + 20, 7);
+
+  // Shelving for the canal tunnel beyond the arch and the narrow boat.
+  const canalTop = 610;
+  const boat = `M${ax + 30} ${canalTop + 54}Q${ax + 70} ${canalTop + 72} ${ax + aw - 20} ${canalTop + 40}L${ax + aw - 10} ${canalTop + 26}Q${ax + aw * 0.55} ${canalTop + 44} ${ax + 40} ${canalTop + 40}Z`;
+
+  const floorLines = flagstones(floorY, 800, 380, 6307);
+  const seep = seepTrails(0, 1600, 120, floorY - 20, 18, 6309);
+
+  return g(
+    { class: 'adva-records' },
+    defs(
+      linear('adva-kr-wall', [[0, '#2c302f'], [1, '#3b3f3d']]),
+      linear('adva-kr-floor', [[0, '#363938'], [1, '#161817']]),
+      linear('adva-kr-canal', [[0, '#04070a'], [0.6, '#0c1a20'], [1, '#14303a']]),
+      linear('adva-kr-tunnel', [[0, '#0a0d0f'], [1, '#1c2226']], false),
+      linear('adva-kr-chamber', [[0, '#10181b'], [1, '#22343a']]),
+      linear('adva-kr-box', [[0, '#5a4630'], [1, '#433323']]),
+      linear('adva-kr-lake', LAKE),
+      radial('adva-kr-lakeglow', LAKE_GLOW),
+      radial('adva-kr-cold', [[0, '#8fc0c4', 0.3], [1, '#8fc0c4', 0]]),
+      radial('adva-kr-lamp', CARRIED_GLOW),
+      radial('adva-kr-shadow', [[0, SHADOW, 0.55], [0.6, SHADOW, 0.3], [1, SHADOW, 0]]),
+      radial('adva-kr-vignette', VIGNETTE),
+      clip('adva-kr-arch', archOpen)
+    ),
+    // A low stone vault over close walls.
+    stoneWall(0, 0, 1600, floorY, 34, 70, 6308, '#3a3e3d'),
+    path(`M-20 -20H1620V120Q800 40 -20 120Z`, '#202423'),
+    line(range(30).map((i) => {
+      const x = -20 + i * 58;
+      const t = (x + 20) / 1640;
+      const y = (1 - t) * (1 - t) * 120 + 2 * t * (1 - t) * 40 + t * t * 120;
+      return seg(x, y, 800 + (x - 800) * 0.6, -20);
+    }).join(''), '#151817', 1.4),
+    line('M-20 120Q800 40 1620 120', '#4f5350', 12),
+    line('M-20 112Q800 32 1620 112', WALL_LIT, 1.3, { opacity: 0.35 }),
+    line(seep.stains, WET, 7, { opacity: 0.35 }),
+    line(seep.shine, SEEP, 1.1, { opacity: 0.3 }),
+    // The shelves.
+    path(box(shX0 - 16, 140, shX1 - shX0 + 32, floorY - 140), '#1a1512'),
+    path(boxesD, 'url(#adva-kr-box)'),
+    path(labels, '#b8ab8c', { opacity: 0.8 }),
+    line(boxesD, '#2a2017', 1.6),
+    path(bundles, '#b3a585'),
+    line(bundles, '#6a5e48', 1.2),
+    line(sheets, '#8a7e64', 0.9, { opacity: 0.8 }),
+    line(tapes, '#6e3a2c', 2, { opacity: 0.8 }),
+    path(ledgers, '#4a3e30'),
+    line(ledgers, '#2a2017', 1.2),
+    path(shelfY.map((y) => box(shX0 - 16, y, shX1 - shX0 + 32, 12)).join('') + box(shX0 - 16, 140, shX1 - shX0 + 32, 14) + box(shX0 - 16, 140, 14, floorY - 140) + box(shX1 + 2, 140, 14, floorY - 140), PANEL),
+    line(shelfY.map((y) => seg(shX0 - 16, y + 1, shX1 + 16, y + 1)).join(''), PANEL_LIT, 1.3, { opacity: 0.5 }),
+    path(`M${shX0 + 380} ${shelfY[0] - 4}l60 -40l10 6l-56 40Z M${shX0 + 90} ${shelfY[2] - 4}l70 -26l4 10l-68 24Z`, PAPER, { opacity: 0.7 }),
+    // The floor: wet flags, papers fallen from the shelves, water running towards the gate.
+    rect(0, floorY, 1600, 900 - floorY, 'url(#adva-kr-floor)'),
+    rect(0, floorY, 1600, 3, '#0b0d0e'),
+    line(floorLines, '#0b0c0c', 2, { opacity: 0.9 }),
+    path(ell(600, 800, 260, 30) + ell(1050, 860, 220, 22), WET, { opacity: 0.7 }),
+    line(ripples(300, 1200, 770, 890, 16, 6312), SEEP, 1.1, { opacity: 0.3 }),
+    path('M420 760l60 -8l8 20l-62 8Z M480 800l70 4l-4 20l-70 -4Z M1000 780l54 -12l10 18l-56 10Z', PAPER, { opacity: 0.6 }),
+    // The door back to the chamber, open on its cold light.
+    archRing(dx, dw, dSpring, dBottom, 26, 9, '#4f5350'),
+    path(`M${dx} ${dBottom}V${dSpring}A${dw / 2} ${dw / 2} 0 0 1 ${dx + dw} ${dSpring}V${dBottom}Z`, 'url(#adva-kr-chamber)'),
+    path(`M${dx + 10} ${dBottom}V${dSpring + 140}h${dw - 40}V${dBottom}Z`, '#1a2a2e', { opacity: 0.8 }),
+    path(`M${dx + dw * 0.45} ${dSpring + 40}q20 -8 30 20v${dBottom - dSpring - 110}h-30Z`, '#8fc0c4', { opacity: 0.12 }),
+    path(`M${dx} ${dBottom}V${dSpring - 4}L${dx + 22} ${dSpring + 10}V${dBottom + 8}Z`, PANEL),
+    line(`M${dx + 22} ${dSpring + 10}V${dBottom + 8}`, PANEL_LIT, 1.3, { opacity: 0.5 }),
+    path(`M${dx} ${dBottom}L${dx + dw} ${dBottom}L${dx + dw + 60} ${dBottom + 60}L${dx + 20} ${dBottom + 70}Z`, '#8fc0c4', { opacity: 0.06 }),
+    line(`M${dx} ${dBottom}V${dSpring}A${dw / 2} ${dw / 2} 0 0 1 ${dx + dw} ${dSpring}V${dBottom}`, RIM, 2.5, { opacity: 0.7 }),
+    // The water-gate: the arch, the canal tunnel beyond, the iron gate down in the water or lifted clear.
+    archRing(ax, aw, aSpring, aBottom, 34, 11, '#4f5350'),
+    g(
+      { 'clip-path': 'url(#adva-kr-arch)' },
+      rect(ax, wg.y, aw, aBottom - wg.y, 'url(#adva-kr-tunnel)'),
+      path(`M${ax} ${wg.y}H${ax + aw}V${canalTop - 40}Q${ax + aw / 2} ${canalTop - 150} ${ax} ${canalTop - 40}Z`, '#0f1315'),
+      line(range(5).map((k) => `M${r1(ax + aw * (0.08 + k * 0.07))} ${canalTop}V${r1(canalTop - 120 + k * 10)}A${r1(aw * (0.42 - k * 0.07))} ${r1(aw * (0.42 - k * 0.07))} 0 0 1 ${r1(ax + aw * (0.92 - k * 0.07))} ${r1(canalTop - 120 + k * 10)}V${canalTop}`).join(''), '#2a3338', 2, { opacity: 0.8 }),
+      ellipse(ax + aw * 0.5, canalTop - 40, aw * 0.45, 130, 'url(#adva-kr-cold)'),
+      path(`M${ax + aw * 0.38} ${canalTop}V${canalTop - 90}A${aw * 0.12} ${aw * 0.12} 0 0 1 ${ax + aw * 0.62} ${canalTop - 90}V${canalTop}Z`, '#3d6a70'),
+      path(`M${ax + aw * 0.42} ${canalTop}V${canalTop - 80}A${aw * 0.08} ${aw * 0.08} 0 0 1 ${ax + aw * 0.58} ${canalTop - 80}V${canalTop}Z`, '#7fb5b3', { opacity: 0.5 }),
+      rect(ax, canalTop, aw, aBottom - canalTop + 20, 'url(#adva-kr-canal)'),
+      line(ripples(ax, ax + aw, canalTop + 6, aBottom, 12, 6310), LAKE_LINE, 1.2, { opacity: 0.45 }),
+      line(range(6).map((k) => seg(ax + aw * 0.44 + k * 6, canalTop + 8 + k * 14, ax + aw * 0.44 + k * 6 + 14 + k * 3, canalTop + 8 + k * 14)).join(''), LAKE_GLINT, 1.4, { opacity: 0.5 }),
+      ...(lifted
+        ? [
+            ellipse(ax + aw / 2, canalTop + 50, aw * 0.42, 16, '#04070a', { opacity: 0.7 }),
+            path(boat, '#3a2c21'),
+            path(`M${ax + 46} ${canalTop + 44}Q${ax + aw * 0.55} ${canalTop + 48} ${ax + aw - 14} ${canalTop + 30}L${ax + aw - 22} ${canalTop + 38}Q${ax + aw * 0.55} ${canalTop + 56} ${ax + 52} ${canalTop + 50}Z`, '#1a130e'),
+            line(`M${ax + 40} ${canalTop + 40}Q${ax + aw * 0.55} ${canalTop + 44} ${ax + aw - 10} ${canalTop + 26}`, OAK_LIT, 1.6, { opacity: 0.6 }),
+            line(`M${ax + 70} ${canalTop + 30}L${ax + aw - 40} ${canalTop + 6}M${ax + 30} ${canalTop + 54}q-30 10 -40 40`, '#6b5642', 3)
+          ]
+        : []),
+      line(gateBars, '#1c1e22', 7),
+      line(gateBars, IRON_LIT, 1.2, { opacity: 0.35, transform: 'translate(-2 0)' }),
+      path(gateSpikes, '#1c1e22')
+    ),
+    path(box(ax - 40, aBottom, aw + 80, 12), '#5f6571'),
+    line(`M${ax - 40} ${aBottom + 1}h${aw + 80}`, WALL_LIT, 1.3, { opacity: 0.5 }),
+    ...(lifted
+      ? [
+          path(`M${ax - 10} ${aBottom + 12}Q${ax - 120} ${aBottom + 60} ${ax - 380} ${aBottom + 120}Q${ax - 200} ${aBottom + 150} ${ax + aw + 40} ${aBottom + 140}L${ax + aw + 30} ${aBottom + 12}Z`, '#0e1a1f', { opacity: 0.85 }),
+          line(ripples(ax - 300, ax + aw, aBottom + 20, aBottom + 140, 14, 6311), SEEP, 1.2, { opacity: 0.5 }),
+          line(`M${ax} ${aBottom + 4}h${aw}`, SEEP, 2, { opacity: 0.6 }),
+          line(`M${ax - 10} ${aBottom + 12}Q${ax - 120} ${aBottom + 60} ${ax - 380} ${aBottom + 120}`, SEEP, 1.4, { opacity: 0.45 })
+        ]
+      : []),
+    line(archOpen.slice(0, -1), RIM, 2.5, { opacity: 0.7 }),
+    // The lifting gear: a drum over the arch, a chain from it to the gate's head, down to the great wheel.
+    path(box(ax + aw / 2 - 40, wg.y - 6, 80, 30), '#26292d'),
+    line(chainLinks(ax + aw / 2, wg.y + 24, ax + aw / 2, wg.y + 40 + (lifted ? 0 : 20), ax + aw / 2, wg.y + 60 - lift * 0.1, 3), IRON, 2),
+    line(chainLinks(ax + aw / 2 - 40, wg.y + 12, (ax + aw / 2 - 40 + wx) / 2, (wg.y + wy) / 2 - 10, wx, wy - 6, 16), '#1c1e22', 2.6),
+    path(box(wx - 16, wy - 16, 32, floorY - wy + 16), '#2f3338'),
+    line(`M${wx - 16} ${floorY}V${wy - 16}`, IRON_LIT, 1.2, { opacity: 0.4 }),
+    path(ell(wx, wy, wr + 4, wr + 4) + ell(wx, wy, wr - 6, wr - 6), '#2a2e33', { 'fill-rule': 'evenodd' }),
+    line(spokes, '#2a2e33', 8),
+    line(handles, '#2a2e33', 6),
+    path(knobs, '#3a3f46'),
+    path(ell(wx, wy, 16, 16), '#1c1e22'),
+    line(`M${wx - wr - 3} ${wy}A${wr + 3} ${wr + 3} 0 0 1 ${wx + wr + 3} ${wy}`, IRON_LIT, 1.4, { opacity: 0.45 }),
+    line(`M${wx - wr - 4} ${wy}A${wr + 4} ${wr + 4} 0 0 1 ${wx} ${wy - wr - 4}`, RIM, 2.2, { opacity: 0.75 }),
+    ...(told
+      ? [
+          // The chain lies where it fell, the seal lock open beside it.
+          ellipse(wx - 30, floorY + 30, 90, 14, SHADOW, { opacity: 0.5 }),
+          line(heap, '#15171a', 4.4),
+          line(heap, IRON_LIT, 1.2, { opacity: 0.55, transform: 'translate(-1 -1)' }),
+          line(`M${wx + 56} ${floorY + 34}q-6 -30 14 -34q18 -2 20 14`, '#3a3f46', 6),
+          path(ell(wx + 70, floorY + 44, 22, 20), '#3a3f46'),
+          armsRelief(wx + 70, floorY + 44, 0.3, '#2a2e33', '#7d848e', '#c3c8ce')
+        ]
+      : [
+          // The chain through the spokes, its ends joined by the council's seal lock.
+          path(ell(wx - 60, floorY - 40, 10, 10) + box(wx - 66, floorY - 56, 12, 8), '#1c1e22'),
+          line(chainOn, '#15171a', 4.4),
+          line(chainOn, IRON_LIT, 1.2, { opacity: 0.55, transform: 'translate(-1 -1)' }),
+          line(`M${lockX - 16} ${lockY - 18}q0 -26 16 -26q16 0 16 26`, '#3a3f46', 6),
+          path(ell(lockX, lockY, 26, 26), '#3a3f46'),
+          armsRelief(lockX, lockY, 0.36, '#2a2e33', '#7d848e', '#c3c8ce'),
+          line(ell(lockX, lockY, 26, 26), RIM, 1.8, { opacity: 0.7 })
+        ]),
+    crate(1000, 640, 90, 80, 6313),
+    crate(380, 650, 110, 70, 6314),
+    // The reading desk and the ballot box.
+    ellipse(sl.x + sl.w / 2 + 20, sl.y + 120, 230, 170, 'url(#adva-kr-shadow)'),
+    ellipse(sl.x + sl.w / 2, floorY + 4, 190, 12, SHADOW, { opacity: 0.5 }),
+    path(box(sl.x + 10, dTop + 18, 14, floorY - dTop - 18) + box(sl.x + sl.w - 24, dTop + 18, 14, floorY - dTop - 18), PANEL_DARK),
+    path(box(sl.x + 16, floorY - 70, sl.w - 32, 10), PANEL_DARK),
+    path(`M${sl.x + 30} ${floorY - 70}v-26l60 -4v30Z M${sl.x + 100} ${floorY - 70}v-20h50v20Z`, '#b3a585', { opacity: 0.8 }),
+    path(`M${sl.x} ${dTop}L${sl.x + 16} ${dTop - 40}H${sl.x + sl.w - 16}L${sl.x + sl.w} ${dTop}Z`, '#4f3a2a'),
+    line(grain(sl.x + 20, dTop - 36, sl.w - 40, 32, 3, 6315), '#33251a', 1.1),
+    path(box(sl.x - 4, dTop, sl.w + 8, 18), PANEL),
+    line(`M${sl.x - 4} ${dTop + 1}h${sl.w + 8}`, PANEL_LIT, 1.4, { opacity: 0.6 }),
+    // The box: front, side, the lid thrown back on its hinges, the slot in it.
+    ellipse(bx + bw / 2 + 10, bTop + 68, bw * 0.65, 8, SHADOW, { opacity: 0.5 }),
+    path(box(bx, bTop, bw, 68), '#6b4f36'),
+    path(`M${bx + bw} ${bTop}l22 -14v66l-22 16Z`, '#4f3a29'),
+    path(`M${bx} ${bTop}l22 -14h${bw}l-22 14Z`, '#120d09'),
+    path(`M${bx + 8} ${bTop - 4}l14 -8h${bw - 16}l-14 8Z`, SLIP, { opacity: 0.55 }),
+    path(`M${bx + 22} ${bTop - 14}L${bx + 34} ${bTop - 58}H${bx + bw + 34}L${bx + bw + 22} ${bTop - 14}Z`, '#5c4430'),
+    path(`M${bx + 22} ${bTop - 14}L${bx + 34} ${bTop - 58}l-6 -2L${bx + 16} ${bTop - 14}Z`, '#3a2a1e'),
+    path(`M${bx + 66} ${bTop - 40}h64l-1 6h-64Z`, '#140e0a'),
+    path(box(bx + 34, bTop - 20, 16, 7) + box(bx + bw - 6, bTop - 20, 16, 7), BRASS_DARK),
+    line(`M${bx + 22} ${bTop - 14}L${bx + 34} ${bTop - 58}H${bx + bw + 34}`, OAK_LIT, 1.3, { opacity: 0.55 }),
+    line(grain(bx + 6, bTop + 6, bw - 12, 56, 3, 6316), '#4a3626', 1.2),
+    armsRelief(bx + bw / 2, bTop + 32, 0.36, '#4f3a29', '#8a6a4a', PATTERN_LIT),
+    path(box(bx + 10, bTop - 2, 14, 6) + box(bx + bw - 24, bTop - 2, 14, 6), BRASS_DARK),
+    // The slips.
+    path(slipsD, SLIP),
+    line(slipsD, '#7a6e56', 1, { opacity: 0.7 }),
+    path(ayes, INK),
+    line(nays, INK, 1.4),
+    line(notches, FADED_INK, 1.1, { opacity: 0.8 }),
+    path(`M${s7x} ${s7y}l62 -4l4 34l-62 4Z`, '#ddd2b6'),
+    line(`M${s7x + 8} ${s7y + 6}v8`, INK, 1.6),
+    path(ell(s7x + 44, s7y + 10, 4.4, 3.4), INK),
+    line(`M${s7x + 8} ${s7y + 26}l46 -3`, '#7a6e56', 1, { 'stroke-dasharray': '2 3' }),
+    line(`M${sl.x} ${dTop}L${sl.x + 16} ${dTop - 40}H${sl.x + sl.w - 16}L${sl.x + sl.w} ${dTop}M${bx} ${bTop + 68}V${bTop}l22 -14l12 -44H${bx + bw + 34}M${s7x} ${s7y}l62 -4`, RIM, 2, { opacity: 0.7 }),
+    // A candle stub, a stool.
+    path(`M${sl.x + sl.w - 50} ${dTop - 8}v-8h20v8Z M${sl.x + sl.w - 44} ${dTop - 16}v-22h8v22Z`, '#b9ae94'),
+    path('M560 720l6 -70h8l-4 70Z M620 720l-2 -70h8l4 70Z M552 652h86v-12h-86Z', PANEL_DARK),
+    drips([[520, 110, 780], [940, 80, 850], [1260, 90, 860]], 6317),
+    ellipse(790, 700, 700, 360, 'url(#adva-kr-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-kr-vignette)')
+  );
+}
+
 /** Alternating herb colours for hanging bundles. */
 function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
@@ -6169,7 +7210,10 @@ const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGE
   'old-square': oldSquare,
   'foundry-hall': foundryHall,
   office,
-  'casting-pit': castingPit
+  'casting-pit': castingPit,
+  antechamber,
+  chamber,
+  records: recordsRoom
 };
 
 export const prologueArt: ArtProvider = {

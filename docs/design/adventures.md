@@ -527,11 +527,11 @@ Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each c
 |---|---|---|---|
 | 4 | *The Undercroft* — the drowned lower town | echoes replay the flood night; sightlines | **puzzle**: the Drowned Watch patrols; pass by reading its pattern |
 | 5 | *The foundry* | bells and moulds; items | **fight**: the silt hound (first fight, the keepers' gaff as weapon) |
-| 6 | *The council chamber* | who in the council gave the order (dialogue topics, P2) | **puzzle**: the clerk's shade guards the records — answered, not fought |
+| 6 | *The council chamber* | who in the council gave the order (dialogue topics, P2): the First Councillor put the motion and cast the deciding vote; his name was removed everywhere | **puzzle**: the clerk's shade guards the records — answered, not fought (its three questions are answered by showing clues, in order) |
 | 7 | *The canals* | raft, a second `network` | **fight**: eels under the raft |
 | 8 | *The old shafts* | an older site below the town: reliefs (`tiles`) | **puzzle**: a blind guardian that hears every step |
 | 9 | *The echo halls* | the whole night replayed; light (`beam`) | **fight**: the council's warden-shade |
-| 10 | *The wall of names* | whose name was chiselled from the memorial (chapter 1) | — |
+| 10 | *The wall of names* | whose name was chiselled off every stone: the First Councillor's (seeded in chapter 6) | — |
 | 11 | *The heart of the dam* | counterweights, levels and light together | **fight**: the dam's guardian, in phases |
 | 12 | *The decision* | two endings, neither "bad" (§ 10.1) | — |
 | 13 | *Epilogue* | back on the surface; the village changed by the ending | — |
