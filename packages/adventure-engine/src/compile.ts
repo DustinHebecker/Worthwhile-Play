@@ -337,6 +337,7 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
     if (roomOfScene.has(room.scene)) fail(`${where}: scene "${room.scene}" already has a time room`);
     roomOfScene.set(room.scene, room.id);
     if (room.stages.length === 0 || room.stages.length > TIME_CAPS.stages) fail(`${where} needs 1–${TIME_CAPS.stages} stages`);
+    if (room.realtime !== undefined && typeof room.realtime !== 'boolean') fail(`${where}: realtime must be true or false`);
     if (room.objects.length === 0 || room.objects.length > TIME_CAPS.objects) fail(`${where} needs 1–${TIME_CAPS.objects} time objects`);
     if (room.objects.filter((o) => o.rewindable).length > TIME_CAPS.rewindable) fail(`${where}: more than ${TIME_CAPS.rewindable} rewindable objects`);
     const spots = new Set<string>();

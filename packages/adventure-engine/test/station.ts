@@ -6,7 +6,7 @@ import { compile, type Action, type Adventure, type Hotspot, type TimeRoom } fro
  * - **duct** (hold): a marked fan cycles p0 → p1 → p2 → p3, one phase per beat; only p2 leaves a gap. Crawling in
  *   at p2 and on through takes two actions; if the fan turns meanwhile, it pushes you back (a room rule). Hold
  *   it at p2, crawl twice. Solving returns you to the hall.
- * - **lab** (slow): stepping off the pressure plate starts the shutter (open → half → shut, one step per beat);
+ * - **lab** (slow, real-time): stepping off the pressure plate starts the shutter (open → half → shut, one step per beat);
  *   you need three actions (step off, take the sample, pass). Slowed, it gives you the time. A shut shutter
  *   is a harmless failure. Solving grants hasten and rewind.
  * - **garden** (hasten + rewind), two stages: (0) the cell only charges while hastened (empty → half → charged, one
@@ -35,6 +35,8 @@ export const DUCT: TimeRoom = {
 export const LAB: TimeRoom = {
   id: 'lab',
   scene: 'lab',
+  // The view offers its clock (T2); the engine and the checker see beats only.
+  realtime: true,
   objects: [
     { id: 'plate', hs: 'plate', states: ['on', 'off'], next: identity(['on', 'off']) },
     { id: 'sample', hs: 'sample', states: ['there', 'carried'], next: identity(['there', 'carried']) },
