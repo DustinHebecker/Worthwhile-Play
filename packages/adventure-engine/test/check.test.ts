@@ -298,6 +298,25 @@ describe('state identity in the explorer', () => {
     expect([...readClues(RUMOUR)].sort()).toEqual(['gate-unwatched', 'ledger-dates', 'shifts']);
   });
 
+  it('finds a clue read only by a nested condition, only by a deduction, or only by a hotspot it is shown to', () => {
+    // Without deductions and hotspot clue rules, only the conditions remain: a dialogue option and a goal.
+    const conds = compile({
+      ...WATCHTOWER,
+      deductions: [],
+      scenes: WATCHTOWER.scenes.map((sc) => ({ ...sc, hotspots: sc.hotspots.map(({ clues: _, ...h }) => h) }))
+    });
+    expect([...readClues(conds)].sort()).toEqual(['ledger-dates', 'shifts']);
+    // Clues nobody reads but a deduction, and nobody reads but a hotspot.
+    const extra = compile({
+      ...withScene('yard', (sc) => ({ ...sc, hotspots: [...sc.hotspots, { id: 'stone', shape: { x: 0, y: 0, w: 100, h: 100 }, clues: { shown: [{}] } }] })),
+      clues: [...WATCHTOWER.clues, { id: 'pair-a' }, { id: 'pair-b' }, { id: 'shown' }, { id: 'idle' }],
+      deductions: [...WATCHTOWER.deductions, { clues: ['pair-a', 'pair-b'], rules: [{}] }]
+    });
+    const read = readClues(extra);
+    expect(['pair-a', 'pair-b', 'shown'].every((x) => read.has(x))).toBe(true);
+    expect(read.has('idle')).toBe(false);
+  });
+
   it('leaves unread clues out of the identity only when asked, and keeps read ones apart', () => {
     const read = readClues(RUMOUR);
     expect(keyOf({ ...base, clues: ['rumour'] }, read)).toBe(keyOf(base, read));
