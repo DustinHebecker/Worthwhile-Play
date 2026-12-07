@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectResumeAfterReload, readSave, startGame } from '../../packages/testing/src/e2e';
 import { en } from '../../packages/games/adventure-a/src/content/en';
+import { compile } from '../../packages/adventure-engine/src/compile';
+import { initialState, step } from '../../packages/adventure-engine/src/engine';
+import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
+import { ADVENTURE_A } from '../../packages/games/adventure-a/src/structure';
+import * as W from '../../packages/games/adventure-a/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -79,8 +84,8 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–6 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
-  await startGame(page, 'adventure-a');
+/** Tapping helpers on the picture (popover actions), the inventory and the journal. */
+function ui(page: Page) {
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
   const tap = async (hs: string, action: string) => {
@@ -92,6 +97,80 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
     await pop.getByTestId(`act-${action}-${hs}`).click();
     await expect(id(page, 'popover')).toHaveCount(0);
   };
+  /** Selects an item for use (a tap on another item while one is selected would combine the two). */
+  const select = async (item: string) => {
+    const pressed = root(page).locator('[data-testid^="item-"][aria-pressed="true"]');
+    if ((await pressed.count()) > 0 && (await pressed.getAttribute('data-testid')) !== `item-${item}`) await pressed.click();
+    if ((await id(page, `item-${item}`).getAttribute('aria-pressed')) !== 'true') await id(page, `item-${item}`).click();
+  };
+  /** Opens a panel (journal, map) unless it is open already. */
+  const openPanel = async (panel: string) => {
+    if ((await id(page, panel).getAttribute('open')) === null) await id(page, panel).locator('summary').click();
+  };
+  const connect = async (x: string, y: string) => {
+    await openPanel('journal');
+    await id(page, `clue-${x}`).click();
+    await id(page, `clue-${y}`).click();
+    await id(page, 'connect').click();
+  };
+  const present = async (clue: string, hs: string) => {
+    await id(page, `spot-${hs}`).click();
+    await id(page, `present-${hs}`).click();
+    await id(page, `act-present-${clue}-${hs}`).click();
+  };
+  return { tap, select, openPanel, connect, present };
+}
+
+const ADV = compile(ADVENTURE_A);
+/** Writes a save to the app's IndexedDB (the record shape the app itself wrote). */
+async function writeSave(page: Page, record: unknown): Promise<void> {
+  await page.evaluate(
+    (rec) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('worthwhile-play');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          db.onversionchange = () => db.close();
+          const put = db.transaction('saves', 'readwrite').objectStore('saves').put(rec);
+          put.onsuccess = () => {
+            db.close();
+            resolve();
+          };
+          put.onerror = () => {
+            db.close();
+            reject(put.error);
+          };
+        };
+      }),
+    record
+  );
+}
+/**
+ * Starts the adventure at a later chapter: the engine plays the golden walkthrough's earlier chapters (in
+ * Node), the result is written as the game's save, and the page resumes it — so each test taps only its own
+ * chapters and stays well inside the test timeout.
+ */
+async function startAt(page: Page, before: readonly Action[]): Promise<void> {
+  await startGame(page, 'adventure-a');
+  await expect.poll(async () => (await readSave(page, 'adventure-a')) !== undefined).toBe(true);
+  const record = (await readSave(page, 'adventure-a')) as { state: AdventureState };
+  const state = before.reduce((s, a) => {
+    const r = step(ADV, s, a);
+    if (!r.out.ok) throw new Error(`walkthrough step refused: ${JSON.stringify(a)}`);
+    return r.state;
+  }, initialState(ADV, record.state.seed));
+  await writeSave(page, { ...record, state });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('game-root')).toBeVisible();
+  const next = id(page, 'chapter-continue');
+  if (await next.isVisible()) await next.click();
+}
+
+test('adventure-a: the prologue and chapter 1 (with a reload on the way) can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startGame(page, 'adventure-a');
+  const { tap, select, openPanel, connect } = ui(page);
   await tap('lamp', 'take');
   await tap('keeper', 'talk');
   await id(page, 'opt-crossing').click();
@@ -117,22 +196,6 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await id(page, 'chapter-continue').click();
   // Chapter 1: the keepers' shore.
   await expect(id(page, 'scene-name')).toHaveText(en['scene.landing.name'] as string);
-  /** Selects an item for use (a tap on another item while one is selected would combine the two). */
-  const select = async (item: string) => {
-    const pressed = root(page).locator('[data-testid^="item-"][aria-pressed="true"]');
-    if ((await pressed.count()) > 0 && (await pressed.getAttribute('data-testid')) !== `item-${item}`) await pressed.click();
-    if ((await id(page, `item-${item}`).getAttribute('aria-pressed')) !== 'true') await id(page, `item-${item}`).click();
-  };
-  /** Opens a panel (journal, map) unless it is open already. */
-  const openPanel = async (panel: string) => {
-    if ((await id(page, panel).getAttribute('open')) === null) await id(page, panel).locator('summary').click();
-  };
-  const connect = async (x: string, y: string) => {
-    await openPanel('journal');
-    await id(page, `clue-${x}`).click();
-    await id(page, `clue-${y}`).click();
-    await id(page, 'connect').click();
-  };
   await tap('steps', 'use');
   await tap('mender', 'talk');
   for (const o of ['bell', 'more', 'night', 'bye']) await id(page, `opt-${o}`).click();
@@ -173,6 +236,11 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await select('gate-key');
   await tap('gate', 'useItem');
   await id(page, 'chapter-continue').click();
+});
+
+test('adventure-a: chapters 2–3 can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, [...W.PROLOGUE_WALK, ...W.CHAPTER_1_WALK]);
+  const { tap, select, connect } = ui(page);
   // Chapter 2: the sluice works. A wrong order floods the stair; the keepers' wheel resets the water.
   await tap('passage', 'use');
   await tap('lodge', 'use');
@@ -220,6 +288,11 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await id(page, 'item-blotter').click();
   await tap('trapdoor', 'use');
   await id(page, 'chapter-continue').click();
+});
+
+test('adventure-a: chapters 4–5 can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, [...W.PROLOGUE_WALK, ...W.CHAPTER_1_WALK, ...W.CHAPTER_2_WALK, ...W.CHAPTER_3_WALK]);
+  const { tap, select } = ui(page);
   // Chapter 4: the Undercroft. Wait in the doorway until both lanterns look away; the echo opens topics.
   await expect(id(page, 'scene-name')).toHaveText(en['scene.stair-foot.name'] as string);
   await tap('street', 'use');
@@ -250,13 +323,13 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await tap('stairs', 'use');
   await tap('furnace', 'use');
   await id(page, 'chapter-continue').click();
+});
+
+test('adventure-a: chapters 6–7 can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, [...W.PROLOGUE_WALK, ...W.CHAPTER_1_WALK, ...W.CHAPTER_2_WALK, ...W.CHAPTER_3_WALK, ...W.CHAPTER_4_WALK, ...W.CHAPTER_5_WALK]);
+  const { tap, select, connect, present } = ui(page);
   // Chapter 6: the council chamber. The clerk's shade is answered with clues from the journal, in order.
   await expect(id(page, 'scene-name')).toHaveText(en['scene.antechamber.name'] as string);
-  const present = async (clue: string, hs: string) => {
-    await id(page, `spot-${hs}`).click();
-    await id(page, `present-${hs}`).click();
-    await id(page, `act-present-${clue}-${hs}`).click();
-  };
   await tap('board', 'examine');
   await tap('doors', 'use');
   for (const clue of ['summons', 'ledger-entry', 'master-seal']) await present(clue, 'clerk');
@@ -272,8 +345,82 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await tap('records', 'use');
   await select('gaff');
   await tap('water-gate', 'useItem');
-  await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('council-end');
+  await id(page, 'chapter-continue').click();
+  // Chapter 7: the canals. Shut the upper paddle before the boat goes in; the eels are open only as they rise.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.quay.name'] as string);
+  await tap('pole', 'take');
+  await tap('fill-paddle', 'use');
+  await tap('fill-paddle', 'use');
+  await tap('lock', 'use');
+  await tap('empty-paddle', 'use');
+  await tap('weir', 'use');
+  await tap('lower-gate', 'use');
+  for (const m of ['brace', 'jab', 'brace', 'brace', 'jab']) await id(page, `move-${m}`).click();
+  await expect(id(page, 'fight')).toHaveCount(0);
+  await tap('tunnel', 'use');
+  await id(page, 'chapter-continue').click();
+});
+
+test('adventure-a: chapters 8–10 can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, W.WALKTHROUGH.slice(0, W.WALKTHROUGH.length - W.REST_WALK.length));
+  const { tap, select, connect } = ui(page);
+  // Chapter 8: the old shafts. The carving orders the stones; a pebble down the side shaft turns the guardian.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.shaft-mouth.name'] as string);
+  await tap('relief-door', 'use');
+  for (const st of ['stone-2', 'stone-3', 'stone-3']) await tap(st, 'use');
+  await tap('door', 'use');
+  await tap('rubble', 'take');
+  await select('pebbles');
+  await tap('well', 'useItem');
+  await tap('passage', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 9: the echo halls. Mirrors carry the light; the echoes answer; the lens beats the warden's shade.
+  await tap('mirror-1', 'use');
+  await tap('mirror-2', 'use');
+  await tap('crystal', 'use');
+  await tap('crystal', 'take');
+  await tap('echoes', 'talk');
+  for (const o of ['why', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('archway', 'use');
+  for (const m of ['flash', 'step-back', 'duck', 'duck', 'flash', 'step-back', 'duck', 'duck', 'flash']) await id(page, `move-${m}`).click();
+  await tap('gate', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 10: the wall of names. A rubbing and the founding stone name seat one.
+  await tap('lectern', 'take');
+  await tap('brazier', 'take');
+  await id(page, 'item-charcoal').click();
+  await id(page, 'item-vellum').click();
+  await select('rubbing-kit');
+  await tap('wall', 'useItem');
+  await tap('founding-stone', 'examine');
+  await connect('rubbing', 'guild-stone');
+  await tap('stair', 'use');
+  await id(page, 'chapter-continue').click();
+});
+
+test('adventure-a: chapters 11–13 to the ending can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, W.WALKTHROUGH.slice(0, W.WALKTHROUGH.length - W.CHAPTER_11_WALK.length - W.CHAPTER_12_WALK.length - W.CHAPTER_13_WALK.length));
+  const { tap, select } = ui(page);
+  // Chapter 11: the guardian in two phases; the lens lights the beam; the great weight balances it.
+  for (const m of ['strike', 'leap', 'brace', 'strike', 'shine', 'shield', 'kneel', 'shine']) await id(page, `move-${m}`).click();
+  await tap('gate', 'use');
+  await select('lens');
+  await tap('socket', 'useItem');
+  await tap('great-weight', 'use');
+  await tap('inner-gate', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 12: the decision (here: the great sluice closed).
+  await tap('venn', 'talk');
+  for (const o of ['guild', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('charter', 'take');
+  await tap('close-wheel', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 13: home. The charter goes to the keepers; the guild's letter waits.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.homecoming.name'] as string);
+  await select('charter');
+  await tap('warden', 'useItem');
+  await tap('road', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('restored-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

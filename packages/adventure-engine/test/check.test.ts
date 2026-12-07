@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { available, compile, initialState, step, textKeys, type Action, type Adventure, type AdventureState, type Scene } from '../src';
-import { abstractOf, checkAdventure, explore, keyOf, moves, pathTo, startState } from '../src/check';
+import { abstractOf, checkAdventure, explore, keyOf, moves, pathTo, readClues, startState } from '../src/check';
 import { C, WALKTHROUGH, WATCHTOWER } from './fixture';
 
 const errorsOf = (adv: Adventure, opts = {}): string[] => checkAdventure(adv, opts).errors;
@@ -286,6 +286,54 @@ describe('checkAdventure: exact boundaries', () => {
 
 describe('state identity in the explorer', () => {
   const base = abstractOf(initialState(C(), 1));
+  // A clue the fixture only learns: no condition, deduction or hotspot reads it.
+  const RUMOUR = compile({
+    ...WATCHTOWER,
+    clues: [...WATCHTOWER.clues, { id: 'rumour' }],
+    scenes: WATCHTOWER.scenes.map((sc) => (sc.id === 'yard' ? { ...sc, onEnter: [{ then: [{ learn: 'rumour' }] }] } : sc))
+  });
+
+  it('knows which clues some rule reads: conditions, deductions and clues shown to hotspots', () => {
+    expect([...readClues(C())].sort()).toEqual(['gate-unwatched', 'ledger-dates', 'shifts']);
+    expect([...readClues(RUMOUR)].sort()).toEqual(['gate-unwatched', 'ledger-dates', 'shifts']);
+  });
+
+  it('finds a clue read only by a nested condition, only by a deduction, or only by a hotspot it is shown to', () => {
+    // Without deductions and hotspot clue rules, only the conditions remain: a dialogue option and a goal.
+    const conds = compile({
+      ...WATCHTOWER,
+      deductions: [],
+      scenes: WATCHTOWER.scenes.map((sc) => ({ ...sc, hotspots: sc.hotspots.map(({ clues: _, ...h }) => h) }))
+    });
+    expect([...readClues(conds)].sort()).toEqual(['ledger-dates', 'shifts']);
+    // Clues nobody reads but a deduction, and nobody reads but a hotspot.
+    const extra = compile({
+      ...withScene('yard', (sc) => ({ ...sc, hotspots: [...sc.hotspots, { id: 'stone', shape: { x: 0, y: 0, w: 100, h: 100 }, clues: { shown: [{}] } }] })),
+      clues: [...WATCHTOWER.clues, { id: 'pair-a' }, { id: 'pair-b' }, { id: 'shown' }, { id: 'idle' }],
+      deductions: [...WATCHTOWER.deductions, { clues: ['pair-a', 'pair-b'], rules: [{}] }]
+    });
+    const read = readClues(extra);
+    expect(['pair-a', 'pair-b', 'shown'].every((x) => read.has(x))).toBe(true);
+    expect(read.has('idle')).toBe(false);
+  });
+
+  it('leaves unread clues out of the identity only when asked, and keeps read ones apart', () => {
+    const read = readClues(RUMOUR);
+    expect(keyOf({ ...base, clues: ['rumour'] }, read)).toBe(keyOf(base, read));
+    expect(keyOf({ ...base, clues: ['rumour'] })).not.toBe(keyOf(base));
+    expect(keyOf({ ...base, clues: ['shifts'] }, read)).not.toBe(keyOf(base, read));
+  });
+
+  it('merging by read clues is sound: states that differ only in unread clues have the same moves', () => {
+    const read = readClues(RUMOUR);
+    const x = explore(RUMOUR, 200_000);
+    for (const s of x.states) {
+      const flip = { ...s, clues: s.clues.includes('rumour') ? s.clues.filter((v) => v !== 'rumour') : [...s.clues, 'rumour'] };
+      const key = (t: typeof s) => moves(RUMOUR, t).map((m) => `${JSON.stringify(m.action)}>${keyOf(m.next, read)}`).sort();
+      expect(key(flip)).toEqual(key(s));
+    }
+  });
+
   it('treats collections as sets: the order of pickups, clues, visits and goals does not matter', () => {
     const a = { ...base, items: ['rope', 'hook'], used: ['x', 'y'], clues: ['shifts', 'ledger-dates'], visited: ['yard', 'cellar'], goalsDone: ['g1', 'g2'] };
     const b = { ...base, items: ['hook', 'rope'], used: ['y', 'x'], clues: ['ledger-dates', 'shifts'], visited: ['cellar', 'yard'], goalsDone: ['g2', 'g1'] };

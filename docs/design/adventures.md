@@ -223,7 +223,7 @@ Saves contain ids only, so a game continues in another language. The UI language
 
 ### 4.2 Text volume and budgets *(calibrate)*
 
-Per adventure (≈ 3 h): 25–32 scenes, ~170 hotspots, ~30 items, ~60 clues. English words: **target 10–12 k, hard cap 14 k** (asserted by a test on the `en` catalogue) — between the leaner first draft (7 k) and the orchestrator's estimate (17–18 k); the slice A1 calibrates words per minute of play. Means to stay lean: show rather than tell (pictorial clues), short looks, few but meaningful NPC lines, hints per goal rather than per state.
+Per adventure (≈ 3 h): 25–32 scenes, ~170 hotspots, ~30 items, ~60 clues. English words: **target 10–12 k, hard cap 14 k** (asserted by a test on the `en` catalogue; for Adventure A extended to 13 chapters by the owner on 2026-12-06 the cap is 18 k, ≈ 1.4 k words per chapter as in chapters 1–7) — between the leaner first draft (7 k) and the orchestrator's estimate (17–18 k); the slice A1 calibrates words per minute of play. Means to stay lean: show rather than tell (pictorial clues), short looks, few but meaningful NPC lines, hints per goal rather than per state.
 
 Sizes (calibration from Deep Read, ADR 0011): ~12 k words ≈ 75 kB raw / ~25 kB gzip for `en`, up to ~2.3× for Hindi. Budgets (CI-checked in the adventure's tests): engine + view ≤ 70 kB gzip; game code + structure + art ≤ 250 kB gzip; each locale chunk ≤ 80 kB gzip (else split per chapter). All locales of one adventure ≈ 1.5–2 MB raw precached — acceptable for Q10.
 
@@ -551,13 +551,13 @@ Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each c
 | 4 | *The Undercroft* — the drowned lower town | echoes replay the flood night; sightlines | **puzzle**: the Drowned Watch patrols; pass by reading its pattern |
 | 5 | *The foundry* | bells and moulds; items | **fight**: the silt hound (first fight, the keepers' gaff as weapon) |
 | 6 | *The council chamber* | who in the council gave the order (dialogue topics, P2): the First Councillor put the motion and cast the deciding vote; his name was removed everywhere | **puzzle**: the clerk's shade guards the records — answered, not fought (its three questions are answered by showing clues, in order) |
-| 7 | *The canals* | raft, a second `network` | **fight**: eels under the raft |
-| 8 | *The old shafts* | an older site below the town: reliefs (`tiles`) | **puzzle**: a blind guardian that hears every step |
-| 9 | *The echo halls* | the whole night replayed; light (`beam`) | **fight**: the council's warden-shade |
-| 10 | *The wall of names* | whose name was chiselled off every stone: the First Councillor's (seeded in chapter 6) | — |
-| 11 | *The heart of the dam* | counterweights, levels and light together | **fight**: the dam's guardian, in phases |
-| 12 | *The decision* | two endings, neither "bad" (§ 10.1) | — |
-| 13 | *Epilogue* | back on the surface; the village changed by the ending | — |
+| 7 | *The canals* | a boat through a lock, a second `network` (the spill takes only what the lock holds: shut the upper paddle first; the lake intake resets) | **fight**: eels under the boat, open only as they rise (punt pole) |
+| 8 | *The old shafts* | an older site below the town: three turning relief stones (wave, tower, key) ordered by a carving | **puzzle**: a blind guardian that hears every step — a pebble down a side shaft turns its head |
+| 9 | *The echo halls* | three mirrors carry lake light to a crystal; lit, the council session replays (P2 topics) and gives the motive (the town's charter held the valley's water rights) | **fight**: the council's warden-shade, with the crystal lens |
+| 10 | *The wall of names* | a charcoal rubbing of the chiselled seat shows the compass rose of the Surveyors' Guild: the First Councillor was Tobias Venn, founder of the player's own guild | — |
+| 11 | *The heart of the dam* | the lens lights the counterweight chamber; weights with one, two, three notches balance a load of three | **fight**: the dam's guardian in two phases (two duels in one scene: stone shell with the gaff, core with the lens) |
+| 12 | *The decision* | Venn's echo by the great sluice; close it (the lake comes home, the archive sleeps) or keep it open (the archive's heart stays readable, the low meadows flood each spring); the town's charter leaves with the player either way | — |
+| 13 | *Epilogue* | the village at dawn, changed by the choice; the charter goes to the keepers (why they kept the gate). **Extension point**: the guild's letter calls the apprentice to another valley; a later chapter continues from either ending (`restored-end`, `opened-end`) with a content migration, as every chapter so far | — |
 
 ### 10.4 Encounters and fights (P1)
 
@@ -587,7 +587,7 @@ Deliberately avoided because they are characteristic of the references: masks or
 |---|---|
 | Text volume (~24 k words × 16 locales) dominates effort; AI translation of narrative can read flat | word cap test, writing rules (§ 4.3), glossary, chapter-wise translation, native review listed in the ROADMAP |
 | Code-drawn art misses the atmosphere | owner review at A1; swappable `ArtProvider` (§ 7.2) with licence-reviewed raster art as fallback |
-| Checker state explosion | abstract states, solver verdicts for mechanisms and rooms, closed time rooms, budgets that double as complexity limits |
+| Checker state explosion | abstract states (collections as sets; clues no rule reads left out of the identity), one-way chapters with normalised exits, solver verdicts for mechanisms and rooms, closed time rooms, budgets that double as complexity limits |
 | Fair-but-obscure "adventure logic" | fair-clue rule, explaining refusals, deductions, three-tier hints, owner play-tests per chapter, metrics |
 | Rewind perceived as undo / time rules arbitrary | eight rules on one card, marked objects only, room-local, one power introduced per chapter |
 | Mobile usability with many hotspots | 640 px minimum scene width with pan, hotspot list as primary phone input, target-size check |
