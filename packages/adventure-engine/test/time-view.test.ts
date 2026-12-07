@@ -428,20 +428,20 @@ describe('time outcome lines', () => {
     v.click('time-wait-1');
     expect(v.q('outcome')?.textContent).toBe('Beat 1: you wait.');
     v.click('time-hold-fan');
-    expect(v.q('outcome')?.textContent).toBe('Beat 2: you hold en:hs.duct.fan.name.');
+    expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name held.');
     v.click('time-release-fan');
-    expect(v.q('outcome')?.textContent).toBe('Beat 2: you release en:hs.duct.fan.name.');
+    expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name released.');
     v.inst.dispose();
     const lab = setup();
     lab.at('lab-door', 'use');
     lab.click('time-slow-shutter');
-    expect(lab.q('outcome')?.textContent).toBe('Beat 1: you slow en:hs.lab.shutter.name.');
+    expect(lab.q('outcome')?.textContent).toBe('Beat 1: en:hs.lab.shutter.name slowed.');
     lab.click('clock-step');
     expect(lab.q('outcome')?.textContent).toBe('Beat 2: you wait.');
     lab.inst.dispose();
     const garden = setup({ from: played(GARDEN_ENTRY) });
     garden.click('time-hasten-cell');
-    expect(garden.q('outcome')?.textContent).toBe(`Beat ${garden.run()?.beat}: you hasten en:hs.garden.cell.name.`);
+    expect(garden.q('outcome')?.textContent).toBe(`Beat ${garden.run()?.beat}: en:hs.garden.cell.name hastened.`);
   });
 
   it('a clock tick never writes the line: the last outcome stays', () => {

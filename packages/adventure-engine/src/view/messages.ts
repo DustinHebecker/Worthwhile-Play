@@ -183,10 +183,10 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.running": "The clock is running: time passes on its own.",
     "adv.time.clock.paused": "The clock is paused: time passes only when you act.",
     "adv.time.did.wait": "Beat {beat}: you wait.",
-    "adv.time.did.hold": "Beat {beat}: you hold {obj}.",
-    "adv.time.did.slow": "Beat {beat}: you slow {obj}.",
-    "adv.time.did.hasten": "Beat {beat}: you hasten {obj}.",
-    "adv.time.did.release": "Beat {beat}: you release {obj}."
+    "adv.time.did.hold": "Beat {beat}: {obj} held.",
+    "adv.time.did.slow": "Beat {beat}: {obj} slowed.",
+    "adv.time.did.hasten": "Beat {beat}: {obj} hastened.",
+    "adv.time.did.release": "Beat {beat}: {obj} released."
   },
   nl: {
     "adv.things": "Hier is",
