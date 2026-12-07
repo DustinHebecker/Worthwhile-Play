@@ -359,6 +359,21 @@ describe('eras: the checker', () => {
     expect(r.errors).toContain('story travel: the shortest solution changes the era 6 times (at most 4, design § 9.1)');
   });
 
+  it('accepts exactly 4 era travels', () => {
+    const jump = (scene: string, era: string, adv: Adventure): Adventure => addSpot(scene, { id: 'jump', shape: box, on: { use: [{ then: [{ add: 'trips', by: 1 }, { travelEra: era }] }] } }, adv);
+    const base: Adventure = { ...ERAS, flags: { ...ERAS.flags, trips: { max: 9 } }, endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { flag: 'trips', gte: 4 }] } }] };
+    const r = checkAdventure(jump('hall-now', 'past', jump('hall-past', 'now', base)));
+    expect(r.metrics.eraTravels).toBe(4);
+    expect(r.errors.filter((e) => e.startsWith('story travel'))).toEqual([]);
+  });
+
+  it('P13: a move that arrives in a later era may depend on that era’s facts', () => {
+    // Arriving now, the hall greets you differently once the console is on (a fact of now): forward, not backward.
+    const adv = withScene('hall-now', (s) => ({ ...s, onEnter: [{ when: { flag: 'console-on' } }, {}] }));
+    const r = checkAdventure(adv);
+    expect(r.errors).toEqual([]);
+  });
+
   it('P13: reports an earlier era depending on a later-era fact through content without a place', () => {
     // A combination (no era of its own) works in the past only because the console was switched on now.
     const adv: Adventure = {
