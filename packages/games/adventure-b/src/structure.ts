@@ -1,0 +1,262 @@
+import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
+
+/**
+ * Adventure B (docs/design/adventures.md § 10.2): *The Folded Station* (working title), temporal science fiction.
+ *
+ * Slice B1, chapter 1 (era "Station now"), region `station`: the maintenance technician wakes in the calibration
+ * bay of a damaged research station, the tuner (the calibration device) in hand. The time-shear calibration has
+ * failed; the station lies folded across its own history.
+ *
+ * - **Calibration bay** (`bay`): the station's caretaker system, Ilo, explains what happened and that the tuner sealed
+ *   its modes. A small deduction unseals the first power: the calibration log climbs 2, 4, 6 and jumps to 11; the
+ *   rig is rated to 8 at most; so 6 was the last safe setting — once both are known, telling Ilo becomes a topic (P2)
+ *   and hold is unsealed (capacity 1). A driver from the tool locker opens the vent grille; the bulkhead is jammed.
+ * - **Vent duct** (`duct`, time room, *hold*): two marked fans turn at different paces (4 and 3 phases, one per
+ *   beat); a fan can only be passed through its gap, and squeezing through takes two actions — if the fan turns
+ *   meanwhile, its draft pushes you back. Hold the near fan at its gap, crawl through, **release** it (capacity 1),
+ *   wait for the far fan's gap, hold it, crawl through. Solving leads into the outer ring; there is no way back.
+ * - **Outer ring** (`ring`): through the long window the same corridor repeats, newer and lit — the fold. Ilo
+ *   explains the shear lab; the chief's key card in her jacket, put in the tuner dock, unseals *slow*.
+ * - **Shear lab** (`lab`, time room, *slow*, real-time): you stand on the plate that holds the lab's shutter open.
+ *   Stepping off starts it down (shut after three beats); unclamping and taking the calibration core and getting
+ *   out takes four actions. Slowed (½×), the shutter gives you the time. A shut shutter is a harmless failure
+ *   (Reset room). The shutter is not marked for hold, so the device explains why hold does not reach it.
+ * - Back in the ring, the core goes into the dock: its record shows the safety interlock was switched off by hand.
+ *   The first chapter (and the slice) ends there.
+ *
+ * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
+ */
+
+/** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
+export const SHAPES = {
+  bay: {
+    console: { x: 1060, y: 330, w: 260, h: 320 },
+    rig: { x: 520, y: 130, w: 420, h: 540 },
+    log: { x: 150, y: 210, w: 250, h: 190 },
+    locker: { x: 150, y: 450, w: 200, h: 330 },
+    door: { x: 1380, y: 170, w: 200, h: 400 },
+    grille: { x: 1380, y: 620, w: 190, h: 170 }
+  },
+  duct: {
+    back: { x: 20, y: 250, w: 190, h: 340 },
+    'fan-a': { x: 420, y: 160, w: 280, h: 520 },
+    'fan-b': { x: 920, y: 180, w: 260, h: 480 },
+    crawl: { x: 1310, y: 190, w: 270, h: 460 }
+  },
+  ring: {
+    window: { x: 250, y: 110, w: 900, h: 250 },
+    speaker: { x: 1220, y: 150, w: 150, h: 170 },
+    jacket: { x: 70, y: 380, w: 200, h: 330 },
+    dock: { x: 690, y: 500, w: 260, h: 200 },
+    'lab-door': { x: 1390, y: 330, w: 190, h: 460 }
+  },
+  lab: {
+    plate: { x: 160, y: 680, w: 340, h: 170 },
+    core: { x: 640, y: 360, w: 280, h: 300 },
+    shutter: { x: 1170, y: 90, w: 360, h: 340 },
+    doorway: { x: 1170, y: 450, w: 360, h: 400 }
+  }
+} as const satisfies Record<string, Record<string, Shape>>;
+
+const got = (item: string): Cond => ({ any: [{ has: item }, { used: item }] });
+const notTaken = (item: string): Cond => ({ not: got(item) });
+const crawler = (...states: string[]): Cond => ({ any: states.map((is) => ({ obj: 'crawler', is })) });
+const loop = (states: readonly string[]): Record<string, string> => Object.fromEntries(states.map((st, i) => [st, states[(i + 1) % states.length] as string]));
+const stay = (states: readonly string[]): Record<string, string> => Object.fromEntries(states.map((st) => [st, st]));
+/** Each fan is a rotor with one blade missing: the gap. It turns a quarter (near fan) or a third (far fan) per beat. */
+const FAN_A = ['top', 'falling', 'open', 'rising'] as const;
+const FAN_B = ['falling', 'open', 'high'] as const;
+const CRAWLER = ['mouth', 'in-a', 'middle', 'in-b', 'end', 'pushed-a', 'pushed-b'] as const;
+
+/** The vent duct: hold one fan at its gap, crawl through, release it, hold the other (capacity 1). */
+export const DUCT: TimeRoom = {
+  id: 'duct',
+  scene: 'duct',
+  objects: [
+    { id: 'fan-a', hs: 'fan-a', states: FAN_A, next: loop(FAN_A), holdable: true },
+    { id: 'fan-b', hs: 'fan-b', states: FAN_B, next: loop(FAN_B), holdable: true },
+    // You, in the duct (not marked: the device never reaches people).
+    { id: 'crawler', hs: 'crawl', states: CRAWLER, next: stay(CRAWLER) }
+  ],
+  rules: [
+    // Halfway through a fan that turns, its draft pushes you back (harmless).
+    { when: { all: [{ obj: 'crawler', is: 'in-a' }, { not: { obj: 'fan-a', is: 'open' } }] }, then: [{ obj: 'crawler', to: 'pushed-a' }] },
+    { when: { all: [{ obj: 'crawler', is: 'in-b' }, { not: { obj: 'fan-b', is: 'open' } }] }, then: [{ obj: 'crawler', to: 'pushed-b' }] }
+  ],
+  stages: [{ goal: { obj: 'crawler', is: 'end' }, solved: [{ go: 'ring' }] }]
+};
+
+const SHUTTER = ['open', 'lowering', 'low', 'shut'] as const;
+
+/** The shear lab: slow the shutter, step off the plate, free and take the core, get out under the shutter. */
+export const LAB: TimeRoom = {
+  id: 'lab',
+  scene: 'lab',
+  realtime: true,
+  objects: [
+    { id: 'plate', hs: 'plate', states: ['pressed', 'free'], next: stay(['pressed', 'free']) },
+    { id: 'core', hs: 'core', states: ['clamped', 'loose', 'carried'], next: stay(['clamped', 'loose', 'carried']) },
+    // Marked for slow only: hold does not reach it (the device says so).
+    { id: 'shutter', hs: 'shutter', states: SHUTTER, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, scalable: true, trigger: { obj: 'plate', is: 'free' } },
+    { id: 'you', hs: 'doorway', states: ['inside', 'out'], next: stay(['inside', 'out']) }
+  ],
+  stages: [
+    {
+      goal: { obj: 'you', is: 'out' },
+      failure: { all: [{ obj: 'shutter', is: 'shut' }, { obj: 'you', is: 'inside' }] },
+      solved: [{ give: 'core' }, { go: 'ring' }]
+    }
+  ]
+};
+
+export const ADVENTURE_B: Adventure = {
+  id: 'adventure-b',
+  contentVersion: 1,
+  start: { scene: 'bay', items: ['tuner'] },
+  flags: {
+    'grille-open': { max: 1 },
+    'p-hold': { max: 1 },
+    'p-slow': { max: 1 },
+    // Raised by the story (rule T5): 1 in chapter 1, more in later chapters.
+    capacity: { max: 3 },
+    'core-read': { max: 1 }
+  },
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }],
+  clues: [{ id: 'tuner-sealed' }, { id: 'duct-way' }, { id: 'log-steps' }, { id: 'rig-limit' }, { id: 'safe-setting' }, { id: 'chief-card' }, { id: 'core-record' }],
+  scenes: [
+    {
+      id: 'bay',
+      region: 'station',
+      onEnter: [{ when: { not: { visited: 'duct' } } }, {}],
+      hotspots: [
+        { id: 'console', shape: SHAPES.bay.console, on: { talk: [{ then: [{ dialogue: 'ilo' }] }] } },
+        { id: 'rig', shape: SHAPES.bay.rig, on: { examine: [{ then: [{ learn: 'rig-limit' }] }] } },
+        { id: 'log', shape: SHAPES.bay.log, on: { examine: [{ then: [{ learn: 'log-steps' }] }] } },
+        { id: 'locker', shape: SHAPES.bay.locker, on: { use: [{ when: notTaken('driver'), then: [{ give: 'driver' }] }, {}] } },
+        { id: 'door', shape: SHAPES.bay.door, on: { use: [{}] } },
+        {
+          id: 'grille',
+          shape: SHAPES.bay.grille,
+          on: {
+            use: [
+              { when: { all: [{ flag: 'grille-open' }, { flag: 'p-hold' }] }, then: [{ go: 'duct' }] },
+              { when: { flag: 'grille-open' } },
+              {}
+            ]
+          },
+          items: { driver: [{ then: [{ take: 'driver' }, { set: 'grille-open', to: 1 }] }], tuner: [{}] }
+        }
+      ]
+    },
+    {
+      id: 'duct',
+      region: 'station',
+      hotspots: [
+        { id: 'back', shape: SHAPES.duct.back, on: { use: [{ then: [{ go: 'bay' }] }] } },
+        { id: 'fan-a', shape: SHAPES.duct['fan-a'] },
+        { id: 'fan-b', shape: SHAPES.duct['fan-b'] },
+        {
+          id: 'crawl',
+          shape: SHAPES.duct.crawl,
+          on: {
+            use: [
+              { when: { all: [crawler('mouth', 'pushed-a'), { obj: 'fan-a', is: 'open' }] }, then: [{ obj: 'crawler', to: 'in-a' }] },
+              { when: crawler('in-a'), then: [{ obj: 'crawler', to: 'middle' }] },
+              { when: { all: [crawler('middle', 'pushed-b'), { obj: 'fan-b', is: 'open' }] }, then: [{ obj: 'crawler', to: 'in-b' }] },
+              { when: crawler('in-b'), then: [{ obj: 'crawler', to: 'end' }] },
+              { when: crawler('mouth', 'pushed-a') },
+              {}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: 'ring',
+      region: 'station',
+      onEnter: [{ when: { not: { room: 'lab' } } }, {}],
+      hotspots: [
+        { id: 'window', shape: SHAPES.ring.window },
+        { id: 'speaker', shape: SHAPES.ring.speaker, on: { talk: [{ then: [{ dialogue: 'ilo' }] }] } },
+        { id: 'jacket', shape: SHAPES.ring.jacket, visible: notTaken('card'), on: { take: [{ then: [{ give: 'card' }] }] } },
+        {
+          id: 'dock',
+          shape: SHAPES.ring.dock,
+          items: {
+            card: [{ then: [{ take: 'card' }, { set: 'p-slow', to: 1 }] }],
+            core: [{ then: [{ take: 'core' }, { learn: 'core-record' }, { set: 'core-read', to: 1 }] }],
+            tuner: [{ when: { flag: 'p-slow' } }, {}]
+          }
+        },
+        {
+          id: 'lab-door',
+          shape: SHAPES.ring['lab-door'],
+          on: { use: [{ when: { room: 'lab' } }, { when: { flag: 'p-slow' }, then: [{ go: 'lab' }] }, {}] }
+        }
+      ]
+    },
+    {
+      id: 'lab',
+      region: 'station',
+      hotspots: [
+        { id: 'plate', shape: SHAPES.lab.plate, on: { use: [{ when: { obj: 'plate', is: 'pressed' }, then: [{ obj: 'plate', to: 'free' }] }, {}] } },
+        {
+          id: 'core',
+          shape: SHAPES.lab.core,
+          on: {
+            use: [{ when: { all: [{ obj: 'plate', is: 'free' }, { obj: 'core', is: 'clamped' }] }, then: [{ obj: 'core', to: 'loose' }] }, { when: { obj: 'core', is: 'clamped' } }, {}],
+            take: [{ when: { obj: 'core', is: 'loose' }, then: [{ obj: 'core', to: 'carried' }] }, { when: { obj: 'core', is: 'clamped' } }, {}]
+          }
+        },
+        { id: 'shutter', shape: SHAPES.lab.shutter },
+        {
+          id: 'doorway',
+          shape: SHAPES.lab.doorway,
+          on: {
+            use: [
+              { when: { all: [{ obj: 'core', is: 'carried' }, { not: { obj: 'shutter', is: 'shut' } }] }, then: [{ obj: 'you', to: 'out' }] },
+              { when: { obj: 'shutter', is: 'shut' } },
+              {}
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  combinations: [],
+  deductions: [{ clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] }],
+  dialogues: [
+    {
+      id: 'ilo',
+      nodes: [
+        {
+          id: 'hello',
+          options: [
+            { id: 'what', next: 'what', then: [{ learn: 'tuner-sealed' }] },
+            { id: 'out', when: { in: 'bay' }, next: 'out', then: [{ learn: 'duct-way' }] },
+            // Owner decision P2: once the safe setting is deduced, telling Ilo becomes a topic.
+            { id: 'setting', when: { all: [{ knows: 'safe-setting' }, { not: { flag: 'p-hold' } }] }, next: 'setting', then: [{ set: 'p-hold', to: 1 }, { set: 'capacity', to: 1 }] },
+            { id: 'lab', when: { in: 'ring' }, next: 'lab', then: [{ learn: 'chief-card' }] },
+            { id: 'bye', next: null }
+          ]
+        },
+        { id: 'what', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'out', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'setting', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'lab', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
+      ]
+    }
+  ],
+  goals: [
+    { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
+    { id: 'unseal-hold', active: { knows: 'tuner-sealed' }, done: { flag: 'p-hold' } },
+    { id: 'open-grille', active: { any: [{ knows: 'duct-way' }, { flag: 'p-hold' }] }, done: { flag: 'grille-open' } },
+    { id: 'cross-duct', active: { all: [{ flag: 'grille-open' }, { flag: 'p-hold' }] }, done: { room: 'duct' } },
+    { id: 'unseal-slow', active: { room: 'duct' }, done: { flag: 'p-slow' } },
+    { id: 'get-core', active: { flag: 'p-slow' }, done: { room: 'lab' } },
+    { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } }
+  ],
+  chapters: [{ id: 'station', done: { flag: 'core-read' } }],
+  endings: [{ id: 'slice-end', when: { flag: 'core-read' } }],
+  time: { capacity: 'capacity', powers: { hold: 'p-hold', slow: 'p-slow' }, rooms: [DUCT, LAB] }
+};
