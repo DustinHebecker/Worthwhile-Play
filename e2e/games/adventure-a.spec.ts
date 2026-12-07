@@ -80,6 +80,8 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
 });
 
 test('adventure-a: prologue and chapters 1–7 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+  // Plays every chapter by tapping (about 25 s on a fast machine): its own budget, not the global 30 s.
+  test.setTimeout(120_000);
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
