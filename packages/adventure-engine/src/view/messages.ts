@@ -91,7 +91,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Normales Tempo",
     "adv.time.clock.half": "Halbes Tempo",
     "adv.time.clock.running": "Die Uhr läuft: Die Zeit vergeht von selbst.",
-    "adv.time.clock.paused": "Die Uhr ist angehalten: Die Zeit vergeht nur, wenn du handelst."
+    "adv.time.clock.paused": "Die Uhr ist angehalten: Die Zeit vergeht nur, wenn du handelst.",
+    "adv.time.did.wait": "Takt {beat}: Du wartest.",
+    "adv.time.did.hold": "Takt {beat}: {obj} angehalten.",
+    "adv.time.did.slow": "Takt {beat}: {obj} verlangsamt.",
+    "adv.time.did.hasten": "Takt {beat}: {obj} beschleunigt.",
+    "adv.time.did.release": "Takt {beat}: {obj} gelöst."
   },
   en: {
     "adv.things": "Things here",
@@ -178,7 +183,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Normal speed",
     "adv.time.clock.half": "Half speed",
     "adv.time.clock.running": "The clock is running: time passes on its own.",
-    "adv.time.clock.paused": "The clock is paused: time passes only when you act."
+    "adv.time.clock.paused": "The clock is paused: time passes only when you act.",
+    "adv.time.did.wait": "Beat {beat}: you wait.",
+    "adv.time.did.hold": "Beat {beat}: you hold {obj}.",
+    "adv.time.did.slow": "Beat {beat}: you slow {obj}.",
+    "adv.time.did.hasten": "Beat {beat}: you hasten {obj}.",
+    "adv.time.did.release": "Beat {beat}: you release {obj}."
   },
   nl: {
     "adv.things": "Hier is",
@@ -265,7 +275,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Normale snelheid",
     "adv.time.clock.half": "Halve snelheid",
     "adv.time.clock.running": "De klok loopt: de tijd gaat vanzelf verder.",
-    "adv.time.clock.paused": "De klok staat stil: de tijd gaat alleen verder als jij iets doet."
+    "adv.time.clock.paused": "De klok staat stil: de tijd gaat alleen verder als jij iets doet.",
+    "adv.time.did.wait": "Tel {beat}: je wacht.",
+    "adv.time.did.hold": "Tel {beat}: {obj} vastgehouden.",
+    "adv.time.did.slow": "Tel {beat}: {obj} vertraagd.",
+    "adv.time.did.hasten": "Tel {beat}: {obj} versneld.",
+    "adv.time.did.release": "Tel {beat}: {obj} losgelaten."
   },
   es: {
     "adv.things": "Aquí hay",
@@ -352,7 +367,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Velocidad normal",
     "adv.time.clock.half": "Media velocidad",
     "adv.time.clock.running": "El reloj está en marcha: el tiempo pasa solo.",
-    "adv.time.clock.paused": "El reloj está en pausa: el tiempo solo pasa cuando actúas."
+    "adv.time.clock.paused": "El reloj está en pausa: el tiempo solo pasa cuando actúas.",
+    "adv.time.did.wait": "Pulso {beat}: esperas.",
+    "adv.time.did.hold": "Pulso {beat}: detienes {obj}.",
+    "adv.time.did.slow": "Pulso {beat}: ralentizas {obj}.",
+    "adv.time.did.hasten": "Pulso {beat}: aceleras {obj}.",
+    "adv.time.did.release": "Pulso {beat}: sueltas {obj}."
   },
   fr: {
     "adv.things": "Ici",
@@ -439,7 +459,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Vitesse normale",
     "adv.time.clock.half": "Demi-vitesse",
     "adv.time.clock.running": "L’horloge tourne : le temps passe tout seul.",
-    "adv.time.clock.paused": "L’horloge est en pause : le temps ne passe que lorsque tu agis."
+    "adv.time.clock.paused": "L’horloge est en pause : le temps ne passe que lorsque tu agis.",
+    "adv.time.did.wait": "Battement {beat} : tu attends.",
+    "adv.time.did.hold": "Battement {beat} : tu figes {obj}.",
+    "adv.time.did.slow": "Battement {beat} : tu ralentis {obj}.",
+    "adv.time.did.hasten": "Battement {beat} : tu accélères {obj}.",
+    "adv.time.did.release": "Battement {beat} : tu relâches {obj}."
   },
   ru: {
     "adv.things": "Здесь есть",
@@ -526,7 +551,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Обычная скорость",
     "adv.time.clock.half": "Половинная скорость",
     "adv.time.clock.running": "Часы идут: время течёт само.",
-    "adv.time.clock.paused": "Часы на паузе: время идёт, только когда ты действуешь."
+    "adv.time.clock.paused": "Часы на паузе: время идёт, только когда ты действуешь.",
+    "adv.time.did.wait": "Такт {beat}: ты ждёшь.",
+    "adv.time.did.hold": "Такт {beat}: остановка — {obj}.",
+    "adv.time.did.slow": "Такт {beat}: замедление — {obj}.",
+    "adv.time.did.hasten": "Такт {beat}: ускорение — {obj}.",
+    "adv.time.did.release": "Такт {beat}: эффект снят — {obj}."
   },
   "zh-Hans": {
     "adv.things": "这里有",
@@ -613,7 +643,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "正常速度",
     "adv.time.clock.half": "半速",
     "adv.time.clock.running": "时钟正在走：时间会自行流逝。",
-    "adv.time.clock.paused": "时钟已暂停：只有你行动时时间才会流逝。"
+    "adv.time.clock.paused": "时钟已暂停：只有你行动时时间才会流逝。",
+    "adv.time.did.wait": "节拍 {beat}：你等待。",
+    "adv.time.did.hold": "节拍 {beat}：你定住了{obj}。",
+    "adv.time.did.slow": "节拍 {beat}：你让{obj}减速。",
+    "adv.time.did.hasten": "节拍 {beat}：你让{obj}加速。",
+    "adv.time.did.release": "节拍 {beat}：你解除了{obj}的效果。"
   },
   ko: {
     "adv.things": "여기에 있는 것",
@@ -700,7 +735,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "보통 속도",
     "adv.time.clock.half": "절반 속도",
     "adv.time.clock.running": "시계가 가고 있습니다: 시간이 저절로 흐릅니다.",
-    "adv.time.clock.paused": "시계가 멈춰 있습니다: 행동할 때만 시간이 흐릅니다."
+    "adv.time.clock.paused": "시계가 멈춰 있습니다: 행동할 때만 시간이 흐릅니다.",
+    "adv.time.did.wait": "박자 {beat}: 기다림.",
+    "adv.time.did.hold": "박자 {beat}: {obj} 멈춤.",
+    "adv.time.did.slow": "박자 {beat}: {obj} 느리게 함.",
+    "adv.time.did.hasten": "박자 {beat}: {obj} 빠르게 함.",
+    "adv.time.did.release": "박자 {beat}: {obj} 효과 해제."
   },
   ja: {
     "adv.things": "ここにあるもの",
@@ -787,7 +827,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "通常の速さ",
     "adv.time.clock.half": "半分の速さ",
     "adv.time.clock.running": "時計が動いています：時間はひとりでに進みます。",
-    "adv.time.clock.paused": "時計は止まっています：あなたが行動したときだけ時間が進みます。"
+    "adv.time.clock.paused": "時計は止まっています：あなたが行動したときだけ時間が進みます。",
+    "adv.time.did.wait": "拍 {beat}：待った。",
+    "adv.time.did.hold": "拍 {beat}：{obj}を止めた。",
+    "adv.time.did.slow": "拍 {beat}：{obj}を遅くした。",
+    "adv.time.did.hasten": "拍 {beat}：{obj}を速くした。",
+    "adv.time.did.release": "拍 {beat}：{obj}の効果を解除した。"
   },
   ar: {
     "adv.things": "هنا",
@@ -874,7 +919,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "سرعة عادية",
     "adv.time.clock.half": "نصف السرعة",
     "adv.time.clock.running": "الساعة تعمل: الوقت يمضي وحده.",
-    "adv.time.clock.paused": "الساعة متوقفة: لا يمضي الوقت إلا عندما تتصرف."
+    "adv.time.clock.paused": "الساعة متوقفة: لا يمضي الوقت إلا عندما تتصرف.",
+    "adv.time.did.wait": "النبضة {beat}: انتظار.",
+    "adv.time.did.hold": "النبضة {beat}: إيقاف {obj}.",
+    "adv.time.did.slow": "النبضة {beat}: إبطاء {obj}.",
+    "adv.time.did.hasten": "النبضة {beat}: تسريع {obj}.",
+    "adv.time.did.release": "النبضة {beat}: إلغاء التأثير عن {obj}."
   },
   pt: {
     "adv.things": "Aqui há",
@@ -961,7 +1011,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Velocidade normal",
     "adv.time.clock.half": "Meia velocidade",
     "adv.time.clock.running": "O relógio está andando: o tempo passa sozinho.",
-    "adv.time.clock.paused": "O relógio está pausado: o tempo só passa quando você age."
+    "adv.time.clock.paused": "O relógio está pausado: o tempo só passa quando você age.",
+    "adv.time.did.wait": "Batida {beat}: você espera.",
+    "adv.time.did.hold": "Batida {beat}: você para {obj}.",
+    "adv.time.did.slow": "Batida {beat}: você desacelera {obj}.",
+    "adv.time.did.hasten": "Batida {beat}: você acelera {obj}.",
+    "adv.time.did.release": "Batida {beat}: você solta {obj}."
   },
   it: {
     "adv.things": "Qui c’è",
@@ -1048,7 +1103,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Velocità normale",
     "adv.time.clock.half": "Metà velocità",
     "adv.time.clock.running": "L’orologio è in moto: il tempo passa da solo.",
-    "adv.time.clock.paused": "L’orologio è in pausa: il tempo passa solo quando agisci."
+    "adv.time.clock.paused": "L’orologio è in pausa: il tempo passa solo quando agisci.",
+    "adv.time.did.wait": "Battito {beat}: aspetti.",
+    "adv.time.did.hold": "Battito {beat}: fermi {obj}.",
+    "adv.time.did.slow": "Battito {beat}: rallenti {obj}.",
+    "adv.time.did.hasten": "Battito {beat}: acceleri {obj}.",
+    "adv.time.did.release": "Battito {beat}: rilasci {obj}."
   },
   pl: {
     "adv.things": "Tutaj jest",
@@ -1135,7 +1195,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Normalne tempo",
     "adv.time.clock.half": "Połowa tempa",
     "adv.time.clock.running": "Zegar chodzi: czas płynie sam.",
-    "adv.time.clock.paused": "Zegar jest wstrzymany: czas płynie tylko wtedy, gdy działasz."
+    "adv.time.clock.paused": "Zegar jest wstrzymany: czas płynie tylko wtedy, gdy działasz.",
+    "adv.time.did.wait": "Takt {beat}: czekasz.",
+    "adv.time.did.hold": "Takt {beat}: zatrzymanie — {obj}.",
+    "adv.time.did.slow": "Takt {beat}: spowolnienie — {obj}.",
+    "adv.time.did.hasten": "Takt {beat}: przyspieszenie — {obj}.",
+    "adv.time.did.release": "Takt {beat}: efekt zwolniony — {obj}."
   },
   tr: {
     "adv.things": "Burada",
@@ -1222,7 +1287,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Normal hız",
     "adv.time.clock.half": "Yarım hız",
     "adv.time.clock.running": "Saat çalışıyor: zaman kendiliğinden geçiyor.",
-    "adv.time.clock.paused": "Saat duraklatıldı: zaman yalnızca sen bir şey yaptığında geçer."
+    "adv.time.clock.paused": "Saat duraklatıldı: zaman yalnızca sen bir şey yaptığında geçer.",
+    "adv.time.did.wait": "Vuruş {beat}: bekliyorsun.",
+    "adv.time.did.hold": "Vuruş {beat}: {obj} durduruldu.",
+    "adv.time.did.slow": "Vuruş {beat}: {obj} yavaşlatıldı.",
+    "adv.time.did.hasten": "Vuruş {beat}: {obj} hızlandırıldı.",
+    "adv.time.did.release": "Vuruş {beat}: {obj} bırakıldı."
   },
   uk: {
     "adv.things": "Тут є",
@@ -1309,7 +1379,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "Звичайна швидкість",
     "adv.time.clock.half": "Половинна швидкість",
     "adv.time.clock.running": "Годинник іде: час плине сам.",
-    "adv.time.clock.paused": "Годинник на паузі: час плине лише тоді, коли ти дієш."
+    "adv.time.clock.paused": "Годинник на паузі: час плине лише тоді, коли ти дієш.",
+    "adv.time.did.wait": "Такт {beat}: ти чекаєш.",
+    "adv.time.did.hold": "Такт {beat}: зупинка — {obj}.",
+    "adv.time.did.slow": "Такт {beat}: сповільнення — {obj}.",
+    "adv.time.did.hasten": "Такт {beat}: прискорення — {obj}.",
+    "adv.time.did.release": "Такт {beat}: ефект знято — {obj}."
   },
   hi: {
     "adv.things": "यहाँ है",
@@ -1396,7 +1471,12 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.time.clock.normal": "सामान्य गति",
     "adv.time.clock.half": "आधी गति",
     "adv.time.clock.running": "घड़ी चल रही है: समय अपने आप बीतता है।",
-    "adv.time.clock.paused": "घड़ी रुकी है: समय तभी बीतता है जब आप कुछ करते हैं।"
+    "adv.time.clock.paused": "घड़ी रुकी है: समय तभी बीतता है जब आप कुछ करते हैं।",
+    "adv.time.did.wait": "ताल {beat}: आपने प्रतीक्षा की।",
+    "adv.time.did.hold": "ताल {beat}: आपने {obj} को रोका।",
+    "adv.time.did.slow": "ताल {beat}: आपने {obj} को धीमा किया।",
+    "adv.time.did.hasten": "ताल {beat}: आपने {obj} को तेज़ किया।",
+    "adv.time.did.release": "ताल {beat}: आपने {obj} को छोड़ा।"
   }
 };
 

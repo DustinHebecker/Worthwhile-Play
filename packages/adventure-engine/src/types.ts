@@ -170,6 +170,7 @@ export interface Network {
  * intent is announced (text `duel.<id>.intent.<intent>`). Wounds are flags counting up from 0: the foe is
  * beaten when `foe` reaches its max (`duel.<id>.won`, then `won` effects); the player is worn out when `self`
  * reaches its max (`duel.<id>.lost`): the fight starts over (wounds and `step` back to 0) — no death.
+ * Several fights in one scene are phases: the first one whose foe still stands, in declaration order, is fought.
  */
 export interface Duel {
   readonly id: Id;

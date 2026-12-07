@@ -194,6 +194,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
     state = r.state;
     // A clock beat with nothing to say keeps the last outcome readable.
     if (!fromClock || r.out.text.length > 0) lastText = r.out.text.map(text);
+    // A time action the engine has nothing to say about still gets a line, so the old outcome does not linger.
+    if (!fromClock && r.out.text.length === 0) {
+      const did = timeLine(action, r.state);
+      if (did) lastText = [did];
+    }
     onEvents(r.out.events);
     // A solved or failed stage, and leaving the room, stop the clock (a room is paused on entry, § 9.3).
     if (r.out.events.some((e) => e.type === 'room' || e.type === 'moved')) stopClock();
@@ -208,6 +213,16 @@ export function createAdventureView(context: GameContext, options: AdventureView
     context.requestSave();
     render();
     say(lastText);
+  }
+
+  /** "Beat 4: you hold the near fan." — the interface line of a silent wait, lasting power or release. */
+  function timeLine(action: Action, s: AdventureState): string | undefined {
+    const beat = roomNow(c, s)?.run.beat;
+    if (beat === undefined) return undefined;
+    if (action.a === 'wait') return t('adv.time.did.wait', { beat });
+    const kind = action.a === 'release' ? 'release' : action.a === 'power' && action.power !== 'rewind' ? action.power : undefined;
+    const o = kind && 'obj' in action ? c.objects.get(action.obj) : undefined;
+    return kind && o ? t(`adv.time.did.${kind}`, { beat, obj: hotspotName(o.def.hs) }) : undefined;
   }
 
   function onEvents(events: readonly GameEvent[]): void {

@@ -11,9 +11,9 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 2671552555;
+const PINNED_END_HASH = 2763429294;
 
-describe('Adventure A (prologue, chapters 1–6): content', () => {
+describe('Adventure A (prologue, chapters 1–13): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts', () => {
     const r = checkAdventure(ADVENTURE_A, { texts });
     expect(r.errors).toEqual([]);
@@ -29,12 +29,14 @@ describe('Adventure A (prologue, chapters 1–6): content', () => {
       expect(r.out.ok, JSON.stringify(a)).toBe(true);
       return r.state;
     }, initialState(c, 1));
-    expect(end.ended).toBe('council-end');
-    expect(end.chapter).toBe(7);
+    expect(end.ended).toBe('restored-end');
+    expect(end.chapter).toBe(14);
     // Every goal of the adventure so far is done by the golden walkthrough.
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_A.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
+    // Design § 5.1: a save of Adventure A stays within 12 kB, even at the very end.
+    expect(JSON.stringify(end).length).toBeLessThan(12_000);
   });
 
   it('the hound cannot be beaten by trading blows: striking every turn wears the player out', () => {
@@ -47,9 +49,9 @@ describe('Adventure A (prologue, chapters 1–6): content', () => {
     expect(after.log).toContain('duel.hound.lost');
   });
 
-  it('stays within the text budget (design § 4.2: hard cap 14 k English words for the whole adventure)', () => {
+  it('stays within the text budget (design § 4.2: hard cap 18 k English words for the 13-chapter adventure)', () => {
     const words = Object.values(texts.en ?? {}).reduce((n, t) => n + t.split(/\s+/).length, 0);
-    expect(words).toBeLessThan(10000);
+    expect(words).toBeLessThan(18000);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {

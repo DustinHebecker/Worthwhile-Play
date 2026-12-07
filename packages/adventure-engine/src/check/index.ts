@@ -9,7 +9,7 @@ import type { Adventure, Cond, Effect, Rule, Shape } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { keyOf, moves, type AState } from './interpret';
 
-export { abstractOf, keyOf, moves, startState, type ARoom, type AState, type Move } from './interpret';
+export { abstractOf, keyOf, moves, readClues, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
 
 /** Scene view box (docs/design/adventures.md § 6). */
@@ -236,7 +236,7 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   const reached = (pick: (s: (typeof x.states)[number]) => readonly string[]): Set<string> => new Set(x.states.flatMap(pick));
   const scenes = reached((s) => s.visited);
   const items = reached((s) => [...s.items, ...s.used]);
-  const clues = reached((s) => s.clues);
+  const clues = x.learned;
   const goals = reached((s) => s.goalsDone);
   for (const sc of adv.scenes) if (!scenes.has(sc.id)) errors.push(`scene "${sc.id}" is unreachable`);
   for (const i of c.items) if (!items.has(i)) errors.push(`item "${i}" can never be obtained`);
