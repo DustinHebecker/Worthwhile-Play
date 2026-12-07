@@ -4,7 +4,7 @@ import { migrateAdventureState, type ContentMigrations } from './migrate';
 import { isValidAdventureState } from './state';
 import type { Adventure, AdventureState } from './types';
 import type { ArtProvider } from './view/art';
-import { browserSpeech, createAdventureView, type Catalogue, type Speech } from './view/view';
+import { browserSpeech, createAdventureView, type Catalogue, type Scheduler, type Speech } from './view/view';
 
 export interface AdventureGameOptions {
   /** Game metadata; `messages` must include the shared interface texts (`withAdventureMessages`). */
@@ -17,6 +17,8 @@ export interface AdventureGameOptions {
   readonly migrations?: ContentMigrations;
   /** Speech for "read aloud" (default: browser speech synthesis when available). */
   readonly speech?: () => Speech | undefined;
+  /** Timer for the clock of real-time rooms (default `setInterval`; tests inject a manual one). */
+  readonly clock?: Scheduler;
 }
 
 /**
@@ -31,7 +33,7 @@ export function defineAdventureGame(options: AdventureGameOptions): GameModule<A
   }
   return defineGame<AdventureState>({
     metadata: options.metadata,
-    create: (context) => createAdventureView(context, { compiled, art: options.art, texts: (locale) => options.content.get(locale), speech: (options.speech ?? browserSpeech)() }),
+    create: (context) => createAdventureView(context, { compiled, art: options.art, texts: (locale) => options.content.get(locale), speech: (options.speech ?? browserSpeech)(), clock: options.clock }),
     isValidState: (value): value is AdventureState => isValidAdventureState(compiled, value),
     preload: (locale) => options.content.preload(locale),
     migrateState: (state, fromVersion) => migrateAdventureState(compiled, options.migrations ?? {}, state, fromVersion)
