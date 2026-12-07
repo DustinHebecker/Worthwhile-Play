@@ -1,6 +1,6 @@
 import {
-  POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type Hotspot, type Duel, type Network, type Rule, type Scene,
-  type TimeObject, type TimeRoom, type Verb
+  POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type EraLink, type Hotspot, type Duel, type Network, type Rule,
+  type Scene, type TimeObject, type TimeRoom, type Verb
 } from './types';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
@@ -56,7 +56,19 @@ export interface Compiled {
   readonly roomOfScene: ReadonlyMap<string, string>;
   /** Time object by id (ids are unique across rooms). */
   readonly objects: ReadonlyMap<string, CompiledObject>;
+  /** Eras (§ 9.6): index by id, earliest first (empty without eras). */
+  readonly eras: ReadonlyMap<string, number>;
+  /** Era index per scene (adventures with eras: every scene). */
+  readonly sceneEra: ReadonlyMap<string, number>;
+  /** Scene by `location/era`. */
+  readonly sceneAt: ReadonlyMap<string, string>;
+  /** Era index per era flag (a fact of that era's world). */
+  readonly flagEra: ReadonlyMap<string, number>;
+  readonly links: ReadonlyMap<string, EraLink>;
 }
+
+/** Index of the era of the current scene (-1 in adventures without eras). */
+export const eraNow = (c: Compiled, scene: string): number => c.sceneEra.get(scene) ?? -1;
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}+${b}` : `${b}+${a}`);
 
@@ -88,32 +100,62 @@ export function compile(adv: Adventure): Compiled {
   unique(adv.chapters, 'chapter');
   const endings = new Set(unique(adv.endings, 'ending').keys());
   const flags = new Map<string, number>();
-  for (const [id, { max }] of Object.entries(adv.flags)) {
+  const eras = new Map<string, number>();
+  (adv.eras ?? []).forEach((e, i) => {
+    if (!isId(e.id)) fail(`era id "${e.id}" is not a valid id`);
+    if (eras.has(e.id)) fail(`duplicate era id "${e.id}"`);
+    eras.set(e.id, i);
+  });
+  const flagEra = new Map<string, number>();
+  for (const [id, { max, era }] of Object.entries(adv.flags)) {
     if (!isId(id)) fail(`flag id "${id}" is not a valid id`);
     if (!Number.isInteger(max) || max < 1 || max > MAX_FLAG) fail(`flag "${id}" max must be an integer 1…${MAX_FLAG}`);
     flags.set(id, max);
+    if (era === undefined) continue;
+    const i = eras.get(era);
+    if (i === undefined) fail(`flag "${id}": unknown era "${era}"`);
+    else flagEra.set(id, i);
   }
+  const { sceneEra, sceneAt } = indexEras(adv, eras, fail);
+  const links = unique(adv.links ?? [], 'link');
+  if (links.size > 0 && eras.size === 0) fail('links need eras (Adventure.eras)');
+  /** The era of the scene a piece of content belongs to (undefined: not known there, e.g. a combination). */
+  const eraAt = (at: string | undefined): number | undefined => (at === undefined ? undefined : sceneEra.get(at));
+  /** Forward causality (§ 9.6, P13): content of an era reads facts of that era or earlier ones only. */
+  const notLater = (what: string, factEra: number | undefined, where: string, at: string | undefined): void => {
+    const here = eraAt(at);
+    if (factEra !== undefined && here !== undefined && factEra > here) fail(`${where}: reads ${what}, a fact of a later era (changes flow only forward)`);
+  };
 
   const networks = unique(adv.networks ?? [], 'network');
   const duels = unique(adv.duels ?? [], 'duel');
   for (const net of networks.values()) checkNetwork(net, flags, fail);
   const { rooms, roomOfScene, objects } = indexTime(adv, scenes, flags, fail);
 
-  /** `room`: the time room whose objects the condition may read (inside a room only its own). */
-  const cond = (c: Cond, where: string, room?: string): void => {
-    if ('all' in c) return c.all.forEach((x) => cond(x, where, room));
-    if ('any' in c) return c.any.forEach((x) => cond(x, where, room));
-    if ('not' in c) return cond(c.not, where, room);
+  /**
+   * `room`: the time room whose objects the condition may read (inside a room only its own). `at`: the scene the
+   * condition belongs to, if known (its era bounds what it may read).
+   */
+  const cond = (c: Cond, where: string, room?: string, at?: string): void => {
+    if ('all' in c) return c.all.forEach((x) => cond(x, where, room, at));
+    if ('any' in c) return c.any.forEach((x) => cond(x, where, room, at));
+    if ('not' in c) return cond(c.not, where, room, at);
     if ('obj' in c) return objRef(c.obj, c.is, where, room);
+    if ('link' in c) {
+      const l = links.get(c.link);
+      if (!l) return fail(`${where}: unknown link "${c.link}"`);
+      return notLater(`link "${c.link}"`, eras.get(l.era), where, at);
+    }
     if ('room' in c) {
       const r = rooms.get(c.room);
       if (!r) return fail(`${where}: unknown time room "${c.room}"`);
       if (c.stages !== undefined && (!Number.isInteger(c.stages) || c.stages < 1 || c.stages > r.def.stages.length)) fail(`${where}: time room "${c.room}" has no stage ${c.stages}`);
-      return;
+      return notLater(`time room "${c.room}"`, sceneEra.get(r.def.scene), where, at);
     }
     if ('flag' in c) {
       const max = flags.get(c.flag);
       if (max === undefined) return fail(`${where}: unknown flag "${c.flag}"`);
+      notLater(`flag "${c.flag}"`, flagEra.get(c.flag), where, at);
       for (const v of [c.eq, c.gte, c.lte]) if (v !== undefined && (!Number.isInteger(v) || v < 0 || v > max)) fail(`${where}: flag "${c.flag}" compared with ${v} outside 0…${max}`);
       return;
     }
@@ -137,18 +179,24 @@ export function compile(adv: Adventure): Compiled {
     if (!o.index.has(state)) fail(`${where}: time object "${obj}" has no state "${state}"`);
     if (room !== undefined && o.room !== room) fail(`${where}: time object "${obj}" belongs to another room`);
   };
-  /** `room`: the time room whose objects the effect may change (`obj` effects exist only there). */
-  const effect = (e: Effect, where: string, room?: string): void => {
+  /**
+   * `room`: the time room whose objects the effect may change (`obj` effects exist only there). `at`: the scene the
+   * effect belongs to, if known (era facts are set only in their era; story travel starts from a known place).
+   */
+  const effect = (e: Effect, where: string, room?: string, at?: string): void => {
     if ('obj' in e) {
       if (room === undefined) return fail(`${where}: time objects can only be changed by physical actions inside their room`);
       return objRef(e.obj, e.to, where, room);
     }
+    if ('travelEra' in e) return travel(e, where, at);
     if ('set' in e || 'add' in e) {
       const id = 'set' in e ? e.set : e.add;
       const n = 'set' in e ? e.to : e.by;
       const max = flags.get(id);
       if (max === undefined) return fail(`${where}: unknown flag "${id}"`);
       if (!Number.isInteger(n) || ('set' in e ? n < 0 || n > max : n === 0 || Math.abs(n) > max)) fail(`${where}: bad value ${n} for flag "${id}"`);
+      const fe = flagEra.get(id);
+      if (fe !== undefined && eraAt(at) !== fe) fail(`${where}: flag "${id}" is a fact of era "${adv.eras?.[fe]?.id}": only scenes and time rooms of that era may set it`);
       return;
     }
     if ('give' in e || 'take' in e) {
@@ -157,7 +205,12 @@ export function compile(adv: Adventure): Compiled {
       return;
     }
     if ('learn' in e) return void (clues.has(e.learn) || fail(`${where}: unknown clue "${e.learn}"`));
-    if ('go' in e) return void (scenes.has(e.go) || fail(`${where}: unknown scene "${e.go}"`));
+    if ('go' in e) {
+      if (!scenes.has(e.go)) return fail(`${where}: unknown scene "${e.go}"`);
+      const here = eraAt(at);
+      if (here !== undefined && sceneEra.get(e.go) !== here) fail(`${where}: "go" cannot change the era (story travel: travelEra)`);
+      return;
+    }
     if ('dialogue' in e) return void (dialogues.has(e.dialogue) || fail(`${where}: unknown dialogue "${e.dialogue}"`));
     if ('flow' in e) return void (networks.has(e.flow) || fail(`${where}: unknown network "${e.flow}"`));
     if ('duel' in e) {
@@ -168,16 +221,30 @@ export function compile(adv: Adventure): Compiled {
     }
     fail(`${where}: unknown effect ${JSON.stringify(e)}`);
   };
+  /** Story travel: a known era, and a target — `at` in that era, or the current scene's location there. */
+  const travel = (e: { travelEra: string; at?: string }, where: string, at: string | undefined): void => {
+    const to = eras.get(e.travelEra);
+    if (to === undefined) return fail(`${where}: unknown era "${e.travelEra}"`);
+    if (eraAt(at) === to) fail(`${where}: already in era "${e.travelEra}"`);
+    if (e.at !== undefined) {
+      if (!scenes.has(e.at)) return fail(`${where}: unknown scene "${e.at}"`);
+      if (sceneEra.get(e.at) !== to) fail(`${where}: scene "${e.at}" is not in era "${e.travelEra}"`);
+      return;
+    }
+    if (at === undefined) return fail(`${where}: travel to era "${e.travelEra}" needs a target scene (\`at\`): the current place is not known here`);
+    const loc = scenes.get(at)?.location;
+    if (loc === undefined || !sceneAt.has(`${loc}/${e.travelEra}`)) fail(`${where}: scene "${at}" has no location in era "${e.travelEra}" (give \`at\`)`);
+  };
   /**
    * `inRoom`: rules of a hotspot in a time-room scene — they may only change the room's objects (`changes`:
    * physical actions, which cost a beat) or leave (`go`); everything global comes from solved stages (§ 9.2).
    */
-  const rules = (list: readonly Rule[], where: string, inRoom?: { room: string; changes: boolean }): void =>
+  const rules = (list: readonly Rule[], where: string, inRoom?: { room: string; changes: boolean }, at?: string): void =>
     list.forEach((r, n) => {
-      if (r.when) cond(r.when, `${where}[${n}]`, inRoom?.room);
+      if (r.when) cond(r.when, `${where}[${n}]`, inRoom?.room, at);
       r.then?.forEach((e) => {
         if (inRoom && !('obj' in e) && !('go' in e)) fail(`${where}[${n}]: inside time room "${inRoom.room}" rules may only change time objects or leave`);
-        effect(e, `${where}[${n}]`, inRoom?.changes ? inRoom.room : undefined);
+        effect(e, `${where}[${n}]`, inRoom?.changes ? inRoom.room : undefined, at);
       });
     });
 
@@ -185,25 +252,25 @@ export function compile(adv: Adventure): Compiled {
   for (const scene of adv.scenes) {
     if (!isId(scene.region)) fail(`scene "${scene.id}": region "${scene.region}" is not a valid id`);
     unique(scene.hotspots, `hotspot in scene "${scene.id}"`);
-    if (scene.onEnter) rules(scene.onEnter, `scene ${scene.id} onEnter`);
+    if (scene.onEnter) rules(scene.onEnter, `scene ${scene.id} onEnter`, undefined, scene.id);
     const room = roomOfScene.get(scene.id);
     // Physical actions (take, use, use an item) cost a beat and may change time objects; reading never does.
     const inRoom = (changes: boolean): { room: string; changes: boolean } | undefined => (room === undefined ? undefined : { room, changes });
     for (const hs of scene.hotspots) {
       const where = `hotspot ${scene.id}/${hs.id}`;
       hotspots.set(`${scene.id}/${hs.id}`, hs);
-      if (hs.visible) cond(hs.visible, where, room);
+      if (hs.visible) cond(hs.visible, where, room, scene.id);
       for (const [verb, list] of Object.entries(hs.on ?? {})) {
         if (!VERBS.includes(verb as Verb)) fail(`${where}: unknown verb "${verb}"`);
-        rules(list, `${where} ${verb}`, inRoom(verb === 'take' || verb === 'use'));
+        rules(list, `${where} ${verb}`, inRoom(verb === 'take' || verb === 'use'), scene.id);
       }
       for (const [item, list] of Object.entries(hs.items ?? {})) {
         if (!items.has(item)) fail(`${where}: unknown item "${item}"`);
-        rules(list, `${where} item ${item}`, inRoom(true));
+        rules(list, `${where} item ${item}`, inRoom(true), scene.id);
       }
       for (const [clue, list] of Object.entries(hs.clues ?? {})) {
         if (!clues.has(clue)) fail(`${where}: unknown clue "${clue}"`);
-        rules(list, `${where} clue ${clue}`, inRoom(false));
+        rules(list, `${where} clue ${clue}`, inRoom(false), scene.id);
       }
     }
   }
@@ -235,7 +302,7 @@ export function compile(adv: Adventure): Compiled {
         const where = `dialogue ${d.id}/${node.id}/${o.id}`;
         if (o.when) cond(o.when, where);
         o.then?.forEach((e) => {
-          if ('dialogue' in e || 'go' in e) fail(`${where}: dialogue options cannot start dialogues or change scenes`);
+          if ('dialogue' in e || 'go' in e || 'travelEra' in e) fail(`${where}: dialogue options cannot start dialogues or change scenes`);
           effect(e, where);
         });
         if (o.next !== null && !ids.has(o.next)) fail(`${where}: unknown next node "${o.next}"`);
@@ -276,30 +343,36 @@ export function compile(adv: Adventure): Compiled {
       for (const b of m.blocks ?? []) if (!intents.has(b)) fail(`${where}: move "${m.id}" blocks unknown intent "${b}"`);
     }
     if (!d.moves.some((m) => m.damage > 0)) fail(`${where}: no move ever wounds the foe`);
-    d.won?.forEach((e) => effect(e, `${where} won`));
+    d.won?.forEach((e) => effect(e, `${where} won`, undefined, d.scene));
+    for (const f of own) if (flagEra.has(f)) fail(`${where}: fight flag "${f}" cannot be an era fact`);
   }
 
   for (const r of rooms.values()) {
     const where = `time room "${r.def.id}"`;
     r.def.stages.forEach((st, n) => {
       for (const [obj, state] of Object.entries(st.entry ?? {})) objRef(obj, state, `${where} stage ${n} entry`, r.def.id);
-      cond(st.goal, `${where} stage ${n} goal`, r.def.id);
-      if (st.failure) cond(st.failure, `${where} stage ${n} failure`, r.def.id);
-      st.solved?.forEach((e) => effect(e, `${where} stage ${n} solved`));
+      cond(st.goal, `${where} stage ${n} goal`, r.def.id, r.def.scene);
+      if (st.failure) cond(st.failure, `${where} stage ${n} failure`, r.def.id, r.def.scene);
+      st.solved?.forEach((e) => effect(e, `${where} stage ${n} solved`, undefined, r.def.scene));
     });
     r.def.rules?.forEach((rule, n) => {
-      cond(rule.when, `${where} rule ${n}`, r.def.id);
+      cond(rule.when, `${where} rule ${n}`, r.def.id, r.def.scene);
       if (rule.then.length === 0) fail(`${where} rule ${n} changes nothing`);
       rule.then.forEach((e) => ('obj' in e ? effect(e, `${where} rule ${n}`, r.def.id) : fail(`${where} rule ${n}: room rules may only change time objects`)));
     });
     for (const o of r.order) {
-      if (o.def.trigger) cond(o.def.trigger, `time object "${o.def.id}" trigger`, r.def.id);
+      if (o.def.trigger) cond(o.def.trigger, `time object "${o.def.id}" trigger`, r.def.id, r.def.scene);
       o.def.blocked?.forEach((b, n) => {
         if (b.power !== undefined && !POWERS.includes(b.power)) fail(`time object "${o.def.id}" blocked ${n}: unknown power "${b.power}"`);
-        if (b.when) cond(b.when, `time object "${o.def.id}" blocked ${n}`, r.def.id);
+        if (b.when) cond(b.when, `time object "${o.def.id}" blocked ${n}`, r.def.id, r.def.scene);
       });
     }
   }
+
+  checkLinks(links, eras, flagEra, sceneEra, rooms, cond, fail);
+  // Era facts belong to the world of one era: the device, fights and water networks are the player's or timeless.
+  const timeless = [...(adv.time ? [adv.time.capacity, ...Object.values(adv.time.powers)] : []), ...[...networks.values()].flatMap((n) => [...n.basins, ...n.sluices.map((sl) => sl.flag)])];
+  for (const f of new Set(timeless)) if (f !== undefined && flagEra.has(f)) fail(`flag "${f}" belongs to the device or a network and cannot be an era fact`);
 
   if (!scenes.has(adv.start.scene)) fail(`start scene "${adv.start.scene}" is unknown`);
   for (const i of adv.start.items ?? []) if (!items.has(i)) fail(`start item "${i}" is unknown`);
@@ -309,7 +382,96 @@ export function compile(adv: Adventure): Compiled {
   }
 
   if (errors.length > 0) throw new Error(`Invalid adventure "${adv.id}":\n- ${errors.join('\n- ')}`);
-  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels, rooms, roomOfScene, objects };
+  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels, rooms, roomOfScene, objects, eras, sceneEra, sceneAt, flagEra, links };
+}
+
+/**
+ * Eras (§ 9.6): with `Adventure.eras`, every scene names a known era, and a location appears at most once per era
+ * (`(location, era) → scene` is well defined). Without eras, scenes name neither.
+ */
+function indexEras(adv: Adventure, eras: ReadonlyMap<string, number>, fail: (m: string) => void): { sceneEra: Map<string, number>; sceneAt: Map<string, string> } {
+  const sceneEra = new Map<string, number>();
+  const sceneAt = new Map<string, string>();
+  for (const scene of adv.scenes) {
+    const where = `scene "${scene.id}"`;
+    if (eras.size === 0) {
+      if (scene.era !== undefined || scene.location !== undefined) fail(`${where}: era and location need eras (Adventure.eras)`);
+      continue;
+    }
+    const i = scene.era === undefined ? undefined : eras.get(scene.era);
+    if (i === undefined) {
+      fail(`${where}: needs a known era (got "${scene.era}")`);
+      continue;
+    }
+    sceneEra.set(scene.id, i);
+    if (scene.location === undefined) continue;
+    if (!isId(scene.location)) fail(`${where}: location "${scene.location}" is not a valid id`);
+    const key = `${scene.location}/${scene.era}`;
+    const other = sceneAt.get(key);
+    if (other !== undefined) fail(`${where}: location "${scene.location}" already has scene "${other}" in era "${scene.era}"`);
+    else sceneAt.set(key, scene.id);
+  }
+  return { sceneEra, sceneAt };
+}
+
+/**
+ * Derived era facts (§ 9.6, T7): a link names a known era, and its `when` reads only facts of strictly earlier eras —
+ * era flags, time rooms in scenes of earlier eras, links of earlier eras (with `all`/`any`/`not`). So no link reads
+ * backwards, and links cannot form a cycle (checked separately for a clear message). A link is a condition and
+ * never an effect: it cannot move the player, take an item or change a time object, so it can never remove the
+ * player's location or an anchored item.
+ */
+function checkLinks(
+  links: ReadonlyMap<string, EraLink>,
+  eras: ReadonlyMap<string, number>,
+  flagEra: ReadonlyMap<string, number>,
+  sceneEra: ReadonlyMap<string, number>,
+  rooms: ReadonlyMap<string, CompiledRoom>,
+  cond: (c: Cond, where: string) => void,
+  fail: (m: string) => void
+): void {
+  const uses = new Map<string, string[]>();
+  for (const l of links.values()) {
+    const where = `link "${l.id}"`;
+    const era = eras.get(l.era);
+    if (era === undefined) {
+      fail(`${where}: unknown era "${l.era}"`);
+      continue;
+    }
+    cond(l.when, where);
+    const refs: string[] = [];
+    const earlier = (what: string, e: number | undefined): void => {
+      if (e === undefined || e >= era) fail(`${where}: reads ${what}, which is not a fact of an earlier era (backward link)`);
+    };
+    const visit = (c: Cond): void => {
+      if ('all' in c) return c.all.forEach(visit);
+      if ('any' in c) return c.any.forEach(visit);
+      if ('not' in c) return visit(c.not);
+      if ('flag' in c) return earlier(`flag "${c.flag}"`, flagEra.get(c.flag));
+      if ('link' in c) {
+        refs.push(c.link);
+        const other = links.get(c.link);
+        return earlier(`link "${c.link}"`, other && eras.get(other.era));
+      }
+      if ('room' in c) {
+        const r = rooms.get(c.room);
+        return earlier(`time room "${c.room}"`, r && sceneEra.get(r.def.scene));
+      }
+      fail(`${where}: a link reads only era facts (era flags, time rooms, other links), not ${JSON.stringify(c)}`);
+    };
+    visit(l.when);
+    uses.set(l.id, refs);
+  }
+  const state = new Map<string, 'open' | 'done'>();
+  const cyclic = (id: string): boolean => {
+    if (state.get(id) === 'done') return false;
+    if (state.get(id) === 'open') return true;
+    state.set(id, 'open');
+    const found = (uses.get(id) ?? []).some(cyclic);
+    state.set(id, 'done');
+    return found;
+  };
+  for (const id of uses.keys()) if (cyclic(id)) return fail(`links form a cycle through "${id}"`);
 }
 
 /**

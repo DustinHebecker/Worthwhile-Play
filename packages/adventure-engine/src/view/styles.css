@@ -7,6 +7,8 @@
   margin-inline: auto;
 }
 .wp-adv__scene { margin: 0; font-size: 1.25rem; }
+/* The era badge (§ 9.6): glyph and the era's name in words, never colour alone. */
+.wp-adv__era { justify-self: start; margin: 0; border-style: solid; font-weight: 600; }
 .wp-adv__figure {
   margin: 0;
   overflow-x: auto;
