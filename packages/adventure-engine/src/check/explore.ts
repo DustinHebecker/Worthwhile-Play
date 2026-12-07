@@ -5,8 +5,8 @@ import { keyOf, moves, openGoals, readClues, startState, type AState } from './i
 export interface Exploration {
   /** Reachable abstract states in breadth-first order (index 0 = start). */
   readonly states: readonly AState[];
-  /** Outgoing edges per state: [action, target index]. */
-  readonly edges: readonly (readonly (readonly [Action, number])[])[];
+  /** Outgoing edges per state: [action, target index, beats that passed in a time room]. */
+  readonly edges: readonly (readonly (readonly [Action, number, number])[])[];
   /** Breadth-first parent of each state (start: -1), for shortest paths. */
   readonly parent: readonly (readonly [number, Action] | null)[];
   /** Every text key a rule produced somewhere. */
@@ -17,6 +17,8 @@ export interface Exploration {
   readonly truncated: boolean;
   /** First move that hit the scene-change limit: [from state, action]; [-1, null] for the start itself; or null. */
   readonly overflow: readonly [number, Action | null] | null;
+  /** First move after which a time room's rules did not settle: [from state, action]; [-1, null] for the start; or null. */
+  readonly unsettled: readonly [number, Action | null] | null;
 }
 
 /** Breadth-first search over all abstract states reachable from the start, up to `budget` states. */
@@ -26,18 +28,20 @@ export function explore(c: Compiled, budget: number): Exploration {
   const read = readClues(c);
   const states: AState[] = [start.state];
   const index = new Map<string, number>([[keyOf(start.state, read), 0]]);
-  const edges: [Action, number][][] = [];
+  const edges: [Action, number, number][][] = [];
   const parent: ([number, Action] | null)[] = [null];
   const fired = new Set(start.fired);
   const learned = new Set(start.state.clues);
   let truncated = false;
   let overflow: [number, Action | null] | null = start.overflow ? [-1, null] : null;
+  let unsettled: [number, Action | null] | null = start.unsettled ? [-1, null] : null;
   for (let i = 0; i < states.length; i++) {
-    const out: [Action, number][] = [];
+    const out: [Action, number, number][] = [];
     for (const m of moves(c, states[i] as AState)) {
       m.fired.forEach((k) => fired.add(k));
       m.next.clues.forEach((k) => learned.add(k));
       if (m.overflow && !overflow) overflow = [i, m.action];
+      if (m.unsettled && !unsettled) unsettled = [i, m.action];
       const key = keyOf(m.next, read);
       let j = index.get(key);
       if (j === undefined) {
@@ -50,11 +54,11 @@ export function explore(c: Compiled, budget: number): Exploration {
         states.push(m.next);
         parent.push([i, m.action]);
       }
-      out.push([m.action, j]);
+      out.push([m.action, j, m.beats]);
     }
     edges.push(out);
   }
-  return { states, edges, parent, fired, learned, truncated, overflow };
+  return { states, edges, parent, fired, learned, truncated, overflow, unsettled };
 }
 
 /** The actions leading from the start to state `i` (a shortest path). */

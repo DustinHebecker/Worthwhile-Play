@@ -22,7 +22,11 @@ export type Cond =
   | { readonly knows: Id }
   | { readonly visited: Id }
   | { readonly in: Id }
-  | { readonly goal: Id };
+  | { readonly goal: Id }
+  /** A time object of the room in progress is in the named state (false outside its room). */
+  | { readonly obj: Id; readonly is: Id }
+  /** At least `stages` stages of a time room are solved (default: all of them). */
+  | { readonly room: Id; readonly stages?: number };
 
 export type Effect =
   | { readonly set: Id; readonly to: number }
@@ -37,7 +41,14 @@ export type Effect =
   /** Lets the water of a network settle (see `Network`). */
   | { readonly flow: Id }
   /** Plays one turn of a fight with the given move (see `Duel`). */
-  | { readonly duel: Id; readonly move: Id };
+  | { readonly duel: Id; readonly move: Id }
+  /** Puts a time object of the room in progress into a state (no-op outside its room). Only inside time rooms. */
+  | ObjEffect;
+
+export interface ObjEffect {
+  readonly obj: Id;
+  readonly to: Id;
+}
 
 /** Effects apply in order when `when` holds (or is absent). Its text key is derived from its position. */
 export interface Rule {
@@ -168,6 +179,81 @@ export interface Duel {
   readonly won?: readonly Effect[];
 }
 
+// ── Time rooms (Adventure B, design § 9) ──────────────────────────────────────────────────────────
+
+/** The device's powers (§ 9.4). `rewind` is instantaneous; the others are effects that last until released. */
+export type Power = 'hold' | 'slow' | 'hasten' | 'rewind';
+export const POWERS: readonly Power[] = ['hold', 'slow', 'hasten', 'rewind'];
+/** A lasting effect on a time object (it occupies one unit of capacity, rule T5). */
+export type TimeEffect = 'hold' | 'slow' | 'hasten';
+
+/**
+ * A time object (§ 9.4): a small deterministic process on one hotspot of its room's scene. Its state in a save
+ * is one integer, the *position* `stateIndex × every + phase`. Each beat a running object takes the sub-steps
+ * of its scale (held 0, slow 1, normal 2, hastened 8); every `every` sub-steps it moves to `next[state]`.
+ * In a `rest` state the object only moves on while hastened (a grown vine stays a vine, hastened it withers).
+ */
+export interface TimeObject {
+  /** Unique across the adventure (conditions and actions name it without the room). */
+  readonly id: Id;
+  /** Its hotspot in the room's scene (marked in the picture when the object reacts to a power, rule T1). */
+  readonly hs: Id;
+  /** Named states (text `obj.<id>.<state>`); the first is the default entry state. */
+  readonly states: readonly Id[];
+  /** Transition table: every state → its successor (total and deterministic; a state may lead to itself). */
+  readonly next: Readonly<Record<Id, Id>>;
+  /** Sub-steps per transition (default 2: one transition per beat at normal speed). */
+  readonly every?: number;
+  /** States where the process waits unless hastened. */
+  readonly rest?: readonly Id[];
+  /** Marks (rule T1): which powers reach it. An object without marks is part of the room but never affected. */
+  readonly holdable?: boolean;
+  /** Reached by `slow` and `hasten`. */
+  readonly scalable?: boolean;
+  readonly rewindable?: boolean;
+  /** The process runs only while this holds (e.g. the shutter closes once the plate is released). */
+  readonly trigger?: Cond;
+  /**
+   * Rules T4/T8: a power (or any power) refused while `when` holds — "a rewind into solid stone", "that would
+   * crush you". The first match shows `obj.<id>.blocked.<n>` and changes nothing (no beat passes).
+   */
+  readonly blocked?: readonly { readonly power?: Power; readonly when?: Cond }[];
+}
+
+/** One task of a room (§ 9.2). Stage n + 1 starts in the same room once stage n is solved; solved stages never reset. */
+export interface TimeStage {
+  /** Entry state of the room's objects for this stage (objects not listed start in their first state). */
+  readonly entry?: Readonly<Record<Id, Id>>;
+  readonly goal: Cond;
+  /** Harmless failure (§ 9.2): when it starts to hold, `room.<id>.failed.<n>` is shown; Reset room fixes it. */
+  readonly failure?: Cond;
+  /** Applied to the global state once, when the stage is solved (`room.<id>.solved.<n>` is shown). */
+  readonly solved?: readonly Effect[];
+}
+
+/** A rule inside a room (step 3 of a beat): whenever `when` holds, objects change state; repeated until settled. */
+export interface TimeRule {
+  readonly when: Cond;
+  readonly then: readonly ObjEffect[];
+}
+
+/** A closed, resettable time puzzle bound to one scene (§ 9.2). */
+export interface TimeRoom {
+  readonly id: Id;
+  readonly scene: Id;
+  readonly objects: readonly TimeObject[];
+  readonly rules?: readonly TimeRule[];
+  readonly stages: readonly TimeStage[];
+}
+
+export interface TimeContent {
+  /** Flag: how many lasting effects may be active at once (rule T5; the story raises it). */
+  readonly capacity: Id;
+  /** Flag per power: the power can be used while it is ≠ 0 (granted by the story). */
+  readonly powers: Readonly<Partial<Record<Power, Id>>>;
+  readonly rooms: readonly TimeRoom[];
+}
+
 export interface Ending {
   readonly id: Id;
   readonly when: Cond;
@@ -190,6 +276,8 @@ export interface Adventure {
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
   readonly duels?: readonly Duel[];
+  /** Adventure B: time rooms and the device (design § 9). */
+  readonly time?: TimeContent;
 }
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────────
@@ -205,7 +293,16 @@ export type Action =
   | { readonly a: 'select'; readonly item: Id | null }
   | { readonly a: 'hint'; readonly goal: Id }
   /** One move in the fight of the current scene (while the foe stands). */
-  | { readonly a: 'fight'; readonly move: Id };
+  | { readonly a: 'fight'; readonly move: Id }
+  /** Time rooms: use a power on a time object (1 beat); `k` = frames (remembered changes) to rewind (rewind only). */
+  | { readonly a: 'power'; readonly power: TimeEffect; readonly obj: Id }
+  | { readonly a: 'power'; readonly power: 'rewind'; readonly obj: Id; readonly k: number }
+  /** Ends a lasting effect (free: no beat). */
+  | { readonly a: 'release'; readonly obj: Id }
+  /** Lets `beats` beats pass (1–24). */
+  | { readonly a: 'wait'; readonly beats: number }
+  /** Restores the room's entry state of the current stage (free). */
+  | { readonly a: 'resetRoom' };
 
 // ── State ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -235,6 +332,28 @@ export interface AdventureState {
   log: string[];
   actions: number;
   ended: Id | null;
+  /** Adventure B only (present when the adventure has time rooms; older saves may lack it). */
+  time?: TimeState;
+}
+
+/** Time-room progress (design § 5.1, § 9). */
+export interface TimeState {
+  /** Solved stages per room (non-zero only). */
+  stages: Record<Id, number>;
+  /** The room in progress: only while its scene is the current scene and its current stage is unsolved. */
+  room: RoomRun | null;
+}
+
+export interface RoomRun {
+  id: Id;
+  /** Beats since the stage started (display only; never read by rules). */
+  beat: number;
+  /** Position per object: `stateIndex × every + phase`. */
+  objects: Record<Id, number>;
+  /** Lasting effects (≤ capacity). */
+  effects: Record<Id, TimeEffect>;
+  /** Per rewindable object: its last positions (a frame per change at a beat's end), oldest first, the current one last (≤ 24). */
+  history: Record<Id, number[]>;
 }
 
 // ── Outcomes ────────────────────────────────────────────────────────────────────────────────────
@@ -250,7 +369,17 @@ export type RefusalReason =
   | 'no-combination'
   | 'no-connection'
   | 'not-reachable'
-  | 'no-hint';
+  | 'no-hint'
+  /** Time rooms: the power is not granted yet. */
+  | 'no-power'
+  /** The object does not react to this power (rule T1). */
+  | 'not-marked'
+  /** The object is already under an effect (release it first). */
+  | 'busy'
+  /** All capacity is in use (rule T5). */
+  | 'capacity'
+  /** Rewinding further than the device remembers (rule T4). */
+  | 'beyond-memory';
 
 export type GameEvent =
   | { readonly type: 'gained'; readonly item: Id }
@@ -260,7 +389,8 @@ export type GameEvent =
   | { readonly type: 'dialogue'; readonly id: Id; readonly node: Id | null }
   | { readonly type: 'goal'; readonly goal: Id }
   | { readonly type: 'chapter'; readonly chapter: Id }
-  | { readonly type: 'ended'; readonly ending: Id };
+  | { readonly type: 'ended'; readonly ending: Id }
+  | { readonly type: 'room'; readonly room: Id; readonly stage: number; readonly outcome: 'solved' | 'failed' };
 
 export type Outcome =
   | { readonly ok: true; readonly text: readonly string[]; readonly events: readonly GameEvent[] }

@@ -274,7 +274,7 @@ describe('checkAdventure: exact boundaries', () => {
     expect(checkAdventure({ ...WATCHTOWER, endings: [] })).toEqual({
       errors: ['Invalid adventure "watchtower":\n- an adventure needs at least one ending'],
       warnings: [],
-      metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {} }
+      metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {}, rooms: {} }
     });
   });
 

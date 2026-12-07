@@ -8,7 +8,7 @@ import { textKeys } from '../text';
 import type { Adventure, Cond, Effect, Rule, Shape } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 
-export { abstractOf, keyOf, moves, readClues, startState, type AState, type Move } from './interpret';
+export { abstractOf, keyOf, moves, readClues, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
 
 /** Scene view box (docs/design/adventures.md § 6). */
@@ -17,6 +17,8 @@ export const VIEW_H = 900;
 /** 44 CSS px at the minimum scene width of 640 px. */
 export const MIN_TARGET = 110;
 export const DEFAULT_BUDGET = 200_000;
+/** Longest shortest solution of a time-room stage, in beats (design § 9.3). */
+export const MAX_ROOM_BEATS = 60;
 
 export type Catalogues = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
@@ -37,6 +39,8 @@ export interface CheckReport {
     /** Actions on the shortest path to any ending (-1: none). */
     readonly shortestSolution: number;
     readonly endings: Readonly<Record<string, number>>;
+    /** Time rooms: beats on the shortest solution per `room/stage` (the longest over the contexts it is entered in). */
+    readonly rooms: Readonly<Record<string, number>>;
   };
 }
 
@@ -53,6 +57,8 @@ const isRuleKey = (k: string): boolean => {
   if (kind === 'hs') return parts.length !== 4;
   // A fight's name is shown by the view's fight status, not by a rule.
   if (kind === 'duel') return parts[2] !== 'name' && parts[2] !== 'move';
+  // Time objects (`obj.<id>.<state>`, `obj.<id>.blocked.<n>`): every state must be seen at the end of some beat,
+  // every blocked power must be refusable — both count as shown.
   return true;
 };
 
@@ -85,6 +91,18 @@ function usage(adv: Adventure): { conds: Cond[]; effects: Effect[] } {
   adv.combinations.forEach((x) => rules(x.rules));
   adv.deductions.forEach((x) => rules(x.rules));
   for (const d of adv.duels ?? []) es.push(...(d.won ?? []));
+  for (const room of adv.time?.rooms ?? []) {
+    for (const st of room.stages) {
+      addCond(st.goal);
+      addCond(st.failure);
+      es.push(...(st.solved ?? []));
+    }
+    for (const r of room.rules ?? []) addCond(r.when);
+    for (const o of room.objects) {
+      addCond(o.trigger);
+      o.blocked?.forEach((b) => addCond(b.when));
+    }
+  }
   for (const d of adv.dialogues) for (const n of d.nodes) for (const o of n.options) {
     addCond(o.when);
     es.push(...(o.then ?? []));
@@ -131,8 +149,10 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
     };
     // The fight action plays any duel's turns too, so a duel's own flags count as read and written.
     const duelFlag = [...c.duels.values()].some((d) => [d.foe, d.self, d.step].includes(f));
+    // The device reads its capacity and power flags.
+    const deviceFlag = adv.time !== undefined && (adv.time.capacity === f || Object.values(adv.time.powers).includes(f));
     const written = duelFlag || startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e));
-    const read = duelFlag || readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
+    const read = duelFlag || deviceFlag || readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
     if (!written) errors.push(`flag "${f}" is never set`);
     if (!read) warnings.push(`flag "${f}" is never read`);
   }
@@ -186,6 +206,11 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
     const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
     errors.push(`scene-change loop: an action leads through more than ${MAX_HOPS} onEnter scene changes (the engine stops there): ${where}`);
   }
+  if (x.unsettled) {
+    const [from, action] = x.unsettled;
+    const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
+    errors.push(`time-room rules do not settle within 8 rounds (one change keeps causing another): ${where}`);
+  }
   if (x.truncated) errors.push(`state budget exceeded: more than ${x.states.length} reachable states — split the content into chapters or simplify a puzzle`);
   const finish = canFinish(x);
   const endings: Record<string, number> = Object.fromEntries(adv.endings.map((e) => [e.id, -1]));
@@ -211,11 +236,67 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   for (const i of c.items) if (!items.has(i)) errors.push(`item "${i}" can never be obtained`);
   for (const cl of c.clues) if (!clues.has(cl)) errors.push(`clue "${cl}" can never be learned`);
   for (const g of adv.goals) if (!goals.has(g.id)) warnings.push(`goal "${g.id}" is never done`);
-  for (const k of textKeys(adv)) if (isRuleKey(k) && !x.fired.has(k)) errors.push(`never shown: "${k}" (its rule, option or chapter can never fire)`);
+  for (const k of textKeys(adv)) {
+    if (!isRuleKey(k) || x.fired.has(k)) continue;
+    const isObjState = k.startsWith('obj.') && k.split('.').length === 3;
+    errors.push(isObjState ? `never shown: "${k}" (no beat ever ends with the time object in this state)` : `never shown: "${k}" (its rule, option or chapter can never fire)`);
+  }
   // Hints: every state where the player acts on their own has an open goal.
   const noGoal = x.states.findIndex((s) => s.ended === null && s.dialogue === null && openGoals(c, s).length === 0);
   if (noGoal >= 0) errors.push(`no open goal (so no hint) after: ${show(pathTo(x, noGoal))}`);
-  return { states: x.states.length, edges: x.edges.reduce((n, e) => n + e.length, 0), shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1, endings };
+  const rooms = x.truncated ? {} : roomChecks(x, errors);
+  return { states: x.states.length, edges: x.edges.reduce((n, e) => n + e.length, 0), shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1, endings, rooms };
+}
+
+/**
+ * Time rooms (§ 8.3.6, § 9.3): from every entry state the explorer reached (the target of a Reset room, so every
+ * context the room is entered in), the current stage must be solvable inside the room — explored beat by beat,
+ * so no reaction speed is assumed — and its shortest solution must take at most MAX_ROOM_BEATS beats.
+ */
+function roomChecks(x: Exploration, errors: string[]): Record<string, number> {
+  const entries = new Set<number>();
+  x.edges.forEach((out) => out.forEach(([a, j]) => a.a === 'resetRoom' && entries.add(j)));
+  const best: Record<string, number> = {};
+  const unsolvable = new Set<string>();
+  for (const j of [...entries].sort((a, b) => a - b)) {
+    const room = x.states[j]?.room;
+    if (!room) continue;
+    const stage = x.states[j]?.stages[room.id] ?? 0;
+    const key = `${room.id}/${stage}`;
+    const beats = shortestSolve(x, j, room.id, stage);
+    if (beats >= 0) best[key] = Math.max(best[key] ?? 0, beats);
+    else if (!unsolvable.has(key)) {
+      unsolvable.add(key);
+      errors.push(`time room "${room.id}" stage ${stage} cannot be solved from its entry state, reached by: ${show(pathTo(x, j))}`);
+    }
+  }
+  for (const [key, beats] of Object.entries(best)) {
+    if (beats > MAX_ROOM_BEATS) errors.push(`time room ${key}: the shortest solution takes ${beats} beats (at most ${MAX_ROOM_BEATS})`);
+  }
+  return best;
+}
+
+/** Fewest beats from state `from` until stage `stage` of room `id` is solved, moving only inside the room (-1: never). */
+function shortestSolve(x: Exploration, from: number, id: string, stage: number): number {
+  const dist = new Map<number, number>([[from, 0]]);
+  const buckets: number[][] = [[from]];
+  let found = -1;
+  for (let d = 0; d < buckets.length && (found < 0 || d < found); d++) {
+    for (const i of buckets[d] ?? []) {
+      if (dist.get(i) !== d) continue;
+      for (const [, j, b] of x.edges[i] ?? []) {
+        const t = x.states[j];
+        if (!t) continue;
+        if ((t.stages[id] ?? 0) > stage) {
+          if (found < 0 || d + b < found) found = d + b;
+        } else if (t.room?.id === id && (t.stages[id] ?? 0) === stage && (dist.get(j) ?? Infinity) > d + b) {
+          dist.set(j, d + b);
+          (buckets[d + b] ??= []).push(j);
+        }
+      }
+    }
+  }
+  return found;
 }
 
 /**
@@ -230,7 +311,7 @@ export function checkAdventure(adv: Adventure, opts: CheckOptions = {}): CheckRe
   try {
     c = compile(adv);
   } catch (e) {
-    return { errors: [(e as Error).message], warnings, metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {} } };
+    return { errors: [(e as Error).message], warnings, metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {}, rooms: {} } };
   }
   staticChecks(c, opts, errors, warnings);
   const metrics = dynamicChecks(c, explore(c, opts.budget ?? DEFAULT_BUDGET), errors, warnings);
