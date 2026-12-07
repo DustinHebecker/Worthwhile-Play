@@ -79,7 +79,7 @@ test('adventure-a: the whole prologue can be played with the keyboard only, thro
   await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.ended, s.scene]; }).toEqual([1, null, 'landing']);
 });
 
-test('adventure-a: prologue and chapters 1–6 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
+test('adventure-a: prologue and chapters 1–7 can be played by tapping the picture (with a reload on the way); actions open on it', async ({ page }) => {
   await startGame(page, 'adventure-a');
   const figure = root(page).locator('.wp-adv__figure');
   /** Tap a place on the picture and choose an action in the popover that opens there. */
@@ -272,8 +272,21 @@ test('adventure-a: prologue and chapters 1–6 can be played by tapping the pict
   await tap('records', 'use');
   await select('gaff');
   await tap('water-gate', 'useItem');
+  await id(page, 'chapter-continue').click();
+  // Chapter 7: the canals. Shut the upper paddle before the boat goes in; the eels are open only as they rise.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.quay.name'] as string);
+  await tap('pole', 'take');
+  await tap('fill-paddle', 'use');
+  await tap('fill-paddle', 'use');
+  await tap('lock', 'use');
+  await tap('empty-paddle', 'use');
+  await tap('weir', 'use');
+  await tap('lower-gate', 'use');
+  for (const m of ['brace', 'jab', 'brace', 'brace', 'jab']) await id(page, `move-${m}`).click();
+  await expect(id(page, 'fight')).toHaveCount(0);
+  await tap('tunnel', 'use');
   await expect(id(page, 'chapter-continue')).toBeVisible();
-  await expect.poll(async () => (await saved(page)).ended).toBe('council-end');
+  await expect.poll(async () => (await saved(page)).ended).toBe('canals-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

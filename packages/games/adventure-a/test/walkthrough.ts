@@ -155,4 +155,21 @@ export const CHAPTER_6_WALK: readonly Action[] = [
   { a: 'useItem', item: 'gaff', hs: 'water-gate' }
 ];
 
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];
+/** The eels circle, rise and drag: brace, jab, brace, then brace and jab again. */
+export const CHAPTER_7_WALK: readonly Action[] = [
+  { a: 'take', hs: 'pole' },
+  { a: 'use', hs: 'fill-paddle' },
+  { a: 'use', hs: 'fill-paddle' },
+  { a: 'use', hs: 'lock' },
+  { a: 'use', hs: 'empty-paddle' },
+  { a: 'use', hs: 'weir' },
+  { a: 'use', hs: 'lower-gate' },
+  { a: 'fight', move: 'brace' },
+  { a: 'fight', move: 'jab' },
+  { a: 'fight', move: 'brace' },
+  { a: 'fight', move: 'brace' },
+  { a: 'fight', move: 'jab' },
+  { a: 'use', hs: 'tunnel' }
+];
+
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK];
