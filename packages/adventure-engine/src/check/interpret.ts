@@ -89,14 +89,14 @@ export const abstractOf = (s: AdventureState): AState => ({
  * which things were picked up, learned or visited (that order only lays out lists), so states that differ
  * only in it behave alike — without this, every pickup order would count as a separate state.
  */
-export const keyOf = (s: AState): string => {
+export const keyOf = (s: AState, read?: ReadonlySet<string>): string => {
   const set = (xs: readonly string[]): string[] => [...xs].sort();
   return JSON.stringify([
     s.scene,
     Object.keys(s.flags).sort().map((f) => [f, s.flags[f]]),
     set(s.items),
     set(s.used),
-    set(s.clues),
+    set(read ? s.clues.filter((x) => read.has(x)) : s.clues),
     set(s.visited),
     set(s.goalsDone),
     s.dialogue && [s.dialogue.id, s.dialogue.node],
@@ -106,6 +106,29 @@ export const keyOf = (s: AState): string => {
     s.room && [s.room.id, ...[s.room.objects, s.room.effects, s.room.history].map((rec) => Object.keys(rec).sort().map((k) => [k, rec[k]]))]
   ]);
 };
+
+/**
+ * The clues some rule can tell apart: read by a condition (`knows`), part of a deduction, or answered by a
+ * hotspot when shown. Any other clue only fills the journal — no rule, goal or action depends on it — so
+ * the explorer may leave it out of a state's identity (`keyOf(s, readClues(c))`). Without this, every
+ * optional clue learned in an early chapter would double the states of every later chapter.
+ */
+export function readClues(c: Compiled): ReadonlySet<string> {
+  const read = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        if (k === 'knows' && typeof x === 'string') read.add(x);
+        walk(x);
+      }
+    }
+  };
+  walk(c.adv);
+  for (const d of c.adv.deductions) d.clues.forEach((x) => read.add(x));
+  for (const h of c.hotspots.values()) Object.keys(h.clues ?? {}).forEach((x) => read.add(x));
+  return read;
+}
 
 const flagOf = (s: AState, f: string): number => (Object.hasOwn(s.flags, f) ? (s.flags[f] as number) : 0);
 
@@ -511,12 +534,13 @@ export function moves(c: Compiled, s: AState): Move[] {
     const [x, y] = ded.clues;
     if (s.clues.indexOf(x) >= 0 && s.clues.indexOf(y) >= 0) attempt({ a: 'deduce', x, y }, (run) => run.rule(ded.rules, (n) => deduceKey(x, y, n)));
   }
-  // Fight moves in the scene's fight while its foe stands (looked up independently of the engine).
-  for (const d of c.adv.duels ?? []) {
-    if (d.scene !== s.scene || flagOf(s, d.foe) >= (c.flags.get(d.foe) ?? 0)) continue;
-    for (const mv of d.moves) {
+  // Fight moves in the scene's fight while its foe stands (looked up independently of the engine). Several
+  // fights in one scene are phases: only the first one still standing, in declaration order, is fought.
+  const fight = (c.adv.duels ?? []).find((d) => d.scene === s.scene && flagOf(s, d.foe) < (c.flags.get(d.foe) ?? 0));
+  if (fight) {
+    for (const mv of fight.moves) {
       attempt({ a: 'fight', move: mv.id }, (run) => {
-        run.effects([{ duel: d.id, move: mv.id }], 0);
+        run.effects([{ duel: fight.id, move: mv.id }], 0);
         return true;
       });
     }

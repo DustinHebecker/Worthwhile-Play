@@ -1,5 +1,8 @@
 import { svg, type ArtProvider, type AdventureState, type Scene } from '@wp/adventure-engine';
 import { SHAPES } from './structure';
+import { ART_LATE_A } from './art-late-a';
+import { ART_LATE_B } from './art-late-b';
+import { ART_LATE_C } from './art-late-c';
 
 /**
  * Code-drawn scenes for Adventure A (owner decision Q1: vector art drawn in code, swappable later).
@@ -7,7 +10,7 @@ import { SHAPES } from './structure';
  * rim highlights, and texture drawn as fine lines (wood grain, stone joints, roof tiles). Mist is only a light
  * hint near the horizon. Objects are drawn where the structure puts their hotspots (`SHAPES`) and carry a
  * warmer rim light than the decoration around them; a changed state (lamp taken, chain open, key fished out,
- * beam levered aside, bell roped, warden called, gate open, a card read, the stacks unlocked, the furnace opened, the hound beaten, the records opened, the water-gate unchained and lifted) changes the picture. Pictures carry no information
+ * beam levered aside, bell roped, warden called, gate open, a card read, the stacks unlocked, the furnace opened, the hound beaten, the records opened, the water-gate unchained and lifted, the punt pole taken, a paddle or the weir opened, the lock filled or emptied, the eels circling, rising, dragging or gone) changes the picture. Pictures carry no information
  * that the text does not: they are decoration for sighted players. Irregular scatter uses a deterministic hash,
  * so a scene always draws the same.
  *
@@ -17,34 +20,34 @@ import { SHAPES } from './structure';
 type Attrs = Record<string, string | number>;
 type Stop = readonly [number, string, number?];
 
-const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
+export const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
   const el = svg('g', attrs);
   el.append(...children);
   return el;
 };
-const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
-const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
-const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
+export const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
+export const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
+export const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
 /** A stroked, unfilled path (texture lines, ropes, outlines). */
-const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
+export const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
   path(d, 'none', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra });
 
-function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
+export function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
   const grad = svg('linearGradient', vertical ? { id, x1: 0, y1: 0, x2: 0, y2: 1 } : { id, x1: 0, y1: 0, x2: 1, y2: 0 });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
+export function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
   const grad = svg('radialGradient', { id });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-const defs = (...children: SVGElement[]): SVGDefsElement => {
+export const defs = (...children: SVGElement[]): SVGDefsElement => {
   const d = svg('defs');
   d.append(...children);
   return d;
 };
-function clip(id: string, d: string): SVGClipPathElement {
+export function clip(id: string, d: string): SVGClipPathElement {
   const c = svg('clipPath', { id });
   c.append(path(d, '#000'));
   return c;
@@ -53,20 +56,20 @@ function clip(id: string, d: string): SVGClipPathElement {
 // ---------------------------------------------------------------------------------------------------------
 // Geometry helpers (all return path data strings, so many shapes share one element).
 
-const r1 = (v: number): number => Math.round(v * 10) / 10;
-const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
+export const r1 = (v: number): number => Math.round(v * 10) / 10;
+export const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
 /** Deterministic pseudo-random value in [0, 1) for decorative scatter. */
-const hash = (i: number, k = 0): number => {
+export const hash = (i: number, k = 0): number => {
   const v = Math.sin(i * 127.1 + k * 311.7 + 0.5) * 43758.5453;
   return v - Math.floor(v);
 };
-const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
-const ell = (cx: number, cy: number, rx: number, ry: number): string =>
+export const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
+export const ell = (cx: number, cy: number, rx: number, ry: number): string =>
   `M${r1(cx - rx)} ${r1(cy)}a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(2 * rx)} 0a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(-2 * rx)} 0Z`;
-const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
+export const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
 
 /** Gently wavy grain lines inside a box (horizontal unless `vertical`). */
-function grain(x: number, y: number, w: number, h: number, count: number, seed: number, vertical = false): string {
+export function grain(x: number, y: number, w: number, h: number, count: number, seed: number, vertical = false): string {
   return range(count)
     .map((i) => {
       const t = (i + 0.3 + hash(i, seed) * 0.4) / count;
@@ -84,7 +87,7 @@ function grain(x: number, y: number, w: number, h: number, count: number, seed: 
 }
 
 /** Board seams plus grain for a surface of vertical (or horizontal) boards. */
-function boards(x: number, y: number, w: number, h: number, boardW: number, seed: number, vertical = true): { seams: string; grain: string } {
+export function boards(x: number, y: number, w: number, h: number, boardW: number, seed: number, vertical = true): { seams: string; grain: string } {
   const n = Math.max(1, Math.round((vertical ? w : h) / boardW));
   const size = (vertical ? w : h) / n;
   let seams = '';
@@ -102,7 +105,7 @@ function boards(x: number, y: number, w: number, h: number, boardW: number, seed
 }
 
 /** Running-bond stone joints inside a box. */
-function masonry(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number): string {
+export function masonry(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number): string {
   let d = '';
   for (let r = 0; r * rowH < h - 2; r++) {
     const top = y + r * rowH;
@@ -118,7 +121,7 @@ function masonry(x: number, y: number, w: number, h: number, rowH: number, stone
 }
 
 /** Scalloped tile rows on a roof face that runs from a top edge (xl0..xr0 at y0) to an eave (xl1..xr1 at y1). */
-function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y1: number, rowH: number, tileW: number): string {
+export function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y1: number, rowH: number, tileW: number): string {
   let d = '';
   for (let y = y0 + rowH; y <= y1 + 0.1; y += rowH) {
     const f = (y - y0) / (y1 - y0);
@@ -137,17 +140,17 @@ function tiles(xl0: number, xr0: number, y0: number, xl1: number, xr1: number, y
 }
 
 /** A flat cloud: a union of ellipses. */
-const cloud = (x: number, y: number, w: number, seed: number): string =>
+export const cloud = (x: number, y: number, w: number, seed: number): string =>
   range(5)
     .map((i) => ell(x + w * (0.12 + i * 0.19), y - hash(i, seed) * w * 0.06, w * (0.12 + hash(i, seed + 1) * 0.06), w * (0.045 + hash(i, seed + 2) * 0.03)))
     .join('') + ell(x + w / 2, y + w * 0.02, w * 0.5, w * 0.035);
 
 /** Small birds in flight as two-arc strokes. */
-const birds = (pts: readonly (readonly [number, number, number])[]): string =>
+export const birds = (pts: readonly (readonly [number, number, number])[]): string =>
   pts.map(([x, y, s]) => `M${x - s} ${y}q${s / 2} ${-s * 0.6} ${s} 0q${s / 2} ${-s * 0.6} ${s} 0`).join('');
 
 /** Grass tufts scattered along a line from (x0, y0) to (x1, y1). */
-function tufts(x0: number, y0: number, x1: number, y1: number, count: number, size: number, seed: number): string {
+export function tufts(x0: number, y0: number, x1: number, y1: number, count: number, size: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const t = (i + hash(i, seed)) / count;
@@ -163,7 +166,7 @@ function tufts(x0: number, y0: number, x1: number, y1: number, count: number, si
 }
 
 /** Reed stems and their seed heads, rising from a base line. */
-function reeds(x0: number, x1: number, base: number, minH: number, maxH: number, count: number, seed: number): { stems: string; heads: string } {
+export function reeds(x0: number, x1: number, base: number, minH: number, maxH: number, count: number, seed: number): { stems: string; heads: string } {
   let stems = '';
   let heads = '';
   for (let i = 0; i < count; i++) {
@@ -178,7 +181,7 @@ function reeds(x0: number, x1: number, base: number, minH: number, maxH: number,
 }
 
 /** Short horizontal ripple strokes in a band of water; longer towards the viewer. */
-function ripples(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
+export function ripples(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const v = (i + hash(i, seed)) / count;
@@ -191,7 +194,7 @@ function ripples(x0: number, x1: number, y0: number, y1: number, count: number, 
 }
 
 /** Chain links along a quadratic curve. */
-function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, count: number): string {
+export function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, count: number): string {
   return range(count + 1)
     .map((i) => {
       const t = i / count;
@@ -203,13 +206,13 @@ function chainLinks(x0: number, y0: number, cx: number, cy: number, x1: number, 
 }
 
 /** Rising chimney smoke: puffs that grow and drift. */
-const smoke = (x: number, y: number, seed: number, count = 6): string =>
+export const smoke = (x: number, y: number, seed: number, count = 6): string =>
   range(count)
     .map((i) => ell(x + i * i * 2.6 + (hash(i, seed) - 0.5) * 6, y - i * 18, 5 + i * 2.4, 4 + i * 1.6))
     .join('');
 
 /** A window with frame, glazing bars and sill; lit windows glow warm. */
-function windowPane(x: number, y: number, w: number, h: number, lit: boolean, frame = '#2a211a'): SVGGElement {
+export function windowPane(x: number, y: number, w: number, h: number, lit: boolean, frame = '#2a211a'): SVGGElement {
   return g(
     {},
     lit ? ellipse(x + w / 2, y + h / 2, w * 1.4, h * 1.2, 'url(#adva-winglow)') : g({}),
@@ -223,7 +226,7 @@ function windowPane(x: number, y: number, w: number, h: number, lit: boolean, fr
 }
 
 /** A standing barrel with staves, hoops and a rim highlight; `base` is the bottom edge. */
-function barrel(x: number, base: number, w: number, h: number, seed: number): SVGGElement {
+export function barrel(x: number, base: number, w: number, h: number, seed: number): SVGGElement {
   const top = base - h;
   const bulge = w * 0.08;
   const staves = range(4)
@@ -245,7 +248,7 @@ function barrel(x: number, base: number, w: number, h: number, seed: number): SV
 }
 
 /** A wooden crate with frame boards, a diagonal brace and nails. */
-function crate(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
+export function crate(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
   const nails = [ell(x + 6, y + 6, 1.6, 1.6), ell(x + w - 6, y + 6, 1.6, 1.6), ell(x + 6, y + h - 6, 1.6, 1.6), ell(x + w - 6, y + h - 6, 1.6, 1.6)].join('');
   const b = boards(x, y, w, h, h / 3, seed, false);
   return g(
@@ -264,18 +267,18 @@ function crate(x: number, y: number, w: number, h: number, seed: number): SVGGEl
 // ---------------------------------------------------------------------------------------------------------
 // Shared palette bits.
 
-const SHADOW = '#0b0d12';
-const DARK_WOOD = '#3a2c21';
-const RIM = '#f2d3a0'; // warm rim light: marks objects you can interact with
+export const SHADOW = '#0b0d12';
+export const DARK_WOOD = '#3a2c21';
+export const RIM = '#f2d3a0'; // warm rim light: marks objects you can interact with
 
 /** A soft horizontal mist band (a light hint only). */
-const mist = (id: string, y: number, h: number, opacity: number) => rect(-50, y, 1700, h, `url(#${id})`, { opacity, rx: h / 2 });
+export const mist = (id: string, y: number, h: number, opacity: number) => rect(-50, y, 1700, h, `url(#${id})`, { opacity, rx: h / 2 });
 
 // ---------------------------------------------------------------------------------------------------------
 // Jetty
 
 /** Drowned towers far out in the lake (the goal of the adventure). */
-function towers(): SVGGElement {
+export function towers(): SVGGElement {
   const c = '#46505f';
   const slits = [box(312, 400, 5, 12), box(312, 430, 5, 12), box(398, 350, 8, 16), box(398, 390, 8, 16), box(398, 430, 8, 14), box(482, 415, 5, 12), box(1196, 380, 8, 16), box(1196, 420, 8, 14)].join('');
   return g(
@@ -287,7 +290,7 @@ function towers(): SVGGElement {
   );
 }
 
-function jetty(state: Readonly<AdventureState>): SVGGElement {
+export function jetty(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.jetty;
   const lampTaken = state.items.includes('lamp') || state.used.includes('lamp');
   const chainOpen = (state.flags['chain-open'] ?? 0) > 0;
@@ -558,7 +561,7 @@ interface House {
 }
 
 /** A house in the back row, long side facing the square, with a tiled roof. */
-function backHouse(h: House): SVGGElement {
+export function backHouse(h: House): SVGGElement {
   const base = 548;
   const b = boards(h.x, h.eaveY, h.w, base - h.eaveY, 18, h.seed, false);
   const roofD = `M${h.x - 14} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY} L${h.x + h.w + 14} ${h.eaveY + 4} Z`;
@@ -578,7 +581,7 @@ function backHouse(h: House): SVGGElement {
   );
 }
 
-function square(state: Readonly<AdventureState>): SVGGElement {
+export function square(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.square;
   const read = state.clues.includes('heron-notches');
   const b = s.board;
@@ -783,7 +786,7 @@ function square(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Hut
 
-function hut(state: Readonly<AdventureState>): SVGGElement {
+export function hut(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.hut;
   const oilTaken = state.items.includes('oil') || state.used.includes('oil');
   const f = s.flask;
@@ -1010,20 +1013,20 @@ function hut(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Chapter 1: the keepers' shore. Shared bits.
 
-const has = (state: Readonly<AdventureState>, item: string): boolean => state.items.includes(item) || state.used.includes(item);
-const isSet = (state: Readonly<AdventureState>, flag: string): boolean => (state.flags[flag] ?? 0) > 0;
+export const has = (state: Readonly<AdventureState>, item: string): boolean => state.items.includes(item) || state.used.includes(item);
+export const isSet = (state: Readonly<AdventureState>, flag: string): boolean => (state.flags[flag] ?? 0) > 0;
 
-const DUSK: readonly Stop[] = [[0, '#212a3c'], [0.45, '#4c5370'], [0.82, '#a98479'], [1, '#e2b48c']];
-const MIST: readonly Stop[] = [[0, '#e3e6eb', 0], [0.3, '#e3e6eb', 1], [0.7, '#e3e6eb', 1], [1, '#e3e6eb', 0]];
-const WIN_GLOW: readonly Stop[] = [[0, '#ffc06a', 0.45], [1, '#ffc06a', 0]];
-const JOINT = '#3f3b37';
-const STONE_LIT = '#9a938a';
-const WEED = '#56633f';
-const IRON = '#2f343b';
-const STAIN = '#2d3129';
+export const DUSK: readonly Stop[] = [[0, '#212a3c'], [0.45, '#4c5370'], [0.82, '#a98479'], [1, '#e2b48c']];
+export const MIST: readonly Stop[] = [[0, '#e3e6eb', 0], [0.3, '#e3e6eb', 1], [0.7, '#e3e6eb', 1], [1, '#e3e6eb', 0]];
+export const WIN_GLOW: readonly Stop[] = [[0, '#ffc06a', 0.45], [1, '#ffc06a', 0]];
+export const JOINT = '#3f3b37';
+export const STONE_LIT = '#9a938a';
+export const WEED = '#56633f';
+export const IRON = '#2f343b';
+export const STAIN = '#2d3129';
 
 /** Dry cracks in a mud flat: short zigzags with a side branch, larger towards the viewer (`y1`). */
-function cracks(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
+export function cracks(x0: number, x1: number, y0: number, y1: number, count: number, seed: number): string {
   let d = '';
   for (let i = 0; i < count; i++) {
     const v = (i + hash(i, seed)) / count;
@@ -1042,7 +1045,7 @@ function cracks(x0: number, x1: number, y0: number, y1: number, count: number, s
 }
 
 /** Pebbles as small flat ellipses, larger towards the viewer. */
-function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, size = 6): string {
+export function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, size = 6): string {
   return range(count)
     .map((i) => {
       const v = hash(i, seed + 1);
@@ -1053,7 +1056,7 @@ function pebbles(x0: number, x1: number, y0: number, y1: number, count: number, 
 }
 
 /** Strands of dried weed hanging down from a line. */
-function weedHang(x0: number, x1: number, y: number, count: number, len: number, seed: number): string {
+export function weedHang(x0: number, x1: number, y: number, count: number, len: number, seed: number): string {
   return range(count)
     .map((i) => {
       const x = x0 + ((x1 - x0) * (i + hash(i, seed))) / count;
@@ -1065,10 +1068,10 @@ function weedHang(x0: number, x1: number, y: number, count: number, len: number,
 }
 
 /** Bird footprints across mud: three toes each. */
-const prints = (pts: readonly (readonly [number, number])[]): string => pts.map(([x, y]) => `M${x} ${y}l-6 -7M${x} ${y}l0 -9M${x} ${y}l6 -7M${x} ${y}l0 3`).join('');
+export const prints = (pts: readonly (readonly [number, number])[]): string => pts.map(([x, y]) => `M${x} ${y}l-6 -7M${x} ${y}l0 -9M${x} ${y}l6 -7M${x} ${y}l0 3`).join('');
 
 /** An empty window opening in a drowned house: dark hole, a rotten frame remnant and a stone sill. */
-function emptyWindow(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
+export function emptyWindow(x: number, y: number, w: number, h: number, seed: number): SVGGElement {
   return g(
     {},
     rect(x - 5, y - 5, w + 10, h + 10, '#4b4744'),
@@ -1097,7 +1100,7 @@ interface ShoreHouse {
 }
 
 /** A stone house that stood under water for a century: stained walls, tide lines, weed, an open door. */
-function shoreHouse(h: ShoreHouse): SVGGElement {
+export function shoreHouse(h: ShoreHouse): SVGGElement {
   const roofD = `M${h.x - 12} ${h.eaveY + 4} L${h.x + h.inset} ${h.ridgeY} L${h.x + h.w - h.inset} ${h.ridgeY} L${h.x + h.w + 12} ${h.eaveY + 4} Z`;
   const wallH = h.base - h.eaveY;
   const hole = h.hole ? path(`M${h.x + h.w * 0.45} ${h.eaveY + 2} L${h.x + h.w * 0.5} ${h.ridgeY + 14} L${h.x + h.w * 0.66} ${h.ridgeY + 22} L${h.x + h.w * 0.7} ${h.eaveY + 2} Z`, '#15171b') : g({});
@@ -1134,7 +1137,7 @@ function shoreHouse(h: ShoreHouse): SVGGElement {
 }
 
 /** A big dam wall face: blocks, buttresses, weep stains and a parapet. `top` is the crest line at x0..x1. */
-function damFace(x0: number, x1: number, top: number, bottom: number, seed: number, far = false): SVGGElement {
+export function damFace(x0: number, x1: number, top: number, bottom: number, seed: number, far = false): SVGGElement {
   const face = far ? '#4f566b' : '#5a5f6c';
   const joints = far ? '#454b5e' : '#454955';
   const pillars = range(Math.floor((x1 - x0) / 170))
@@ -1163,7 +1166,7 @@ function damFace(x0: number, x1: number, top: number, bottom: number, seed: numb
 // ---------------------------------------------------------------------------------------------------------
 // Landing
 
-function landing(state: Readonly<AdventureState>): SVGGElement {
+export function landing(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.landing;
   const keyGone = has(state, 'gate-key');
   const k = s.keeper;
@@ -1360,7 +1363,7 @@ function landing(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Lane
 
-function lane(state: Readonly<AdventureState>): SVGGElement {
+export function lane(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.lane;
   const towerOpen = isSet(state, 'tower-open');
   const wardenUp = isSet(state, 'warden-called');
@@ -1612,7 +1615,7 @@ function lane(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Boathouse (inside)
 
-function boathouse(state: Readonly<AdventureState>): SVGGElement {
+export function boathouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.boathouse;
   const ropeGone = has(state, 'rope');
   const poleGone = has(state, 'pole') || has(state, 'rake');
@@ -1793,7 +1796,7 @@ function boathouse(state: Readonly<AdventureState>): SVGGElement {
 // Bell chamber
 
 /** Faint old carvings scattered over the wall: tallies, waves, small boats. */
-function carvings(seed: number, spots: readonly (readonly [number, number])[]): string {
+export function carvings(seed: number, spots: readonly (readonly [number, number])[]): string {
   return spots
     .map(([x, y], i) => {
       const kind = Math.floor(hash(i, seed) * 3);
@@ -1804,7 +1807,7 @@ function carvings(seed: number, spots: readonly (readonly [number, number])[]): 
     .join('');
 }
 
-function tower(state: Readonly<AdventureState>): SVGGElement {
+export function tower(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.tower;
   const roped = isSet(state, 'bell-rope');
   const mk = s.marks;
@@ -1960,7 +1963,7 @@ function tower(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Gatehouse
 
-function gatehouse(state: Readonly<AdventureState>): SVGGElement {
+export function gatehouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gatehouse;
   const called = isSet(state, 'warden-called');
   const win = { x: 670, y: 282, w: 240, h: 200 };
@@ -2109,7 +2112,7 @@ function gatehouse(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Gate of the sluice works
 
-function gate(state: Readonly<AdventureState>): SVGGElement {
+export function gate(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gate;
   const open = isSet(state, 'gate-open');
   const gt = s.gate;
@@ -2273,24 +2276,24 @@ function gate(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Chapter 2: inside the dam. Shared bits: cold stone and iron, brass fittings, a few hanging lamps, dripping water.
 
-const VAULT_DARK = '#1a1d23';
-const WALL = '#474c56';
-const WALL_JOINT = '#2b2f36';
-const WALL_LIT = '#9aa0ab';
-const PIER = '#555b66';
-const BRASS = '#b58c3e';
-const BRASS_DARK = '#5c4720';
-const BRASS_LIT = '#f0d48e';
-const IRON_LIT = '#7d848e';
-const BLACK_WATER = '#06080b';
-const DROP = '#b9c6d6';
-const LAMP_GLOW: readonly Stop[] = [[0, '#ffcf86', 0.42], [0.35, '#ffb35c', 0.15], [1, '#ffb35c', 0]];
-const STONE_FLOOR: readonly Stop[] = [[0, '#3a3d44'], [1, '#202328']];
+export const VAULT_DARK = '#1a1d23';
+export const WALL = '#474c56';
+export const WALL_JOINT = '#2b2f36';
+export const WALL_LIT = '#9aa0ab';
+export const PIER = '#555b66';
+export const BRASS = '#b58c3e';
+export const BRASS_DARK = '#5c4720';
+export const BRASS_LIT = '#f0d48e';
+export const IRON_LIT = '#7d848e';
+export const BLACK_WATER = '#06080b';
+export const DROP = '#b9c6d6';
+export const LAMP_GLOW: readonly Stop[] = [[0, '#ffcf86', 0.42], [0.35, '#ffb35c', 0.15], [1, '#ffb35c', 0]];
+export const STONE_FLOOR: readonly Stop[] = [[0, '#3a3d44'], [1, '#202328']];
 
 type Creature = 'heron' | 'fish' | 'frog';
 
 /** A stone wall face: fill, joints with a faint lit lower edge, and darker weep stains. */
-function stoneWall(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number, fill = WALL): SVGGElement {
+export function stoneWall(x: number, y: number, w: number, h: number, rowH: number, stoneW: number, seed: number, fill = WALL): SVGGElement {
   const joints = masonry(x, y, w, h, rowH, stoneW, seed);
   const weeps = range(Math.round(w / 55))
     .map((i) => box(x + w * hash(i, seed + 5), y + h * hash(i, seed + 6) * 0.25, 2 + hash(i, seed + 7) * 5, h * (0.12 + hash(i, seed + 8) * 0.45)))
@@ -2305,10 +2308,10 @@ function stoneWall(x: number, y: number, w: number, h: number, rowH: number, sto
 }
 
 /** An arched opening (or its outline): straight jambs from `bottom` up to `spring`, a round head. */
-const archD = (x: number, w: number, spring: number, bottom: number): string => `M${x} ${bottom}V${spring}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${spring}V${bottom}`;
+export const archD = (x: number, w: number, spring: number, bottom: number): string => `M${x} ${bottom}V${spring}A${w / 2} ${w / 2} 0 0 1 ${x + w} ${spring}V${bottom}`;
 
 /** Wedge-stone joints of an arch ring: from radius r out to r + depth. */
-function voussoirs(cx: number, spring: number, r: number, depth: number, count: number): string {
+export function voussoirs(cx: number, spring: number, r: number, depth: number, count: number): string {
   return range(count + 1)
     .map((i) => {
       const a = Math.PI * (i / count);
@@ -2318,7 +2321,7 @@ function voussoirs(cx: number, spring: number, r: number, depth: number, count: 
 }
 
 /** A stone arch ring with wedge joints and a lit outer edge, around an opening of width w. */
-function archRing(x: number, w: number, spring: number, bottom: number, depth: number, count: number, fill = PIER): SVGGElement {
+export function archRing(x: number, w: number, spring: number, bottom: number, depth: number, count: number, fill = PIER): SVGGElement {
   const r = w / 2;
   const cx = x + r;
   return g(
@@ -2330,7 +2333,7 @@ function archRing(x: number, w: number, spring: number, bottom: number, depth: n
 }
 
 /** A lamp hanging on a chain from `top`, its body at y; lights a soft pool around it. */
-function hangingLamp(x: number, top: number, y: number, glow: string): SVGGElement {
+export function hangingLamp(x: number, top: number, y: number, glow: string): SVGGElement {
   const n = Math.max(2, Math.round((y - top) / 12));
   return g(
     {},
@@ -2346,7 +2349,7 @@ function hangingLamp(x: number, top: number, y: number, glow: string): SVGGEleme
 }
 
 /** Water dripping from the vault: a drop hanging and one falling over each puddle, rings where they land. Spots are [x, top, floor]. */
-function drips(spots: readonly (readonly [number, number, number])[], seed: number): SVGGElement {
+export function drips(spots: readonly (readonly [number, number, number])[], seed: number): SVGGElement {
   let drops = '';
   let pools = '';
   let rings = '';
@@ -2360,7 +2363,7 @@ function drips(spots: readonly (readonly [number, number, number])[], seed: numb
 }
 
 /** Flagstone joints in perspective from y0 down to the bottom edge, running towards a vanishing point (vx, vy). */
-function flagstones(y0: number, vx: number, vy: number, seed: number): string {
+export function flagstones(y0: number, vx: number, vy: number, seed: number): string {
   let d = '';
   for (let r = 0, y = y0; y < 900; r++) {
     const h = 20 + r * 14;
@@ -2376,7 +2379,7 @@ function flagstones(y0: number, vx: number, vy: number, seed: number): string {
 }
 
 /** The tally board's creature glyphs (heron, fish, frog), centred on (x, y) and scaled by k. */
-function creature(kind: Creature, x: number, y: number, k: number, color: string): SVGGElement {
+export function creature(kind: Creature, x: number, y: number, k: number, color: string): SVGGElement {
   const at = { transform: `translate(${x} ${y}) scale(${k})` };
   if (kind === 'heron') return g(at, line('M-4 22l0 -16M4 22l0 -16M-12 -4q-6 -12 2 -22l-14 4', color, 3), ellipse(0, 0, 14, 7, color));
   if (kind === 'fish') return g(at, ellipse(-6, 0, 20, 10, color), path('M11 0l14 -10l0 20Z', color));
@@ -2384,11 +2387,11 @@ function creature(kind: Creature, x: number, y: number, k: number, color: string
 }
 
 /** The keepers' mark: a ring around a wave, a sluice post rising from it and a sill below. */
-const keepersMark = (x: number, y: number, s: number): string =>
+export const keepersMark = (x: number, y: number, s: number): string =>
   ell(x, y, s, s) + `M${r1(x - s * 0.62)} ${r1(y + s * 0.12)}q${r1(s * 0.31)} ${r1(-s * 0.32)} ${r1(s * 0.62)} 0t${r1(s * 0.62)} 0` + seg(x, y - s * 0.78, x, y - s * 0.16) + seg(x - s * 0.36, y + s * 0.52, x + s * 0.36, y + s * 0.52);
 
 /** The vault over a works room: a dark barrel vault with courses, a rib along its lunette and ribs over the piers. */
-function vault(fill: string, lunetteY: number, apexY: number, piers: readonly number[], seed: number): SVGGElement {
+export function vault(fill: string, lunetteY: number, apexY: number, piers: readonly number[], seed: number): SVGGElement {
   const q = (dy: number) => `M-20 ${lunetteY - dy}Q800 ${apexY - dy} 1620 ${lunetteY - dy}`;
   const lun = (x: number) => {
     const t = (x + 20) / 1640;
@@ -2415,7 +2418,7 @@ function vault(fill: string, lunetteY: number, apexY: number, piers: readonly nu
 }
 
 /** Steps going down into a well in the floor: treads darkening towards the far end, nosings, side walls and a lit lip. */
-function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: number, steps: number, seed: number): SVGGElement {
+export function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: number, steps: number, seed: number): SVGGElement {
   let treads = '';
   let noses = '';
   const fills: string[] = [];
@@ -2448,7 +2451,7 @@ function stairWell(xl: number, xr: number, nearY: number, farY: number, inset: n
 // ---------------------------------------------------------------------------------------------------------
 // Hall
 
-function hall(): SVGGElement {
+export function hall(): SVGGElement {
   const s = SHAPES.hall;
   const o = s.out;
   const l = s.lodge;
@@ -2612,7 +2615,7 @@ function hall(): SVGGElement {
 // Lodge
 
 /** A row of logbooks standing on a shelf (base y), in three cloth colours; returns one path per colour plus their bands. */
-function logbooks(x0: number, x1: number, base: number, seed: number): { covers: [string, string, string]; bands: string } {
+export function logbooks(x0: number, x1: number, base: number, seed: number): { covers: [string, string, string]; bands: string } {
   const covers: [string, string, string] = ['', '', ''];
   let bands = '';
   let x = x0;
@@ -2631,7 +2634,7 @@ function logbooks(x0: number, x1: number, base: number, seed: number): { covers:
   return { covers, bands };
 }
 
-function lodge(state: Readonly<AdventureState>): SVGGElement {
+export function lodge(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.lodge;
   const crankGone = has(state, 'crank');
   const canGone = has(state, 'oil-can');
@@ -2855,7 +2858,7 @@ function lodge(state: Readonly<AdventureState>): SVGGElement {
 }
 
 /** The near arch we came through, framing the left edge: a dark pier whose soffit curves away overhead. */
-function nearArch(x: number): SVGGElement {
+export function nearArch(x: number): SVGGElement {
   const curve = `M${x + 300} -20Q${x + 40} -4 ${x} 320V900`;
   const joints =
     range(14).map((i) => seg(-20, 340 + i * 42, x, 340 + i * 42)).join('') +
@@ -2888,7 +2891,7 @@ interface SluiceWheel {
 }
 
 /** A sluice wheel on its stone plinth: iron rim with handle knobs, a marked plate above, a dial with a pointer below. */
-function sluiceWheel(w: SluiceWheel): SVGGElement {
+export function sluiceWheel(w: SluiceWheel): SVGGElement {
   const { cx, cy, r } = w;
   const base = 700;
   const plinthTop = cy + Math.round(r * 0.55);
@@ -3006,7 +3009,7 @@ function sluiceWheel(w: SluiceWheel): SVGGElement {
   );
 }
 
-function gallery(state: Readonly<AdventureState>): SVGGElement {
+export function gallery(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gallery;
   const floorY = 700;
   const centre = (k: Creature) => s[k].x + s[k].w / 2;
@@ -3105,14 +3108,14 @@ function gallery(state: Readonly<AdventureState>): SVGGElement {
 // Gauge room
 
 /** Small brass-plate signs for what a gauge measures: a book (reading room), steps (stair shaft), a basin (sump). */
-function gaugeSign(kind: 'room' | 'stair' | 'sump', x: number, y: number): string {
+export function gaugeSign(kind: 'room' | 'stair' | 'sump', x: number, y: number): string {
   if (kind === 'room') return `M${x - 16} ${y - 8}q8 -4 16 0q8 -4 16 0v18q-8 -4 -16 0q-8 -4 -16 0ZM${x} ${y - 8}v18`;
   if (kind === 'stair') return `M${x - 18} ${y + 12}h8v-7h8v-7h8v-7h8v-7h4`;
   return `M${x - 18} ${y - 6}q0 16 18 16q18 0 18 -16ZM${x - 22} ${y - 6}h44`;
 }
 
 /** A glass gauge column in a brass frame: water up to `level` of `max`, a float on it, scratched marks beside it. */
-function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'stair' | 'sump', seed: number): SVGGElement {
+export function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'stair' | 'sump', seed: number): SVGGElement {
   const top = 274;
   const bottom = 646;
   const h = bottom - top;
@@ -3153,7 +3156,7 @@ function gaugeColumn(cx: number, level: number, max: number, kind: 'room' | 'sta
   );
 }
 
-function gauges(state: Readonly<AdventureState>): SVGGElement {
+export function gauges(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.gauges;
   const floorY = 702;
   const back = s.gallery;
@@ -3217,7 +3220,7 @@ function gauges(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // Stair head
 
-function stair(state: Readonly<AdventureState>): SVGGElement {
+export function stair(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.stair;
   const water = state.flags['stair-water'] ?? 0;
   const seep = (state.flags.room ?? 0) > 0;
@@ -3403,33 +3406,33 @@ function stair(state: Readonly<AdventureState>): SVGGElement {
 // Chapter 3: the drowned archive. Shared bits: grey mud over everything the flood left, swollen wood and paper,
 // black standing water; the only warm light is the lamp we carry (a glow from the viewer's side).
 
-const MUD = '#5e5d55';
-const MUD_DARK = '#34332e';
-const MUD_LIT = '#9a968a';
-const PAPER = '#d8ccb0';
-const PULP = '#a9a089';
-const OAK = '#563f2d';
-const OAK_DARK = '#33261b';
-const OAK_LIT = '#9c8162';
-const SILT_WALL = '#464b4d';
-const FADED_INK = '#4a4236';
-const MARK_INK = '#1c2433'; // a card's shelf mark, drawn legibly only once it has been read through the magnifier
-const BLOTTER = '#ead8cf';
-const KEY_IRON = '#8a8478';
-const BARE_SPINE = '#cdbf9c';
-const CLOTH = ['#5a4038', '#434a40', '#6a5a40'] as const;
-const CARRIED_GLOW: readonly Stop[] = [[0, '#ffc77a', 0.3], [0.45, '#ffb35c', 0.1], [1, '#ffb35c', 0]];
-const VIGNETTE: readonly Stop[] = [[0, '#000', 0], [0.62, '#000', 0], [1, '#000', 0.5]];
+export const MUD = '#5e5d55';
+export const MUD_DARK = '#34332e';
+export const MUD_LIT = '#9a968a';
+export const PAPER = '#d8ccb0';
+export const PULP = '#a9a089';
+export const OAK = '#563f2d';
+export const OAK_DARK = '#33261b';
+export const OAK_LIT = '#9c8162';
+export const SILT_WALL = '#464b4d';
+export const FADED_INK = '#4a4236';
+export const MARK_INK = '#1c2433'; // a card's shelf mark, drawn legibly only once it has been read through the magnifier
+export const BLOTTER = '#ead8cf';
+export const KEY_IRON = '#8a8478';
+export const BARE_SPINE = '#cdbf9c';
+export const CLOTH = ['#5a4038', '#434a40', '#6a5a40'] as const;
+export const CARRIED_GLOW: readonly Stop[] = [[0, '#ffc77a', 0.3], [0.45, '#ffb35c', 0.1], [1, '#ffb35c', 0]];
+export const VIGNETTE: readonly Stop[] = [[0, '#000', 0], [0.62, '#000', 0], [1, '#000', 0.5]];
 
 /** Books on shelves, collected into one path per cloth colour plus their bands. */
 interface Books {
   covers: [string, string, string];
   bands: string;
 }
-const bookPile = (): Books => ({ covers: ['', '', ''], bands: '' });
+export const bookPile = (): Books => ({ covers: ['', '', ''], bands: '' });
 
 /** Swollen books standing on a shelf (base y) from x0 to x1: bulging spines, gaps, now and then one leaning over. */
-function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: number, maxH: number, seed: number): void {
+export function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: number, maxH: number, seed: number): void {
   let x = x0;
   for (let i = 0; x < x1 - 10; i++) {
     const w = 11 + hash(i, seed) * 12;
@@ -3450,10 +3453,10 @@ function swollenBooks(into: Books, x0: number, x1: number, base: number, minH: n
 }
 
 /** The covers and bands of a pile of books as elements (cloth colours dulled by silt). */
-const drawBooks = (b: Books, shift = 0): SVGElement[] => [...b.covers.map((d, i) => path(d, CLOTH[(i + shift) % 3] ?? '#555')), line(b.bands, '#b39a5c', 1.4, { opacity: 0.45 })];
+export const drawBooks = (b: Books, shift = 0): SVGElement[] => [...b.covers.map((d, i) => path(d, CLOTH[(i + shift) % 3] ?? '#555')), line(b.bands, '#b39a5c', 1.4, { opacity: 0.45 })];
 
 /** Grey mud over a floor band: ridges with a lit crest, standing puddles, scraps of paper pulp and drying cracks. */
-function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, scrap = PULP): SVGGElement {
+export function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, scrap = PULP): SVGGElement {
   let ridges = '';
   let pools = '';
   let scraps = '';
@@ -3483,15 +3486,15 @@ function mudFloor(x0: number, x1: number, y0: number, y1: number, count: number,
 }
 
 /** Weeds of silt hanging from a ledge (dark strands with a pale tip of dried mud). */
-const siltHang = (x0: number, x1: number, y: number, count: number, len: number, seed: number): SVGGElement =>
+export const siltHang = (x0: number, x1: number, y: number, count: number, len: number, seed: number): SVGGElement =>
   g({}, line(weedHang(x0, x1, y, count, len, seed), '#4f5546', 1.4, { opacity: 0.75 }), line(weedHang(x0, x1, y, count, len * 0.4, seed), MUD_LIT, 1.4, { opacity: 0.35 }));
 
 /** A sole print in the mud (ours): an oval and a heel, turned by `a`. */
-const soles = (pts: readonly (readonly [number, number, number])[]): string =>
+export const soles = (pts: readonly (readonly [number, number, number])[]): string =>
   pts.map(([x, y, s]) => ell(x, y, 13 * s, 5 * s) + ell(x + 20 * s, y + 1, 7 * s, 4.5 * s)).join('');
 
 /** An iron grille in an arch: a fixed fan above the transom, two leaves below that are shut (meeting in the middle) or folded open against the jambs. */
-function grille(x: number, w: number, spring: number, bottom: number, open: boolean): { fan: string; leaves: string; rails: string } {
+export function grille(x: number, w: number, spring: number, bottom: number, open: boolean): { fan: string; leaves: string; rails: string } {
   const r = w / 2;
   const cx = x + r;
   const fan = range(7).map((i) => {
@@ -3523,11 +3526,11 @@ function grille(x: number, w: number, spring: number, bottom: number, open: bool
 // Reading room
 
 /** A small reading desk further back (silhouette path): slanted top, rail, legs. */
-const backDesk = (x: number, base: number, w: number): string =>
+export const backDesk = (x: number, base: number, w: number): string =>
   `M${x} ${base - 52}L${x + 8} ${base - 66}H${x + w - 8}L${x + w} ${base - 52}Z` + box(x, base - 52, w, 9) + box(x + 6, base - 43, 7, 43) + box(x + w - 13, base - 43, 7, 43) + box(x + 13, base - 18, w - 26, 4);
 
 /** A heap of mud on a base line from `from` to `to`: a smooth, irregular crest. */
-function mound(y: number, from: number, to: number, hMin: number, hMax: number, step: number, seed: number): string {
+export function mound(y: number, from: number, to: number, hMin: number, hMax: number, step: number, seed: number): string {
   const n = Math.max(2, Math.round((to - from) / step));
   const dx = (to - from) / n;
   const h = (i: number) => (i === 0 || i === n ? 0 : hMin + hash(i, seed) * (hMax - hMin) * Math.sin((Math.PI * i) / n));
@@ -3538,7 +3541,7 @@ function mound(y: number, from: number, to: number, hMin: number, hMax: number, 
 }
 
 /** A reading desk standing in the mud: legs and pigeonholes, a slanted top with a front rail, mud on it and heaped round its feet. */
-function readingDesk(x0: number, x1: number, back: number, front: number, base: number, seed: number): SVGGElement {
+export function readingDesk(x0: number, x1: number, back: number, front: number, base: number, seed: number): SVGGElement {
   const w = x1 - x0;
   const k = w / 380;
   const rail = 18 * k;
@@ -3562,7 +3565,7 @@ function readingDesk(x0: number, x1: number, back: number, front: number, base: 
   );
 }
 
-function readingRoom(state: Readonly<AdventureState>): SVGGElement {
+export function readingRoom(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['reading-room'];
   const wallY = 700;
   const open = isSet(state, 'stacks-open');
@@ -3791,7 +3794,7 @@ function readingRoom(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The archivist's cell
 
-function cell(state: Readonly<AdventureState>): SVGGElement {
+export function cell(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.cell;
   const wallY = 620;
   const keysHere = !has(state, 'stacks-key') && !isSet(state, 'stacks-open');
@@ -3981,7 +3984,7 @@ function cell(state: Readonly<AdventureState>): SVGGElement {
 type CardId = 'sluice' | 'town' | 'scratched';
 
 /** A card's head pictogram (a sluice gate or the town hall), centred on (0, 0). */
-function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
+export function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
   if (kind === 'gate')
     return {
       fill: box(-17, -8, 34, 14) + ell(0, -27, 6, 6),
@@ -3994,7 +3997,7 @@ function cardHead(kind: 'gate' | 'hall'): { fill: string; strokes: string } {
 }
 
 /** One open drawer of the catalogue with its card standing up in it. */
-function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SVGGElement {
+export function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SVGGElement {
   const top = 248;
   const front = 440;
   const head = cardHead(id === 'town' ? 'hall' : 'gate');
@@ -4065,7 +4068,7 @@ function catalogueCard(id: CardId, cx: number, known: boolean, seed: number): SV
   );
 }
 
-function catalogue(state: Readonly<AdventureState>): SVGGElement {
+export function catalogue(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.catalogue;
   const knows = (clue: string) => state.clues.includes(clue);
   const colW = 195;
@@ -4165,10 +4168,10 @@ function catalogue(state: Readonly<AdventureState>): SVGGElement {
 // The stacks
 
 /** Shelf boards of a stacks case (top to bottom), the base each row of books stands on. */
-const STACK_SHELVES = [332, 424, 516, 608, 700] as const;
+export const STACK_SHELVES = [332, 424, 516, 608, 700] as const;
 
 /** A tall book case: crown with a brass plaque and its creature, uprights notched 1–5 by the shelves, swollen books. */
-function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 'here' | 'gone' | null, side: -1 | 0 | 1): SVGGElement {
+export function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 'here' | 'gone' | null, side: -1 | 0 | 1): SVGGElement {
   const top = 200;
   const base = 720;
   const cx = (x0 + x1) / 2;
@@ -4225,7 +4228,7 @@ function bookCase(kind: Creature, x0: number, x1: number, seed: number, ledger: 
   );
 }
 
-function stacks(state: Readonly<AdventureState>): SVGGElement {
+export function stacks(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.stacks;
   const wallY = 660;
   const ledgerGone = has(state, 'ledger');
@@ -4347,25 +4350,25 @@ function stacks(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The Undercroft: the drowned lower town, dry in pockets of old air, the lake hanging over its vaults like a sky
 
-const LAKE: readonly Stop[] = [[0, '#24474f'], [0.5, '#132a32'], [1, '#09151b']];
-const LAKE_LINE = '#5f9aa2';
-const LAKE_GLINT = '#b4dcd8';
-const LAKE_GLOW: readonly Stop[] = [[0, '#7fb5b3', 0.35], [1, '#7fb5b3', 0]];
-const TOWN_STONE = '#4b4f57';
-const TOWN_JOINT = '#30333a';
-const SILT_LINE = '#c9c2b0';
-const WATCH = '#97a6b3'; // the Drowned Watch: grey water
-const WATCH_LIT = '#dde8ef';
-const COLD_LIGHT = '#dcefe4';
-const WATCH_GLOW: readonly Stop[] = [[0, COLD_LIGHT, 0.5], [0.35, COLD_LIGHT, 0.16], [1, COLD_LIGHT, 0]];
-const BEAM: readonly Stop[] = [[0, COLD_LIGHT, 0.3], [0.55, COLD_LIGHT, 0.1], [1, COLD_LIGHT, 0]];
-const ECHO = '#c8d7e0';
+export const LAKE: readonly Stop[] = [[0, '#24474f'], [0.5, '#132a32'], [1, '#09151b']];
+export const LAKE_LINE = '#5f9aa2';
+export const LAKE_GLINT = '#b4dcd8';
+export const LAKE_GLOW: readonly Stop[] = [[0, '#7fb5b3', 0.35], [1, '#7fb5b3', 0]];
+export const TOWN_STONE = '#4b4f57';
+export const TOWN_JOINT = '#30333a';
+export const SILT_LINE = '#c9c2b0';
+export const WATCH = '#97a6b3'; // the Drowned Watch: grey water
+export const WATCH_LIT = '#dde8ef';
+export const COLD_LIGHT = '#dcefe4';
+export const WATCH_GLOW: readonly Stop[] = [[0, COLD_LIGHT, 0.5], [0.35, COLD_LIGHT, 0.16], [1, COLD_LIGHT, 0]];
+export const BEAM: readonly Stop[] = [[0, COLD_LIGHT, 0.3], [0.55, COLD_LIGHT, 0.1], [1, COLD_LIGHT, 0]];
+export const ECHO = '#c8d7e0';
 
 /**
  * The lake seen from below, above the vaults: dark water, a paler patch where the far surface lets light
  * through, long ripple bands (longest overhead, nearest), a faint net of light, drifting motes and two fish.
  */
-function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: number, y1: number, seed: number): SVGGElement {
+export function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: number, y1: number, seed: number): SVGGElement {
   let bands = '';
   let net = '';
   let motes = '';
@@ -4405,7 +4408,7 @@ function lakeAbove(fill: string, glow: string, x0: number, y0: number, x1: numbe
 }
 
 /** An elliptical stone rib carrying the water overhead: feet at (xl, y) and (xr, y), rise `ry`, thickness t, with wedge joints and a lit underside. */
-function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill: string): SVGGElement {
+export function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill: string): SVGGElement {
   const cx = (xl + xr) / 2;
   const rx = (xr - xl) / 2;
   const n = Math.max(8, Math.round(rx / 36));
@@ -4425,7 +4428,7 @@ function lakeRib(xl: number, xr: number, y: number, ry: number, t: number, fill:
 }
 
 /** A light cone thrown by a lantern at (lx, ly) towards (tx, ty), `spread` wide at its end, with its own user-space radial falloff. */
-function lightCone(id: string, lx: number, ly: number, tx: number, ty: number, spread: number, stops: readonly Stop[]): SVGGElement {
+export function lightCone(id: string, lx: number, ly: number, tx: number, ty: number, spread: number, stops: readonly Stop[]): SVGGElement {
   const len = Math.hypot(tx - lx, ty - ly);
   const nx = (-(ty - ly) / len) * spread;
   const ny = ((tx - lx) / len) * spread;
@@ -4449,7 +4452,7 @@ type Facing = 'left' | 'right' | 'front' | 'away';
  * water running down it and dripping from the hem; a staff carries a shuttered lantern whose one lens shows
  * which way he looks. Feet at (x, foot), height h. Returns the lantern's centre too.
  */
-function watchman(x: number, foot: number, h: number, facing: Facing, aura: string, seed: number): { el: SVGGElement; lx: number; ly: number } {
+export function watchman(x: number, foot: number, h: number, facing: Facing, aura: string, seed: number): { el: SVGGElement; lx: number; ly: number } {
   const k = h / 100;
   const m = facing === 'left' ? -1 : 1;
   const side = facing === 'left' || facing === 'right';
@@ -4530,10 +4533,10 @@ interface Row {
   top: number;
   base: number;
 }
-const toward = (a: number, b: number, u: number): number => a + (b - a) * u;
+export const toward = (a: number, b: number, u: number): number => a + (b - a) * u;
 
 /** A heron in profile, standing on one leg (feet at the origin, about 100 tall): one filled body and its strokes. */
-function heronRelief(color: string): SVGGElement {
+export function heronRelief(color: string): SVGGElement {
   return g(
     {},
     path('M-16 -52Q2 -66 26 -54Q38 -44 48 -24Q26 -34 6 -34Q-12 -36 -16 -52Z M-17 -95a7 5 0 1 0 14 0a7 5 0 1 0 -14 0Z M-16 -97L-50 -91L-15 -91Z', color),
@@ -4544,7 +4547,7 @@ function heronRelief(color: string): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The foot of the stair
 
-function stairFoot(): SVGGElement {
+export function stairFoot(): SVGGElement {
   const s = SHAPES['stair-foot'];
   const floorY = 740;
   const p = s.plaque;
@@ -4707,7 +4710,7 @@ function stairFoot(): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The drowned street
 
-function street(state: Readonly<AdventureState>): SVGGElement {
+export function street(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.street;
   const a = state.flags['lantern-a'] ?? 0;
   const bWater = (state.flags['lantern-b'] ?? 0) > 0;
@@ -4930,7 +4933,7 @@ function street(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The night keeper's house
 
-function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
+export function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.house;
   const floorY = 700;
   const gaffHere = !has(state, 'gaff');
@@ -5142,13 +5145,13 @@ function keeperHouse(state: Readonly<AdventureState>): SVGGElement {
 // The old square
 
 /** The tower-and-key emblem cast into the bell: a little tower with battlements, a key across it. */
-function towerKey(x: number, y: number, k: number): { body: string; key: string } {
+export function towerKey(x: number, y: number, k: number): { body: string; key: string } {
   const body = `M${x - 14 * k} ${y + 24 * k}V${y - 16 * k}h${6 * k}v${-6 * k}h${5 * k}v${6 * k}h${6 * k}v${-6 * k}h${5 * k}v${6 * k}h${6 * k}V${y + 24 * k}Z`;
   const key = ell(x - 24 * k, y + 6 * k, 7 * k, 7 * k) + seg(x - 17 * k, y + 6 * k, x + 26 * k, y + 6 * k) + `M${x + 18 * k} ${y + 6 * k}v${8 * k}M${x + 25 * k} ${y + 6 * k}v${10 * k}`;
   return { body, key };
 }
 
-function oldSquare(state: Readonly<AdventureState>): SVGGElement {
+export function oldSquare(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['old-square'];
   const levered = isSet(state, 'gate-levered') || isSet(state, 'foundry-open');
   const open = isSet(state, 'foundry-open');
@@ -5321,25 +5324,25 @@ function oldSquare(state: Readonly<AdventureState>): SVGGElement {
 // The foundry: the master of works' abandoned foundry under the lake. Brick as seen from the old square, cold
 // furnaces, patterns and moulds, a casting pit filled with grey silt.
 
-const BRICK = '#4a3a33';
-const BRICK_JOINT = '#30251f';
-const BRICK_LIT = '#8a7064';
-const BRICK_STONE = '#5a4a42';
-const FIREBRICK = '#6e5c4b'; // the paler bricks that wall up the great furnace's mouth
-const SOOT = '#120f0d';
-const SAND = '#6a5a48';
-const SAND_LIT = '#9a8668';
-const SILT = '#6d6a62';
-const SILT_DARK = '#3d3b36';
-const SILT_LIT = '#aaa598';
-const PATTERN = '#8a6a4a'; // the pattern maker's pale wood
-const PATTERN_DARK = '#4f3a28';
-const PATTERN_LIT = '#d0ae82';
-const HOUND_EYE = '#e4e8d6';
-const SOOT_FALL: readonly Stop[] = [[0, SOOT, 0.85], [0.55, SOOT, 0.35], [1, SOOT, 0]];
+export const BRICK = '#4a3a33';
+export const BRICK_JOINT = '#30251f';
+export const BRICK_LIT = '#8a7064';
+export const BRICK_STONE = '#5a4a42';
+export const FIREBRICK = '#6e5c4b'; // the paler bricks that wall up the great furnace's mouth
+export const SOOT = '#120f0d';
+export const SAND = '#6a5a48';
+export const SAND_LIT = '#9a8668';
+export const SILT = '#6d6a62';
+export const SILT_DARK = '#3d3b36';
+export const SILT_LIT = '#aaa598';
+export const PATTERN = '#8a6a4a'; // the pattern maker's pale wood
+export const PATTERN_DARK = '#4f3a28';
+export const PATTERN_LIT = '#d0ae82';
+export const HOUND_EYE = '#e4e8d6';
+export const SOOT_FALL: readonly Stop[] = [[0, SOOT, 0.85], [0.55, SOOT, 0.35], [1, SOOT, 0]];
 
 /** A sooty brick barrel vault seen from below: everything above the curve from (-20, foot) over (800, crown), with arched courses and staggered joints. */
-function brickVault(fill: string, foot: number, crown: number, seed: number): SVGGElement {
+export function brickVault(fill: string, foot: number, crown: number, seed: number): SVGGElement {
   const curve = (dy: number): string => `M-20 ${foot - dy}Q800 ${crown - dy} 1620 ${foot - dy}`;
   const yAt = (x: number, dy: number): number => {
     const t = (x + 20) / 1640;
@@ -5367,7 +5370,7 @@ function brickVault(fill: string, foot: number, crown: number, seed: number): SV
 }
 
 /** A round vent in a vault, barred with iron, the lake hanging dark above it. Its gradients and clip carry `id` as prefix. */
-function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, seed: number): SVGGElement {
+export function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, seed: number): SVGGElement {
   const bars =
     range(5)
       .map((i) => {
@@ -5397,7 +5400,7 @@ function lakeVent(id: string, cx: number, cy: number, rx: number, ry: number, se
 }
 
 /** A bell silhouette standing on `base`, centred on x: crown, shoulder, waist and flared lip. */
-function bellD(x: number, base: number, w: number, h: number): string {
+export function bellD(x: number, base: number, w: number, h: number): string {
   const t = base - h;
   const p = (dx: number, dy: number): string => `${r1(x + dx * w)} ${r1(t + dy * h)}`;
   return (
@@ -5411,18 +5414,18 @@ function bellD(x: number, base: number, w: number, h: number): string {
  * a heavy hump over the shoulders, the head carried low, a ragged belly dripping, legs that run down into
  * puddles instead of paws, and a thick tail dragging into the silt it came from.
  */
-const HOUND_BODY =
+export const HOUND_BODY =
   'M-215 -92C-200 -110 -175 -122 -150 -128Q-138 -148 -116 -148Q-100 -148 -92 -170Q-84 -240 -40 -276Q0 -294 40 -272Q110 -234 160 -214Q196 -204 204 -176' +
   'Q230 -140 238 -70Q242 -30 254 -8Q236 -2 226 -20Q216 -60 206 -118Q202 -100 196 -82L214 -40Q220 -18 206 -8Q224 2 196 2H160Q150 -2 166 -12L176 -50Q160 -82 140 -98' +
   'Q118 -110 100 -102Q84 -82 74 -102Q58 -84 46 -106Q30 -86 18 -108Q2 -88 -12 -112Q-30 -114 -44 -100L-52 -40Q-56 -14 -44 -8Q-28 2 -60 2H-98Q-106 -2 -88 -12' +
   'L-86 -60Q-88 -100 -100 -110Q-120 -100 -140 -84Q-170 -72 -200 -78Q-216 -80 -215 -92Z';
 /** Its far legs, a step behind the near ones. */
-const HOUND_FAR = 'M-112 -104L-128 -44Q-134 -14 -124 -8Q-110 2 -138 2H-170Q-178 -2 -160 -12L-148 -56L-138 -100Z M108 -150Q140 -110 150 -60L140 -10Q156 2 130 2H100Q92 -2 108 -12L116 -56Q108 -90 84 -110Z';
-const HOUND_BACK = 'M204 -176Q196 -204 160 -214Q110 -234 40 -272Q0 -294 -40 -276Q-84 -240 -92 -170Q-100 -148 -116 -148Q-138 -148 -150 -128C-175 -122 -200 -110 -215 -92';
+export const HOUND_FAR = 'M-112 -104L-128 -44Q-134 -14 -124 -8Q-110 2 -138 2H-170Q-178 -2 -160 -12L-148 -56L-138 -100Z M108 -150Q140 -110 150 -60L140 -10Q156 2 130 2H100Q92 -2 108 -12L116 -56Q108 -90 84 -110Z';
+export const HOUND_BACK = 'M204 -176Q196 -204 160 -214Q110 -234 40 -272Q0 -294 -40 -276Q-84 -240 -92 -170Q-100 -148 -116 -148Q-138 -148 -150 -128C-175 -122 -200 -110 -215 -92';
 /** Points along its back, from the hips to the neck (for the wet ridge and the streaks running down the flank). */
-const HOUND_SPINE: readonly (readonly [number, number])[] = [[180, -200], [150, -218], [110, -236], [70, -256], [36, -274], [0, -286], [-34, -278], [-62, -256], [-82, -222]];
+export const HOUND_SPINE: readonly (readonly [number, number])[] = [[180, -200], [150, -218], [110, -236], [70, -256], [36, -274], [0, -286], [-34, -278], [-62, -256], [-82, -222]];
 
-function silthound(step: number, seed: number): SVGGElement {
+export function silthound(step: number, seed: number): SVGGElement {
   const intent = ((step % 4) + 4) % 4; // growl, lunge, snap, sink
   const snap = intent === 2;
   // Wet streaks running down the flank from the ridge; ragged tufts of silt standing along the spine.
@@ -5492,7 +5495,7 @@ function silthound(step: number, seed: number): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The foundry hall
 
-function foundryHall(state: Readonly<AdventureState>): SVGGElement {
+export function foundryHall(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['foundry-hall'];
   const open = isSet(state, 'furnace-open');
   const floorY = 700;
@@ -5748,7 +5751,7 @@ function foundryHall(state: Readonly<AdventureState>): SVGGElement {
 // The master's office
 
 /** A sign burnt into a pattern: one of five marks, centred on (x, y). */
-function patternSign(kind: number, x: number, y: number): string {
+export function patternSign(kind: number, x: number, y: number): string {
   switch (kind % 5) {
     case 0:
       return ell(x, y, 6, 6) + ell(x, y, 1.2, 1.2);
@@ -5763,7 +5766,7 @@ function patternSign(kind: number, x: number, y: number): string {
   }
 }
 
-function office(state: Readonly<AdventureState>): SVGGElement {
+export function office(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.office;
   const taken = has(state, 'box-key');
   const floorY = 700;
@@ -5959,7 +5962,7 @@ function office(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The casting pit
 
-function castingPit(state: Readonly<AdventureState>): SVGGElement {
+export function castingPit(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES['casting-pit'];
   const gone = isSet(state, 'hound-gone');
   const boxOpen = isSet(state, 'box-open');
@@ -6144,23 +6147,23 @@ function castingPit(state: Readonly<AdventureState>): SVGGElement {
 // gone black with damp, brass gone brown, seep water running down every wall and standing on every floor; the
 // lake presses on the windows and the dome. The town's arms: a tower standing above the water.
 
-const PANEL = '#3f2f23';
-const PANEL_DARK = '#241a13';
-const PANEL_LIT = '#8f7558';
-const PANEL_FIELD = '#4a372a';
-const SEEP = '#9cc0c6'; // seep water catching the light
-const WET = '#161c1e';
-const SHADE = '#b3bcc2'; // the clerk's shade: grey, thin, see-through
-const SHADE_LIT = '#e8eef1';
-const SHADE_DARK = '#59646c';
-const INK = '#10131a';
-const PLATE = '#a08245'; // the brass name plates
-const SLIP = '#cfc3a4';
-const SHADE_FILL: readonly Stop[] = [[0, SHADE, 0.5], [0.7, SHADE, 0.34], [1, SHADE, 0]];
-const SHADE_AURA: readonly Stop[] = [[0, SHADE_LIT, 0.22], [0.5, SHADE_LIT, 0.07], [1, SHADE_LIT, 0]];
+export const PANEL = '#3f2f23';
+export const PANEL_DARK = '#241a13';
+export const PANEL_LIT = '#8f7558';
+export const PANEL_FIELD = '#4a372a';
+export const SEEP = '#9cc0c6'; // seep water catching the light
+export const WET = '#161c1e';
+export const SHADE = '#b3bcc2'; // the clerk's shade: grey, thin, see-through
+export const SHADE_LIT = '#e8eef1';
+export const SHADE_DARK = '#59646c';
+export const INK = '#10131a';
+export const PLATE = '#a08245'; // the brass name plates
+export const SLIP = '#cfc3a4';
+export const SHADE_FILL: readonly Stop[] = [[0, SHADE, 0.5], [0.7, SHADE, 0.34], [1, SHADE, 0]];
+export const SHADE_AURA: readonly Stop[] = [[0, SHADE_LIT, 0.22], [0.5, SHADE_LIT, 0.07], [1, SHADE_LIT, 0]];
 
 /** The town's arms: a shield with a tower (battlements, an arched door, a window) standing above three waves; centred on (cx, cy), 80k wide. */
-function townArms(cx: number, cy: number, k: number): { shield: string; tower: string; waves: string } {
+export function townArms(cx: number, cy: number, k: number): { shield: string; tower: string; waves: string } {
   const p = (x: number, y: number): string => `${r1(cx + x * k)} ${r1(cy + y * k)}`;
   const shield = `M${p(-40, -50)}L${p(40, -50)}L${p(40, 6)}Q${p(40, 42)} ${p(0, 60)}Q${p(-40, 42)} ${p(-40, 6)}Z`;
   const tower =
@@ -6178,7 +6181,7 @@ function townArms(cx: number, cy: number, k: number): { shield: string; tower: s
 }
 
 /** The arms carved in relief (or cast): a sunk shield, the raised tower and waves, light catching their upper edges. */
-function armsRelief(cx: number, cy: number, k: number, ground: string, relief: string, lit: string): SVGGElement {
+export function armsRelief(cx: number, cy: number, k: number, ground: string, relief: string, lit: string): SVGGElement {
   const a = townArms(cx, cy, k);
   const w = Math.max(1, 3 * k);
   return g(
@@ -6193,7 +6196,7 @@ function armsRelief(cx: number, cy: number, k: number, ground: string, relief: s
 }
 
 /** Raised-and-fielded panels in a grid: the sunk border round each panel and the raised field inside it, with lit and shadowed bevels. */
-function panelling(x0: number, x1: number, top: number, bottom: number, cols: number, rows: number, inset = 14): { sunk: string; field: string; lit: string; dark: string } {
+export function panelling(x0: number, x1: number, top: number, bottom: number, cols: number, rows: number, inset = 14): { sunk: string; field: string; lit: string; dark: string } {
   const pw = (x1 - x0) / cols;
   const ph = (bottom - top) / rows;
   let sunk = '';
@@ -6215,7 +6218,7 @@ function panelling(x0: number, x1: number, top: number, bottom: number, cols: nu
 }
 
 /** Seep water running down a wall: wavering wet streaks from the top band, each ending in a drop. */
-function seepTrails(x0: number, x1: number, top: number, bottom: number, count: number, seed: number): { stains: string; shine: string; drops: string } {
+export function seepTrails(x0: number, x1: number, top: number, bottom: number, count: number, seed: number): { stains: string; shine: string; drops: string } {
   let stains = '';
   let shine = '';
   let drops = '';
@@ -6239,7 +6242,7 @@ function seepTrails(x0: number, x1: number, top: number, bottom: number, count: 
  * with ink and its hem thins away into the seep water. 'guard': facing us, the quill raised as if to write;
  * 'aside': stepped back in profile, one open hand showing the way. Feet at (x, foot), about 400 tall.
  */
-function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: string, aura: string): SVGGElement {
+export function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: string, aura: string): SVGGElement {
   const ns = { 'vector-effect': 'non-scaling-stroke' };
   const ripplesD = ell(0, 0, 30, 4) + ell(0, 1, 58, 8) + ell(0, 2, 90, 12);
   if (pose === 'guard') {
@@ -6314,7 +6317,7 @@ function clerkShade(x: number, foot: number, pose: 'guard' | 'aside', fill: stri
 }
 
 /** A tall arched window in a wall, the lake pressing on its leaded panes: (x, top of the arch, w, bottom). Returns the opening's path too. */
-function lakeWindow(x: number, top: number, w: number, bottom: number): { opening: string; lead: string; frame: string } {
+export function lakeWindow(x: number, top: number, w: number, bottom: number): { opening: string; lead: string; frame: string } {
   const r = w / 2;
   const spring = top + r;
   const opening = `M${r1(x)} ${r1(bottom)}V${r1(spring)}A${r1(r)} ${r1(r)} 0 0 1 ${r1(x + w)} ${r1(spring)}V${r1(bottom)}Z`;
@@ -6329,7 +6332,7 @@ function lakeWindow(x: number, top: number, w: number, bottom: number): { openin
 }
 
 /** A council chair: an arched crest rail between two posts with finials, a splat, and legs below `seat`; seen from the front or from behind. */
-function councilChair(x: number, top: number, seat: number, foot: number, w: number): { wood: string; dark: string; lit: string } {
+export function councilChair(x: number, top: number, seat: number, foot: number, w: number): { wood: string; dark: string; lit: string } {
   const h = w / 2;
   const wood =
     `M${x - h} ${foot}V${top + 18}Q${x - h} ${top + 2} ${x - h + 6} ${top - 6}Q${x} ${top - 16} ${x + h - 6} ${top - 6}Q${x + h} ${top + 2} ${x + h} ${top + 18}V${foot}H${x + h - 8}V${seat + 10}H${x - h + 8}V${foot}Z` +
@@ -6343,7 +6346,7 @@ function councilChair(x: number, top: number, seat: number, foot: number, w: num
 // ---------------------------------------------------------------------------------------------------------
 // The antechamber
 
-function antechamber(): SVGGElement {
+export function antechamber(): SVGGElement {
   const s = SHAPES.antechamber;
   const floorY = 720;
   const vx = 870;
@@ -6601,7 +6604,7 @@ function antechamber(): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The council chamber
 
-function chamber(state: Readonly<AdventureState>): SVGGElement {
+export function chamber(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.chamber;
   const open = isSet(state, 'records-open');
   // The round wall's foot, seen from inside: a curve from the near left to the near right, highest at the back.
@@ -6870,7 +6873,7 @@ function chamber(state: Readonly<AdventureState>): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // The records room
 
-function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
+export function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
   const s = SHAPES.records;
   const told = isSet(state, 'clerk-told') || isSet(state, 'canal-gate');
   const lifted = isSet(state, 'canal-gate');
@@ -7180,8 +7183,1043 @@ function recordsRoom(state: Readonly<AdventureState>): SVGGElement {
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Chapter 7: the canals under the drowned old town, reached through the records room's water-gate. Low vaults
+// of wet stone over black water, the lake pressing in through broken bays; a lock between the canal head and
+// the lower reach, and in the reach the eels.
+
+export const CANAL: readonly Stop[] = [[0, '#10232a'], [0.45, '#0a171d'], [1, '#04080b']];
+export const CANAL_LIT = '#6fa3a8';
+export const CANAL_STONE = '#41474b';
+export const CANAL_JOINT = '#25292c';
+export const SLIME = '#3a4733';
+export const SLIME_LIT = '#7d8b5e';
+export const WETLINE = '#121718';
+export const FOAM = '#d9e8e6';
+export const ASH = '#b39a74'; // the punt pole: pale ash with an iron shoe
+export const ASH_DARK = '#6e5a42';
+export const EEL = '#d8d0b2'; // pale as tallow
+export const EEL_DARK = '#8a846c';
+export const EEL_LIT = '#f4efdc';
+export const EEL_MOUTH = '#2a2d2c';
+export const GILT = '#c9a04a';
+export const GILT_DARK = '#6f5622';
+export const GILT_LIT = '#f0d68e';
+export const ROBE = '#5b2433';
+export const MIST_FILL: readonly Stop[] = [[0, ECHO, 0.46], [0.6, ECHO, 0.28], [1, ECHO, 0]];
+export const MIST_AURA: readonly Stop[] = [[0, ECHO, 0.3], [0.5, ECHO, 0.09], [1, ECHO, 0]];
+export const COLD_POOL: readonly Stop[] = [[0, COLD_LIGHT, 0.2], [0.6, COLD_LIGHT, 0.06], [1, COLD_LIGHT, 0]];
+
+/** Points along a cubic Bezier (for the eels' bodies and other long curves). */
+export function bezPts(p0: readonly [number, number], p1: readonly [number, number], p2: readonly [number, number], p3: readonly [number, number], n: number): [number, number][] {
+  return range(n + 1).map((i) => {
+    const t = i / n;
+    const u = 1 - t;
+    return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
+  });
+}
+
+/** A cog's outline: n square teeth round a wheel of radius r. */
+export function cogD(cx: number, cy: number, r: number, n: number): string {
+  return (
+    range(4 * n)
+      .map((k) => {
+        const a = (k * Math.PI * 2) / (4 * n);
+        const rr = k % 4 < 2 ? r + 5 : r;
+        return `${k ? 'L' : 'M'}${r1(cx + rr * Math.cos(a))} ${r1(cy + rr * Math.sin(a))}`;
+      })
+      .join('') + 'Z'
+  );
+}
+
+/**
+ * A paddle gear: a timber post, a cast-iron frame with a pinion and a windlass handle on its spindle, and the
+ * toothed rack that lifts the paddle: run up high out of the frame when the paddle is open, down beside the
+ * post when it is shut (the pawl then hangs free). Centre x, foot at `base`, the frame on a post `postH` tall.
+ */
+export function paddleGear(x: number, base: number, postH: number, open: boolean, seed: number): SVGGElement {
+  const top = base - postH;
+  const fTop = top - 62;
+  const cy = top - 34;
+  const rackTop = open ? fTop - 170 : fTop - 22;
+  const rackBot = Math.min(rackTop + 250, base - 16);
+  const teeth = range(Math.floor((rackBot - rackTop - 12) / 10))
+    .map((i) => `M${x + 22} ${rackTop + 8 + i * 10}l-5 4l5 4`)
+    .join('');
+  const pawl = open ? `M${x + 50} ${fTop + 4}L${x + 36} ${fTop + 16}` : `M${x + 50} ${fTop + 4}L${x + 54} ${fTop + 30}`;
+  return g(
+    {},
+    ellipse(x, base + 2, 54, 8, SHADOW, { opacity: 0.5 }),
+    path(box(x - 32, base - 14, 64, 16), '#4a4f52'),
+    line(`M${x - 32} ${base - 13}h64`, WALL_LIT, 1.2, { opacity: 0.45 }),
+    // The rack runs in a guide on the post's side.
+    path(box(x + 22, rackTop, 13, rackBot - rackTop) + `M${x + 22} ${rackTop}l6 -8l7 8Z`, '#2c3136'),
+    path(teeth, '#2c3136', { stroke: '#2c3136', 'stroke-width': 2 }),
+    line(`M${x + 34} ${rackTop + 2}V${rackBot}`, IRON_LIT, 1.3, { opacity: 0.55 }),
+    path(box(x - 17, top, 34, postH - 14), OAK),
+    line(grain(x - 14, top + 4, 28, postH - 22, 3, seed, true), OAK_DARK, 1.2),
+    path(box(x + 18, top + 20, 22, 8) + box(x + 18, base - 60, 22, 8), '#24282c'),
+    // The frame, the pinion, the spindle boss and the handle.
+    path(`M${x - 30} ${top}L${x - 24} ${fTop}H${x + 46}L${x + 52} ${top}Z`, '#33383d'),
+    path(box(x - 34, top - 6, 90, 8) + box(x - 28, fTop - 6, 78, 8), '#24282c'),
+    path(cogD(x, cy, 20, 10), '#454b51'),
+    path(ell(x, cy, 9, 9), '#1c2024'),
+    path(box(x - 4, cy - 4, 8, 8), '#596069'),
+    line(`M${x} ${cy}L${x - 40} ${cy + 26}`, '#2a2e33', 7),
+    line(`M${x - 40} ${cy + 26}l-6 18`, OAK_LIT, 7),
+    line(pawl, '#24282c', 5),
+    path(ell(x + 50, fTop + 4, 4, 4), '#596069'),
+    line(`M${x - 17} ${base - 14}V${top}M${x - 30} ${top}L${x - 24} ${fTop}H${x + 46}M${x + 22} ${rackBot}V${rackTop}l6 -8l7 8`, RIM, 2, { opacity: 0.7 }),
+    line(`M${x - 16} ${cy - 20}a20 20 0 0 1 16 -4`, IRON_LIT, 1.4, { opacity: 0.6 })
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The canal quay
+
+/** The lock's water at the upper gate and at the gauge post, for each level (0 empty, 1 half, 2 full). */
+export const LOCK_AT_GATE = [702, 634, 568] as const;
+export const LOCK_AT_POST = [736, 652, 600] as const;
+
+export function quay(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.quay;
+  const fill = isSet(state, 'fill-open');
+  const level = Math.max(0, Math.min(2, state.flags['lock-water'] ?? 0));
+  const head = state.flags['canal-head'] ?? 0;
+  const poleHere = !has(state, 'punt-pole');
+  const waterY = 612;
+  const nearY = 832;
+  const wG = LOCK_AT_GATE[level] ?? 568;
+  const wP = LOCK_AT_POST[level] ?? 600;
+
+  // The vaults: an arcade of low arches along the back, one bay broken open to the lake.
+  const spans: readonly (readonly [number, number])[] = [[-60, 360], [360, 800], [800, 1240], [1240, 1680]];
+  const spring = 250;
+  const rise = 104;
+  const soffit = `M-60 -20H1680V${spring}` + [...spans].reverse().map(([a, b]) => `A${(b - a) / 2} ${rise} 0 0 0 ${a} ${spring}`).join('') + 'Z';
+  // The vault's courses run back from each arch towards the dark.
+  const courses = spans
+    .map(([a, b]) =>
+      range(7)
+        .map((k) => {
+          const th = (Math.PI * (k + 1)) / 8;
+          const x = (a + b) / 2 - ((b - a) / 2) * Math.cos(th);
+          const y = spring - rise * Math.sin(th);
+          return seg(x, y, (a + b) / 2 + (x - (a + b) / 2) * 0.55, -20);
+        })
+        .join('')
+    )
+    .join('');
+  const ribs = spans.map(([a, b]) => `M${a} ${spring}A${(b - a) / 2} ${rise} 0 0 1 ${b} ${spring}`).join('');
+  const hole = 'M872 40L900 8L960 22L1000 -4L1060 12L1110 -2L1150 30L1172 76L1140 118L1092 132L1040 124L990 140L944 126L900 110L880 78Z';
+
+  // The tunnel back to the water-gate.
+  const tx = 572;
+  const tw = 196;
+  const tSpring = 492;
+  const tunnel = `M${tx} ${waterY}V${tSpring}A${tw / 2} ${tw / 2} 0 0 1 ${tx + tw} ${tSpring}V${waterY}Z`;
+
+  // The quay we stand on: a raised platform on the left, its side wall dropping to the water, steps at its foot.
+  const edgeX = (y: number): number => 412 + (y - 560) * 0.18;
+  const platform = `M-20 560H412L${r1(edgeX(900))} 900H-20Z`;
+  const face = `M412 560L${r1(edgeX(900))} 900H${r1(edgeX(900) + 70)}L414 ${waterY}Z`;
+  const stepsD = range(5)
+    .map((i) => {
+      const y = 640 + i * 30;
+      const x0 = edgeX(y) + 4;
+      return `M${r1(x0)} ${y}h${46 + i * 12}l4 8v22h${-(50 + i * 12)}Z`;
+    })
+    .join('');
+  const treads = range(5).map((i) => seg(edgeX(640 + i * 30) + 4, 640 + i * 30, edgeX(640 + i * 30) + 50 + i * 12, 640 + i * 30)).join('');
+
+  // The boat at the steps.
+  const bt = s.boat;
+  const hull = `M${bt.x + 26} 706Q${bt.x + 270} 724 ${bt.x + bt.w - 8} 662Q${bt.x + bt.w - 40} 724 ${bt.x + bt.w - 96} 734Q${bt.x + 300} 764 ${bt.x + 32} 756Z`;
+  const inside = `M${bt.x + 26} 706L${bt.x + 38} 680Q${bt.x + 270} 690 ${bt.x + bt.w - 8} 662Q${bt.x + 270} 724 ${bt.x + 26} 706Z`;
+  const strakes = range(3)
+    .map((k) => `M${bt.x + 30} ${718 + k * 12}Q${bt.x + 280} ${736 + k * 10} ${bt.x + bt.w - 30 - k * 24} ${684 + k * 16}`)
+    .join('');
+  const thwarts = [0.32, 0.62].map((f) => {
+    const x = bt.x + 26 + (bt.w - 40) * f;
+    return `M${r1(x)} ${r1(712 - 4 * f)}l14 -27h22l-14 27Z`;
+  });
+
+  // The pole against the pier.
+  const pl = s.pole;
+  const pier = { x: 1186, w: 50 };
+
+  // The gauge post and its three notches, the lock's water at its foot.
+  const gx = s.gauge.x + 60;
+  const notches = [LOCK_AT_POST[2], LOCK_AT_POST[1], 700].map((y) => `M${gx - 14} ${y - 7}l10 7l-10 7Z`).join('');
+  const notchCuts = [LOCK_AT_POST[2], LOCK_AT_POST[1], 700].map((y, i) => seg(gx - 4, y, gx + 10 - i * 3, y)).join('');
+
+  // The upper gate of the lock and the lock beyond it.
+  const lk = s.lock;
+  const gL = lk.x - 8;
+  const gR = 1600;
+  const gTop = 548;
+  const mitre = (gL + gR) / 2 + 6;
+  const planks = range(9).map((i) => seg(gL + 20, gTop + 22 + i * 24, gR - 6, gTop + 22 + i * 24)).join('');
+  const straps = `M${gL + 22} ${gTop + 30}L${mitre - 8} ${gTop + 200}M${gR - 8} ${gTop + 30}L${mitre + 8} ${gTop + 200}`;
+  // While the lock stands below the canal, water squirts through the gate's seams.
+  const leaks =
+    level < 2 && head > 0
+      ? range(5)
+          .map((i) => {
+            const y = gTop + 28 + i * 24;
+            if (y > wG - 10) return '';
+            const x = gL + 40 + hash(i, 7120) * (gR - gL - 80);
+            return `M${r1(x)} ${y}q${r1(8 + hash(i, 7121) * 10)} 4 ${r1(10 + hash(i, 7122) * 16)} ${r1(wG - y)}`;
+          })
+          .join('')
+      : '';
+  const leakFoot =
+    level < 2 && head > 0
+      ? range(5)
+          .map((i) => {
+            const y = gTop + 28 + i * 24;
+            if (y > wG - 10) return '';
+            const x = gL + 40 + hash(i, 7120) * (gR - gL - 80) + 10 + hash(i, 7122) * 16;
+            return ell(x, wG + 3, 14, 3);
+          })
+          .join('')
+      : '';
+  // The culvert from the upper paddle comes out low in the lock's wing wall.
+  const cvX = 1318;
+  const cvY = 660;
+  const culvert = `M${cvX} ${cvY + 34}V${cvY + 12}a20 20 0 0 1 40 0V${cvY + 34}Z`;
+  const gush = fill
+    ? wG > cvY + 30
+      ? g(
+          {},
+          path(`M${cvX + 4} ${cvY + 14}Q${cvX + 70} ${cvY + 4} ${cvX + 98} ${wG}H${cvX + 30}Q${cvX + 40} ${cvY + 40} ${cvX + 4} ${cvY + 30}Z`, FOAM, { opacity: 0.55 }),
+          line(`M${cvX + 8} ${cvY + 18}Q${cvX + 60} ${cvY + 10} ${cvX + 84} ${wG - 4}M${cvX + 10} ${cvY + 26}Q${cvX + 46} ${cvY + 26} ${cvX + 58} ${wG - 2}`, '#ffffff', 1.6, { opacity: 0.6 }),
+          path(ell(cvX + 70, wG + 6, 60, 9) + ell(cvX + 120, wG + 14, 40, 6), FOAM, { opacity: 0.45 })
+        )
+      : g({}, path(ell(cvX + 30, wG + 10, 64, 12) + ell(cvX + 40, wG + 8, 34, 6), FOAM, { opacity: 0.45 }), line(ell(cvX + 30, wG + 10, 84, 16) + ell(cvX + 30, wG + 12, 110, 22), FOAM, 1.2, { opacity: 0.35 }))
+    : g({});
+
+  // Current in the canal while the upper paddle draws water off towards the lock.
+  const current = fill
+    ? range(12)
+        .map((i) => {
+          const x = 520 + i * 56 + hash(i, 7123) * 30;
+          const y = 770 + hash(i, 7124) * 54;
+          const len = 50 + hash(i, 7125) * 40;
+          return `M${r1(x)} ${r1(y)}q${r1(len / 2)} ${r1(-8 - hash(i, 7126) * 6)} ${r1(len)} ${r1(-14 - hash(i, 7127) * 8)}`;
+        })
+        .join('')
+    : '';
+
+  const seep = seepTrails(0, 1180, spring, waterY - 40, 16, 7125);
+  const floorLines = range(7).map((i) => seg(-20 + i * 70, 560, -120 + i * 86, 900)).join('') + [586, 628, 690, 772, 870].map((y) => seg(-20, y, edgeX(y), y)).join('');
+
+  return g(
+    { class: 'adva-quay' },
+    defs(
+      linear('adva-nq-wall', [[0, '#2a2f32'], [1, '#3b4144']]),
+      linear('adva-nq-water', CANAL),
+      linear('adva-nq-lock', [[0, '#0c1b20'], [1, '#04080a']]),
+      linear('adva-nq-floor', [[0, '#3d4143'], [1, '#202325']]),
+      linear('adva-nq-tunnel', [[0, '#07090a'], [1, '#182024']], false),
+      linear('adva-nq-gate', [[0, '#46372a'], [0.5, '#6e5640'], [1, '#3e3125']], false),
+      linear('adva-nq-lake', LAKE),
+      radial('adva-nq-lakeglow', LAKE_GLOW),
+      radial('adva-nq-pool', COLD_POOL),
+      radial('adva-nq-far', [[0, '#8fc0c4', 0.32], [1, '#8fc0c4', 0]]),
+      radial('adva-nq-lamp', CARRIED_GLOW),
+      radial('adva-nq-lockglow', [[0, COLD_LIGHT, 0.16], [1, COLD_LIGHT, 0]]),
+      radial('adva-nq-vignette', VIGNETTE),
+      clip('adva-nq-hole', hole),
+      clip('adva-nq-tun', tunnel)
+    ),
+    // Back wall and the canal's water.
+    rect(0, 0, 1600, 900, 'url(#adva-nq-wall)'),
+    stoneWall(0, 150, 1600, waterY - 150, 30, 66, 7101, CANAL_STONE),
+    line(seep.stains, WET, 7, { opacity: 0.35 }),
+    line(seep.shine, SEEP, 1.1, { opacity: 0.3 }),
+    path(box(0, waterY - 34, 1600, 34), SLIME, { opacity: 0.55 }),
+    line(weedHang(0, 1600, waterY - 34, 70, 26, 7102), SLIME_LIT, 1.3, { opacity: 0.45 }),
+    line(`M0 ${waterY - 34}H1600`, WETLINE, 3, { opacity: 0.6 }),
+    rect(0, waterY, 1600, 300, 'url(#adva-nq-water)'),
+    // The vault: arcade, courses, the broken bay with the lake pressing down through it.
+    path(soffit, '#1a1e21'),
+    line(courses, '#111416', 1.4, { opacity: 0.45 }),
+    g({ 'clip-path': 'url(#adva-nq-hole)' }, lakeAbove('adva-nq-lake', 'adva-nq-lakeglow', 860, -10, 1180, 150, 7103)),
+    line(hole, '#2b3033', 6),
+    line('M900 110L944 126L990 140L1040 124L1092 132L1140 118', WALL_LIT, 1.3, { opacity: 0.4 }),
+    line(ribs, '#50565a', 18),
+    line(ribs, WALL_LIT, 1.4, { opacity: 0.35, transform: 'translate(0 9)' }),
+    path(box(-10, spring - 6, 30, 20) + box(350, spring - 6, 22, 20) + box(790, spring - 6, 22, 20) + box(1230, spring - 6, 22, 20), '#50565a'),
+    lightCone('adva-nq-shaft', 1020, 110, 960, 700, 150, [[0, COLD_LIGHT, 0.16], [0.6, COLD_LIGHT, 0.05], [1, COLD_LIGHT, 0]]),
+    ellipse(960, 690, 260, 46, 'url(#adva-nq-pool)'),
+    // Mooring rings and an iron ladder in the back wall.
+    line(ell(300, waterY - 50, 9, 9) + ell(880, waterY - 50, 9, 9) + 'M1120 300V612M1150 300V612' + range(10).map((i) => seg(1120, 320 + i * 30, 1150, 320 + i * 30)).join(''), IRON, 3.4),
+    // The tunnel back to the records room's water-gate, a far cold light at its end.
+    archRing(tx, tw, tSpring, waterY, 28, 9, '#50565a'),
+    g(
+      { 'clip-path': 'url(#adva-nq-tun)' },
+      rect(tx, 380, tw, 240, 'url(#adva-nq-tunnel)'),
+      line(range(4).map((k) => `M${tx + 20 + k * 18} ${waterY}V${tSpring + 6 + k * 10}A${tw / 2 - 20 - k * 18} ${tw / 2 - 20 - k * 18} 0 0 1 ${tx + tw - 20 - k * 18} ${tSpring + 6 + k * 10}V${waterY}`).join(''), '#2a3236', 2, { opacity: 0.8 }),
+      ellipse(tx + tw / 2, waterY - 30, 60, 70, 'url(#adva-nq-far)'),
+      path(`M${tx + tw / 2 - 16} ${waterY}V${waterY - 46}a16 16 0 0 1 32 0V${waterY}Z`, '#7fb5b3', { opacity: 0.45 }),
+      line(`M${tx + 60} ${waterY - 2}h76`, LAKE_GLINT, 1.4, { opacity: 0.5 })
+    ),
+    // The canal: ripples, the shaft of lake light on it, the tunnel's light trailing across.
+    line(ripples(420, 1180, waterY + 8, nearY, 30, 7104), CANAL_LIT, 1.2, { opacity: 0.35 }),
+    line(range(7).map((k) => seg(tx + 70 + k * 4, waterY + 10 + k * 18, tx + 120 + k * 9, waterY + 10 + k * 18)).join(''), LAKE_GLINT, 1.4, { opacity: 0.45 }),
+    line(current, FOAM, 1.4, { opacity: 0.55 }),
+    // The boat, its reflection and its mooring line.
+    g({ transform: `translate(0 ${r1(756 * 2 + 4)}) scale(1 -1)`, opacity: 0.16 }, path(hull, '#6b5642')),
+    ellipse(bt.x + bt.w / 2, 744, bt.w / 2 - 20, 14, '#020405', { opacity: 0.6 }),
+    path(hull, '#3a2c21'),
+    line(strakes, '#21180f', 1.6),
+    path(inside, '#17110c'),
+    path(thwarts.join(''), '#5a4532'),
+    line(thwarts.join(''), OAK_LIT, 1, { opacity: 0.4 }),
+    path(`M${bt.x + bt.w - 8} 662l8 -10l-2 14Z`, '#3a2c21'),
+    line(`M${bt.x + 26} 706Q${bt.x + 270} 724 ${bt.x + bt.w - 8} 662M${bt.x + 38} 680Q${bt.x + 270} 690 ${bt.x + bt.w - 8} 662`, OAK_LIT, 1.4, { opacity: 0.55 }),
+    line(`M${bt.x + 26} 706Q${bt.x + 270} 724 ${bt.x + bt.w - 8} 662`, RIM, 2.2, { opacity: 0.7 }),
+    line(ripples(bt.x - 10, bt.x + bt.w, 748, 770, 7, 7105), CANAL_LIT, 1.2, { opacity: 0.5 }),
+    // The quay platform, its wall and steps.
+    path(face, '#353a3d'),
+    line(masonry(412, 560, 140, 340, 26, 50, 7106), CANAL_JOINT, 1.4, { opacity: 0.8 }),
+    path(stepsD, '#4b5053'),
+    line(treads, WALL_LIT, 1.3, { opacity: 0.5 }),
+    path(range(2).map((i) => box(edgeX(760 + i * 30) + 4, 760 + i * 30 + 10, 70 + i * 12, 20)).join(''), SLIME, { opacity: 0.6 }),
+    path(platform, 'url(#adva-nq-floor)'),
+    line(floorLines, '#17191b', 1.6, { opacity: 0.8 }),
+    line(`M-20 560H412L${r1(edgeX(900))} 900`, WALL_LIT, 1.6, { opacity: 0.45 }),
+    path(ell(150, 760, 120, 18) + ell(330, 840, 90, 12), WET, { opacity: 0.6 }),
+    // A coil of rope and a boathook on the quay.
+    line(ell(120, 640, 34, 10) + ell(120, 636, 26, 8) + ell(120, 632, 18, 5), '#7a6a4e', 4),
+    line(`M40 790L200 720`, ASH_DARK, 5),
+    path(`M200 720l12 -10l-4 12l8 2l-12 4Z`, IRON),
+    // The mooring bollard and line.
+    path(`M380 704v-30q0 -10 14 -10q14 0 14 10v30Z`, '#2c3034'),
+    line(`M394 688Q470 730 ${bt.x + 34} 700`, '#8a7a5c', 3),
+    path(ell(394, 704, 18, 5), SHADOW, { opacity: 0.5 }),
+    // The upper paddle on its post.
+    g({ transform: `translate(${s['fill-paddle'].x + 110} 650) scale(1.3) translate(${-(s['fill-paddle'].x + 110)} -650)` }, paddleGear(s['fill-paddle'].x + 110, 650, 120, fill, 7107)),
+    path(box(s['fill-paddle'].x + 70, 662, 80, 14), '#151819'),
+    line(range(5).map((i) => seg(s['fill-paddle'].x + 76 + i * 16, 664, s['fill-paddle'].x + 76 + i * 16, 674)).join(''), '#3b4044', 2),
+    // The near quay's edge.
+    path(box(400, nearY, 800, 900 - nearY), '#383c3f'),
+    line(masonry(400, nearY + 14, 800, 60, 40, 110, 7108), CANAL_JOINT, 1.4),
+    path(box(400, nearY, 800, 14), '#4f5457'),
+    line(`M400 ${nearY + 1}H1200`, WALL_LIT, 1.4, { opacity: 0.5 }),
+    // The lock: the head wall over the gate, the wing wall, the gate, the water inside at its level.
+    path(box(1236, 250, 364, 650), CANAL_STONE),
+    line(masonry(1236, 250, 364, 650, 30, 64, 7109), CANAL_JOINT, 1.4),
+    path(box(gL - 4, 500, gR - gL + 4, gTop - 500), '#080b0c'),
+    line(`M${gL + 30} ${gTop - 34}h120M${gL + 200} ${gTop - 30}h80`, LAKE_GLINT, 1.2, { opacity: 0.3 }),
+    path(box(gL - 14, 474, gR - gL + 14, 28), '#565c60'),
+    line(`M${gL - 14} 475H${gR}`, WALL_LIT, 1.4, { opacity: 0.5 }),
+    line(range(5).map((i) => seg(gL + 30 + i * 46, 476, gL + 30 + i * 46, 502)).join(''), CANAL_JOINT, 1.4),
+    // The gate: two leaves of heavy planks, iron straps, heel and mitre posts, a walkway and rail on top.
+    path(box(gL, gTop, gR - gL, 360), 'url(#adva-nq-gate)'),
+    line(planks, '#20180f', 1.6),
+    line(grain(gL + 20, gTop + 4, gR - gL - 30, 200, 7, 7128), '#3a2d20', 1, { opacity: 0.6 }),
+    line(straps, '#1e2226', 7),
+    line(straps, IRON_LIT, 1.2, { opacity: 0.35, transform: 'translate(0 -3)' }),
+    path(box(gL, gTop, 18, 360) + box(mitre - 8, gTop, 16, 360) + box(gR - 18, gTop, 18, 360), '#2e241b'),
+    path(range(6).map((i) => ell(gL + 9, gTop + 30 + i * 40, 2.4, 2.4) + ell(mitre, gTop + 30 + i * 40, 2.4, 2.4)).join(''), '#15181b'),
+    path(box(gL - 10, gTop - 12, gR - gL + 20, 16), '#4a3a2c'),
+    line(`M${gL - 10} ${gTop - 11}H${gR + 10}`, OAK_LIT, 1.4, { opacity: 0.6 }),
+    line(`M${gL - 4} ${gTop - 12}V${gTop - 58}M${mitre} ${gTop - 12}V${gTop - 58}M${gR - 10} ${gTop - 12}V${gTop - 58}M${gL - 4} ${gTop - 56}H${gR}M${gL - 4} ${gTop - 34}H${gR}`, '#202428', 3),
+    // The balance beam reaching back over the wing wall.
+    path(`M${gL + 12} ${gTop - 4}L1240 ${gTop - 30}V${gTop - 6}L${gL + 12} ${gTop + 16}Z`, '#3a2d22'),
+    line(`M${gL + 12} ${gTop - 4}L1240 ${gTop - 30}`, OAK_LIT, 1.3, { opacity: 0.5 }),
+    // Black wet below the full line, a band of slime along it.
+    path(box(1236, LOCK_AT_GATE[2] - 4, 364, 340), '#06090a', { opacity: 0.25 }),
+    line(`M1236 ${LOCK_AT_GATE[2] - 4}H1600`, SLIME_LIT, 3, { opacity: 0.45 }),
+    line(`M1236 ${LOCK_AT_GATE[1]}H1600`, SLIME_LIT, 1.6, { opacity: 0.3 }),
+    line(weedHang(1240, 1600, LOCK_AT_GATE[2] - 2, 30, 24, 7110), SLIME_LIT, 1.2, { opacity: 0.55 }),
+    path(culvert, '#050708'),
+    line(`M${cvX - 4} ${cvY + 34}V${cvY + 12}a24 24 0 0 1 48 0V${cvY + 34}`, '#5a6064', 6),
+    line(leaks, FOAM, 1.4, { opacity: 0.6 }),
+    path(leakFoot, FOAM, { opacity: 0.4 }),
+    rect(1236, wG, 364, 900 - wG, 'url(#adva-nq-lock)'),
+    line(`M1236 ${wG}H1600`, LAKE_GLINT, 1.6, { opacity: 0.55 }),
+    line(ripples(1250, 1600, wG + 8, 900, 12, 7111), CANAL_LIT, 1.2, { opacity: 0.4 }),
+    gush,
+    ellipse(1440, 600, 220, 160, 'url(#adva-nq-lockglow)'),
+    line(`M${gL} ${wG}V${gTop}M${gL - 10} ${gTop - 11}H${gR}M${gL - 4} ${gTop - 56}H${gR}`, RIM, 2.2, { opacity: 0.65 }),
+    // The gauge post standing in the lock, its notches, the water at its foot.
+    path(box(gx - 14, 300, 28, 600), '#5a4a38'),
+    path(box(gx - 18, 292, 36, 14), '#3a2d22'),
+    line(grain(gx - 10, 310, 20, 560, 2, 7112, true), '#3e3226', 1.2),
+    path(notches, '#15110d'),
+    line(notchCuts, '#15110d', 2.4),
+    line(`M${gx + 14} 306V900`, '#2a2119', 2),
+    rect(gx - 16, wP, 32, 900 - wP, '#0a1418', { opacity: 0.7 }),
+    line(ell(gx, wP + 2, 26, 4) + ell(gx, wP + 4, 44, 7), LAKE_GLINT, 1.3, { opacity: 0.55 }),
+    line(`M${gx - 14} ${wP}V300H${gx + 14}`, RIM, 2, { opacity: 0.7 }),
+    // The pier between the canal and the lock, and the punt pole leaning on it.
+    path(box(pier.x, 0, pier.w, 846), '#464c50'),
+    line(masonry(pier.x, 0, pier.w, 846, 34, 60, 7113), CANAL_JOINT, 1.4),
+    line(`M${pier.x + 1} 0V846`, WALL_LIT, 1.6, { opacity: 0.45 }),
+    path(box(pier.x - 6, 830, pier.w + 12, 20), '#3a3e41'),
+    ...(poleHere
+      ? [
+          path(`M${pl.x + 20} ${pl.y + pl.h - 6}L${pl.x + pl.w - 6} ${pl.y + 8}L${pier.x + 2} ${pl.y + 40}L${pl.x + 34} ${pl.y + pl.h - 2}Z`, SHADOW, { opacity: 0.35 }),
+          line(`M${pl.x + 18} ${pl.y + pl.h - 8}L${pl.x + pl.w - 6} ${pl.y + 8}`, ASH_DARK, 11),
+          line(`M${pl.x + 18} ${pl.y + pl.h - 8}L${pl.x + pl.w - 6} ${pl.y + 8}`, ASH, 7),
+          line(`M${pl.x + 18} ${pl.y + pl.h - 8}l${r1((pl.w - 24) * 0.12)} ${r1(-(pl.h - 16) * 0.12)}`, '#2b2f33', 10),
+          line(`M${pl.x + 16} ${pl.y + pl.h - 10}L${pl.x + pl.w - 8} ${pl.y + 6}`, RIM, 1.8, { opacity: 0.75 })
+        ]
+      : [line(`M${pl.x + 20} ${pl.y + pl.h - 6}L${pier.x + 2} ${pl.y + 60}`, WET, 6, { opacity: 0.25 })]),
+    drips([[640, 150, 790], [1000, 140, 700], [1400, 160, 820]], 7114),
+    ellipse(620, 800, 720, 320, 'url(#adva-nq-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-nq-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The lock chamber
+
+/**
+ * Our boat's bow from inside it: the gunwales running forward to the stem, ribs and bottom boards between
+ * them, and the water lapping round the stem. `tilt` turns it (degrees) when the boat lurches.
+ */
+export function bow(tilt: number, seed: number, id: string): SVGGElement {
+  const ribsD = range(4)
+    .map((i) => {
+      const y = 900 - i * 22;
+      const half = 230 - i * 52;
+      return `M${800 - half} ${y}Q800 ${y + 16} ${800 + half} ${y}`;
+    })
+    .join('');
+  return g(
+    { transform: tilt ? `rotate(${tilt} 800 900)` : '' },
+    defs(clip(id, 'M572 920L792 820Q800 816 808 820L1028 920Z')),
+    line(ripples(560, 1040, 808, 840, 6, seed), CANAL_LIT, 1.2, { opacity: 0.5 }),
+    path('M520 920L790 806Q800 800 810 806L1080 920Z', '#2e2219'),
+    path('M572 920L792 820Q800 816 808 820L1028 920Z', '#1a130d'),
+    line(boards(600, 830, 400, 90, 40, seed).seams, '#0f0b08', 1.4, { 'clip-path': `url(#${id})` }),
+    line(ribsD, '#3a2c21', 5),
+    path('M786 816L800 780L814 816Z', '#3a2c21'),
+    line('M520 920L790 806Q800 800 810 806L1080 920', OAK_LIT, 2, { opacity: 0.6 }),
+    line('M800 780L786 816M800 780L814 816', OAK_LIT, 1.2, { opacity: 0.5 })
+  );
+}
+
+/** The lock's water on the back wall for each level (0 empty, 1 half, 2 full), and the reach's water seen beyond the lower gate. */
+export const LOCK_LINE = [830, 740, 650] as const;
+export const REACH_LINE = [574, 538, 502] as const;
+
+export function lockChamber(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES['lock-chamber'];
+  const level = Math.max(0, Math.min(2, state.flags['lock-water'] ?? 0));
+  const reachLevel = Math.max(0, Math.min(2, state.flags['reach-water'] ?? 0));
+  const emptying = isSet(state, 'empty-open');
+  const hauled = isSet(state, 'weir-open');
+  const W = LOCK_LINE[level] ?? 650;
+  const RW = REACH_LINE[reachLevel] ?? 502;
+  const bl = 340; // back wall's left and right corners
+  const br = 1060;
+  const top = 120;
+  // A point on a wall: x across the picture, Y its height as it would stand on the back wall; the end walls come towards us.
+  const endY = (Y: number, x: number): number => (x < bl ? Y + (Y - 380) * 0.35 * ((bl - x) / bl) : x > br ? Y + (Y - 380) * 0.35 * ((x - br) / 540) : Y);
+  const P = (x: number, Y: number): string => `${r1(x)} ${r1(endY(Y, x))}`;
+  const level3 = (Y: number): string => `M${P(-10, Y)}L${P(bl, Y)}L${P(br, Y)}L${P(1610, Y)}`;
+  const quadD = (x0: number, Y0: number, x1: number, Y1: number): string => `M${P(x0, Y0)}L${P(x1, Y0)}L${P(x1, Y1)}L${P(x0, Y1)}Z`;
+  const archPts = (x: number, w: number, spring: number, bottom: number, n = 16): string =>
+    `M${P(x, bottom)}L${P(x, spring)}` + range(n).map((i) => `L${P(x + w / 2 - (w / 2) * Math.cos((Math.PI * (i + 1)) / n), spring - (w / 2) * Math.sin((Math.PI * (i + 1)) / n))}`).join('') + `L${P(x + w, bottom)}`;
+
+  // The end walls' courses and joints.
+  let endJoints = '';
+  for (let Y = top + 32; Y < 960; Y += 32) endJoints += `M${P(-10, Y)}L${P(bl, Y)}M${P(br, Y)}L${P(1610, Y)}`;
+  for (let r = 0; r * 32 + top < 940; r++) {
+    const Y0 = top + r * 32;
+    for (let k = 0; k < 6; k++) {
+      const xl = 20 + ((k + (r % 2) * 0.5) * bl) / 6 + hash(k, 7201 + r) * 12;
+      const xr = br + 30 + ((k + (r % 2) * 0.5) * 540) / 6 + hash(k, 7202 + r) * 12;
+      if (xl < bl - 6) endJoints += `M${P(xl, Y0)}L${P(xl, Y0 + 32)}`;
+      if (xr < 1600) endJoints += `M${P(xr, Y0)}L${P(xr, Y0 + 32)}`;
+    }
+  }
+
+  // The water: a level sheet between the walls.
+  const waterD = `M${P(-10, W)}L${P(bl, W)}L${P(br, W)}L${P(1610, W)}V910H-10Z`;
+  const wetD = `M${P(-10, 650)}L${P(bl, 650)}L${P(br, 650)}L${P(1610, 650)}V910H-10Z`;
+
+  // The lake intake high on the left wall: a round-headed mouth with a grating, the lake pressing behind it.
+  const ix = 96;
+  const iw = 150;
+  const iSpring = 280;
+  const iBottom = 392;
+  const intakeD = archPts(ix, iw, iSpring, iBottom) + 'Z';
+  const intakeRing = archPts(ix - 18, iw + 36, iSpring, iBottom + 8) + 'Z' + intakeD;
+  const grate =
+    range(6).map((i) => `M${P(ix + 14 + i * 24, 180)}L${P(ix + 14 + i * 24, iBottom)}`).join('') +
+    [230, 290, 350].map((Y) => `M${P(ix, Y)}L${P(ix + iw, Y)}`).join('');
+  const lever = `M${P(ix + iw / 2 - 6, iBottom + 20)}L${P(ix + iw / 2 + 6, iBottom + 20)}L${P(ix + iw / 2 + 6, iBottom + 44)}L${P(ix + iw / 2 - 6, iBottom + 44)}Z`;
+  const leverArm = `M${P(ix + iw / 2, iBottom + 32)}L${P(ix + iw / 2 - 54, iBottom + 4)}`;
+
+  // The upper gate in its arch on the left wall, the tunnel up to the quay behind it.
+  const ug = { x: 66, w: 244, spring: 566, sill: 758 };
+  const ugArch = archPts(ug.x, ug.w, ug.spring, ug.sill) + 'Z';
+  const ugRing = archPts(ug.x - 26, ug.w + 52, ug.spring, ug.sill) + 'Z';
+  const ugTop = ug.spring + 28;
+  const ugLeaf = quadD(ug.x, ugTop, ug.x + ug.w, ug.sill);
+  const ugPlanks = range(7).map((i) => `M${P(ug.x + 10, ugTop + 24 + i * 22)}L${P(ug.x + ug.w - 10, ugTop + 24 + i * 22)}`).join('');
+  const ugPosts = quadD(ug.x, ugTop, ug.x + 14, ug.sill) + quadD(ug.x + ug.w / 2 - 7, ugTop, ug.x + ug.w / 2 + 7, ug.sill) + quadD(ug.x + ug.w - 14, ugTop, ug.x + ug.w, ug.sill);
+  const ugStraps = `M${P(ug.x + 16, ugTop + 20)}L${P(ug.x + ug.w / 2 - 8, ug.sill - 20)}M${P(ug.x + ug.w - 16, ugTop + 20)}L${P(ug.x + ug.w / 2 + 8, ug.sill - 20)}`;
+  const ugBeam = quadD(ug.x - 14, ugTop - 12, ug.x + ug.w + 14, ugTop);
+  const ugRail = `M${P(ug.x - 6, ugTop - 12)}L${P(ug.x - 6, ugTop - 50)}L${P(ug.x + ug.w + 6, ugTop - 50)}L${P(ug.x + ug.w + 6, ugTop - 12)}M${P(ug.x + ug.w / 2, ugTop - 12)}L${P(ug.x + ug.w / 2, ugTop - 50)}`;
+
+  // The lower gate on the right wall, the tail arch over it with the reach beyond.
+  const lg = { x: 1096, w: 440, top: 600 };
+  const tailX = 1110;
+  const tailW = 290;
+  const tailSpring = 430;
+  const tailD = archPts(tailX, tailW, tailSpring, lg.top) + 'Z';
+  const tailRing = archPts(tailX - 30, tailW + 60, tailSpring, lg.top) + 'Z';
+  const lgLeaf = quadD(lg.x, lg.top, lg.x + lg.w, 960);
+  const lgMid = lg.x + lg.w / 2;
+  const lgPlanks = range(14).map((i) => `M${P(lg.x + 12, lg.top + 24 + i * 24)}L${P(lg.x + lg.w - 12, lg.top + 24 + i * 24)}`).join('');
+  const lgPosts = quadD(lg.x, lg.top, lg.x + 18, 960) + quadD(lgMid - 9, lg.top, lgMid + 9, 960) + quadD(lg.x + lg.w - 18, lg.top, lg.x + lg.w, 960);
+  const lgStraps = `M${P(lg.x + 20, lg.top + 20)}L${P(lgMid - 10, lg.top + 250)}M${P(lg.x + lg.w - 20, lg.top + 20)}L${P(lgMid + 10, lg.top + 250)}`;
+  const lgBeam = quadD(lg.x - 16, lg.top - 14, lg.x + lg.w + 16, lg.top);
+  const lgRail = `M${P(lg.x - 8, lg.top - 14)}L${P(lg.x - 8, lg.top - 52)}L${P(lg.x + lg.w + 8, lg.top - 52)}L${P(lg.x + lg.w + 8, lg.top - 14)}M${P(lgMid, lg.top - 14)}L${P(lgMid, lg.top - 52)}`;
+  // While the reach beyond stands higher than the lock, it spurts through the gate's seams.
+  const reachY = [830, 740, 650][reachLevel] ?? 650;
+  let jets = '';
+  let splash = '';
+  if (reachY < W)
+    for (let i = 0; i < 14; i++) {
+      const Y = lg.top + 24 + i * 24;
+      if (Y <= reachY || Y >= W - 6) continue;
+      for (const f of [0.22, 0.68]) {
+        const x = lg.x + lg.w * (f + (hash(i, 7203) - 0.5) * 0.12);
+        const y0 = endY(Y, x);
+        const yw = endY(W, x - 30);
+        jets += `M${r1(x)} ${r1(y0)}q-20 4 -30 ${r1(yw - y0)}`;
+        splash += ell(x - 30, yw + 2, 12, 3);
+      }
+    }
+  // Draining through the gate's paddle: a slow whirl on the water by the gate.
+  const whirl = emptying && level > 0 ? range(4).map((k) => ell(1170, endY(W, 1170) + 26, 70 - k * 15, 12 - k * 2.6)).join('') + `M1100 ${r1(endY(W, 1100) + 26)}q30 -14 70 0q24 10 0 18` : '';
+
+  // The view through the tail arch: the reach between leaning houses, its water high or low on their steps.
+  const viewTop = 240;
+  const steps = range(5).map((i) => box(1210 - i * 6, 486 + i * 18, 80 + i * 12, 18)).join('');
+
+  // The weir chain on the right wall: slack in a loop, or hauled taut and made fast on its cleat with the slack coiled.
+  const pul = { x: 1480, y: 206 };
+  const cleat = { x: 1548, y: 404 };
+  const chain = hauled
+    ? chainLinks(pul.x - 8, pul.y + 14, (pul.x + cleat.x) / 2 - 10, (pul.y + cleat.y) / 2, cleat.x - 6, cleat.y - 4, 16) +
+      chainLinks(cleat.x + 4, cleat.y + 6, cleat.x + 26, cleat.y + 40, cleat.x - 2, cleat.y + 34, 5) +
+      chainLinks(cleat.x - 2, cleat.y + 34, cleat.x - 30, cleat.y + 30, cleat.x + 4, cleat.y + 60, 5)
+    : chainLinks(pul.x - 8, pul.y + 14, pul.x - 40, 520, cleat.x - 6, cleat.y - 4, 22);
+  const ring = hauled ? ell(cleat.x + 4, cleat.y + 74, 9, 12) : ell(cleat.x - 2, cleat.y + 12, 9, 12);
+
+  // The keeper's marks: grooves cut into a dressed panel (a paddle let down, the boat between the gates; the lock
+  // falling; the weir chain lifted and a basin that takes two measures of three).
+  const mk = s.marks;
+  const mx = mk.x + 24;
+  const my = mk.y + 26;
+  const marks =
+    `M${mx + 10} ${my + 6}V${my + 50}M${mx + 2} ${my + 44}h16` +
+    `M${mx + 38} ${my + 28}h14l-5 -5M${mx + 52} ${my + 28}l-5 5` +
+    `M${mx + 72} ${my + 4}V${my + 52}M${mx + 150} ${my + 4}V${my + 52}M${mx + 82} ${my + 34}q30 14 58 0` +
+    `M${mx + 2} ${my + 76}h60v52h-60ZM${mx + 10} ${my + 92}h44M${mx + 10} ${my + 104}h44M${mx + 10} ${my + 116}h44` +
+    `M${mx + 78} ${my + 92}l12 14l12 -14M${mx + 90} ${my + 80}v26` +
+    `M${mx + 116} ${my + 76}h60v52h-60ZM${mx + 124} ${my + 118}h44` +
+    `M${mx + 10} ${my + 150}v40M${mx + 4} ${my + 156}l6 -8l6 8` +
+    `M${mx + 42} ${my + 148}q0 40 30 40q30 0 30 -40M${mx + 50} ${my + 168}q11 -6 22 0t22 0M${mx + 50} ${my + 178}q11 -6 22 0t22 0` +
+    `M${mx + 124} ${my + 150}h40M${mx + 124} ${my + 164}h40M${mx + 124} ${my + 178}h40M${mx + 120} ${my + 186}l48 -42`;
+  const ringsD = ell(mx + 10, my + 168, 4, 6) + ell(mx + 10, my + 180, 4, 6);
+
+  // The lock keeper's echo on the ledge: a woman of mist in an oilskin coat and a sou'wester, one hand closed on a paddle handle that is not there.
+  const ec = s.echo;
+  const ex = ec.x + 104;
+  const foot = 606;
+  const coat = 'M-30 -232Q-42 -200 -44 -150L-56 -24Q-46 -8 -30 -14Q-14 -2 4 -12Q22 -2 34 -10Q46 -14 50 -26L40 -150Q38 -204 28 -232Q0 -244 -30 -232Z';
+  const hat = 'M-30 -264Q-8 -276 22 -272Q40 -268 50 -244Q44 -238 36 -246Q20 -258 -4 -258Q-22 -258 -30 -264Z M-20 -266Q-18 -294 2 -296Q24 -294 24 -268Z';
+  const armOut = 'M-26 -224Q-58 -206 -72 -170Q-76 -160 -70 -156';
+  const armDown = 'M26 -224Q42 -190 42 -140';
+  const mistTrail = `M-40 -10q-10 20 -2 40M-14 -6q6 24 -4 44M18 -8q10 20 2 38M44 -20q12 18 4 34`;
+
+  const seep = seepTrails(bl, br, top + 10, 640, 16, 7204);
+
+  return g(
+    { class: 'adva-lock-chamber' },
+    defs(
+      linear('adva-nl-water', CANAL),
+      linear('adva-nl-wall', [[0, '#2b3033'], [1, '#3d4346']]),
+      linear('adva-nl-gate', [[0, '#2e241b'], [0.5, '#4a3a2b'], [1, '#2a2119']], false),
+      linear('adva-nl-view', [[0, '#16262b'], [1, '#0c1518']]),
+      linear('adva-nl-tun', [[0, '#050607'], [1, '#141b1e']]),
+      linear('adva-nl-lake', LAKE),
+      radial('adva-nl-lakeglow', LAKE_GLOW),
+      linear('adva-nl-mist', MIST_FILL),
+      radial('adva-nl-aura', MIST_AURA),
+      radial('adva-nl-pool', COLD_POOL),
+      radial('adva-nl-lamp', CARRIED_GLOW),
+      radial('adva-nl-vignette', VIGNETTE),
+      clip('adva-nl-intake', intakeD),
+      clip('adva-nl-tail', tailD),
+      clip('adva-nl-roof', 'M440 -10L470 30L520 46L600 40L660 70L740 64L800 84L880 66L950 74L990 40L1000 -10Z')
+    ),
+    // The walls: the long side wall before us, the two ends coming towards us.
+    rect(0, 0, 1600, 900, 'url(#adva-nl-wall)'),
+    stoneWall(bl, top, br - bl, 800, 32, 72, 7205, CANAL_STONE),
+    path(`M${P(-10, top)}L${P(bl, top)}V910H-10Z`, '#363b3e'),
+    path(`M${P(br, top)}L${P(1610, top)}V910H${br}Z`, '#3a3f43'),
+    line(endJoints, CANAL_JOINT, 1.5),
+    line(`M${bl} ${top}V900M${br} ${top}V900`, '#1c1f21', 4),
+    line(`M${bl + 2} ${top}V900M${br - 2} ${top}V900`, WALL_LIT, 1.2, { opacity: 0.35 }),
+    line(seep.stains, WET, 7, { opacity: 0.35 }),
+    line(seep.shine, SEEP, 1.1, { opacity: 0.3 }),
+    // The roof: a low vault, broken open in one place onto the lake.
+    path(`M-10 -10H1610V${r1(endY(top, 1610))}L${P(br, top)}L${P(bl, top)}L${P(-10, top)}Z`, '#171b1d'),
+    line(range(9).map((i) => seg(bl + i * 90, top, 710 + (bl + i * 90 - 710) * 1.5, -10)).join('') + seg(bl, top, -10, 20) + seg(br, top, 1610, 20), '#0f1213', 1.6),
+    g({ 'clip-path': 'url(#adva-nl-roof)' }, lakeAbove('adva-nl-lake', 'adva-nl-lakeglow', 420, -10, 1000, 100, 7206)),
+    line('M440 -10L470 30L520 46L600 40L660 70L740 64L800 84L880 66L950 74L990 40L1000 -10', '#2b3134', 7),
+    line('M470 30L520 46L600 40L660 70L740 64L800 84L880 66L950 74', WALL_LIT, 1.2, { opacity: 0.35, transform: 'translate(0 4)' }),
+    path(level3(top) + `L${P(1610, top + 18)}L${P(br, top + 18)}L${P(bl, top + 18)}L${P(-10, top + 18)}Z`, '#4f5559'),
+    line(level3(top), WALL_LIT, 1.4, { opacity: 0.45 }),
+    ellipse(710, 200, 300, 120, 'url(#adva-nl-pool)'),
+    // The wet below the full line, the slime along it, a scum line where the lock often stands half full.
+    path(wetD, '#050808', { opacity: 0.42 }),
+    line(level3(652), SLIME, 9, { opacity: 0.8 }),
+    line(level3(646), SLIME_LIT, 1.6, { opacity: 0.45 }),
+    line(weedHang(bl, br, 654, 40, 26, 7207), SLIME_LIT, 1.2, { opacity: 0.5 }),
+    line(level3(740), SLIME_LIT, 1.4, { opacity: 0.3 }),
+    // The keeper's marks.
+    path(box(mk.x + 8, mk.y + 8, mk.w - 16, mk.h - 16), '#4c5256'),
+    line(box(mk.x + 8, mk.y + 8, mk.w - 16, mk.h - 16), '#2a2e31', 3),
+    line(marks + ringsD, '#16191b', 3.4),
+    line(marks + ringsD, WALL_LIT, 1, { opacity: 0.4, transform: 'translate(1 1.6)' }),
+    line(`M${mk.x + 8} ${mk.y + mk.h - 8}V${mk.y + 8}H${mk.x + mk.w - 8}`, RIM, 2, { opacity: 0.6 }),
+    // An iron ladder down the wall, and the ledge the keeper stood on.
+    line(`M1006 ${top + 20}V900M1034 ${top + 20}V900` + range(26).map((i) => seg(1006, top + 40 + i * 30, 1034, top + 40 + i * 30)).join(''), IRON, 3.2),
+    line(`M1005 ${top + 20}V900`, IRON_LIT, 1, { opacity: 0.4 }),
+    path(`M600 ${foot}H${br}V${foot + 18}H600Z`, '#53595d'),
+    path(`M600 ${foot + 18}H${br}V${foot + 26}H600Z`, '#202426'),
+    line(`M600 ${foot + 1}H${br}`, WALL_LIT, 1.4, { opacity: 0.5 }),
+    // The lake intake and its lever.
+    path(intakeRing, '#52585c', { 'fill-rule': 'evenodd' }),
+    g({ 'clip-path': 'url(#adva-nl-intake)' }, rect(60, 120, 240, 320, '#0b1a20'), lakeAbove('adva-nl-lake', 'adva-nl-lakeglow', 60, 150, 280, 420, 7208)),
+    g({ 'clip-path': 'url(#adva-nl-intake)' }, line(grate, '#1c2024', 6), line(grate, IRON_LIT, 1, { opacity: 0.35, transform: 'translate(-2 0)' })),
+    path(lever, '#2a2e33'),
+    line(leverArm, '#2a2e33', 7),
+    path(ell(ix + iw / 2 - 54, endY(iBottom + 4, ix + iw / 2 - 54), 8, 8), '#3a3f46'),
+    line(seepTrails(ix, ix + iw, endY(iBottom, ix + iw), 640, 7, 7209).stains, '#0b0e0f', 6, { opacity: 0.4 }),
+    line(intakeD.slice(0, -1) + leverArm, RIM, 2, { opacity: 0.65 }),
+    // The upper gate in its arch.
+    path(ugRing, '#4d5357'),
+    path(ugArch, 'url(#adva-nl-tun)'),
+    ellipse(ug.x + ug.w / 2, endY(ug.spring, ug.x + ug.w / 2) - 10, 70, 40, 'url(#adva-nl-pool)'),
+    path(ugLeaf, 'url(#adva-nl-gate)'),
+    line(ugPlanks, '#1d160f', 1.6),
+    path(ugPosts, '#2a2119'),
+    line(ugStraps, '#1e2226', 6),
+    path(ugBeam, '#4a3a2c'),
+    line(ugRail, '#202428', 3),
+    path(quadD(ug.x - 26, ug.sill, ug.x + ug.w + 26, 980), CANAL_STONE),
+    line(range(5).map((i) => `M${P(ug.x - 26, ug.sill + 22 + i * 26)}L${P(ug.x + ug.w + 26, ug.sill + 22 + i * 26)}`).join(''), CANAL_JOINT, 1.5),
+    path(`M${P(ug.x - 26, 650)}L${P(ug.x + ug.w + 26, 650)}L${P(ug.x + ug.w + 26, 980)}L${P(ug.x - 26, 980)}Z`, '#050808', { opacity: 0.38 }),
+    line(`M${P(ug.x, W)}L${P(ug.x, ugTop)}L${P(ug.x + ug.w, ugTop)}` + ugRail, RIM, 2, { opacity: 0.6 }),
+    // The tail arch and the reach beyond the lower gate.
+    path(tailRing, '#4d5357'),
+    g(
+      { 'clip-path': 'url(#adva-nl-tail)' },
+      rect(tailX - 40, viewTop, tailW + 120, 420, 'url(#adva-nl-view)'),
+      lakeAbove('adva-nl-lake', 'adva-nl-lakeglow', tailX - 40, viewTop, tailX + tailW + 60, 380, 7210),
+      path(`M${tailX - 40} 640V420L${tailX + 30} 380L${tailX + 90} 400V640Z M${tailX + tailW + 60} 640V360L${tailX + tailW - 20} 400L${tailX + tailW - 60} 384V640Z`, '#1f292d'),
+      path(`M${tailX + 80} 640V430L${tailX + 140} 404L${tailX + 210} 432V640Z`, '#273236'),
+      path(box(1222, 444, 40, 42) + box(tailX + 10, 430, 16, 24) + box(tailX + tailW, 420, 14, 22), '#0b1113'),
+      path(steps, '#3b4448'),
+      line(range(5).map((i) => seg(1210 - i * 6, 486 + i * 18, 1290 + i * 6, 486 + i * 18)).join(''), WALL_LIT, 1, { opacity: 0.4 }),
+      path(box(tailX - 40, RW - 14, tailW + 120, 10), SLIME, { opacity: 0.5 }),
+      rect(tailX - 40, RW, tailW + 120, 200, '#0a171c'),
+      line(`M${tailX - 40} ${RW}h${tailW + 120}`, LAKE_GLINT, 1.4, { opacity: 0.55 }),
+      line(ripples(tailX - 30, tailX + tailW + 50, RW + 6, RW + 60, 8, 7211), CANAL_LIT, 1, { opacity: 0.4 })
+    ),
+    line(tailD.slice(0, -1), '#2a2f32', 3),
+    // The lower gate, its walkway and rail, the paddle gear on its beam.
+    path(lgLeaf, 'url(#adva-nl-gate)'),
+    line(lgPlanks, '#1d160f', 1.6),
+    path(lgPosts, '#2a2119'),
+    line(lgStraps, '#1e2226', 7),
+    line(lgStraps, IRON_LIT, 1.1, { opacity: 0.3, transform: 'translate(0 -3)' }),
+    path(`M${P(lg.x, 650)}L${P(lg.x + lg.w, 650)}L${P(lg.x + lg.w, 960)}L${P(lg.x, 960)}Z`, '#050808', { opacity: 0.4 }),
+    line(`M${P(lg.x, 652)}L${P(lg.x + lg.w, 652)}`, SLIME_LIT, 2.4, { opacity: 0.45 }),
+    path(lgBeam, '#4a3a2c'),
+    line(`M${P(lg.x - 16, lg.top - 14)}L${P(lg.x + lg.w + 16, lg.top - 14)}`, OAK_LIT, 1.4, { opacity: 0.55 }),
+    line(lgRail, '#202428', 3),
+    line(jets, FOAM, 2.6, { opacity: 0.45 }),
+    line(jets, '#ffffff', 1, { opacity: 0.6 }),
+    g({ transform: `translate(${s['empty-paddle'].x + 100} ${r1(endY(lg.top - 12, s['empty-paddle'].x + 100))}) scale(1.15) translate(${-(s['empty-paddle'].x + 100)} ${-r1(endY(lg.top - 12, s['empty-paddle'].x + 100))})` }, paddleGear(s['empty-paddle'].x + 100, r1(endY(lg.top - 12, s['empty-paddle'].x + 100)), 34, emptying, 7212)),
+    line(`M${P(lg.x, W)}L${P(lg.x, lg.top)}L${P(lg.x + lg.w, lg.top)}`, RIM, 2, { opacity: 0.6 }),
+    // The weir chain: a pulley block on the wall, the chain into the wall towards the weir, the hauling end.
+    path(`M${pul.x - 22} ${pul.y - 30}h44v18h-44Z M${pul.x - 6} ${pul.y - 12}h12v10h-12Z`, '#2a2e33'),
+    line(`M${pul.x + 10} ${pul.y}L${pul.x + 70} ${pul.y - 26}`, IRON, 4),
+    path(ell(pul.x + 74, pul.y - 28, 10, 8), '#07090a'),
+    path(ell(pul.x, pul.y, 18, 18), '#3a3f46'),
+    path(ell(pul.x, pul.y, 6, 6), '#1c2024'),
+    path(`M${cleat.x - 20} ${cleat.y - 4}h40v8h-40Z M${cleat.x - 4} ${cleat.y + 4}h8v14h-8Z`, '#2a2e33'),
+    line(chain, '#15171a', 3.2),
+    line(chain, IRON_LIT, 1, { opacity: 0.5, transform: 'translate(-1 -1)' }),
+    line(ring, '#2a2e33', 4),
+    line(`M${pul.x - 18} ${pul.y}a18 18 0 0 1 18 -18` + ring, RIM, 1.8, { opacity: 0.75 }),
+    // The water in the lock, the gates' foam and the whirl over the paddle.
+    path(waterD, 'url(#adva-nl-water)'),
+    line(level3(W), LAKE_GLINT, 1.6, { opacity: 0.55 }),
+    line(ripples(0, 1600, endY(W, 0) + 10, 900, 22, 7213), CANAL_LIT, 1.2, { opacity: 0.35 }),
+    path(splash, FOAM, { opacity: 0.5 }),
+    line(whirl, FOAM, 1.4, { opacity: 0.5 }),
+    // The keeper's echo.
+    g(
+      { transform: `translate(${ex} ${foot})` },
+      ellipse(0, -150, 110, 190, 'url(#adva-nl-aura)'),
+      line(mistTrail, ECHO, 8, { opacity: 0.1 }),
+      line(mistTrail, ECHO, 1.2, { opacity: 0.22 }),
+      path(coat, 'url(#adva-nl-mist)'),
+      // The oilskin's sheen, its seams, toggles and belt.
+      line('M-20 -220Q-26 -150 -34 -40M14 -224Q18 -150 24 -30M-4 -228V-20', '#eef4f7', 1.2, { opacity: 0.35 }),
+      line('M-42 -150Q2 -140 42 -150', '#7f93a3', 4, { opacity: 0.5 }),
+      path(range(4).map((i) => box(-6, -212 + i * 26, 12, 4)).join(''), '#e6eef2', { opacity: 0.5 }),
+      path('M-18 -236L-24 -252Q0 -244 24 -252L20 -234Q0 -228 -18 -236Z', ECHO, { opacity: 0.45 }),
+      path(ell(0, -246, 13, 17), ECHO, { opacity: 0.45 }),
+      line('M-8 -248q4 3 8 0M3 -248q4 3 8 0M1 -244l-2 6h3M-4 -234q5 2 10 0', '#4f6272', 1.5, { opacity: 0.7 }),
+      line('M-12 -258q-8 10 -6 24M12 -258q6 10 4 22M-14 -240q-10 16 -4 30', '#eef4f7', 1.2, { opacity: 0.35 }),
+      path(hat, '#a9bac6', { opacity: 0.55 }),
+      line(armOut, ECHO, 16, { opacity: 0.38 }),
+      line(armDown, ECHO, 15, { opacity: 0.34 }),
+      path('M-80 -168q-6 -14 6 -18q14 -4 18 8q2 10 -8 14q-12 4 -16 -4Z M38 -146q-4 12 4 18q10 2 10 -10Z', ECHO, { opacity: 0.55 }),
+      line('M-78 -176q6 -4 12 0M-80 -168q8 -4 16 0', '#4f6272', 1.2, { opacity: 0.5 }),
+      line(coat + 'M-30 -264Q-8 -276 22 -272Q40 -268 50 -244', '#eef4f7', 1.3, { opacity: 0.5 }),
+      line('M-60 -290q-6 -20 4 -36M30 -300q10 -20 0 -40M48 -240q20 -24 12 -50', ECHO, 1.3, { opacity: 0.22 }),
+      line('M-30 -264Q-8 -276 22 -272Q40 -268 50 -244M-30 -232Q0 -244 28 -232', RIM, 1.6, { opacity: 0.55 })
+    ),
+    bow(0, 7214, 'adva-nl-bow'),
+    drips([[560, top + 20, 880], [880, top + 20, 870], [1220, 200, 890]], 7215),
+    ellipse(800, 860, 700, 300, 'url(#adva-nl-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-nl-vignette)')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The lower reach
+
+/** A tapering body along a centre line (head first): its outline, and the line of its back fin. */
+export function eelD(pts: readonly (readonly [number, number])[], w: number, tail = true): { body: string; fin: string } {
+  const n = pts.length;
+  const left: string[] = [];
+  const right: string[] = [];
+  const fin: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pts[i] ?? [0, 0];
+    const [xa, ya] = pts[Math.max(0, i - 1)] ?? [0, 0];
+    const [xb, yb] = pts[Math.min(n - 1, i + 1)] ?? [0, 0];
+    const len = Math.hypot(xb - xa, yb - ya) || 1;
+    const nx = -(yb - ya) / len;
+    const ny = (xb - xa) / len;
+    const t = i / (n - 1);
+    const half = (w / 2) * (t < 0.1 ? 0.62 + 3.8 * t : tail ? Math.max(0.06, Math.pow((1 - t) / 0.9, 0.8)) : 1 + 0.2 * t);
+    left.push(`${r1(x + nx * half)} ${r1(y + ny * half)}`);
+    right.push(`${r1(x - nx * half)} ${r1(y - ny * half)}`);
+    if (t > 0.18) fin.push(`${r1(x + nx * half * 1.25)} ${r1(y + ny * half * 1.25)}`);
+  }
+  return { body: `M${left.join('L')}L${right.reverse().join('L')}Z`, fin: fin.length ? `M${fin.join('L')}` : '' };
+}
+
+/** Points along part of an ellipse (for eels circling under the boat), from angle a0 to a1. */
+export const loopPts = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number): [number, number][] =>
+  range(n + 1).map((i) => {
+    const a = a0 + ((a1 - a0) * i) / n;
+    return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)];
+  });
+
+/** An eel's head with its jaws open, pointing left from the origin (where the neck joins), about 70 long. */
+export function eelHead(): SVGGElement {
+  return g(
+    {},
+    path('M-4 -2Q-34 -8 -60 -8Q-52 10 -56 28Q-30 10 -4 4Z', EEL_MOUTH),
+    path('M10 -18Q-10 -24 -34 -23Q-58 -21 -72 -12Q-68 -5 -56 -6Q-30 -7 -6 -1Q4 2 12 6Z', EEL),
+    path('M10 8Q-12 6 -30 16Q-46 26 -60 31Q-62 24 -52 18Q-30 4 -6 2Z', EEL_DARK),
+    path('M-20 -6l2 6l3 -6Z M-30 -7l2 6l3 -6Z M-40 -7l2 6l3 -6Z M-50 -7l2 5l3 -5Z M-24 10l3 -6l2 6Z M-34 16l3 -6l2 6Z M-44 21l3 -5l2 5Z', EEL_LIT),
+    path('M8 4q14 12 2 26q-8 -12 -2 -26Z', EEL_DARK, { opacity: 0.8 }),
+    path(ell(-40, -15, 3.4, 2.6), '#15160f'),
+    path(ell(-41, -16, 1, 0.8), EEL_LIT),
+    line('M2 -14q6 8 2 16M-3 -15q5 8 1 16', EEL_DARK, 1.4, { opacity: 0.7 }),
+    line('M10 -18Q-10 -24 -34 -23Q-58 -21 -72 -12', EEL_LIT, 1.4, { opacity: 0.8 })
+  );
+}
+
+export function reach(state: Readonly<AdventureState>): SVGGElement {
+  const s = SHAPES.reach;
+  const gone = isSet(state, 'eels-gone');
+  const step = ((state.flags['eel-step'] ?? 0) % 3 + 3) % 3; // circle, rise, drag
+  const V = [700, 418] as const;
+  // The left bank's houses: facades receding to the far end, each leaning out over the water at its own angle.
+  const L = { x: -20, top: 20, base: 724 };
+  const at = (u: number, v: number, lean: number): [number, number] => {
+    const x = toward(L.x, V[0], u);
+    const t = toward(L.top, V[1], u);
+    const b = toward(L.base, V[1], u);
+    return [r1(x + lean * (1 - v) * (1 - u * 0.6)), r1(t + (b - t) * v)];
+  };
+  const houses: readonly (readonly [number, number, number, number])[] = [
+    [0, 0.2, 0.08, 70],
+    [0.2, 0.37, -0.02, 40],
+    [0.37, 0.52, 0.12, 96],
+    [0.52, 0.66, 0.04, 30],
+    [0.66, 0.78, 0.1, 64]
+  ];
+  const walls = ['', '', ''];
+  let courses = '';
+  let windows = '';
+  let shutters = '';
+  let sills = '';
+  let roofs = '';
+  let roofTiles = '';
+  let doors = '';
+  let edges = '';
+  houses.forEach(([u0, u1, lift, lean], i) => {
+    const q = (a: number, b: number, v0: number, v1: number): string => {
+      const p = [at(a, v0, lean), at(b, v0, lean), at(b, v1, lean), at(a, v1, lean)];
+      return `M${p.map((pt) => pt.join(' ')).join('L')}Z`;
+    };
+    walls[i % 3] += q(u0, u1, lift, 1);
+    const [rx0, ry0] = at(u0, lift, lean);
+    const [rx1, ry1] = at(u1, lift, lean);
+    const peak = r1(Math.min(ry0, ry1) - 70 * (1 - u0 * 0.8));
+    const px = r1((rx0 + rx1) / 2 + lean * 0.3);
+    roofs += `M${rx0 - 8} ${ry0 + 4}L${px} ${peak}L${rx1 + 6} ${ry1 + 2}Z`;
+    for (let k = 1; k < 5; k++) roofTiles += seg(toward(rx0 - 8, px, k / 5), toward(ry0 + 4, peak, k / 5), toward(rx1 + 6, px, k / 5), toward(ry1 + 2, peak, k / 5));
+    if (i % 2 === 0) roofs += box(px + 10, peak + 6, 16, 34);
+    edges += `M${rx0} ${ry0}L${at(u0, 1, lean).join(' ')}`;
+    for (let v = lift + 0.05; v < 0.98; v += 0.05) courses += `M${at(u0, v, lean).join(' ')}L${at(u1, v, lean).join(' ')}`;
+    for (let c = 0; c < 2; c++) {
+      const w0 = u0 + (u1 - u0) * (0.18 + c * 0.42);
+      const w1 = w0 + (u1 - u0) * 0.24;
+      for (let r = 0; r < 3; r++) {
+        if (hash(i * 7 + c * 3 + r, 7301) < 0.15) continue;
+        const v0 = lift + 0.08 + r * ((0.62 - lift) / 3);
+        windows += q(w0, w1, v0, v0 + 0.1);
+        sills += q(w0 - 0.006, w1 + 0.006, v0 + 0.1, v0 + 0.112);
+        // Here and there a shutter hangs from one hinge.
+        if (hash(i * 5 + c + r, 7320) > 0.7) {
+          const [sx, sy] = at(w1, v0, lean);
+          shutters += `M${sx} ${sy}l${r1(14 * (1 - w0))} 6l${r1(-4 * (1 - w0))} ${r1(46 * (1 - w0))}l${r1(-12 * (1 - w0))} -8Z`;
+        }
+      }
+    }
+    // A door at the water, its threshold awash.
+    doors += q(u0 + (u1 - u0) * 0.4, u0 + (u1 - u0) * 0.62, 0.78, 1);
+  });
+  const baseAt = (x: number): number => L.base + ((V[1] - L.base) * (x - L.x)) / (V[0] - L.x);
+
+  // The right bank: two far facades, then the old rock jutting out with the tunnel into it.
+  const rockD = 'M1150 -10L1172 80L1150 190L1176 300L1152 420L1170 520L1150 640L1600 770V-10Z';
+  const facets = 'M1172 80L1260 40L1300 140L1176 300Z M1152 420L1240 380L1250 520L1170 520Z M1500 60L1600 30V260L1540 220Z M1530 520L1600 500V680L1560 660Z';
+  const strata = range(9).map((i) => `M1160 ${60 + i * 70}q120 ${-30 + hash(i, 7302) * 20} 240 ${-10 - hash(i, 7303) * 20}t220 ${-10 + hash(i, 7304) * 16}`).join('');
+  const tn = s.tunnel;
+  const tx = tn.x + 70;
+  const tw = 230;
+  const tSpring = 452;
+  const tBottom = 640;
+  const mouth = `M${tx} ${tBottom}V${tSpring}A${tw / 2} ${tw / 2 + 10} 0 0 1 ${tx + tw} ${tSpring}V${tBottom}Z`;
+  // Great rough blocks framing the mouth, older than any masonry in the town.
+  const blocks = [
+    `M${tx - 40} ${tBottom}V${tSpring + 60}L${tx - 6} ${tSpring + 50}L${tx} ${tBottom}Z`,
+    `M${tx - 44} ${tSpring + 54}L${tx - 50} ${tSpring - 30}L${tx + 10} ${tSpring - 50}L${tx + 4} ${tSpring + 46}Z`,
+    `M${tx - 40} ${tSpring - 36}L${tx - 10} ${tSpring - 110}L${tx + 70} ${tSpring - 140}L${tx + 60} ${tSpring - 80}L${tx + 10} ${tSpring - 50}Z`,
+    `M${tx + 66} ${tSpring - 142}L${tx + 170} ${tSpring - 150}L${tx + 166} ${tSpring - 96}L${tx + 60} ${tSpring - 82}Z`,
+    `M${tx + 172} ${tSpring - 148}L${tx + 262} ${tSpring - 104}L${tx + 236} ${tSpring - 34}L${tx + 168} ${tSpring - 94}Z`,
+    `M${tx + 238} ${tSpring - 30}L${tx + 276} ${tSpring - 40}L${tx + 270} ${tSpring + 60}L${tx + 230} ${tSpring + 50}Z`,
+    `M${tx + 230} ${tSpring + 56}L${tx + 272} ${tSpring + 64}L${tx + 268} ${tBottom}H${tx + 230}Z`
+  ].join('');
+  const tSteps = range(6)
+    .map((i) => {
+      const y = tBottom + i * 22;
+      const w = tw + 30 + i * 26;
+      return `M${r1(tx + tw / 2 - w / 2)} ${y}h${w}l${4 + i} 22h${-(w + 8 + 2 * i)}Z`;
+    })
+    .join('');
+  const tTreads = range(6).map((i) => seg(tx + tw / 2 - (tw + 30 + i * 26) / 2, tBottom + i * 22, tx + tw / 2 + (tw + 30 + i * 26) / 2, tBottom + i * 22)).join('');
+  const innerSteps = range(4).map((i) => box(tx + 40 + i * 10, tBottom - 26 - i * 22, tw - 80 - i * 20, 6)).join('');
+  const waterline = 712;
+
+  // The wreck: the First Councillor's boat, keel up, half sunk against the left bank.
+  const wr = s.wreck;
+  const hull = `M${wr.x + 14} 694Q${wr.x + 30} 612 ${wr.x + 150} 594Q${wr.x + 260} 584 ${wr.x + 296} 618L${wr.x + 300} 694Z`;
+  const hullPlanks = range(4).map((k) => `M${wr.x + 24 + k * 6} ${680 - k * 18}Q${wr.x + 150} ${640 - k * 22} ${wr.x + 292} ${664 - k * 14}`).join('');
+  const transom = `M${wr.x + 266} 604L${wr.x + 314} 616L${wr.x + 318} 700L${wr.x + 258} 700Z`;
+  const silt = ell(wr.x + 120, 606, 40, 8) + ell(wr.x + 210, 600, 30, 6) + ell(wr.x + 70, 630, 24, 6);
+  const flakes = range(12).map((i) => box(wr.x + 30 + i * 22 + hash(i, 7305) * 8, 682 + hash(i, 7306) * 4, 8 + hash(i, 7307) * 10, 4)).join('');
+  const robe = `M${wr.x + 312} 622q12 4 10 26q-2 20 6 36l-10 -6l-4 12l-8 -10l-6 10q2 -40 12 -68Z`;
+
+  // The eels.
+  let eels: SVGElement[] = [];
+  const under = (a0: number, k: number): { body: string; fin: string } => eelD(loopPts(830, 700, 230, 54, a0, a0 - 1.9, 22).map(([x, y]) => [x, y + k] as [number, number]), 30);
+  if (!gone) {
+    const swim = step === 0 ? [under(0.4, 0), under(2.5, 6), under(4.6, -4)] : [under(1.2, 8), under(3.6, -2)];
+    const ring = line(ell(830, 700, 250, 62) + ell(830, 702, 200, 46), CANAL_LIT, 1.2, { opacity: 0.35 });
+    const below = g(
+      {},
+      path(swim.map((e) => e.body).join(''), EEL, { opacity: 0.3 }),
+      line(swim.map((e) => e.fin).join(''), EEL_LIT, 1.2, { opacity: 0.25 }),
+      line(swim.map((e) => e.body).join(''), '#0a1418', 2, { opacity: 0.3 })
+    );
+    if (step === 0) {
+      // Circling under the boat: pale shapes below the surface, a fin and a wake breaking it.
+      eels = [
+        ring,
+        below,
+        path('M1010 694q14 -16 34 -14q-12 6 -16 16Z M700 744q14 -14 30 -12q-10 6 -14 14Z', EEL, { opacity: 0.9 }),
+        line('M1046 690l50 -8M1046 696l52 6M732 740l46 -6M732 746l46 8', FOAM, 1.2, { opacity: 0.45 })
+      ];
+    } else if (step === 1) {
+      // A head rising beside the boat, jaws open.
+      const neck = eelD(bezPts([852, 598], [890, 630], [940, 690], [904, 774], 16), 46, false);
+      eels = [
+        ring,
+        below,
+        path(ell(900, 770, 70, 14), FOAM, { opacity: 0.35 }),
+        line(ell(900, 772, 100, 20) + ell(900, 774, 132, 28), FOAM, 1.2, { opacity: 0.4 }),
+        path(neck.body, EEL),
+        line(neck.fin, EEL_DARK, 2, { opacity: 0.6 }),
+        line('M870 640q30 40 40 120', EEL_LIT, 1.4, { opacity: 0.5 }),
+        line('M884 660q18 10 26 30M892 690q14 10 18 30', EEL_DARK, 1.2, { opacity: 0.45 }),
+        g({ transform: 'translate(852 598) rotate(-34) scale(1.45)' }, eelHead()),
+        path('M904 700q-3 7 0 10q3 -3 0 -10Z M926 724q-3 7 0 10q3 -3 0 -10Z M880 740q-3 7 0 10q3 -3 0 -10Z', DROP, { opacity: 0.8 })
+      ];
+    } else {
+      // Coils round the pole where it enters the water, dragging at it; the pole's foot pale under the surface.
+      const p0 = [1100, 920] as const;
+      const p1 = [640, 600] as const;
+      const on = (u: number): [number, number] => [toward(p0[0], p1[0], u), toward(p0[1], p1[1], u)];
+      const th = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+      const nx = -Math.sin(th);
+      const ny = Math.cos(th);
+      const phi = r1((th * 180) / Math.PI + 90);
+      const coil = (u: number, sweep: 0 | 1): string => {
+        const [x, y] = on(u);
+        return `M${r1(x - 30 * nx)} ${r1(y - 30 * ny)}A30 11 ${phi} 0 ${sweep} ${r1(x + 30 * nx)} ${r1(y + 30 * ny)}`;
+      };
+      const us = [0.44, 0.52, 0.6];
+      const [wx, wy] = on(0.66);
+      const tailBody = eelD(bezPts([wx - 20, wy + 10], [wx - 90, wy + 50], [wx - 200, wy + 20], [wx - 280, wy + 60], 14), 28);
+      eels = [
+        below,
+        path(tailBody.body, EEL, { opacity: 0.4 }),
+        line(`M${r1(wx)} ${r1(wy)}L${p1[0]} ${p1[1]}`, ASH, 6, { opacity: 0.3 }),
+        line(us.map((u) => coil(u + 0.04, 0)).join(''), EEL_DARK, 17),
+        line(`M${p0[0]} ${p0[1]}L${r1(wx)} ${r1(wy)}`, ASH_DARK, 12),
+        line(`M${p0[0]} ${p0[1]}L${r1(wx)} ${r1(wy)}`, ASH, 7),
+        line(us.map((u) => coil(u, 1)).join(''), EEL, 18),
+        line(us.map((u) => coil(u, 1)).join(''), EEL_LIT, 1.4, { opacity: 0.6, transform: 'translate(-2 -3)' }),
+        line(range(5).map((i) => `M${r1(wx - 120 + i * 50)} ${r1(wy + 8 + (i % 2) * 10)}q${10 + i * 2} -12 ${24 + i * 3} -2`).join('') + ell(wx - 10, wy + 6, 70, 12), FOAM, 1.6, { opacity: 0.55 }),
+        path('M700 690q-3 7 0 10q3 -3 0 -10Z M760 676q-3 7 0 10q3 -3 0 -10Z M900 740q-3 7 0 10q3 -3 0 -10Z', DROP, { opacity: 0.8 })
+      ];
+    }
+  }
+
+  const reflections = range(10).map((i) => box(40 + i * 60 + hash(i, 7308) * 20, baseAt(60 + i * 60) + 4, 6 + hash(i, 7309) * 10, 40 + hash(i, 7310) * 80)).join('');
+
+  return g(
+    { class: 'adva-reach' },
+    defs(
+      linear('adva-nr-water', CANAL),
+      linear('adva-nr-lake', LAKE),
+      radial('adva-nr-lakeglow', LAKE_GLOW),
+      linear('adva-nr-tun', [[0, '#030405'], [1, '#12171a']]),
+      linear('adva-nr-rock', [[0, '#3a3a36'], [1, '#2a2b28']], false),
+      radial('adva-nr-pool', COLD_POOL),
+      radial('adva-nr-lamp', CARRIED_GLOW),
+      radial('adva-nr-vignette', VIGNETTE)
+    ),
+    rect(0, 0, 1600, 900, '#0b1215'),
+    // The lake overhead, held up by stone ribs between the houses.
+    lakeAbove('adva-nr-lake', 'adva-nr-lakeglow', 0, 0, 1600, 460, 7311),
+    lakeRib(260, 1250, 330, 300, 30, TOWN_STONE),
+    lakeRib(500, 980, 396, 150, 16, TOWN_STONE),
+    // The far end of the reach: small house fronts and a low bridge.
+    path(`M600 ${V[1] + 14}V360L630 340L660 360V330H720L740 312L770 336V${V[1] + 14}Z`, '#252b30'),
+    path(box(612, 372, 8, 10) + box(684, 350, 8, 12) + box(748, 356, 8, 10), '#0b0f11'),
+    path(`M590 ${V[1] - 6}Q700 380 810 ${V[1] - 6}V${V[1] + 4}Q700 392 590 ${V[1] + 4}Z`, '#30373c'),
+    // The right bank beyond the rock: two narrow fronts leaning the other way.
+    path(`M1180 640L774 424L766 330L800 300L840 318L850 250L930 200L1000 236L1010 160L1110 110L1180 140Z`, '#30373c'),
+    path(`M850 250L930 200L1000 236L1010 160L1110 110L1180 140L1180 156L1110 126L1010 176L1000 252L930 216L850 266Z`, '#1f2529'),
+    line(range(12).map((i) => seg(772, 336 + i * 8, 1180, 176 + i * 40)).join(''), TOWN_JOINT, 1.2),
+    line('M850 250V560M1000 236V600', '#1c2125', 3),
+    path(`M870 290l40 -8v40l-40 8Z M940 276l40 -8v40l-40 8Z M1030 236l56 -14v56l-56 14Z M870 380l40 -8v40l-40 8Z M1030 340l56 -14v56l-56 14Z M1040 470l50 -12v80l-50 12Z`, '#0b0f11'),
+    line('M1030 236l56 -14M870 290l40 -8M1030 340l56 -14', '#6a7079', 2),
+    path(`M774 424L1180 640V600L774 410Z`, '#1d2419', { opacity: 0.7 }),
+    // The left bank: leaning houses, a line of weed where the water stood.
+    path(walls[0] ?? '', TOWN_STONE),
+    path(walls[1] ?? '', '#555a62'),
+    path(walls[2] ?? '', '#45484d'),
+    path(roofs, '#23292e'),
+    line(roofTiles, '#14181b', 1.4),
+    line(courses, TOWN_JOINT, 1.2, { opacity: 0.8 }),
+    path(windows + doors, '#0b0f11'),
+    path(shutters, '#3a3029'),
+    path(sills, '#6a7079'),
+    line(edges, WALL_LIT, 1.4, { opacity: 0.4 }),
+    path(`M${L.x} ${L.base - 64}L${V[0]} ${V[1]}L${L.x} ${L.base}Z`, '#1d2419', { opacity: 0.7 }),
+    line(`M${L.x} ${L.base - 64}L${V[0]} ${V[1]}`, SILT_LINE, 1.4, { opacity: 0.35 }),
+    // The water.
+    path(`M${L.x} ${L.base}L${V[0]} ${V[1]}L774 424L1180 640L1600 770V910H-20Z`, 'url(#adva-nr-water)'),
+    path(reflections, TOWN_STONE, { opacity: 0.18 }),
+    ellipse(860, 560, 340, 60, 'url(#adva-nr-pool)'),
+    line(ripples(80, 1500, V[1] + 30, 900, 34, 7312), CANAL_LIT, 1.2, { opacity: gone ? 0.25 : 0.4 }),
+    line(range(6).map((k) => seg(700 + k * 30, V[1] + 30 + k * 30, 760 + k * 48, V[1] + 30 + k * 30)).join(''), LAKE_GLINT, 1.2, { opacity: 0.35 }),
+    // The rock and the tunnel into it, its steps rising out of the water.
+    path(rockD, 'url(#adva-nr-rock)'),
+    path(facets, '#45453f', { opacity: 0.8 }),
+    line(strata, '#1d1e1b', 1.6, { opacity: 0.7 }),
+    line(cracks(1180, 1560, 80, 600, 12, 7313), '#151613', 1.3, { opacity: 0.7 }),
+    line('M1150 -10L1172 80L1150 190L1176 300L1152 420L1170 520L1150 640', '#7c7a6e', 1.6, { opacity: 0.45 }),
+    path(blocks, '#4a4a43'),
+    line(blocks, '#1b1c19', 2.2),
+    line(range(14).map((i) => seg(tx - 30 + hash(i, 7314) * 300, tSpring - 140 + hash(i, 7315) * 200, tx - 24 + hash(i, 7314) * 300, tSpring - 132 + hash(i, 7315) * 200)).join(''), '#26271f', 1.2, { opacity: 0.6 }),
+    path(mouth, 'url(#adva-nr-tun)'),
+    path(innerSteps, '#1d2022'),
+    line(innerSteps, '#4a4e50', 1, { opacity: 0.6 }),
+    path(tSteps, '#4e4f4a'),
+    line(tTreads, '#8a887c', 1.4, { opacity: 0.55 }),
+    path(box(tx - 70, waterline, tw + 160, 120), '#0a1418', { opacity: 0.7 }),
+    line(ripples(tx - 60, tx + tw + 80, waterline + 4, waterline + 60, 6, 7316), CANAL_LIT, 1.2, { opacity: 0.5 }),
+    line(ell(tx - 22, tBottom + 10, 9, 9), IRON, 3.2),
+    line(`M${tx} ${tBottom}V${tSpring}A${tw / 2} ${tw / 2 + 10} 0 0 1 ${tx + tw} ${tSpring}V${tBottom}` + tTreads, RIM, 2, { opacity: 0.65 }),
+    // The wreck.
+    path(ell(wr.x + 160, 696, 170, 14), '#04080a', { opacity: 0.6 }),
+    g({ transform: `translate(0 ${694 * 2}) scale(1 -1)`, opacity: 0.08 }, path(hull, GILT_DARK)),
+    path(hull, '#2c2520'),
+    line(hullPlanks, '#15110d', 1.4),
+    line(`M${wr.x + 30} 640Q${wr.x + 150} 588 ${wr.x + 290} 616`, '#3f352c', 6),
+    path(silt, MUD_LIT, { opacity: 0.45 }),
+    path(transom, '#3a2e24'),
+    g({ transform: `rotate(180 ${wr.x + 288} 652)` }, armsRelief(wr.x + 288, 652, 0.4, '#2c241d', GILT, GILT_LIT)),
+    line(`M${wr.x + 16} 688H${wr.x + 300}`, GILT, 3, { 'stroke-dasharray': '18 6 7 9 26 5' }),
+    path(flakes, GILT_DARK, { opacity: 0.7 }),
+    path(robe, ROBE),
+    line(`M${wr.x + 312} 622q12 4 10 26q-2 20 6 36`, '#a77c3a', 1.4, { opacity: 0.7 }),
+    path(ell(wr.x + 314, 622, 2.6, 2.6), '#15110d'),
+    line(`M${wr.x + 40} 616L${wr.x + 290} 588`, '#5a4a38', 5),
+    line(`M${wr.x + 290} 588l14 -2q6 4 0 10l-6 -2`, IRON, 3),
+    line(`M${wr.x + 40} 616l18 -4`, '#8a7656', 5, { 'stroke-dasharray': '4 3' }),
+    line(hull.slice(0, hull.indexOf('L')) + `M${wr.x + 266} 604L${wr.x + 314} 616L${wr.x + 318} 700`, RIM, 2, { opacity: 0.65 }),
+    line(ripples(wr.x - 20, wr.x + 340, 696, 740, 8, 7317), CANAL_LIT, 1.2, { opacity: 0.45 }),
+    // The eels, and our boat.
+    ...eels,
+    bow(!gone && step === 2 ? 3 : 0, 7318, 'adva-nr-bow'),
+    drips([[420, 200, 760], [1100, 220, 820]], 7319),
+    ellipse(800, 860, 700, 300, 'url(#adva-nr-lamp)'),
+    rect(0, 0, 1600, 900, 'url(#adva-nr-vignette)')
+  );
+}
+
 /** Alternating herb colours for hanging bundles. */
-function i2c(seed: number): string {
+export function i2c(seed: number): string {
   return seed % 2 ? '#7f8a5a' : '#8f8456';
 }
 
@@ -7213,7 +8251,14 @@ const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGE
   'casting-pit': castingPit,
   antechamber,
   chamber,
-  records: recordsRoom
+  records: recordsRoom,
+  quay,
+  'lock-chamber': lockChamber,
+  reach,
+  // Chapters 8–13, drawn in their own modules.
+  ...ART_LATE_A,
+  ...ART_LATE_B,
+  ...ART_LATE_C
 };
 
 export const prologueArt: ArtProvider = {

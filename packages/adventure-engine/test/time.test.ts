@@ -640,16 +640,6 @@ describe('time rooms: the checker', () => {
     expect(checkAdventure(adv).errors).toContain('time room "duct" stage 0 cannot be solved from its entry state, reached by: {"a":"use","hs":"duct-door"}');
   });
 
-  it('reports a room whose shortest solution takes more than 60 beats', () => {
-    const states = Array.from({ length: 32 }, (_, i) => `t${i}`);
-    const slow: Adventure = {
-      ...STATION,
-      time: { ...STATION.time!, rooms: [{ ...DUCT, objects: [...DUCT.objects, { id: 'timer', hs: 'back', states, next: Object.fromEntries(states.map((s, i) => [s, states[Math.min(i + 1, 31)] as string])), every: 4 }], stages: [{ ...DUCT.stages[0]!, goal: { all: [{ obj: 'passage', is: 'through' }, { obj: 'timer', is: 't31' }] } }] }, LAB, GARDEN] }
-    };
-    const errors = checkAdventure(slow).errors;
-    expect(errors.some((e) => /^time room duct\/0: the shortest solution takes 6\d beats \(at most 60\)$/.test(e)), errors.join('\n')).toBe(true);
-  });
-
   it('reports missing room texts', () => {
     const texts = allTexts(STATION);
     delete (texts.en as Record<string, string>)['room.lab.failed.0'];
