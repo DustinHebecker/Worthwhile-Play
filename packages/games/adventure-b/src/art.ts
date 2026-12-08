@@ -1,6 +1,7 @@
 import { svg, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_ART } from './art-bronze';
 import { HARBOUR_ART } from './art-harbour';
+import { NOW_ART } from './art-now';
 import { DUCT, LAB, SHAPES } from './structure';
 
 /**
@@ -63,7 +64,7 @@ export const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** A point at `deg` degrees clockwise from straight up, `r` away from (cx, cy). */
 export const polar = (cx: number, cy: number, r: number, deg: number): [number, number] => [cx + r * Math.sin(rad(deg)), cy - r * Math.cos(rad(deg))];
 /** A ring sector (annular wedge) from angle a0 to a1, clockwise from up. */
-function sector(cx: number, cy: number, r0: number, r1v: number, a0: number, a1: number): string {
+export function sector(cx: number, cy: number, r0: number, r1v: number, a0: number, a1: number): string {
   const [x0, y0] = polar(cx, cy, r1v, a0);
   const [x1, y1] = polar(cx, cy, r1v, a1);
   const [x2, y2] = polar(cx, cy, r0, a1);
@@ -72,12 +73,12 @@ function sector(cx: number, cy: number, r0: number, r1v: number, a0: number, a1:
   return `M${r1(x0)} ${r1(y0)}A${r1v} ${r1v} 0 ${large} 1 ${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}A${r0} ${r0} 0 ${large} 0 ${r1(x3)} ${r1(y3)}Z`;
 }
 /** Rivets along a horizontal or vertical run. */
-const rivets = (x0: number, y0: number, x1: number, y1: number, count: number, r = 2.6): string =>
+export const rivets = (x0: number, y0: number, x1: number, y1: number, count: number, r = 2.6): string =>
   range(count)
     .map((i) => ell(x0 + ((x1 - x0) * (i + 0.5)) / count, y0 + ((y1 - y0) * (i + 0.5)) / count, r, r))
     .join('');
 /** Fine scratches and stains on a panel. */
-function scuffs(x: number, y: number, w: number, h: number, count: number, seed: number): string {
+export function scuffs(x: number, y: number, w: number, h: number, count: number, seed: number): string {
   return range(count)
     .map((i) => {
       const sx = x + hash(i, seed) * w;
@@ -92,17 +93,17 @@ function scuffs(x: number, y: number, w: number, h: number, count: number, seed:
 // ---------------------------------------------------------------------------------------------------------
 // Palette
 
-const SHADOW = '#05070b';
-const STEEL = '#2c3646';
-const STEEL_D = '#1c2431';
-const STEEL_L = '#4a5a70';
-const SEAM = '#121821';
-const EDGE = '#7f93ad';
+export const SHADOW = '#05070b';
+export const STEEL = '#2c3646';
+export const STEEL_D = '#1c2431';
+export const STEEL_L = '#4a5a70';
+export const SEAM = '#121821';
+export const EDGE = '#7f93ad';
 /** Pale cyan rim: marks the things you can use. */
-const RIM = '#a9e6f5';
-const AMBER = '#e0a03a';
-const LAMP = '#dff3ff';
-const MARK = '#f4e2a8';
+export const RIM = '#a9e6f5';
+export const AMBER = '#e0a03a';
+export const LAMP = '#dff3ff';
+export const MARK = '#f4e2a8';
 
 // ---------------------------------------------------------------------------------------------------------
 // Time objects: state and effect as the art sees them
@@ -125,7 +126,7 @@ export const effectOf = (state: St, room: TimeRoom, obj: string): string | undef
 // Shared station parts
 
 /** A ceiling strip light: lit (with glow) or dead. */
-function stripLight(x: number, y: number, w: number, lit: boolean, glowId: string): SVGGElement {
+export function stripLight(x: number, y: number, w: number, lit: boolean, glowId: string): SVGGElement {
   return g(
     {},
     lit ? ellipse(x + w / 2, y + 40, w * 0.9, 70, `url(#${glowId})`) : g({}),
@@ -135,7 +136,7 @@ function stripLight(x: number, y: number, w: number, lit: boolean, glowId: strin
 }
 
 /** Wall panels: a fill, seams, rivet rows and scuffs, in four elements. */
-function panels(x: number, y: number, w: number, h: number, pw: number, seed: number, fill = STEEL): SVGGElement {
+export function panels(x: number, y: number, w: number, h: number, pw: number, seed: number, fill = STEEL): SVGGElement {
   const cols = Math.round(w / pw);
   let seams = '';
   let rv = '';
@@ -153,7 +154,7 @@ function panels(x: number, y: number, w: number, h: number, pw: number, seed: nu
 }
 
 /** Floor grating in perspective towards a vanishing point. */
-function grating(y0: number, vx: number, vy: number, seed: number, fill = '#1a212c'): SVGGElement {
+export function grating(y0: number, vx: number, vy: number, seed: number, fill = '#1a212c'): SVGGElement {
   let rails = '';
   for (let i = -10; i <= 26; i++) {
     const x = i * 80;
@@ -169,7 +170,7 @@ function grating(y0: number, vx: number, vy: number, seed: number, fill = '#1a21
 }
 
 /** Hazard stripes in a box (diagonal bands), clipped by the box itself. */
-function hazard(x: number, y: number, w: number, h: number, id: string): SVGGElement {
+export function hazard(x: number, y: number, w: number, h: number, id: string): SVGGElement {
   const c = svg('clipPath', { id });
   c.append(rect(x, y, w, h, '#000'));
   const bands = range(Math.ceil((w + h) / 28) + 1)
@@ -186,6 +187,8 @@ function bay(state: St): SVGGElement {
   const driverTaken = state.items.includes('driver') || state.used.includes('driver');
   const grilleOpen = (state.flags['grille-open'] ?? 0) > 0;
   const holdOn = (state.flags['p-hold'] ?? 0) > 0;
+  // Chapter 4: the station, changed — every light burns, the fold's ghost is gone, the bulkhead stands open and straight.
+  const changed = (state.flags['brig-sailed'] ?? 0) > 0;
   const c = s.console;
   const lk = s.locker;
   const gr = s.grille;
@@ -229,7 +232,7 @@ function bay(state: St): SVGGElement {
     // Ceiling and lights (half of them dead).
     rect(0, 0, 1600, 100, '#0e131b'),
     line(range(17).map((i) => seg(i * 100, 0, 800 + (i * 100 - 800) * 0.92, 100)).join(''), '#1d2532', 2),
-    ...[120, 430, 760, 1090, 1400].map((x, i) => stripLight(x, 86, 150, i % 2 === 0 && i !== 4, 'advb-b-glow')),
+    ...[120, 430, 760, 1090, 1400].map((x, i) => stripLight(x, 86, 150, changed || (i % 2 === 0 && i !== 4), 'advb-b-glow')),
     panels(0, 100, 1600, 560, 160, 11),
     // The bay's round back wall: a darker band and pipes.
     rect(0, 120, 1600, 26, STEEL_D),
@@ -239,7 +242,7 @@ function bay(state: St): SVGGElement {
     rect(0, 652, 1600, 12, '#0b0f15'),
     line('M0 652H1600', EDGE, 1.5, { opacity: 0.5 }),
     // Calibration rig with a ghost of itself (the fold), base and its rating plate.
-    rig(true),
+    changed ? g({}) : rig(true),
     path(`M${cx - 170} 690L${cx - 120} 590H${cx + 120}L${cx + 170} 690Z`, STEEL_D, { stroke: SEAM, 'stroke-width': 4 }),
     line(`M${cx - 120} 590H${cx + 120}`, EDGE, 2),
     // Inside the ring the air shimmers: the shear, still faintly there.
@@ -254,7 +257,8 @@ function bay(state: St): SVGGElement {
     rect(lg.x - 8, lg.y - 8, lg.w + 16, lg.h + 16, SEAM, { rx: 8 }),
     rect(lg.x, lg.y, lg.w, lg.h, '#0c2630', { rx: 4 }),
     line(range(6).map((i) => seg(lg.x + 14, lg.y + 20 + i * 28, lg.x + lg.w - 14, lg.y + 20 + i * 28)).join(''), '#15404d', 1),
-    path(bars, '#7fd4ea'),
+    // Chapter 4: the log reaches back to the founding charter (more lines, an older column).
+    changed ? path(range(5).map((i) => box(lg.x + 22, lg.y + 30 + i * 26, 70 + (i % 3) * 20, 8)).join(''), '#a9e6f5', { class: 'advb-charter' }) : path(bars, '#7fd4ea'),
     line(seg(lg.x + 172, lg.y + 22, lg.x + 216, lg.y + 34) + seg(lg.x + 170, lg.y + 36, lg.x + 218, lg.y + 22), '#ff8f6b', 5),
     line(`M${lg.x - 8} ${lg.y - 8}H${lg.x + lg.w + 8}`, RIM, 2.5),
     // Tool locker, its door swung open; the driver in its clip until taken.
@@ -280,13 +284,16 @@ function bay(state: St): SVGGElement {
     ellipse(c.x + c.w / 2, c.y + 70, 40, 26, SEAM),
     ellipse(c.x + c.w / 2, c.y + 68, 30, 20, 'url(#advb-b-lens)'),
     line(consoleD.split('V')[0] as string, RIM, 2.5),
-    // Bulkhead door in its bent frame.
+    // Bulkhead door in its bent frame; in chapter 4 straight and open on the lit spine.
+    changed
+      ? g({ class: 'advb-bulkhead', 'data-open': 1 }, rect(dr.x, dr.y, dr.w, dr.h, SEAM), rect(dr.x + 22, dr.y + 24, dr.w - 44, dr.h - 24, '#5b7290'), rect(dr.x + 22, dr.y + 24, 36, dr.h - 24, STEEL_L), line(`M${dr.x} ${dr.y}H${dr.x + dr.w}`, RIM, 2.5))
+      : g({ class: 'advb-bulkhead', 'data-open': 0 },
     path(`M${dr.x} ${dr.y}L${dr.x + dr.w} ${dr.y + 18}L${dr.x + dr.w - 8} ${dr.y + dr.h}L${dr.x + 6} ${dr.y + dr.h - 6}Z`, SEAM),
     path(`M${dr.x + 22} ${dr.y + 26}L${dr.x + dr.w - 20} ${dr.y + 40}L${dr.x + dr.w - 26} ${dr.y + dr.h - 20}L${dr.x + 26} ${dr.y + dr.h - 24}Z`, STEEL_L),
     hazard(dr.x + 30, dr.y + dr.h - 70, dr.w - 60, 30, 'advb-b-hz'),
     line(ell(dr.x + dr.w / 2, dr.y + 170, 46, 46) + seg(dr.x + dr.w / 2 - 46, dr.y + 170, dr.x + dr.w / 2 + 46, dr.y + 170) + seg(dr.x + dr.w / 2, dr.y + 124, dr.x + dr.w / 2, dr.y + 216), '#1a212b', 9),
     line(`M${dr.x + 22} ${dr.y + 26}L${dr.x + dr.w - 20} ${dr.y + 40}`, RIM, 2.5),
-    line(`M${dr.x + dr.w - 30} ${dr.y + 60}l-30 70l26 40`, SHADOW, 3, { opacity: 0.8 }),
+    line(`M${dr.x + dr.w - 30} ${dr.y + 60}l-30 70l26 40`, SHADOW, 3, { opacity: 0.8 })),
     // Vent grille: screwed shut, or open on the dark duct and its fan.
     rect(gr.x, gr.y, gr.w, gr.h, SEAM, { rx: 6 }),
     grilleOpen
@@ -605,9 +612,9 @@ const SCENES: Readonly<Record<string, (state: St) => SVGGElement>> = { bay, duct
 
 export const stationArt: ArtProvider = {
   render(scene: Scene, state: St): SVGElement {
-    // Chapters 2 and 3 live in art-bronze.ts and art-harbour.ts (looked up here, not at import, so the modules may load
-    // in any order).
-    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id];
+    // Chapters 2–4 live in art-bronze.ts, art-harbour.ts and art-now.ts (looked up here, not at import, so the modules
+    // may load in any order).
+    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id] ?? NOW_ART[scene.id];
     return draw ? draw(state) : g({});
   }
 };

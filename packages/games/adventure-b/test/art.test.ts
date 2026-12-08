@@ -6,20 +6,27 @@ import { compile, initialState, step, type Action, type AdventureState } from '@
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { LOCK, WALL, YARD } from '../src/harbour';
+import { LIFT, SHEAR, STORES } from '../src/now';
 import { ADVENTURE_B, DUCT, LAB } from '../src/structure';
 import {
+  ANCHOR_WALK,
+  BAY_NOW_WALK,
   BAY_WALK,
   CHAPTER_1_WALK,
   CHAPTER_2_WALK,
+  CHAPTER_3_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   GUN_WALK,
   HILL_WALK,
+  LIFT_WALK,
   LOCK_WALK,
   QUARRY_WALK,
   QUAY_WALK,
   RING_WALK,
   RIVER_WALK,
+  SHEAR_WALK,
+  STORES_WALK,
   WALKTHROUGH,
   WALL_WALK,
   YARD_WALK
@@ -50,7 +57,9 @@ describe('adventure B art', () => {
       expect(new Set(ids).size).toBe(ids.length);
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
-    expect(new Set(states.map((x) => x.scene))).toEqual(new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall']));
+    expect(new Set(states.map((x) => x.scene))).toEqual(
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear'])
+    );
   });
 
   it('draws nothing for an unknown scene', () => {
@@ -141,7 +150,7 @@ describe('adventure B art', () => {
   });
 
   it('uses no randomness', () => {
-    for (const f of ['art.ts', 'art-bronze.ts', 'art-harbour.ts']) expect(readFileSync(join(__dirname, '../src', f), 'utf8')).not.toMatch(/Math\.random/);
+    for (const f of ['art.ts', 'art-bronze.ts', 'art-harbour.ts', 'art-now.ts']) expect(readFileSync(join(__dirname, '../src', f), 'utf8')).not.toMatch(/Math\.random/);
   });
 
   // ── Chapter 2: the Bronze-Age site ──────────────────────────────────────────────────────────────
@@ -285,15 +294,106 @@ describe('adventure B art', () => {
     expect(draw(back).querySelector('.advb-smoke')).not.toBeNull();
     const held = play([{ a: 'power', power: 'hold', obj: 'fuse' }], inWall);
     expect(draw(held).querySelector('.advb-fuse .advb-brace')).not.toBeNull();
-    const end = play(WALL_WALK.slice(1), inWall);
-    expect(end.ended).toBe('harbour-end');
-    expect([at(end, 'advb-ship'), at(end, 'advb-fog'), at(end, 'advb-fuse')]).toEqual(['sailing', 'clear', 'fired']);
-    expect(draw(end).querySelector('.advb-fog path')).toBeNull();
+    // The last beat: the gun fires over a clear bar and the brig sails (then the fold carries the technician on).
+    const last = play(WALL_WALK.slice(1, -1), inWall);
+    const run = last.time?.room;
+    const sailing: AdventureState = { ...last, time: { stages: last.time?.stages ?? {}, room: run ? { ...run, objects: { ...run.objects, ship: 2, fog: 24, fuse: 4 } } : null } };
+    expect([at(sailing, 'advb-ship'), at(sailing, 'advb-fog'), at(sailing, 'advb-fuse')]).toEqual(['sailing', 'clear', 'fired']);
+    expect(draw(sailing).querySelector('.advb-fog path')).toBeNull();
+    expect(play(WALL_WALK.slice(1), inWall).scene).toBe('bay');
     expect(objectState(inWall, WALL, 'fog')).toBe('thick');
   });
 
   it('draws every chapter-3 state within the budget of the chapter-2 art (at most 70 elements)', () => {
-    const extra = [atQuay, afterQuay, inYard, inLock, inWall, play(YARD_WALK.slice(1, 4), inYard), play(LOCK_WALK.slice(1, 8), inLock), play(WALL_WALK.slice(1), inWall)];
+    const extra = [atQuay, afterQuay, inYard, inLock, inWall, play(YARD_WALK.slice(1, 4), inYard), play(LOCK_WALK.slice(1, 8), inLock), play(WALL_WALK.slice(1, -1), inWall)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 4: the station now, changed ─────────────────────────────────────────────────────────
+
+  const atBay = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+  const atSpine = play(BAY_NOW_WALK, atBay);
+  const inStores = play(STORES_WALK.slice(0, 1), atSpine);
+  const inLift = play([...STORES_WALK, ...LIFT_WALK.slice(0, 1)], atSpine);
+  const afterLift = play([...STORES_WALK, ...LIFT_WALK], atSpine);
+  const inShear = play([...ANCHOR_WALK, ...SHEAR_WALK.slice(0, 1)], afterLift);
+
+  it('bay, changed: every light burns, the ghost of the fold is gone, the bulkhead stands open, the log shows the charter', () => {
+    const before = play(CHAPTER_1_WALK.slice(0, -1));
+    expect(draw(before, 'bay').querySelector('.advb-bulkhead')?.getAttribute('data-open')).toBe('0');
+    expect(draw(atBay).querySelector('.advb-bulkhead')?.getAttribute('data-open')).toBe('1');
+    expect(draw(atBay).querySelector('.advb-charter')).not.toBeNull();
+    expect(draw(before, 'bay').querySelector('.advb-charter')).toBeNull();
+    expect(html(atBay)).not.toBe(html({ ...atBay, flags: { ...atBay.flags, 'brig-sailed': 0 } }));
+  });
+
+  it('spine: the stores door opens once the resin is fetched, the cage comes level once braked, the ninth pylon glows with the third slot', () => {
+    const door = (st: AdventureState) => draw(st, 'spine').querySelector('.advb-stores-door')?.getAttribute('data-open');
+    const cage = (st: AdventureState) => draw(st, 'spine').querySelector('.advb-spine-cage')?.getAttribute('data-braked');
+    const ninth = (st: AdventureState) => draw(st, 'spine').querySelector('.advb-ninth')?.getAttribute('data-third');
+    expect([door(atSpine), cage(atSpine), ninth(atSpine)]).toEqual(['0', '0', '0']);
+    expect(door(play(STORES_WALK, atSpine))).toBe('1');
+    expect(cage(afterLift)).toBe('1');
+    expect(ninth(play(ANCHOR_WALK, afterLift))).toBe('1');
+  });
+
+  it('stores: the trolley moves along its rail (a held one gets a dashed brace), the canister along the belt, onto the hook and up; the hopper shuts', () => {
+    expect([at(inStores, 'advb-trolley'), at(inStores, 'advb-canister'), at(inStores, 'advb-hook')]).toEqual(['over', 'rack', 'up']);
+    const trolleys = [0, 1, 2, 3].map((n) => play([{ a: 'wait', beats: 1 }], n === 0 ? inStores : play([{ a: 'wait', beats: n }], inStores)));
+    expect(new Set(trolleys.map((st) => at(st, 'advb-trolley'))).size).toBe(4);
+    expect(new Set(trolleys.map((st) => draw(st).querySelector('.advb-trolley')?.getAttribute('transform') + (draw(st).querySelector('.advb-hook')?.getAttribute('transform') ?? ''))).size).toBe(4);
+    const walk = [inStores, ...STORES_WALK.slice(1, -1).map((_, i) => play(STORES_WALK.slice(1, i + 2), inStores))];
+    expect(new Set(walk.map((st) => at(st, 'advb-canister')))).toEqual(new Set(['rack', 'belt', 'under', 'hooked']));
+    expect(draw(walk[1] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inStores).querySelector('.advb-brace')).toBeNull();
+    const lifted = play(STORES_WALK.slice(1, -1), inStores);
+    const run = lifted.time?.room;
+    const up: AdventureState = { ...lifted, time: { stages: lifted.time?.stages ?? {}, room: run ? { ...run, objects: { ...run.objects, canister: 12 } } : null } };
+    expect(at(up, 'advb-canister')).toBe('lifted');
+    const lost = play([{ a: 'wait', beats: 4 }], inStores);
+    expect([at(lost, 'advb-canister'), draw(lost).querySelector('.advb-hopper')?.getAttribute('data-shut')]).toEqual(['hopper', '1']);
+    expect(objectState(inStores, STORES, 'canister')).toBe('rack');
+  });
+
+  it('lift: the cage sinks down the shaft (held, it gets a brace); the resin in the brake shoe is a wet bead, tacky, a hard block, crumbs', () => {
+    const cages = [inLift, play([{ a: 'wait', beats: 1 }], inLift), play([{ a: 'wait', beats: 2 }], inLift)];
+    expect(cages.map((st) => at(st, 'advb-cage'))).toEqual(['landing', 'sinking', 'foot']);
+    expect(new Set(cages.map((st) => draw(st).querySelector('.advb-cage')?.getAttribute('transform'))).size).toBe(3);
+    const held = play(LIFT_WALK.slice(1, 2), inLift);
+    expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
+    const poured = play(LIFT_WALK.slice(1, 3), inLift);
+    const tacky = play(LIFT_WALK.slice(1, 4), inLift);
+    const crumbled = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 2 }], inLift);
+    const hard = play([{ a: 'release', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'resin', k: 1 }], crumbled);
+    const resins = [inLift, poured, tacky, hard, crumbled];
+    expect(resins.map((st) => at(st, 'advb-resin'))).toEqual(['none', 'wet', 'tacky', 'hard', 'crumbled']);
+    expect(new Set(resins.map((st) => draw(st).querySelector('.advb-resin')?.innerHTML)).size).toBe(5);
+    expect(objectState(inLift, LIFT, 'resin')).toBe('none');
+  });
+
+  it('shear core: the port turns round the ring (held, a brace), the cell fills bar by bar, the shield comes down, you go through', () => {
+    const ports = [0, 1, 2, 3].map((n) => (n === 0 ? inShear : play([{ a: 'wait', beats: n }], inShear)));
+    expect(ports.map((st) => at(st, 'advb-port-ring'))).toEqual(['aligned', 'turning', 'away', 'returning']);
+    expect(new Set(ports.map((st) => draw(st).querySelector('.advb-port-ring path')?.getAttribute('d'))).size).toBe(4);
+    const shields = [0, 2, 3, 5].map((n) => (n === 0 ? inShear : play([{ a: 'wait', beats: n }], inShear)));
+    expect(shields.map((st) => at(st, 'advb-shield'))).toEqual(['open', 'lowering', 'low', 'shut']);
+    expect(new Set(shields.map((st) => draw(st).querySelector('.advb-shield rect')?.getAttribute('y'))).size).toBe(4);
+    const walk = [inShear, ...SHEAR_WALK.slice(1, -1).map((_, i) => play(SHEAR_WALK.slice(1, i + 2), inShear))];
+    expect(new Set(walk.map((st) => at(st, 'advb-cell')))).toEqual(new Set(['flat', 'low', 'full']));
+    expect(draw(walk[1] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    expect(at(walk.at(-1) as AdventureState, 'advb-tech')).toBe('port');
+    const end = play(SHEAR_WALK.slice(1), inShear);
+    expect(end.ended).toBe('station-end');
+    expect(at(end, 'advb-tech')).toBe('through');
+    expect(objectState(inShear, SHEAR, 'cell')).toBe('flat');
+  });
+
+  it('draws every chapter-4 state within the budget of the chapter-2 and -3 art (at most 70 elements)', () => {
+    const extra = [atSpine, inStores, inLift, inShear, play(STORES_WALK.slice(1, 5), inStores), play(LIFT_WALK.slice(1, 4), inLift), play(SHEAR_WALK.slice(1, 5), inShear), play(SHEAR_WALK.slice(1), inShear)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);

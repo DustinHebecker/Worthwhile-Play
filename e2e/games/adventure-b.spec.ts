@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -319,11 +319,89 @@ test('adventure-b: chapter 3 (the harbour town) can be played by tapping, with h
   await id(page, 'time-slow-fuse').click();
   await expect(id(page, 'time-state-fog')).toHaveText(text('obj.fog.clearing'));
   await id(page, 'time-wait-1').click();
-  // The brig crosses the bar: the chapter screen, and for now the end of the adventure.
+  // The brig crosses the bar: the chapter screen, then the fold carries the technician forward to the station.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.wall.solved.0'));
   await expect(root(page)).toContainText(text('chapter.harbour'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['brig-sailed']]; }).toEqual(['harbour-end', 3, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene, s.chapter, s.flags['brig-sailed']]; }).toEqual([null, 'bay', 3, 1]);
+  await id(page, 'chapter-continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.bay.name'));
+  await expect(id(page, 'era')).toContainText(text('era.now.name'));
+});
+
+test('adventure-b: chapter 4 (the station, changed) can be played by tapping, with three effects at once and a reload in the stores', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.bay.name'));
+  await expect(id(page, 'era')).toContainText(text('era.now.name'));
+  // The changed bay: the log reaches back to the founding charter; Ilo knows a new history; the bulkhead opens.
+  await tap(page, 'log', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.bay.log.examine.1'));
+  await tap(page, 'console', 'talk');
+  for (const o of ['changed', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.spine.name'));
+  await tap(page, 'speaker', 'talk');
+  for (const o of ['core', 'bye']) await id(page, `opt-${o}`).click();
+  // The stores (two effects at once): hold the trolley over the belt, slow the canister.
+  await tap(page, 'stores-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.stores.name'));
+  await expect(id(page, 'time-hold-canister')).toHaveAttribute('aria-disabled', 'true');
+  await id(page, 'time-hold-trolley').click();
+  await id(page, 'time-slow-canister').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-canister')).toHaveText(text('obj.canister.under'));
+  await tap(page, 'hook', 'use');
+  await expect(id(page, 'time-state-hook')).toHaveText(text('obj.hook.on'));
+  // Closing the page mid-room loses nothing: the room resumes exactly, both effects included.
+  await expect.poll(async () => (await saved(page)).time?.room?.objects['hook']).toBe(2);
+  const before = (await saved(page)).time?.room;
+  expect(before?.effects).toEqual({ trolley: 'hold', canister: 'slow' });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.stores.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'time-effect-trolley')).toBeVisible();
+  await expect(id(page, 'time-effect-canister')).toBeVisible();
+  await tap(page, 'hook', 'use');
+  await tap(page, 'hook', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.spine.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.stores.solved.0'));
+  // The core lift: hold the cage at the landing, pour the resin, hasten it hard.
+  await tap(page, 'lift-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.lift.name'));
+  await id(page, 'time-hold-cage').click();
+  await select(page, 'resin');
+  await tap(page, 'rail', 'useItem');
+  await expect(id(page, 'time-state-resin')).toHaveText(text('obj.resin.wet'));
+  await id(page, 'time-hasten-resin').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.spine.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.lift.solved.0'));
+  // The anchor's ninth pylon + the founding charter: the tuner held to the pylon opens a third slot.
+  await tap(page, 'anchor', 'examine');
+  await connect(page, 'founding', 'anchor-stone');
+  await select(page, 'tuner');
+  await tap(page, 'anchor', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.spine.anchor.item.tuner.1'));
+  await expect.poll(async () => (await saved(page)).flags['capacity']).toBe(3);
+  // The shear core (real time, paused on entry): hold the ring, slow the shield, hasten the cell — three at once.
+  await tap(page, 'lift-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.shear.name'));
+  await expect(id(page, 'clock-status')).toBeVisible();
+  await id(page, 'time-hold-port-ring').click();
+  await id(page, 'time-slow-shield').click();
+  await id(page, 'time-hasten-cell').click();
+  await expect(id(page, 'time-effect-cell')).toBeVisible();
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-cell')).toHaveText(text('obj.cell.full'));
+  await tap(page, 'port', 'use');
+  await tap(page, 'port', 'use');
+  // The recorder wakes: the chapter screen, and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.shear.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.changed'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['recorder-woken']]; }).toEqual(['station-end', 4, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {
