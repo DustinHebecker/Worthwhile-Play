@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -397,11 +397,78 @@ test('adventure-b: chapter 4 (the station, changed) can be played by tapping, wi
   await expect(id(page, 'time-state-cell')).toHaveText(text('obj.cell.full'));
   await tap(page, 'port', 'use');
   await tap(page, 'port', 'use');
-  // The recorder wakes: the chapter screen, and for now the end of the adventure.
+  // The recorder wakes: the chapter screen, then the fold opens onto the night of the calibration (chapter 5).
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.shear.solved.0'));
   await expect(root(page)).toContainText(text('chapter.changed'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['recorder-woken']]; }).toEqual(['station-end', 4, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['recorder-woken']]; }).toEqual([null, 4, 'night-bay', 1]);
+});
+
+test('adventure-b: chapter 5 (the calibration night) can be played by tapping, with three effects at once and a reload in the lab', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-bay.name'));
+  await expect(id(page, 'era')).toContainText(text('era.calibration.name'));
+  // The deviation: the live log's clock is a beat ahead of the recording; deduced, the open grille can be followed.
+  await tap(page, 'grille', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.night-bay.grille.use.2'));
+  await tap(page, 'log', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.night-bay.log.examine.0'));
+  await connect(page, 'night-record', 'night-clock');
+  await tap(page, 'grille', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-duct.name'));
+  // The duct (hold + rewind): past the held fan, the brass cap has dropped through the grate — rewind it back.
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-night-fan')).toHaveText(text('obj.night-fan.open'));
+  await id(page, 'time-hold-night-fan').click();
+  await tap(page, 'crawl', 'use');
+  await tap(page, 'crawl', 'use');
+  await expect(id(page, 'time-state-lens')).toHaveText(text('obj.lens.grate'));
+  await id(page, 'time-rewind-lens-2').click();
+  await expect(id(page, 'time-state-lens')).toHaveText(text('obj.lens.floor'));
+  await tap(page, 'lens', 'take');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-ring.name'));
+  // The lab (slow + hasten at once): hasten the frost off the cover, slow the heat shutter.
+  await tap(page, 'lab-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-lab.name'));
+  await id(page, 'time-hasten-frost').click();
+  await id(page, 'time-slow-night-shutter').click();
+  await expect(id(page, 'time-state-frost')).toHaveText(text('obj.frost.clear'));
+  // Closing the page mid-room loses nothing: the room resumes exactly, both effects included.
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ frost: 'hasten', 'night-shutter': 'slow' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-lab.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'time-effect-frost')).toBeVisible();
+  await expect(id(page, 'time-effect-night-shutter')).toBeVisible();
+  await tap(page, 'cover', 'use');
+  await tap(page, 'key', 'take');
+  await tap(page, 'doorway', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-ring.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.night-lab.solved.0'));
+  // Back in the bay: the chief, told what the deviations mean, opens the rig.
+  if ((await id(page, 'map').getAttribute('open')) === null) await id(page, 'map').locator('summary').click();
+  await id(page, 'travel-night-bay').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-bay.name'));
+  await tap(page, 'chief', 'talk');
+  for (const o of ['layer', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'rig', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.night-rig.name'));
+  // Inside the rig (real time, paused on entry): hold the ring, let the vent puff, slow it, hasten the glass.
+  await expect(id(page, 'clock-status')).toBeVisible();
+  await id(page, 'time-hold-inner').click();
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-slow-vent').click();
+  await id(page, 'time-hasten-glass').click();
+  await expect(id(page, 'time-effect-glass')).toBeVisible();
+  for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
+  // The switch flips with no hand on it: the chapter screen, and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.night-rig.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.night'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['night-seen']]; }).toEqual(['night-end', 5, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {

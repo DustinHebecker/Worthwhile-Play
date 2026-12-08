@@ -6,6 +6,7 @@ import { compile, initialState, step, type Action, type AdventureState } from '@
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { LOCK, WALL, YARD } from '../src/harbour';
+import { NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG } from '../src/night';
 import { LIFT, SHEAR, STORES } from '../src/now';
 import { ADVENTURE_B, DUCT, LAB } from '../src/structure';
 import {
@@ -15,12 +16,19 @@ import {
   CHAPTER_1_WALK,
   CHAPTER_2_WALK,
   CHAPTER_3_WALK,
+  CHAPTER_4_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   GUN_WALK,
   HILL_WALK,
   LIFT_WALK,
   LOCK_WALK,
+  NIGHT_BAY_WALK,
+  NIGHT_CHIEF_WALK,
+  NIGHT_DUCT_WALK,
+  NIGHT_LAB_WALK,
+  NIGHT_RIG_WALK,
+  NIGHT_RING_WALK,
   QUARRY_WALK,
   QUAY_WALK,
   RING_WALK,
@@ -58,7 +66,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig'])
     );
   });
 
@@ -387,13 +395,94 @@ describe('adventure B art', () => {
     expect(draw(walk[1] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
     expect(at(walk.at(-1) as AdventureState, 'advb-tech')).toBe('port');
     const end = play(SHEAR_WALK.slice(1), inShear);
-    expect(end.ended).toBe('station-end');
-    expect(at(end, 'advb-tech')).toBe('through');
+    // Solved, the core shows its finished state (the story has moved on to the calibration night).
+    expect(end.scene).toBe('night-bay');
+    expect(draw(end, 'shear').querySelector('.advb-tech')?.getAttribute('data-state')).toBe('through');
     expect(objectState(inShear, SHEAR, 'cell')).toBe('flat');
   });
 
   it('draws every chapter-4 state within the budget of the chapter-2 and -3 art (at most 70 elements)', () => {
     const extra = [atSpine, inStores, inLift, inShear, play(STORES_WALK.slice(1, 5), inStores), play(LIFT_WALK.slice(1, 4), inLift), play(SHEAR_WALK.slice(1, 5), inShear), play(SHEAR_WALK.slice(1), inShear)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+  // ── Chapter 5: the calibration night ────────────────────────────────────────────────────────────
+
+  const atNight = play(CHAPTER_4_WALK, atBay);
+  const inNightDuct = play(NIGHT_BAY_WALK, atNight);
+  const atNightRing = play(NIGHT_DUCT_WALK, inNightDuct);
+  const inNightLab = play(NIGHT_RING_WALK, atNightRing);
+  const afterNightLab = play(NIGHT_LAB_WALK, inNightLab);
+  const inNightRig = play(NIGHT_CHIEF_WALK, afterNightLab);
+
+  it('the bay that night: whole and lit, the interlock lamp lit, the grille open with its screws in a row; the rig hatch opens for you', () => {
+    const bay = draw(atNight);
+    expect(bay.querySelector('.advb-interlock-lamp')?.getAttribute('data-lit')).toBe('1');
+    expect(bay.querySelector('.advb-screws')).not.toBeNull();
+    expect(bay.querySelector('.advb-night-clock')).not.toBeNull();
+    const hatch = (st: AdventureState) => draw(st, 'night-bay').querySelector('.advb-rig-hatch')?.getAttribute('data-open');
+    expect(hatch(atNight)).toBe('0');
+    expect(hatch(inNightRig)).toBe('1');
+  });
+
+  it('duct that night: the fan’s gap turns (held, a brace); the brass cap rolls to the grate and drops, then is in your hand; your light moves', () => {
+    const fans = [0, 1, 2, 3].map((n) => (n === 0 ? inNightDuct : play([{ a: 'wait', beats: n }], inNightDuct)));
+    expect(fans.map((st) => at(st, 'advb-night-fan'))).toEqual(['top', 'falling', 'open', 'rising']);
+    expect(new Set(fans.map((st) => draw(st).querySelector('.advb-night-fan')?.getAttribute('data-gap'))).size).toBe(4);
+    expect(fans.slice(0, 3).map((st) => at(st, 'advb-lens'))).toEqual(['floor', 'rolling', 'grate']);
+    expect(new Set(fans.slice(0, 3).map((st) => draw(st).querySelector('.advb-lens')?.innerHTML)).size).toBe(3);
+    const held = play(NIGHT_DUCT_WALK.slice(0, 2), inNightDuct);
+    expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inNightDuct).querySelector('.advb-brace')).toBeNull();
+    const past = play(NIGHT_DUCT_WALK.slice(0, 4), inNightDuct);
+    expect(draw(past).querySelector('.advb-you')?.getAttribute('data-at')).toBe('past');
+    const taken = play(NIGHT_DUCT_WALK, inNightDuct);
+    expect(draw(taken, 'night-duct').querySelector('.advb-lens')?.getAttribute('data-state')).toBe('taken');
+    expect(objectState(inNightDuct, NIGHT_DUCT, 'lens')).toBe('floor');
+  });
+
+  it('ring that night: the stars and your late reflection; the lab door’s port shows the shutter down once you are back', () => {
+    expect(draw(atNightRing).querySelector('.advb-reflection')).not.toBeNull();
+    expect(draw(atNightRing).querySelector('.advb-lab-shut')).toBeNull();
+    expect(draw(afterNightLab).querySelector('.advb-lab-shut')).not.toBeNull();
+  });
+
+  it('lab that night: the frost on the cover thaws crystal by crystal, the cover is lifted off the key, the key leaves, the shutter comes down', () => {
+    const frosts = [inNightLab, play(NIGHT_LAB_WALK.slice(0, 1), inNightLab), play(NIGHT_LAB_WALK.slice(0, 2), inNightLab)];
+    expect(frosts.map((st) => at(st, 'advb-frost'))).toEqual(['iced', 'thawing', 'clear']);
+    expect(new Set(frosts.map((st) => draw(st).querySelector('.advb-frost')?.innerHTML)).size).toBe(3);
+    const keys = [frosts[2] as AdventureState, play(NIGHT_LAB_WALK.slice(0, 3), inNightLab), play(NIGHT_LAB_WALK.slice(0, 4), inNightLab)];
+    expect(keys.map((st) => at(st, 'advb-spare-key'))).toEqual(['covered', 'bared', 'carried']);
+    expect(draw(keys[0] as AdventureState).querySelector('.advb-frost path')?.getAttribute('d')).not.toBe(draw(keys[1] as AdventureState).querySelector('.advb-frost path')?.getAttribute('d'));
+    const shutters = [0, 1, 2, 3].map((n) => (n === 0 ? inNightLab : play([{ a: 'wait', beats: n }], inNightLab)));
+    expect(shutters.map((st) => at(st, 'advb-night-shutter'))).toEqual(['open', 'lowering', 'low', 'shut']);
+    expect(new Set(shutters.map((st) => draw(st).querySelector('.advb-night-shutter rect')?.getAttribute('height'))).size).toBe(4);
+    expect(objectState(inNightLab, NIGHT_LAB, 'frost')).toBe('iced');
+  });
+
+  it('inside the rig: the gap turns (held, a brace), the vent puffs, the frost leaves the glass from the top; solved, the switch has flipped', () => {
+    const rings = [inNightRig, play([{ a: 'wait', beats: 1 }], inNightRig)];
+    expect(rings.map((st) => at(st, 'advb-inner'))).toEqual(['aligned', 'away']);
+    expect(new Set(rings.map((st) => draw(st).querySelector('.advb-inner path')?.getAttribute('d'))).size).toBe(2);
+    expect(draw(play(NIGHT_RIG_WALK.slice(0, 1), inNightRig)).querySelector('.advb-brace')).not.toBeNull();
+    const vents = [0, 1, 2].map((n) => (n === 0 ? inNightRig : play([{ a: 'wait', beats: n }], inNightRig)));
+    expect(vents.map((st) => at(st, 'advb-vent'))).toEqual(['still', 'filling', 'puff']);
+    expect(new Set(vents.map((st) => draw(st).querySelector('.advb-vent')?.innerHTML)).size).toBe(3);
+    const glasses = [3, 4, 5, 6].map((n) => play(NIGHT_RIG_WALK.slice(0, 4).concat(n > 4 ? [{ a: 'wait', beats: n - 4 }] : []), inNightRig));
+    expect([inNightRig, ...glasses.slice(1)].map((st) => at(st, 'advb-glass'))).toEqual(['frosted', 'misted', 'thin', 'thinner']);
+    expect(new Set([inNightRig, ...glasses.slice(1)].map((st) => draw(st).querySelector('.advb-glass rect')?.getAttribute('height'))).size).toBe(4);
+    const end = play(NIGHT_RIG_WALK, inNightRig);
+    expect(end.ended).toBe('night-end');
+    expect([at(end, 'advb-glass'), draw(end).querySelector('.advb-switch')?.getAttribute('data-flipped')]).toEqual(['clear', '1']);
+    expect(draw(inNightRig).querySelector('.advb-switch-mark')).toBeNull();
+    expect(objectState(inNightRig, NIGHT_RIG, 'glass')).toBe('frosted');
+  });
+
+  it('draws every chapter-5 state within the budget of the chapter-2 to -4 art (at most 70 elements)', () => {
+    const extra = [atNight, inNightDuct, atNightRing, inNightLab, inNightRig, play(NIGHT_DUCT_WALK.slice(0, 4), inNightDuct), play(NIGHT_LAB_WALK.slice(0, 3), inNightLab), play(NIGHT_RIG_WALK.slice(0, 4), inNightRig), play(NIGHT_RIG_WALK, inNightRig)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);
