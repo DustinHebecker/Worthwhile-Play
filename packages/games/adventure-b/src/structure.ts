@@ -5,7 +5,8 @@ import { CHIEF, ILO_NIGHT, NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_
 import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
 
 /**
- * Adventure B (docs/design/adventures.md § 10.2): *The Folded Station* (working title), temporal science fiction.
+ * Adventure B (docs/design/adventures.md § 10.2): *Against the Stream of Time* (owner 2026-12-08; German: *Gegen den Strom
+ * der Zeit*), temporal science fiction.
  *
  * Slice B1, chapter 1 (era "Station now"), region `station`: the maintenance technician wakes in the calibration
  * bay of a damaged research station, the tuner (the calibration device) in hand. The time-shear calibration has

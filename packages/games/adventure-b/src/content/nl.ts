@@ -841,7 +841,7 @@ export const nl: Catalogue = {
   "goal.watch-interlock.hint.2": "Drie effecten tegelijk: één voor de ring, één voor het mondstuk, één voor het glas. Begin met versnellen vlak na een stoot.",
   "goal.watch-interlock.hint.3": "Houd de ring vast terwijl de opening voor het glas staat, laat het mondstuk één keer uitstoten, vertraag het, versnel dan het glas en wacht tot het helder is. Berijpt het weer, zet de ruimte terug.",
   "chapter.night": "Het vijfde hoofdstuk is voltooid: niet de hand in de opname schakelde de vergrendeling uit. Iemand anders was hier, één tel voor.",
-  "ending.night-end": "Hier eindigt het vijfde hoofdstuk van ‘Het gevouwen station’. De run springt naar 11, en de vouw opent zich wit. In de schittering zie je even een gestalte aan de overkant van de ring, met een tuner zoals de jouwe, één tel voor op jou. Dan is ze weg. Het volgende hoofdstuk wordt nog gebouwd.",
+  "ending.night-end": "Hier eindigt het vijfde hoofdstuk van ‘Tegen de stroom van de tijd in’. De run springt naar 11, en de vouw opent zich wit. In de schittering zie je even een gestalte aan de overkant van de ring, met een tuner zoals de jouwe, één tel voor op jou. Dan is ze weg. Het volgende hoofdstuk wordt nog gebouwd.",
   "room.night-duct.solved.0": "Met de dop in je zak kruip je verder en laat je je uit de schacht in de buitenring zakken.",
   "room.night-lab.solved.0": "Het rolluik sluit achter je. De reservesleutel ligt in je hand, en de kern in het lab schrijft door, één tel achter.",
   "room.night-lab.failed.0": "Het rolluik is dicht, en je bent nog binnen. Er gaat niets verloren: zet de ruimte terug en probeer het opnieuw.",

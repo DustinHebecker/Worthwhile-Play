@@ -841,7 +841,7 @@ export const tr: Catalogue = {
   "goal.watch-interlock.hint.2": "Aynı anda üç etki: halka, ağız ve cam için. Bir üflemenin hemen ardından hızlandırmaya başla.",
   "goal.watch-interlock.hint.3": "Boşluğu camın karşısındayken halkayı durdur, ağzın bir kez üflemesini bekle, onu yavaşlat, sonra camı hızlandır ve açılana dek bekle. Yeniden kırağılanırsa odayı sıfırla.",
   "chapter.night": "Beşinci bölüm tamamlandı: kilidi kayıttaki el kapatmadı. Burada bir vuruş önde, başka biri vardı.",
-  "ending.night-end": "Katlanmış İstasyon'un beşinci bölümü burada bitiyor. Deneme 11'e sıçrıyor ve kıvrım bembeyaz açılıyor. Parıltıda bir an halkanın öte yanında bir figür görüyorsun, elinde seninki gibi bir ayarlayıcı, senden bir vuruş önde. Sonra kayboluyor. Bir sonraki bölüm hâlâ yapılıyor.",
+  "ending.night-end": "Zamanın Akıntısına Karşı'nın beşinci bölümü burada bitiyor. Deneme 11'e sıçrıyor ve kıvrım bembeyaz açılıyor. Parıltıda bir an halkanın öte yanında bir figür görüyorsun, elinde seninki gibi bir ayarlayıcı, senden bir vuruş önde. Sonra kayboluyor. Bir sonraki bölüm hâlâ yapılıyor.",
   "room.night-duct.solved.0": "Kapak cebinde, sürünmeye devam edip kanaldan dış halkaya iniyorsun.",
   "room.night-lab.solved.0": "Kepenk arkandan kapanıyor. Yedek anahtar elinde; laboratuvardaki çekirdek hâlâ bir vuruş geriden yazıyor.",
   "room.night-lab.failed.0": "Kepenk inik ve sen hâlâ içeridesin. Hiçbir şey kaybolmadı: yeniden denemek için odayı sıfırla.",

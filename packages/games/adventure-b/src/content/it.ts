@@ -841,7 +841,7 @@ export const it: Catalogue = {
   "goal.watch-interlock.hint.2": "Tre effetti insieme: uno per l’anello, uno per il bocchettone, uno per l’oblò. Comincia ad accelerare subito dopo uno sbuffo.",
   "goal.watch-interlock.hint.3": "Ferma l’anello mentre il varco è davanti, lascia sbuffare il bocchettone una volta, rallentalo, poi accelera l’oblò e aspetta che sia limpido. Se si brina di nuovo, ripristina la stanza.",
   "chapter.night": "Il quinto capitolo è concluso: non è stata la mano della registrazione a disattivare il blocco. Qualcun altro era lì, un battito avanti.",
-  "ending.night-end": "Qui finisce il quinto capitolo de «La stazione ripiegata». La prova salta a 11, e la piega si apre bianca. Nel bagliore, per un istante, vedi una figura dall’altra parte dell’anello, con un sintonizzatore come il tuo, un battito avanti a te. Poi scompare. Il prossimo capitolo è ancora in costruzione.",
+  "ending.night-end": "Qui finisce il quinto capitolo di «Controcorrente nel tempo». La prova salta a 11, e la piega si apre bianca. Nel bagliore, per un istante, vedi una figura dall’altra parte dell’anello, con un sintonizzatore come il tuo, un battito avanti a te. Poi scompare. Il prossimo capitolo è ancora in costruzione.",
   "room.night-duct.solved.0": "Con il copriobiettivo in tasca prosegui carponi e ti lasci cadere dal condotto nell’anello esterno.",
   "room.night-lab.solved.0": "La saracinesca si chiude alle tue spalle. La chiave di scorta è nella tua mano, e il nucleo nel laboratorio continua a scrivere un battito indietro.",
   "room.night-lab.failed.0": "La saracinesca è abbassata e sei ancora dentro. Non si perde nulla: ripristina la stanza per riprovare.",

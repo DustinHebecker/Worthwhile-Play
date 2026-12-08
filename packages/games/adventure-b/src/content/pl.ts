@@ -841,7 +841,7 @@ export const pl: Catalogue = {
   "goal.watch-interlock.hint.2": "Trzy efekty naraz: dla pierścienia, dla dyszy, dla wziernika. Zacznij przyspieszać tuż po podmuchu.",
   "goal.watch-interlock.hint.3": "Zatrzymaj pierścień, gdy luka jest naprzeciw wziernika, pozwól dyszy dmuchnąć raz, spowolnij ją, potem przyspiesz wziernik i czekaj, aż będzie czysty. Jeśli znów się oszroni, zresetuj pomieszczenie.",
   "chapter.night": "Piąty rozdział jest ukończony: blokady nie wyłączyła dłoń z nagrania. Był tu ktoś jeszcze, takt wcześniej.",
-  "ending.night-end": "Tu kończy się piąty rozdział „Złożonej stacji”. Przebieg skacze do 11, a fałd otwiera się bielą. W blasku przez chwilę widać postać po drugiej stronie pierścienia, z tunerem takim jak twój, takt przed tobą. Potem znika. Następny rozdział wciąż powstaje.",
+  "ending.night-end": "Tu kończy się piąty rozdział przygody „Pod prąd czasu”. Przebieg skacze do 11, a fałd otwiera się bielą. W blasku przez chwilę widać postać po drugiej stronie pierścienia, z tunerem takim jak twój, takt przed tobą. Potem znika. Następny rozdział wciąż powstaje.",
   "room.night-duct.solved.0": "Z deklem w kieszeni pełzniesz dalej i opuszczasz się z szybu do pierścienia zewnętrznego.",
   "room.night-lab.solved.0": "Żaluzja zamyka się za tobą. Zapasowy klucz jest w twojej dłoni, a rdzeń w laboratorium wciąż zapisuje, takt z tyłu.",
   "room.night-lab.failed.0": "Żaluzja jest opuszczona, a ty wciąż jesteś w środku. Nic nie przepada: zresetuj pomieszczenie i spróbuj jeszcze raz.",

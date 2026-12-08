@@ -44,6 +44,7 @@ Play-test decisions (2026-12-06, owner in this session, after playing chapters 1
 |---|---|---|---|
 | P1 | Enemies | **Both kinds**: enemies met as **puzzles** (outwitted by observation, items, timing) **and** enemies to **fight**. Fights are turn-based (no reaction time, no reflex focus), with weapons as items. | A new design section (combat) before chapter 4; no death stays (a lost fight sends you back to its start, nothing is lost); fights must stay solvable by reasoning and be checked like every other mechanism. |
 | P2 | Connecting and showing clues | Connecting two clues in the journal and then showing the result to a person was hard to discover. **In conversations, a new topic appears by itself** once the matching clues are known; connecting in the journal stays for real deduction puzzles (such as the index cards of chapter 3). | Chapter 1's warden gets a topic for the two accounts of the flood night; the view already announces new clues ("New in the journal") and clears marks after each connection. |
+| T | Title of B | **Title of B: Against the Stream of Time / Gegen den Strom der Zeit (owner 2026-12-08)**, replacing the working title *The Folded Station*. | Catalogue title and every in-game mention in 16 locales; ids, keys, saves and the package name (`adventure-b`) unchanged. |
 
 Remaining open points: see section 13.
 
@@ -528,7 +529,7 @@ Common: unnamed, ungendered protagonist; no combat; eerie and melancholic, no go
 - **Sample puzzles**: (1) *Draining order* — open/close sluices so the reading room drains without flooding the stair needed later; gate pictograms explained by a keeper's tally board in the village. (2) *Shelf marks* — infer the numbering rule from three partial index cards, find the book whose mark was scratched out. (3) *Three towers* — bearings from three bell towers (three scenes) intersect at the buried vault.
 - **Scope**: 26–30 scenes, 20–24 puzzles (≈ 6 inventory/combination, 5 environmental/causal, 4–5 mechanisms, 3–4 dialogue/deduction, 2–3 cross-region), 3–5 optional discoveries, 10–12 k words, ≈ 3 h.
 
-### 10.2 Adventure B — temporal science fiction: *The Folded Station* (working title)
+### 10.2 Adventure B — temporal science fiction: *Against the Stream of Time*
 
 - **Setting**: a research station in orbit, built to study "time shear". A failed calibration left it folded across eras of its own history. Around three story jumps lead to a **historical location on Earth** connected to the station's origin (open point O1):
   - **an 18th-century harbour town** (fictional): quays, cranes, warehouses, a shipyard, tides — and
@@ -642,7 +643,7 @@ Deliberately avoided because they are characteristic of the references: masks or
 |---|---|---|---|
 | O1 | Historical Earth location in B | — | **decided 2026-11-23**: harbour town and Bronze-Age site, physical cause and effect (§ 0) |
 | O2 | "Time runs" inside rooms | — | **decided 2026-11-23**: real time allowed in short, restartable rooms (§ 9.3) |
-| O3 | Final titles | after premise lock-in and name check | before the first adventure leaves "preview" |
+| O3 | Final titles | after premise lock-in and name check | B **decided 2026-12-08**: *Against the Stream of Time* (§ 0); A before it leaves "preview" |
 
 ---
 

@@ -841,7 +841,7 @@ export const de: Catalogue = {
   "goal.watch-interlock.hint.2": "Drei Effekte zugleich: einer für den Ring, einer für die Düse, einer für das Glas. Beginne gleich nach einem Stoß zu beschleunigen.",
   "goal.watch-interlock.hint.3": "Halte den Ring an, solange seine Lücke vor dem Glas steht, lass die Düse einmal ausstoßen, verlangsame sie, dann beschleunige das Glas und warte, bis es klar ist. Bereift es wieder, setze den Raum zurück.",
   "chapter.night": "Das fünfte Kapitel ist abgeschlossen: Nicht die Hand in der Aufzeichnung hat die Sperre abgeschaltet. Jemand anderes war hier, einen Takt voraus.",
-  "ending.night-end": "Hier endet das fünfte Kapitel von Die gefaltete Station. Der Lauf springt auf 11, und die Faltung öffnet sich weiß. Im grellen Licht siehst du für einen Augenblick eine Gestalt jenseits des Rings, mit einem Tuner wie deinem, einen Takt vor dir. Dann ist sie fort. Das nächste Kapitel entsteht noch.",
+  "ending.night-end": "Hier endet das fünfte Kapitel von „Gegen den Strom der Zeit“. Der Lauf springt auf 11, und die Faltung öffnet sich weiß. Im grellen Licht siehst du für einen Augenblick eine Gestalt jenseits des Rings, mit einem Tuner wie deinem, einen Takt vor dir. Dann ist sie fort. Das nächste Kapitel entsteht noch.",
   "room.night-duct.solved.0": "Die Kappe in der Tasche kriechst du weiter und lässt dich aus dem Schacht in den Außenring fallen.",
   "room.night-lab.solved.0": "Der Rollladen schließt sich hinter dir. Der Ersatzschlüssel liegt in deiner Hand, und der Kern im Labor schreibt weiter, einen Takt hinterher.",
   "room.night-lab.failed.0": "Der Rollladen ist unten, und du bist noch drinnen. Nichts ist verloren: Setze den Raum zurück und versuch es noch einmal.",

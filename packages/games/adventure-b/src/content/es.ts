@@ -841,7 +841,7 @@ export const es: Catalogue = {
   "goal.watch-interlock.hint.2": "Tres efectos a la vez: uno para el anillo, uno para la boquilla, uno para la mirilla. Empieza a acelerar justo después de una bocanada.",
   "goal.watch-interlock.hint.3": "Detén el anillo mientras su hueco está enfrente, deja que la boquilla exhale una vez, ralentízala, luego acelera la mirilla y espera hasta que esté despejada. Si vuelve a escarcharse, reinicia la sala.",
   "chapter.night": "El quinto capítulo ha terminado: no fue la mano de la grabación la que desactivó el bloqueo. Alguien más estaba allí, un pulso por delante.",
-  "ending.night-end": "Aquí termina el quinto capítulo de «La estación plegada». La prueba salta a 11, y el pliegue se abre en blanco. En el resplandor ves, por un instante, una figura al otro lado del anillo, con un sintonizador como el tuyo, un pulso por delante. Luego desaparece. El siguiente capítulo aún se está construyendo.",
+  "ending.night-end": "Aquí termina el quinto capítulo de «A contracorriente del tiempo». La prueba salta a 11, y el pliegue se abre en blanco. En el resplandor ves, por un instante, una figura al otro lado del anillo, con un sintonizador como el tuyo, un pulso por delante. Luego desaparece. El siguiente capítulo aún se está construyendo.",
   "room.night-duct.solved.0": "Con la tapa en el bolsillo, sigues gateando y te dejas caer del conducto al anillo exterior.",
   "room.night-lab.solved.0": "La persiana se cierra a tu espalda. La llave de repuesto está en tu mano, y el núcleo del laboratorio sigue escribiendo un pulso por detrás.",
   "room.night-lab.failed.0": "La persiana está bajada y sigues dentro. No se pierde nada: reinicia la sala para intentarlo de nuevo.",

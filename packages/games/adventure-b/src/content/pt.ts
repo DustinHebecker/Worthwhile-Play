@@ -841,7 +841,7 @@ export const pt: Catalogue = {
   "goal.watch-interlock.hint.2": "Três efeitos ao mesmo tempo: um para o anel, um para o bocal, um para o visor. Comece a acelerar logo depois de uma lufada.",
   "goal.watch-interlock.hint.3": "Pare o anel enquanto a abertura está em frente, deixe o bocal soprar uma vez, desacelere-o, depois acelere o visor e espere até ficar limpo. Se gear de novo, reinicie a sala.",
   "chapter.night": "O quinto capítulo está concluído: não foi a mão da gravação que desligou a trava. Outra pessoa estava ali, uma batida à frente.",
-  "ending.night-end": "Aqui termina o quinto capítulo de «A Estação Dobrada». O teste salta para 11, e a dobra se abre em branco. No clarão, por um instante, você vê uma figura do outro lado do anel, com um sintonizador como o seu, uma batida à sua frente. Então ela some. O próximo capítulo ainda está sendo construído.",
+  "ending.night-end": "Aqui termina o quinto capítulo de «Contra a corrente do tempo». O teste salta para 11, e a dobra se abre em branco. No clarão, por um instante, você vê uma figura do outro lado do anel, com um sintonizador como o seu, uma batida à sua frente. Então ela some. O próximo capítulo ainda está sendo construído.",
   "room.night-duct.solved.0": "Com a tampa no bolso, você segue engatinhando e se deixa cair do duto no anel externo.",
   "room.night-lab.solved.0": "A persiana se fecha às suas costas. A chave reserva está na sua mão, e o núcleo no laboratório continua escrevendo uma batida atrás.",
   "room.night-lab.failed.0": "A persiana está fechada, e você ainda está lá dentro. Nada se perde: reinicie a sala para tentar de novo.",
