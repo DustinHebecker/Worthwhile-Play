@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { initialState } from '../src';
-import { abstractOf, explore, keyOf, moves, readClues, type AState, type Move } from '../src/check';
-import { ec } from './eras';
+import { abstractOf, checkAdventure, explore, keyOf, moves, readClues, type AState, type Move } from '../src/check';
+import { forwardCheck, sameModuloLater } from '../src/check/forward';
+import { ec, ERAS } from './eras';
 import { C } from './fixture';
-import { SC } from './station';
+import { SC, STATION } from './station';
+import { twin } from './twin';
 
 /**
  * The checker's speed-ups (design § 8.3, "checker performance") are exact: these tests hold the new parts to the
@@ -92,5 +95,145 @@ describe('checker speed: waits', () => {
       // Every wait is its own state: settling one copy does not touch another.
       expect(new Set(w.map((m) => m.next)).size).toBe(24);
     }
+  });
+});
+
+describe('checker speed: P13 inside the exploration', () => {
+  const c = ec();
+  const x = explore(c, 10_000);
+  /** A past state holding the later fact `console-on`. */
+  const index = x.states.findIndex((s) => s.scene === 'hall-past' && s.flags['console-on'] === 1);
+  const s = x.states[index] as AState;
+  const later = { flagSet: new Set(['console-on']), roomSet: new Set<string>(['planter']) };
+
+  it('a state without later-era facts is not interpreted again; one with them is compared with its reset copy', () => {
+    const f = forwardCheck(c);
+    // In the latest era nothing is later.
+    const fresh = x.states.findIndex((t) => (c.sceneEra.get(t.scene) ?? -1) === (ERAS.eras?.length ?? 0) - 1);
+    expect(fresh).toBeGreaterThanOrEqual(0);
+    // Moves that do not match the state at all: reported only where the state holds a later fact.
+    f.visit(fresh, x.states[fresh] as AState, []);
+    expect(f.result()).toEqual({ count: 0, first: -1 });
+    f.visit(index, s, []);
+    f.visit(index + 1, s, []);
+    expect(f.result()).toEqual({ count: 2, first: index });
+  });
+
+  it('the same moves in another order are the same (the exact multiset comparison decides)', () => {
+    const f = forwardCheck(c);
+    const ms = moves(c, s);
+    expect(ms.length).toBeGreaterThan(1);
+    f.visit(index, s, [...ms].reverse());
+    f.visit(index, s, ms);
+    expect(f.result()).toEqual({ count: 0, first: -1 });
+  });
+
+  it('a move that differs in its action, texts or target, or a missing move, is a difference', () => {
+    const ms = moves(c, s);
+    const target = ms.findIndex((m) => (c.sceneEra.get(m.next.scene) ?? -1) <= (c.sceneEra.get(s.scene) ?? -1));
+    expect(target).toBeGreaterThanOrEqual(0);
+    const m = ms[target] as Move;
+    const variants: Move[][] = [
+      ms.slice(1),
+      ms.map((n, k) => (k === target ? { ...m, action: { a: 'wait', beats: 99 } } : n)),
+      ms.map((n, k) => (k === target ? { ...m, fired: [...m.fired, 'x'] } : n)),
+      ms.map((n, k) => (k === target ? { ...m, next: { ...m.next, chapter: m.next.chapter + 1 } } : n))
+    ];
+    for (const v of variants) {
+      const f = forwardCheck(c);
+      f.visit(index, s, v);
+      expect(f.result().count).toBe(1);
+    }
+  });
+
+  it('a move into a later era counts by its action only', () => {
+    const eraOf = (scene: string): number => c.sceneEra.get(scene) ?? -1;
+    const forward = (t: AState): boolean => moves(c, t).some((m) => eraOf(m.next.scene) > eraOf(t.scene));
+    const t = x.states.find((u) => u.flags['console-on'] === 1 && eraOf(u.scene) === 0 && forward(u)) as AState;
+    expect(t).toBeDefined();
+    const ms = moves(c, t);
+    const ahead = (m: Move): boolean => eraOf(m.next.scene) > eraOf(t.scene);
+    const f = forwardCheck(c);
+    f.visit(0, t, ms.map((m) => (ahead(m) ? { ...m, fired: [...m.fired, 'other'], next: { ...m.next, chapter: 9 } } : m)));
+    expect(f.result().count).toBe(0);
+    const g = forwardCheck(c);
+    g.visit(0, t, ms.map((m) => (ahead(m) ? { ...m, action: { a: 'wait', beats: 99 } } : m)));
+    expect(g.result().count).toBe(1);
+  });
+
+  it('sameModuloLater agrees with comparing the keys of the reset copies, on pairs of explored states', () => {
+    const strip = (t: AState): AState => {
+      const flags = { ...t.flags };
+      const stages = { ...t.stages };
+      delete flags['console-on'];
+      delete stages.planter;
+      return { ...t, flags, stages };
+    };
+    const states = [...x.states, ...explore(SC, 10_000).states.slice(0, 200)];
+    fc.assert(
+      fc.property(fc.nat(states.length - 1), fc.nat(states.length - 1), (i, j) => {
+        const [a, b] = [states[i] as AState, states[j] as AState];
+        expect(sameModuloLater(a, b, later)).toBe(keyOf(strip(a)) === keyOf(strip(b)));
+      }),
+      { numRuns: 400 }
+    );
+    for (const a of states.slice(0, 200)) expect(sameModuloLater(a, strip(a), later)).toBe(true);
+  });
+
+  it('sameModuloLater: every part of a state counts, except the later facts', () => {
+    const base = structuredClone(explore(SC, 10_000).states.find((t) => t.room !== null && Object.keys(t.room.history).length > 0) as AState);
+    const r = base.room as NonNullable<AState['room']>;
+    const [obj] = Object.keys(r.objects) as [string];
+    const [hist] = Object.keys(r.history) as [string];
+    const none = { flagSet: new Set<string>(), roomSet: new Set<string>() };
+    const changes: ((t: AState) => void)[] = [
+      (t) => (t.scene = 'elsewhere'),
+      (t) => (t.chapter += 1),
+      (t) => (t.ended = 'end'),
+      (t) => (t.dialogue = { id: 'd', node: 'n' }),
+      (t) => (t.flags.extra = 1),
+      (t) => (t.stages.extra = 1),
+      (t) => (t.items = [...t.items, 'extra']),
+      (t) => (t.used = [...t.used, 'extra']),
+      (t) => (t.clues = [...t.clues, 'extra']),
+      (t) => (t.visited = [...t.visited, 'extra']),
+      (t) => (t.goalsDone = [...t.goalsDone, 'extra']),
+      (t) => (t.room = null),
+      (t) => ((t.room as typeof r).id = 'other'),
+      (t) => ((t.room as typeof r).objects[obj] = 99),
+      (t) => ((t.room as typeof r).effects[obj] = 'hold'),
+      (t) => ((t.room as typeof r).history[hist] = [...(r.history[hist] ?? []), 99]),
+      (t) => ((t.room as typeof r).history[hist] = [99, ...(r.history[hist] ?? []).slice(1)]),
+      (t) => ((t.room as typeof r).history.extra = [])
+    ];
+    for (const change of changes) {
+      const t = structuredClone(base);
+      change(t);
+      expect(sameModuloLater(base, t, none), change.toString()).toBe(false);
+      expect(sameModuloLater(t, base, none), change.toString()).toBe(false);
+    }
+    expect(sameModuloLater(base, structuredClone(base), none)).toBe(true);
+    // Lists compare as sets; later facts are set aside.
+    const shuffled = { ...structuredClone(base), visited: [...base.visited].reverse(), flags: { ...base.flags, late: 2 }, stages: { ...base.stages, gone: 1 } };
+    expect(sameModuloLater(base, shuffled, { flagSet: new Set(['late']), roomSet: new Set(['gone']) })).toBe(base.visited.length > 0);
+    expect(sameModuloLater(base, shuffled, none)).toBe(false);
+  });
+});
+
+describe('checker speed: timings', () => {
+  it('reports the milliseconds of every phase when asked, the same report either way', () => {
+    const timings: Record<string, number> = {};
+    const timed = checkAdventure(ERAS, { timings });
+    expect(timed).toEqual(checkAdventure(ERAS));
+    expect(Object.keys(timings).sort()).toEqual(['compile', 'eraTravels', 'explore', 'graph', 'minCapacity', 'p13', 'p15', 'roomShortest', 'static'].sort());
+    for (const v of Object.values(timings)) expect(v).toBeGreaterThanOrEqual(0);
+    const room: Record<string, number> = {};
+    checkAdventure(twin({ needs: { powers: 1, capacity: 2 } }), { timings: room });
+    expect(room).toHaveProperty('p16');
+    expect(room).toHaveProperty('minCapacity');
+    expect(room).not.toHaveProperty('p13');
+    const broken: Record<string, number> = {};
+    checkAdventure({ ...STATION, scenes: [] }, { timings: broken });
+    expect(Object.keys(broken)).toEqual(['compile']);
   });
 });
