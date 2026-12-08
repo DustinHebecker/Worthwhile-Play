@@ -40,16 +40,19 @@ describe('Adventure B: the content checker over the whole adventure (slow)', () 
       'night-rig/0': 6,
       'hoist/0': 5,
       'raise/0': 4,
-      'wedge/0': 7
+      'wedge/0': 7,
+      'late-wall/0': 5,
+      'late-yard/0': 5,
+      'late-lock/0': 6
     });
-    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 and -6 rooms need two or three).
-    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3, 'hoist/0': 2, 'raise/0': 2, 'wedge/0': 3 });
-    // Five story travels (station → Bronze Age → harbour → station → the calibration night → the founding) on the shortest
-    // solution, one per chapter turn: within the adventure's own limit (`maxEraTravels`, § 9.1).
-    expect(r.metrics.eraTravels).toBe(5);
+    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 to -7 rooms need two or three).
+    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3, 'hoist/0': 2, 'raise/0': 2, 'wedge/0': 3, 'late-wall/0': 3, 'late-yard/0': 2, 'late-lock/0': 2 });
+    // Six story travels (station → Bronze Age → harbour → station → the calibration night → the founding → the harbour
+    // decades later) on the shortest solution, one per chapter turn: within the adventure's own limit (`maxEraTravels`, § 9.1).
+    expect(r.metrics.eraTravels).toBe(6);
     expect(r.metrics.eraTravels).toBeLessThanOrEqual(ADVENTURE_B.maxEraTravels ?? 4);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
     expect(r.metrics.states).toBeLessThan(20_000);
-    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 35 s locally for chapters 1–5, ≈ 40 s for chapters 1–6).
+    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 35 s locally for chapters 1–5, ≈ 40 s for chapters 1–6, ≈ 55 s for chapters 1–7).
   }, 180_000);
 });

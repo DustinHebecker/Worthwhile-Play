@@ -365,4 +365,72 @@ export const WEDGE_WALK: readonly Action[] = [
 
 export const CHAPTER_6_WALK: readonly Action[] = [...FOUND_SPINE_WALK, ...WORKSHOP_WALK, ...HOIST_WALK, ...RAISE_WALK, ...WEDGE_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];
+/**
+ * The quay, decades later: the hill, the old brig on the rocks, the harbour master (who he is; the brig's log in her stern
+ * and that she must stay whole). The deduction (the stern locker + rewind), told to him (P2); then down to the brig.
+ */
+export const LATE_QUAY_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'hill' },
+  { a: 'examine', hs: 'brig' },
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'who' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'brig' },
+  { a: 'choose', option: 'bye' },
+  { a: 'useItem', item: 'cap', hs: 'master' },
+  { a: 'deduce', x: 'stern-locker', y: 'rewind-rule' },
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'mend' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'wall-path' }
+];
+
+/**
+ * Below the harbour wall (hasten + slow at once, then rewind): hasten the stern until it splits, slow the flood, release
+ * the stern before it breaks, prise the log loose and take it, then rewind the stern two changes to whole.
+ */
+export const LATE_WALL_WALK: readonly Action[] = [
+  { a: 'power', power: 'hasten', obj: 'stern' },
+  { a: 'power', power: 'slow', obj: 'flood' },
+  { a: 'release', obj: 'stern' },
+  { a: 'use', hs: 'locker' },
+  { a: 'take', hs: 'locker' },
+  { a: 'power', power: 'rewind', obj: 'stern', k: 2 }
+];
+
+/** Back on the quay: the harbour master reads the saved log with you (the line the archive copy lacks); on to the yard. */
+export const LATE_LOG_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'log' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'yard-path' }
+];
+
+/**
+ * The shipwrights' yard (slow, then hold): slow the slewing jib until it stops over the lighter (three beats), release the
+ * slow, hold it there, and wind the keel block down twice.
+ */
+export const LATE_YARD_WALK: readonly Action[] = [
+  { a: 'power', power: 'slow', obj: 'jib' },
+  { a: 'wait', beats: 2 },
+  { a: 'release', obj: 'jib' },
+  { a: 'power', power: 'hold', obj: 'jib' },
+  { a: 'use', hs: 'winch' },
+  { a: 'use', hs: 'winch' }
+];
+
+/**
+ * The lock and its dry dock (hold + rewind): hold the brig before she settles, let the flood come to high water, heave her
+ * over the sill, then rewind the tide five changes to low water: she settles on the blocks, inside.
+ */
+export const LATE_LOCK_WALK: readonly Action[] = [
+  { a: 'use', hs: 'lock-path' },
+  { a: 'power', power: 'hold', obj: 'old-brig' },
+  { a: 'wait', beats: 3 },
+  { a: 'use', hs: 'capstan' },
+  { a: 'power', power: 'rewind', obj: 'late-tide', k: 5 }
+];
+
+export const CHAPTER_7_WALK: readonly Action[] = [...LATE_QUAY_WALK, ...LATE_WALL_WALK, ...LATE_LOG_WALK, ...LATE_YARD_WALK, ...LATE_LOCK_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK];

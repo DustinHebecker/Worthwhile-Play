@@ -6,6 +6,7 @@ import { compile, initialState, step, type Action, type AdventureState } from '@
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { HOIST, RAISE, WEDGE } from '../src/founding';
+import { LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { LOCK, WALL, YARD } from '../src/harbour';
 import { NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG } from '../src/night';
 import { LIFT, SHEAR, STORES } from '../src/now';
@@ -19,12 +20,18 @@ import {
   CHAPTER_3_WALK,
   CHAPTER_4_WALK,
   CHAPTER_5_WALK,
+  CHAPTER_6_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   FOUND_SPINE_WALK,
   GUN_WALK,
   HILL_WALK,
   HOIST_WALK,
+  LATE_LOCK_WALK,
+  LATE_LOG_WALK,
+  LATE_QUAY_WALK,
+  LATE_WALL_WALK,
+  LATE_YARD_WALK,
   LIFT_WALK,
   LOCK_WALK,
   NIGHT_BAY_WALK,
@@ -73,7 +80,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock'])
     );
   });
 
@@ -567,16 +574,85 @@ describe('adventure B art', () => {
     const wedges = [inWedge, rams[3] as AdventureState, sprung];
     expect(wedges.map((st) => at(st, 'advb-wedges'))).toEqual(['loose', 'driven', 'sprung']);
     expect(new Set(wedges.map((st) => draw(st).querySelector('.advb-wedges path')?.getAttribute('d'))).size).toBe(3);
+    // Locked, the chapter turns to the harbour decades later; the wedging, drawn as it stays behind, shows your mark.
     const end = play(WEDGE_WALK.slice(1), inWedge);
-    expect(end.ended).toBe('founding-end');
-    expect([at(end, 'advb-wedges'), draw(end).querySelector('.advb-your-mark')]).toEqual(['locked', expect.anything()]);
-    expect(draw(end).querySelector('.advb-wedges path')?.getAttribute('d')).not.toBe(draw(inWedge).querySelector('.advb-wedges path')?.getAttribute('d'));
+    expect(end.scene).toBe('late-quay');
+    expect([draw(end, 'wedge').querySelector('.advb-wedges')?.getAttribute('data-state'), draw(end, 'wedge').querySelector('.advb-your-mark')]).toEqual(['locked', expect.anything()]);
+    expect(draw(end, 'wedge').querySelector('.advb-wedges path')?.getAttribute('d')).not.toBe(draw(inWedge).querySelector('.advb-wedges path')?.getAttribute('d'));
     expect(draw(inWedge).querySelector('.advb-your-mark')).toBeNull();
     expect(objectState(inWedge, WEDGE, 'sway')).toBe('leaning');
   });
 
   it('draws every chapter-6 state within the budget of the chapter-2 to -5 art (at most 70 elements)', () => {
     const extra = [atFounding, inWorkshop, inHoist, afterHoist, inRaise, afterRaise, inWedge, play(HOIST_WALK.slice(0, 3), inHoist), play(RAISE_WALK.slice(1, 3), inRaise), play(WEDGE_WALK.slice(1, 5), inWedge), play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], inWedge), play(WEDGE_WALK.slice(1), inWedge)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 7: the harbour, decades later ──
+  const atLateQuay = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK]);
+  const inLateWall = play(LATE_QUAY_WALK, atLateQuay);
+  const afterLateWall = play(LATE_WALL_WALK, inLateWall);
+  const inLateYard = play(LATE_LOG_WALK, afterLateWall);
+  const afterLateYard = play(LATE_YARD_WALK, inLateYard);
+  const inLateLock = play(LATE_LOCK_WALK.slice(0, 1), afterLateYard);
+  const stateOf = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
+
+  it('the quay decades later: the old brig heeled on the rocks under the wall; the log in the harbour master’s hands; the keel blocks in the dock once set', () => {
+    expect(draw(atLateQuay).querySelector('.advb-late-quay-brig')).not.toBeNull();
+    const logHeld = (st: AdventureState) => draw(st, 'late-quay').querySelector('.advb-late-quay-log')?.getAttribute('data-held');
+    expect([logHeld(atLateQuay), logHeld(afterLateWall), logHeld(inLateYard)]).toEqual(['0', '1', '0']);
+    const blocks = (st: AdventureState) => draw(st, 'late-quay').querySelector('.advb-late-quay-dock')?.getAttribute('data-blocks');
+    expect([blocks(atLateQuay), blocks(afterLateYard)]).toEqual(['0', '1']);
+  });
+
+  it('below the wall: the stern fast, rotting, split open or fallen; the flood climbs its gauge; the log shut in, loose, held high, soaked or lost', () => {
+    const sterns = [inLateWall, play(LATE_WALL_WALK.slice(0, 1), inLateWall), play(LATE_WALL_WALK.slice(0, 2), inLateWall), play([...LATE_WALL_WALK.slice(0, 2), { a: 'wait', beats: 1 }], inLateWall)];
+    expect(sterns.map((st) => stateOf(st, 'advb-stern'))).toEqual(['whole', 'rotting', 'split', 'broken']);
+    expect(new Set(sterns.map((st) => draw(st).querySelector('.advb-stern')?.innerHTML)).size).toBe(4);
+    const floods = [0, 1, 2, 3, 4].map((n) => (n === 0 ? inLateWall : play([{ a: 'wait', beats: n }], inLateWall)));
+    expect(floods.map((st) => stateOf(st, 'advb-flood'))).toEqual(['dry', 'creeping', 'rising', 'locker', 'over']);
+    expect(new Set(floods.map((st) => draw(st).querySelector('.advb-flood rect')?.getAttribute('y'))).size).toBe(5);
+    const logs = [inLateWall, play(LATE_WALL_WALK.slice(0, 4), inLateWall), play(LATE_WALL_WALK.slice(0, 5), inLateWall), floods[3] as AdventureState, sterns[3] as AdventureState];
+    expect(logs.map((st) => stateOf(st, 'advb-log-box'))).toEqual(['shut', 'loose', 'carried', 'soaked', 'lost']);
+    expect(new Set(logs.map((st) => draw(st).querySelector('.advb-log-box rect')?.getAttribute('x') + ',' + draw(st).querySelector('.advb-log-box rect')?.getAttribute('y'))).size).toBe(5);
+    expect(draw(floods[3] as AdventureState).querySelector('.advb-drips')).not.toBeNull();
+    // Solved: the stern whole again, the log gone with you.
+    expect(stateOf({ ...afterLateWall, scene: 'late-wall' }, 'advb-stern')).toBe('whole');
+    expect(objectState(inLateWall, LATE_WALL, 'stern')).toBe('whole');
+  });
+
+  it('the shipwrights’ yard: the jib’s tip and the turntable’s pointer at each heading (held, a brace); the block hangs, half down, on the lighter', () => {
+    const headings = [0, 1, 2, 3, 4, 5].map((n) => (n === 0 ? inLateYard : play([{ a: 'power', power: 'slow', obj: 'jib' }, ...(n > 1 ? [{ a: 'wait', beats: n - 1 } as Action] : [])], inLateYard)));
+    expect(headings.map((st) => stateOf(st, 'advb-jib'))).toEqual(['sheds', 'stacks', 'slip', 'lighter', 'gate', 'basin']);
+    expect(new Set(headings.map((st) => draw(st).querySelector('.advb-jib path')?.getAttribute('d'))).size).toBe(6);
+    expect(new Set(headings.map((st) => draw(st).querySelector('.advb-jib-pointer')?.getAttribute('d'))).size).toBe(6);
+    expect(draw(play(LATE_YARD_WALK.slice(0, 4), inLateYard)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inLateYard).querySelector('.advb-brace')).toBeNull();
+    const blocks = [inLateYard, play(LATE_YARD_WALK.slice(0, 5), inLateYard), { ...afterLateYard, scene: 'late-yard' }];
+    expect(blocks.map((st) => stateOf(st, 'advb-block'))).toEqual(['hanging', 'lowered', 'landed']);
+    expect(new Set(blocks.map((st) => draw(st).querySelector('.advb-block rect')?.getAttribute('y'))).size).toBe(3);
+    expect(objectState(inLateYard, LATE_YARD, 'jib')).toBe('sheds');
+  });
+
+  it('the lock and dry dock: the tide’s height in the dock and outside; the brig on the mud, sunk, afloat, in the dock, on the blocks or carried out (held, a brace)', () => {
+    const tides = [0, 2, 4, 6, 8].map((n) => (n === 0 ? inLateLock : play([{ a: 'power', power: 'hold', obj: 'old-brig' }, { a: 'wait', beats: n - 1 }], inLateLock)));
+    expect(tides.map((st) => stateOf(st, 'advb-late-tide'))).toEqual(['low', 'flooding', 'high', 'ebbing', 'ebbed']);
+    expect(new Set(tides.map((st) => draw(st).querySelector('.advb-late-tide rect')?.getAttribute('y'))).size).toBe(5);
+    const docked = play(LATE_LOCK_WALK.slice(1, 4), inLateLock);
+    const brigs = [inLateLock, play([{ a: 'wait', beats: 1 }], inLateLock), play([{ a: 'wait', beats: 2 }], inLateLock), play(LATE_LOCK_WALK.slice(1, 3), inLateLock), docked, play(LATE_LOCK_WALK.slice(4), docked), play([{ a: 'wait', beats: 1 }], docked)];
+    expect(brigs.map((st) => draw(st, 'late-lock').querySelector('.advb-old-brig')?.getAttribute('data-state'))).toEqual(['mud', 'settling', 'sunk', 'afloat', 'docked', 'blocks', 'stranded']);
+    expect(new Set(brigs.map((st) => draw(st, 'late-lock').querySelector('.advb-old-brig')?.getAttribute('transform'))).size).toBe(7);
+    expect(draw(docked).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inLateLock).querySelector('.advb-brace')).toBeNull();
+    expect(objectState(inLateLock, LATE_LOCK, 'old-brig')).toBe('mud');
+  });
+
+  it('draws every chapter-7 state within the budget of the chapter-2 to -6 art (at most 70 elements)', () => {
+    const extra = [atLateQuay, inLateWall, afterLateWall, inLateYard, afterLateYard, inLateLock, ...[1, 2, 3, 4, 5].map((n) => play(LATE_WALL_WALK.slice(0, n), inLateWall)), ...[1, 2, 3, 4, 5].map((n) => play(LATE_YARD_WALK.slice(0, n), inLateYard)), ...[2, 3, 4].map((n) => play(LATE_LOCK_WALK.slice(1, n), inLateLock)), play(LATE_LOCK_WALK.slice(1), inLateLock)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);
