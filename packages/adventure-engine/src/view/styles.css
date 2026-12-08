@@ -41,7 +41,7 @@
 .wp-adv__menu--pop {
   /* Physical offsets are set inline from the place's position: the picture is never mirrored. */
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   inline-size: max-content;
   max-inline-size: min(22rem, 90%);
   margin: 0.5rem 0;
@@ -100,3 +100,45 @@
 .wp-adv__clock .wp-adv__menu, .wp-adv__time .wp-adv__menu { padding-inline-start: 0; margin-block: 0.25rem; }
 .wp-adv__select { min-block-size: var(--wp-touch); min-inline-size: var(--wp-touch); font: inherit; }
 .wp-adv__mark { font-size: 52px; font-weight: 700; fill: var(--wp-accent-contrast); stroke: rgb(0 0 0 / 0.6); stroke-width: 2; paint-order: stroke; pointer-events: none; }
+/* Time rooms in the picture (§ 9.8 T3): device targets outlined, ways on and effects as labelled buttons on the
+   picture, the time bar right under it. Shapes and words carry the meaning; colour only repeats it. */
+.wp-adv__picture--time .wp-adv__spot--device { stroke: rgb(255 255 255 / 0.55); stroke-dasharray: 18 10; stroke-width: 4; }
+.wp-adv__picture--coach .wp-adv__spot--device { stroke: var(--wp-focus); stroke-width: 10; }
+.wp-adv__pop-state { flex-basis: 100%; margin: 0; color: var(--wp-muted); }
+.wp-adv__way, .wp-adv__chip {
+  position: absolute;
+  z-index: 1;
+  max-inline-size: 45%;
+  padding: 0.35rem 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.35);
+}
+/* A way on sits at the bottom of its place, centred on it; an effect at the top of its object. */
+.wp-adv__way { z-index: 2; transform: translate(var(--wp-adv-tx, -50%), -50%); inline-size: max-content; max-inline-size: min(40%, 11rem); text-align: center; }
+.wp-adv__chip { transform: translate(var(--wp-adv-tx, -50%), 0.25rem); inline-size: max-content; border: 2px solid var(--wp-accent); }
+.wp-adv__way--open { background: var(--wp-accent); color: var(--wp-accent-contrast); border: 2px solid var(--wp-accent-contrast); }
+.wp-adv__way--closed { border: 2px dashed var(--wp-muted); background: var(--wp-surface); color: var(--wp-text); font-weight: 500; opacity: 0.92; }
+.wp-adv__way--fresh { outline: 4px solid var(--wp-focus); outline-offset: 2px; animation: wp-adv-fresh 1.2s ease-out 2; }
+.wp-adv__way-new { padding-inline: 0.35rem; border-radius: var(--wp-radius); background: var(--wp-surface); color: var(--wp-text); font-size: 0.8em; text-transform: uppercase; }
+@keyframes wp-adv-fresh { 50% { outline-offset: 8px; } }
+.wp-adv__timebar { display: grid; gap: 0.5rem; margin-block-start: -0.25rem; padding: 0.5rem 0.75rem; border: 2px solid var(--wp-border); border-radius: var(--wp-radius); background: var(--wp-surface); }
+.wp-adv__timebar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.wp-adv__timebar .wp-adv__time-status { flex: 1 1 12rem; }
+.wp-adv__timebar .wp-adv__time-status > span { white-space: nowrap; }
+@media (max-width: 40rem) {
+  .wp-adv__way, .wp-adv__chip { padding: 0.2rem 0.45rem; font-size: 0.8rem; }
+  .wp-adv__way { max-inline-size: min(40%, 7rem); }
+  .wp-adv__timebar .wp-adv__time-status { flex-basis: 100%; font-size: 0.95rem; }
+  .wp-adv__timebar .wp-adv__next { flex: 1 1 auto; justify-content: center; text-align: center; }
+}
+.wp-adv__next { font-size: 1.1rem; font-weight: 700; padding-inline: 1.25rem; }
+.wp-adv__kbd { padding: 0 0.35rem; border: 1px solid currentColor; border-radius: 0.25rem; font: inherit; font-size: 0.75em; opacity: 0.85; }
+@media (pointer: coarse) { .wp-adv__kbd { display: none; } }
+.wp-adv__more summary { min-block-size: var(--wp-touch); display: flex; align-items: center; cursor: pointer; color: var(--wp-muted); }
+.wp-adv__more .wp-adv__menu { padding-inline-start: 0; margin-block: 0.25rem; }
+.wp-adv__coach { display: grid; gap: 0.25rem; padding: 0.5rem 0.75rem; border-inline-start: 4px double var(--wp-focus); background: var(--wp-surface); }
+.wp-adv__coach p { margin: 0; }
+.wp-adv__coach .wp-adv__menu { padding-inline-start: 0; margin-block: 0; }
+.wp-adv__coach-target { outline: 3px dashed var(--wp-focus); outline-offset: 3px; }
+.wp-adv__time .wp-adv__time-object { padding-block-end: 0.25rem; }
