@@ -598,7 +598,9 @@ function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: At
       });
       continue;
     }
-    const blocked = (p: string): number => (o.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === p) && (b.when === undefined || test(b.when, s, c)));
+    // `to`: the state a rewind returns to (an entry with `into` refuses only rewinds into those states, rule T4).
+    const blocked = (p: string, to?: string): number =>
+      (o.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === p) && (b.into === undefined || b.into.some((x) => x === to)) && (b.when === undefined || test(b.when, s, c)));
     for (const p of ['hold', 'slow', 'hasten'] as const) {
       const mark = p === 'hold' ? o.holdable : o.scalable;
       if (!has(p) || mark !== true || inUse >= flagOf(s, time?.capacity ?? '')) continue;
@@ -610,8 +612,10 @@ function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: At
       }, b >= 0 ? 0 : 1);
     }
     if (!has('rewind') || o.rewindable !== true) continue;
-    const b = blocked('rewind');
-    for (let k = 1; k < (r.history[o.id]?.length ?? 0); k++) {
+    // Rewind granted and marked ⇒ the object has its frames.
+    const frames = r.history[o.id] as number[];
+    for (let k = 1; k < frames.length; k++) {
+      const b = blocked('rewind', named(o, frames[frames.length - 1 - k] as number));
       attempt({ a: 'power', power: 'rewind', obj: o.id, k }, (run) => {
         if (b >= 0) {
           run.fired.push(blockedKey(o.id, b));

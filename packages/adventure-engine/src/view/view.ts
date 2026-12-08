@@ -585,7 +585,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
         { class: 'wp-adv__time-tags' },
         isMarked(o) ? h('span', { class: 'wp-adv__tag', 'data-testid': `time-marked-${id}` }, glyph(TIME_GLYPHS.marked), ' ', t('adv.time.marked')) : h('span', { class: 'wp-adv__muted' }, t('adv.time.unmarked')),
         effect ? h('span', { class: 'wp-adv__tag wp-adv__tag--effect', 'data-testid': `time-effect-${id}` }, glyph(TIME_GLYPHS[effect]), ' ', t(`adv.time.effect.${effect}`)) : null
-      )
+      ),
+      ...riding(run, o)
     );
     if (!isMarked(o)) return row;
     const powers = h('div', { class: 'wp-adv__menu' });
@@ -599,6 +600,21 @@ export function createAdventureView(context: GameContext, options: AdventureView
     if (powers.childElementCount > 0) row.append(powers);
     if (granted(c, ts, 'rewind')) row.append(rewindFrames(ts, run, o, stateText));
     return row;
+  }
+
+  /**
+   * Rule T4 riding, in words: what this object rests on now ("Resting on Crate: moves with it") and what rests on
+   * it ("Carries Cargo: it rides along"), so the player knows before rewinding what will come along.
+   */
+  function riding(run: RoomRun, o: CompiledObject): HTMLElement[] {
+    const id = o.def.id;
+    const restingOn = (x: CompiledObject): string | undefined => x.on[stateIndex(x, run.objects[x.def.id] as number)];
+    const host = restingOn(o);
+    const out: HTMLElement[] = [];
+    if (host !== undefined) out.push(h('p', { class: 'wp-adv__muted', 'data-testid': `time-rests-${id}` }, t('adv.time.restsOn', { host: hotspotName((c.objects.get(host) as CompiledObject).def.hs) })));
+    for (const x of c.objects.values())
+      if (x.room === o.room && restingOn(x) === id) out.push(h('p', { class: 'wp-adv__muted', 'data-testid': `time-carries-${id}-${x.def.id}` }, t('adv.time.carries', { name: hotspotName(x.def.hs) })));
+    return out;
   }
 
   /** A power button; a refused one stays focusable, says why, and explains in full when pressed (§ 6). */
