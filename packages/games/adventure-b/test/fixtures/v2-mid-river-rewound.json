@@ -1,0 +1,146 @@
+{
+  "v": 1,
+  "content": 2,
+  "seed": 19,
+  "scene": "river",
+  "selected": "tuner",
+  "flags": {
+    "p-hold": 1,
+    "capacity": 1,
+    "grille-open": 1,
+    "p-slow": 1,
+    "core-read": 1,
+    "p-rewind": 1,
+    "raft-ready": 1
+  },
+  "items": [
+    "tuner",
+    "packers"
+  ],
+  "used": [
+    "driver",
+    "card",
+    "core",
+    "shard"
+  ],
+  "clues": [
+    "tuner-sealed",
+    "duct-way",
+    "log-steps",
+    "rig-limit",
+    "safe-setting",
+    "chief-card",
+    "core-record",
+    "circle-shear",
+    "cracked",
+    "elder-circle",
+    "rewind-rule",
+    "hide-signs",
+    "raft-plan"
+  ],
+  "visited": [
+    "bay",
+    "duct",
+    "ring",
+    "lab",
+    "hill",
+    "quarry",
+    "river"
+  ],
+  "goalsDone": [
+    "ask-ilo",
+    "unseal-hold",
+    "open-grille",
+    "cross-duct",
+    "unseal-slow",
+    "get-core",
+    "read-core",
+    "greet-elder",
+    "unseal-rewind",
+    "beam-plan",
+    "get-packers"
+  ],
+  "dialogue": null,
+  "hints": {
+    "fetch-beam": 1
+  },
+  "chapter": 1,
+  "log": [
+    "hs.duct.crawl.use.0",
+    "hs.duct.crawl.use.1",
+    "hs.duct.crawl.use.2",
+    "hs.duct.crawl.use.3",
+    "room.duct.solved.0",
+    "scene.ring.enter.0",
+    "hs.ring.speaker.talk.0",
+    "dlg.ilo.hello",
+    "dlg.ilo.hello.lab",
+    "dlg.ilo.lab",
+    "dlg.ilo.lab.bye",
+    "hs.ring.jacket.take.0",
+    "hs.ring.dock.item.card.0",
+    "hs.ring.lab-door.use.1",
+    "hs.lab.plate.use.0",
+    "hs.lab.core.use.0",
+    "hs.lab.core.take.0",
+    "hs.lab.doorway.use.0",
+    "room.lab.solved.0",
+    "scene.ring.enter.1",
+    "hs.ring.dock.item.core.0",
+    "scene.hill.enter.0",
+    "chapter.station",
+    "hs.hill.circle-path.examine.0",
+    "hs.hill.elder.talk.0",
+    "dlg.elder.hello",
+    "dlg.elder.hello.tuner",
+    "dlg.elder.tuner",
+    "dlg.elder.tuner.more",
+    "dlg.elder.hello",
+    "dlg.elder.hello.circle",
+    "dlg.elder.circle",
+    "dlg.elder.circle.bye",
+    "combo.shard.tuner.0",
+    "hs.hill.hide.examine.0",
+    "deduce.hide-signs.rewind-rule.0",
+    "hs.hill.elder.talk.0",
+    "dlg.elder.hello",
+    "dlg.elder.hello.plan",
+    "dlg.elder.plan",
+    "dlg.elder.plan.bye",
+    "hs.hill.quarry-path.use.1",
+    "hs.quarry.stake.use.0",
+    "hs.quarry.slope.use.0",
+    "hs.quarry.slab.use.0",
+    "room.quarry.solved.0",
+    "scene.hill.enter.1",
+    "hs.hill.river-path.use.1",
+    "hs.river.beam.use.0",
+    "goal.fetch-beam.hint.1"
+  ],
+  "actions": 59,
+  "ended": null,
+  "time": {
+    "stages": {
+      "duct": 1,
+      "lab": 1,
+      "quarry": 1
+    },
+    "room": {
+      "id": "river",
+      "beat": 6,
+      "objects": {
+        "beam": 2,
+        "raft": 6
+      },
+      "effects": {},
+      "history": {
+        "raft": [
+          0,
+          2,
+          4,
+          6
+        ]
+      }
+    }
+  }
+}
