@@ -514,7 +514,13 @@ export function chooseMove(position: Position, difficulty: Difficulty, rng: Rng,
       if (safe.length > 0) return rng.pick(safe);
     }
   }
-  return rng.pick(bestMoves(position, difficulty, history));
+  const best = bestMoves(position, difficulty, history);
+  const pick = rng.pick(best);
+  // Among equally good moves, block a single immediate threat. In a lost position every move is "best" (each
+  // loses), and leaving the visible threat open would look like a blunder. The PRNG is drawn as before, so
+  // stored games continue with the same sequence.
+  const threats = immediateWins(position.variant, position.cells, other(player));
+  return threats.length === 1 && best.includes(threats[0] as Move) ? (threats[0] as Move) : pick;
 }
 
 /**

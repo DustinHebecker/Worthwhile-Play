@@ -123,7 +123,13 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   // Capacity 1: the far fan's hold is refused while the near fan is held.
   await expect(id(page, 'time-hold-fan-b')).toHaveAttribute('aria-disabled', 'true');
   // Closing the page mid-room loses nothing: the room resumes exactly (positions, the hold, the beat).
-  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ 'fan-a': 'hold' });
+  // Wait for the save that carries the crawl too (the hold alone is saved one step earlier).
+  await expect
+    .poll(async () => {
+      const room = (await saved(page)).time?.room;
+      return { effects: room?.effects, crawled: (room?.objects.crawler ?? 0) > 0 };
+    })
+    .toEqual({ effects: { 'fan-a': 'hold' }, crawled: true });
   const before = (await saved(page)).time?.room;
   await page.reload();
   await page.getByTestId('continue').click();

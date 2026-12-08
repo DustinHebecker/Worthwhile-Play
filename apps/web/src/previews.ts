@@ -142,6 +142,17 @@ const PREVIEWS: Record<string, () => string> = {
     const boat = P('M66 51h20l-3 4h-14z', 'bd') + L(66, 52, 62, 48.5, 'fn');
     return R(4, 4, 88, 56, 'e', 3) + hills + towers + lake + jetty + boat;
   },
+  // Adventure B: its first time room, the station duct: a rotor (one blade gap to slip through), a shutter half way
+  // down, a strip light, and the tuner's hourglass mark on the rotor. No text; not mirrored (a picture, like the game's own).
+  'adventure-b': () => {
+    const panels = R(4, 4, 88, 56, 'e', 3) + L(4, 14, 92, 14, 'mu') + L(4, 50, 92, 50, 'mu') + L(30, 14, 30, 50, 'fn') + L(66, 14, 66, 50, 'fn');
+    const rotor = C(48, 32, 13, 'bd') + C(48, 32, 3, 'i') +
+      [0, 1, 2, 4, 5].map((k) => { const a = (k * Math.PI) / 3; return L(48 + 4 * Math.cos(a), 32 + 4 * Math.sin(a), 48 + 12 * Math.cos(a), 32 + 12 * Math.sin(a), 'k'); }).join('');
+    const shutter = R(70, 14, 18, 18, 'd') + L(70, 20, 88, 20, 'fn') + L(70, 26, 88, 26, 'fn') + L(70, 32, 88, 32, 'k');
+    const light = R(10, 8, 16, 3, 'sun', 1);
+    const glass = P('M57 17h8l-4 5 4 5h-8l4-5z', 'a');
+    return panels + rotor + shutter + light + glass;
+  },
   // Nonogram: the 5×5 grid with stacked number clues above and beside it, most rows filled in, one cell crossed out.
   nonogram: () => {
     const s = 8, x0 = 38, y0 = 21;
