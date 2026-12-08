@@ -1,4 +1,5 @@
 import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
+import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
 
 /**
  * Adventure B (docs/design/adventures.md § 10.2): *The Folded Station* (working title), temporal science fiction.
@@ -111,7 +112,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 1,
+  contentVersion: 2,
   start: { scene: 'bay', items: ['tuner'] },
   flags: {
     'grille-open': { max: 1 },
@@ -119,14 +120,37 @@ export const ADVENTURE_B: Adventure = {
     'p-slow': { max: 1 },
     // Raised by the story (rule T5): 1 in chapter 1, more in later chapters.
     capacity: { max: 3 },
-    'core-read': { max: 1 }
+    'core-read': { max: 1 },
+    // Chapter 2 (the Bronze-Age site).
+    'p-rewind': { max: 1 },
+    'raft-ready': { max: 1 },
+    // A fact of the Bronze-Age world (forward causality, T7): the new stone stands in the circle.
+    'stone-raised': { max: 1, era: 'bronze' }
   },
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }],
-  clues: [{ id: 'tuner-sealed' }, { id: 'duct-way' }, { id: 'log-steps' }, { id: 'rig-limit' }, { id: 'safe-setting' }, { id: 'chief-card' }, { id: 'core-record' }],
+  eras: [{ id: 'bronze' }, { id: 'now' }],
+  // Seed for chapter 4 (station now, changed): the stone raised in the Bronze Age still stands. Nothing reads it yet.
+  links: [{ id: 'circle-stands', era: 'now', when: { flag: 'stone-raised' } }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }],
+  clues: [
+    { id: 'tuner-sealed' },
+    { id: 'duct-way' },
+    { id: 'log-steps' },
+    { id: 'rig-limit' },
+    { id: 'safe-setting' },
+    { id: 'chief-card' },
+    { id: 'core-record' },
+    { id: 'circle-shear' },
+    { id: 'cracked' },
+    { id: 'elder-circle' },
+    { id: 'rewind-rule' },
+    { id: 'hide-signs' },
+    { id: 'raft-plan' }
+  ],
   scenes: [
     {
       id: 'bay',
       region: 'station',
+      era: 'now',
       onEnter: [{ when: { not: { visited: 'duct' } } }, {}],
       hotspots: [
         { id: 'console', shape: SHAPES.bay.console, on: { talk: [{ then: [{ dialogue: 'ilo' }] }] } },
@@ -151,6 +175,7 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'duct',
       region: 'station',
+      era: 'now',
       hotspots: [
         { id: 'back', shape: SHAPES.duct.back, on: { use: [{ then: [{ go: 'bay' }] }] } },
         { id: 'fan-a', shape: SHAPES.duct['fan-a'] },
@@ -174,6 +199,7 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'ring',
       region: 'station',
+      era: 'now',
       onEnter: [{ when: { not: { room: 'lab' } } }, {}],
       hotspots: [
         { id: 'window', shape: SHAPES.ring.window },
@@ -184,7 +210,8 @@ export const ADVENTURE_B: Adventure = {
           shape: SHAPES.ring.dock,
           items: {
             card: [{ then: [{ take: 'card' }, { set: 'p-slow', to: 1 }] }],
-            core: [{ then: [{ take: 'core' }, { learn: 'core-record' }, { set: 'core-read', to: 1 }] }],
+            // The chapter turn: the record, then the fold pulls you far back (story travel, the only way across eras).
+            core: [{ then: [{ take: 'core' }, { learn: 'core-record' }, { set: 'core-read', to: 1 }, { travelEra: 'bronze', at: 'hill' }] }],
             tuner: [{ when: { flag: 'p-slow' } }, {}]
           }
         },
@@ -198,6 +225,7 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'lab',
       region: 'station',
+      era: 'now',
       hotspots: [
         { id: 'plate', shape: SHAPES.lab.plate, on: { use: [{ when: { obj: 'plate', is: 'pressed' }, then: [{ obj: 'plate', to: 'free' }] }, {}] } },
         {
@@ -221,10 +249,15 @@ export const ADVENTURE_B: Adventure = {
           }
         }
       ]
-    }
+    },
+    ...BRONZE_SCENES
   ],
-  combinations: [],
-  deductions: [{ clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] }],
+  // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
+  combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
+  deductions: [
+    { clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] },
+    { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] }
+  ],
   dialogues: [
     {
       id: 'ilo',
@@ -245,7 +278,8 @@ export const ADVENTURE_B: Adventure = {
         { id: 'setting', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
         { id: 'lab', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
       ]
-    }
+    },
+    ELDER
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -254,9 +288,14 @@ export const ADVENTURE_B: Adventure = {
     { id: 'cross-duct', active: { all: [{ flag: 'grille-open' }, { flag: 'p-hold' }] }, done: { room: 'duct' } },
     { id: 'unseal-slow', active: { room: 'duct' }, done: { flag: 'p-slow' } },
     { id: 'get-core', active: { flag: 'p-slow' }, done: { room: 'lab' } },
-    { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } }
+    { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } },
+    ...BRONZE_GOALS
   ],
-  chapters: [{ id: 'station', done: { flag: 'core-read' } }],
-  endings: [{ id: 'slice-end', when: { flag: 'core-read' } }],
-  time: { capacity: 'capacity', powers: { hold: 'p-hold', slow: 'p-slow' }, rooms: [DUCT, LAB] }
+  chapters: [
+    { id: 'station', done: { flag: 'core-read' } },
+    { id: 'site', done: { flag: 'stone-raised' } }
+  ],
+  // For now the adventure ends with chapter 2; the harbour town (chapter 3) continues from here with a migration.
+  endings: [{ id: 'circle-end', when: { flag: 'stone-raised' } }],
+  time: { capacity: 'capacity', powers: { hold: 'p-hold', slow: 'p-slow', rewind: 'p-rewind' }, rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE] }
 };

@@ -53,6 +53,57 @@ export const LAB_WALK: readonly Action[] = [
   { a: 'use', hs: 'doorway' }
 ];
 
+/** The chapter turn: the core in the dock; its record, then the fold pulls you to the Bronze-Age hill. */
 export const END_WALK: readonly Action[] = [{ a: 'useItem', item: 'core', hs: 'dock' }];
 
-export const WALKTHROUGH: readonly Action[] = [...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK, ...END_WALK];
+export const CHAPTER_1_WALK: readonly Action[] = [...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK, ...END_WALK];
+
+/**
+ * Chapter 2, the hill settlement: show the elder the tuner (she gives the chip of the cracked stone), hold it to the
+ * tuner (rewind), ask about the circle, read the painted hide, deduce the raft plan and show it to her.
+ */
+export const HILL_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'circle-path' },
+  { a: 'talk', hs: 'elder' },
+  { a: 'choose', option: 'tuner' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'circle' },
+  { a: 'choose', option: 'bye' },
+  { a: 'combine', x: 'tuner', y: 'shard' },
+  { a: 'examine', hs: 'hide' },
+  { a: 'deduce', x: 'hide-signs', y: 'rewind-rule' },
+  { a: 'talk', hs: 'elder' },
+  { a: 'choose', option: 'plan' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The quarry (rewind): free the slab, climb down (it has cracked by then), rewind it to lying across, cross. */
+export const QUARRY_WALK: readonly Action[] = [
+  { a: 'use', hs: 'quarry-path' },
+  { a: 'use', hs: 'stake' },
+  { a: 'use', hs: 'slope' },
+  { a: 'power', power: 'rewind', obj: 'slab', k: 1 },
+  { a: 'use', hs: 'slab' }
+];
+
+/** The river bend (rewind): wait for the raft at the bank, load the beam, rewind the raft up to the landing. */
+export const RIVER_WALK: readonly Action[] = [
+  { a: 'use', hs: 'river-path' },
+  { a: 'wait', beats: 2 },
+  { a: 'use', hs: 'beam' },
+  { a: 'power', power: 'rewind', obj: 'raft', k: 3 }
+];
+
+/** The stone circle (hold + rewind): free the rammer, let it haul the stone up, hold it, pack, rewind the rammer. */
+export const CIRCLE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'circle-path' },
+  { a: 'use', hs: 'chock' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hold', obj: 'stone' },
+  { a: 'useItem', item: 'packers', hs: 'pit' },
+  { a: 'power', power: 'rewind', obj: 'rammer', k: 2 }
+];
+
+export const CHAPTER_2_WALK: readonly Action[] = [...HILL_WALK, ...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK];
