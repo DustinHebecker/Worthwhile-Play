@@ -255,6 +255,30 @@ describe('dropping', () => {
     expect(out.fallen).toEqual([]);
   });
 
+  it('two drops that settle a piece just past +π stay valid (fast-check seed 1479967068)', () => {
+    const state = playAll(newState(1850024357, 'medium', 'human'), [
+      { x: 0, rot: 19 },
+      { x: 0, rot: 18 }
+    ]);
+    expect(isValidState(json(state))).toBe(true);
+    for (const b of state.bodies) expect(b.a >= -Math.PI && b.a < Math.PI).toBe(true);
+  });
+
+  it('normalizeAngle stays within [-π, π) even where floating point rounds past -π', () => {
+    for (const a of [Math.PI, Math.PI + 1e-16, Math.PI + 4e-16, -Math.PI, 3 * Math.PI, -3 * Math.PI, 0, 1, -1]) {
+      const r = normalizeAngle(a);
+      expect(r >= -Math.PI && r < Math.PI, String(a)).toBe(true);
+    }
+  });
+
+  it('accepts a save whose angle lies one rounding step below -π (written before the clamp)', () => {
+    const state = json(playAll(newState(1850024357, 'medium', 'human'), [{ x: 0, rot: 0 }]));
+    state.bodies[0]!.a = -3.1415926535897936;
+    expect(isValidState(state)).toBe(true);
+    state.bodies[0]!.a = -3.2;
+    expect(isValidState(state)).toBe(false);
+  });
+
   it('is deterministic for the same seed and moves (property)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.array(cursorArb, { minLength: 1, maxLength: 4 }), (seed, cursors) => {
