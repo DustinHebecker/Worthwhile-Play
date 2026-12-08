@@ -30,7 +30,7 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   rewind needs no capacity. It tamps the packing; the stone stands. That sets the Bronze-Age fact `stone-raised`.
  *
  * Forward causality (T7): the derived link `circle-whole` (era `harbour`) holds once the stone was raised — chapter 3
- * reads it — and `circle-stands` (era `now`) is the seed for chapter 4. The chapter ends on the crest (a natural
+ * reads it — and `circle-stands` (era `now`) shapes the changed station of chapter 4. The chapter ends on the crest (a natural
  * stopping point); then the fold carries the technician on to the harbour town (story travel, chapter 3).
  */
 
@@ -106,6 +106,8 @@ const STONE = ['lying', 'upright', 'leaning', 'down', 'set'] as const;
 export const CIRCLE: TimeRoom = {
   id: 'circle',
   scene: 'circle',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2 },
   objects: [
     { id: 'chock', hs: 'chock', states: ['in', 'out'], next: stay(['in', 'out']) },
     { id: 'pit', hs: 'pit', states: ['open', 'filled', 'packed'], next: stay(['open', 'filled', 'packed']) },

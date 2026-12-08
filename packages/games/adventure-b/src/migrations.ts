@@ -12,6 +12,12 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * Now that moment is the chapter turn: the fold carries the technician on to the harbour quay (story travel, era
  * `harbour`). A save that ended there continues on the quay, as the new chapter exit leaves it (the circle's stage is
  * solved and its room run already cleared); every other version-2 save is already a valid version-3 save.
+ *
+ * 3 → 4 (chapter 4 added, the station now, changed): chapter 3 used to end the game when the brig crossed the bar.
+ * Now that moment is the chapter turn: the fold carries the technician forward to the station's calibration bay (era
+ * `now`). A save that ended there continues in the bay, as the new chapter exit leaves it — including the flag the
+ * arrival sets (`now-back`: the arrival has been told), so the save equals a new playthrough at the turn; every other
+ * version-3 save is already a valid version-4 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -19,5 +25,9 @@ const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s[
 
 export const MIGRATIONS: ContentMigrations = {
   1: (s) => (s['ended'] === 'slice-end' ? { ...s, ended: null, dialogue: null, scene: 'hill', visited: visit(s, 'hill') } : s),
-  2: (s) => (s['ended'] === 'circle-end' ? { ...s, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') } : s)
+  2: (s) => (s['ended'] === 'circle-end' ? { ...s, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') } : s),
+  3: (s) =>
+    s['ended'] === 'harbour-end'
+      ? { ...s, ended: null, dialogue: null, scene: 'bay', visited: visit(s, 'bay'), flags: { ...(s['flags'] as Record<string, number>), 'now-back': 1 } }
+      : s
 };

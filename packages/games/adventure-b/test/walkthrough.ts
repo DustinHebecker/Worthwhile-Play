@@ -167,4 +167,62 @@ export const WALL_WALK: readonly Action[] = [
 
 export const CHAPTER_3_WALK: readonly Action[] = [...QUAY_WALK, ...YARD_WALK, ...LOCK_WALK, ...GUN_WALK, ...WALL_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK];
+/**
+ * Chapter 4, back in the calibration bay, changed: the log reaches back to the founding charter (the brig's log); Ilo
+ * tells what changed; the bulkhead, jammed in chapter 1, opens onto the spine. There Ilo tells the way to the core.
+ */
+export const BAY_NOW_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'log' },
+  { a: 'talk', hs: 'console' },
+  { a: 'choose', option: 'changed' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'door' },
+  { a: 'talk', hs: 'speaker' },
+  { a: 'choose', option: 'core' },
+  { a: 'choose', option: 'bye' }
+];
+
+/**
+ * The stores (hold + slow, capacity 2): hold the trolley while it is over the belt, slow the canister, lower the hook
+ * and latch it while the canister is under it, crank it up.
+ */
+export const STORES_WALK: readonly Action[] = [
+  { a: 'use', hs: 'stores-door' },
+  { a: 'power', power: 'hold', obj: 'trolley' },
+  { a: 'power', power: 'slow', obj: 'canister' },
+  { a: 'wait', beats: 1 },
+  { a: 'use', hs: 'hook' },
+  { a: 'use', hs: 'hook' },
+  { a: 'use', hs: 'hook' }
+];
+
+/** The core lift (hold + hasten): hold the cage at the landing, pour the resin, hasten it hard. */
+export const LIFT_WALK: readonly Action[] = [
+  { a: 'use', hs: 'lift-door' },
+  { a: 'power', power: 'hold', obj: 'cage' },
+  { a: 'useItem', item: 'resin', hs: 'rail' },
+  { a: 'power', power: 'hasten', obj: 'resin' },
+  { a: 'wait', beats: 1 }
+];
+
+/** The anchor: its ninth pylon's stone + the founding charter ⇒ the tuner held to the pylon opens a third slot. */
+export const ANCHOR_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'anchor' },
+  { a: 'deduce', x: 'founding', y: 'anchor-stone' },
+  { a: 'useItem', item: 'tuner', hs: 'anchor' }
+];
+
+/** The shear core (hold + slow + hasten at once, capacity 3): hold the ring, slow the shield, hasten the cell, crawl. */
+export const SHEAR_WALK: readonly Action[] = [
+  { a: 'use', hs: 'lift-door' },
+  { a: 'power', power: 'hold', obj: 'port-ring' },
+  { a: 'power', power: 'slow', obj: 'shield' },
+  { a: 'power', power: 'hasten', obj: 'cell' },
+  { a: 'wait', beats: 2 },
+  { a: 'use', hs: 'port' },
+  { a: 'use', hs: 'port' }
+];
+
+export const CHAPTER_4_WALK: readonly Action[] = [...BAY_NOW_WALK, ...STORES_WALK, ...LIFT_WALK, ...ANCHOR_WALK, ...SHEAR_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK];

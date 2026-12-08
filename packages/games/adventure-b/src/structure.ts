@@ -1,6 +1,7 @@
 import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbour';
+import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
 
 /**
  * Adventure B (docs/design/adventures.md § 10.2): *The Folded Station* (working title), temporal science fiction.
@@ -27,7 +28,9 @@ import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbo
  *   The first chapter (and the slice) ends there.
  *
  * Chapter 2 (the Bronze-Age site) is in `bronze.ts`, chapter 3 (the harbour town, hasten and combinations) in
- * `harbour.ts`; this file joins them into one adventure.
+ * `harbour.ts`, chapter 4 (the station now, changed by what you did) in `now.ts`; this file joins them into one
+ * adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
+ * show the changed station (the bulkhead opens, the log reaches back to the founding charter, Ilo knows a new history).
  *
  * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
  */
@@ -116,7 +119,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 3,
+  contentVersion: 4,
   start: { scene: 'bay', items: ['tuner'] },
   flags: {
     'grille-open': { max: 1 },
@@ -134,17 +137,24 @@ export const ADVENTURE_B: Adventure = {
     'p-hasten': { max: 1 },
     'lock-ready': { max: 1 },
     // A fact of the harbour's world: the brig crossed the bar.
-    'brig-sailed': { max: 1, era: 'harbour' }
+    'brig-sailed': { max: 1, era: 'harbour' },
+    // Chapter 4 (the station now, changed): the arrival in the bay has been told.
+    'now-back': { max: 1 },
+    // A fact of the station's world: the core's recorder is awake.
+    'recorder-woken': { max: 1, era: 'now' }
   },
   // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed.
   eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'now' }],
   links: [
-    // Seed for chapter 4 (station now, changed): the stone raised in the Bronze Age still stands. Nothing reads it yet.
+    // Chapter 4 (station now, changed): the stone raised in the Bronze Age still stands, so the founders copied a whole
+    // circle into the station's anchor — the spine is steady, the bulkhead opens, the ninth pylon holds the stone's core.
     { id: 'circle-stands', era: 'now', when: { flag: 'stone-raised' } },
+    // Chapter 4: the brig crossed the bar, so her log reached the founders — the station's charter quotes it.
+    { id: 'brig-log', era: 'now', when: { flag: 'brig-sailed' } },
     // Read in the harbour: through the spyglass the circle on the hill is whole, and the sight unseals hasten.
     { id: 'circle-whole', era: 'harbour', when: { flag: 'stone-raised' } }
   ],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -164,20 +174,32 @@ export const ADVENTURE_B: Adventure = {
     { id: 'hasten-rule' },
     { id: 'lock-board' },
     { id: 'tide-plan' },
-    { id: 'gun-custom' }
+    { id: 'gun-custom' },
+    { id: 'founding' },
+    { id: 'core-way' },
+    { id: 'anchor-stone' },
+    { id: 'third-slot' }
   ],
   scenes: [
     {
       id: 'bay',
       region: 'station',
       era: 'now',
-      onEnter: [{ when: { not: { visited: 'duct' } } }, {}],
+      onEnter: [
+        { when: { not: { visited: 'duct' } } },
+        { when: { not: { flag: 'brig-sailed' } } },
+        // Chapter 4: the fold sets you down here, in the changed station (told once).
+        { when: { not: { flag: 'now-back' } }, then: [{ set: 'now-back', to: 1 }] },
+        {}
+      ],
       hotspots: [
-        { id: 'console', shape: SHAPES.bay.console, on: { talk: [{ then: [{ dialogue: 'ilo' }] }] } },
+        { id: 'console', shape: SHAPES.bay.console, on: { talk: [{ when: { not: { flag: 'brig-sailed' } }, then: [{ dialogue: 'ilo' }] }, { then: [{ dialogue: 'ilo-now' }] }] } },
         { id: 'rig', shape: SHAPES.bay.rig, on: { examine: [{ then: [{ learn: 'rig-limit' }] }] } },
-        { id: 'log', shape: SHAPES.bay.log, on: { examine: [{ then: [{ learn: 'log-steps' }] }] } },
+        // Once the brig has sailed, the log reaches back to the founding charter, which quotes her log (T7).
+        { id: 'log', shape: SHAPES.bay.log, on: { examine: [{ when: { not: { link: 'brig-log' } }, then: [{ learn: 'log-steps' }] }, { then: [{ learn: 'founding' }] }] } },
         { id: 'locker', shape: SHAPES.bay.locker, on: { use: [{ when: notTaken('driver'), then: [{ give: 'driver' }] }, {}] } },
-        { id: 'door', shape: SHAPES.bay.door, on: { use: [{}] } },
+        // Jammed in chapter 1; with the circle whole, the anchor keeps the spine steady and the frame is straight (T7).
+        { id: 'door', shape: SHAPES.bay.door, on: { use: [{ when: { not: { link: 'circle-stands' } } }, { then: [{ go: 'spine' }] }] } },
         {
           id: 'grille',
           shape: SHAPES.bay.grille,
@@ -223,7 +245,7 @@ export const ADVENTURE_B: Adventure = {
       onEnter: [{ when: { not: { room: 'lab' } } }, {}],
       hotspots: [
         { id: 'window', shape: SHAPES.ring.window },
-        { id: 'speaker', shape: SHAPES.ring.speaker, on: { talk: [{ then: [{ dialogue: 'ilo' }] }] } },
+        { id: 'speaker', shape: SHAPES.ring.speaker, on: { talk: [{ when: { not: { flag: 'brig-sailed' } }, then: [{ dialogue: 'ilo' }] }, { then: [{ dialogue: 'ilo-now' }] }] } },
         { id: 'jacket', shape: SHAPES.ring.jacket, visible: notTaken('card'), on: { take: [{ then: [{ give: 'card' }] }] } },
         {
           id: 'dock',
@@ -271,14 +293,16 @@ export const ADVENTURE_B: Adventure = {
       ]
     },
     ...BRONZE_SCENES,
-    ...HARBOUR_SCENES
+    ...HARBOUR_SCENES,
+    ...NOW_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
   deductions: [
     { clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] },
     { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] },
-    { clues: ['lock-board', 'hasten-rule'], rules: [{ then: [{ learn: 'tide-plan' }] }] }
+    { clues: ['lock-board', 'hasten-rule'], rules: [{ then: [{ learn: 'tide-plan' }] }] },
+    { clues: ['founding', 'anchor-stone'], rules: [{ then: [{ learn: 'third-slot' }] }] }
   ],
   dialogues: [
     {
@@ -302,7 +326,8 @@ export const ADVENTURE_B: Adventure = {
       ]
     },
     ELDER,
-    MASTER
+    MASTER,
+    ILO_NOW
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -313,18 +338,20 @@ export const ADVENTURE_B: Adventure = {
     { id: 'get-core', active: { flag: 'p-slow' }, done: { room: 'lab' } },
     { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } },
     ...BRONZE_GOALS,
-    ...HARBOUR_GOALS
+    ...HARBOUR_GOALS,
+    ...NOW_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
     { id: 'site', done: { flag: 'stone-raised' } },
-    { id: 'harbour', done: { flag: 'brig-sailed' } }
+    { id: 'harbour', done: { flag: 'brig-sailed' } },
+    { id: 'changed', done: { flag: 'recorder-woken' } }
   ],
-  // For now the adventure ends with chapter 3; the station, changed (chapter 4), continues from here with a migration.
-  endings: [{ id: 'harbour-end', when: { flag: 'brig-sailed' } }],
+  // For now the adventure ends with chapter 4; the finale (chapter 5) continues from here with a migration.
+  endings: [{ id: 'station-end', when: { flag: 'recorder-woken' } }],
   time: {
     capacity: 'capacity',
     powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
-    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL]
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR]
   }
 };
