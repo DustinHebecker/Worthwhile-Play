@@ -5,15 +5,32 @@ import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, QUARRY, RIVER } from '../src/bronze';
+import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, WALL, YARD } from '../src/harbour';
 import { ADVENTURE_B } from '../src/structure';
-import { BAY_WALK, CHAPTER_1_WALK, CIRCLE_WALK, DUCT_WALK, HILL_WALK, QUARRY_WALK, RING_WALK, RIVER_WALK, WALKTHROUGH } from './walkthrough';
+import {
+  BAY_WALK,
+  CHAPTER_1_WALK,
+  CHAPTER_2_WALK,
+  CIRCLE_WALK,
+  DUCT_WALK,
+  GUN_WALK,
+  HILL_WALK,
+  LOCK_WALK,
+  QUARRY_WALK,
+  QUAY_WALK,
+  RING_WALK,
+  RIVER_WALK,
+  WALKTHROUGH,
+  WALL_WALK,
+  YARD_WALK
+} from './walkthrough';
 
 const texts: Record<string, Catalogue> = {};
 beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 3213524260;
+const PINNED_END_HASH = 513151322;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -27,7 +44,20 @@ const isChapter2Key = (k: string): boolean =>
   BRONZE_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   BRONZE_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   BRONZE_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.shard.', 'item.packers.', 'dlg.elder.', 'combo.shard.', 'deduce.hide-signs.', 'era.bronze.', 'chapter.site', 'ending.circle-end'].some((p) => k.startsWith(p));
+  ['item.shard.', 'item.packers.', 'dlg.elder.', 'combo.shard.', 'deduce.hide-signs.', 'era.bronze.', 'chapter.site'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 3. */
+const HARBOUR_IDS = {
+  scenes: HARBOUR_SCENES.map((sc) => sc.id),
+  rooms: [YARD, LOCK, WALL],
+  goals: HARBOUR_GOALS.map((g) => g.id),
+  clues: ['tide-stalled', 'brig-cargo', 'hasten-rule', 'lock-board', 'tide-plan', 'gun-custom']
+};
+const isChapter3Key = (k: string): boolean =>
+  HARBOUR_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  HARBOUR_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  HARBOUR_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  HARBOUR_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.spyglass.', 'dlg.master.', 'deduce.hasten-rule.', 'era.harbour.', 'chapter.harbour', 'ending.harbour-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -36,7 +66,7 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–2): content', () => {
+describe('Adventure B (chapters 1–3): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts, short rooms', () => {
     const r = checkAdventure(ADVENTURE_B, { texts });
     expect(r.errors).toEqual([]);
@@ -44,16 +74,18 @@ describe('Adventure B (chapters 1–2): content', () => {
     // The golden walkthrough also asks Ilo and the elder every question once; the shortest solution skips those.
     expect(r.metrics.shortestSolution).toBeLessThan(WALKTHROUGH.length);
     // Every time room stays well under the 60-beat cap on its shortest solution.
-    expect(r.metrics.rooms).toEqual({ 'duct/0': 8, 'lab/0': 5, 'quarry/0': 4, 'river/0': 4, 'circle/0': 4 });
-    // One story travel (station → Bronze Age) on the shortest solution; at most 4 are allowed (§ 9.1).
-    expect(r.metrics.eraTravels).toBe(1);
+    expect(r.metrics.rooms).toEqual({ 'duct/0': 8, 'lab/0': 5, 'quarry/0': 4, 'river/0': 4, 'circle/0': 4, 'yard/0': 4, 'lock/0': 8, 'wall/0': 3 });
+    // Two story travels (station → Bronze Age → harbour) on the shortest solution; at most 4 are allowed (§ 9.1).
+    expect(r.metrics.eraTravels).toBe(2);
+    // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
+    expect(r.metrics.states).toBeLessThan(10_000);
   });
 
-  it('the golden walkthrough plays both chapters to the current ending (end state pinned)', () => {
+  it('the golden walkthrough plays the three chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('circle-end');
-    expect(end.chapter).toBe(2);
-    expect(end.time?.stages).toEqual({ duct: 1, lab: 1, quarry: 1, river: 1, circle: 1 });
+    expect(end.ended).toBe('harbour-end');
+    expect(end.chapter).toBe(3);
+    expect(end.time?.stages).toEqual({ duct: 1, lab: 1, quarry: 1, river: 1, circle: 1, yard: 1, lock: 1, wall: 1 });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
@@ -103,7 +135,11 @@ describe('Adventure B (chapters 1–2): content', () => {
     const chapter2 = all.filter(isChapter2Key);
     expect(chapter2.length).toBeGreaterThan(150);
     expect(count(chapter2)).toBeLessThan(2200);
-    expect(count(all.filter((k) => !isChapter2Key(k)))).toBeLessThan(2200);
+    const chapter3 = all.filter(isChapter3Key);
+    expect(chapter3.length).toBeGreaterThan(150);
+    expect(count(chapter3)).toBeGreaterThan(1800);
+    expect(count(chapter3)).toBeLessThan(2400);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k)))).toBeLessThan(2200);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -202,18 +238,159 @@ describe('Adventure B (chapters 1–2): content', () => {
     // Packing goes in only around a standing stone.
     expect(step(c, inCircle(), { a: 'useItem', item: 'packers', hs: 'pit' }).state.log.at(-1)).toBe('hs.circle.pit.item.packers.1');
     const done = play(CIRCLE_WALK.slice(4), held);
-    expect(done.ended).toBe('circle-end');
+    expect(done.flags['stone-raised']).toBe(1);
     expect(done.used).toContain('packers');
   });
 
-  it('forward causality (T7): the raised stone is a Bronze-Age fact; the derived link holds in the station era once it is set', () => {
+  it('forward causality (T7): the raised stone is a Bronze-Age fact; the derived links hold in the later eras once it is set', () => {
     expect(ADVENTURE_B.flags['stone-raised']).toEqual({ max: 1, era: 'bronze' });
     const end = play(WALKTHROUGH);
     expect(end.flags['stone-raised']).toBe(1);
-    // In the Bronze Age the link (era "now") does not hold yet; in a station scene with the fact set, it does.
+    // On the harbour wall the station's link (era "now") does not hold yet; in a station scene with the fact set, it does.
     expect(holds({ link: 'circle-stands' }, end, c)).toBe(false);
     expect(holds({ link: 'circle-stands' }, { ...end, scene: 'ring' }, c)).toBe(true);
     expect(holds({ link: 'circle-stands' }, { ...end, scene: 'ring', flags: { ...end.flags, 'stone-raised': 0 } }, c)).toBe(false);
+    // The harbour's link holds in the harbour (and later), never in the Bronze Age itself.
+    expect(holds({ link: 'circle-whole' }, end, c)).toBe(true);
+    expect(holds({ link: 'circle-whole' }, { ...end, scene: 'circle' }, c)).toBe(false);
+    expect(holds({ link: 'circle-whole' }, { ...end, flags: { ...end.flags, 'stone-raised': 0 } }, c)).toBe(false);
+  });
+
+  // ── Chapter 3: the harbour town ─────────────────────────────────────────────────────────────────
+
+  const atQuay = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK]);
+  const afterQuay = (): AdventureState => play(QUAY_WALK, atQuay());
+  const inYard = (): AdventureState => play(YARD_WALK.slice(0, 1), afterQuay());
+  const inLock = (): AdventureState => play(LOCK_WALK.slice(0, 1), play(YARD_WALK, afterQuay()));
+  const inWall = (): AdventureState => play(WALL_WALK.slice(0, 1), play([...YARD_WALK, ...LOCK_WALK, ...GUN_WALK], afterQuay()));
+  const refusal = (s: AdventureState, a: Action) => step(c, s, a).out;
+
+  it('the chapter turn: the stone set in the circle ends chapter 2, and the fold carries the technician on to the harbour', () => {
+    const before = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK.slice(0, -1)]);
+    const turn = step(c, before, CHAPTER_2_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(
+      expect.arrayContaining([{ type: 'chapter', chapter: 'site' }, { type: 'era', era: 'harbour' }, { type: 'moved', scene: 'quay' }])
+    );
+    expect(turn.state).toMatchObject({ scene: 'quay', chapter: 2, ended: null });
+    expect(c.scenes.get('quay')?.era).toBe('harbour');
+    // One way: no map travel back to the Bronze Age; the room scenes are off the map.
+    expect(step(c, turn.state, { a: 'travel', scene: 'hill' }).out.ok).toBe(false);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'now']);
+  });
+
+  it('hasten comes from the story: through the spyglass, the circle raised in the Bronze Age unseals it (capacity stays 1)', () => {
+    const s = atQuay();
+    expect(s.flags['p-hasten'] ?? 0).toBe(0);
+    // The crane yard opens once the harbour master has asked for help with the brig.
+    expect(step(c, s, { a: 'use', hs: 'yard-path' }).state.log.at(-1)).toBe('hs.quay.yard-path.use.2');
+    const glass = play(QUAY_WALK.slice(0, 5), s);
+    expect(glass.items).toContain('spyglass');
+    const unsealed = play(QUAY_WALK.slice(5, 6), glass);
+    expect(unsealed.flags['p-hasten']).toBe(1);
+    expect(unsealed.flags['capacity']).toBe(1);
+    expect(unsealed.used).toContain('spyglass');
+    expect(unsealed.clues).toContain('hasten-rule');
+  });
+
+  it('the lock opens only after the deduced plan was told and the last cask is aboard (P2: the conclusion becomes a topic)', () => {
+    const before = play(QUAY_WALK.slice(0, 7), atQuay());
+    expect(step(c, before, { a: 'use', hs: 'lock-path' }).state.log.at(-1)).toBe('hs.quay.lock-path.use.3');
+    const deduced = play(QUAY_WALK.slice(7, 8), before);
+    expect(deduced.clues).toContain('tide-plan');
+    const told = play(QUAY_WALK.slice(8), deduced);
+    expect(told.flags['lock-ready']).toBe(1);
+    // The cask is still in the crane yard.
+    expect(step(c, told, { a: 'use', hs: 'lock-path' }).state.log.at(-1)).toBe('hs.quay.lock-path.use.2');
+    expect(play(YARD_WALK, told).scene).toBe('quay');
+    expect(step(c, play(YARD_WALK, told), { a: 'use', hs: 'lock-path' }).state.scene).toBe('lock');
+    // The harbour wall waits for the brig.
+    expect(step(c, told, { a: 'use', hs: 'wall-path' }).state.log.at(-1)).toBe('hs.quay.wall-path.use.1');
+  });
+
+  it('yard: the arm is marked for hold only, the crate for rewind only; once the arm swings, a rewind to the hook is refused in words', () => {
+    const y = inYard();
+    expect(refusal(y, { a: 'power', power: 'hold', obj: 'crate' })).toEqual({ ok: false, reason: 'not-marked' });
+    expect(refusal(y, { a: 'power', power: 'rewind', obj: 'arm', k: 1 })).toEqual({ ok: false, reason: 'not-marked' });
+    expect(refusal(y, { a: 'power', power: 'hasten', obj: 'crate' })).toEqual({ ok: false, reason: 'not-marked' });
+    // Rolling the cask before the crate is down does nothing but say so.
+    expect(step(c, y, { a: 'use', hs: 'cask' }).state.log.at(-1)).toBe('hs.yard.cask.use.1');
+    // Without the hold: the crate lands, the cask goes in, but meanwhile the arm swings into the hook's place.
+    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'cask' }], y);
+    expect(holds({ obj: 'arm', is: 'swinging' }, loaded, c)).toBe(true);
+    const refused = step(c, loaded, { a: 'power', power: 'rewind', obj: 'crate', k: 2 }).state;
+    expect(refused.log.at(-1)).toBe('obj.crate.blocked.0');
+    expect(refused.time?.room).toEqual(loaded.time?.room);
+    // Back to mid-fall is fine: the cask rides with the crate (rule T4) and falls again with it.
+    const midFall = step(c, loaded, { a: 'power', power: 'rewind', obj: 'crate', k: 1 }).state;
+    expect([holds({ obj: 'crate', is: 'falling' }, midFall, c), holds({ obj: 'cask', is: 'crate' }, midFall, c)]).toEqual([true, true]);
+    // The arm comes across: the harmless failure; Reset room restores the entry state.
+    const across = play([{ a: 'wait', beats: 1 }], loaded);
+    expect(across.log).toContain('room.yard.failed.0');
+    expect(step(c, across, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(y.time?.room?.objects);
+    // Held in time, the arm stays away and the crate rides back up to the hook, cask and all.
+    const done = play(YARD_WALK.slice(1), y);
+    expect(done.time?.stages['yard']).toBe(1);
+    expect(done.scene).toBe('quay');
+  });
+
+  it('lock: the tide is marked for slow and hasten; it rests at low water until hastened, and hastened twice it rushes to high water', () => {
+    const l = inLock();
+    expect(refusal(l, { a: 'power', power: 'hold', obj: 'tide' })).toEqual({ ok: false, reason: 'not-marked' });
+    // Waiting moves nothing: low water has stalled (a rest state).
+    expect(play([{ a: 'wait', beats: 6 }], l).time?.room?.objects).toEqual(l.time?.room?.objects);
+    expect(step(c, l, { a: 'use', hs: 'gate' }).state.log.at(-1)).toBe('hs.lock.gate.use.1');
+    expect(step(c, l, { a: 'use', hs: 'capstan' }).state.log.at(-1)).toBe('hs.lock.capstan.use.3');
+    const hastened = play([{ a: 'power', power: 'hasten', obj: 'tide' }], l);
+    expect(holds({ obj: 'tide', is: 'flooding' }, hastened, c)).toBe(true);
+    const over = play([{ a: 'wait', beats: 2 }], hastened);
+    expect(holds({ obj: 'tide', is: 'high' }, over, c)).toBe(true);
+    expect(over.log).toContain('room.lock.failed.0');
+    expect(step(c, over, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
+  });
+
+  it('lock: at normal speed level water lasts three beats, one too few: the current pushes the brig back and high water shuts the gates', () => {
+    const level = play(LOCK_WALK.slice(1, 5), inLock());
+    expect(holds({ obj: 'tide', is: 'level' }, level, c)).toBe(true);
+    const pushed = play([{ a: 'use', hs: 'gate' }, { a: 'use', hs: 'capstan' }, { a: 'use', hs: 'capstan' }], level);
+    expect(holds({ obj: 'brig', is: 'basin' }, pushed, c)).toBe(true);
+    expect(holds({ obj: 'gate', is: 'shut' }, pushed, c)).toBe(true);
+    expect(pushed.log).toContain('room.lock.failed.0');
+    // Slowed, it holds level long enough; solving raises the capacity to 2.
+    const done = play(LOCK_WALK.slice(5), level);
+    expect(done.time?.stages['lock']).toBe(1);
+    expect(done.flags['capacity']).toBe(2);
+  });
+
+  it('wall: hastening the fog alone lets the fuse fire into fog (harmless failure); the fuse is not marked for rewind', () => {
+    const w = inWall();
+    expect(refusal(w, { a: 'power', power: 'rewind', obj: 'fuse', k: 1 })).toEqual({ ok: false, reason: 'not-marked' });
+    expect(refusal(w, { a: 'power', power: 'hold', obj: 'bar' })).toEqual({ ok: false, reason: 'not-here' });
+    const fogged = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 1 }], w);
+    expect(holds({ obj: 'ship', is: 'back' }, fogged, c)).toBe(true);
+    expect(fogged.log).toContain('room.wall.failed.0');
+    // Holding the fuse alone stops nothing else: the fog lies still while it is not hastened.
+    const held = play([{ a: 'power', power: 'hold', obj: 'fuse' }, { a: 'wait', beats: 4 }], w);
+    expect(holds({ obj: 'fog', is: 'thick' }, held, c)).toBe(true);
+    // With capacity 1 (as before the lock), the second effect is refused.
+    const one = { ...held, flags: { ...held.flags, capacity: 1 } };
+    expect(refusal(one, { a: 'power', power: 'hasten', obj: 'fog' })).toEqual({ ok: false, reason: 'capacity' });
+    // With two effects at once: hold the fuse, hasten the fog until it is gone, release the fuse.
+    const sailed = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 2 }, { a: 'release', obj: 'fuse' }, { a: 'wait', beats: 2 }], held);
+    expect(sailed.ended).toBe('harbour-end');
+  });
+
+  it('every chapter-3 room needs two distinct powers on its walkthrough (design goal for B2–B6)', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(YARD_WALK)).toEqual(new Set(['hold', 'rewind']));
+    expect(powers(LOCK_WALK)).toEqual(new Set(['hasten', 'slow']));
+    expect(powers(WALL_WALK)).toEqual(new Set(['hasten', 'slow']));
+  });
+
+  it('the harbour fact: the brig crossing the bar is a fact of the harbour era, and it ends the chapter', () => {
+    expect(ADVENTURE_B.flags['brig-sailed']).toEqual({ max: 1, era: 'harbour' });
+    const end = play(WALKTHROUGH);
+    expect(end).toMatchObject({ ended: 'harbour-end', scene: 'wall', chapter: 3 });
+    expect(end.flags['brig-sailed']).toBe(1);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {

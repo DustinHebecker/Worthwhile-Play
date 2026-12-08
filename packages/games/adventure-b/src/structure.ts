@@ -1,5 +1,6 @@
 import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
+import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbour';
 
 /**
  * Adventure B (docs/design/adventures.md § 10.2): *The Folded Station* (working title), temporal science fiction.
@@ -24,6 +25,9 @@ import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bro
  *   (Reset room). The shutter is not marked for hold, so the device explains why hold does not reach it.
  * - Back in the ring, the core goes into the dock: its record shows the safety interlock was switched off by hand.
  *   The first chapter (and the slice) ends there.
+ *
+ * Chapter 2 (the Bronze-Age site) is in `bronze.ts`, chapter 3 (the harbour town, hasten and combinations) in
+ * `harbour.ts`; this file joins them into one adventure.
  *
  * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
  */
@@ -112,7 +116,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 2,
+  contentVersion: 3,
   start: { scene: 'bay', items: ['tuner'] },
   flags: {
     'grille-open': { max: 1 },
@@ -125,12 +129,22 @@ export const ADVENTURE_B: Adventure = {
     'p-rewind': { max: 1 },
     'raft-ready': { max: 1 },
     // A fact of the Bronze-Age world (forward causality, T7): the new stone stands in the circle.
-    'stone-raised': { max: 1, era: 'bronze' }
+    'stone-raised': { max: 1, era: 'bronze' },
+    // Chapter 3 (the harbour town).
+    'p-hasten': { max: 1 },
+    'lock-ready': { max: 1 },
+    // A fact of the harbour's world: the brig crossed the bar.
+    'brig-sailed': { max: 1, era: 'harbour' }
   },
-  eras: [{ id: 'bronze' }, { id: 'now' }],
-  // Seed for chapter 4 (station now, changed): the stone raised in the Bronze Age still stands. Nothing reads it yet.
-  links: [{ id: 'circle-stands', era: 'now', when: { flag: 'stone-raised' } }],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }],
+  // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed.
+  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'now' }],
+  links: [
+    // Seed for chapter 4 (station now, changed): the stone raised in the Bronze Age still stands. Nothing reads it yet.
+    { id: 'circle-stands', era: 'now', when: { flag: 'stone-raised' } },
+    // Read in the harbour: through the spyglass the circle on the hill is whole, and the sight unseals hasten.
+    { id: 'circle-whole', era: 'harbour', when: { flag: 'stone-raised' } }
+  ],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -144,7 +158,13 @@ export const ADVENTURE_B: Adventure = {
     { id: 'elder-circle' },
     { id: 'rewind-rule' },
     { id: 'hide-signs' },
-    { id: 'raft-plan' }
+    { id: 'raft-plan' },
+    { id: 'tide-stalled' },
+    { id: 'brig-cargo' },
+    { id: 'hasten-rule' },
+    { id: 'lock-board' },
+    { id: 'tide-plan' },
+    { id: 'gun-custom' }
   ],
   scenes: [
     {
@@ -250,13 +270,15 @@ export const ADVENTURE_B: Adventure = {
         }
       ]
     },
-    ...BRONZE_SCENES
+    ...BRONZE_SCENES,
+    ...HARBOUR_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
   deductions: [
     { clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] },
-    { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] }
+    { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] },
+    { clues: ['lock-board', 'hasten-rule'], rules: [{ then: [{ learn: 'tide-plan' }] }] }
   ],
   dialogues: [
     {
@@ -279,7 +301,8 @@ export const ADVENTURE_B: Adventure = {
         { id: 'lab', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
       ]
     },
-    ELDER
+    ELDER,
+    MASTER
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -289,13 +312,19 @@ export const ADVENTURE_B: Adventure = {
     { id: 'unseal-slow', active: { room: 'duct' }, done: { flag: 'p-slow' } },
     { id: 'get-core', active: { flag: 'p-slow' }, done: { room: 'lab' } },
     { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } },
-    ...BRONZE_GOALS
+    ...BRONZE_GOALS,
+    ...HARBOUR_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
-    { id: 'site', done: { flag: 'stone-raised' } }
+    { id: 'site', done: { flag: 'stone-raised' } },
+    { id: 'harbour', done: { flag: 'brig-sailed' } }
   ],
-  // For now the adventure ends with chapter 2; the harbour town (chapter 3) continues from here with a migration.
-  endings: [{ id: 'circle-end', when: { flag: 'stone-raised' } }],
-  time: { capacity: 'capacity', powers: { hold: 'p-hold', slow: 'p-slow', rewind: 'p-rewind' }, rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE] }
+  // For now the adventure ends with chapter 3; the station, changed (chapter 4), continues from here with a migration.
+  endings: [{ id: 'harbour-end', when: { flag: 'brig-sailed' } }],
+  time: {
+    capacity: 'capacity',
+    powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL]
+  }
 };

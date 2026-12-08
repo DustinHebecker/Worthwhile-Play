@@ -106,4 +106,65 @@ export const CIRCLE_WALK: readonly Action[] = [
 
 export const CHAPTER_2_WALK: readonly Action[] = [...HILL_WALK, ...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK];
+/**
+ * Chapter 3, the quay: ask the harbour master about the tide (her spyglass) and the brig; look at the hill through the
+ * glass (hasten); read the lock-keeper's board, deduce the tide plan and tell her.
+ */
+export const QUAY_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'tide' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'brig' },
+  { a: 'choose', option: 'bye' },
+  { a: 'useItem', item: 'spyglass', hs: 'hill' },
+  { a: 'examine', hs: 'board' },
+  { a: 'deduce', x: 'lock-board', y: 'hasten-rule' },
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'plan' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The crane yard (hold + rewind): hold the second crane's arm, let the crate land, load the cask, rewind the crate. */
+export const YARD_WALK: readonly Action[] = [
+  { a: 'use', hs: 'yard-path' },
+  { a: 'power', power: 'hold', obj: 'arm' },
+  { a: 'wait', beats: 1 },
+  { a: 'use', hs: 'cask' },
+  { a: 'power', power: 'rewind', obj: 'crate', k: 2 }
+];
+
+/**
+ * The lock (hasten + slow): hasten the stalled tide two beats (rising), release it, let it come level, slow it,
+ * open the gates and heave three times. Level lasts three beats at normal speed, six slowed.
+ */
+export const LOCK_WALK: readonly Action[] = [
+  { a: 'use', hs: 'lock-path' },
+  { a: 'power', power: 'hasten', obj: 'tide' },
+  { a: 'wait', beats: 1 },
+  { a: 'release', obj: 'tide' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'slow', obj: 'tide' },
+  { a: 'use', hs: 'gate' },
+  { a: 'use', hs: 'capstan' },
+  { a: 'use', hs: 'capstan' },
+  { a: 'use', hs: 'capstan' }
+];
+
+/** Back on the quay: the harbour master explains the signal gun. */
+export const GUN_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'gun' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The harbour wall (hasten + slow, capacity 2): hasten the fog off the bar and slow the fuse at the same time. */
+export const WALL_WALK: readonly Action[] = [
+  { a: 'use', hs: 'wall-path' },
+  { a: 'power', power: 'hasten', obj: 'fog' },
+  { a: 'power', power: 'slow', obj: 'fuse' },
+  { a: 'wait', beats: 1 }
+];
+
+export const CHAPTER_3_WALK: readonly Action[] = [...QUAY_WALK, ...YARD_WALK, ...LOCK_WALK, ...GUN_WALK, ...WALL_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK];

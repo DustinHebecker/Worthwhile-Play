@@ -29,8 +29,9 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   stone upright (the one effect capacity allows), put in the packing, and rewind the rammer back up to the pit —
  *   rewind needs no capacity. It tamps the packing; the stone stands. That sets the Bronze-Age fact `stone-raised`.
  *
- * Forward causality (T7), a seed for chapter 4: the derived link `circle-stands` (era `now`) holds once the stone was
- * raised; nothing reads it yet. The chapter ends on the crest (a natural stopping point and, for now, the ending).
+ * Forward causality (T7): the derived link `circle-whole` (era `harbour`) holds once the stone was raised — chapter 3
+ * reads it — and `circle-stands` (era `now`) is the seed for chapter 4. The chapter ends on the crest (a natural
+ * stopping point); then the fold carries the technician on to the harbour town (story travel, chapter 3).
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
@@ -124,7 +125,8 @@ export const CIRCLE: TimeRoom = {
     {
       goal: { obj: 'stone', is: 'set' },
       failure: { obj: 'stone', is: 'down' },
-      solved: [{ take: 'packers' }, { set: 'stone-raised', to: 1 }]
+      // The chapter turn: the fold carries the technician on, centuries later, to the harbour below the hill.
+      solved: [{ take: 'packers' }, { set: 'stone-raised', to: 1 }, { travelEra: 'harbour', at: 'quay' }]
     }
   ]
 };
