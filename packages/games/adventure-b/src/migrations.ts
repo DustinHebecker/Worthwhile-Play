@@ -24,6 +24,12 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * carries the technician back into that night, to the calibration bay hours before chapter 1 (era `calibration`). A save
  * that ended there continues in that bay, as the new chapter exit leaves it — the recording learned, so the save equals
  * a new playthrough at the turn; every other version-4 save is already a valid version-5 save.
+ *
+ * 5 → 6 (chapter 6 added, the founding): chapter 5 used to end the game when the interlock switch flipped inside the
+ * rig. Now that moment is the chapter turn: the run jumps to 11, and the fold carries the technician further back, to
+ * the station's spine under construction (era `founding`). A save that ended there continues at the half-built anchor
+ * ring, as the new chapter exit leaves it (the rig's stage solved and its run cleared, nothing else set on arrival), so
+ * the save equals a new playthrough at the turn; every other version-5 save is already a valid version-6 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -40,5 +46,6 @@ export const MIGRATIONS: ContentMigrations = {
   4: (s) =>
     s['ended'] === 'station-end'
       ? { ...s, ended: null, dialogue: null, scene: 'night-bay', visited: visit(s, 'night-bay'), clues: learn(s, 'night-record') }
-      : s
+      : s,
+  5: (s) => (s['ended'] === 'night-end' ? { ...s, ended: null, dialogue: null, scene: 'found-spine', visited: visit(s, 'found-spine') } : s)
 };
