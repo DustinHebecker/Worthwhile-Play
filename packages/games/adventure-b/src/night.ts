@@ -38,7 +38,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   hand reaches it, to switch it back on. A glass frosted again is harmless (keep trying or reset the room). Solving
  *   sets the calibration-era fact `night-seen`.
  *
- * The chapter ends inside the rig (a natural stopping point and, for now, the ending `night-end`, pointing to chapter 6).
+ * The chapter ends inside the rig: the run jumps to 11, the fold opens white, and it carries the technician further back,
+ * to the station's founding (the chapter turn into chapter 6, `founding.ts`, era `founding`).
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
@@ -173,7 +174,7 @@ export const NIGHT_RIG: TimeRoom = {
   stages: [
     {
       goal: { obj: 'glass', is: 'clear' },
-      solved: [{ learn: 'marked-switch' }, { set: 'night-seen', to: 1 }]
+      solved: [{ learn: 'marked-switch' }, { set: 'night-seen', to: 1 }, { travelEra: 'founding', at: 'found-spine' }]
     }
   ]
 };
