@@ -4,7 +4,7 @@ import {
   blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, verbKey
 } from './text';
 import {
-  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, RING, setObject, settleRules, startRoom, timeOf
+  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, rewindTarget, RING, setObject, settleRules, startRoom, timeOf
 } from './time';
 import { POWERS, type Action, type AdventureState, type Duel, type Effect, type GameEvent, type Hotspot, type RefusalReason, type RoomRun, type Rule, type StepResult, type Verb } from './types';
 
@@ -452,7 +452,7 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       const o = c.objects.get(action.obj);
       const reason = o && visibleHotspot(c, s, o.def.hs) ? powerRefusal(c, s, action.power, action.obj, k) : 'not-here';
       if (reason || !o || !cur) return refuse(state, reason ?? 'not-here');
-      const blocked = blockedBy(c, s, o, action.power);
+      const blocked = blockedBy(c, s, o, action.power, action.power === 'rewind' ? rewindTarget(cur.run, o, k) : undefined);
       if (blocked >= 0) w.text.push(blockedKey(action.obj, blocked));
       else if (action.power === 'rewind') {
         rewind(cur.run, action.obj, k);

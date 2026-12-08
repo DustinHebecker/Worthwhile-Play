@@ -155,9 +155,21 @@ export function powerRefusal(c: Compiled, s: AdventureState, power: Power, obj: 
   return Object.keys(cur.run.effects).length >= own(s.flags, (c.adv.time as TimeContent).capacity) ? 'capacity' : null;
 }
 
-/** First `blocked` entry of the object that refuses this power now (rules T4/T8), or -1. */
-export const blockedBy = (c: Compiled, s: AdventureState, o: CompiledObject, power: Power): number =>
-  (o.def.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === power) && (b.when === undefined || holds(b.when, s, c)));
+/**
+ * First `blocked` entry of the object that refuses this power now (rules T4/T8), or -1. `into`: a rewind's target
+ * state — an entry with `into` refuses only rewinds into one of its states ("solid in the way up there"); such an
+ * entry is always a rewind's (compile), so `into` is given whenever one is read.
+ */
+export const blockedBy = (c: Compiled, s: AdventureState, o: CompiledObject, power: Power, into?: string): number =>
+  (o.def.blocked ?? []).findIndex(
+    (b) => (b.power === undefined || b.power === power) && (b.into === undefined || b.into.includes(into as string)) && (b.when === undefined || holds(b.when, s, c))
+  );
+
+/** The state a rewind of k frames would return the object to (the ring holds more than k frames). */
+export const rewindTarget = (run: RoomRun, o: CompiledObject, k: number): string => {
+  const ring = run.history[o.def.id] as number[];
+  return o.def.states[stateIndex(o, ring[ring.length - 1 - k] as number)] as string;
+};
 
 /** Rewind k (rule T4): the exact position k frames (changes) ago; the ring is cut back to it. */
 export function rewind(run: RoomRun, obj: string, k: number): void {
