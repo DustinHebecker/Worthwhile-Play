@@ -30,11 +30,12 @@ import {
 /**
  * Code-drawn scenes of chapter 6, the founding — the station's spine as an open frame of girders under the stars, lamps
  * strung on wires, the anchor ring half built, the founders' workshop of bolted plates; raw steel, grey stone cores,
- * forge-red iron, wet oak. Each scene stays within 70 elements. Time objects show their state by shape and position —
+ * forge-red iron, oak. Each scene stays within 70 elements. Time objects show their state by shape and position —
  * the pallet's height on its rails, the core in your arms, on the pallet or seated in the collar, the collar's gap closing
  * as it cools (its glow only repeats it); the hanging pylon's place over or beside the socket, its foot's height, the
- * grout's ripples (wet), dull skin (stiffening) or cracks (hard); the standing pylon plumb or leaning, the drop hammer's
- * height, the wedges' height above the floor as they swell flush — never by colour alone; a held thing gets a dashed
+ * grout's ripples (wet), dull skin (stiffening) or cracks (hard); the standing pylon plumb or leaning, the light hammer's
+ * and the heavy ram's heights, the signal lever upright or thrown, the wedges' height above the floor as they are driven
+ * flush, or lying on the floor once sprung — never by colour alone; a held thing gets a dashed
  * brace ring. Marks and effect glyphs are left to the engine view. No `<text>` and no randomness.
  */
 
@@ -305,16 +306,35 @@ function raise(state: St): SVGGElement {
 // ---------------------------------------------------------------------------------------------------------
 // At the pylon's foot (hold + slow + hasten, capacity 3)
 
-/** How far the wedges still stand out above the floor (they swell flush). */
-const WEDGE_H: Readonly<Record<string, number>> = { loose: 80, snug: 60, firm: 40, tight: 20, locked: 4 };
-const HAMMER_Y: Readonly<Record<string, number>> = { raised: 140, falling: 330, strike: 500 };
+/** How far the wedges still stand out above the floor (driven home they sink flush); sprung, they lie on the floor. */
+const WEDGE_H: Readonly<Record<string, number>> = { loose: 60, driven: 24, locked: 4, sprung: 0 };
+/** The heights of the light hammer's and the heavy ram's weights as they fall. */
+const HAMMER_Y: Readonly<Record<string, number>> = { raised: 140, tipping: 230, falling: 400, struck: 560 };
+const RAM_Y: Readonly<Record<string, number>> = { raised: 110, sliding: 250, falling: 400, struck: 540 };
+
+/** A drop hammer's frame with its weight at height `y` (`w` wide); a blow shakes the floor. */
+function dropHammer(cls: string, state: string, x0: number, x1: number, top: number, y: number, w: number, h: number, foot: number): SVGElement[] {
+  const cx = (x0 + x1) / 2;
+  return [
+    line(seg(x0 + 30, foot, x0 + 30, top) + seg(x1 - 30, foot, x1 - 30, top) + seg(x0 + 10, top + 10, x1 - 10, top + 10), '#3b4656', 14),
+    line(seg(cx, top + 10, cx, y), '#b8c2cf', 3),
+    g(
+      { class: cls, 'data-state': state },
+      rect(cx - w / 2, y, w, h, IRON, { stroke: SEAM, 'stroke-width': 4 }),
+      state === 'struck' ? line(range(3).map((i) => seg(cx - 110 + i * 90, foot + 30, cx - 80 + i * 90, foot + 60)).join(''), '#c8e4ee', 4, { opacity: 0.7 }) : g({})
+    ),
+    line(`M${x0 + 10} ${top + 10}H${x1 - 10}`, RIM, 2.5)
+  ];
+}
 
 function wedge(state: St): SVGGElement {
   const s = S.wedge;
   const done = (state.time?.stages['wedge'] ?? 0) > 0;
   const wedges = done ? 'locked' : objectState(state, WEDGE, 'wedges');
   const sway = done ? 'plumb' : objectState(state, WEDGE, 'sway');
-  const hammer = done ? 'raised' : objectState(state, WEDGE, 'hammer');
+  const hammer = done ? 'struck' : objectState(state, WEDGE, 'hammer');
+  const ram = done ? 'struck' : objectState(state, WEDGE, 'ram');
+  const signal = done ? 'pulled' : objectState(state, WEDGE, 'signal');
   const held = effectOf(state, WEDGE, 'sway') === 'hold';
   const py = s.pylon;
   const fx = py.x + py.w / 2;
@@ -323,14 +343,15 @@ function wedge(state: St): SVGGElement {
   // The head of the pylon after its lean (rotated about the foot).
   const gx = fx + (foot - py.y - 120) * Math.sin((tilt * Math.PI) / 180);
   const gy = foot - (foot - py.y - 120) * Math.cos((tilt * Math.PI) / 180);
-  const wh = pick(WEDGE_H, wedges, 80);
-  const hm = s.hammer;
-  const hy = pick(HAMMER_Y, hammer, 140);
-  const hx = hm.x + hm.w / 2;
-  // Wedges: two on each side of the foot, standing out by their height.
-  const wedgePath = [-1, 1]
-    .flatMap((side) => [0, 1].map((k) => poly([[fx + side * (76 + k * 34), foot], [fx + side * (76 + k * 34 + 26), foot], [fx + side * (76 + k * 34 + 13), foot - wh]])))
-    .join('');
+  const wh = pick(WEDGE_H, wedges, 60);
+  // Wedges: two on each side of the foot, standing out by their height — or, sprung, lying on the floor beside it.
+  const wedgePath =
+    wedges === 'sprung'
+      ? [-1, 1].map((side) => poly([[fx + side * 150, foot + 40], [fx + side * 210, foot + 30], [fx + side * 206, foot + 46]]) + poly([[fx + side * 240, foot + 70], [fx + side * 300, foot + 56], [fx + side * 298, foot + 74]])).join('')
+      : [-1, 1].flatMap((side) => [0, 1].map((k) => poly([[fx + side * (76 + k * 34), foot], [fx + side * (76 + k * 34 + 26), foot], [fx + side * (76 + k * 34 + 13), foot - wh]]))).join('');
+  const lv = s.signal;
+  const lx = lv.x + lv.w / 2;
+  const lean = signal === 'pulled' ? 40 : -10;
   return g(
     { class: 'advb-wedge' },
     ...frame('advb-we', 50),
@@ -344,20 +365,18 @@ function wedge(state: St): SVGGElement {
       done ? path(poly([[fx, py.y + 44], [fx + 12, py.y + 60], [fx, py.y + 76], [fx - 12, py.y + 60]]), '#fff3d8', { class: 'advb-your-mark' }) : g({})
     ),
     // The guy lines from the pylon's head (where its lean puts it) to their anchors on the floor.
-    line(seg(gx - 50, gy, 200, foot) + seg(gx + 50, gy, 1120, foot), '#8c7a5a', 3),
+    line(seg(gx - 50, gy, 120, foot) + seg(gx + 50, gy, 1560, foot), '#8c7a5a', 3),
     held ? brace(fx, 380, 180, 340) : g({}),
     // The wedges round the foot.
     g({ class: 'advb-wedges', 'data-state': wedges }, path(wedgePath, OAK, { stroke: '#4a3826', 'stroke-width': 3 })),
     line(`M${s.wedges.x} ${foot + 4}H${s.wedges.x + s.wedges.w}`, RIM, 2.5),
-    // The drop hammer at the eighth pylon: its weight's height; a strike shakes the floor.
-    line(seg(hm.x + 40, foot, hm.x + 40, hm.y) + seg(hm.x + hm.w - 40, foot, hm.x + hm.w - 40, hm.y) + seg(hm.x + 20, hm.y + 10, hm.x + hm.w - 20, hm.y + 10), '#3b4656', 14),
-    g(
-      { class: 'advb-hammer', 'data-state': hammer },
-      rect(hx - 70, hy, 140, 110, IRON, { stroke: SEAM, 'stroke-width': 4 }),
-      hammer === 'strike' ? line(range(4).map((i) => seg(hx - 160 + i * 100, foot + 30, hx - 120 + i * 100, foot + 60)).join(''), '#c8e4ee', 4, { opacity: 0.7 }) : g({})
-    ),
-    rect(hx - 50, foot - 50, 100, 50, STEEL_L, { stroke: SEAM, 'stroke-width': 3 }),
-    line(`M${hm.x + 20} ${hm.y + 10}H${hm.x + hm.w - 20}`, RIM, 2.5),
+    // The heavy pile ram on one side, the light hammer on the other: each weight at its height.
+    ...dropHammer('advb-ram', ram, s.ram.x, s.ram.x + s.ram.w, s.ram.y, pick(RAM_Y, ram, 110), 180, 150, foot),
+    ...dropHammer('advb-hammer', hammer, s.hammer.x, s.hammer.x + s.hammer.w, s.hammer.y, pick(HAMMER_Y, hammer, 140), 110, 90, foot),
+    // The signal lever: upright and ready, or thrown.
+    g({ class: 'advb-signal', 'data-state': signal }, line(seg(lx, foot - 20, lx + 120 * Math.sin((lean * Math.PI) / 180), foot - 20 - 120 * Math.cos((lean * Math.PI) / 180)), AMBER, 10)),
+    rect(lx - 30, foot - 30, 60, 30, STEEL_D, { stroke: SEAM, 'stroke-width': 3 }),
+    line(`M${lx - 30} ${foot - 30}H${lx + 30}`, RIM, 2.5),
     rect(s.back.x + 20, s.back.y + 20, s.back.w - 40, s.back.h - 40, '#05080c', { rx: 8 }),
     line(`M${s.back.x + 20} ${s.back.y + 20}H${s.back.x + s.back.w - 20}`, RIM, 2.5),
     ellipse(fx, foot + 20, 240, 14, SHADOW, { opacity: 0.4 }),

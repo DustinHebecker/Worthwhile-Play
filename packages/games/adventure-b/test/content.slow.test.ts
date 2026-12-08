@@ -40,7 +40,7 @@ describe('Adventure B: the content checker over the whole adventure (slow)', () 
       'night-rig/0': 6,
       'hoist/0': 5,
       'raise/0': 4,
-      'wedge/0': 6
+      'wedge/0': 7
     });
     // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 and -6 rooms need two or three).
     expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3, 'hoist/0': 2, 'raise/0': 2, 'wedge/0': 3 });
@@ -50,6 +50,6 @@ describe('Adventure B: the content checker over the whole adventure (slow)', () 
     expect(r.metrics.eraTravels).toBeLessThanOrEqual(ADVENTURE_B.maxEraTravels ?? 4);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
     expect(r.metrics.states).toBeLessThan(20_000);
-    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 35 s locally for chapters 1–5, ≈ 44 s for chapters 1–6).
+    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 35 s locally for chapters 1–5, ≈ 40 s for chapters 1–6).
   }, 180_000);
 });

@@ -540,11 +540,15 @@ test('adventure-b: chapter 6 (the founding) can be played by tapping, with ridin
   await tap(page, 'ninth', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.wedge.name'));
   await expect(id(page, 'clock-status')).toBeVisible();
-  await id(page, 'time-wait-1').click();
-  await id(page, 'time-hold-sway').click();
+  // Bring the two hammers into step (slow the light one, hasten the ram), pull the signal, hold the pylon plumb.
   await id(page, 'time-slow-hammer').click();
-  await id(page, 'time-hasten-wedges').click();
-  await expect(id(page, 'time-effect-wedges')).toBeVisible();
+  await id(page, 'time-hasten-ram').click();
+  await tap(page, 'signal', 'use');
+  await expect(id(page, 'time-state-signal')).toHaveText(text('obj.signal.pulled'));
+  await expect(id(page, 'time-state-sway')).toHaveText(text('obj.sway.plumb'));
+  await id(page, 'time-hold-sway').click();
+  await expect(id(page, 'time-effect-sway')).toBeVisible();
+  await expect(id(page, 'time-effect-ram')).toBeVisible();
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
   // The ninth pylon is wedged, your mark on its core: the chapter screen, and for now the end of the adventure.
   await expect(id(page, 'chapter-continue')).toBeVisible();

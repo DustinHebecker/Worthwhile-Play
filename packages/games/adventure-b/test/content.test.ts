@@ -52,7 +52,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 1087043634;
+const PINNED_END_HASH = 1188398751;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -217,7 +217,8 @@ describe('Adventure B (chapters 1–6): content', () => {
     const chapter6 = all.filter(isChapter6Key);
     expect(chapter6.length).toBeGreaterThan(150);
     expect(count(chapter6)).toBeGreaterThan(1800);
-    expect(count(chapter6)).toBeLessThan(2400);
+    // A little above the others: the wedging's two hammers and the signal need their own texts.
+    expect(count(chapter6)).toBeLessThan(2600);
     expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k)))).toBeLessThan(2200);
   });
 
@@ -494,7 +495,8 @@ describe('Adventure B (chapters 1–6): content', () => {
     while (queue.length > 0) {
       const x = queue.shift() as AdventureState;
       for (const a of available(c, x)) {
-        if (a.a === 'resetRoom' || a.a === 'travel' || a.a === 'hint' || a.a === 'select') continue;
+        // Moves that cannot change a running room (no beat, no object) are left out: the search stays fast.
+        if (['resetRoom', 'travel', 'hint', 'select', 'deduce', 'combine', 'examine'].includes(a.a)) continue;
         const r = step(c, x, a);
         if (!r.out.ok) continue;
         if ((r.state.time?.stages[room] ?? 0) > 0) return true;
@@ -908,7 +910,7 @@ describe('Adventure B (chapters 1–6): content', () => {
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
   }, 120_000);
 
-  it('wedging: three effects at once — with two, the wedges always shake loose (exhaustive search); it ends chapter 6', () => {
+  it('wedging: two hammers in step and the pylon held — three effects at once; with two, no way (exhaustive search); it ends chapter 6', () => {
     const w = inWedge();
     expect(w.scene).toBe('wedge');
     expect(w.flags['capacity']).toBe(3);
@@ -916,9 +918,22 @@ describe('Adventure B (chapters 1–6): content', () => {
     expect(solvable(w, 3)).toBe(true);
     expect(step(c, w, { a: 'power', power: 'slow', obj: 'sway' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, w, { a: 'power', power: 'hold', obj: 'hammer' }).out).toEqual({ ok: false, reason: 'not-marked' });
-    // Hastened while the pylon leans, the swelling wedges shake loose.
-    const leaning = play([{ a: 'wait', beats: 1 }, { a: 'power', power: 'hasten', obj: 'wedges' }], w);
-    expect(holds({ obj: 'wedges', is: 'loose' }, leaning, c)).toBe(true);
+    expect(step(c, w, { a: 'power', power: 'hold', obj: 'ram' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, w, { a: 'power', power: 'hasten', obj: 'wedges' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Before the signal nothing falls; after it, untouched, the light hammer strikes alone and springs the wedges.
+    expect(play([{ a: 'wait', beats: 3 }], w).time?.room?.objects).toMatchObject({ hammer: 0, ram: 0 });
+    const lone = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], w);
+    expect(holds({ obj: 'hammer', is: 'struck' }, lone, c)).toBe(true);
+    expect(holds({ obj: 'wedges', is: 'sprung' }, lone, c)).toBe(true);
+    expect(lone.log).toContain('room.wedge.failed.0');
+    expect(step(c, lone, { a: 'use', hs: 'signal' }).state.log.at(-1)).toBe('hs.wedge.signal.use.1');
+    // In step but the pylon left to lean: the blow lands while it leans (or it leans before the wedges bite), and they spring.
+    const leaning = play([...WEDGE_WALK.slice(1, 4), { a: 'wait', beats: 2 }], w);
+    expect(holds({ obj: 'wedges', is: 'sprung' }, leaning, c)).toBe(true);
+    expect(step(c, leaning, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(w.time?.room?.objects);
+    // Both blows in the same beat with the pylon held: driven, then locked a beat later.
+    const driven = play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], w);
+    expect([holds({ obj: 'hammer', is: 'struck' }, driven, c), holds({ obj: 'ram', is: 'struck' }, driven, c), holds({ obj: 'wedges', is: 'driven' }, driven, c)]).toEqual([true, true, true]);
     const end = play(WEDGE_WALK.slice(1), w);
     expect(end).toMatchObject({ ended: 'founding-end', chapter: 6, scene: 'wedge' });
     expect(end.clues).toContain('your-mark');
@@ -930,6 +945,8 @@ describe('Adventure B (chapters 1–6): content', () => {
     expect(powers(HOIST_WALK)).toEqual(new Set(['hold', 'rewind']));
     expect(powers(RAISE_WALK)).toEqual(new Set(['hold', 'slow']));
     expect(powers(WEDGE_WALK)).toEqual(new Set(['hold', 'slow', 'hasten']));
+    // The wedging is not the rig again: two objects brought into step (one slowed, one hastened), a third held.
+    expect(WEDGE.objects.filter((o) => o.scalable).map((o) => o.id)).toEqual(['hammer', 'ram']);
     expect(powers(CHAPTER_6_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
     expect([HOIST, RAISE, WEDGE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2, capacity: 2 }, { powers: 3, capacity: 3 }]);
     // The hoist rides: the core rests on the pallet.

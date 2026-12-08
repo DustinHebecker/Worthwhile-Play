@@ -33,9 +33,10 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   stays over the socket (it swings the foot back out otherwise), and the grout in the socket must still be soft:
  *   it sets after two beats. Slow the grout, then hold the pylon as it swings over the socket — both at once (P16).
  * - **Wedging** (`wedge`, time room, real time, **hold + slow + hasten at once, capacity 3**): the pylon stands in its
- *   socket, still swaying on its guy lines; wet oak wedges driven round its foot swell tight only hastened (rest states,
- *   four hastened beats); while they swell, a sway off plumb (every other beat) or a strike of the founders' drop hammer
- *   at the eighth pylon (every third beat) shakes them loose. Hold the pylon plumb, slow the hammer, hasten the wedges.
+ *   socket, still swaying on its guy lines; the wedges round its foot are driven by two drop hammers, a light one and a
+ *   heavy ram, which must strike in the same beat once the founders' signal is pulled (a lone blow knocks the pylon off
+ *   true), while the pylon stands plumb until the wedges bite. Bring the hammers into step — slow the light one, hasten
+ *   the ram — and hold the pylon.
  *   Solving locks the ninth pylon; the tuner's diamond glows on its core — the founding fact `ninth-set` (era
  *   `founding`), carried to the station's present by the link `ninth-mark` (read by nothing yet; for chapter 9).
  *
@@ -69,6 +70,8 @@ export const FOUNDING_SHAPES = {
     back: { x: 20, y: 700, w: 160, h: 180 }
   },
   wedge: {
+    ram: { x: 200, y: 60, w: 320, h: 620 },
+    signal: { x: 1050, y: 470, w: 120, h: 200 },
     hammer: { x: 1180, y: 80, w: 340, h: 600 },
     pylon: { x: 620, y: 40, w: 360, h: 640 },
     wedges: { x: 560, y: 690, w: 480, h: 170 },
@@ -79,7 +82,6 @@ export const FOUNDING_SHAPES = {
 const S = FOUNDING_SHAPES;
 const stay = (states: readonly string[]): Record<string, string> => Object.fromEntries(states.map((st) => [st, st]));
 const loop = (states: readonly string[]): Record<string, string> => Object.fromEntries(states.map((st, i) => [st, states[(i + 1) % states.length] as string]));
-const has = (obj: string, ...states: string[]): Cond => ({ any: states.map((is) => ({ obj, is })) });
 const got = (item: string): Cond => ({ any: [{ has: item }, { used: item }] });
 
 const PALLET = ['top', 'slipping', 'floor'] as const;
@@ -160,18 +162,26 @@ export const RAISE: TimeRoom = {
   ]
 };
 
-const WEDGES = ['loose', 'snug', 'firm', 'tight', 'locked'] as const;
+const WEDGES = ['loose', 'driven', 'locked', 'sprung'] as const;
 const SWAY = ['plumb', 'leaning'] as const;
-const HAMMER = ['raised', 'falling', 'strike'] as const;
-const swelling: Cond = has('wedges', 'snug', 'firm', 'tight');
+const HAMMER = ['raised', 'tipping', 'falling', 'struck'] as const;
+const RAM = ['raised', 'sliding', 'falling', 'struck'] as const;
+const pulled: Cond = { obj: 'signal', is: 'pulled' };
+const struck = (obj: string): Cond => ({ obj, is: 'struck' });
 
 /**
- * The wedging: hold the pylon plumb, slow the drop hammer, hasten the wedges — three effects at once.
+ * The wedging: two drop hammers drive the wedges on both sides of the foot and must strike **in the same beat**; the
+ * pylon must stand plumb from the moment they are released until the wedges bite. Bring the hammers into step — slow the
+ * light hammer, hasten the heavy ram — and hold the pylon: three effects at once.
  *
- * Why two effects never do (P16 proves it): the wedges need four hastened beats in a row (they rest otherwise), and
- * they are shaken loose at the end of any of the first three if the pylon leans or the hammer strikes. The pylon leans
- * every other beat — only hold keeps it plumb; the hammer strikes every third beat (hastened too: four steps of a
- * three-step cycle per beat) — only slow (a strike every sixth beat, lasting two) leaves three quiet beats in a row.
+ * Once the founders' signal is pulled, the light hammer falls in two beats (3 sub-steps), the heavy ram in twelve (24
+ * sub-steps); a lone blow knocks the pylon off true and springs the wedges (the harmless failure), and so does a lean on
+ * the guy lines at the end of any beat from the signal until the wedges have bitten (two beats after the double blow).
+ * Why two effects never do (P16 proves it): the ram cannot strike before the third beat after the signal (hastened in all
+ * three), and the hammer — which cannot be held — strikes by the third beat at the latest (slowed throughout); so the
+ * blows fall together only in the third beat, with the ram hastened in all three and the hammer slowed in the first two
+ * (any normal beat among them and it strikes alone in the second). The pylon leans every other beat, so it must be held
+ * from the second beat after the signal on: the second beat has the hold, the hasten and the slow at once.
  */
 export const WEDGE: TimeRoom = {
   id: 'wedge',
@@ -179,21 +189,32 @@ export const WEDGE: TimeRoom = {
   needs: { powers: 3, capacity: 3 },
   realtime: true,
   objects: [
-    // Wet oak wedges round the pylon's foot: they would take days to swell (rest states). Marked for slow and hasten.
-    { id: 'wedges', hs: 'wedges', states: WEDGES, next: { loose: 'snug', snug: 'firm', firm: 'tight', tight: 'locked', locked: 'locked' }, every: 8, rest: ['loose', 'snug', 'firm', 'tight'], scalable: true },
+    // The light drop hammer at the eighth pylon's side. Marked for slow and hasten; it falls once the signal is pulled.
+    { id: 'hammer', hs: 'hammer', states: HAMMER, next: { raised: 'tipping', tipping: 'falling', falling: 'struck', struck: 'struck' }, every: 1, scalable: true, trigger: pulled },
+    // The heavy pile ram on the other side, let down on its brake: slow. Marked for slow and hasten.
+    { id: 'ram', hs: 'ram', states: RAM, next: { raised: 'sliding', sliding: 'falling', falling: 'struck', struck: 'struck' }, every: 8, scalable: true, trigger: pulled },
+    // The founders' signal lever (not marked).
+    { id: 'signal', hs: 'signal', states: ['ready', 'pulled'], next: { ready: 'ready', pulled: 'pulled' } },
     // The pylon, standing in its socket, swaying on its guy lines. Marked for hold only.
     { id: 'sway', hs: 'pylon', states: SWAY, next: loop(SWAY), holdable: true },
-    // The founders' drop hammer at the eighth pylon. Marked for slow and hasten.
-    { id: 'hammer', hs: 'hammer', states: HAMMER, next: loop(HAMMER), scalable: true }
+    // The wedges round the foot (not marked): driven by a double blow, they bite a beat later and lock.
+    { id: 'wedges', hs: 'wedges', states: WEDGES, next: { loose: 'loose', driven: 'locked', locked: 'locked', sprung: 'sprung' }, every: 4 }
   ],
   rules: [
-    // A lean or a strike shakes swelling wedges loose again.
-    { when: { all: [swelling, { any: [{ obj: 'sway', is: 'leaning' }, { obj: 'hammer', is: 'strike' }] }] }, then: [{ obj: 'wedges', to: 'loose' }] }
+    // Both blows in the same beat, the pylon plumb: the wedges are driven.
+    { when: { all: [struck('hammer'), struck('ram'), { obj: 'wedges', is: 'loose' }, { obj: 'sway', is: 'plumb' }] }, then: [{ obj: 'wedges', to: 'driven' }] },
+    // A lone blow knocks the pylon off true.
+    { when: { all: [{ obj: 'wedges', is: 'loose' }, { any: [{ all: [struck('hammer'), { not: struck('ram') }] }, { all: [struck('ram'), { not: struck('hammer') }] }] }] }, then: [{ obj: 'wedges', to: 'sprung' }] },
+    // A lean while the hammers are falling, or before the wedges have bitten, springs them too.
+    { when: { all: [pulled, { obj: 'sway', is: 'leaning' }, { any: [{ obj: 'wedges', is: 'loose' }, { obj: 'wedges', is: 'driven' }] }] }, then: [{ obj: 'wedges', to: 'sprung' }] },
+    // Once the wedges have sprung, whatever was still falling comes down (one resting picture for the failure).
+    { when: { all: [{ obj: 'wedges', is: 'sprung' }, { not: { all: [struck('hammer'), struck('ram')] } }] }, then: [{ obj: 'hammer', to: 'struck' }, { obj: 'ram', to: 'struck' }] }
   ],
   stages: [
     {
       entry: { sway: 'leaning' },
       goal: { obj: 'wedges', is: 'locked' },
+      failure: { obj: 'wedges', is: 'sprung' },
       solved: [{ learn: 'your-mark' }, { set: 'ninth-set', to: 1 }]
     }
   ]
@@ -313,9 +334,15 @@ export const FOUNDING_SCENES: readonly Scene[] = [
     location: 'wedge',
     map: false,
     hotspots: [
+      { id: 'ram', shape: S.wedge.ram },
       { id: 'hammer', shape: S.wedge.hammer },
       { id: 'pylon', shape: S.wedge.pylon },
       { id: 'wedges', shape: S.wedge.wedges },
+      {
+        id: 'signal',
+        shape: S.wedge.signal,
+        on: { use: [{ when: { obj: 'signal', is: 'ready' }, then: [{ obj: 'signal', to: 'pulled' }] }, {}] }
+      },
       { id: 'back', shape: S.wedge.back, on: { use: [{ then: [{ go: 'found-spine' }] }] } }
     ]
   }

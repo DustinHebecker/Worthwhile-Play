@@ -549,27 +549,34 @@ describe('adventure B art', () => {
     expect(objectState(inRaise, RAISE, 'swing')).toBe('returning');
   });
 
-  it('at the foot: the pylon leans and stands plumb (held, a brace), the hammer falls and strikes, the wedges swell flush; locked, your mark glows', () => {
+  it('at the foot: the pylon leans and stands plumb (held, a brace), the signal throws, both hammers fall to their blow, the wedges sink flush or spring; locked, your mark glows', () => {
     const sways = [inWedge, play([{ a: 'wait', beats: 1 }], inWedge)];
     expect(sways.map((st) => at(st, 'advb-sway'))).toEqual(['leaning', 'plumb']);
     expect(new Set(sways.map((st) => draw(st).querySelector('.advb-sway')?.getAttribute('transform'))).size).toBe(2);
-    const hammers = [0, 1, 2].map((n) => (n === 0 ? inWedge : play([{ a: 'wait', beats: n }], inWedge)));
-    expect(hammers.map((st) => at(st, 'advb-hammer'))).toEqual(['raised', 'falling', 'strike']);
-    expect(new Set(hammers.map((st) => draw(st).querySelector('.advb-hammer')?.innerHTML)).size).toBe(3);
-    const wedges = [4, 5, 6].map((n) => play(WEDGE_WALK.slice(1, n), inWedge));
-    expect(draw(wedges[0] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
-    const swelling = [inWedge, play(WEDGE_WALK.slice(1, 5), inWedge), play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], inWedge), play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 2 }], inWedge)];
-    expect(swelling.map((st) => at(st, 'advb-wedges'))).toEqual(['loose', 'snug', 'firm', 'tight']);
-    expect(new Set(swelling.map((st) => draw(st).querySelector('.advb-wedges path')?.getAttribute('d'))).size).toBe(4);
+    const pulled = play(WEDGE_WALK.slice(1, 4), inWedge);
+    expect([at(inWedge, 'advb-signal'), at(pulled, 'advb-signal')]).toEqual(['ready', 'pulled']);
+    expect(draw(inWedge).querySelector('.advb-signal path')?.getAttribute('d')).not.toBe(draw(pulled).querySelector('.advb-signal path')?.getAttribute('d'));
+    // Slowed, hastened, released and held: each weight passes through its states down to the blow.
+    const rams = [0, 1, 2, 3].map((n) => (n === 0 ? inWedge : play([...WEDGE_WALK.slice(1, 4), ...(n > 1 ? [{ a: 'power', power: 'hold', obj: 'sway' } as Action] : []), ...(n > 2 ? [{ a: 'wait', beats: 1 } as Action] : [])], inWedge)));
+    expect(rams.map((st) => at(st, 'advb-hammer'))).toEqual(['raised', 'tipping', 'falling', 'struck']);
+    expect(new Set(rams.map((st) => draw(st).querySelector('.advb-hammer')?.innerHTML)).size).toBe(4);
+    expect(rams.map((st) => at(st, 'advb-ram'))).toEqual(['raised', 'sliding', 'falling', 'struck']);
+    expect(new Set(rams.map((st) => draw(st).querySelector('.advb-ram')?.innerHTML)).size).toBe(4);
+    expect(draw(play(WEDGE_WALK.slice(1, 5), inWedge)).querySelector('.advb-brace')).not.toBeNull();
+    const sprung = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], inWedge);
+    const wedges = [inWedge, rams[3] as AdventureState, sprung];
+    expect(wedges.map((st) => at(st, 'advb-wedges'))).toEqual(['loose', 'driven', 'sprung']);
+    expect(new Set(wedges.map((st) => draw(st).querySelector('.advb-wedges path')?.getAttribute('d'))).size).toBe(3);
     const end = play(WEDGE_WALK.slice(1), inWedge);
     expect(end.ended).toBe('founding-end');
     expect([at(end, 'advb-wedges'), draw(end).querySelector('.advb-your-mark')]).toEqual(['locked', expect.anything()]);
+    expect(draw(end).querySelector('.advb-wedges path')?.getAttribute('d')).not.toBe(draw(inWedge).querySelector('.advb-wedges path')?.getAttribute('d'));
     expect(draw(inWedge).querySelector('.advb-your-mark')).toBeNull();
     expect(objectState(inWedge, WEDGE, 'sway')).toBe('leaning');
   });
 
   it('draws every chapter-6 state within the budget of the chapter-2 to -5 art (at most 70 elements)', () => {
-    const extra = [atFounding, inWorkshop, inHoist, afterHoist, inRaise, afterRaise, inWedge, play(HOIST_WALK.slice(0, 3), inHoist), play(RAISE_WALK.slice(1, 3), inRaise), play(WEDGE_WALK.slice(1, 5), inWedge), play(WEDGE_WALK.slice(1), inWedge)];
+    const extra = [atFounding, inWorkshop, inHoist, afterHoist, inRaise, afterRaise, inWedge, play(HOIST_WALK.slice(0, 3), inHoist), play(RAISE_WALK.slice(1, 3), inRaise), play(WEDGE_WALK.slice(1, 5), inWedge), play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], inWedge), play(WEDGE_WALK.slice(1), inWedge)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);

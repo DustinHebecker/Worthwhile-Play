@@ -351,15 +351,15 @@ export const RAISE_WALK: readonly Action[] = [
 ];
 
 /**
- * The wedging (hold + slow + hasten at once, capacity 3): hold the pylon as it swings plumb, slow the drop hammer once it
- * has struck, hasten the wedges four beats until they are locked.
+ * The wedging (hold + slow + hasten at once, capacity 3): bring the two hammers into step — slow the light hammer, hasten
+ * the heavy ram — then pull the signal (it ends plumb), hold the pylon, and wait until the double blow has bitten.
  */
 export const WEDGE_WALK: readonly Action[] = [
   { a: 'use', hs: 'ninth' },
-  { a: 'wait', beats: 1 },
-  { a: 'power', power: 'hold', obj: 'sway' },
   { a: 'power', power: 'slow', obj: 'hammer' },
-  { a: 'power', power: 'hasten', obj: 'wedges' },
+  { a: 'power', power: 'hasten', obj: 'ram' },
+  { a: 'use', hs: 'signal' },
+  { a: 'power', power: 'hold', obj: 'sway' },
   { a: 'wait', beats: 3 }
 ];
 
