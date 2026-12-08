@@ -77,6 +77,8 @@ const CASK = ['quay', 'crate', 'aboard'] as const;
 export const YARD: TimeRoom = {
   id: 'yard',
   scene: 'yard',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2 },
   objects: [
     // The crew swing it across once the crate is down. Marked for hold only.
     { id: 'arm', hs: 'arm', states: ['away', 'swinging', 'across'], next: { away: 'swinging', swinging: 'across', across: 'across' }, holdable: true, trigger: { obj: 'crate', is: 'ground' } },
@@ -104,6 +106,8 @@ const BRIG = ['basin', 'in-gate', 'through', 'out'] as const;
 export const LOCK: TimeRoom = {
   id: 'lock',
   scene: 'lock',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2 },
   objects: [
     { id: 'brig', hs: 'brig', states: BRIG, next: stay(BRIG) },
     { id: 'gate', hs: 'gate', states: ['shut', 'open'], next: stay(['shut', 'open']) },
@@ -133,6 +137,8 @@ const SHIP = ['waiting', 'sailing', 'back'] as const;
 export const WALL: TimeRoom = {
   id: 'wall',
   scene: 'wall',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2, capacity: 2 },
   realtime: true,
   objects: [
     // The fog has lain still on the bar since the fold: it moves only while hastened. Marked for slow and hasten.

@@ -106,6 +106,8 @@ const STONE = ['lying', 'upright', 'leaning', 'down', 'set'] as const;
 export const CIRCLE: TimeRoom = {
   id: 'circle',
   scene: 'circle',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2 },
   objects: [
     { id: 'chock', hs: 'chock', states: ['in', 'out'], next: stay(['in', 'out']) },
     { id: 'pit', hs: 'pit', states: ['open', 'filled', 'packed'], next: stay(['open', 'filled', 'packed']) },

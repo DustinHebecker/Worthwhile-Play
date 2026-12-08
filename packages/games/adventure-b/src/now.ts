@@ -80,6 +80,8 @@ const CANISTER = ['rack', 'belt', 'under', 'chute', 'hopper', 'hooked', 'lifted'
 export const STORES: TimeRoom = {
   id: 'stores',
   scene: 'stores',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2, capacity: 2 },
   objects: [
     // The last canister of sealing resin, carried by the sorting belt towards the recycler. Marked for slow and hasten.
     {
@@ -113,6 +115,8 @@ const RESIN = ['none', 'wet', 'tacky', 'hard', 'crumbled'] as const;
 export const LIFT: TimeRoom = {
   id: 'lift',
   scene: 'lift',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 2 },
   objects: [
     // The brakeless cage sinks away from the landing. Marked for hold and rewind.
     { id: 'cage', hs: 'cage', states: CAGE, next: { landing: 'sinking', sinking: 'foot', foot: 'foot', braked: 'braked' }, holdable: true, rewindable: true },
@@ -135,6 +139,8 @@ const aligned: Cond = { obj: 'port-ring', is: 'aligned' };
 export const SHEAR: TimeRoom = {
   id: 'shear',
   scene: 'shear',
+  // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
+  needs: { powers: 3, capacity: 3 },
   realtime: true,
   objects: [
     // The recorder's cell charges from the anchor's line — only because the anchor is whole (the stone you raised) —
