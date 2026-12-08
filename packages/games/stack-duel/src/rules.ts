@@ -125,8 +125,13 @@ export const angleOf = (rot: number): number => (rot * 2 * Math.PI) / ROT_STEPS;
 /** Wraps an angle into [-π, π). */
 export function normalizeAngle(a: number): number {
   const turn = 2 * Math.PI;
-  return a - turn * Math.floor((a + Math.PI) / turn);
+  const r = a - turn * Math.floor((a + Math.PI) / turn);
+  // Just above +π the subtraction can round one ulp below -π (fast-check seed 1479967068); clamp it.
+  return r < -Math.PI || r >= Math.PI ? -Math.PI : r;
 }
+
+/** Saves may hold an angle one rounding step outside [-π, π] (written before normalizeAngle clamped): accept it. */
+const ANGLE_SLACK = 1e-9;
 
 export const snapX = (x: number): number => {
   const clamped = Math.max(-X_LIMIT, Math.min(X_LIMIT, x));
@@ -389,7 +394,7 @@ function isPlaced(v: unknown): v is Placed {
     isKind(v.k) &&
     isFiniteIn(v.x, -100, 100) &&
     isFiniteIn(v.y, -10000, 1000) &&
-    isFiniteIn(v.a, -Math.PI, Math.PI)
+    isFiniteIn(v.a, -Math.PI - ANGLE_SLACK, Math.PI + ANGLE_SLACK)
   );
 }
 
