@@ -1,5 +1,5 @@
 import { BRONZE_SHAPES, CIRCLE, QUARRY, RIVER } from './bronze';
-import { defs, effectOf, ell, ellipse, g, hash, line, linear, objectState, path, poly, r1, radial, range, rect, seg, type St } from './art';
+import { defs, effectOf, ell, ellipse, g, hash, line, linear, objectState, path, poly, r1, radial, range, rect, seg, standingYou, type St } from './art';
 
 /**
  * Code-drawn scenes of chapter 2, the Bronze-Age site, in chapter 1's "paper diorama" style (flat shapes in a few depth
@@ -327,11 +327,11 @@ function quarry(state: St): SVGGElement {
     // The way back up: steps cut into the rock.
     line(range(5).map((i) => seg(60 + i * 26, 180 - i * 30, 120 + i * 26, 180 - i * 30)).join(''), STONE_L, 6),
     line('M50 190L180 50', RIM, 2.5, { opacity: 0.8 }),
-    // You: a soft lantern glow and the tuner's lens where you stand.
+    // You, standing where you are, the tuner raised; a soft glow on the ground under you.
     g(
       { class: 'advb-you', 'data-at': climber },
-      ellipse(cx, cy, 70, 34, '#fff1c8', { opacity: 0.35 }),
-      ellipse(cx, cy - 4, 10, 10, '#bfeaf5', { stroke: SHADOW, 'stroke-width': 2 })
+      ellipse(cx, cy, 70, 20, '#fff1c8', { opacity: 0.35 }),
+      path(standingYou(cx, cy, 0.8), '#3b3129', { stroke: '#fff1c8', 'stroke-width': 2.5, 'stroke-linejoin': 'round' })
     )
   );
 }
