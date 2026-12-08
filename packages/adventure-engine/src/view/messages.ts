@@ -113,7 +113,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Tipp {n} von {of}:",
     "adv.coach.power": "Tippe oder klicke im Bild auf etwas mit ◆, um zu sehen, was der Tuner damit kann.",
     "adv.coach.beat": "Die Zeit läuft nur, wenn du es sagst: „Nächster Takt“ lässt einen Takt vergehen (Taste N).",
-    "adv.coach.way": "Die Wege weiter sind im Bild beschriftet. Ein ausgefüllter mit ▸ geht jetzt – tippe ihn an.",
+    "adv.coach.way": "Die Wege weiter sind im Bild beschriftet. Ein ausgefüllter mit ▸ bewirkt jetzt etwas – probier ihn aus.",
     "adv.coach.next": "Verstanden",
     "adv.coach.off": "Keine Tipps mehr"
   },
@@ -224,7 +224,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Tip {n} of {of}:",
     "adv.coach.power": "Tap or click a thing marked ◆ in the picture to see what the tuner can do with it.",
     "adv.coach.beat": "Time moves only when you say so: “Next beat” lets one beat pass (key N).",
-    "adv.coach.way": "The ways on are labelled in the picture. A solid one with ▸ works now – tap it.",
+    "adv.coach.way": "The ways on are labelled in the picture. A solid one with ▸ does something now – try it.",
     "adv.coach.next": "Got it",
     "adv.coach.off": "No more tips"
   },
@@ -335,7 +335,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Tip {n} van {of}:",
     "adv.coach.power": "Tik of klik in de afbeelding op iets met ◆ om te zien wat de tuner ermee kan.",
     "adv.coach.beat": "De tijd loopt alleen als jij het zegt: ‘Volgende tel’ laat één tel verstrijken (toets N).",
-    "adv.coach.way": "De wegen verder staan in de afbeelding. Een gevulde met ▸ werkt nu – tik erop.",
+    "adv.coach.way": "De wegen verder staan in de afbeelding. Een gevulde met ▸ doet nu iets – probeer hem.",
     "adv.coach.next": "Begrepen",
     "adv.coach.off": "Geen tips meer"
   },
@@ -446,7 +446,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Consejo {n} de {of}:",
     "adv.coach.power": "Toca o haz clic en algo marcado con ◆ en la imagen para ver qué puede hacer el sintonizador con ello.",
     "adv.coach.beat": "El tiempo solo avanza cuando tú lo dices: «Siguiente pulso» deja pasar un pulso (tecla N).",
-    "adv.coach.way": "Los caminos para seguir están señalados en la imagen. Uno relleno con ▸ funciona ahora: tócalo.",
+    "adv.coach.way": "Los caminos para seguir están señalados en la imagen. Uno relleno con ▸ hace algo ahora: pruébalo.",
     "adv.coach.next": "Entendido",
     "adv.coach.off": "No más consejos"
   },
@@ -557,7 +557,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Conseil {n} sur {of} :",
     "adv.coach.power": "Touche ou clique sur un objet marqué ◆ dans l’image pour voir ce que l’accordeur peut en faire.",
     "adv.coach.beat": "Le temps n’avance que quand tu le décides : « Battement suivant » laisse passer un battement (touche N).",
-    "adv.coach.way": "Les passages pour continuer sont indiqués dans l’image. Un passage plein avec ▸ fonctionne maintenant : touche-le.",
+    "adv.coach.way": "Les passages pour continuer sont indiqués dans l’image. Un passage plein avec ▸ fait quelque chose maintenant : essaie-le.",
     "adv.coach.next": "Compris",
     "adv.coach.off": "Plus de conseils"
   },
@@ -668,7 +668,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Подсказка {n} из {of}:",
     "adv.coach.power": "Коснитесь или щёлкните на картинке по предмету с ◆, чтобы увидеть, что с ним может сделать тюнер.",
     "adv.coach.beat": "Время идёт, только когда вы этого хотите: «Следующий такт» пропускает один такт (клавиша N).",
-    "adv.coach.way": "Пути дальше подписаны на картинке. Заполненный путь с ▸ доступен сейчас — коснитесь его.",
+    "adv.coach.way": "Пути дальше подписаны на картинке. Заполненный путь с ▸ сейчас что-то делает — попробуйте его.",
     "adv.coach.next": "Понятно",
     "adv.coach.off": "Больше без подсказок"
   },
@@ -779,7 +779,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "提示 {n}/{of}：",
     "adv.coach.power": "在画面中点按带 ◆ 的东西，看看调谐器能对它做什么。",
     "adv.coach.beat": "只有你决定时时间才会前进：“下一拍”让一拍过去（N 键）。",
-    "adv.coach.way": "前进的路在画面中有标签。带 ▸ 的实心标签现在可用——点按它。",
+    "adv.coach.way": "前进的路在画面中有标签。带 ▸ 的实心标签现在会起作用——试试看。",
     "adv.coach.next": "知道了",
     "adv.coach.off": "不再提示"
   },
@@ -890,7 +890,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "도움말 {n}/{of}:",
     "adv.coach.power": "그림에서 ◆ 표시가 있는 것을 탭하거나 클릭해 튜너로 무엇을 할 수 있는지 보세요.",
     "adv.coach.beat": "시간은 당신이 정할 때만 흐릅니다. ‘다음 박자’를 누르면 한 박자가 지나갑니다(N 키).",
-    "adv.coach.way": "나아갈 길은 그림에 이름이 붙어 있습니다. ▸가 있는 채워진 것은 지금 쓸 수 있습니다. 탭하세요.",
+    "adv.coach.way": "나아갈 길은 그림에 이름이 붙어 있습니다. ▸가 있는 채워진 것은 지금 무언가를 합니다. 시도해 보세요.",
     "adv.coach.next": "알겠어요",
     "adv.coach.off": "도움말 그만 보기"
   },
@@ -1001,7 +1001,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "ヒント {n}/{of}：",
     "adv.coach.power": "絵の中の ◆ の付いたものをタップかクリックすると、チューナーで何ができるかが分かります。",
     "adv.coach.beat": "時間はあなたが決めたときだけ進みます。「次の拍」で1拍進みます（Nキー）。",
-    "adv.coach.way": "先へ進む道は絵の中に名前が出ています。▸ の付いた塗りつぶしの道は今使えます。タップしてください。",
+    "adv.coach.way": "先へ進む道は絵の中に名前が出ています。▸ の付いた塗りつぶしの道は今なにかが起きます。試してみてください。",
     "adv.coach.next": "わかった",
     "adv.coach.off": "ヒントを出さない"
   },
@@ -1112,7 +1112,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "نصيحة {n} من {of}:",
     "adv.coach.power": "انقر أو اضغط في الصورة على شيء عليه ◆ لترى ما يستطيع المُوالف فعله به.",
     "adv.coach.beat": "لا يمضي الزمن إلا حين تقرر: «النبضة التالية» تمرّر نبضة واحدة (المفتاح N).",
-    "adv.coach.way": "طرق المتابعة مكتوبة في الصورة. الطريق المملوء مع ▸ يعمل الآن – انقر عليه.",
+    "adv.coach.way": "طرق المتابعة مكتوبة في الصورة. الطريق المملوء مع ▸ يفعل شيئًا الآن – جرّبه.",
     "adv.coach.next": "فهمت",
     "adv.coach.off": "لا مزيد من النصائح"
   },
@@ -1223,7 +1223,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Dica {n} de {of}:",
     "adv.coach.power": "Toque ou clique em algo marcado com ◆ na imagem para ver o que o sintonizador pode fazer com isso.",
     "adv.coach.beat": "O tempo só avança quando você quer: «Próxima batida» deixa passar uma batida (tecla N).",
-    "adv.coach.way": "Os caminhos para seguir estão indicados na imagem. Um preenchido com ▸ funciona agora – toque nele.",
+    "adv.coach.way": "Os caminhos para seguir estão indicados na imagem. Um preenchido com ▸ faz algo agora – experimente.",
     "adv.coach.next": "Entendi",
     "adv.coach.off": "Sem mais dicas"
   },
@@ -1334,7 +1334,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Consiglio {n} di {of}:",
     "adv.coach.power": "Tocca o clicca nell’immagine qualcosa segnato con ◆ per vedere che cosa può farci il sintonizzatore.",
     "adv.coach.beat": "Il tempo scorre solo quando lo decidi tu: «Battito successivo» fa passare un battito (tasto N).",
-    "adv.coach.way": "Le vie per proseguire sono indicate nell’immagine. Una piena con ▸ funziona adesso: toccala.",
+    "adv.coach.way": "Le vie per proseguire sono indicate nell’immagine. Una piena con ▸ fa qualcosa adesso: provala.",
     "adv.coach.next": "Capito",
     "adv.coach.off": "Niente più consigli"
   },
@@ -1445,7 +1445,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Wskazówka {n} z {of}:",
     "adv.coach.power": "Dotknij lub kliknij na obrazie coś oznaczonego ◆, aby zobaczyć, co tuner może z tym zrobić.",
     "adv.coach.beat": "Czas płynie tylko wtedy, gdy tak zdecydujesz: „Następny takt” przepuszcza jeden takt (klawisz N).",
-    "adv.coach.way": "Drogi dalej są podpisane na obrazie. Wypełniona ze ▸ działa teraz – dotknij jej.",
+    "adv.coach.way": "Drogi dalej są podpisane na obrazie. Wypełniona ze ▸ teraz coś robi – wypróbuj ją.",
     "adv.coach.next": "Rozumiem",
     "adv.coach.off": "Bez wskazówek"
   },
@@ -1556,7 +1556,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "İpucu {n}/{of}:",
     "adv.coach.power": "Ayarlayıcının neler yapabileceğini görmek için resimde ◆ işaretli bir şeye dokun ya da tıkla.",
     "adv.coach.beat": "Zaman yalnızca sen istediğinde ilerler: “Sonraki vuruş” bir vuruş geçirir (N tuşu).",
-    "adv.coach.way": "İlerleme yolları resimde yazılı. ▸ olan dolu yol şimdi çalışır – ona dokun.",
+    "adv.coach.way": "İlerleme yolları resimde yazılı. ▸ olan dolu yol şimdi bir şey yapar – dene.",
     "adv.coach.next": "Anladım",
     "adv.coach.off": "Başka ipucu yok"
   },
@@ -1667,7 +1667,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "Підказка {n} з {of}:",
     "adv.coach.power": "Торкніться або клацніть на малюнку щось із позначкою ◆, щоб побачити, що з ним може зробити тюнер.",
     "adv.coach.beat": "Час іде лише тоді, коли ви цього хочете: «Наступний такт» пропускає один такт (клавіша N).",
-    "adv.coach.way": "Шляхи далі підписані на малюнку. Заповнений шлях із ▸ доступний зараз — торкніться його.",
+    "adv.coach.way": "Шляхи далі підписані на малюнку. Заповнений шлях із ▸ зараз щось робить — спробуйте його.",
     "adv.coach.next": "Зрозуміло",
     "adv.coach.off": "Більше без підказок"
   },
@@ -1778,7 +1778,7 @@ export const ADVENTURE_UI_MESSAGES: GameMessages = {
     "adv.coach.count": "सुझाव {n}/{of}:",
     "adv.coach.power": "चित्र में ◆ वाली किसी चीज़ पर टैप या क्लिक करें और देखें कि ट्यूनर उसके साथ क्या कर सकता है।",
     "adv.coach.beat": "समय तभी आगे बढ़ता है जब आप चाहें: “अगली ताल” एक ताल बीतने देती है (कुंजी N)।",
-    "adv.coach.way": "आगे के रास्तों के नाम चित्र में लिखे हैं। ▸ वाला भरा हुआ रास्ता अभी काम करता है – उस पर टैप करें।",
+    "adv.coach.way": "आगे के रास्तों के नाम चित्र में लिखे हैं। ▸ वाला भरा हुआ रास्ता अभी कुछ करता है – आज़माकर देखें।",
     "adv.coach.next": "समझ गया",
     "adv.coach.off": "और सुझाव नहीं"
   }

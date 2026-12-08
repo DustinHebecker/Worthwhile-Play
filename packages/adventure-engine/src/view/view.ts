@@ -506,7 +506,13 @@ export function createAdventureView(context: GameContext, options: AdventureView
       const cls = ['wp-adv__way', w.open ? 'wp-adv__way--open' : 'wp-adv__way--closed', edge ? `wp-adv__way--exit wp-adv__way--${edge}` : '', fresh ? 'wp-adv__way--fresh' : '', coach ? 'wp-adv__coach-target' : ''];
       const b = button('', `way-${w.hs.id}`, () => act(w.action), { class: cls.filter((x) => x !== '').join(' ') });
       // The picture is never mirrored: an exit's arrow points at its edge; the label keeps its own direction.
-      const label = h('span', { dir: 'auto' }, wayLabel(w));
+      const text = wayLabel(w);
+      const label = h('span', { dir: 'auto', class: 'wp-adv__way-label' }, text);
+      // An exit may shrink to its arrow on a narrow picture (compactExits): its label stays its name and tooltip.
+      if (edge) {
+        b.setAttribute('aria-label', w.open ? text : `${text} (${t('adv.way.closed')})`);
+        b.setAttribute('title', text);
+      }
       const arrow = (g: string): HTMLElement => h('span', { 'aria-hidden': 'true', class: 'wp-adv__way-arrow' }, g);
       if (edge === 'left' || edge === 'top') b.append(arrow(edge === 'left' ? '←' : '↑'), ' ', label);
       else if (edge) b.append(label, ' ', arrow(edge === 'right' ? '→' : '↓'));
@@ -535,6 +541,24 @@ export function createAdventureView(context: GameContext, options: AdventureView
       for (const [k, v] of Object.entries(anchorAt(hs.shape, 'top'))) b.style.setProperty(k, v);
       return [b];
     });
+  }
+
+  /**
+   * On a narrow picture (under 480 px) — or where an exit's label would cover another way, an effect badge or a
+   * device target — exits show only their arrow; the label stays their accessible name and tooltip.
+   */
+  function compactExits(): void {
+    const exits = [...main.querySelectorAll<HTMLElement>('.wp-adv__way--exit')];
+    const stage = exits[0]?.parentElement;
+    if (!stage) return;
+    const width = stage.getBoundingClientRect().width;
+    if (width === 0) return;
+    const others = [...main.querySelectorAll<Element>('.wp-adv__way:not(.wp-adv__way--exit), .wp-adv__chip, .wp-adv__spot--device')].map((e) => e.getBoundingClientRect());
+    for (const exit of exits) {
+      const r = exit.getBoundingClientRect();
+      const covers = others.some((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+      if (width < 480 || covers) exit.classList.add('wp-adv__way--compact');
+    }
   }
 
   /**
@@ -1122,6 +1146,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     main.append(journal(s), map(acts), hints(s));
     for (const d of main.querySelectorAll('details')) if (open.has(d.getAttribute('data-testid'))) d.setAttribute('open', '');
     if (root.isConnected) {
+      compactExits();
       separateLabels();
       fitPopover();
     }

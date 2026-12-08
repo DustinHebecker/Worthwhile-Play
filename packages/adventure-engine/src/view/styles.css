@@ -126,6 +126,9 @@
 .wp-adv__way--exit { max-inline-size: none; white-space: nowrap; padding: 0.25rem 0.5rem; font-size: 0.9rem; }
 .wp-adv__way--top, .wp-adv__way--bottom { transform: translate(-50%, 0); }
 .wp-adv__way-arrow { font-weight: 700; }
+/* A compact exit: the arrow alone, still a 44 px target; the label is its accessible name and tooltip. */
+.wp-adv__way--compact { justify-content: center; text-align: center; font-size: 1.1rem; }
+.wp-adv__way--compact .wp-adv__way-label { display: none; }
 .wp-adv__timebar { display: grid; gap: 0.5rem; margin-block-start: -0.25rem; padding: 0.5rem 0.75rem; border: 2px solid var(--wp-border); border-radius: var(--wp-radius); background: var(--wp-surface); }
 .wp-adv__timebar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .wp-adv__timebar .wp-adv__time-status { flex: 1 1 12rem; }

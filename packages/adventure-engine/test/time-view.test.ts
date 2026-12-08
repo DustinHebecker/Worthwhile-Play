@@ -329,6 +329,11 @@ describe('ways on, in the picture', () => {
     expect(back?.textContent).toBe('← en:hs.duct.back.name');
     expect(back?.querySelector('[aria-hidden="true"]')?.textContent).toBe('←');
     expect(back?.style.getPropertyValue('left')).toBe('0.375rem');
+    // Its label is also its accessible name and tooltip (it may shrink to the arrow on a narrow picture).
+    expect(back?.getAttribute('aria-label')).toBe('en:hs.duct.back.name');
+    expect(back?.getAttribute('title')).toBe('en:hs.duct.back.name');
+    expect(back?.classList.contains('wp-adv__way--compact')).toBe(false);
+    expect(crawl?.hasAttribute('aria-label')).toBe(false);
     expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--time')).toBe(true);
     expect(v.q('spot-fan')?.getAttribute('class')).toContain('wp-adv__spot--device');
     expect(v.q('spot-crawl')?.getAttribute('class')).not.toContain('wp-adv__spot--device');
@@ -380,6 +385,33 @@ describe('ways on, in the picture', () => {
     const v = setup();
     expect(v.root.querySelector('.wp-adv__way, .wp-adv__chip, [data-testid="coach"]')).toBeNull();
     expect((v.root.querySelector('.wp-adv__stage') as HTMLElement).style.getPropertyValue('inline-size')).toBe('');
+  });
+
+  it('exits shrink to their arrow on a narrow picture or where their label would cover something', () => {
+    const rect = (x: number, y: number, w: number, h: number) => new DOMRect(x, y, w, h);
+    const boxes = new Map<string, DOMRect>();
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return boxes.get(this.getAttribute('data-testid') ?? this.getAttribute('class') ?? '') ?? rect(0, 0, 0, 0);
+    };
+    try {
+      const v = setup();
+      boxes.set('wp-adv__stage', rect(0, 0, 400, 225));
+      v.at('duct-door', 'use');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(true);
+      expect(v.q('way-crawl')?.classList.contains('wp-adv__way--compact')).toBe(false);
+      // Wide picture: only an exit that covers a device target shrinks.
+      boxes.set('wp-adv__stage', rect(0, 0, 900, 506));
+      boxes.set('way-back', rect(10, 200, 120, 44));
+      boxes.set('spot-fan', rect(300, 100, 150, 300));
+      v.click('time-wait-1');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(false);
+      boxes.set('spot-fan', rect(100, 150, 150, 300));
+      v.click('time-wait-1');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(true);
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
   });
 
   it('in a time room the picture is as narrow as its places without a way allow', () => {
