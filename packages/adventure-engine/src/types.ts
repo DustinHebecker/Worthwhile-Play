@@ -249,6 +249,18 @@ export interface TimeBlock {
   readonly into?: readonly Id[];
 }
 
+/**
+ * What solving a room should take (content metadata for the checker, design § 9.8 *Powers and capacity*; engine and
+ * saves ignore it). The checker reports an error when a stage can be solved with fewer distinct powers (P15) or
+ * with less capacity (P16) than declared, from any context in which the room is entered.
+ */
+export interface TimeNeeds {
+  /** Distinct powers (hold, slow, hasten, rewind) every solution must use (1…the powers the device has). */
+  readonly powers?: number;
+  /** Lasting effects every solution must have active at once (1…the capacity flag's max). */
+  readonly capacity?: number;
+}
+
 /** One task of a room (§ 9.2). Stage n + 1 starts in the same room once stage n is solved; solved stages never reset. */
 export interface TimeStage {
   /** Entry state of the room's objects for this stage (objects not listed start in their first state). */
@@ -258,6 +270,8 @@ export interface TimeStage {
   readonly failure?: Cond;
   /** Applied to the global state once, when the stage is solved (`room.<id>.solved.<n>` is shown). */
   readonly solved?: readonly Effect[];
+  /** Overrides the room's `needs`, field by field, for this stage (e.g. `{ powers: 1 }` for an introductory stage). */
+  readonly needs?: TimeNeeds;
 }
 
 /** A rule inside a room (step 3 of a beat): whenever `when` holds, objects change state; repeated until settled. */
@@ -278,6 +292,8 @@ export interface TimeRoom {
    * dispatches `wait(1)` at its tempo, paused on entry. The engine's semantics do not change (beats only).
    */
   readonly realtime?: boolean;
+  /** What every stage's solutions must take (checker only; a stage's own `needs` overrides it field by field). */
+  readonly needs?: TimeNeeds;
 }
 
 export interface TimeContent {
