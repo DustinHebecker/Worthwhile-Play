@@ -351,6 +351,11 @@ export interface Adventure {
   readonly time?: TimeContent;
   /** Adventure B: the eras, earliest first (design § 9.6). Without them nothing about eras applies. */
   readonly eras?: readonly Era[];
+  /**
+   * The most story travels between eras the shortest solution may take (design § 9.1; checker only). Default
+   * MAX_ERA_TRAVELS (4); a long adventure with one era change per chapter turn declares its own.
+   */
+  readonly maxEraTravels?: number;
   /** Derived era facts (§ 9.6, T7). */
   readonly links?: readonly EraLink[];
 }

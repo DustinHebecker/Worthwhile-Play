@@ -11,6 +11,8 @@ export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
  */
 export const isId = (v: unknown): v is string => typeof v === 'string' && ID_PATTERN.test(v) && !Object.prototype.hasOwnProperty.call(Object.prototype, v);
 export const MAX_FLAG = 1000;
+/** The most era travels an adventure may declare (Adventure.maxEraTravels; § 9.1): one per chapter turn of a long adventure. */
+export const MAX_DECLARED_ERA_TRAVELS = 32;
 /** Size caps of time rooms (design § 5.1, § 9.5). */
 export const TIME_CAPS = { objects: 16, rewindable: 12, states: 32, every: 16, stages: 8 } as const;
 
@@ -121,6 +123,12 @@ export function compile(adv: Adventure): Compiled {
   const { sceneEra, sceneAt } = indexEras(adv, eras, fail);
   const links = unique(adv.links ?? [], 'link');
   if (links.size > 0 && eras.size === 0) fail('links need eras (Adventure.eras)');
+  if (adv.maxEraTravels !== undefined) {
+    if (eras.size === 0) fail('maxEraTravels needs eras (Adventure.eras)');
+    if (!Number.isInteger(adv.maxEraTravels) || adv.maxEraTravels < 1 || adv.maxEraTravels > MAX_DECLARED_ERA_TRAVELS) {
+      fail(`maxEraTravels must be an integer 1…${MAX_DECLARED_ERA_TRAVELS}`);
+    }
+  }
   /** The era of the scene a piece of content belongs to (undefined: not known there, e.g. a combination). */
   const eraAt = (at: string | undefined): number | undefined => (at === undefined ? undefined : sceneEra.get(at));
   /** Forward causality (§ 9.6, P13): content of an era reads facts of that era or earlier ones only. */
