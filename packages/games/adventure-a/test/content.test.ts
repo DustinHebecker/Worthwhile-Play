@@ -20,7 +20,8 @@ describe('Adventure A (prologue, chapters 1–13): content', () => {
     expect(r.warnings).toEqual([]);
     // The golden walkthrough reads the keepers' plan in chapter 2 (one action the shortest solution skips).
     expect(r.metrics.shortestSolution).toBe(WALKTHROUGH.length - 1);
-  });
+    // Its own budget: a whole-adventure checker run is several times slower on a loaded CI runner than locally.
+  }, 120_000);
 
   it('the golden walkthrough reaches the ending (end state pinned)', () => {
     const c = compile(ADVENTURE_A);
