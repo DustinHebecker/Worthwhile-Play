@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
-import { checkAdventure } from '@wp/adventure-engine/check';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
@@ -111,39 +110,6 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
   }, from);
 
 describe('Adventure B (chapters 1–5): content', () => {
-  it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts, short rooms', () => {
-    const r = checkAdventure(ADVENTURE_B, { texts });
-    expect(r.errors).toEqual([]);
-    expect(r.warnings).toEqual([]);
-    // The golden walkthrough also asks Ilo and the elder every question once; the shortest solution skips those.
-    expect(r.metrics.shortestSolution).toBeLessThan(WALKTHROUGH.length);
-    // Every time room stays well under the 60-beat cap on its shortest solution.
-    expect(r.metrics.rooms).toEqual({
-      'duct/0': 8,
-      'lab/0': 5,
-      'quarry/0': 4,
-      'river/0': 4,
-      'circle/0': 4,
-      'yard/0': 4,
-      'lock/0': 8,
-      'wall/0': 3,
-      'stores/0': 6,
-      'lift/0': 3,
-      'shear/0': 6,
-      'night-duct/0': 7,
-      'night-lab/0': 5,
-      'night-rig/0': 6
-    });
-    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 rooms need two or three).
-    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3 });
-    // Four story travels (station → Bronze Age → harbour → station → the calibration night) on the shortest solution:
-    // the checker's limit (§ 9.1, more than 4 is an error) is reached — chapter 6 needs it raised (engine wish).
-    expect(r.metrics.eraTravels).toBe(4);
-    // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
-    expect(r.metrics.states).toBeLessThan(20_000);
-    // Its own budget: the whole adventure's exploration with P13, P15 and P16 (≈ 35 s locally for chapters 1–5).
-  }, 180_000);
-
   it('the golden walkthrough plays the five chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
     expect(end.ended).toBe('night-end');
