@@ -27,8 +27,11 @@ interface Later {
 export interface ForwardCheck {
   /** Explorer hook: state `i` with the moves the explorer computed for it. */
   readonly visit: (i: number, s: AState, ms: readonly Move[]) => void;
-  /** States that depend on a later-era fact: how many, and the first in exploration order (-1: none). */
-  readonly result: () => { readonly count: number; readonly first: number };
+  /**
+   * States that depend on a later-era fact: how many, and the first in exploration order (-1: none); also how many
+   * states were compared with their reset copy and how many of those the ordered comparison decided alone.
+   */
+  readonly result: () => { readonly count: number; readonly first: number; readonly compared: number; readonly inOrder: number };
 }
 
 /** A copy of `s` without the later-era facts (shallow: the interpreter and `keyOf` never write into a state). */
@@ -112,6 +115,8 @@ export function forwardCheck(c: Compiled): ForwardCheck {
     });
   let count = 0;
   let first = -1;
+  let compared = 0;
+  let inOrder = 0;
   return {
     visit: (i, s, ms) => {
       const era = eraOf(s.scene);
@@ -119,10 +124,15 @@ export function forwardCheck(c: Compiled): ForwardCheck {
       // The reset copy equals the state itself: nothing to compare.
       if (!holdsLater(s, later)) return;
       const mt = moves(c, strip(s, later));
-      if (sameInOrder(ms, mt, era, later) || signature(ms, era, later) === signature(mt, era, later)) return;
+      compared++;
+      if (sameInOrder(ms, mt, era, later)) {
+        inOrder++;
+        return;
+      }
+      if (signature(ms, era, later) === signature(mt, era, later)) return;
       count++;
       if (first < 0) first = i;
     },
-    result: () => ({ count, first })
+    result: () => ({ count, first, compared, inOrder })
   };
 }

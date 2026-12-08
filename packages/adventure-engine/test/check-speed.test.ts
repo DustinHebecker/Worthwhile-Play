@@ -113,10 +113,10 @@ describe('checker speed: P13 inside the exploration', () => {
     expect(fresh).toBeGreaterThanOrEqual(0);
     // Moves that do not match the state at all: reported only where the state holds a later fact.
     f.visit(fresh, x.states[fresh] as AState, []);
-    expect(f.result()).toEqual({ count: 0, first: -1 });
+    expect(f.result()).toEqual({ count: 0, first: -1, compared: 0, inOrder: 0 });
     f.visit(index, s, []);
     f.visit(index + 1, s, []);
-    expect(f.result()).toEqual({ count: 2, first: index });
+    expect(f.result()).toEqual({ count: 2, first: index, compared: 2, inOrder: 0 });
   });
 
   it('the same moves in another order are the same (the exact multiset comparison decides)', () => {
@@ -124,8 +124,10 @@ describe('checker speed: P13 inside the exploration', () => {
     const ms = moves(c, s);
     expect(ms.length).toBeGreaterThan(1);
     f.visit(index, s, [...ms].reverse());
+    expect(f.result()).toEqual({ count: 0, first: -1, compared: 1, inOrder: 0 });
     f.visit(index, s, ms);
-    expect(f.result()).toEqual({ count: 0, first: -1 });
+    // The state's own moves come in the reset copy's order: the ordered comparison decides alone.
+    expect(f.result()).toEqual({ count: 0, first: -1, compared: 2, inOrder: 1 });
   });
 
   it('a move that differs in its action, texts or target, or a missing move, is a difference', () => {
@@ -142,7 +144,7 @@ describe('checker speed: P13 inside the exploration', () => {
     for (const v of variants) {
       const f = forwardCheck(c);
       f.visit(index, s, v);
-      expect(f.result().count).toBe(1);
+      expect(f.result()).toMatchObject({ count: 1, compared: 1, inOrder: 0 });
     }
   });
 
@@ -155,7 +157,7 @@ describe('checker speed: P13 inside the exploration', () => {
     const ahead = (m: Move): boolean => eraOf(m.next.scene) > eraOf(t.scene);
     const f = forwardCheck(c);
     f.visit(0, t, ms.map((m) => (ahead(m) ? { ...m, fired: [...m.fired, 'other'], next: { ...m.next, chapter: 9 } } : m)));
-    expect(f.result().count).toBe(0);
+    expect(f.result()).toMatchObject({ count: 0, inOrder: 1 });
     const g = forwardCheck(c);
     g.visit(0, t, ms.map((m) => (ahead(m) ? { ...m, action: { a: 'wait', beats: 99 } } : m)));
     expect(g.result().count).toBe(1);
@@ -213,6 +215,17 @@ describe('checker speed: P13 inside the exploration', () => {
       expect(sameModuloLater(t, base, none), change.toString()).toBe(false);
     }
     expect(sameModuloLater(base, structuredClone(base), none)).toBe(true);
+    // Dialogues: id and node each count.
+    const talking = { ...structuredClone(base), dialogue: { id: 'd', node: 'n' } };
+    for (const dialogue of [{ id: 'd', node: 'm' }, { id: 'e', node: 'n' }]) {
+      expect(sameModuloLater(talking, { ...talking, dialogue }, none)).toBe(false);
+    }
+    expect(sameModuloLater(talking, { ...talking, dialogue: { id: 'd', node: 'n' } }, none)).toBe(true);
+    // Lists: the same strings in another order, or other strings of the same length.
+    const items = { ...structuredClone(base), items: ['a', 'b'] };
+    expect(sameModuloLater(items, { ...items, items: ['b', 'a'] }, none)).toBe(true);
+    expect(sameModuloLater(items, { ...items, items: ['a', 'c'] }, none)).toBe(false);
+    expect(sameModuloLater(items, { ...items, items: ['c', 'a'] }, none)).toBe(false);
     // Lists compare as sets; later facts are set aside.
     const shuffled = { ...structuredClone(base), visited: [...base.visited].reverse(), flags: { ...base.flags, late: 2 }, stages: { ...base.stages, gone: 1 } };
     expect(sameModuloLater(base, shuffled, { flagSet: new Set(['late']), roomSet: new Set(['gone']) })).toBe(base.visited.length > 0);
