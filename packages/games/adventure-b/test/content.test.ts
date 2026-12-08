@@ -1,25 +1,33 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
+import { available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
 import { checkAdventure } from '@wp/adventure-engine/check';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, WALL, YARD } from '../src/harbour';
+import { LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from '../src/now';
 import { ADVENTURE_B } from '../src/structure';
 import {
+  ANCHOR_WALK,
+  BAY_NOW_WALK,
   BAY_WALK,
   CHAPTER_1_WALK,
   CHAPTER_2_WALK,
+  CHAPTER_3_WALK,
+  CHAPTER_4_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   GUN_WALK,
   HILL_WALK,
+  LIFT_WALK,
   LOCK_WALK,
   QUARRY_WALK,
   QUAY_WALK,
   RING_WALK,
   RIVER_WALK,
+  SHEAR_WALK,
+  STORES_WALK,
   WALKTHROUGH,
   WALL_WALK,
   YARD_WALK
@@ -30,7 +38,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 513151322;
+const PINNED_END_HASH = 555228267;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -57,7 +65,22 @@ const isChapter3Key = (k: string): boolean =>
   HARBOUR_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   HARBOUR_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   HARBOUR_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.spyglass.', 'dlg.master.', 'deduce.hasten-rule.', 'era.harbour.', 'chapter.harbour', 'ending.harbour-end'].some((p) => k.startsWith(p));
+  ['item.spyglass.', 'dlg.master.', 'deduce.hasten-rule.', 'era.harbour.', 'chapter.harbour'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 4 (its new places, and the bay's and the ring's new rules for the changed station). */
+const NOW_IDS = {
+  scenes: NOW_SCENES.map((sc) => sc.id),
+  rooms: [STORES, LIFT, SHEAR],
+  goals: NOW_GOALS.map((g) => g.id),
+  clues: ['founding', 'core-way', 'anchor-stone', 'third-slot']
+};
+const CHAPTER_4_BAY_KEYS = ['scene.bay.enter.2', 'scene.bay.enter.3', 'hs.bay.console.talk.1', 'hs.bay.log.examine.1', 'hs.bay.door.use.1', 'hs.ring.speaker.talk.1'];
+const isChapter4Key = (k: string): boolean =>
+  CHAPTER_4_BAY_KEYS.includes(k) ||
+  NOW_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  NOW_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  NOW_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  NOW_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.resin.', 'dlg.ilo-now.', 'deduce.anchor-stone.', 'chapter.changed', 'ending.station-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -66,7 +89,7 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–3): content', () => {
+describe('Adventure B (chapters 1–4): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts, short rooms', () => {
     const r = checkAdventure(ADVENTURE_B, { texts });
     expect(r.errors).toEqual([]);
@@ -74,18 +97,30 @@ describe('Adventure B (chapters 1–3): content', () => {
     // The golden walkthrough also asks Ilo and the elder every question once; the shortest solution skips those.
     expect(r.metrics.shortestSolution).toBeLessThan(WALKTHROUGH.length);
     // Every time room stays well under the 60-beat cap on its shortest solution.
-    expect(r.metrics.rooms).toEqual({ 'duct/0': 8, 'lab/0': 5, 'quarry/0': 4, 'river/0': 4, 'circle/0': 4, 'yard/0': 4, 'lock/0': 8, 'wall/0': 3 });
-    // Two story travels (station → Bronze Age → harbour) on the shortest solution; at most 4 are allowed (§ 9.1).
-    expect(r.metrics.eraTravels).toBe(2);
+    expect(r.metrics.rooms).toEqual({
+      'duct/0': 8,
+      'lab/0': 5,
+      'quarry/0': 4,
+      'river/0': 4,
+      'circle/0': 4,
+      'yard/0': 4,
+      'lock/0': 8,
+      'wall/0': 3,
+      'stores/0': 6,
+      'lift/0': 3,
+      'shear/0': 6
+    });
+    // Three story travels (station → Bronze Age → harbour → station) on the shortest solution; at most 4 (§ 9.1).
+    expect(r.metrics.eraTravels).toBe(3);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
-    expect(r.metrics.states).toBeLessThan(10_000);
-  });
+    expect(r.metrics.states).toBeLessThan(20_000);
+  }, 180_000);
 
-  it('the golden walkthrough plays the three chapters to the current ending (end state pinned)', () => {
+  it('the golden walkthrough plays the four chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('harbour-end');
-    expect(end.chapter).toBe(3);
-    expect(end.time?.stages).toEqual({ duct: 1, lab: 1, quarry: 1, river: 1, circle: 1, yard: 1, lock: 1, wall: 1 });
+    expect(end.ended).toBe('station-end');
+    expect(end.chapter).toBe(4);
+    expect(end.time?.stages).toEqual({ duct: 1, lab: 1, quarry: 1, river: 1, circle: 1, yard: 1, lock: 1, wall: 1, stores: 1, lift: 1, shear: 1 });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
@@ -139,7 +174,11 @@ describe('Adventure B (chapters 1–3): content', () => {
     expect(chapter3.length).toBeGreaterThan(150);
     expect(count(chapter3)).toBeGreaterThan(1800);
     expect(count(chapter3)).toBeLessThan(2400);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k)))).toBeLessThan(2200);
+    const chapter4 = all.filter(isChapter4Key);
+    expect(chapter4.length).toBeGreaterThan(150);
+    expect(count(chapter4)).toBeGreaterThan(2000);
+    expect(count(chapter4)).toBeLessThan(2400);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k)))).toBeLessThan(2200);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -244,7 +283,8 @@ describe('Adventure B (chapters 1–3): content', () => {
 
   it('forward causality (T7): the raised stone is a Bronze-Age fact; the derived links hold in the later eras once it is set', () => {
     expect(ADVENTURE_B.flags['stone-raised']).toEqual({ max: 1, era: 'bronze' });
-    const end = play(WALKTHROUGH);
+    const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK.slice(0, -1)]);
+    expect(end.scene).toBe('wall');
     expect(end.flags['stone-raised']).toBe(1);
     // On the harbour wall the station's link (era "now") does not hold yet; in a station scene with the fact set, it does.
     expect(holds({ link: 'circle-stands' }, end, c)).toBe(false);
@@ -376,7 +416,7 @@ describe('Adventure B (chapters 1–3): content', () => {
     expect(refusal(one, { a: 'power', power: 'hasten', obj: 'fog' })).toEqual({ ok: false, reason: 'capacity' });
     // With two effects at once: hold the fuse, hasten the fog until it is gone, release the fuse.
     const sailed = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 2 }, { a: 'release', obj: 'fuse' }, { a: 'wait', beats: 2 }], held);
-    expect(sailed.ended).toBe('harbour-end');
+    expect(sailed).toMatchObject({ ended: null, scene: 'bay', chapter: 3 });
   });
 
   it('every chapter-3 room needs two distinct powers on its walkthrough (design goal for B2–B6)', () => {
@@ -388,9 +428,197 @@ describe('Adventure B (chapters 1–3): content', () => {
 
   it('the harbour fact: the brig crossing the bar is a fact of the harbour era, and it ends the chapter', () => {
     expect(ADVENTURE_B.flags['brig-sailed']).toEqual({ max: 1, era: 'harbour' });
-    const end = play(WALKTHROUGH);
-    expect(end).toMatchObject({ ended: 'harbour-end', scene: 'wall', chapter: 3 });
+    const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+    expect(end).toMatchObject({ ended: null, scene: 'bay', chapter: 3 });
     expect(end.flags['brig-sailed']).toBe(1);
+  });
+
+  // ── Chapter 4: the station now, changed ─────────────────────────────────────────────────────────
+
+  const atBay = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+  const atSpine = (): AdventureState => play(BAY_NOW_WALK, atBay());
+  const inStores = (): AdventureState => play(STORES_WALK.slice(0, 1), atSpine());
+  const inLift = (): AdventureState => play(LIFT_WALK.slice(0, 1), play(STORES_WALK, atSpine()));
+  const afterLift = (): AdventureState => play(LIFT_WALK, play(STORES_WALK, atSpine()));
+  const inShear = (): AdventureState => play(SHEAR_WALK.slice(0, 1), play(ANCHOR_WALK, afterLift()));
+  /**
+   * Exhaustive search of a room from its entry (every in-room action, Reset room and leaving left out): can the stage be
+   * solved with the given capacity? Room states are compared without the beat, so the search is finite.
+   */
+  const solvable = (entry: AdventureState, capacity: number): boolean => {
+    const s0: AdventureState = { ...entry, flags: { ...entry.flags, capacity } };
+    const room = s0.time?.room?.id as string;
+    const key = (x: AdventureState) => JSON.stringify({ ...x.time?.room, beat: 0 });
+    const seen = new Set([key(s0)]);
+    const queue = [s0];
+    while (queue.length > 0) {
+      const x = queue.shift() as AdventureState;
+      for (const a of available(c, x)) {
+        if (a.a === 'resetRoom' || a.a === 'travel' || a.a === 'hint' || a.a === 'select') continue;
+        const r = step(c, x, a);
+        if (!r.out.ok) continue;
+        if ((r.state.time?.stages[room] ?? 0) > 0) return true;
+        if (r.state.time?.room?.id !== room || seen.has(key(r.state))) continue;
+        seen.add(key(r.state));
+        queue.push(r.state);
+      }
+    }
+    return false;
+  };
+
+  it('the chapter turn: the brig over the bar ends chapter 3, and the fold carries the technician forward to the station', () => {
+    const before = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK.slice(0, -1)]);
+    const turn = step(c, before, CHAPTER_3_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(
+      expect.arrayContaining([{ type: 'chapter', chapter: 'harbour' }, { type: 'era', era: 'now' }, { type: 'moved', scene: 'bay' }])
+    );
+    expect(turn.state).toMatchObject({ scene: 'bay', chapter: 3, ended: null });
+    expect(turn.state.flags['now-back']).toBe(1);
+    expect(turn.state.log).toContain('scene.bay.enter.2');
+    // One way: no map travel back to the harbour (another era).
+    expect(step(c, turn.state, { a: 'travel', scene: 'quay' }).out.ok).toBe(false);
+  });
+
+  it('the changed bay (T7): the bulkhead opens because the circle stands; the log reaches back to the brig; Ilo knows a new history', () => {
+    const bay = atBay();
+    // Chapter 1's jammed bulkhead: with the stone raised in the Bronze Age, it opens onto the spine.
+    expect(step(c, bay, { a: 'use', hs: 'door' }).state.scene).toBe('spine');
+    expect(step(c, { ...bay, flags: { ...bay.flags, 'stone-raised': 0 } }, { a: 'use', hs: 'door' }).state.log.at(-1)).toBe('hs.bay.door.use.0');
+    // The log's founding charter exists only because the brig crossed the bar.
+    expect(step(c, bay, { a: 'examine', hs: 'log' }).state.clues).toContain('founding');
+    const noBrig = step(c, { ...bay, flags: { ...bay.flags, 'brig-sailed': 0 } }, { a: 'examine', hs: 'log' }).state;
+    expect(noBrig.log.at(-1)).toBe('hs.bay.log.examine.0');
+    expect(noBrig.clues).not.toContain('founding');
+    // Chapter 1 is untouched: the same rules give the old texts before the turn.
+    expect(play(BAY_WALK.slice(0, 1)).log).toContain('hs.bay.console.talk.0');
+    expect(step(c, bay, { a: 'talk', hs: 'console' }).state.dialogue).toMatchObject({ id: 'ilo-now' });
+    // Back in the bay later: the arrival is not told again.
+    const back = play([{ a: 'use', hs: 'bulkhead' }], atSpine());
+    expect(back.log.at(-1)).toBe('scene.bay.enter.3');
+  });
+
+  it('the deduction: the founding charter + the stone in the ninth pylon; the pylon opens once the lift is braked; capacity 3 at the anchor', () => {
+    const spine = atSpine();
+    expect(spine.clues).toEqual(expect.arrayContaining(['founding', 'core-way']));
+    // Before the lift is braked, the ninth pylon's port is shut.
+    const early = step(c, spine, { a: 'examine', hs: 'anchor' }).state;
+    expect(early.log.at(-1)).toBe('hs.spine.anchor.examine.1');
+    expect(early.clues).not.toContain('anchor-stone');
+    expect(step(c, spine, { a: 'useItem', item: 'tuner', hs: 'anchor' }).state.log.at(-1)).toBe('hs.spine.anchor.item.tuner.2');
+    const lifted = afterLift();
+    expect(lifted.flags['capacity']).toBe(2);
+    const seen = play(ANCHOR_WALK.slice(0, 1), lifted);
+    expect(seen.clues).toContain('anchor-stone');
+    // The tuner opens nothing before the deduction.
+    expect(step(c, seen, { a: 'useItem', item: 'tuner', hs: 'anchor' }).state.flags['capacity']).toBe(2);
+    const deduced = play(ANCHOR_WALK.slice(1, 2), seen);
+    expect(deduced.clues).toContain('third-slot');
+    const three = play(ANCHOR_WALK.slice(2), deduced);
+    expect(three.flags['capacity']).toBe(3);
+    // The link is real: without the raised stone the pylon holds nothing of it, and nothing opens.
+    const noStone = { ...deduced, flags: { ...deduced.flags, 'stone-raised': 0 } };
+    expect(step(c, noStone, { a: 'useItem', item: 'tuner', hs: 'anchor' }).state.flags['capacity']).toBe(2);
+    // The shear core waits for the third slot.
+    expect(step(c, lifted, { a: 'use', hs: 'lift-door' }).state.log.at(-1)).toBe('hs.spine.lift-door.use.1');
+  });
+
+  it('stores: two effects at once — with one, no way (exhaustive search); the canister in the hopper is the harmless failure', () => {
+    const st = inStores();
+    expect(st.flags['capacity']).toBe(2);
+    expect(solvable(st, 1)).toBe(false);
+    expect(solvable(st, 2)).toBe(true);
+    expect(step(c, st, { a: 'power', power: 'hold', obj: 'canister' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, st, { a: 'power', power: 'slow', obj: 'trolley' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Held alone, the trolley stays over the belt, but the canister passes under the hook in one beat: the hook slips.
+    const slipped = play([{ a: 'power', power: 'hold', obj: 'trolley' }, { a: 'wait', beats: 1 }, { a: 'use', hs: 'hook' }, { a: 'use', hs: 'hook' }], st);
+    expect(holds({ obj: 'hook', is: 'up' }, slipped, c)).toBe(true);
+    const lost = play([{ a: 'wait', beats: 2 }], slipped);
+    expect(lost.log).toContain('room.stores.failed.0');
+    expect(step(c, lost, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(st.time?.room?.objects);
+    const done = play(STORES_WALK.slice(1), st);
+    expect(done.scene).toBe('spine');
+    expect(done.items).toContain('resin');
+  });
+
+  it('lift: hold or rewind keeps the cage level while hastened resin sets; a sunk cage is the harmless failure', () => {
+    const l = inLift();
+    expect(step(c, l, { a: 'power', power: 'hasten', obj: 'cage' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Without hasten the resin stays wet (rest states).
+    const wet = play([{ a: 'power', power: 'hold', obj: 'cage' }, { a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'wait', beats: 6 }], l);
+    expect(holds({ obj: 'resin', is: 'wet' }, wet, c)).toBe(true);
+    // The rewind way: pour, hasten, and rewind the sinking cage back to the landing as the resin comes hard.
+    const rewound = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'cage', k: 2 }], l);
+    expect(rewound.time?.stages['lift']).toBe(1);
+    // Sunk to the foot of the shaft: the failure; Reset room restores the entry state.
+    const sunk = play([{ a: 'wait', beats: 2 }], l);
+    expect(sunk.log).toContain('room.lift.failed.0');
+    expect(step(c, sunk, { a: 'useItem', item: 'resin', hs: 'rail' }).state.log.at(-1)).toBe('hs.lift.rail.item.resin.1');
+    expect(step(c, sunk, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
+    const done = play(LIFT_WALK.slice(1), l);
+    expect(done.scene).toBe('spine');
+    expect(done.used).toContain('resin');
+  });
+
+  it('lift: hastened too long the resin crumbles, and a rewind of one change makes it hard again', () => {
+    const l = inLift();
+    // Poured while the cage sinks (no brake), hastened three beats: wet → tacky → hard → crumbled.
+    const crumbled = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 2 }], l);
+    expect(holds({ obj: 'resin', is: 'crumbled' }, crumbled, c)).toBe(true);
+    const hard = play([{ a: 'release', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'resin', k: 1 }], crumbled);
+    expect(holds({ obj: 'resin', is: 'hard' }, hard, c)).toBe(true);
+    // Then the cage, rewound to the landing, is braked.
+    expect(play([{ a: 'power', power: 'rewind', obj: 'cage', k: 2 }], hard).time?.stages['lift']).toBe(1);
+  });
+
+  it('shear core: three effects at once — with two, the shield always shuts first (exhaustive search)', () => {
+    const sh = inShear();
+    expect(sh.flags['capacity']).toBe(3);
+    expect(solvable(sh, 2)).toBe(false);
+    expect(solvable(sh, 3)).toBe(true);
+    expect(step(c, sh, { a: 'power', power: 'hold', obj: 'shield' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, sh, { a: 'power', power: 'rewind', obj: 'shield', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // The hatch opens only for a charged cell.
+    expect(step(c, sh, { a: 'use', hs: 'port' }).state.log.at(-1)).toBe('hs.shear.port.use.3');
+    // Off the contact the charge slips away: hastened without the ring held, the cell stays flat.
+    const slipped = play([{ a: 'power', power: 'hasten', obj: 'cell' }], sh);
+    expect(holds({ obj: 'cell', is: 'flat' }, slipped, c)).toBe(true);
+    // Ring held and cell hastened, but the shield unslowed: it shuts with the cell full, before you are through.
+    const two = play([{ a: 'power', power: 'hold', obj: 'port-ring' }, { a: 'power', power: 'hasten', obj: 'cell' }, { a: 'wait', beats: 2 }, { a: 'use', hs: 'port' }], sh);
+    expect(two.log).toContain('room.shear.failed.0');
+    expect(holds({ obj: 'tech', is: 'gantry' }, two, c)).toBe(true);
+    expect(step(c, two, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(sh.time?.room?.objects);
+    const end = play(SHEAR_WALK.slice(1), sh);
+    expect(end).toMatchObject({ ended: 'station-end', chapter: 4 });
+    expect(end.flags['recorder-woken']).toBe(1);
+  });
+
+  it('every chapter-4 room needs two distinct powers on its walkthrough, and the shear core three effects at once', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(STORES_WALK)).toEqual(new Set(['hold', 'slow']));
+    expect(powers(LIFT_WALK)).toEqual(new Set(['hold', 'hasten']));
+    expect(powers(SHEAR_WALK)).toEqual(new Set(['hold', 'slow', 'hasten']));
+    // The most lasting effects at once along each room's walkthrough.
+    const most = (from: AdventureState, walk: readonly Action[]) => {
+      let s = from;
+      let n = 0;
+      for (const a of walk) {
+        s = step(c, s, a).state;
+        n = Math.max(n, Object.keys(s.time?.room?.effects ?? {}).length);
+      }
+      return n;
+    };
+    expect(most(inStores(), STORES_WALK.slice(1))).toBe(2);
+    expect(most(inLift(), LIFT_WALK.slice(1))).toBe(2);
+    expect(most(inShear(), SHEAR_WALK.slice(1))).toBe(3);
+  });
+
+  it('the station fact: the recorder woken is a fact of the station era; it ends chapter 4 and, for now, the adventure', () => {
+    expect(ADVENTURE_B.flags['recorder-woken']).toEqual({ max: 1, era: 'now' });
+    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole']);
+    const end = play(WALKTHROUGH);
+    expect(end).toMatchObject({ ended: 'station-end', scene: 'shear', chapter: 4 });
+    expect(holds({ link: 'brig-log' }, end, c)).toBe(true);
+    expect(CHAPTER_4_WALK.length).toBeGreaterThan(20);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {

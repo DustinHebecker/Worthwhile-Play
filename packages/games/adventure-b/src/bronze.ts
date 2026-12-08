@@ -30,7 +30,7 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   rewind needs no capacity. It tamps the packing; the stone stands. That sets the Bronze-Age fact `stone-raised`.
  *
  * Forward causality (T7): the derived link `circle-whole` (era `harbour`) holds once the stone was raised — chapter 3
- * reads it — and `circle-stands` (era `now`) is the seed for chapter 4. The chapter ends on the crest (a natural
+ * reads it — and `circle-stands` (era `now`) shapes the changed station of chapter 4. The chapter ends on the crest (a natural
  * stopping point); then the fold carries the technician on to the harbour town (story travel, chapter 3).
  */
 

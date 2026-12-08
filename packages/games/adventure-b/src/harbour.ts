@@ -30,7 +30,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   fuse at once. A shot into fog sends the brig back to her anchor (harmless failure; the gunner reloads). The fuse is
  *   marked for hold and slow, not rewind; the fog for slow and hasten. Solving sets the harbour fact `brig-sailed`.
  *
- * The chapter ends on the wall (a natural stopping point and, for now, the ending `harbour-end`).
+ * The chapter ends on the wall (a natural stopping point); then the fold carries the technician forward to the
+ * station, changed by what was done here and on the hill (story travel, chapter 4 in `now.ts`).
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
@@ -145,7 +146,14 @@ export const WALL: TimeRoom = {
     { when: { all: [{ obj: 'fuse', is: 'fired' }, { obj: 'fog', is: 'clear' }, { obj: 'ship', is: 'waiting' }] }, then: [{ obj: 'ship', to: 'sailing' }] },
     { when: { all: [{ obj: 'fuse', is: 'fired' }, { not: { obj: 'fog', is: 'clear' } }, { obj: 'ship', is: 'waiting' }] }, then: [{ obj: 'ship', to: 'back' }] }
   ],
-  stages: [{ goal: { obj: 'ship', is: 'sailing' }, failure: { obj: 'ship', is: 'back' }, solved: [{ set: 'brig-sailed', to: 1 }] }]
+  stages: [
+    {
+      goal: { obj: 'ship', is: 'sailing' },
+      failure: { obj: 'ship', is: 'back' },
+      // The chapter turn: the fold carries the technician forward, back to the station's calibration bay (chapter 4).
+      solved: [{ set: 'brig-sailed', to: 1 }, { travelEra: 'now', at: 'bay' }]
+    }
+  ]
 };
 
 export const HARBOUR_SCENES: readonly Scene[] = [
