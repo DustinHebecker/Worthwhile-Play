@@ -5,7 +5,7 @@
 import { compile, type Compiled } from '../compile';
 import { MAX_HOPS } from '../engine';
 import { textKeys } from '../text';
-import type { Adventure, Cond, Effect, Rule, Shape } from '../types';
+import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power, type Rule, type Shape, type TimeRoom } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { keyOf, moves, type AState } from './interpret';
 
@@ -44,6 +44,17 @@ export interface CheckReport {
     readonly endings: Readonly<Record<string, number>>;
     /** Time rooms: beats on the shortest solution per `room/stage` (the longest over the contexts it is entered in). */
     readonly rooms: Readonly<Record<string, number>>;
+    /**
+     * Adventures with time rooms: the fewest distinct powers that solve each `room/stage` (the fewest over the contexts
+     * it is entered in; P15 holds it to the room's `needs.powers`).
+     */
+    readonly minPowers?: Readonly<Record<string, number>>;
+    /**
+     * Adventures with time rooms: the smallest capacity that solves each `room/stage` (over its contexts). Left out
+     * when a condition reads the capacity flag (it is computed by leaving out moves, which is exact only otherwise);
+     * P16 re-explores declared rooms either way.
+     */
+    readonly minCapacity?: Readonly<Record<string, number>>;
     /** Adventures with eras: changes of era on the shortest solution. */
     readonly eraTravels?: number;
   };
@@ -205,7 +216,7 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
   }
 }
 
-function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: string[]): CheckReport['metrics'] {
+function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: string[], budget: number): CheckReport['metrics'] {
   const { adv } = c;
   if (x.overflow) {
     const [from, action] = x.overflow;
@@ -250,8 +261,15 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   // Hints: every state where the player acts on their own has an open goal.
   const noGoal = x.states.findIndex((s) => s.ended === null && s.dialogue === null && openGoals(c, s).length === 0);
   if (noGoal >= 0) errors.push(`no open goal (so no hint) after: ${show(pathTo(x, noGoal))}`);
-  const rooms = x.truncated ? {} : roomChecks(x, errors);
-  const metrics = { states: x.states.length, edges: x.edges.reduce((n, e) => n + e.length, 0), shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1, endings, rooms };
+  const room = x.truncated ? { rooms: {}, minPowers: {}, minCapacity: {} } : roomChecks(c, x, errors, budget);
+  const metrics = {
+    states: x.states.length,
+    edges: x.edges.reduce((n, e) => n + e.length, 0),
+    shortestSolution: lengths.length > 0 ? Math.min(...lengths) : -1,
+    endings,
+    rooms: room.rooms,
+    ...(adv.time ? { minPowers: room.minPowers, minCapacity: room.minCapacity } : {})
+  };
   if (c.eras.size === 0) return metrics;
   if (!x.truncated) forwardOnly(c, x, errors);
   return { ...metrics, eraTravels: eraTravels(c, x, errors) };
@@ -308,24 +326,37 @@ function forwardOnly(c: Compiled, x: Exploration, errors: string[]): void {
   errors.push(`forward causality (P13): in ${count} state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "${era}" after: ${show(pathTo(x, first))}`);
 }
 
+/** Per `room/stage` results of the time-room checks (see CheckReport metrics). */
+interface RoomMetrics {
+  rooms: Record<string, number>;
+  minPowers: Record<string, number>;
+  minCapacity: Record<string, number>;
+}
+
 /**
- * Time rooms (§ 8.3.6, § 9.3): from every entry state the explorer reached (the target of a Reset room, so every
+ * Time rooms (§ 8.3.6, § 9.3, § 9.8): from every entry state the explorer reached (the target of a Reset room, so every
  * context the room is entered in), the current stage must be solvable inside the room — explored beat by beat,
- * so no reaction speed is assumed — and its shortest solution must take at most MAX_ROOM_BEATS beats.
+ * so no reaction speed is assumed — and its shortest solution must take at most MAX_ROOM_BEATS beats. Per stage the
+ * checker also measures the fewest distinct powers and the smallest capacity that solve it, and holds the stage to
+ * its declared `needs` (P15, P16).
  */
-function roomChecks(x: Exploration, errors: string[]): Record<string, number> {
+function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: number): RoomMetrics {
   const entries = new Set<number>();
   x.edges.forEach((out) => out.forEach(([a, j]) => a.a === 'resetRoom' && entries.add(j)));
   const best: Record<string, number> = {};
   const unsolvable = new Set<string>();
+  /** Entry states per `room/stage`, in breadth-first order (shortest paths first). */
+  const byStage = new Map<string, number[]>();
   for (const j of [...entries].sort((a, b) => a - b)) {
     const room = x.states[j]?.room;
     if (!room) continue;
     const stage = x.states[j]?.stages[room.id] ?? 0;
     const key = `${room.id}/${stage}`;
     const beats = shortestSolve(x, j, room.id, stage);
-    if (beats >= 0) best[key] = Math.max(best[key] ?? 0, beats);
-    else if (!unsolvable.has(key)) {
+    if (beats >= 0) {
+      best[key] = Math.max(best[key] ?? 0, beats);
+      byStage.set(key, [...(byStage.get(key) ?? []), j]);
+    } else if (!unsolvable.has(key)) {
       unsolvable.add(key);
       errors.push(`time room "${room.id}" stage ${stage} cannot be solved from its entry state, reached by: ${show(pathTo(x, j))}`);
     }
@@ -333,7 +364,117 @@ function roomChecks(x: Exploration, errors: string[]): Record<string, number> {
   for (const [key, beats] of Object.entries(best)) {
     if (beats > MAX_ROOM_BEATS) errors.push(`time room ${key}: the shortest solution takes ${beats} beats (at most ${MAX_ROOM_BEATS})`);
   }
-  return best;
+  const minPowers: Record<string, number> = {};
+  const minCapacity: Record<string, number> = {};
+  const time = c.adv.time;
+  if (!time) return { rooms: best, minPowers, minCapacity };
+  // Leaving out lasting powers is the same as having less capacity only while no condition reads the capacity flag.
+  const capacityRead = usage(c.adv).conds.some((k) => 'flag' in k && k.flag === time.capacity);
+  for (const [key, list] of byStage) {
+    const [id, n] = key.split('/') as [string, string];
+    const stage = Number(n);
+    const room = time.rooms.find((r) => r.id === id) as TimeRoom;
+    const needs = { ...room.needs, ...room.stages[stage]?.needs };
+    // Powers (P15): the fewest over the entry contexts; the first context that reaches it is reported.
+    let fewest: { entry: number; powers: readonly Power[] } | null = null;
+    for (const j of list) {
+      const p = fewestPowers(x, j, id, stage);
+      if (fewest === null || p.length < fewest.powers.length) fewest = { entry: j, powers: p };
+    }
+    const f = fewest as { entry: number; powers: readonly Power[] };
+    minPowers[key] = f.powers.length;
+    if (needs.powers !== undefined && f.powers.length < needs.powers) {
+      const which = f.powers.length === 0 ? 'none' : f.powers.join(', ');
+      errors.push(`time room "${id}" stage ${stage} can be solved with ${f.powers.length} distinct power(s) (${which}), fewer than its needs.powers ${needs.powers} (P15); entered by: ${show(pathTo(x, f.entry))}`);
+    }
+    if (!capacityRead) minCapacity[key] = Math.min(...list.map((j) => smallestCapacity(x, j, id, stage, flagOf(x.states[j] as AState, time.capacity))));
+    // Capacity (P16): explore the room again from every entry context with one unit of capacity less than declared.
+    if (needs.capacity === undefined) continue;
+    const below = solvesAtCapacity(c, x, list, id, stage, needs.capacity - 1, budget);
+    if (below === 'budget') errors.push(`time room "${id}" stage ${stage}: the capacity check (P16) stopped at the state budget of ${budget} — needs.capacity ${needs.capacity} is not proven`);
+    else if (below >= 0) errors.push(`time room "${id}" stage ${stage} can still be solved with capacity ${needs.capacity - 1}, below its needs.capacity ${needs.capacity} (P16); entered by: ${show(pathTo(x, below))}`);
+  }
+  return { rooms: best, minPowers, minCapacity };
+}
+
+const flagOf = (s: AState, f: string): number => s.flags[f] ?? 0;
+/** Lasting effects in use in a state's room run. */
+const inUse = (s: AState): number => Object.keys(s.room?.effects ?? {}).length;
+/** Every set of powers, smallest first (bit k = POWERS[k]). */
+const POWER_SETS: readonly (readonly Power[])[] = Array.from({ length: 1 << POWERS.length }, (_, m) => POWERS.filter((_p, k) => (m >> k) % 2 === 1)).sort((a, b) => a.length - b.length);
+
+/**
+ * Whether stage `stage` of room `id` can be solved from state `from` inside the room, taking only the explored moves
+ * `allow` keeps. Leaving out moves only removes edges, so this needs no new states.
+ */
+function solvesWithin(x: Exploration, from: number, id: string, stage: number, allow: (s: AState, a: Action) => boolean): boolean {
+  const seen = new Set<number>([from]);
+  const queue = [from];
+  while (queue.length > 0) {
+    const i = queue.pop() as number;
+    const s = x.states[i] as AState;
+    for (const [a, j] of x.edges[i] ?? []) {
+      if (!allow(s, a)) continue;
+      const t = x.states[j] as AState;
+      if ((t.stages[id] ?? 0) > stage) return true;
+      if (t.room?.id === id && !seen.has(j)) {
+        seen.add(j);
+        queue.push(j);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The fewest distinct powers that solve the stage from `from` (P15): the smallest set of powers such that the stage
+ * is solvable with power moves of that set only — exactly the fewest power kinds any solving path applies (a path
+ * applying the set U is allowed under U). Releases, waits and refused (blocked) uses change nothing and do not count.
+ * The caller knows the stage is solvable, so the set of all powers always succeeds.
+ */
+function fewestPowers(x: Exploration, from: number, id: string, stage: number): readonly Power[] {
+  return POWER_SETS.find((set) => solvesWithin(x, from, id, stage, (_s, a) => a.a !== 'power' || set.includes(a.power))) as readonly Power[];
+}
+
+/**
+ * The smallest capacity that solves the stage from `from` (metric only): with capacity k a lasting power can be
+ * used only while fewer than k effects are active, so this keeps those moves of the exploration only. Exact while no
+ * condition reads the capacity flag (the caller checks); `most` (the capacity at entry) always succeeds.
+ */
+function smallestCapacity(x: Exploration, from: number, id: string, stage: number, most: number): number {
+  let k = 0;
+  while (k < most && !solvesWithin(x, from, id, stage, (s, a) => a.a !== 'power' || a.power === 'rewind' || inUse(s) < k)) k++;
+  return k;
+}
+
+/**
+ * P16: explores the room again with the interpreter, from every entry context with its capacity flag set to
+ * `capacity` (the room restarted under it, so its entry is exact even if content reads the flag), within the room
+ * and stage. Returns the first entry from which the stage is still solved, -1 if none is, or 'budget' when more than
+ * `budget` states would be needed (contexts that differ only in their capacity share their states). Exported for tests.
+ */
+export function solvesAtCapacity(c: Compiled, x: Exploration, entries: readonly number[], id: string, stage: number, capacity: number, budget: number): number | 'budget' {
+  const flag = (c.adv.time as { capacity: string }).capacity;
+  const seen = new Set<string>();
+  for (const j of entries) {
+    const s = structuredClone(x.states[j] as AState);
+    if (capacity > 0) s.flags[flag] = capacity;
+    else delete s.flags[flag];
+    const queue = moves(c, s).filter((m) => m.action.a === 'resetRoom').map((m) => m.next);
+    for (const q of queue) seen.add(keyOf(q));
+    while (queue.length > 0) {
+      for (const m of moves(c, queue.pop() as AState)) {
+        const t = m.next;
+        if ((t.stages[id] ?? 0) > stage) return j;
+        const key = keyOf(t);
+        if (t.room?.id !== id || seen.has(key)) continue;
+        if (seen.size >= budget) return 'budget';
+        seen.add(key);
+        queue.push(t);
+      }
+    }
+  }
+  return -1;
 }
 
 /** Fewest beats from state `from` until stage `stage` of room `id` is solved, moving only inside the room (-1: never). */
@@ -374,6 +515,7 @@ export function checkAdventure(adv: Adventure, opts: CheckOptions = {}): CheckRe
     return { errors: [(e as Error).message], warnings, metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {}, rooms: {} } };
   }
   staticChecks(c, opts, errors, warnings);
-  const metrics = dynamicChecks(c, explore(c, opts.budget ?? DEFAULT_BUDGET), errors, warnings);
+  const budget = opts.budget ?? DEFAULT_BUDGET;
+  const metrics = dynamicChecks(c, explore(c, budget), errors, warnings, budget);
   return { errors, warnings, metrics };
 }

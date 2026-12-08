@@ -1,6 +1,6 @@
 import {
   POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type EraLink, type Hotspot, type Duel, type Network, type Rule,
-  type Scene, type TimeObject, type TimeRoom, type Verb
+  type Scene, type TimeNeeds, type TimeObject, type TimeRoom, type Verb
 } from './types';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
@@ -497,6 +497,13 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
     if (!POWERS.includes(power as (typeof POWERS)[number])) fail(`time: unknown power "${power}"`);
     if (flag === undefined || !flags.has(flag)) fail(`time: power "${power}" flag "${flag}" is not a flag`);
   }
+  // Checker metadata (design § 9.8, *Powers and capacity*): what a stage can demand at most.
+  const granted = Object.keys(time.powers).length;
+  const most = flags.get(time.capacity) ?? 0;
+  const needs = (n: TimeNeeds | undefined, where: string): void => {
+    if (n?.powers !== undefined && (!Number.isInteger(n.powers) || n.powers < 1 || n.powers > granted)) fail(`${where}: needs.powers must be an integer 1…${granted} (the powers the device has)`);
+    if (n?.capacity !== undefined && (!Number.isInteger(n.capacity) || n.capacity < 1 || n.capacity > most)) fail(`${where}: needs.capacity must be an integer 1…${most} (the capacity flag's max)`);
+  };
   for (const room of time.rooms) {
     const where = `time room "${room.id}"`;
     if (!isId(room.id)) fail(`time room id "${room.id}" is not a valid id`);
@@ -507,6 +514,8 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
     roomOfScene.set(room.scene, room.id);
     if (room.stages.length === 0 || room.stages.length > TIME_CAPS.stages) fail(`${where} needs 1–${TIME_CAPS.stages} stages`);
     if (room.realtime !== undefined && typeof room.realtime !== 'boolean') fail(`${where}: realtime must be true or false`);
+    needs(room.needs, where);
+    room.stages.forEach((st, n) => needs(st.needs, `${where} stage ${n}`));
     if (room.objects.length === 0 || room.objects.length > TIME_CAPS.objects) fail(`${where} needs 1–${TIME_CAPS.objects} time objects`);
     if (room.objects.filter((o) => o.rewindable).length > TIME_CAPS.rewindable) fail(`${where}: more than ${TIME_CAPS.rewindable} rewindable objects`);
     const spots = new Set<string>();
