@@ -485,18 +485,39 @@ describe('Adventure B (chapters 1–6): content', () => {
   /**
    * Exhaustive search of a room from its entry (every in-room action, Reset room and leaving left out): can the stage be
    * solved with the given capacity? Room states are compared without the beat, so the search is finite.
+   *
+   * A fast cross-check only: the authority for "no way with fewer powers or less capacity" is the checker's P15/P16 over
+   * the whole adventure's graph (content.slow.test.ts). To stay fast, the search leaves out moves that cost no beat and
+   * cannot move a room object (deductions, combinations, examining). That is checked, not assumed: in every explored
+   * state, each such move must leave the room run, the flags, the items and the used items exactly as they were — it
+   * may only add text and clues — so it can unlock no room move the search would miss.
    */
+  const SKIPPED_UNCHECKED = ['resetRoom', 'travel', 'hint', 'select'];
+  const SKIPPED_CHECKED = ['deduce', 'combine', 'examine'];
+  const roomRelevant = (x: AdventureState) => JSON.stringify([x.time?.room ?? null, x.flags, x.items, x.used]);
   const solvable = (entry: AdventureState, capacity: number): boolean => {
     const s0: AdventureState = { ...entry, flags: { ...entry.flags, capacity } };
     const room = s0.time?.room?.id as string;
     const key = (x: AdventureState) => JSON.stringify({ ...x.time?.room, beat: 0 });
     const seen = new Set([key(s0)]);
+    const checkedOnce = new Set<string>();
     const queue = [s0];
     while (queue.length > 0) {
       const x = queue.shift() as AdventureState;
+      const before = roomRelevant(x);
       for (const a of available(c, x)) {
         // Moves that cannot change a running room (no beat, no object) are left out: the search stays fast.
-        if (['resetRoom', 'travel', 'hint', 'select', 'deduce', 'combine', 'examine'].includes(a.a)) continue;
+        if (SKIPPED_UNCHECKED.includes(a.a)) continue;
+        if (SKIPPED_CHECKED.includes(a.a)) {
+          // Deductions and combinations read no room object and the global state is fixed while the room runs (only a
+          // solved stage changes it), so each is checked once per search; examining may read objects: once per state.
+          const id = JSON.stringify(a);
+          if (a.a !== 'examine' && checkedOnce.has(id)) continue;
+          checkedOnce.add(id);
+          const r = step(c, x, a);
+          if (r.out.ok && roomRelevant(r.state) !== before) expect.fail(`skipped move ${id} changes the room, flags or items`);
+          continue;
+        }
         const r = step(c, x, a);
         if (!r.out.ok) continue;
         if ((r.state.time?.stages[room] ?? 0) > 0) return true;
