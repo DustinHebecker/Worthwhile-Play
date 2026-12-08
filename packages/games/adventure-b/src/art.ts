@@ -1,5 +1,6 @@
 import { svg, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_ART } from './art-bronze';
+import { HARBOUR_ART } from './art-harbour';
 import { DUCT, LAB, SHAPES } from './structure';
 
 /**
@@ -604,8 +605,9 @@ const SCENES: Readonly<Record<string, (state: St) => SVGGElement>> = { bay, duct
 
 export const stationArt: ArtProvider = {
   render(scene: Scene, state: St): SVGElement {
-    // Chapter 2's scenes live in art-bronze.ts (looked up here, not at import, so the two modules may load in any order).
-    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id];
+    // Chapters 2 and 3 live in art-bronze.ts and art-harbour.ts (looked up here, not at import, so the modules may load
+    // in any order).
+    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id];
     return draw ? draw(state) : g({});
   }
 };

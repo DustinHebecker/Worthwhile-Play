@@ -7,11 +7,17 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * Now that moment is the chapter turn: the fold pulls the technician to the hill settlement (story travel). A save
  * that ended there continues on the hill, as the new chapter exit leaves it; every other version-1 save is already a
  * valid version-2 save (ids are append-only; the eras are derived from the scene, so a save needs nothing for them).
+ *
+ * 2 → 3 (chapter 3 added, the harbour town): chapter 2 used to end the game when the new stone stood in the circle.
+ * Now that moment is the chapter turn: the fold carries the technician on to the harbour quay (story travel, era
+ * `harbour`). A save that ended there continues on the quay, as the new chapter exit leaves it (the circle's stage is
+ * solved and its room run already cleared); every other version-2 save is already a valid version-3 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s['visited']).includes(scene) ? list(s['visited']) : [...list(s['visited']), scene]);
 
 export const MIGRATIONS: ContentMigrations = {
-  1: (s) => (s['ended'] === 'slice-end' ? { ...s, ended: null, dialogue: null, scene: 'hill', visited: visit(s, 'hill') } : s)
+  1: (s) => (s['ended'] === 'slice-end' ? { ...s, ended: null, dialogue: null, scene: 'hill', visited: visit(s, 'hill') } : s),
+  2: (s) => (s['ended'] === 'circle-end' ? { ...s, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') } : s)
 };
