@@ -40,7 +40,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   Solving locks the ninth pylon; the tuner's diamond glows on its core — the founding fact `ninth-set` (era
  *   `founding`), carried to the station's present by the link `ninth-mark` (read by nothing yet; for chapter 9).
  *
- * The chapter ends at the locked ninth pylon (for now the ending `founding-end`, pointing to chapter 7).
+ * The chapter ends at the locked ninth pylon; the fold carries the technician on to the harbour, decades after the brig
+ * sailed (the chapter turn into chapter 7, `harbour-late.ts`).
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
@@ -215,7 +216,8 @@ export const WEDGE: TimeRoom = {
       entry: { sway: 'leaning' },
       goal: { obj: 'wedges', is: 'locked' },
       failure: { obj: 'wedges', is: 'sprung' },
-      solved: [{ learn: 'your-mark' }, { set: 'ninth-set', to: 1 }]
+      // The chapter turn: the fold carries the technician back to the harbour town, decades after the brig sailed (chapter 7).
+      solved: [{ learn: 'your-mark' }, { set: 'ninth-set', to: 1 }, { travelEra: 'harbour-late', at: 'late-quay' }]
     }
   ]
 };

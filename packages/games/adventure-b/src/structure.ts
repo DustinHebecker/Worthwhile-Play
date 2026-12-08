@@ -2,6 +2,7 @@ import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
 import { ENGINEER, FOUNDING_GOALS, FOUNDING_SCENES, HOIST, RAISE, WEDGE } from './founding';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbour';
+import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD, SUCCESSOR } from './harbour-late';
 import { CHIEF, ILO_NIGHT, NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from './night';
 import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
 
@@ -33,7 +34,7 @@ import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
  * Chapter 2 (the Bronze-Age site) is in `bronze.ts`, chapter 3 (the harbour town, hasten and combinations) in
  * `harbour.ts`, chapter 4 (the station now, changed by what you did) in `now.ts`, chapter 5 (the calibration night, the
  * same places hours before the accident) in `night.ts`, chapter 6 (the founding: the anchor ring under construction, the ninth pylon set with the tuner) in
- * `founding.ts`; this file joins them into one adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
+ * `founding.ts`, chapter 7 (the harbour, decades later: the old brig's log saved, the brig docked) in `harbour-late.ts`; this file joins them into one adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
  * show the changed station (the bulkhead opens, the log reaches back to the founding charter, Ilo knows a new history).
  *
  * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
@@ -123,7 +124,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 6,
+  contentVersion: 7,
   // One story travel per chapter turn of the planned 13 chapters (owner 2026-12-08), plus a little room (§ 9.1).
   maxEraTravels: 14,
   start: { scene: 'bay', items: ['tuner'] },
@@ -155,11 +156,17 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 6 (the founding): the engineer trusts you (you know what the interlock is for).
     trusted: { max: 1 },
     // A fact of the founding: the ninth pylon is wedged, its core marked with your tuner's diamond.
-    'ninth-set': { max: 1, era: 'founding' }
+    'ninth-set': { max: 1, era: 'founding' },
+    // Chapter 7 (the harbour, decades later): the harbour master lets you down to the brig (the plan told).
+    'wall-ready': { max: 1 },
+    // Facts of the harbour decades later: the brig's log saved from the water; the brig home in the dock.
+    'log-saved': { max: 1, era: 'harbour-late' },
+    'brig-home': { max: 1, era: 'harbour-late' }
   },
   // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed → (chapter 5) the
-  // calibration night, hours before chapter 1 → (chapter 6) the founding of the station.
-  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }],
+  // calibration night, hours before chapter 1 → (chapter 6) the founding of the station → (chapter 7) the harbour,
+  // decades after the brig first sailed (before the founding).
+  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'harbour-late' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }],
   links: [
     // Chapter 4 (station now, changed): the stone raised in the Bronze Age still stands, so the founders copied a whole
     // circle into the station's anchor — the spine is steady, the bulkhead opens, the ninth pylon holds the stone's core.
@@ -178,9 +185,14 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 6: the stone raised in the Bronze Age stands, so the ninth core could be drilled from it.
     { id: 'stone-cores', era: 'founding', when: { flag: 'stone-raised' } },
     // For the later chapters back in the station: the ninth pylon set with your mark (read by nothing yet; chapter 9).
-    { id: 'ninth-mark', era: 'now', when: { flag: 'ninth-set' } }
+    { id: 'ninth-mark', era: 'now', when: { flag: 'ninth-set' } },
+    // Chapter 7 (the harbour, decades later): the brig comes home, old and patched, only because she once crossed the bar.
+    { id: 'brig-returns', era: 'harbour-late', when: { flag: 'brig-sailed' } },
+    // For the later chapters back in the station: the log saved from the water, with the line the archive copy lacks
+    // (read by nothing yet; chapter 9).
+    { id: 'log-kept', era: 'now', when: { flag: 'log-saved' } }
   ],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }, { id: 'log' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -216,7 +228,10 @@ export const ADVENTURE_B: Adventure = {
     { id: 'two-strangers' },
     { id: 'line-kept' },
     { id: 'other-stranger' },
-    { id: 'your-mark' }
+    { id: 'your-mark' },
+    { id: 'stern-locker' },
+    { id: 'mend-plan' },
+    { id: 'second-line' }
   ],
   scenes: [
     {
@@ -334,7 +349,8 @@ export const ADVENTURE_B: Adventure = {
     ...HARBOUR_SCENES,
     ...NOW_SCENES,
     ...NIGHT_SCENES,
-    ...FOUNDING_SCENES
+    ...FOUNDING_SCENES,
+    ...HARBOUR_LATE_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
@@ -346,7 +362,10 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 5: the recording runs one beat behind this night.
     { clues: ['night-record', 'night-clock'], rules: [{ then: [{ learn: 'beat-early' }] }] },
     // Chapter 6: the founders' design note + what you saw at the switch — fired at 11, it would have cut the anchor's line.
-    { clues: ['interlock-note', 'marked-switch'], rules: [{ then: [{ learn: 'line-kept' }] }] }
+    { clues: ['interlock-note', 'marked-switch'], rules: [{ then: [{ learn: 'line-kept' }] }] },
+    // Chapter 7: the log in the stern locker, and she must stay whole + what rewind does ⇒ break her open with the years,
+    // take the log, rewind her whole.
+    { clues: ['stern-locker', 'rewind-rule'], rules: [{ then: [{ learn: 'mend-plan' }] }] }
   ],
   dialogues: [
     {
@@ -374,7 +393,8 @@ export const ADVENTURE_B: Adventure = {
     ILO_NOW,
     ILO_NIGHT,
     CHIEF,
-    ENGINEER
+    ENGINEER,
+    SUCCESSOR
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -388,7 +408,8 @@ export const ADVENTURE_B: Adventure = {
     ...HARBOUR_GOALS,
     ...NOW_GOALS,
     ...NIGHT_GOALS,
-    ...FOUNDING_GOALS
+    ...FOUNDING_GOALS,
+    ...HARBOUR_LATE_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
@@ -396,13 +417,14 @@ export const ADVENTURE_B: Adventure = {
     { id: 'harbour', done: { flag: 'brig-sailed' } },
     { id: 'changed', done: { flag: 'recorder-woken' } },
     { id: 'night', done: { flag: 'night-seen' } },
-    { id: 'founding', done: { flag: 'ninth-set' } }
+    { id: 'founding', done: { flag: 'ninth-set' } },
+    { id: 'harbour-late', done: { flag: 'brig-home' } }
   ],
-  // For now the adventure ends with chapter 6; chapter 7 (the harbour, decades later) continues from here with a migration.
-  endings: [{ id: 'founding-end', when: { flag: 'ninth-set' } }],
+  // For now the adventure ends with chapter 7; chapter 8 (the hill, generations later) continues from here with a migration.
+  endings: [{ id: 'harbour-late-end', when: { flag: 'brig-home' } }],
   time: {
     capacity: 'capacity',
     powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
-    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE]
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE, LATE_WALL, LATE_YARD, LATE_LOCK]
   }
 };

@@ -167,6 +167,7 @@ export const HARBOUR_SCENES: readonly Scene[] = [
     id: 'quay',
     region: 'harbour',
     era: 'harbour',
+    location: 'quay',
     onEnter: [{ when: { not: { visited: 'yard' } } }, {}],
     hotspots: [
       {
@@ -201,6 +202,7 @@ export const HARBOUR_SCENES: readonly Scene[] = [
     id: 'yard',
     region: 'harbour',
     era: 'harbour',
+    location: 'yard',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [
@@ -225,6 +227,7 @@ export const HARBOUR_SCENES: readonly Scene[] = [
     id: 'lock',
     region: 'harbour',
     era: 'harbour',
+    location: 'lock',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [
@@ -260,6 +263,7 @@ export const HARBOUR_SCENES: readonly Scene[] = [
     id: 'wall',
     region: 'harbour',
     era: 'harbour',
+    location: 'wall',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [

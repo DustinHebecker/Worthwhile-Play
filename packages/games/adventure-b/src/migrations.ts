@@ -30,6 +30,12 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * the station's spine under construction (era `founding`). A save that ended there continues at the half-built anchor
  * ring, as the new chapter exit leaves it (the rig's stage solved and its run cleared, nothing else set on arrival), so
  * the save equals a new playthrough at the turn; every other version-5 save is already a valid version-6 save.
+ *
+ * 6 → 7 (chapter 7 added, the harbour decades later): chapter 6 used to end the game when the wedges locked at the ninth
+ * pylon. Now that moment is the chapter turn: the fold carries the technician back to the harbour town, decades after
+ * the brig first sailed (era `harbour-late`). A save that ended there continues on that quay, as the new chapter exit
+ * leaves it (the wedging's stage solved and its run cleared, nothing set on arrival), so the save equals a new
+ * playthrough at the turn; every other version-6 save is already a valid version-7 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -47,5 +53,6 @@ export const MIGRATIONS: ContentMigrations = {
     s['ended'] === 'station-end'
       ? { ...s, ended: null, dialogue: null, scene: 'night-bay', visited: visit(s, 'night-bay'), clues: learn(s, 'night-record') }
       : s,
-  5: (s) => (s['ended'] === 'night-end' ? { ...s, ended: null, dialogue: null, scene: 'found-spine', visited: visit(s, 'found-spine') } : s)
+  5: (s) => (s['ended'] === 'night-end' ? { ...s, ended: null, dialogue: null, scene: 'found-spine', visited: visit(s, 'found-spine') } : s),
+  6: (s) => (s['ended'] === 'founding-end' ? { ...s, ended: null, dialogue: null, scene: 'late-quay', visited: visit(s, 'late-quay') } : s)
 };

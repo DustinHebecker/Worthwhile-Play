@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -550,11 +550,84 @@ test('adventure-b: chapter 6 (the founding) can be played by tapping, with ridin
   await expect(id(page, 'time-effect-sway')).toBeVisible();
   await expect(id(page, 'time-effect-ram')).toBeVisible();
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
-  // The ninth pylon is wedged, your mark on its core: the chapter screen, and for now the end of the adventure.
+  // The ninth pylon is wedged, your mark on its core: the chapter screen, then the fold carries the technician on to the
+  // harbour, decades later.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.wedge.solved.0'));
   await expect(root(page)).toContainText(text('chapter.founding'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['ninth-set']]; }).toEqual(['founding-end', 6, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['ninth-set'], s.scene]; }).toEqual([null, 6, 1, 'late-quay']);
+});
+
+test('adventure-b: chapter 7 (the harbour, decades later) can be played by tapping, breaking open and mending, and a reload below the wall', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-quay.name'));
+  await expect(id(page, 'era')).toContainText(text('era.harbour-late.name'));
+  // The old brig came home because she once sailed; the harbour master tells what happened to her.
+  await tap(page, 'brig', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.late-quay.brig.examine.0'));
+  await tap(page, 'wall-path', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.late-quay.wall-path.use.2'));
+  await tap(page, 'master', 'talk');
+  for (const o of ['brig', 'bye']) await id(page, `opt-${o}`).click();
+  // The deduction: the stern locker + the rewind rule, told to the harbour master; down to the brig.
+  await connect(page, 'stern-locker', 'rewind-rule');
+  await expect(root(page)).toContainText(text('deduce.rewind-rule.stern-locker.0'));
+  await tap(page, 'master', 'talk');
+  for (const o of ['mend', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'wall-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-wall.name'));
+  // Below the wall (real time, paused on entry): hasten the stern open, slow the flood — then close the page.
+  await expect(id(page, 'clock-status')).toBeVisible();
+  await id(page, 'time-hasten-stern').click();
+  await id(page, 'time-slow-flood').click();
+  await expect(id(page, 'time-state-stern')).toHaveText(text('obj.stern.split'));
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ stern: 'hasten', flood: 'slow' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-wall.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'time-effect-stern')).toBeVisible();
+  await expect(id(page, 'time-effect-flood')).toBeVisible();
+  // Release the stern before it falls apart, prise the log out and take it, then rewind the stern to whole.
+  await id(page, 'time-release-stern').click();
+  await tap(page, 'locker', 'use');
+  await tap(page, 'locker', 'take');
+  await expect(id(page, 'time-state-log-box')).toHaveText(text('obj.log-box.carried'));
+  await id(page, 'time-rewind-stern-2').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-quay.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.late-wall.solved.0'));
+  // The log read with the harbour master: the line the station's copy lacks.
+  await tap(page, 'master', 'talk');
+  for (const o of ['log', 'bye']) await id(page, `opt-${o}`).click();
+  await expect(root(page)).toContainText(text('clue.second-line'));
+  await tap(page, 'yard-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-yard.name'));
+  // The yard (slow, then hold): slowed, the jib stops over the lighter; held there, the block goes down in two turns.
+  await id(page, 'time-slow-jib').click();
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-jib')).toHaveText(text('obj.jib.lighter'));
+  await id(page, 'time-release-jib').click();
+  await id(page, 'time-hold-jib').click();
+  await tap(page, 'winch', 'use');
+  await tap(page, 'winch', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-quay.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.late-yard.solved.0'));
+  // The lock (hold + rewind): hold the brig, let the flood lift her, heave her in, take the flood back.
+  await tap(page, 'lock-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.late-lock.name'));
+  await id(page, 'time-hold-old-brig').click();
+  for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-old-brig')).toHaveText(text('obj.old-brig.afloat'));
+  await tap(page, 'capstan', 'use');
+  await expect(id(page, 'time-state-old-brig')).toHaveText(text('obj.old-brig.docked'));
+  await id(page, 'time-rewind-late-tide-5').click();
+  // The brig on the blocks in the dock: the chapter screen, and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.late-lock.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.harbour-late'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['log-saved'], s.flags['brig-home']]; }).toEqual(['harbour-late-end', 7, 1, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {

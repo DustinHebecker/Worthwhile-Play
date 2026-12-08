@@ -15,35 +15,35 @@ import { box, defs, effectOf, ell, ellipse, g, hash, line, linear, objectState, 
 // ---------------------------------------------------------------------------------------------------------
 // Palette
 
-const SHADOW = '#141a1f';
-const SKY_TOP = '#8ea3b4';
-const SKY_LOW = '#dfe3da';
-const STONE = '#8f8a80';
-const STONE_D = '#5f5b54';
-const STONE_L = '#bdb6a6';
-const TIMBER = '#7a5634';
-const TIMBER_D = '#4a3320';
-const TAR = '#2a2622';
-const ROPE = '#cdb489';
-const WATER = '#55706f';
-const WATER_D = '#3b5250';
-const MUD = '#6e5f48';
-const SAIL = '#e8e0c8';
-const BRASS = '#c9a04a';
-const ROOF = '#7d4a3a';
-const FOG = '#eef0ec';
+export const SHADOW = '#141a1f';
+export const SKY_TOP = '#8ea3b4';
+export const SKY_LOW = '#dfe3da';
+export const STONE = '#8f8a80';
+export const STONE_D = '#5f5b54';
+export const STONE_L = '#bdb6a6';
+export const TIMBER = '#7a5634';
+export const TIMBER_D = '#4a3320';
+export const TAR = '#2a2622';
+export const ROPE = '#cdb489';
+export const WATER = '#55706f';
+export const WATER_D = '#3b5250';
+export const MUD = '#6e5f48';
+export const SAIL = '#e8e0c8';
+export const BRASS = '#c9a04a';
+export const ROOF = '#7d4a3a';
+export const FOG = '#eef0ec';
 /** Pale warm rim: marks the things you can use. */
-const RIM = '#fbeec6';
+export const RIM = '#fbeec6';
 
 const S = HARBOUR_SHAPES;
 /** The entry of a per-state table, or a fallback (the tables cover every state; the fallback keeps the types total). */
-const pick = <T>(table: Readonly<Record<string, T>>, key: string, fallback: T): T => table[key] ?? fallback;
+export const pick = <T>(table: Readonly<Record<string, T>>, key: string, fallback: T): T => table[key] ?? fallback;
 
 // ---------------------------------------------------------------------------------------------------------
 // Shared harbour parts
 
 /** Sea sky with a soft high glow. */
-function sky(id: string, horizon: number): SVGGElement {
+export function sky(id: string, horizon: number): SVGGElement {
   return g(
     {},
     defs(linear(`${id}-sky`, [[0, SKY_TOP], [0.8, SKY_LOW], [1, '#eef0e6']]), radial(`${id}-sun`, [[0, '#fffbe8', 0.7], [1, '#fffbe8', 0]])),
@@ -53,7 +53,7 @@ function sky(id: string, horizon: number): SVGGElement {
 }
 
 /** A row of warehouses: walls, pitched roofs, loading doors (three elements). */
-function warehouses(x0: number, base: number, count: number, w: number, h: number, seed: number): SVGGElement {
+export function warehouses(x0: number, base: number, count: number, w: number, h: number, seed: number): SVGGElement {
   const walls = range(count)
     .map((i) => box(x0 + i * w, base - h - hash(i, seed) * 40, w - 6, h + hash(i, seed) * 40))
     .join('');
@@ -70,7 +70,7 @@ function warehouses(x0: number, base: number, count: number, w: number, h: numbe
 }
 
 /** Coursed stone: a block, its courses and joints (two elements). */
-function masonry(x: number, y: number, w: number, h: number, seed: number, fill = STONE): SVGGElement {
+export function masonry(x: number, y: number, w: number, h: number, seed: number, fill = STONE): SVGGElement {
   let joints = '';
   for (let r = 0; r * 34 < h; r++) {
     joints += seg(x, y + r * 34, x + w, y + r * 34);
@@ -83,11 +83,11 @@ function masonry(x: number, y: number, w: number, h: number, seed: number, fill 
 }
 
 /** A small person (people are present, never in danger). */
-const figure = (x: number, base: number, s = 1): string =>
+export const figure = (x: number, base: number, s = 1): string =>
   ell(x, base - 44 * s, 7 * s, 8 * s) + poly([[x - 11 * s, base], [x - 7 * s, base - 34 * s], [x + 7 * s, base - 34 * s], [x + 11 * s, base]]);
 
 /** A two-masted brig seen from the side; `sails`: furled on the yards, loose (hanging) or set (full). */
-function brig(x: number, waterline: number, s: number, sails: 'furled' | 'loose' | 'set'): SVGGElement {
+export function brig(x: number, waterline: number, s: number, sails: 'furled' | 'loose' | 'set'): SVGGElement {
   const hull = `M${r1(x - 170 * s)} ${r1(waterline - 40 * s)}L${r1(x + 190 * s)} ${r1(waterline - 46 * s)}Q${r1(x + 170 * s)} ${r1(waterline + 18 * s)} ${r1(x + 120 * s)} ${r1(waterline + 22 * s)}L${r1(x - 130 * s)} ${r1(waterline + 22 * s)}Q${r1(x - 168 * s)} ${r1(waterline)} ${r1(x - 170 * s)} ${r1(waterline - 40 * s)}Z`;
   const masts = [x - 60 * s, x + 70 * s];
   const spars = masts.map((m) => seg(m, waterline - 40 * s, m, waterline - 330 * s)).join('') + seg(x + 190 * s, waterline - 46 * s, x + 300 * s, waterline - 110 * s);
@@ -108,7 +108,7 @@ function brig(x: number, waterline: number, s: number, sails: 'furled' | 'loose'
 }
 
 /** A dashed brace ring: the art's sign of a held thing (the view draws the effect glyph). */
-const brace = (cx: number, cy: number, rx: number, ry: number): SVGElement =>
+export const brace = (cx: number, cy: number, rx: number, ry: number): SVGElement =>
   ellipse(cx, cy, rx, ry, 'none', { stroke: RIM, 'stroke-width': 4, 'stroke-dasharray': '30 16', class: 'advb-brace' });
 
 // ---------------------------------------------------------------------------------------------------------
