@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type Action, type AdventureState } from '@wp/adventure-engine';
 import { objectState, stationArt } from '../src/art';
+import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { ADVENTURE_B, DUCT, LAB } from '../src/structure';
-import { BAY_WALK, DUCT_WALK, RING_WALK, WALKTHROUGH } from './walkthrough';
+import { BAY_WALK, CHAPTER_1_WALK, CIRCLE_WALK, DUCT_WALK, HILL_WALK, QUARRY_WALK, RING_WALK, RIVER_WALK, WALKTHROUGH } from './walkthrough';
+
+const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
 describe('adventure B art', () => {
   const c = compile(ADVENTURE_B);
@@ -30,7 +33,7 @@ describe('adventure B art', () => {
       expect(new Set(ids).size).toBe(ids.length);
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
-    expect(new Set(states.map((x) => x.scene))).toEqual(new Set(['bay', 'duct', 'ring', 'lab']));
+    expect(new Set(states.map((x) => x.scene))).toEqual(new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle']));
   });
 
   it('draws nothing for an unknown scene', () => {
@@ -121,7 +124,76 @@ describe('adventure B art', () => {
   });
 
   it('uses no randomness', () => {
-    const src = readFileSync(join(__dirname, '../src/art.ts'), 'utf8');
-    expect(src).not.toMatch(/Math\.random/);
+    for (const f of ['art.ts', 'art-bronze.ts']) expect(readFileSync(join(__dirname, '../src', f), 'utf8')).not.toMatch(/Math\.random/);
+  });
+
+  // ── Chapter 2: the Bronze-Age site ──────────────────────────────────────────────────────────────
+
+  const atHill = play(CHAPTER_1_WALK);
+  const afterHill = play(HILL_WALK, atHill);
+  const inQuarry = play(QUARRY_WALK.slice(0, 1), afterHill);
+  const inRiver = play([...QUARRY_WALK, ...RIVER_WALK.slice(0, 1)], afterHill);
+  const inCircle = play([...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK.slice(0, 1)], afterHill);
+  const at = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
+
+  it('hill: the lifting frame stands on the crest once the beam is up, the packing stones once they are fetched', () => {
+    expect(draw(atHill).querySelector('.advb-hill-frame')).toBeNull();
+    expect(draw(atHill).querySelector('.advb-hill-packers')).toBeNull();
+    const back = play([...QUARRY_WALK, ...RIVER_WALK], afterHill);
+    expect(back.scene).toBe('hill');
+    expect(draw(back).querySelector('.advb-hill-frame')).not.toBeNull();
+    expect(draw(back).querySelector('.advb-hill-packers')).not.toBeNull();
+  });
+
+  it('quarry: the slab moves from the brink across the crack and breaks in it; the rope goes loose; your place follows', () => {
+    expect([at(inQuarry, 'advb-slab'), at(inQuarry, 'advb-rope')]).toEqual(['brink', 'tied']);
+    const freed = play([{ a: 'use', hs: 'stake' }], inQuarry);
+    expect([at(freed, 'advb-slab'), at(freed, 'advb-rope')]).toEqual(['across', 'free']);
+    const down = play([{ a: 'use', hs: 'slope' }], freed);
+    expect(at(down, 'advb-slab')).toBe('cracked');
+    expect(draw(down).querySelector('.advb-you')?.getAttribute('data-at')).toBe('foot');
+    const shapes = [inQuarry, freed, down].map((st) => draw(st).querySelector('.advb-slab path')?.getAttribute('d'));
+    expect(new Set(shapes).size).toBe(3);
+    expect(objectState(down, QUARRY, 'slab')).toBe('cracked');
+  });
+
+  it('river: the raft drifts along the river and breaks on the rocks; the beam lies on the bank, rides on the raft, comes ashore', () => {
+    const states = [inRiver, ...range(5).map((n) => play([{ a: 'wait', beats: n + 1 }], inRiver))];
+    expect(states.map((st) => at(st, 'advb-raft'))).toEqual(['landing', 'midstream', 'bend', 'rapids', 'broken', 'broken']);
+    expect(at(inRiver, 'advb-beam')).toBe('bank');
+    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'beam' }], inRiver);
+    expect(draw(loaded).querySelector('.advb-raft .advb-beam')?.getAttribute('data-state')).toBe('loaded');
+    expect(objectState(loaded, RIVER, 'beam')).toBe('loaded');
+    // Without a room in progress (the stage solved) it draws the entry state.
+    expect(objectState({ ...loaded, time: { stages: {}, room: null } }, RIVER, 'raft')).toBe('landing');
+  });
+
+  it('circle: the boulder rolls along its groove, the stone stands, a held stone gets a dashed brace, the pit fills and packs', () => {
+    expect([at(inCircle, 'advb-rammer'), at(inCircle, 'advb-stone'), at(inCircle, 'advb-pit'), at(inCircle, 'advb-chock')]).toEqual(['chocked', 'lying', 'open', 'in']);
+    const up = play(CIRCLE_WALK.slice(1, 3), inCircle);
+    expect([at(up, 'advb-rammer'), at(up, 'advb-stone'), at(up, 'advb-chock')]).toEqual(['taut', 'upright', 'out']);
+    expect(draw(up).querySelector('.advb-brace')).toBeNull();
+    const held = play(CIRCLE_WALK.slice(3, 4), up);
+    expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
+    expect(at(held, 'advb-rammer')).toBe('below');
+    const filled = play(CIRCLE_WALK.slice(4, 5), held);
+    expect(at(filled, 'advb-pit')).toBe('filled');
+    const leaning = play([{ a: 'wait', beats: 1 }], up);
+    const down = play([{ a: 'wait', beats: 1 }], leaning);
+    expect([at(leaning, 'advb-stone'), at(down, 'advb-stone')]).toEqual(['leaning', 'down']);
+    const outlines = [inCircle, up, leaning, down].map((st) => draw(st).querySelector('.advb-stone path')?.getAttribute('d'));
+    expect(new Set(outlines).size).toBe(4);
+    expect(objectState(down, CIRCLE, 'stone')).toBe('down');
+    // No mark of its own (the engine view draws marks).
+    expect(draw(held).querySelector('.advb-mark')).toBeNull();
+  });
+
+  it('draws every chapter-2 room state within the node budget', () => {
+    const extra = [inQuarry, inRiver, inCircle, play(CIRCLE_WALK.slice(1, 5), inCircle), play([{ a: 'wait', beats: 5 }], inRiver)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(40);
+      expect(n, st.scene).toBeLessThan(400);
+    }
   });
 });
