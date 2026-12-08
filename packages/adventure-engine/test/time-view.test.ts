@@ -312,16 +312,23 @@ describe('waiting and resetting', () => {
 });
 
 describe('ways on, in the picture', () => {
-  it('every place with use or take that is not a device target gets a labelled button; open ones are solid with ▸', () => {
+  it('every place with use or take that is not a device target gets a button labelled with its verb; open ones are solid with ▸', () => {
     const v = setup();
     v.at('duct-door', 'use');
     expect(v.q('way-fan')).toBeNull();
     const crawl = v.q('way-crawl');
     expect(crawl?.classList.contains('wp-adv__way--closed')).toBe(true);
-    expect(crawl?.textContent).toBe('en:hs.duct.crawl.name (not possible at the moment)');
+    expect(crawl?.classList.contains('wp-adv__way--exit')).toBe(false);
+    expect(crawl?.textContent).toBe('en:hs.duct.crawl.way.use (not possible at the moment)');
+    expect(crawl?.querySelector('[dir="auto"]')?.textContent).toBe('en:hs.duct.crawl.way.use');
+    // A way out of the scene: a compact arrow at the picture's nearest edge; without a label, the place's name.
     const back = v.q('way-back');
     expect(back?.classList.contains('wp-adv__way--open')).toBe(true);
-    expect(back?.textContent).toBe('en:hs.duct.back.name ▸');
+    expect(back?.classList.contains('wp-adv__way--exit')).toBe(true);
+    expect(back?.classList.contains('wp-adv__way--left')).toBe(true);
+    expect(back?.textContent).toBe('← en:hs.duct.back.name');
+    expect(back?.querySelector('[aria-hidden="true"]')?.textContent).toBe('←');
+    expect(back?.style.getPropertyValue('left')).toBe('0.375rem');
     expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--time')).toBe(true);
     expect(v.q('spot-fan')?.getAttribute('class')).toContain('wp-adv__spot--device');
     expect(v.q('spot-crawl')?.getAttribute('class')).not.toContain('wp-adv__spot--device');
@@ -331,7 +338,7 @@ describe('ways on, in the picture', () => {
     expect(v.q('outcome')?.textContent).toContain('en:hs.duct.crawl.use.2');
   });
 
-  it('a way the last action opened is marked "now", and a line says so; the next action clears the mark', () => {
+  it('a way the last action made possible pulses once (no badge) and a neutral line says so; the next action clears it', () => {
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait');
@@ -340,8 +347,8 @@ describe('ways on, in the picture', () => {
     const crawl = v.q('way-crawl');
     expect(crawl?.classList.contains('wp-adv__way--open')).toBe(true);
     expect(crawl?.classList.contains('wp-adv__way--fresh')).toBe(true);
-    expect(crawl?.querySelector('.wp-adv__way-new')?.textContent).toBe('now');
-    expect([...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(['Beat 3: en:hs.duct.fan.name held.', 'Now possible: en:hs.duct.crawl.name']);
+    expect(crawl?.textContent).toBe('en:hs.duct.crawl.way.use ▸');
+    expect([...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(['Beat 3: en:hs.duct.fan.name held.', 'You could try now: en:hs.duct.crawl.way.use']);
     v.click('way-crawl');
     expect(v.q('way-crawl')?.classList.contains('wp-adv__way--fresh')).toBe(false);
     expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.inside');

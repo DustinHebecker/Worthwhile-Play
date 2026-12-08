@@ -4,7 +4,7 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
-import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey } from '../text';
+import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
 import { current, granted, marked as markedFor, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
@@ -75,7 +75,9 @@ export function waysOf(c: Compiled, s: AdventureState, spots: readonly Hotspot[]
     const first = offered[0];
     if (!first) return [];
     const open = offered.find((a) => effective(c, s, a));
-    return [{ hs, action: open ?? first, open: open !== undefined }];
+    const action = open ?? first;
+    const exit = (hs.on?.[action.a as 'use' | 'take'] ?? []).some((r) => (r.then ?? []).some((e) => 'go' in e || 'travelEra' in e));
+    return [{ hs, action, open: open !== undefined, exit }];
   });
 }
 
@@ -132,6 +134,43 @@ const MAX_STAGE_PX = 640;
 export function stageMinWidth(spots: readonly Hotspot[]): number {
   const side = Math.min(...spots.map((hs) => Math.min(shapeBox(hs.shape).w, shapeBox(hs.shape).h)));
   return Number.isFinite(side) ? Math.min(MAX_STAGE_PX, Math.ceil((TOUCH_PX * VIEW_W) / Math.max(side, 1))) : 0;
+}
+
+/** A box on screen (CSS px), as `getBoundingClientRect` gives it. */
+export interface ScreenBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Where a popover's border box must sit, relative to its picture, to lie fully inside it — or `null` when it does
+ * already (or nothing is laid out). Too wide or too tall a popover keeps its start edge at the picture's start.
+ */
+export function fitInto(p: ScreenBox, box: ScreenBox): { left: number; top: number } | null {
+  if (p.width === 0 || box.width === 0) return null;
+  const clamp = (v: number, size: number, room: number): number => Math.max(0, Math.min(v, room - size));
+  const left = clamp(p.left - box.left, p.width, box.width);
+  const top = clamp(p.top - box.top, p.height, box.height);
+  return Math.abs(left - (p.left - box.left)) < 0.5 && Math.abs(top - (p.top - box.top)) < 0.5 ? null : { left, top };
+}
+
+/** The picture edge nearest to a place: where a way out of the scene sits, as a compact arrow (§ 9.8 T3). */
+export type Edge = 'left' | 'right' | 'top' | 'bottom';
+export function nearestEdge(shape: Shape): Edge {
+  const b = shapeBox(shape);
+  const cx = (b.x + b.w / 2) / VIEW_W;
+  const cy = (b.y + b.h / 2) / VIEW_H;
+  const d: [Edge, number][] = [['left', cx], ['right', 1 - cx], ['top', cy], ['bottom', 1 - cy]];
+  return d.reduce((best, x) => (x[1] < best[1] ? x : best))[0];
+}
+
+/** Offsets of an exit's arrow button on its edge, at the height (or across the width) of its place. */
+export function edgeAnchor(shape: Shape, edge: Edge): Record<string, string> {
+  const b = shapeBox(shape);
+  const along = edge === 'left' || edge === 'right' ? { top: pct((b.y + b.h / 2) / VIEW_H) } : { left: pct((b.x + b.w / 2) / VIEW_W) };
+  return { ...along, [edge]: '0.375rem', '--wp-adv-tx': edge === 'top' || edge === 'bottom' ? '-50%' : '0%' };
 }
 
 /** The bounding box of a hotspot shape, in scene units. */
@@ -192,6 +231,8 @@ export interface Way {
   readonly hs: Hotspot;
   readonly action: Action;
   readonly open: boolean;
+  /** It leaves the scene (a rule of its verb goes or travels elsewhere): shown as an arrow at the picture's edge. */
+  readonly exit: boolean;
 }
 
 /** The first-time tips of a time room, in order (§ 9.8 T3). */
@@ -352,9 +393,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
       return [t('adv.time.change', { obj: hotspotName(def.hs), state: text(objStateKey(def.id, o.def.states[to] ?? '')) })];
     });
     const open = new Set(waysNow(before).flatMap((w) => (w.open ? [w.hs.id] : [])));
-    freshWays = waysNow(after).flatMap((w) => (w.open && !open.has(w.hs.id) ? [w.hs.id] : []));
+    const opened = waysNow(after).filter((w) => w.open && !open.has(w.hs.id) && !w.exit);
+    freshWays = opened.map((w) => w.hs.id);
     const lines = changed.length > 0 ? [changed.join(' · ')] : [];
-    for (const hs of freshWays) lines.push(t('adv.time.wayOpen', { way: hotspotName(hs) }));
+    for (const w of opened) lines.push(t('adv.time.wayOpen', { way: wayLabel(w) }));
     return lines;
   }
 
@@ -452,21 +494,33 @@ export function createAdventureView(context: GameContext, options: AdventureView
   }
 
   /**
-   * The ways on of a time room, on the picture at their places (§ 9.8 T3): always visible, solid with ▸ when they
-   * do something now, dashed (and said so) when not yet; one the last action opened is marked "now".
+   * The ways on of a time room, on the picture (§ 9.8 T3): always visible, labelled with what they do ("Crawl
+   * through"; the place's name when the content gives no label), solid with ▸ when they do something now, dashed
+   * (and said so) when not. One the last action made possible pulses once — no badge: possible is not right.
+   * A way out of the scene is a compact arrow at the picture's nearest edge, so it covers nothing.
    */
   function wayButtons(s: AdventureState, coach: boolean): HTMLElement[] {
     return waysNow(s).map((w) => {
       const fresh = w.open && freshWays.includes(w.hs.id);
-      const cls = ['wp-adv__way', w.open ? 'wp-adv__way--open' : 'wp-adv__way--closed', fresh ? 'wp-adv__way--fresh' : '', coach ? 'wp-adv__coach-target' : ''];
+      const edge = w.exit ? nearestEdge(w.hs.shape) : null;
+      const cls = ['wp-adv__way', w.open ? 'wp-adv__way--open' : 'wp-adv__way--closed', edge ? `wp-adv__way--exit wp-adv__way--${edge}` : '', fresh ? 'wp-adv__way--fresh' : '', coach ? 'wp-adv__coach-target' : ''];
       const b = button('', `way-${w.hs.id}`, () => act(w.action), { class: cls.filter((x) => x !== '').join(' ') });
-      b.append(hotspotName(w.hs.id));
-      if (w.open) b.append(' ', h('span', { 'aria-hidden': 'true' }, '▸'));
-      if (fresh) b.append(' ', h('span', { class: 'wp-adv__way-new' }, t('adv.way.fresh')));
+      // The picture is never mirrored: an exit's arrow points at its edge; the label keeps its own direction.
+      const label = h('span', { dir: 'auto' }, wayLabel(w));
+      const arrow = (g: string): HTMLElement => h('span', { 'aria-hidden': 'true', class: 'wp-adv__way-arrow' }, g);
+      if (edge === 'left' || edge === 'top') b.append(arrow(edge === 'left' ? '←' : '↑'), ' ', label);
+      else if (edge) b.append(label, ' ', arrow(edge === 'right' ? '→' : '↓'));
+      else b.append(label, ...(w.open ? [' ', arrow('▸')] : []));
       if (!w.open) b.append(h('span', { class: 'wp-adv__live' }, ` (${t('adv.way.closed')})`));
-      for (const [k, v] of Object.entries(anchorAt(w.hs.shape, 'middle'))) b.style.setProperty(k, v);
+      for (const [k, v] of Object.entries(edge ? edgeAnchor(w.hs.shape, edge) : anchorAt(w.hs.shape, 'middle'))) b.style.setProperty(k, v);
       return b;
     });
+  }
+
+  /** A way's label: the content's verb for it if given ("Crawl through"), else the place's name. */
+  function wayLabel(w: Way): string {
+    const own = options.texts(t.locale)[wayKey(state?.scene ?? '', w.hs.id, w.action.a as 'use' | 'take')];
+    return own !== undefined && own.trim() !== '' ? own : hotspotName(w.hs.id);
   }
 
   /** Active effects as badges on their objects (§ 9.8 T3): glyph, word and ✕ — a tap lets go. */
@@ -485,7 +539,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   /**
    * Keeps effect badges off the ways on and off each other (small places, narrow pictures): a badge that overlaps
-   * one moves just below it — or above it when there is no room below. Ways stay where they are (they name their
+   * one moves just above or below it, whichever is nearer and inside the picture. Ways stay where they are (they name their
    * place). Measured after layout; without layout (no sizes) nothing moves.
    */
   function separateLabels(): void {
@@ -498,29 +552,39 @@ export function createAdventureView(context: GameContext, options: AdventureView
       for (let tries = 0; tries < 4; tries++) {
         const hit = taken.find((w) => r.left < w.right && w.left < r.right && top < w.bottom && w.top < top + r.height);
         if (!hit) break;
-        top = hit.bottom + 4 + r.height <= box.bottom ? hit.bottom + 4 : hit.top - 4 - r.height;
+        // The nearer free side that stays inside the picture: above the obstacle or below it.
+        const above = hit.top - 4 - r.height;
+        const below = hit.bottom + 4;
+        const fits = (y: number): boolean => y >= box.top && y + r.height <= box.bottom;
+        top = fits(above) && (!fits(below) || top - above <= below - top) ? above : below;
       }
       if (top !== r.top) chip.style.setProperty('translate', `0 ${Math.round(top - r.top)}px`);
       taken.push(new DOMRect(r.left, top, r.width, r.height));
     }
   }
 
-  /** Keeps an opened popover inside the picture and in view (phones pan wide pictures; review L4). */
-  function placePopover(): void {
+  /**
+   * Keeps an open popover fully inside the picture (narrow phones, places near an edge): measured after layout,
+   * moved to the nearest place inside on both axes.
+   */
+  function fitPopover(): void {
     const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
     const stage = pop?.parentElement;
     if (!pop || !stage) return;
-    const p = pop.getBoundingClientRect();
-    const box = stage.getBoundingClientRect();
+    const fit = fitInto(pop.getBoundingClientRect(), stage.getBoundingClientRect());
+    if (!fit) return;
+    // Offsets place the margin box; the vertical margin sits above the border box.
     const margin = parseFloat(getComputedStyle(pop).marginTop) || 0;
-    if (p.height > 0 && p.bottom + margin > box.bottom) {
-      pop.style.setProperty('top', `${Math.max(0, box.height - p.height - margin)}px`);
-      pop.style.removeProperty('bottom');
-    } else if (p.height > 0 && p.top < box.top) {
-      pop.style.setProperty('top', '0px');
-      pop.style.removeProperty('bottom');
-    }
-    if (typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    for (const k of ['right', 'bottom', 'transform']) pop.style.removeProperty(k);
+    pop.style.setProperty('left', `${fit.left}px`);
+    pop.style.setProperty('top', `${fit.top - margin}px`);
+  }
+
+  /** Brings an opened popover into view (phones pan wide pictures; review L4). */
+  function placePopover(): void {
+    fitPopover();
+    const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
+    if (pop && typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function menu(s: AdventureState, hs: Hotspot, acts: readonly Action[], at: 'picture' | 'list'): HTMLElement {
@@ -1057,7 +1121,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
     if (!talk) main.append(things(s, acts, spots));
     main.append(journal(s), map(acts), hints(s));
     for (const d of main.querySelectorAll('details')) if (open.has(d.getAttribute('data-testid'))) d.setAttribute('open', '');
-    if (root.isConnected) separateLabels();
+    if (root.isConnected) {
+      separateLabels();
+      fitPopover();
+    }
     restoreFocus(null);
   }
 
