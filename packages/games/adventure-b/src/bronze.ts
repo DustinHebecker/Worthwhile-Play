@@ -20,8 +20,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   across, and walk over. The slab is marked for rewind only.
  * - **River bend** (`river`, time room, rewind): the people push the raft off at the landing; the current carries it
  *   past the bend where the beam lies, on to the rapids, where it breaks apart. Roll the beam onto the raft as it
- *   brushes the bank, then rewind the raft: it goes back up the river, beam and all (riding is modelled with a room
- *   rule), and the people at the landing pull it ashore. Rewinding the broken raft makes it whole again.
+ *   brushes the bank, then rewind the raft: it goes back up the river, beam and all (the loaded beam rests on the raft,
+ *   rule T4), and the people at the landing pull it ashore. Rewinding the broken raft makes it whole again.
  * - **Stone circle** (`circle`, time room, hold + rewind, capacity 1): the new stone lies by its pit; its rope runs over
  *   the frame to a boulder (the rammer) chocked up the slope. Knocked free, the rammer rolls past the pit (where it
  *   would tamp the packing), then pulls the rope taut and hauls the stone upright, then rolls on down the hill and the
@@ -90,10 +90,10 @@ export const RIVER: TimeRoom = {
   scene: 'river',
   objects: [
     { id: 'raft', hs: 'raft', states: RAFT, next: { landing: 'midstream', midstream: 'bend', bend: 'rapids', rapids: 'broken', broken: 'broken' }, rewindable: true },
-    { id: 'beam', hs: 'beam', states: ['bank', 'loaded', 'ashore'], next: stay(['bank', 'loaded', 'ashore']) }
+    // Loaded, the beam is lashed to the raft and rides with it (rule T4): a rewind brings it back up too.
+    { id: 'beam', hs: 'beam', states: ['bank', 'loaded', 'ashore'], next: stay(['bank', 'loaded', 'ashore']), restsOn: { loaded: 'raft' } }
   ],
-  // Riding (rule T4, modelled by a rule until the engine moves loose things with a rewound object): the beam is
-  // lashed to the raft, so it comes back up with it; at the landing the people pull it ashore.
+  // At the landing the people pull the beam ashore.
   rules: [{ when: { all: [{ obj: 'raft', is: 'landing' }, { obj: 'beam', is: 'loaded' }] }, then: [{ obj: 'beam', to: 'ashore' }] }],
   stages: [{ goal: { obj: 'beam', is: 'ashore' }, solved: [{ go: 'hill' }] }]
 };
