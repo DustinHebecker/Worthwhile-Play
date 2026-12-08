@@ -61,7 +61,8 @@ describe('time rooms: distinct powers per stage (P15)', () => {
     expect(p15(errors)).toEqual([]);
     expect(p16(errors).map((e) => e.slice(0, 32))).toEqual(['time room "garden" stage 0 can s', 'time room "garden" stage 1 can s']);
     expect(p16(checkAdventure(stage1({ powers: 1, capacity: 1 })).errors)).toHaveLength(1);
-  });
+    // Its own budget: several room explorations, several times slower on a loaded CI runner with coverage.
+  }, 60_000);
 
   it('takes the fewest over the entry contexts and reports the first context that reaches it', () => {
     // Entered unpropped (the shorter way in), fan B must be slowed and fan A held; propped, slowing B is enough.
@@ -110,7 +111,8 @@ describe('time rooms: distinct powers per stage (P15)', () => {
       }
       expect(checkAdventure(adv).metrics.minPowers, adv.id).toEqual(want);
     }
-  });
+    // Its own budget: several room explorations, several times slower on a loaded CI runner with coverage.
+  }, 60_000);
 });
 
 describe('time rooms: capacity per stage (P16)', () => {
@@ -169,7 +171,8 @@ describe('time rooms: capacity per stage (P16)', () => {
         for (let k = 0; k <= 3; k++) expect(solvesAtCapacity(c, x, list, id, Number(stage), k, 200_000) !== -1, `${adv.id} ${key} at ${k}`).toBe(k >= min[key]!);
       }
     }
-  });
+    // Its own budget: several room explorations, several times slower on a loaded CI runner with coverage.
+  }, 60_000);
 
   it('reports a capacity check that exceeds its room budget instead of passing it', () => {
     expect(checkAdventure(twin({ needs: { capacity: 2 } }), { roomBudget: 5 }).errors).toEqual(['time room "twin" stage 0: the capacity check (P16) stopped at the state budget of 5 — needs.capacity 2 is not proven']);

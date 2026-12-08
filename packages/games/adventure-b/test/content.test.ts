@@ -538,7 +538,8 @@ describe('Adventure B (chapters 1–4): content', () => {
     const done = play(STORES_WALK.slice(1), st);
     expect(done.scene).toBe('spine');
     expect(done.items).toContain('resin');
-  });
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
 
   it('lift: hold or rewind keeps the cage level while hastened resin sets; a sunk cage is the harmless failure', () => {
     const l = inLift();
@@ -590,7 +591,8 @@ describe('Adventure B (chapters 1–4): content', () => {
     const end = play(SHEAR_WALK.slice(1), sh);
     expect(end).toMatchObject({ ended: 'station-end', chapter: 4 });
     expect(end.flags['recorder-woken']).toBe(1);
-  });
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
 
   it('every chapter-4 room needs two distinct powers on its walkthrough, and the shear core three effects at once', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
