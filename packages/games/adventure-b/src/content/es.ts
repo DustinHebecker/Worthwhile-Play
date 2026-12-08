@@ -968,7 +968,7 @@ export const es: Catalogue = {
   "clue.line-kept": "Disparado a 11, el bloqueo no habría detenido la prueba: habría cortado la línea del ancla. Quien lo desactivó un pulso antes mantuvo esa línea entera.",
   "clue.other-stranger": "Otra persona desconocida llegó al taller un día antes que tú, preguntó por la misma nota, no dio ningún nombre y se fue sin usar ninguna puerta.",
   "clue.your-mark": "El núcleo del noveno pilón lleva el rombo de tu sintonizador, puesto allí en la fundación.",
-  "deduce.interlock-note.marked-switch.0": "La jefa creía que el bloqueo cortaría la prueba antes de cualquier daño. La nota de los fundadores dice otra cosa: por encima de 8 corta la línea del ancla. A 11 se habría disparado, si el interruptor no hubiera saltado un pulso antes, con el rombo de un sintonizador encima. Quien hizo eso mantuvo entera la línea de la estación. ¿A propósito?",
+  "deduce.interlock-note.marked-switch.0": "La jefa creía que el bloqueo cortaría la prueba antes de cualquier daño. La nota de los fundadores dice otra cosa: por encima de 8 corta la línea del ancla. A 11 se habría disparado, si el interruptor no hubiera saltado un pulso antes, con el rombo de un sintonizador encima. Quien hizo eso mantuvo entera la línea de la estación.",
   "dlg.engineer.hello": "«Rápido. El noveno pilón no se coloca solo».",
   "dlg.engineer.hello.who": "«¿Quién eres?»",
   "dlg.engineer.hello.ninth": "«¿Qué necesita el noveno pilón?»",

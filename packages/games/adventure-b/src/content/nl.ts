@@ -968,7 +968,7 @@ export const nl: Catalogue = {
   "clue.line-kept": "Bij 11 zou de vergrendeling de run niet hebben gestopt: ze zou de lijn van het anker hebben doorgesneden. Wie haar één tel eerder uitschakelde, heeft die lijn heel gehouden.",
   "clue.other-stranger": "Een andere vreemde kwam een dag voor jou in de werkplaats, vroeg naar dezelfde notitie, noemde geen naam en vertrok door geen enkele deur.",
   "clue.your-mark": "De kern van de negende pylon draagt de ruit van jouw tuner, daar gezet bij de stichting.",
-  "deduce.interlock-note.marked-switch.0": "De chef geloofde dat de vergrendeling de run zou afbreken voordat er schade was. De notitie van de stichters zegt iets anders: boven 8 snijdt ze de lijn van het anker door. Bij 11 zou ze zijn afgegaan, als de schakelaar niet één tel eerder was omgesprongen, met de ruit van een tuner erop. Wie dat deed, heeft de lijn van het station heel gehouden. Met opzet?",
+  "deduce.interlock-note.marked-switch.0": "De chef geloofde dat de vergrendeling de run zou afbreken voordat er schade was. De notitie van de stichters zegt iets anders: boven 8 snijdt ze de lijn van het anker door. Bij 11 zou ze zijn afgegaan, als de schakelaar niet één tel eerder was omgesprongen, met de ruit van een tuner erop. Wie dat deed, heeft de lijn van het station heel gehouden.",
   "dlg.engineer.hello": "‘Maak het kort. De negende pylon plaatst zichzelf niet.’",
   "dlg.engineer.hello.who": "‘Wie ben jij?’",
   "dlg.engineer.hello.ninth": "‘Wat heeft de negende pylon nodig?’",

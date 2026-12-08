@@ -968,7 +968,7 @@ export const pl: Catalogue = {
   "clue.line-kept": "Wyzwolona przy 11 blokada nie zatrzymałaby przebiegu: przecięłaby linię kotwicy. Ktokolwiek wyłączył ją takt wcześniej, zachował tę linię w całości.",
   "clue.other-stranger": "Inna obca osoba przyszła do warsztatu dzień przed tobą, pytała o tę samą notatkę, nie podała imienia i odeszła żadnymi drzwiami.",
   "clue.your-mark": "Rdzeń dziewiątego pylonu nosi romb twojego tunera, złożony tam przy założeniu stacji.",
-  "deduce.interlock-note.marked-switch.0": "Kierowniczka wierzyła, że blokada przerwie przebieg, zanim stanie się coś złego. Notatka założycieli mówi co innego: powyżej 8 przecina linię kotwicy. Przy 11 by zadziałała, gdyby przełącznik nie przeskoczył takt wcześniej, z rombem tunera na nim. Ktokolwiek to zrobił, zachował linię stacji w całości. Celowo?",
+  "deduce.interlock-note.marked-switch.0": "Kierowniczka wierzyła, że blokada przerwie przebieg, zanim stanie się coś złego. Notatka założycieli mówi co innego: powyżej 8 przecina linię kotwicy. Przy 11 by zadziałała, gdyby przełącznik nie przeskoczył takt wcześniej, z rombem tunera na nim. Ktokolwiek to zrobił, zachował linię stacji w całości.",
   "dlg.engineer.hello": "„Krótko. Dziewiąty pylon sam się nie osadzi”.",
   "dlg.engineer.hello.who": "„Kim jesteś?”",
   "dlg.engineer.hello.ninth": "„Czego potrzebuje dziewiąty pylon?”",

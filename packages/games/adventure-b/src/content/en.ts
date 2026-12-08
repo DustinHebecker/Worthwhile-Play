@@ -968,7 +968,7 @@ export const en: Catalogue = {
   "clue.line-kept": "Fired at 11, the interlock would not have stopped the run: it would have cut the anchor's line. Whoever switched it off a beat early kept that line whole.",
   "clue.other-stranger": "Another stranger came to the workshop a day before you, asked about the same note, gave no name and went out by no door.",
   "clue.your-mark": "The ninth pylon's core carries your tuner's diamond, set there at the founding.",
-  "deduce.interlock-note.marked-switch.0": "The chief believed the interlock would cut the run before any harm. The founders' note says otherwise: above 8, it cuts the anchor's line. At 11 it would have fired, had the switch not flipped a beat early, with a tuner's mark on it. Whoever did that kept the station's line whole. On purpose?",
+  "deduce.interlock-note.marked-switch.0": "The chief believed the interlock would cut the run before any harm. The founders' note says otherwise: above 8, it cuts the anchor's line. At 11 it would have fired, had the switch not flipped a beat early, with a tuner's mark on it. Whoever did that kept the station's line whole.",
   "dlg.engineer.hello": "“Make it quick. The ninth pylon will not set itself.”",
   "dlg.engineer.hello.who": "“Who are you?”",
   "dlg.engineer.hello.ninth": "“What does the ninth pylon need?”",

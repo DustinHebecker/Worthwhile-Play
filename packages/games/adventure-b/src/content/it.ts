@@ -968,7 +968,7 @@ export const it: Catalogue = {
   "clue.line-kept": "Scattato a 11, il blocco non avrebbe fermato la prova: avrebbe tagliato la linea dell’àncora. Chi l’ha disinserito un battito prima ha tenuto intera quella linea.",
   "clue.other-stranger": "Un’altra persona sconosciuta è venuta all’officina un giorno prima di te, ha chiesto dello stesso appunto, non ha detto alcun nome e se n’è andata senza passare da nessuna porta.",
   "clue.your-mark": "La carota del nono pilone porta il rombo del tuo sintonizzatore, messo lì alla fondazione.",
-  "deduce.interlock-note.marked-switch.0": "La comandante credeva che il blocco avrebbe interrotto la prova prima di qualsiasi danno. L’appunto dei fondatori dice altro: oltre 8 taglia la linea dell’àncora. A 11 sarebbe scattato, se l’interruttore non fosse scattato un battito prima, con il rombo di un sintonizzatore sopra. Chi l’ha fatto ha tenuto intera la linea della stazione. Apposta?",
+  "deduce.interlock-note.marked-switch.0": "La comandante credeva che il blocco avrebbe interrotto la prova prima di qualsiasi danno. L’appunto dei fondatori dice altro: oltre 8 taglia la linea dell’àncora. A 11 sarebbe scattato, se l’interruttore non fosse scattato un battito prima, con il rombo di un sintonizzatore sopra. Chi l’ha fatto ha tenuto intera la linea della stazione.",
   "dlg.engineer.hello": "«In fretta. Il nono pilone non si mette a posto da solo».",
   "dlg.engineer.hello.who": "«Chi sei?»",
   "dlg.engineer.hello.ninth": "«Di che cosa ha bisogno il nono pilone?»",

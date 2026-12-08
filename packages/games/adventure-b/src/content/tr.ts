@@ -968,7 +968,7 @@ export const tr: Catalogue = {
   "clue.line-kept": "11'de devreye girseydi kilit denemeyi durdurmazdı: çapanın hattını keserdi. Onu bir vuruş önce kapatan kişi o hattı bütün tuttu.",
   "clue.other-stranger": "Başka bir yabancı senden bir gün önce atölyeye gelmiş, aynı notu sormuş, adını söylememiş ve hiçbir kapıdan geçmeden gitmiş.",
   "clue.your-mark": "Dokuzuncu direğin karotunda, kuruluşta oraya konmuş, senin ayarlayıcının eşkenar dörtgeni var.",
-  "deduce.interlock-note.marked-switch.0": "Şef, kilidin bir zarar olmadan denemeyi keseceğine inanıyordu. Kurucuların notu başka bir şey söylüyor: 8'in üstünde kilit çapanın hattını keser. 11'de devreye girecekti; şalter, üstünde bir ayarlayıcının eşkenar dörtgeniyle, bir vuruş önce dönmeseydi. Bunu yapan kişi istasyonun hattını bütün tuttu. Bilerek mi?",
+  "deduce.interlock-note.marked-switch.0": "Şef, kilidin bir zarar olmadan denemeyi keseceğine inanıyordu. Kurucuların notu başka bir şey söylüyor: 8'in üstünde kilit çapanın hattını keser. 11'de devreye girecekti; şalter, üstünde bir ayarlayıcının eşkenar dörtgeniyle, bir vuruş önce dönmeseydi. Bunu yapan kişi istasyonun hattını bütün tuttu.",
   "dlg.engineer.hello": "“Kısa kes. Dokuzuncu direk kendi kendine yerleşmez.”",
   "dlg.engineer.hello.who": "“Sen kimsin?”",
   "dlg.engineer.hello.ninth": "“Dokuzuncu direğin neye ihtiyacı var?”",

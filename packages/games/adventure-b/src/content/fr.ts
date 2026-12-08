@@ -968,7 +968,7 @@ export const fr: Catalogue = {
   "clue.line-kept": "Déclenché à 11, le verrou n’aurait pas arrêté le cycle : il aurait coupé la ligne de l’ancre. Qui l’a coupé un battement plus tôt a gardé cette ligne intacte.",
   "clue.other-stranger": "Une autre personne inconnue est venue à l’atelier un jour avant toi, a posé des questions sur la même note, n’a donné aucun nom et est repartie sans passer par aucune porte.",
   "clue.your-mark": "Le noyau du neuvième pylône porte le losange de ton accordeur, posé là à la fondation.",
-  "deduce.interlock-note.marked-switch.0": "La cheffe croyait que le verrou couperait le cycle avant tout dégât. La note des fondateurs dit autre chose : au-dessus de 8, il coupe la ligne de l’ancre. À 11, il se serait déclenché, si l’interrupteur n’avait pas basculé un battement plus tôt, avec le losange d’un accordeur dessus. Qui a fait cela a gardé intacte la ligne de la station. Exprès ?",
+  "deduce.interlock-note.marked-switch.0": "La cheffe croyait que le verrou couperait le cycle avant tout dégât. La note des fondateurs dit autre chose : au-dessus de 8, il coupe la ligne de l’ancre. À 11, il se serait déclenché, si l’interrupteur n’avait pas basculé un battement plus tôt, avec le losange d’un accordeur dessus. Qui a fait cela a gardé intacte la ligne de la station.",
   "dlg.engineer.hello": "« Fais vite. Le neuvième pylône ne se posera pas tout seul. »",
   "dlg.engineer.hello.who": "« Qui es-tu ? »",
   "dlg.engineer.hello.ninth": "« De quoi le neuvième pylône a-t-il besoin ? »",

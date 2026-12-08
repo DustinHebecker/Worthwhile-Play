@@ -968,7 +968,7 @@ export const pt: Catalogue = {
   "clue.line-kept": "Disparada em 11, a trava não teria parado o teste: teria cortado a linha da âncora. Quem a desligou uma batida antes manteve essa linha inteira.",
   "clue.other-stranger": "Outra pessoa desconhecida veio à oficina um dia antes de você, perguntou pela mesma nota, não disse nome nenhum e foi embora sem passar por porta nenhuma.",
   "clue.your-mark": "O núcleo do nono pilone traz o losango do seu sintonizador, posto ali na fundação.",
-  "deduce.interlock-note.marked-switch.0": "A chefe acreditava que a trava cortaria o teste antes de qualquer dano. A nota dos fundadores diz outra coisa: acima de 8 ela corta a linha da âncora. Em 11 teria disparado, se o interruptor não tivesse virado uma batida antes, com o losango de um sintonizador. Quem fez isso manteve inteira a linha da estação. De propósito?",
+  "deduce.interlock-note.marked-switch.0": "A chefe acreditava que a trava cortaria o teste antes de qualquer dano. A nota dos fundadores diz outra coisa: acima de 8 ela corta a linha da âncora. Em 11 teria disparado, se o interruptor não tivesse virado uma batida antes, com o losango de um sintonizador. Quem fez isso manteve inteira a linha da estação.",
   "dlg.engineer.hello": "«Sem demora. O nono pilone não se assenta sozinho.»",
   "dlg.engineer.hello.who": "«Quem é você?»",
   "dlg.engineer.hello.ninth": "«Do que o nono pilone precisa?»",

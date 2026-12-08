@@ -968,7 +968,7 @@ export const de: Catalogue = {
   "clue.line-kept": "Bei 11 ausgelöst, hätte die Sperre den Lauf nicht gestoppt: Sie hätte die Leitung des Ankers geschnitten. Wer sie einen Takt früher ausschaltete, hat diese Leitung bewahrt.",
   "clue.other-stranger": "Eine andere fremde Person kam einen Tag vor dir in die Werkstatt, fragte nach derselben Notiz, nannte keinen Namen und ging durch keine Tür.",
   "clue.your-mark": "Der Kern des neunten Pylons trägt die Raute deines Tuners, gesetzt bei der Gründung.",
-  "deduce.interlock-note.marked-switch.0": "Die Leiterin glaubte, die Sperre schneide den Lauf ab, bevor Schaden entsteht. Die Notiz der Gründer sagt etwas anderes: Über 8 schneidet sie die Leitung des Ankers. Bei 11 hätte sie ausgelöst, wäre der Schalter nicht einen Takt früher umgesprungen, mit der Raute eines Tuners darauf. Wer das tat, hat die Leitung der Station bewahrt. Mit Absicht?",
+  "deduce.interlock-note.marked-switch.0": "Die Leiterin glaubte, die Sperre schneide den Lauf ab, bevor Schaden entsteht. Die Notiz der Gründer sagt etwas anderes: Über 8 schneidet sie die Leitung des Ankers. Bei 11 hätte sie ausgelöst, wäre der Schalter nicht einen Takt früher umgesprungen, mit der Raute eines Tuners darauf. Wer das tat, hat die Leitung der Station bewahrt.",
   "dlg.engineer.hello": "„Mach's kurz. Der neunte Pylon setzt sich nicht von allein.“",
   "dlg.engineer.hello.who": "„Wer bist du?“",
   "dlg.engineer.hello.ninth": "„Was braucht der neunte Pylon?“",
