@@ -245,6 +245,23 @@ describe('checker speed: timings', () => {
     expect(room).toHaveProperty('p16');
     expect(room).toHaveProperty('minCapacity');
     expect(room).not.toHaveProperty('p13');
+    // With a P13 error: the timed hook still runs P13; the search's time leaves out P13's, added to earlier totals.
+    const leaky = {
+      ...ERAS,
+      items: [{ id: 'lens' }, { id: 'strap' }],
+      clues: [{ id: 'glint' }],
+      start: { ...ERAS.start, items: ['lens', 'strap'] },
+      combinations: [{ items: ['lens', 'strap'] as [string, string], rules: [{ when: { flag: 'console-on' }, then: [{ learn: 'glint' }] }] }]
+    };
+    const earlier: Record<string, number> = { explore: 1000, p13: 500 };
+    const t0 = performance.now();
+    const report = checkAdventure(leaky, { timings: earlier });
+    const elapsed = performance.now() - t0;
+    expect(report.errors.some((e) => e.startsWith('forward causality (P13)'))).toBe(true);
+    expect(report).toEqual(checkAdventure(leaky));
+    expect(earlier.explore).toBeGreaterThanOrEqual(1000);
+    expect(earlier.p13).toBeGreaterThan(500);
+    expect((earlier.explore as number) - 1000 + (earlier.p13 as number) - 500).toBeLessThanOrEqual(elapsed);
     const broken: Record<string, number> = {};
     checkAdventure({ ...STATION, scenes: [] }, { timings: broken });
     expect(Object.keys(broken)).toEqual(['compile']);
