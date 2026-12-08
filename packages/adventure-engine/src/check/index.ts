@@ -20,7 +20,7 @@ export const MIN_TARGET = 110;
 export const DEFAULT_BUDGET = 200_000;
 /** Longest shortest solution of a time-room stage, in beats (design § 9.3). */
 export const MAX_ROOM_BEATS = 60;
-/** Story travels between eras on the shortest solution (design § 9.1: "at most ~4 times per playthrough"). */
+/** Story travels between eras on the shortest solution unless the adventure declares `maxEraTravels` (design § 9.1). */
 export const MAX_ERA_TRAVELS = 4;
 
 export type Catalogues = Readonly<Record<string, Readonly<Record<string, string>>>>;
@@ -277,14 +277,15 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   return { ...metrics, eraTravels: eraTravels(c, x, errors) };
 }
 
-/** Changes of era along the shortest solution (story travel, § 9.1); more than MAX_ERA_TRAVELS is an error. */
+/** Changes of era along the shortest solution (story travel, § 9.1); more than the adventure's limit is an error. */
 function eraTravels(c: Compiled, x: Exploration, errors: string[]): number {
   const end = x.states.findIndex((s) => s.ended !== null);
   if (end < 0) return 0;
   const eras: number[] = [];
   for (let i: number | undefined = end; i !== undefined; i = x.parent[i]?.[0]) eras.unshift(c.sceneEra.get(x.states[i]?.scene ?? '') ?? -1);
   const n = eras.filter((e, i) => i > 0 && e !== eras[i - 1]).length;
-  if (n > MAX_ERA_TRAVELS) errors.push(`story travel: the shortest solution changes the era ${n} times (at most ${MAX_ERA_TRAVELS}, design § 9.1)`);
+  const max = c.adv.maxEraTravels ?? MAX_ERA_TRAVELS;
+  if (n > max) errors.push(`story travel: the shortest solution changes the era ${n} times (at most ${max}, design § 9.1)`);
   return n;
 }
 

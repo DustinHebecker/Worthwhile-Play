@@ -401,6 +401,31 @@ describe('eras: the checker', () => {
     expect(r.errors.filter((e) => e.startsWith('story travel'))).toEqual([]);
   });
 
+  it('an adventure may declare its own limit of era travels (one per chapter turn of a long adventure)', () => {
+    const jump = (scene: string, era: string, adv: Adventure): Adventure => addSpot(scene, { id: 'jump', shape: box, on: { use: [{ then: [{ add: 'trips', by: 1 }, { travelEra: era }] }] } }, adv);
+    // Six changes of era: five trips by the jump buttons and the vault.
+    const base: Adventure = { ...ERAS, flags: { ...ERAS.flags, trips: { max: 9 } }, endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { flag: 'trips', gte: 5 }] } }] };
+    const six = jump('hall-now', 'past', jump('hall-past', 'now', base));
+    const travel = (adv: Adventure): string[] => checkAdventure(adv).errors.filter((e) => e.startsWith('story travel'));
+    expect(checkAdventure(six).metrics.eraTravels).toBe(6);
+    expect(travel(six)).toEqual([`story travel: the shortest solution changes the era 6 times (at most ${MAX_ERA_TRAVELS}, design § 9.1)`]);
+    expect(travel({ ...six, maxEraTravels: 6 })).toEqual([]);
+    expect(travel({ ...six, maxEraTravels: 5 })).toEqual(['story travel: the shortest solution changes the era 6 times (at most 5, design § 9.1)']);
+    // A declared limit below the default applies too.
+    const two = jump('hall-past', 'now', { ...base, endings: [{ id: 'found', when: { all: [{ visited: 'vault' }, { flag: 'trips', gte: 1 }] } }] });
+    const n = checkAdventure(two).metrics.eraTravels ?? 0;
+    expect(n).toBeGreaterThan(1);
+    expect(travel({ ...two, maxEraTravels: n })).toEqual([]);
+    expect(travel({ ...two, maxEraTravels: n - 1 })).toEqual([`story travel: the shortest solution changes the era ${n} times (at most ${n - 1}, design § 9.1)`]);
+  });
+
+  it('compile: maxEraTravels is an integer 1…32 and needs eras', () => {
+    expect(() => compile({ ...ERAS, maxEraTravels: 1 })).not.toThrow();
+    expect(() => compile({ ...ERAS, maxEraTravels: 32 })).not.toThrow();
+    for (const bad of [0, 33, 1.5, -1]) expect(() => compile({ ...ERAS, maxEraTravels: bad })).toThrow('maxEraTravels must be an integer 1…32');
+    expect(() => compile({ ...WATCHTOWER, maxEraTravels: 6 })).toThrow('maxEraTravels needs eras (Adventure.eras)');
+  });
+
   it('P13: a move that arrives in a later era may depend on that era’s facts', () => {
     // Arriving now, the hall greets you differently once the console is on (a fact of now): forward, not backward.
     const adv = withScene('hall-now', (s) => ({ ...s, onEnter: [{ when: { flag: 'console-on' } }, {}] }));
