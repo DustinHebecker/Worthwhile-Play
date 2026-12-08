@@ -21,13 +21,56 @@ interface SavedAdventure {
 }
 const saved = async (page: Page) => ((await readSave(page, 'adventure-b')) as { state: SavedAdventure }).state;
 
+/**
+ * Taps a visible part of a place on the picture (in time rooms, its way-on button and effect badge sit on it, so
+ * the tap goes where the place itself shows). A place covered entirely is opened like a keyboard would reach it.
+ */
+async function tapSpot(page: Page, hs: string): Promise<void> {
+  const spot = id(page, `spot-${hs}`);
+  await spot.scrollIntoViewIfNeeded();
+  const point = await spot.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    for (const fy of [0.5, 0.3, 0.7, 0.15, 0.85, 0.4, 0.6, 0.08, 0.92])
+      for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85, 0.08, 0.92]) {
+        const x = r.left + r.width * fx;
+        const y = r.top + r.height * fy;
+        if (document.elementFromPoint(x, y) === el) return { x, y };
+      }
+    return null;
+  });
+  if (point) await page.mouse.click(point.x, point.y);
+  else await spot.dispatchEvent('click');
+}
+
 /** Tap a place on the picture and choose an action in the popover that opens there. */
 async function tap(page: Page, hs: string, action: string): Promise<void> {
-  await id(page, `spot-${hs}`).click();
+  await tapSpot(page, hs);
   const pop = id(page, 'popover');
   await expect(pop).toBeInViewport();
   await pop.getByTestId(`act-${action}-${hs}`).click();
   await expect(id(page, 'popover')).toHaveCount(0);
+}
+
+/** Tap a time object on the picture and use the device on it there (a power, or a rewind frame as a second step). */
+async function device(page: Page, hs: string, control: string): Promise<void> {
+  await tapSpot(page, hs);
+  const pop = id(page, 'popover');
+  await expect(pop).toBeInViewport();
+  const rewind = /^time-rewind-(.+)-\d+$/.exec(control);
+  if (rewind) await pop.getByTestId(`time-rewind-open-${rewind[1]}`).click();
+  await pop.getByTestId(control).click();
+  await expect(id(page, 'popover')).toHaveCount(0);
+}
+
+/** What the device can do at a place, read from its popover (then closed again). */
+async function powersAt(page: Page, hs: string): Promise<string[]> {
+  await tapSpot(page, hs);
+  const pop = id(page, 'popover');
+  await expect(pop).toBeVisible();
+  const ids = await pop.locator('[data-testid^="time-"]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-testid')}${e.getAttribute('aria-disabled') === 'true' ? ' (refused)' : ''}`));
+  await pop.getByTestId(`act-close-${hs}`).click();
+  await expect(id(page, 'popover')).toHaveCount(0);
+  return ids;
 }
 
 /** Selects an item for use (a tap on another item while one is selected would combine the two). */
@@ -110,18 +153,23 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await startGame(page, 'adventure-b');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.bay.name'));
   await playBay(page);
-  // The vent duct (hold, capacity 1): the near fan's gap reaches the floor after two beats.
-  await expect(id(page, 'time-panel')).toBeVisible();
-  await expect(id(page, 'time-marked-fan-a')).toBeVisible();
+  // The vent duct (hold, capacity 1), played in the picture: the time bar right under it, a first-time tip.
+  await expect(id(page, 'time-bar')).toBeInViewport();
+  await expect(id(page, 'coach')).toBeVisible();
+  await expect(id(page, 'mark-fan-a')).toBeVisible();
+  // The way on is labelled on the picture; not yet open. The near fan's gap reaches the floor after two beats.
+  await expect(id(page, 'way-crawl')).toHaveClass(/wp-adv__way--closed/);
   await id(page, 'time-wait-1').click();
-  await id(page, 'time-wait-1').click();
+  await page.keyboard.press('n');
   await expect(id(page, 'time-state-fan-a')).toHaveText(text('obj.fan-a.open'));
-  await id(page, 'time-hold-fan-a').click();
-  await expect(id(page, 'time-effect-fan-a')).toBeVisible();
-  await tap(page, 'crawl', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.duct.crawl.name'));
+  await device(page, 'fan-a', 'time-hold-fan-a');
+  await expect(id(page, 'chip-fan-a')).toBeVisible();
+  await expect(id(page, 'way-crawl')).toHaveClass(/wp-adv__way--open/);
+  await id(page, 'way-crawl').click();
   await expect(id(page, 'time-state-crawler')).toHaveText(text('obj.crawler.in-a'));
-  // Capacity 1: the far fan's hold is refused while the near fan is held.
-  await expect(id(page, 'time-hold-fan-b')).toHaveAttribute('aria-disabled', 'true');
+  // Capacity 1: the far fan's hold is refused while the near fan is held, and says whom to let go of.
+  expect(await powersAt(page, 'fan-b')).toEqual(['time-hold-fan-b (refused)', 'time-letgo-fan-a']);
   // Closing the page mid-room loses nothing: the room resumes exactly (positions, the hold, the beat).
   // Wait for the save that carries the crawl too (the hold alone is saved one step earlier).
   await expect
@@ -137,17 +185,19 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   expect((await saved(page)).time?.room).toEqual(before);
   await expect(id(page, 'time-state-crawler')).toHaveText(text('obj.crawler.in-a'));
   await expect(id(page, 'time-state-fan-a')).toHaveText(text('obj.fan-a.open'));
-  await expect(id(page, 'time-effect-fan-a')).toBeVisible();
+  await expect(id(page, 'chip-fan-a')).toBeVisible();
   await expect(id(page, 'time-beat')).toContainText(String(before?.beat));
-  await tap(page, 'crawl', 'use');
+  await id(page, 'way-crawl').click();
   await expect(id(page, 'time-state-crawler')).toHaveText(text('obj.crawler.middle'));
-  await id(page, 'time-release-fan-a').click();
+  // Let go of the near fan with its badge on the picture; wait for the far fan's gap, hold it, crawl on.
+  await id(page, 'chip-fan-a').click();
+  await expect(id(page, 'chip-fan-a')).toHaveCount(0);
   await id(page, 'time-wait-1').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-fan-b')).toHaveText(text('obj.fan-b.open'));
-  await id(page, 'time-hold-fan-b').click();
+  await device(page, 'fan-b', 'time-hold-fan-b');
   await tap(page, 'crawl', 'use');
-  await tap(page, 'crawl', 'use');
+  await id(page, 'way-crawl').click();
   // The outer ring.
   await expect(id(page, 'scene-name')).toHaveText(text('scene.ring.name'));
   await tap(page, 'speaker', 'talk');
@@ -158,20 +208,25 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await tap(page, 'lab-door', 'use');
   // The shear lab (slow, real time; its clock is paused on entry). Without slow the shutter wins: harmless.
   await expect(id(page, 'scene-name')).toHaveText(text('scene.lab.name'));
-  await expect(id(page, 'clock-status')).toBeVisible();
-  await expect(id(page, 'time-hold-shutter')).toHaveAttribute('aria-disabled', 'true');
-  await tap(page, 'plate', 'use');
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await expect(id(page, 'coach')).toHaveCount(0);
+  // The shutter is marked for slow only: hold is not offered.
+  expect(await powersAt(page, 'shutter')).toEqual(['time-slow-shutter']);
+  await expect(id(page, 'way-doorway')).toBeInViewport();
+  await id(page, 'way-plate').click();
   await tap(page, 'core', 'use');
   await tap(page, 'core', 'take');
   await expect(id(page, 'time-failed')).toBeVisible();
   await expect(id(page, 'outcome')).toContainText(text('room.lab.failed.0'));
   await id(page, 'time-reset').click();
   await expect(id(page, 'time-state-shutter')).toHaveText(text('obj.shutter.open'));
-  await id(page, 'time-slow-shutter').click();
-  await tap(page, 'plate', 'use');
-  await tap(page, 'core', 'use');
-  await tap(page, 'core', 'take');
-  await tap(page, 'doorway', 'use');
+  await device(page, 'shutter', 'time-slow-shutter');
+  await expect(id(page, 'chip-shutter')).toBeVisible();
+  // The ways on follow what works now: step off, unclamp, take, duck out.
+  for (const hs of ['plate', 'core', 'core', 'doorway']) {
+    await expect(id(page, `way-${hs}`)).toHaveClass(/wp-adv__way--open/);
+    await id(page, `way-${hs}`).click();
+  }
   await expect(id(page, 'scene-name')).toHaveText(text('scene.ring.name'));
   await select(page, 'core');
   await tap(page, 'dock', 'useItem');
@@ -200,12 +255,12 @@ test('adventure-b: chapter 2 (the Bronze-Age site) can be played by tapping, wit
   // The quarry: free the slab, climb down (it has cracked by then), rewind it back across the crack, cross.
   await tap(page, 'quarry-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.quarry.name'));
-  await expect(id(page, 'time-hold-slab')).toHaveAttribute('aria-disabled', 'true');
+  expect(await powersAt(page, 'slab')).not.toContain('time-hold-slab');
   await tap(page, 'stake', 'use');
   await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.across'));
   await tap(page, 'slope', 'use');
   await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.cracked'));
-  await id(page, 'time-rewind-slab-1').click();
+  await device(page, 'slab', 'time-rewind-slab-1');
   await expect(id(page, 'time-state-slab')).toHaveText(text('obj.slab.across'));
   await tap(page, 'slab', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
@@ -227,7 +282,7 @@ test('adventure-b: chapter 2 (the Bronze-Age site) can be played by tapping, wit
   expect((await saved(page)).time?.room).toEqual(before);
   await expect(id(page, 'time-state-beam')).toHaveText(text('obj.beam.loaded'));
   // Rewind the raft three changes back: upstream to the landing, beam and all.
-  await id(page, 'time-rewind-raft-3').click();
+  await device(page, 'raft', 'time-rewind-raft-3');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.hill.name'));
   await expect(id(page, 'outcome')).toContainText(text('room.river.solved.0'));
   // The stone circle: the boulder hauls the stone up; hold it, pack the pit, rewind the boulder back to the pit.
@@ -236,11 +291,11 @@ test('adventure-b: chapter 2 (the Bronze-Age site) can be played by tapping, wit
   await tap(page, 'chock', 'use');
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-stone')).toHaveText(text('obj.stone.upright'));
-  await id(page, 'time-hold-stone').click();
+  await device(page, 'stone', 'time-hold-stone');
   await select(page, 'packers');
   await tap(page, 'pit', 'useItem');
   await expect(id(page, 'time-state-pit')).toHaveText(text('obj.pit.filled'));
-  await id(page, 'time-rewind-rammer-2').click();
+  await device(page, 'rammer', 'time-rewind-rammer-2');
   // The stone stands: the chapter screen (a natural stopping point), then the fold carries on to the harbour.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.circle.solved.0'));
@@ -269,9 +324,9 @@ test('adventure-b: chapter 3 (the harbour town) can be played by tapping, with h
   // The crane yard: hold the second crane's arm, let the crate land, roll the cask in.
   await tap(page, 'yard-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.yard.name'));
-  await expect(id(page, 'time-hold-crate')).toHaveAttribute('aria-disabled', 'true');
-  await id(page, 'time-hold-arm').click();
-  await expect(id(page, 'time-effect-arm')).toBeVisible();
+  expect(await powersAt(page, 'crate')).not.toContain('time-hold-crate');
+  await device(page, 'arm', 'time-hold-arm');
+  await expect(id(page, 'chip-arm')).toBeVisible();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-crate')).toHaveText(text('obj.crate.ground'));
   await tap(page, 'cask', 'use');
@@ -284,23 +339,23 @@ test('adventure-b: chapter 3 (the harbour town) can be played by tapping, with h
   await expect(id(page, 'scene-name')).toHaveText(text('scene.yard.name'));
   expect((await saved(page)).time?.room).toEqual(before);
   await expect(id(page, 'time-state-cask')).toHaveText(text('obj.cask.crate'));
-  await expect(id(page, 'time-effect-arm')).toBeVisible();
+  await expect(id(page, 'chip-arm')).toBeVisible();
   // Rewind the crate two changes back: up to the hook, cask and all.
-  await id(page, 'time-rewind-crate-2').click();
+  await device(page, 'crate', 'time-rewind-crate-2');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.quay.name'));
   await expect(id(page, 'outcome')).toContainText(text('room.yard.solved.0'));
   // The lock: hasten the stalled tide until it rises, release it, let it come level, slow it, open and heave.
   await tap(page, 'lock-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.lock.name'));
-  await expect(id(page, 'time-hold-tide')).toHaveAttribute('aria-disabled', 'true');
-  await id(page, 'time-hasten-tide').click();
+  expect(await powersAt(page, 'sea')).not.toContain('time-hold-tide');
+  await device(page, 'sea', 'time-hasten-tide');
   await expect(id(page, 'time-state-tide')).toHaveText(text('obj.tide.flooding'));
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-tide')).toHaveText(text('obj.tide.rising'));
-  await id(page, 'time-release-tide').click();
+  await id(page, 'chip-tide').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-tide')).toHaveText(text('obj.tide.level'));
-  await id(page, 'time-slow-tide').click();
+  await device(page, 'sea', 'time-slow-tide');
   await tap(page, 'gate', 'use');
   await expect(id(page, 'time-state-gate')).toHaveText(text('obj.gate.open'));
   for (let i = 0; i < 3; i++) await tap(page, 'capstan', 'use');
@@ -312,11 +367,10 @@ test('adventure-b: chapter 3 (the harbour town) can be played by tapping, with h
   for (const o of ['gun', 'bye']) await id(page, `opt-${o}`).click();
   await tap(page, 'wall-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.wall.name'));
-  await expect(id(page, 'clock-status')).toBeVisible();
-  await id(page, 'time-hasten-fog').click();
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'bar', 'time-hasten-fog');
   await expect(id(page, 'time-state-fuse')).toHaveText(text('obj.fuse.short'));
-  await expect(id(page, 'time-slow-fuse')).not.toHaveAttribute('aria-disabled', 'true');
-  await id(page, 'time-slow-fuse').click();
+  await device(page, 'fuse', 'time-slow-fuse');
   await expect(id(page, 'time-state-fog')).toHaveText(text('obj.fog.clearing'));
   await id(page, 'time-wait-1').click();
   // The brig crosses the bar: the chapter screen, then the fold carries the technician forward to the station.
@@ -345,9 +399,11 @@ test('adventure-b: chapter 4 (the station, changed) can be played by tapping, wi
   // The stores (two effects at once): hold the trolley over the belt, slow the canister.
   await tap(page, 'stores-door', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.stores.name'));
-  await expect(id(page, 'time-hold-canister')).toHaveAttribute('aria-disabled', 'true');
-  await id(page, 'time-hold-trolley').click();
-  await id(page, 'time-slow-canister').click();
+  const canister = await powersAt(page, 'canister');
+  expect(canister).toContain('time-slow-canister');
+  expect(canister).not.toContain('time-hold-canister');
+  await device(page, 'trolley', 'time-hold-trolley');
+  await device(page, 'canister', 'time-slow-canister');
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-canister')).toHaveText(text('obj.canister.under'));
   await tap(page, 'hook', 'use');
@@ -360,8 +416,8 @@ test('adventure-b: chapter 4 (the station, changed) can be played by tapping, wi
   await page.getByTestId('continue').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.stores.name'));
   expect((await saved(page)).time?.room).toEqual(before);
-  await expect(id(page, 'time-effect-trolley')).toBeVisible();
-  await expect(id(page, 'time-effect-canister')).toBeVisible();
+  await expect(id(page, 'chip-trolley')).toBeVisible();
+  await expect(id(page, 'chip-canister')).toBeVisible();
   await tap(page, 'hook', 'use');
   await tap(page, 'hook', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.spine.name'));
@@ -369,11 +425,11 @@ test('adventure-b: chapter 4 (the station, changed) can be played by tapping, wi
   // The core lift: hold the cage at the landing, pour the resin, hasten it hard.
   await tap(page, 'lift-door', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.lift.name'));
-  await id(page, 'time-hold-cage').click();
+  await device(page, 'cage', 'time-hold-cage');
   await select(page, 'resin');
   await tap(page, 'rail', 'useItem');
   await expect(id(page, 'time-state-resin')).toHaveText(text('obj.resin.wet'));
-  await id(page, 'time-hasten-resin').click();
+  await device(page, 'rail', 'time-hasten-resin');
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.spine.name'));
   await expect(id(page, 'outcome')).toContainText(text('room.lift.solved.0'));
@@ -387,11 +443,11 @@ test('adventure-b: chapter 4 (the station, changed) can be played by tapping, wi
   // The shear core (real time, paused on entry): hold the ring, slow the shield, hasten the cell — three at once.
   await tap(page, 'lift-door', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.shear.name'));
-  await expect(id(page, 'clock-status')).toBeVisible();
-  await id(page, 'time-hold-port-ring').click();
-  await id(page, 'time-slow-shield').click();
-  await id(page, 'time-hasten-cell').click();
-  await expect(id(page, 'time-effect-cell')).toBeVisible();
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'ring', 'time-hold-port-ring');
+  await device(page, 'shield', 'time-slow-shield');
+  await device(page, 'cell', 'time-hasten-cell');
+  await expect(id(page, 'chip-cell')).toBeVisible();
   await id(page, 'time-wait-1').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-cell')).toHaveText(text('obj.cell.full'));
@@ -420,19 +476,19 @@ test('adventure-b: chapter 5 (the calibration night) can be played by tapping, w
   await id(page, 'time-wait-1').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-night-fan')).toHaveText(text('obj.night-fan.open'));
-  await id(page, 'time-hold-night-fan').click();
+  await device(page, 'fan', 'time-hold-night-fan');
   await tap(page, 'crawl', 'use');
   await tap(page, 'crawl', 'use');
   await expect(id(page, 'time-state-lens')).toHaveText(text('obj.lens.grate'));
-  await id(page, 'time-rewind-lens-2').click();
+  await device(page, 'lens', 'time-rewind-lens-2');
   await expect(id(page, 'time-state-lens')).toHaveText(text('obj.lens.floor'));
   await tap(page, 'lens', 'take');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.night-ring.name'));
   // The lab (slow + hasten at once): hasten the frost off the cover, slow the heat shutter.
   await tap(page, 'lab-door', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.night-lab.name'));
-  await id(page, 'time-hasten-frost').click();
-  await id(page, 'time-slow-night-shutter').click();
+  await device(page, 'cover', 'time-hasten-frost');
+  await device(page, 'shutter', 'time-slow-night-shutter');
   await expect(id(page, 'time-state-frost')).toHaveText(text('obj.frost.clear'));
   // Closing the page mid-room loses nothing: the room resumes exactly, both effects included.
   await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ frost: 'hasten', 'night-shutter': 'slow' });
@@ -441,8 +497,8 @@ test('adventure-b: chapter 5 (the calibration night) can be played by tapping, w
   await page.getByTestId('continue').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.night-lab.name'));
   expect((await saved(page)).time?.room).toEqual(before);
-  await expect(id(page, 'time-effect-frost')).toBeVisible();
-  await expect(id(page, 'time-effect-night-shutter')).toBeVisible();
+  await expect(id(page, 'chip-frost')).toBeVisible();
+  await expect(id(page, 'chip-night-shutter')).toBeVisible();
   await tap(page, 'cover', 'use');
   await tap(page, 'key', 'take');
   await tap(page, 'doorway', 'use');
@@ -457,12 +513,12 @@ test('adventure-b: chapter 5 (the calibration night) can be played by tapping, w
   await tap(page, 'rig', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.night-rig.name'));
   // Inside the rig (real time, paused on entry): hold the ring, let the vent puff, slow it, hasten the glass.
-  await expect(id(page, 'clock-status')).toBeVisible();
-  await id(page, 'time-hold-inner').click();
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'inner', 'time-hold-inner');
   await id(page, 'time-wait-1').click();
-  await id(page, 'time-slow-vent').click();
-  await id(page, 'time-hasten-glass').click();
-  await expect(id(page, 'time-effect-glass')).toBeVisible();
+  await device(page, 'vent', 'time-slow-vent');
+  await device(page, 'glass', 'time-hasten-glass');
+  await expect(id(page, 'chip-glass')).toBeVisible();
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
   // The switch flips with no hand on it: the chapter screen, then the fold carries the technician on to the founding.
   await expect(id(page, 'chapter-continue')).toBeVisible();
@@ -507,22 +563,22 @@ test('adventure-b: chapter 6 (the founding) can be played by tapping, with ridin
   await id(page, 'time-wait-1').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-pallet')).toHaveText(text('obj.pallet.floor'));
-  await id(page, 'time-hold-collar').click();
+  await device(page, 'collar', 'time-hold-collar');
   await select(page, 'ninth-core');
   await tap(page, 'pallet', 'useItem');
   await expect(id(page, 'time-state-hoist-core')).toHaveText(text('obj.hoist-core.pallet'));
-  await expect(id(page, 'time-rests-hoist-core')).toBeVisible();
-  await id(page, 'time-rewind-pallet-2').click();
+  await expect(id(page, 'time-rests-hoist-core')).toHaveCount(1);
+  await device(page, 'pallet', 'time-rewind-pallet-2');
   await expect(id(page, 'time-state-hoist-core')).toHaveText(text('obj.hoist-core.seated'));
-  await id(page, 'time-release-collar').click();
+  await id(page, 'chip-collar').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.found-spine.name'));
   await expect(id(page, 'outcome')).toContainText(text('room.hoist.solved.0'));
   // The raising (hold + slow at once): slow the grout, hold the pylon over the socket — then close the page.
   await tap(page, 'ninth', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.raise.name'));
-  await id(page, 'time-slow-grout').click();
-  await id(page, 'time-hold-swing').click();
+  await device(page, 'socket', 'time-slow-grout');
+  await device(page, 'pylon', 'time-hold-swing');
   await expect(id(page, 'time-state-swing')).toHaveText(text('obj.swing.over'));
   await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ grout: 'slow', swing: 'hold' });
   const before = (await saved(page)).time?.room;
@@ -530,8 +586,8 @@ test('adventure-b: chapter 6 (the founding) can be played by tapping, with ridin
   await page.getByTestId('continue').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.raise.name'));
   expect((await saved(page)).time?.room).toEqual(before);
-  await expect(id(page, 'time-effect-grout')).toBeVisible();
-  await expect(id(page, 'time-effect-swing')).toBeVisible();
+  await expect(id(page, 'chip-grout')).toBeVisible();
+  await expect(id(page, 'chip-swing')).toBeVisible();
   await tap(page, 'winch', 'use');
   await tap(page, 'winch', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.found-spine.name'));
@@ -539,16 +595,16 @@ test('adventure-b: chapter 6 (the founding) can be played by tapping, with ridin
   // The wedging (real time, paused on entry; hold + slow + hasten at once).
   await tap(page, 'ninth', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.wedge.name'));
-  await expect(id(page, 'clock-status')).toBeVisible();
+  await expect(id(page, 'clock-status')).toHaveCount(1);
   // Bring the two hammers into step (slow the light one, hasten the ram), pull the signal, hold the pylon plumb.
-  await id(page, 'time-slow-hammer').click();
-  await id(page, 'time-hasten-ram').click();
+  await device(page, 'hammer', 'time-slow-hammer');
+  await device(page, 'ram', 'time-hasten-ram');
   await tap(page, 'signal', 'use');
   await expect(id(page, 'time-state-signal')).toHaveText(text('obj.signal.pulled'));
   await expect(id(page, 'time-state-sway')).toHaveText(text('obj.sway.plumb'));
-  await id(page, 'time-hold-sway').click();
-  await expect(id(page, 'time-effect-sway')).toBeVisible();
-  await expect(id(page, 'time-effect-ram')).toBeVisible();
+  await device(page, 'pylon', 'time-hold-sway');
+  await expect(id(page, 'chip-sway')).toBeVisible();
+  await expect(id(page, 'chip-ram')).toBeVisible();
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
   // The ninth pylon is wedged, your mark on its core: the chapter screen, then the fold carries the technician on to the
   // harbour, decades later.
@@ -577,9 +633,9 @@ test('adventure-b: chapter 7 (the harbour, decades later) can be played by tappi
   await tap(page, 'wall-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-wall.name'));
   // Below the wall (real time, paused on entry): hasten the stern open, slow the flood — then close the page.
-  await expect(id(page, 'clock-status')).toBeVisible();
-  await id(page, 'time-hasten-stern').click();
-  await id(page, 'time-slow-flood').click();
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'stern', 'time-hasten-stern');
+  await device(page, 'water', 'time-slow-flood');
   await expect(id(page, 'time-state-stern')).toHaveText(text('obj.stern.split'));
   await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ stern: 'hasten', flood: 'slow' });
   const before = (await saved(page)).time?.room;
@@ -587,14 +643,14 @@ test('adventure-b: chapter 7 (the harbour, decades later) can be played by tappi
   await page.getByTestId('continue').click();
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-wall.name'));
   expect((await saved(page)).time?.room).toEqual(before);
-  await expect(id(page, 'time-effect-stern')).toBeVisible();
-  await expect(id(page, 'time-effect-flood')).toBeVisible();
+  await expect(id(page, 'chip-stern')).toBeVisible();
+  await expect(id(page, 'chip-flood')).toBeVisible();
   // Release the stern before it falls apart, prise the log out and take it, then rewind the stern to whole.
-  await id(page, 'time-release-stern').click();
+  await id(page, 'chip-stern').click();
   await tap(page, 'locker', 'use');
   await tap(page, 'locker', 'take');
   await expect(id(page, 'time-state-log-box')).toHaveText(text('obj.log-box.carried'));
-  await id(page, 'time-rewind-stern-2').click();
+  await device(page, 'stern', 'time-rewind-stern-2');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-quay.name'));
   await expect(id(page, 'outcome')).toContainText(text('room.late-wall.solved.0'));
   // The log read with the harbour master: the line the station's copy lacks.
@@ -604,12 +660,12 @@ test('adventure-b: chapter 7 (the harbour, decades later) can be played by tappi
   await tap(page, 'yard-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-yard.name'));
   // The yard (slow, then hold): slowed, the jib stops over the lighter; held there, the block goes down in two turns.
-  await id(page, 'time-slow-jib').click();
+  await device(page, 'jib', 'time-slow-jib');
   await id(page, 'time-wait-1').click();
   await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-jib')).toHaveText(text('obj.jib.lighter'));
-  await id(page, 'time-release-jib').click();
-  await id(page, 'time-hold-jib').click();
+  await id(page, 'chip-jib').click();
+  await device(page, 'jib', 'time-hold-jib');
   await tap(page, 'winch', 'use');
   await tap(page, 'winch', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-quay.name'));
@@ -617,12 +673,12 @@ test('adventure-b: chapter 7 (the harbour, decades later) can be played by tappi
   // The lock (hold + rewind): hold the brig, let the flood lift her, heave her in, take the flood back.
   await tap(page, 'lock-path', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.late-lock.name'));
-  await id(page, 'time-hold-old-brig').click();
+  await device(page, 'brig', 'time-hold-old-brig');
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
   await expect(id(page, 'time-state-old-brig')).toHaveText(text('obj.old-brig.afloat'));
   await tap(page, 'capstan', 'use');
   await expect(id(page, 'time-state-old-brig')).toHaveText(text('obj.old-brig.docked'));
-  await id(page, 'time-rewind-late-tide-5').click();
+  await device(page, 'sea', 'time-rewind-late-tide-5');
   // The brig on the blocks in the dock: the chapter screen, and for now the end of the adventure.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.late-lock.solved.0'));
@@ -660,15 +716,23 @@ test('adventure-b: the bay and the duct can be played with the keyboard only, th
   await keyAct('grille', 'use');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.duct.name'));
   await press('time-wait-1');
-  await press('time-wait-1');
+  // The shortcut N lets the next beat pass.
+  await page.keyboard.press('n');
+  await expect(id(page, 'time-beat')).toContainText('2');
+  // The device's powers are in the place's menu in the list of things.
+  await press('hs-fan-a');
   await press('time-hold-fan-a');
   // Focus moves to the replacement control (hold → release).
   await expect(id(page, 'time-release-fan-a')).toBeFocused();
   await keyAct('crawl', 'use');
   await keyAct('crawl', 'use');
+  await press('hs-fan-a');
   await press('time-release-fan-a');
+  await id(page, 'time-more').locator('summary').focus();
+  await page.keyboard.press('Enter');
   await id(page, 'time-wait-count').selectOption('2');
   await press('time-wait');
+  await press('hs-fan-b');
   await press('time-hold-fan-b');
   await keyAct('crawl', 'use');
   await keyAct('crawl', 'use');
@@ -688,6 +752,7 @@ test('adventure-b: Arabic keeps the picture unmirrored and the text view and tim
   await expect(id(page, 'time-panel')).toBeVisible();
   await expect(root(page).locator('.wp-adv__figure')).toHaveCSS('direction', 'ltr');
   await expect(id(page, 'time-panel')).toHaveCSS('direction', 'rtl');
+  await expect(id(page, 'time-bar')).toHaveCSS('direction', 'rtl');
   const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(1);
 });
