@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -464,11 +464,93 @@ test('adventure-b: chapter 5 (the calibration night) can be played by tapping, w
   await id(page, 'time-hasten-glass').click();
   await expect(id(page, 'time-effect-glass')).toBeVisible();
   for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
-  // The switch flips with no hand on it: the chapter screen, and for now the end of the adventure.
+  // The switch flips with no hand on it: the chapter screen, then the fold carries the technician on to the founding.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.night-rig.solved.0'));
   await expect(root(page)).toContainText(text('chapter.night'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['night-seen']]; }).toEqual(['night-end', 5, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['night-seen'], s.scene]; }).toEqual([null, 5, 1, 'found-spine']);
+});
+
+test('adventure-b: chapter 6 (the founding) can be played by tapping, with riding, three effects at once and a reload at the socket', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.found-spine.name'));
+  await expect(id(page, 'era')).toContainText(text('era.founding.name'));
+  // The anchor tuned to the circle because of the brig's log; the engineer tells what the ninth pylon needs.
+  await tap(page, 'anchor', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.found-spine.anchor.examine.0'));
+  await tap(page, 'workshop-door', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.found-spine.workshop-door.use.1'));
+  await tap(page, 'engineer', 'talk');
+  for (const o of ['ninth', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'workshop-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.workshop.name'));
+  // The workshop: the tuner itself and the interlock's note; the charter names two strangers; the deduction.
+  await tap(page, 'bench', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.workshop.bench.examine.0'));
+  await select(page, 'cap');
+  await tap(page, 'bench', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.workshop.bench.item.cap.0'));
+  await tap(page, 'charter', 'examine');
+  await connect(page, 'interlock-note', 'marked-switch');
+  await expect(root(page)).toContainText(text('deduce.interlock-note.marked-switch.0'));
+  await tap(page, 'door', 'use');
+  await tap(page, 'engineer', 'talk');
+  for (const o of ['line', 'bye']) await id(page, `opt-${o}`).click();
+  if ((await id(page, 'map').getAttribute('open')) === null) await id(page, 'map').locator('summary').click();
+  await id(page, 'travel-workshop').click();
+  await tap(page, 'crates', 'take');
+  await expect(id(page, 'outcome')).toContainText(text('hs.workshop.crates.take.0'));
+  await tap(page, 'door', 'use');
+  await tap(page, 'ninth', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hoist.name'));
+  // The hoist (hold + rewind): the core rides up on the rewound pallet while the collar is held hot.
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-pallet')).toHaveText(text('obj.pallet.floor'));
+  await id(page, 'time-hold-collar').click();
+  await select(page, 'ninth-core');
+  await tap(page, 'pallet', 'useItem');
+  await expect(id(page, 'time-state-hoist-core')).toHaveText(text('obj.hoist-core.pallet'));
+  await expect(id(page, 'time-rests-hoist-core')).toBeVisible();
+  await id(page, 'time-rewind-pallet-2').click();
+  await expect(id(page, 'time-state-hoist-core')).toHaveText(text('obj.hoist-core.seated'));
+  await id(page, 'time-release-collar').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.found-spine.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.hoist.solved.0'));
+  // The raising (hold + slow at once): slow the grout, hold the pylon over the socket — then close the page.
+  await tap(page, 'ninth', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.raise.name'));
+  await id(page, 'time-slow-grout').click();
+  await id(page, 'time-hold-swing').click();
+  await expect(id(page, 'time-state-swing')).toHaveText(text('obj.swing.over'));
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ grout: 'slow', swing: 'hold' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.raise.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'time-effect-grout')).toBeVisible();
+  await expect(id(page, 'time-effect-swing')).toBeVisible();
+  await tap(page, 'winch', 'use');
+  await tap(page, 'winch', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.found-spine.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.raise.solved.0'));
+  // The wedging (real time, paused on entry; hold + slow + hasten at once).
+  await tap(page, 'ninth', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.wedge.name'));
+  await expect(id(page, 'clock-status')).toBeVisible();
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-hold-sway').click();
+  await id(page, 'time-slow-hammer').click();
+  await id(page, 'time-hasten-wedges').click();
+  await expect(id(page, 'time-effect-wedges')).toBeVisible();
+  for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
+  // The ninth pylon is wedged, your mark on its core: the chapter screen, and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.wedge.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.founding'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['ninth-set']]; }).toEqual(['founding-end', 6, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {

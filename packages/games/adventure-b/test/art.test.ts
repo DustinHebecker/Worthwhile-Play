@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type Action, type AdventureState } from '@wp/adventure-engine';
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
+import { HOIST, RAISE, WEDGE } from '../src/founding';
 import { LOCK, WALL, YARD } from '../src/harbour';
 import { NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG } from '../src/night';
 import { LIFT, SHEAR, STORES } from '../src/now';
@@ -17,10 +18,13 @@ import {
   CHAPTER_2_WALK,
   CHAPTER_3_WALK,
   CHAPTER_4_WALK,
+  CHAPTER_5_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
+  FOUND_SPINE_WALK,
   GUN_WALK,
   HILL_WALK,
+  HOIST_WALK,
   LIFT_WALK,
   LOCK_WALK,
   NIGHT_BAY_WALK,
@@ -31,12 +35,15 @@ import {
   NIGHT_RING_WALK,
   QUARRY_WALK,
   QUAY_WALK,
+  RAISE_WALK,
   RING_WALK,
   RIVER_WALK,
   SHEAR_WALK,
   STORES_WALK,
   WALKTHROUGH,
   WALL_WALK,
+  WEDGE_WALK,
+  WORKSHOP_WALK,
   YARD_WALK
 } from './walkthrough';
 
@@ -66,7 +73,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge'])
     );
   });
 
@@ -168,7 +175,7 @@ describe('adventure B art', () => {
   const inQuarry = play(QUARRY_WALK.slice(0, 1), afterHill);
   const inRiver = play([...QUARRY_WALK, ...RIVER_WALK.slice(0, 1)], afterHill);
   const inCircle = play([...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK.slice(0, 1)], afterHill);
-  const at = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
+  const at = (st: AdventureState, cls: string, id = st.scene) => draw(st, id).querySelector(`.${cls}`)?.getAttribute('data-state');
 
   it('hill: the lifting frame stands on the crest once the beam is up, the packing stones once they are fetched', () => {
     expect(draw(atHill).querySelector('.advb-hill-frame')).toBeNull();
@@ -475,14 +482,94 @@ describe('adventure B art', () => {
     expect([inNightRig, ...glasses.slice(1)].map((st) => at(st, 'advb-glass'))).toEqual(['frosted', 'misted', 'thin', 'thinner']);
     expect(new Set([inNightRig, ...glasses.slice(1)].map((st) => draw(st).querySelector('.advb-glass rect')?.getAttribute('height'))).size).toBe(4);
     const end = play(NIGHT_RIG_WALK, inNightRig);
-    expect(end.ended).toBe('night-end');
-    expect([at(end, 'advb-glass'), draw(end).querySelector('.advb-switch')?.getAttribute('data-flipped')]).toEqual(['clear', '1']);
+    expect(end.scene).toBe('found-spine');
+    expect([at(end, 'advb-glass', 'night-rig'), draw(end, 'night-rig').querySelector('.advb-switch')?.getAttribute('data-flipped')]).toEqual(['clear', '1']);
     expect(draw(inNightRig).querySelector('.advb-switch-mark')).toBeNull();
     expect(objectState(inNightRig, NIGHT_RIG, 'glass')).toBe('frosted');
   });
 
   it('draws every chapter-5 state within the budget of the chapter-2 to -4 art (at most 70 elements)', () => {
     const extra = [atNight, inNightDuct, atNightRing, inNightLab, inNightRig, play(NIGHT_DUCT_WALK.slice(0, 4), inNightDuct), play(NIGHT_LAB_WALK.slice(0, 3), inNightLab), play(NIGHT_RIG_WALK.slice(0, 4), inNightRig), play(NIGHT_RIG_WALK, inNightRig)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 6: the founding ─────────────────────────────────────────────────────────────────────
+
+  const atFounding = play(CHAPTER_5_WALK, atNight);
+  const inWorkshop = play(FOUND_SPINE_WALK, atFounding);
+  const inHoist = play(WORKSHOP_WALK, inWorkshop);
+  const afterHoist = play(HOIST_WALK, inHoist);
+  const inRaise = play(RAISE_WALK.slice(0, 1), afterHoist);
+  const afterRaise = play(RAISE_WALK.slice(1), inRaise);
+  const inWedge = play(WEDGE_WALK.slice(0, 1), afterRaise);
+
+  it('the spine being built: eight pylons and the ninth hanging open, then cored, then standing; the workshop door opens once told', () => {
+    const ninth = (st: AdventureState) => draw(st, 'found-spine').querySelector('.advb-ninth')?.getAttribute('data-state');
+    expect([ninth(atFounding), ninth(afterHoist), ninth(afterRaise)]).toEqual(['open', 'cored', 'standing']);
+    expect(new Set([atFounding, afterHoist, afterRaise].map((st) => draw(st, 'found-spine').querySelector('.advb-ninth')?.innerHTML)).size).toBe(3);
+    const door = (st: AdventureState) => draw(st, 'found-spine').querySelector('.advb-workshop-door')?.getAttribute('data-open');
+    expect([door(atFounding), door(inWorkshop)]).toEqual(['0', '1']);
+  });
+
+  it('the workshop: the new tuner on the bench; the ninth crate’s core is gone once taken', () => {
+    expect(draw(inWorkshop).querySelector('.advb-new-tuner')).not.toBeNull();
+    const cores = (st: AdventureState) => draw(st, 'workshop').querySelector('.advb-crate-cores')?.getAttribute('data-count');
+    expect([cores(inWorkshop), cores(inHoist)]).toEqual(['9', '8']);
+  });
+
+  it('on the gantry: the pallet drops down its rails, the core rides on it and seats in the collar, whose gap closes as it cools (held, a brace)', () => {
+    const pallets = [0, 1, 2].map((n) => (n === 0 ? inHoist : play([{ a: 'wait', beats: n }], inHoist)));
+    expect(pallets.map((st) => at(st, 'advb-pallet'))).toEqual(['top', 'slipping', 'floor']);
+    expect(new Set(pallets.map((st) => draw(st).querySelector('.advb-pallet rect')?.getAttribute('y'))).size).toBe(3);
+    const collars = [0, 1, 2, 3].map((n) => (n === 0 ? inHoist : play([{ a: 'wait', beats: n }], inHoist)));
+    expect(collars.map((st) => at(st, 'advb-collar'))).toEqual(['glowing', 'hot', 'warm', 'cold']);
+    expect(new Set(collars.map((st) => draw(st).querySelector('.advb-collar path')?.getAttribute('d'))).size).toBe(4);
+    const cores = [inHoist, play(HOIST_WALK.slice(0, 3), inHoist), play(HOIST_WALK.slice(0, 4), inHoist)];
+    expect(cores.map((st) => at(st, 'advb-hoist-core'))).toEqual(['carried', 'pallet', 'seated']);
+    expect(new Set(cores.map((st) => draw(st).querySelector('.advb-hoist-core ellipse')?.getAttribute('cx') + ',' + draw(st).querySelector('.advb-hoist-core ellipse')?.getAttribute('cy'))).size).toBe(3);
+    expect(draw(play(HOIST_WALK.slice(0, 2), inHoist)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inHoist).querySelector('.advb-brace')).toBeNull();
+    expect(objectState(inHoist, HOIST, 'pallet')).toBe('top');
+  });
+
+  it('at the socket: the pylon swings over the socket and away (held, a brace), its foot goes down, the grout ripples, dulls and cracks', () => {
+    const swings = [0, 1, 2, 3].map((n) => (n === 0 ? inRaise : play([{ a: 'wait', beats: n }], inRaise)));
+    expect(swings.map((st) => at(st, 'advb-swing'))).toEqual(['returning', 'over', 'drifting', 'away']);
+    expect(new Set(swings.map((st) => draw(st).querySelector('.advb-swing rect')?.getAttribute('x'))).size).toBe(4);
+    const grouts = [inRaise, play([{ a: 'wait', beats: 1 }], inRaise), play([{ a: 'wait', beats: 2 }], inRaise)];
+    expect(grouts.map((st) => at(st, 'advb-grout'))).toEqual(['wet', 'stiff', 'hard']);
+    expect(new Set(grouts.map((st) => draw(st).querySelector('.advb-grout')?.innerHTML)).size).toBe(3);
+    const feet = [inRaise, play(RAISE_WALK.slice(1, 4), inRaise)];
+    expect(feet.map((st) => draw(st).querySelector('.advb-swing')?.getAttribute('data-foot'))).toEqual(['hanging', 'lowered']);
+    expect(draw(play(RAISE_WALK.slice(1, 3), inRaise)).querySelector('.advb-brace')).not.toBeNull();
+    expect(objectState(inRaise, RAISE, 'swing')).toBe('returning');
+  });
+
+  it('at the foot: the pylon leans and stands plumb (held, a brace), the hammer falls and strikes, the wedges swell flush; locked, your mark glows', () => {
+    const sways = [inWedge, play([{ a: 'wait', beats: 1 }], inWedge)];
+    expect(sways.map((st) => at(st, 'advb-sway'))).toEqual(['leaning', 'plumb']);
+    expect(new Set(sways.map((st) => draw(st).querySelector('.advb-sway')?.getAttribute('transform'))).size).toBe(2);
+    const hammers = [0, 1, 2].map((n) => (n === 0 ? inWedge : play([{ a: 'wait', beats: n }], inWedge)));
+    expect(hammers.map((st) => at(st, 'advb-hammer'))).toEqual(['raised', 'falling', 'strike']);
+    expect(new Set(hammers.map((st) => draw(st).querySelector('.advb-hammer')?.innerHTML)).size).toBe(3);
+    const wedges = [4, 5, 6].map((n) => play(WEDGE_WALK.slice(1, n), inWedge));
+    expect(draw(wedges[0] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    const swelling = [inWedge, play(WEDGE_WALK.slice(1, 5), inWedge), play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], inWedge), play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 2 }], inWedge)];
+    expect(swelling.map((st) => at(st, 'advb-wedges'))).toEqual(['loose', 'snug', 'firm', 'tight']);
+    expect(new Set(swelling.map((st) => draw(st).querySelector('.advb-wedges path')?.getAttribute('d'))).size).toBe(4);
+    const end = play(WEDGE_WALK.slice(1), inWedge);
+    expect(end.ended).toBe('founding-end');
+    expect([at(end, 'advb-wedges'), draw(end).querySelector('.advb-your-mark')]).toEqual(['locked', expect.anything()]);
+    expect(draw(inWedge).querySelector('.advb-your-mark')).toBeNull();
+    expect(objectState(inWedge, WEDGE, 'sway')).toBe('leaning');
+  });
+
+  it('draws every chapter-6 state within the budget of the chapter-2 to -5 art (at most 70 elements)', () => {
+    const extra = [atFounding, inWorkshop, inHoist, afterHoist, inRaise, afterRaise, inWedge, play(HOIST_WALK.slice(0, 3), inHoist), play(RAISE_WALK.slice(1, 3), inRaise), play(WEDGE_WALK.slice(1, 5), inWedge), play(WEDGE_WALK.slice(1), inWedge)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);

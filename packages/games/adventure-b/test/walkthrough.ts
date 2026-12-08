@@ -296,4 +296,73 @@ export const NIGHT_RIG_WALK: readonly Action[] = [
 
 export const CHAPTER_5_WALK: readonly Action[] = [...NIGHT_BAY_WALK, ...NIGHT_DUCT_WALK, ...NIGHT_RING_WALK, ...NIGHT_LAB_WALK, ...NIGHT_CHIEF_WALK, ...NIGHT_RIG_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK];
+/** The spine under construction: ask the founders' engineer who he is and what the ninth pylon needs; on to his workshop. */
+export const FOUND_SPINE_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'anchor' },
+  { a: 'talk', hs: 'engineer' },
+  { a: 'choose', option: 'who' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'ninth' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'workshop-door' }
+];
+
+/**
+ * The founders' workshop: the tuner itself on the bench, beside the interlock's design note; the cap you found matches
+ * the bench's caps; the charter names two strangers. The deduction (the note + the switch you saw flip), told to the
+ * engineer (P2); then the ninth core from the crates.
+ */
+export const WORKSHOP_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'bench' },
+  { a: 'useItem', item: 'cap', hs: 'bench' },
+  { a: 'examine', hs: 'charter' },
+  { a: 'deduce', x: 'interlock-note', y: 'marked-switch' },
+  { a: 'travel', scene: 'found-spine' },
+  { a: 'talk', hs: 'engineer' },
+  { a: 'choose', option: 'line' },
+  { a: 'choose', option: 'bye' },
+  { a: 'travel', scene: 'workshop' },
+  { a: 'take', hs: 'crates' },
+  { a: 'use', hs: 'door' },
+  { a: 'use', hs: 'ninth' }
+];
+
+/**
+ * The hoist (hold + rewind, riding): wait for the pallet to hit the floor, hold the collar hot, put the core on the
+ * pallet, rewind the pallet two changes up to the head (the core rides along and drops into the collar), release the
+ * collar and let it cool and grip.
+ */
+export const HOIST_WALK: readonly Action[] = [
+  { a: 'wait', beats: 2 },
+  { a: 'power', power: 'hold', obj: 'collar' },
+  { a: 'useItem', item: 'ninth-core', hs: 'pallet' },
+  { a: 'power', power: 'rewind', obj: 'pallet', k: 2 },
+  { a: 'release', obj: 'collar' },
+  { a: 'wait', beats: 1 }
+];
+
+/** The raising (hold + slow at once, capacity 2): slow the grout, hold the pylon over the socket, wind the foot down twice. */
+export const RAISE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'ninth' },
+  { a: 'power', power: 'slow', obj: 'grout' },
+  { a: 'power', power: 'hold', obj: 'swing' },
+  { a: 'use', hs: 'winch' },
+  { a: 'use', hs: 'winch' }
+];
+
+/**
+ * The wedging (hold + slow + hasten at once, capacity 3): hold the pylon as it swings plumb, slow the drop hammer once it
+ * has struck, hasten the wedges four beats until they are locked.
+ */
+export const WEDGE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'ninth' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hold', obj: 'sway' },
+  { a: 'power', power: 'slow', obj: 'hammer' },
+  { a: 'power', power: 'hasten', obj: 'wedges' },
+  { a: 'wait', beats: 3 }
+];
+
+export const CHAPTER_6_WALK: readonly Action[] = [...FOUND_SPINE_WALK, ...WORKSHOP_WALK, ...HOIST_WALK, ...RAISE_WALK, ...WEDGE_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];
