@@ -17,7 +17,7 @@ Legend — Priority: **P0** foundation/blocking · **P1** next · **P2** later. 
 | M5 | **Memory & attention exercises**, Faces & Names (synthetic/licensed faces only) | P1 | M1 | 🚧 Sequence Memory, Pattern Memory, Signal Watch, Stay on Task, Deep Read, Faces & Names done |
 | M6 | **Communication exercises** with deterministic evaluation (ADR 0010) | P2 | M0 | ✅ Ambiguity Detector, Audience Switch, Briefing Game, Compression Challenge |
 | M7 | **Strategy engine** (fresh agent context): shared simulation → Tower Defense → turn-based strategy → 4 hybrid modes | P2 | stable M0–M2 | 🚧 |
-| M8 | **Adventure engine** → Adventure A (dark fantasy) → Adventure B (temporal) | P2 | M0 | 🚧 [design](design/adventures.md), ADR 0014; engine (E1–E3) done; Adventure A prologue playable (A1, preview); next: owner review of the art, then chapter 1 |
+| M8 | **Adventure engine** → Adventure A (dark fantasy) → Adventure B (temporal) | P2 | M0 | 🚧 [design](design/adventures.md), ADR 0014; engine (E1–E3, T1–T2) done; Adventure A complete (A1–A6, preview); Adventure B “Against the Stream of Time” chapters 1–5 public (preview), more chapters in progress |
 | M9 | **Optional local AI** (WebLLM, explicit download, deterministic checks first) | P2 | M6 | ⏳ |
 
 Cross-cutting, continuous: accessibility review, native-speaker review of translations (currently AI-assisted; Portuguese is consistently Brazilian Portuguese, guarded by a test), performance budget per game chunk, documentation/ADRs.
@@ -85,7 +85,7 @@ Platform capabilities for games (host, ADRs 0002/0011/0012): preferences (small 
 | Strategy | Hybrid "Hold the Line": External Small / External Large / VS Small / VS Large | M7 | 🚧 | catalogue place 7; **VS Small** ("Duel", with production buildings and research by default, the shop as an option) and **External Small** ("Outside force", also alone) built, chosen on the start screen, endless by default (computer opponent easy/normal/hard); next External Large, VS Large; opponents: computer in v1, **hot-seat in the backlog** (owner 2026-10-31); shared core `@wp/td-core` |
 | Adventure | Adventure engine (scenes, hotspots, inventory, dialogue, flags) | M8 | 🚧 | core logic (E1), content checker (E2), view kit (E3) done; first playable slice (Adventure A prologue) public as a preview |
 | Adventure | Adventure A — original dark-fantasy exploration | M8 | 🚧 | complete: prologue and chapters 1–13 (A1–A6) public as a preview (catalogue place 8, owner 2026-12-01); art style under owner review; design reference only |
-| Adventure | Adventure B — original temporal sci-fi (pause/slow/fast-forward/rewind/travel) | M8 | 🚧 | time engine (T1, T1b, T1c, T2) done; chapters 1–2 (B1 station, B2 Bronze-Age site) public as a preview (catalogue place 9, owner 2026-12-07); design reference only |
+| Adventure | Adventure B — original temporal sci-fi (pause/slow/fast-forward/rewind/travel) | M8 | 🚧 | title “Against the Stream of Time” (owner 2026-12-08); time engine (T1, T1b, T1c, T1d, T2) done; chapters 1–5 public as a preview (catalogue place 9, owner 2026-12-07); at least 13 chapters planned (owner 2026-12-08); design reference only |
 | AI | Local AI pack (WebLLM), AI interface, golden eval set | M9 | ⏳ | never required |
 
 ### Owner feedback on the small games (2026-10-14)
