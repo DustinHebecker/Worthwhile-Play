@@ -6,6 +6,7 @@ import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, WALL, YARD } from '../src/harbour';
+import { NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from '../src/night';
 import { LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from '../src/now';
 import { ADVENTURE_B } from '../src/structure';
 import {
@@ -16,12 +17,19 @@ import {
   CHAPTER_2_WALK,
   CHAPTER_3_WALK,
   CHAPTER_4_WALK,
+  CHAPTER_5_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   GUN_WALK,
   HILL_WALK,
   LIFT_WALK,
   LOCK_WALK,
+  NIGHT_BAY_WALK,
+  NIGHT_CHIEF_WALK,
+  NIGHT_DUCT_WALK,
+  NIGHT_LAB_WALK,
+  NIGHT_RIG_WALK,
+  NIGHT_RING_WALK,
   QUARRY_WALK,
   QUAY_WALK,
   RING_WALK,
@@ -38,7 +46,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 555228267;
+const PINNED_END_HASH = 2718820284;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -80,7 +88,20 @@ const isChapter4Key = (k: string): boolean =>
   NOW_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   NOW_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   NOW_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.resin.', 'dlg.ilo-now.', 'deduce.anchor-stone.', 'chapter.changed', 'ending.station-end'].some((p) => k.startsWith(p));
+  ['item.resin.', 'dlg.ilo-now.', 'deduce.anchor-stone.', 'chapter.changed'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 5 (the calibration night: new scenes of the chapter-1 places, and the rig). */
+const NIGHT_IDS = {
+  scenes: NIGHT_SCENES.map((sc) => sc.id),
+  rooms: [NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG],
+  goals: NIGHT_GOALS.map((g) => g.id),
+  clues: ['night-record', 'night-clock', 'beat-early', 'second-tuner', 'spare-key', 'marked-switch']
+};
+const isChapter5Key = (k: string): boolean =>
+  NIGHT_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  NIGHT_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  NIGHT_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  NIGHT_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.cap.', 'item.spare.', 'dlg.ilo-night.', 'dlg.chief.', 'deduce.night-clock.', 'era.calibration.', 'chapter.night', 'ending.night-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -89,7 +110,7 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–4): content', () => {
+describe('Adventure B (chapters 1–5): content', () => {
   it('passes the content checker in all 16 locales: completable, no dead ends, full coverage, complete texts, short rooms', () => {
     const r = checkAdventure(ADVENTURE_B, { texts });
     expect(r.errors).toEqual([]);
@@ -108,19 +129,41 @@ describe('Adventure B (chapters 1–4): content', () => {
       'wall/0': 3,
       'stores/0': 6,
       'lift/0': 3,
-      'shear/0': 6
+      'shear/0': 6,
+      'night-duct/0': 7,
+      'night-lab/0': 5,
+      'night-rig/0': 6
     });
-    // Three story travels (station → Bronze Age → harbour → station) on the shortest solution; at most 4 (§ 9.1).
-    expect(r.metrics.eraTravels).toBe(3);
+    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 rooms need two or three).
+    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3 });
+    // Four story travels (station → Bronze Age → harbour → station → the calibration night) on the shortest solution:
+    // the checker's limit (§ 9.1, more than 4 is an error) is reached — chapter 6 needs it raised (engine wish).
+    expect(r.metrics.eraTravels).toBe(4);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
     expect(r.metrics.states).toBeLessThan(20_000);
+    // Its own budget: the whole adventure's exploration with P13, P15 and P16 (≈ 35 s locally for chapters 1–5).
   }, 180_000);
 
-  it('the golden walkthrough plays the four chapters to the current ending (end state pinned)', () => {
+  it('the golden walkthrough plays the five chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('station-end');
-    expect(end.chapter).toBe(4);
-    expect(end.time?.stages).toEqual({ duct: 1, lab: 1, quarry: 1, river: 1, circle: 1, yard: 1, lock: 1, wall: 1, stores: 1, lift: 1, shear: 1 });
+    expect(end.ended).toBe('night-end');
+    expect(end.chapter).toBe(5);
+    expect(end.time?.stages).toEqual({
+      duct: 1,
+      lab: 1,
+      quarry: 1,
+      river: 1,
+      circle: 1,
+      yard: 1,
+      lock: 1,
+      wall: 1,
+      stores: 1,
+      lift: 1,
+      shear: 1,
+      'night-duct': 1,
+      'night-lab': 1,
+      'night-rig': 1
+    });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
     expect(stateHash(end)).toBe(PINNED_END_HASH);
@@ -178,7 +221,11 @@ describe('Adventure B (chapters 1–4): content', () => {
     expect(chapter4.length).toBeGreaterThan(150);
     expect(count(chapter4)).toBeGreaterThan(2000);
     expect(count(chapter4)).toBeLessThan(2400);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k)))).toBeLessThan(2200);
+    const chapter5 = all.filter(isChapter5Key);
+    expect(chapter5.length).toBeGreaterThan(150);
+    expect(count(chapter5)).toBeGreaterThan(1800);
+    expect(count(chapter5)).toBeLessThan(2400);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k)))).toBeLessThan(2200);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -315,7 +362,7 @@ describe('Adventure B (chapters 1–4): content', () => {
     expect(c.scenes.get('quay')?.era).toBe('harbour');
     // One way: no map travel back to the Bronze Age; the room scenes are off the map.
     expect(step(c, turn.state, { a: 'travel', scene: 'hill' }).out.ok).toBe(false);
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'calibration', 'now']);
   });
 
   it('hasten comes from the story: through the spyglass, the circle raised in the Bronze Age unseals it (capacity stays 1)', () => {
@@ -589,7 +636,7 @@ describe('Adventure B (chapters 1–4): content', () => {
     expect(holds({ obj: 'tech', is: 'gantry' }, two, c)).toBe(true);
     expect(step(c, two, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(sh.time?.room?.objects);
     const end = play(SHEAR_WALK.slice(1), sh);
-    expect(end).toMatchObject({ ended: 'station-end', chapter: 4 });
+    expect(end).toMatchObject({ ended: null, chapter: 4, scene: 'night-bay' });
     expect(end.flags['recorder-woken']).toBe(1);
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
   }, 120_000);
@@ -614,13 +661,142 @@ describe('Adventure B (chapters 1–4): content', () => {
     expect(most(inShear(), SHEAR_WALK.slice(1))).toBe(3);
   });
 
-  it('the station fact: the recorder woken is a fact of the station era; it ends chapter 4 and, for now, the adventure', () => {
+  it('the station fact: the recorder woken is a fact of the station era; it ends chapter 4', () => {
     expect(ADVENTURE_B.flags['recorder-woken']).toEqual({ max: 1, era: 'now' });
-    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole']);
-    const end = play(WALKTHROUGH);
-    expect(end).toMatchObject({ ended: 'station-end', scene: 'shear', chapter: 4 });
+    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole', 'night-anchor', 'night-witness']);
+    const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK.slice(0, -1)]);
+    expect(end).toMatchObject({ ended: null, scene: 'shear', chapter: 3 });
     expect(holds({ link: 'brig-log' }, end, c)).toBe(true);
     expect(CHAPTER_4_WALK.length).toBeGreaterThan(20);
+  });
+
+  // ── Chapter 5: the calibration night ────────────────────────────────────────────────────────────
+
+  const atNight = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK]);
+  const inNightDuct = (): AdventureState => play(NIGHT_BAY_WALK, atNight());
+  const inNightLab = (): AdventureState => play([...NIGHT_DUCT_WALK, ...NIGHT_RING_WALK], inNightDuct());
+  const afterNightLab = (): AdventureState => play(NIGHT_LAB_WALK, inNightLab());
+  const inNightRig = (): AdventureState => play(NIGHT_CHIEF_WALK, afterNightLab());
+
+  it('the chapter turn: the recorder plays the night, and the fold carries the technician back into it (an earlier era)', () => {
+    const before = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK.slice(0, -1)]);
+    const turn = step(c, before, CHAPTER_4_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(
+      expect.arrayContaining([{ type: 'chapter', chapter: 'changed' }, { type: 'era', era: 'calibration' }, { type: 'moved', scene: 'night-bay' }])
+    );
+    expect(turn.state).toMatchObject({ scene: 'night-bay', chapter: 4, ended: null });
+    expect(turn.state.clues).toContain('night-record');
+    expect(turn.state.log).toContain('scene.night-bay.enter.0');
+    expect(c.scenes.get('night-bay')?.era).toBe('calibration');
+    // The same places as chapter 1, another era: the bay that night is the bay's location.
+    expect(c.scenes.get('night-bay')?.location).toBe('bay');
+    // One way: no map travel back to the station now (another era).
+    expect(step(c, turn.state, { a: 'travel', scene: 'spine' }).out.ok).toBe(false);
+  });
+
+  it('the deduction: the recording + the live log’s clock (one beat apart); the grille is followed only once it is made', () => {
+    const s = atNight();
+    expect(step(c, s, { a: 'use', hs: 'grille' }).state.log.at(-1)).toBe('hs.night-bay.grille.use.2');
+    // Ilo's question about the clock appears once the log has been read.
+    const read = play(NIGHT_BAY_WALK.slice(0, 6), s);
+    expect(read.clues).toContain('night-clock');
+    expect(step(c, read, { a: 'use', hs: 'grille' }).state.scene).toBe('night-bay');
+    const deduced = play(NIGHT_BAY_WALK.slice(6, -1), read);
+    expect(deduced.clues).toContain('beat-early');
+    expect(step(c, deduced, { a: 'use', hs: 'grille' }).state.scene).toBe('night-duct');
+    // The rig's hatch stays locked until the chief opens it.
+    expect(step(c, deduced, { a: 'use', hs: 'rig' }).state.log.at(-1)).toBe('hs.night-bay.rig.use.1');
+  });
+
+  it('duct that night: hold alone lets the brass cap drop through the grate; only rewind brings it back (hold + rewind)', () => {
+    const d = inNightDuct();
+    expect(step(c, d, { a: 'power', power: 'rewind', obj: 'night-fan', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, d, { a: 'power', power: 'hold', obj: 'lens' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    const past = play(NIGHT_DUCT_WALK.slice(0, 4), d);
+    expect(holds({ obj: 'night-crawler', is: 'past' }, past, c)).toBe(true);
+    expect(holds({ obj: 'lens', is: 'grate' }, past, c)).toBe(true);
+    expect(step(c, past, { a: 'take', hs: 'lens' }).state.log.at(-1)).toBe('hs.night-duct.lens.take.1');
+    // Crawling into the turning fan pushes you back (harmless).
+    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }], d);
+    expect(holds({ obj: 'night-crawler', is: 'pushed' }, pushed, c)).toBe(true);
+    const done = play(NIGHT_DUCT_WALK.slice(4), past);
+    expect(done.scene).toBe('night-ring');
+    expect(done.items).toContain('cap');
+    expect(done.clues).toContain('second-tuner');
+  });
+
+  it('lab that night: two effects at once — with one, no way (exhaustive search); a shut shutter is the harmless failure', () => {
+    const l = inNightLab();
+    expect(l.scene).toBe('night-lab');
+    expect(solvable(l, 1)).toBe(false);
+    expect(solvable(l, 2)).toBe(true);
+    expect(step(c, l, { a: 'power', power: 'hold', obj: 'night-shutter' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // The frost holds the cover fast until it is clear; it thaws only hastened (rest states).
+    expect(step(c, l, { a: 'use', hs: 'cover' }).state.log.at(-1)).toBe('hs.night-lab.cover.use.1');
+    const shut = play([{ a: 'power', power: 'hasten', obj: 'frost' }, { a: 'wait', beats: 2 }], l);
+    expect(shut.log).toContain('room.night-lab.failed.0');
+    expect(step(c, shut, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
+    const done = afterNightLab();
+    expect(done.scene).toBe('night-ring');
+    expect(done.items).toEqual(expect.arrayContaining(['cap', 'spare']));
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
+
+  it('the chief (P2): told with the cap and the key in hand, she takes the key back and opens the rig — only with the anchor tuned', () => {
+    const s = afterNightLab();
+    const atBay = play(NIGHT_CHIEF_WALK.slice(0, 2), s);
+    expect(available(c, atBay)).toEqual(expect.arrayContaining([{ a: 'choose', option: 'layer' }]));
+    // Without the key (before the lab), the topic is not there.
+    const early = play([{ a: 'travel', scene: 'night-bay' }, { a: 'talk', hs: 'chief' }], play(NIGHT_DUCT_WALK, inNightDuct()));
+    expect(available(c, early)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'layer' }]));
+    const told = play(NIGHT_CHIEF_WALK.slice(2, 4), atBay);
+    expect(told.flags['rig-open']).toBe(1);
+    expect(told.items).not.toContain('spare');
+    expect(told.used).toContain('spare');
+    // The link is real (T7): without the stone raised in the Bronze Age the anchor is not tuned, and the hatch stays shut.
+    expect(holds({ link: 'night-anchor' }, told, c)).toBe(true);
+    const noStone = { ...told, flags: { ...told.flags, 'stone-raised': 0 } };
+    expect(step(c, noStone, { a: 'use', hs: 'rig' }).state.scene).toBe('night-bay');
+    expect(step(c, told, { a: 'use', hs: 'rig' }).state.scene).toBe('night-rig');
+  });
+
+  it('inside the rig: three effects at once — with two, the glass always frosts again (exhaustive search)', () => {
+    const r = inNightRig();
+    expect(r.scene).toBe('night-rig');
+    expect(r.flags['capacity']).toBe(3);
+    expect(solvable(r, 2)).toBe(false);
+    expect(solvable(r, 3)).toBe(true);
+    expect(step(c, r, { a: 'power', power: 'slow', obj: 'inner' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, r, { a: 'power', power: 'hold', obj: 'vent' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Hastened while the gap turns away, the half-cleared glass frosts again.
+    const refrost = play([{ a: 'power', power: 'hasten', obj: 'glass' }], r);
+    expect(holds({ obj: 'glass', is: 'frosted' }, refrost, c)).toBe(true);
+    // Ring held and glass hastened, the vent unslowed: its puff frosts the glass before it is clear.
+    const puffed = play([{ a: 'power', power: 'hold', obj: 'inner' }, { a: 'power', power: 'hasten', obj: 'glass' }], r);
+    expect(holds({ obj: 'vent', is: 'puff' }, puffed, c)).toBe(true);
+    expect(holds({ obj: 'glass', is: 'frosted' }, puffed, c)).toBe(true);
+    const end = play(NIGHT_RIG_WALK, r);
+    expect(end).toMatchObject({ ended: 'night-end', chapter: 5 });
+    expect(end.clues).toContain('marked-switch');
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
+
+  it('every chapter-5 room needs two distinct powers on its walkthrough, and the rig three effects at once', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(NIGHT_DUCT_WALK)).toEqual(new Set(['hold', 'rewind']));
+    expect(powers(NIGHT_LAB_WALK)).toEqual(new Set(['hasten', 'slow']));
+    expect(powers(NIGHT_RIG_WALK)).toEqual(new Set(['hold', 'slow', 'hasten']));
+    expect(ADVENTURE_B.time?.rooms.filter((r) => r.scene.startsWith('night-')).map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2, capacity: 2 }, { powers: 3, capacity: 3 }]);
+  });
+
+  it('the night’s fact: seen at the interlock is a calibration-era fact; it ends chapter 5 and, for now, the adventure', () => {
+    expect(ADVENTURE_B.flags['night-seen']).toEqual({ max: 1, era: 'calibration' });
+    const end = play(WALKTHROUGH);
+    expect(end).toMatchObject({ ended: 'night-end', scene: 'night-rig', chapter: 5 });
+    // The link for the later chapters holds only back in the station's present, never in the night itself.
+    expect(holds({ link: 'night-witness' }, end, c)).toBe(false);
+    expect(holds({ link: 'night-witness' }, { ...end, scene: 'bay' }, c)).toBe(true);
+    expect(CHAPTER_5_WALK.length).toBeGreaterThan(20);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {

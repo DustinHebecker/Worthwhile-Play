@@ -225,4 +225,75 @@ export const SHEAR_WALK: readonly Action[] = [
 
 export const CHAPTER_4_WALK: readonly Action[] = [...BAY_NOW_WALK, ...STORES_WALK, ...LIFT_WALK, ...ANCHOR_WALK, ...SHEAR_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK];
+/**
+ * Chapter 5, the calibration bay that night: the chief and young Ilo; the live log's clock against the recording's
+ * stamp (one beat apart) — the deduction; then follow whoever opened the vent grille.
+ */
+export const NIGHT_BAY_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'chief' },
+  { a: 'choose', option: 'who' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'run' },
+  { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'log' },
+  { a: 'talk', hs: 'console' },
+  { a: 'choose', option: 'who' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'clock' },
+  { a: 'choose', option: 'bye' },
+  { a: 'deduce', x: 'night-record', y: 'night-clock' },
+  { a: 'use', hs: 'grille' }
+];
+
+/**
+ * The vent duct that night (hold + rewind): wait for the fan's gap, hold it, crawl past; the brass thing has dropped
+ * through the grate by then — rewind it two changes back onto the floor and take it.
+ */
+export const NIGHT_DUCT_WALK: readonly Action[] = [
+  { a: 'wait', beats: 2 },
+  { a: 'power', power: 'hold', obj: 'night-fan' },
+  { a: 'use', hs: 'crawl' },
+  { a: 'use', hs: 'crawl' },
+  { a: 'power', power: 'rewind', obj: 'lens', k: 2 },
+  { a: 'take', hs: 'lens' }
+];
+
+/** The outer ring that night: the reflection a beat late; on into the shear lab. */
+export const NIGHT_RING_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'window' },
+  { a: 'use', hs: 'lab-door' }
+];
+
+/** The shear lab that night (slow + hasten, capacity 2): hasten the frost, slow the shutter, take the spare key, duck out. */
+export const NIGHT_LAB_WALK: readonly Action[] = [
+  { a: 'power', power: 'hasten', obj: 'frost' },
+  { a: 'power', power: 'slow', obj: 'night-shutter' },
+  { a: 'use', hs: 'cover' },
+  { a: 'take', hs: 'key' },
+  { a: 'use', hs: 'doorway' }
+];
+
+/** Back in the bay: tell the chief (P2) — she takes the spare key back and opens the rig's service hatch. */
+export const NIGHT_CHIEF_WALK: readonly Action[] = [
+  { a: 'travel', scene: 'night-bay' },
+  { a: 'talk', hs: 'chief' },
+  { a: 'choose', option: 'layer' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'rig' }
+];
+
+/**
+ * Inside the rig (hold + slow + hasten at once, capacity 3): hold the inner ring at its gap, let the vent puff once,
+ * slow it, hasten the glass four beats until it is clear.
+ */
+export const NIGHT_RIG_WALK: readonly Action[] = [
+  { a: 'power', power: 'hold', obj: 'inner' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'slow', obj: 'vent' },
+  { a: 'power', power: 'hasten', obj: 'glass' },
+  { a: 'wait', beats: 3 }
+];
+
+export const CHAPTER_5_WALK: readonly Action[] = [...NIGHT_BAY_WALK, ...NIGHT_DUCT_WALK, ...NIGHT_RING_WALK, ...NIGHT_LAB_WALK, ...NIGHT_CHIEF_WALK, ...NIGHT_RIG_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK];

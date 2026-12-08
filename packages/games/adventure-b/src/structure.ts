@@ -1,6 +1,7 @@
 import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbour';
+import { CHIEF, ILO_NIGHT, NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from './night';
 import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
 
 /**
@@ -28,8 +29,8 @@ import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
  *   The first chapter (and the slice) ends there.
  *
  * Chapter 2 (the Bronze-Age site) is in `bronze.ts`, chapter 3 (the harbour town, hasten and combinations) in
- * `harbour.ts`, chapter 4 (the station now, changed by what you did) in `now.ts`; this file joins them into one
- * adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
+ * `harbour.ts`, chapter 4 (the station now, changed by what you did) in `now.ts`, chapter 5 (the calibration night, the
+ * same places hours before the accident) in `night.ts`; this file joins them into one adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
  * show the changed station (the bulkhead opens, the log reaches back to the founding charter, Ilo knows a new history).
  *
  * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
@@ -119,7 +120,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 4,
+  contentVersion: 5,
   start: { scene: 'bay', items: ['tuner'] },
   flags: {
     'grille-open': { max: 1 },
@@ -141,10 +142,15 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 4 (the station now, changed): the arrival in the bay has been told.
     'now-back': { max: 1 },
     // A fact of the station's world: the core's recorder is awake.
-    'recorder-woken': { max: 1, era: 'now' }
+    'recorder-woken': { max: 1, era: 'now' },
+    // Chapter 5 (the calibration night): the chief has opened the rig's service hatch.
+    'rig-open': { max: 1 },
+    // A fact of the calibration night: you saw the interlock switch flip before the hand reached it.
+    'night-seen': { max: 1, era: 'calibration' }
   },
-  // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed.
-  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'now' }],
+  // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed → (chapter 5) the
+  // calibration night, hours before chapter 1.
+  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'calibration' }, { id: 'now' }],
   links: [
     // Chapter 4 (station now, changed): the stone raised in the Bronze Age still stands, so the founders copied a whole
     // circle into the station's anchor — the spine is steady, the bulkhead opens, the ninth pylon holds the stone's core.
@@ -152,9 +158,13 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 4: the brig crossed the bar, so her log reached the founders — the station's charter quotes it.
     { id: 'brig-log', era: 'now', when: { flag: 'brig-sailed' } },
     // Read in the harbour: through the spyglass the circle on the hill is whole, and the sight unseals hasten.
-    { id: 'circle-whole', era: 'harbour', when: { flag: 'stone-raised' } }
+    { id: 'circle-whole', era: 'harbour', when: { flag: 'stone-raised' } },
+    // Chapter 5 (the calibration night): the anchor is tuned to the whole circle, so the rig's service hatch can open.
+    { id: 'night-anchor', era: 'calibration', when: { flag: 'stone-raised' } },
+    // For the later chapters back in the station: what you saw that night (read by nothing yet).
+    { id: 'night-witness', era: 'now', when: { flag: 'night-seen' } }
   ],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -178,7 +188,13 @@ export const ADVENTURE_B: Adventure = {
     { id: 'founding' },
     { id: 'core-way' },
     { id: 'anchor-stone' },
-    { id: 'third-slot' }
+    { id: 'third-slot' },
+    { id: 'night-record' },
+    { id: 'night-clock' },
+    { id: 'beat-early' },
+    { id: 'second-tuner' },
+    { id: 'spare-key' },
+    { id: 'marked-switch' }
   ],
   scenes: [
     {
@@ -294,7 +310,8 @@ export const ADVENTURE_B: Adventure = {
     },
     ...BRONZE_SCENES,
     ...HARBOUR_SCENES,
-    ...NOW_SCENES
+    ...NOW_SCENES,
+    ...NIGHT_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
@@ -302,7 +319,9 @@ export const ADVENTURE_B: Adventure = {
     { clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] },
     { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] },
     { clues: ['lock-board', 'hasten-rule'], rules: [{ then: [{ learn: 'tide-plan' }] }] },
-    { clues: ['founding', 'anchor-stone'], rules: [{ then: [{ learn: 'third-slot' }] }] }
+    { clues: ['founding', 'anchor-stone'], rules: [{ then: [{ learn: 'third-slot' }] }] },
+    // Chapter 5: the recording runs one beat behind this night.
+    { clues: ['night-record', 'night-clock'], rules: [{ then: [{ learn: 'beat-early' }] }] }
   ],
   dialogues: [
     {
@@ -327,7 +346,9 @@ export const ADVENTURE_B: Adventure = {
     },
     ELDER,
     MASTER,
-    ILO_NOW
+    ILO_NOW,
+    ILO_NIGHT,
+    CHIEF
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -339,19 +360,21 @@ export const ADVENTURE_B: Adventure = {
     { id: 'read-core', active: { room: 'lab' }, done: { flag: 'core-read' } },
     ...BRONZE_GOALS,
     ...HARBOUR_GOALS,
-    ...NOW_GOALS
+    ...NOW_GOALS,
+    ...NIGHT_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
     { id: 'site', done: { flag: 'stone-raised' } },
     { id: 'harbour', done: { flag: 'brig-sailed' } },
-    { id: 'changed', done: { flag: 'recorder-woken' } }
+    { id: 'changed', done: { flag: 'recorder-woken' } },
+    { id: 'night', done: { flag: 'night-seen' } }
   ],
-  // For now the adventure ends with chapter 4; the finale (chapter 5) continues from here with a migration.
-  endings: [{ id: 'station-end', when: { flag: 'recorder-woken' } }],
+  // For now the adventure ends with chapter 5; chapter 6 (the founding) continues from here with a migration.
+  endings: [{ id: 'night-end', when: { flag: 'night-seen' } }],
   time: {
     capacity: 'capacity',
     powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
-    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR]
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG]
   }
 };

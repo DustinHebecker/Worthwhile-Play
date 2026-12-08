@@ -32,7 +32,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   cell — three effects at once — then crawl through. With two, the shield always shuts first (tested by exhaustive
  *   search). Solving sets the station fact `recorder-woken`.
  *
- * The chapter ends in the core (a natural stopping point and, for now, the ending `station-end`).
+ * The chapter ends in the core: the recorder plays the night of the failed calibration, and the fold opens onto it —
+ * the turn into chapter 5 (`night.ts`, era `calibration`).
  */
 
 /** Hotspot shapes in scene units (1600 × 900); the art draws its objects at the same places. */
@@ -163,7 +164,8 @@ export const SHEAR: TimeRoom = {
     {
       goal: { obj: 'tech', is: 'through' },
       failure: { all: [{ obj: 'shield', is: 'shut' }, { not: { obj: 'tech', is: 'through' } }] },
-      solved: [{ set: 'recorder-woken', to: 1 }]
+      // The chapter turn: the recorder plays the night, and the fold opens onto it (story travel to an earlier era).
+      solved: [{ set: 'recorder-woken', to: 1 }, { learn: 'night-record' }, { travelEra: 'calibration', at: 'night-bay' }]
     }
   ]
 };
