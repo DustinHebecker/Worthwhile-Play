@@ -4,6 +4,7 @@ import { compile, POWERS, type Adventure, type TimeNeeds, type TimeRoom } from '
 import { checkAdventure, explore, solvesAtCapacity, type Exploration } from '../src/check';
 import { CRANE } from './crane';
 import { ERAS } from './eras';
+import { WATCHTOWER } from './fixture';
 import { STATION } from './station';
 import { twin } from './twin';
 
@@ -60,6 +61,31 @@ describe('time rooms: distinct powers per stage (P15)', () => {
     expect(p15(errors)).toEqual([]);
     expect(p16(errors).map((e) => e.slice(0, 32))).toEqual(['time room "garden" stage 0 can s', 'time room "garden" stage 1 can s']);
     expect(p16(checkAdventure(stage1({ powers: 1, capacity: 1 })).errors)).toHaveLength(1);
+  });
+
+  it('takes the fewest over the entry contexts and reports the first context that reaches it', () => {
+    // Entered unpropped (the shorter way in), fan B must be slowed and fan A held; propped, slowing B is enough.
+    const adv = twin({ powers: ['hold', 'slow'], blockB: true, prop: true, needs: { powers: 2 } });
+    const r = checkAdventure(adv);
+    expect(r.errors).toEqual(['time room "twin" stage 0 can be solved with 1 distinct power(s) (slow), fewer than its needs.powers 2 (P15); entered by: {"a":"use","hs":"lever"} → {"a":"use","hs":"door"}']);
+    expect(r.metrics.minPowers).toEqual({ 'twin/0': 1 });
+    expect(r.metrics.minCapacity).toEqual({ 'twin/0': 1 });
+    expect(checkAdventure(twin({ powers: ['hold', 'slow'], blockB: true, needs: { powers: 2 } })).errors).toEqual([]);
+  });
+
+  it('names every power of a set that suffices', () => {
+    expect(p15(checkAdventure(needing(STATION, 'garden', { powers: 3 })).errors).map((e) => e.split(', fewer')[0])).toEqual([
+      'time room "garden" stage 0 can be solved with 2 distinct power(s) (hasten, rewind)',
+      'time room "garden" stage 1 can be solved with 1 distinct power(s) (hasten)'
+    ]);
+  });
+
+  it('metrics: none for adventures without time rooms, empty when the exploration was cut short', () => {
+    const plain = checkAdventure(WATCHTOWER).metrics;
+    expect(plain.rooms).toEqual({});
+    expect('minPowers' in plain || 'minCapacity' in plain).toBe(false);
+    const cut = checkAdventure(STATION, { budget: 50 }).metrics;
+    expect([cut.rooms, cut.minPowers, cut.minCapacity]).toEqual([{}, {}, {}]);
   });
 
   it('riding (crate lift): rewind alone lifts the crate and its load', () => {
@@ -140,12 +166,17 @@ describe('time rooms: capacity per stage (P16)', () => {
       expect([...byStage.keys()].sort(), adv.id).toEqual(Object.keys(min).sort());
       for (const [key, list] of byStage) {
         const [id, stage] = key.split('/') as [string, string];
-        for (let k = 0; k <= 3; k++) expect(solvesAtCapacity(c, x, list, id, Number(stage), k, 200_000) >= 0, `${adv.id} ${key} at ${k}`).toBe(k >= min[key]!);
+        for (let k = 0; k <= 3; k++) expect(solvesAtCapacity(c, x, list, id, Number(stage), k, 200_000) !== -1, `${adv.id} ${key} at ${k}`).toBe(k >= min[key]!);
       }
     }
   });
 
-  it('reports a capacity check that exceeds the state budget instead of passing it', () => {
+  it('reports a capacity check that exceeds its room budget instead of passing it', () => {
+    expect(checkAdventure(twin({ needs: { capacity: 2 } }), { roomBudget: 5 }).errors).toEqual(['time room "twin" stage 0: the capacity check (P16) stopped at the state budget of 5 — needs.capacity 2 is not proven']);
+    expect(checkAdventure(twin({ needs: { capacity: 2 } }), { roomBudget: 200_000 }).errors).toEqual([]);
+  });
+
+  it('the capacity search counts its states against the budget exactly', () => {
     const c = compile(twin());
     const x = explore(c, 200_000);
     const list = entries(x);

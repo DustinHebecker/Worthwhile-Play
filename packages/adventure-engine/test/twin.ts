@@ -1,4 +1,4 @@
-import type { Adventure, Hotspot, TimeBlock, TimeNeeds, TimeRoom } from '../src';
+import type { Adventure, Cond, Hotspot, TimeBlock, TimeNeeds, TimeRoom } from '../src';
 
 /**
  * Twin-fan fixture for the checker's powers and capacity checks (design § 9.8, *Powers and capacity*, P15/P16): a
@@ -18,15 +18,25 @@ export interface TwinOptions {
   readonly max?: number;
   /** Fan B refuses hold (a `blocked` entry): hold A, slow B. */
   readonly blockB?: boolean;
+  /**
+   * A lever in the hall props fan A open (flag `propped`): entered propped, only fan B must be kept at its gap —
+   * a second entry context that needs one power less and one unit of capacity less.
+   */
+  readonly prop?: boolean;
   readonly needs?: TimeNeeds;
 }
 
 const box = { x: 100, y: 100, w: 200, h: 200 };
 const spot = (id: string, on: Hotspot['on'] = {}): Hotspot => ({ id, shape: box, on });
-const gaps = { all: [{ obj: 'fan-a', is: 'p2' }, { obj: 'fan-b', is: 'q1' }] };
+/** Both gaps open (fan A's also while propped). */
+const gapsOf = (o: TwinOptions): Cond => {
+  const a: Cond = { obj: 'fan-a', is: 'p2' };
+  return { all: [o.prop === true ? { any: [a, { flag: 'propped' }] } : a, { obj: 'fan-b', is: 'q1' }] };
+};
 const FLAGS = { hold: 'p-hold', slow: 'p-slow' } as const;
 
 export function twinRoom(o: TwinOptions = {}): TimeRoom {
+  const gaps = gapsOf(o);
   const blocked: TimeBlock[] = o.blockB === true ? [{ power: 'hold' }] : [];
   return {
     id: 'twin',
@@ -43,6 +53,7 @@ export function twinRoom(o: TwinOptions = {}): TimeRoom {
 }
 
 export function twin(o: TwinOptions = {}): Adventure {
+  const gaps = gapsOf(o);
   const granted = o.powers ?? ['hold'];
   const flags: Record<string, number> = { capacity: o.capacity ?? 2 };
   for (const p of granted) flags[FLAGS[p]] = 1;
@@ -52,11 +63,18 @@ export function twin(o: TwinOptions = {}): Adventure {
     id: 'twin',
     contentVersion: 1,
     start: { scene: 'hall', flags },
-    flags: { ...Object.fromEntries(granted.map((p) => [FLAGS[p], { max: 1 }])), capacity: { max: o.max ?? 3 } },
+    flags: { ...Object.fromEntries(granted.map((p) => [FLAGS[p], { max: 1 }])), capacity: { max: o.max ?? 3 }, ...(o.prop === true ? { propped: { max: 1 } } : {}) },
     items: [],
     clues: [],
     scenes: [
-      { id: 'hall', region: 'station', hotspots: [spot('door', { use: [{ when: { not: { room: 'twin' } }, then: [{ go: 'duct' }] }] })] },
+      {
+        id: 'hall',
+        region: 'station',
+        hotspots: [
+          spot('door', { use: [{ when: { not: { room: 'twin' } }, then: [{ go: 'duct' }] }] }),
+          ...(o.prop === true ? [spot('lever', { use: [{ when: { not: { flag: 'propped' } }, then: [{ set: 'propped', to: 1 }] }] })] : [])
+        ]
+      },
       {
         id: 'duct',
         region: 'station',

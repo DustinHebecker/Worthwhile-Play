@@ -29,6 +29,8 @@ export interface CheckOptions {
   /** Content text per locale; the first locale listed (or `en`) is the reference. */
   readonly texts?: Catalogues;
   readonly budget?: number;
+  /** States the capacity check (P16) may visit per room stage (default DEFAULT_BUDGET, design § 8.3: ≤ 200 k per room). */
+  readonly roomBudget?: number;
 }
 
 export interface CheckReport {
@@ -458,8 +460,7 @@ export function solvesAtCapacity(c: Compiled, x: Exploration, entries: readonly 
   const seen = new Set<string>();
   for (const j of entries) {
     const s = structuredClone(x.states[j] as AState);
-    if (capacity > 0) s.flags[flag] = capacity;
-    else delete s.flags[flag];
+    s.flags[flag] = capacity;
     const queue = moves(c, s).filter((m) => m.action.a === 'resetRoom').map((m) => m.next);
     for (const q of queue) seen.add(keyOf(q));
     while (queue.length > 0) {
@@ -515,7 +516,6 @@ export function checkAdventure(adv: Adventure, opts: CheckOptions = {}): CheckRe
     return { errors: [(e as Error).message], warnings, metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {}, rooms: {} } };
   }
   staticChecks(c, opts, errors, warnings);
-  const budget = opts.budget ?? DEFAULT_BUDGET;
-  const metrics = dynamicChecks(c, explore(c, budget), errors, warnings, budget);
+  const metrics = dynamicChecks(c, explore(c, opts.budget ?? DEFAULT_BUDGET), errors, warnings, opts.roomBudget ?? DEFAULT_BUDGET);
   return { errors, warnings, metrics };
 }
