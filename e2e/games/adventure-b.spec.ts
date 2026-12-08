@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { BAY_WALK, DUCT_WALK, RING_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -162,7 +162,8 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await id(page, 'time-wait-1').click();
   await page.keyboard.press('n');
   await expect(id(page, 'time-state-fan-a')).toHaveText(text('obj.fan-a.open'));
-  await expect(id(page, 'outcome')).toContainText(text('hs.duct.crawl.name'));
+  await expect(id(page, 'outcome')).toContainText(text('hs.duct.crawl.way.use'));
+  await expect(id(page, 'way-crawl')).toContainText(text('hs.duct.crawl.way.use'));
   await device(page, 'fan-a', 'time-hold-fan-a');
   await expect(id(page, 'chip-fan-a')).toBeVisible();
   await expect(id(page, 'way-crawl')).toHaveClass(/wp-adv__way--open/);
@@ -753,6 +754,31 @@ test('adventure-b: Arabic keeps the picture unmirrored and the text view and tim
   await expect(root(page).locator('.wp-adv__figure')).toHaveCSS('direction', 'ltr');
   await expect(id(page, 'time-panel')).toHaveCSS('direction', 'rtl');
   await expect(id(page, 'time-bar')).toHaveCSS('direction', 'rtl');
+  const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(width).toBeLessThanOrEqual(1);
+});
+
+test('adventure-b: popovers stay fully inside the picture on a 360 px phone, at places near every edge', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startAt(page, BAY_WALK);
+  const inside = async (hs: string) => {
+    await tapSpot(page, hs);
+    const pop = id(page, 'popover');
+    await expect(pop).toBeVisible();
+    const [p, fig] = await Promise.all([pop.boundingBox(), root(page).locator('.wp-adv__figure').boundingBox()]);
+    if (!p || !fig) throw new Error('no layout');
+    expect(p.x, hs).toBeGreaterThanOrEqual(fig.x - 0.5);
+    expect(p.y, hs).toBeGreaterThanOrEqual(fig.y - 0.5);
+    expect(p.x + p.width, hs).toBeLessThanOrEqual(fig.x + fig.width + 0.5);
+    expect(p.y + p.height, hs).toBeLessThanOrEqual(fig.y + fig.height + 0.5);
+    expect(p.x + p.width, hs).toBeLessThanOrEqual(360);
+    await pop.getByTestId(`act-close-${hs}`).click();
+  };
+  // The duct: the way back at the left edge, both fans, the far end at the right edge.
+  for (const hs of ['back', 'fan-a', 'fan-b', 'crawl']) await inside(hs);
+  // The lab: the plate (bottom start), the core, the shutter (top end), the doorway (bottom end).
+  await startAt(page, [...BAY_WALK, ...DUCT_WALK, ...RING_WALK]);
+  for (const hs of ['plate', 'core', 'shutter', 'doorway']) await inside(hs);
   const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(1);
 });
