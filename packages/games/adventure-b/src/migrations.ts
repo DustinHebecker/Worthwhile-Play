@@ -18,10 +18,17 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * `now`). A save that ended there continues in the bay, as the new chapter exit leaves it — including the flag the
  * arrival sets (`now-back`: the arrival has been told), so the save equals a new playthrough at the turn; every other
  * version-3 save is already a valid version-4 save.
+ *
+ * 4 → 5 (chapter 5 added, the calibration night): chapter 4 used to end the game when the recorder woke. Now that moment
+ * is the chapter turn: the recorder plays the night of the failed calibration (the clue `night-record`), and the fold
+ * carries the technician back into that night, to the calibration bay hours before chapter 1 (era `calibration`). A save
+ * that ended there continues in that bay, as the new chapter exit leaves it — the recording learned, so the save equals
+ * a new playthrough at the turn; every other version-4 save is already a valid version-5 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s['visited']).includes(scene) ? list(s['visited']) : [...list(s['visited']), scene]);
+const learn = (s: Record<string, unknown>, clue: string): unknown[] => (list(s['clues']).includes(clue) ? list(s['clues']) : [...list(s['clues']), clue]);
 
 export const MIGRATIONS: ContentMigrations = {
   1: (s) => (s['ended'] === 'slice-end' ? { ...s, ended: null, dialogue: null, scene: 'hill', visited: visit(s, 'hill') } : s),
@@ -29,5 +36,9 @@ export const MIGRATIONS: ContentMigrations = {
   3: (s) =>
     s['ended'] === 'harbour-end'
       ? { ...s, ended: null, dialogue: null, scene: 'bay', visited: visit(s, 'bay'), flags: { ...(s['flags'] as Record<string, number>), 'now-back': 1 } }
+      : s,
+  4: (s) =>
+    s['ended'] === 'station-end'
+      ? { ...s, ended: null, dialogue: null, scene: 'night-bay', visited: visit(s, 'night-bay'), clues: learn(s, 'night-record') }
       : s
 };
