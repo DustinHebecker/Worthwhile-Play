@@ -53,6 +53,118 @@ export const LAB_WALK: readonly Action[] = [
   { a: 'use', hs: 'doorway' }
 ];
 
+/** The chapter turn: the core in the dock; its record, then the fold pulls you to the Bronze-Age hill. */
 export const END_WALK: readonly Action[] = [{ a: 'useItem', item: 'core', hs: 'dock' }];
 
-export const WALKTHROUGH: readonly Action[] = [...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK, ...END_WALK];
+export const CHAPTER_1_WALK: readonly Action[] = [...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK, ...END_WALK];
+
+/**
+ * Chapter 2, the hill settlement: show the elder the tuner (she gives the chip of the cracked stone), hold it to the
+ * tuner (rewind), ask about the circle, read the painted hide, deduce the raft plan and show it to her.
+ */
+export const HILL_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'circle-path' },
+  { a: 'talk', hs: 'elder' },
+  { a: 'choose', option: 'tuner' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'circle' },
+  { a: 'choose', option: 'bye' },
+  { a: 'combine', x: 'tuner', y: 'shard' },
+  { a: 'examine', hs: 'hide' },
+  { a: 'deduce', x: 'hide-signs', y: 'rewind-rule' },
+  { a: 'talk', hs: 'elder' },
+  { a: 'choose', option: 'plan' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The quarry (rewind): free the slab, climb down (it has cracked by then), rewind it to lying across, cross. */
+export const QUARRY_WALK: readonly Action[] = [
+  { a: 'use', hs: 'quarry-path' },
+  { a: 'use', hs: 'stake' },
+  { a: 'use', hs: 'slope' },
+  { a: 'power', power: 'rewind', obj: 'slab', k: 1 },
+  { a: 'use', hs: 'slab' }
+];
+
+/** The river bend (rewind): wait for the raft at the bank, load the beam, rewind the raft up to the landing. */
+export const RIVER_WALK: readonly Action[] = [
+  { a: 'use', hs: 'river-path' },
+  { a: 'wait', beats: 2 },
+  { a: 'use', hs: 'beam' },
+  { a: 'power', power: 'rewind', obj: 'raft', k: 3 }
+];
+
+/** The stone circle (hold + rewind): free the rammer, let it haul the stone up, hold it, pack, rewind the rammer. */
+export const CIRCLE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'circle-path' },
+  { a: 'use', hs: 'chock' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hold', obj: 'stone' },
+  { a: 'useItem', item: 'packers', hs: 'pit' },
+  { a: 'power', power: 'rewind', obj: 'rammer', k: 2 }
+];
+
+export const CHAPTER_2_WALK: readonly Action[] = [...HILL_WALK, ...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK];
+
+/**
+ * Chapter 3, the quay: ask the harbour master about the tide (her spyglass) and the brig; look at the hill through the
+ * glass (hasten); read the lock-keeper's board, deduce the tide plan and tell her.
+ */
+export const QUAY_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'tide' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'brig' },
+  { a: 'choose', option: 'bye' },
+  { a: 'useItem', item: 'spyglass', hs: 'hill' },
+  { a: 'examine', hs: 'board' },
+  { a: 'deduce', x: 'lock-board', y: 'hasten-rule' },
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'plan' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The crane yard (hold + rewind): hold the second crane's arm, let the crate land, load the cask, rewind the crate. */
+export const YARD_WALK: readonly Action[] = [
+  { a: 'use', hs: 'yard-path' },
+  { a: 'power', power: 'hold', obj: 'arm' },
+  { a: 'wait', beats: 1 },
+  { a: 'use', hs: 'cask' },
+  { a: 'power', power: 'rewind', obj: 'crate', k: 2 }
+];
+
+/**
+ * The lock (hasten + slow): hasten the stalled tide two beats (rising), release it, let it come level, slow it,
+ * open the gates and heave three times. Level lasts three beats at normal speed, six slowed.
+ */
+export const LOCK_WALK: readonly Action[] = [
+  { a: 'use', hs: 'lock-path' },
+  { a: 'power', power: 'hasten', obj: 'tide' },
+  { a: 'wait', beats: 1 },
+  { a: 'release', obj: 'tide' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'slow', obj: 'tide' },
+  { a: 'use', hs: 'gate' },
+  { a: 'use', hs: 'capstan' },
+  { a: 'use', hs: 'capstan' },
+  { a: 'use', hs: 'capstan' }
+];
+
+/** Back on the quay: the harbour master explains the signal gun. */
+export const GUN_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'master' },
+  { a: 'choose', option: 'gun' },
+  { a: 'choose', option: 'bye' }
+];
+
+/** The harbour wall (hasten + slow, capacity 2): hasten the fog off the bar and slow the fuse at the same time. */
+export const WALL_WALK: readonly Action[] = [
+  { a: 'use', hs: 'wall-path' },
+  { a: 'power', power: 'hasten', obj: 'fog' },
+  { a: 'power', power: 'slow', obj: 'fuse' },
+  { a: 'wait', beats: 1 }
+];
+
+export const CHAPTER_3_WALK: readonly Action[] = [...QUAY_WALK, ...YARD_WALK, ...LOCK_WALK, ...GUN_WALK, ...WALL_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK];

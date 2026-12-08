@@ -1,4 +1,6 @@
 import { svg, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
+import { BRONZE_ART } from './art-bronze';
+import { HARBOUR_ART } from './art-harbour';
 import { DUCT, LAB, SHAPES } from './structure';
 
 /**
@@ -11,32 +13,32 @@ import { DUCT, LAB, SHAPES } from './structure';
  * mark on every marked time object. The picture is decoration: the text view says everything. No `<text>` and no randomness (scatter uses a hash).
  */
 
-type Attrs = Record<string, string | number>;
-type Stop = readonly [number, string, number?];
-type St = Readonly<AdventureState>;
+export type Attrs = Record<string, string | number>;
+export type Stop = readonly [number, string, number?];
+export type St = Readonly<AdventureState>;
 
-const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
+export const g = (attrs: Attrs, ...children: SVGElement[]): SVGGElement => {
   const el = svg('g', attrs);
   el.append(...children);
   return el;
 };
-const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
-const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
-const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
-const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
+export const rect = (x: number, y: number, w: number, h: number, fill: string, extra: Attrs = {}) => svg('rect', { x, y, width: w, height: h, fill, ...extra });
+export const path = (d: string, fill: string, extra: Attrs = {}) => svg('path', { d, fill, ...extra });
+export const ellipse = (cx: number, cy: number, rx: number, ry: number, fill: string, extra: Attrs = {}) => svg('ellipse', { cx, cy, rx, ry, fill, ...extra });
+export const line = (d: string, color: string, width: number, extra: Attrs = {}) =>
   path(d, 'none', { stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra });
 
-function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
+export function linear(id: string, stops: readonly Stop[], vertical = true): SVGLinearGradientElement {
   const grad = svg('linearGradient', vertical ? { id, x1: 0, y1: 0, x2: 0, y2: 1 } : { id, x1: 0, y1: 0, x2: 1, y2: 0 });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
+export function radial(id: string, stops: readonly Stop[]): SVGRadialGradientElement {
   const grad = svg('radialGradient', { id });
   for (const [offset, color, opacity] of stops) grad.append(svg('stop', { offset, 'stop-color': color, 'stop-opacity': opacity ?? 1 }));
   return grad;
 }
-const defs = (...children: SVGElement[]): SVGDefsElement => {
+export const defs = (...children: SVGElement[]): SVGDefsElement => {
   const d = svg('defs');
   d.append(...children);
   return d;
@@ -45,21 +47,21 @@ const defs = (...children: SVGElement[]): SVGDefsElement => {
 // ---------------------------------------------------------------------------------------------------------
 // Geometry helpers (path data strings, so many shapes share one element).
 
-const r1 = (v: number): number => Math.round(v * 10) / 10;
-const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
+export const r1 = (v: number): number => Math.round(v * 10) / 10;
+export const range = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
 /** Deterministic pseudo-random value in [0, 1) for decorative scatter. */
-const hash = (i: number, k = 0): number => {
+export const hash = (i: number, k = 0): number => {
   const v = Math.sin(i * 127.1 + k * 311.7 + 0.5) * 43758.5453;
   return v - Math.floor(v);
 };
-const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
-const ell = (cx: number, cy: number, rx: number, ry: number): string =>
+export const seg = (x1: number, y1: number, x2: number, y2: number): string => `M${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}`;
+export const ell = (cx: number, cy: number, rx: number, ry: number): string =>
   `M${r1(cx - rx)} ${r1(cy)}a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(2 * rx)} 0a${r1(rx)} ${r1(ry)} 0 1 0 ${r1(-2 * rx)} 0Z`;
-const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
-const poly = (pts: readonly (readonly [number, number])[]): string => `M${pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
-const rad = (deg: number): number => (deg * Math.PI) / 180;
+export const box = (x: number, y: number, w: number, h: number): string => `M${r1(x)} ${r1(y)}h${r1(w)}v${r1(h)}h${r1(-w)}Z`;
+export const poly = (pts: readonly (readonly [number, number])[]): string => `M${pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`;
+export const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** A point at `deg` degrees clockwise from straight up, `r` away from (cx, cy). */
-const polar = (cx: number, cy: number, r: number, deg: number): [number, number] => [cx + r * Math.sin(rad(deg)), cy - r * Math.cos(rad(deg))];
+export const polar = (cx: number, cy: number, r: number, deg: number): [number, number] => [cx + r * Math.sin(rad(deg)), cy - r * Math.cos(rad(deg))];
 /** A ring sector (annular wedge) from angle a0 to a1, clockwise from up. */
 function sector(cx: number, cy: number, r0: number, r1v: number, a0: number, a1: number): string {
   const [x0, y0] = polar(cx, cy, r1v, a0);
@@ -114,7 +116,7 @@ export function objectState(state: St, room: TimeRoom, obj: string): string {
   const stage = room.stages[state.time?.stages[room.id] ?? 0];
   return stage?.entry?.[obj] ?? (def.states[0] as string);
 }
-const effectOf = (state: St, room: TimeRoom, obj: string): string | undefined => {
+export const effectOf = (state: St, room: TimeRoom, obj: string): string | undefined => {
   const run = state.time?.room;
   return run && run.id === room.id ? run.effects[obj] : undefined;
 };
@@ -603,7 +605,9 @@ const SCENES: Readonly<Record<string, (state: St) => SVGGElement>> = { bay, duct
 
 export const stationArt: ArtProvider = {
   render(scene: Scene, state: St): SVGElement {
-    const draw = SCENES[scene.id];
+    // Chapters 2 and 3 live in art-bronze.ts and art-harbour.ts (looked up here, not at import, so the modules may load
+    // in any order).
+    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id];
     return draw ? draw(state) : g({});
   }
 };
