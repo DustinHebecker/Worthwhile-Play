@@ -226,9 +226,27 @@ export interface TimeObject {
   readonly trigger?: Cond;
   /**
    * Rules T4/T8: a power (or any power) refused while `when` holds — "a rewind into solid stone", "that would
-   * crush you". The first match shows `obj.<id>.blocked.<n>` and changes nothing (no beat passes).
+   * crush you". `into` (rewind only): the entry refuses only rewinds whose target state is one of these ("the jib
+   * now swings where the hook was": back to the hook is refused, back to mid-fall is not). The first match shows
+   * `obj.<id>.blocked.<n>` and changes nothing (no beat passes).
    */
-  readonly blocked?: readonly { readonly power?: Power; readonly when?: Cond }[];
+  readonly blocked?: readonly TimeBlock[];
+  /**
+   * Rule T4 *riding*: in these states the object is a **loose thing resting on** another object of the room (state →
+   * host), e.g. `{ 'on-crate': 'crate' }`. Its place is then its host's place: it moves with every move of the
+   * host — rewound, falling by its own process, set by a rule — while its own state stays (one integer per
+   * object, nothing is copied). A loose thing carries no marks (powers reach the host, never what lies on it),
+   * lies still in a resting state (`next` leads to itself) and leaves its host only through rules.
+   */
+  readonly restsOn?: Readonly<Record<Id, Id>>;
+}
+
+/** A refused use of a power on a time object (rules T4/T8); see `TimeObject.blocked`. */
+export interface TimeBlock {
+  readonly power?: Power;
+  readonly when?: Cond;
+  /** Rewind only: refuse only rewinds into one of these states. */
+  readonly into?: readonly Id[];
 }
 
 /** One task of a room (§ 9.2). Stage n + 1 starts in the same room once stage n is solved; solved stages never reset. */
