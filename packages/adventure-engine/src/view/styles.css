@@ -133,8 +133,39 @@
 .wp-adv__timebar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .wp-adv__timebar .wp-adv__time-status { flex: 1 1 12rem; }
 .wp-adv__timebar .wp-adv__time-status > span { white-space: nowrap; }
+/* Placed after layout clear of marked objects (placeWays): offsets in px, no centring transform. A wrapped label
+   breaks at spaces or hyphenates in the page's language; the full label is always the button's name. */
+.wp-adv__way--placed { transform: none; }
+.wp-adv__way { hyphens: auto; overflow-wrap: normal; }
+/* Ways that fit nowhere on the picture: a row right below it, the same buttons; their places are outlined. */
+.wp-adv__ways { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem; border-block-start: 1px solid var(--wp-border); }
+.wp-adv__ways .wp-adv__way--row { position: static; transform: none; inline-size: auto; max-inline-size: 100%; white-space: normal; }
+.wp-adv__picture--time .wp-adv__spot--way { stroke: rgb(255 255 255 / 0.85); stroke-dasharray: none; stroke-width: 4; }
+.wp-adv__picture--time .wp-adv__spot--lit { stroke: var(--wp-focus); stroke-width: 10; }
+/* A narrow picture opens a place's actions as a sheet below (or above) it; the place stays visible, outlined
+   solid, and the sheet's notch points at it (a physical offset: the picture is never mirrored). */
+.wp-adv__spot--linked, .wp-adv__picture--time .wp-adv__spot--linked { stroke: var(--wp-focus); stroke-dasharray: none; stroke-width: 10; }
+.wp-adv__menu--sheet {
+  position: relative;
+  margin: 0;
+  padding: 0.75rem;
+  border-block-start: 3px solid var(--wp-focus);
+  background: var(--wp-surface);
+}
+.wp-adv__menu--sheet::before {
+  content: '';
+  position: absolute;
+  left: var(--wp-adv-notch, 50%);
+  top: -12px;
+  transform: translateX(-50%);
+  border: 10px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--wp-focus);
+}
+.wp-adv__menu--sheet.wp-adv__menu--above { border-block-start: 0; border-block-end: 3px solid var(--wp-focus); }
+.wp-adv__menu--sheet.wp-adv__menu--above::before { top: auto; bottom: -12px; border-bottom: 0; border-top: 10px solid var(--wp-focus); }
 @media (max-width: 40rem) {
-  .wp-adv__way, .wp-adv__chip { padding: 0.2rem 0.45rem; font-size: 0.8rem; }
+  .wp-adv__way, .wp-adv__chip { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
   .wp-adv__way { max-inline-size: min(40%, 7rem); }
   .wp-adv__way--exit { max-inline-size: none; font-size: 0.75rem; }
   .wp-adv__timebar .wp-adv__time-status { flex-basis: 100%; font-size: 0.95rem; }

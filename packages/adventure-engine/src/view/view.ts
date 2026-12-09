@@ -156,6 +156,90 @@ export function fitInto(p: ScreenBox, box: ScreenBox): { left: number; top: numb
   return Math.abs(left - (p.left - box.left)) < 0.5 && Math.abs(top - (p.top - box.top)) < 0.5 ? null : { left, top };
 }
 
+/** Whether two boxes overlap, or come closer than `gap` (CSS px; touching edges do not count without a gap). */
+export function boxesOverlap(a: ScreenBox, b: ScreenBox, gap = 0): boolean {
+  return a.left < b.left + b.width + gap - 0.5 && b.left < a.left + a.width + gap - 0.5 && a.top < b.top + b.height + gap - 0.5 && b.top < a.top + a.height + gap - 0.5;
+}
+
+/** The free distance between two boxes (0 when they touch or overlap). */
+function boxGap(a: ScreenBox, b: ScreenBox): number {
+  const dx = Math.max(0, b.left - (a.left + a.width), a.left - (b.left + b.width));
+  const dy = Math.max(0, b.top - (a.top + a.height), a.top - (b.top + b.height));
+  return Math.hypot(dx, dy);
+}
+
+/** Whether a point (scene units) lies in a place's shape. */
+function inShape(shape: Shape, x: number, y: number): boolean {
+  if (!('points' in shape)) return x >= shape.x && x <= shape.x + shape.w && y >= shape.y && y <= shape.y + shape.h;
+  let inside = false;
+  const p = shape.points;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i] as readonly [number, number];
+    const [xj, yj] = p[j] as readonly [number, number];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Room kept between a way's button and what it must not cover, and the picture's edge (CSS px). */
+const WAY_GAP = 4;
+/** Clearance beyond which one spot is as good as another: then the one nearest the place's middle wins. */
+const WAY_CLEAR = 24;
+
+/**
+ * Where a way's button may sit on the picture (§ 9.8 T3, phone review): its middle on a point of its own place,
+ * fully inside the picture, and clear of every obstacle (the boxes of marked time objects, their ◆, the other
+ * ways). Of the spots that fit, the one furthest from the obstacles wins (up to `WAY_CLEAR`), then the one nearest
+ * the place's middle. Offsets of the button's border box from the picture's top-left (CSS px), or `null` when no
+ * spot fits — the button then goes to the row of ways below the picture.
+ */
+export function wayPosition(
+  shape: Shape,
+  scale: number,
+  size: { readonly width: number; readonly height: number },
+  obstacles: readonly ScreenBox[],
+  picture: { readonly width: number; readonly height: number }
+): { left: number; top: number } | null {
+  const b = shapeBox(shape);
+  if (scale <= 0 || size.width + 2 * WAY_GAP > picture.width || size.height + 2 * WAY_GAP > picture.height) return null;
+  const place: ScreenBox = { left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale };
+  const mid = { x: place.left + place.width / 2, y: place.top + place.height / 2 };
+  const clamp = (v: number, room: number): number => Math.max(WAY_GAP, Math.min(v, room - WAY_GAP));
+  let best: { left: number; top: number; clear: number; far: number } | null = null;
+  const steps = 12;
+  for (let i = 0; i <= steps; i++)
+    for (let j = 0; j <= steps; j++) {
+      const x = b.x + (b.w * i) / steps;
+      const y = b.y + (b.h * j) / steps;
+      if (!inShape(shape, x, y)) continue;
+      const left = clamp(x * scale - size.width / 2, picture.width - size.width);
+      const top = clamp(y * scale - size.height / 2, picture.height - size.height);
+      const box: ScreenBox = { left, top, width: size.width, height: size.height };
+      // Clamped into the picture, the button must still sit on its place.
+      if (!boxesOverlap(box, place) || obstacles.some((o) => boxesOverlap(box, o, WAY_GAP))) continue;
+      const clear = Math.min(WAY_CLEAR, ...obstacles.map((o) => boxGap(box, o)));
+      const far = Math.hypot(left + size.width / 2 - mid.x, top + size.height / 2 - mid.y);
+      if (!best || clear > best.clear + 0.5 || (Math.abs(clear - best.clear) <= 0.5 && far < best.far - 0.5)) best = { left, top, clear, far };
+    }
+  return best ? { left: Math.round(best.left), top: Math.round(best.top) } : null;
+}
+
+/** Pictures narrower than this (CSS px) open a place's actions as a sheet below the picture, not on it. */
+export const SHEET_BELOW_PX = 560;
+/** Whether a picture this wide opens a place's actions as a sheet (0: not laid out — the popover on the picture). */
+export const opensAsSheet = (pictureWidth: number): boolean => pictureWidth > 0 && pictureWidth < SHEET_BELOW_PX;
+
+/**
+ * Which side of the picture the sheet goes (viewport CSS px): below, unless the target and the sheet together
+ * would not fit the viewport that way while they would fit better with the sheet above — so the target and its
+ * state stay in view while the player chooses.
+ */
+export function sheetSide(target: { top: number; bottom: number }, picture: { top: number; bottom: number }, sheetHeight: number, viewportHeight: number): 'below' | 'above' {
+  const below = picture.bottom - target.top + sheetHeight;
+  const above = target.bottom - picture.top + sheetHeight;
+  return below > viewportHeight && above < below ? 'above' : 'below';
+}
+
 /** The picture edge nearest to a place: where a way out of the scene sits, as a compact arrow (§ 9.8 T3). */
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 export function nearestEdge(shape: Shape): Edge {
@@ -275,6 +359,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
   /** First-time tips: the ones done or skipped, and whether the player switched them off (presentation only). */
   const coachDone = new Set<CoachStep>();
   let coachOff = false;
+  /** The width of the picture as last laid out (CSS px; 0 before any layout): a narrow one opens sheets. */
+  let pictureWidth = 0;
   /** The ways of the states asked for (the view asks several times per render and action). */
   const waysMemo = new WeakMap<AdventureState, Way[]>();
 
@@ -437,7 +523,12 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   // ── Rendering ─────────────────────────────────────────────────────────────────────────────────
 
-  function picture(s: AdventureState, spots: readonly Hotspot[], acts: readonly Action[]): HTMLElement {
+  /**
+   * The picture with its ways and badges, and the open place's actions: on a wide picture a popover beside the
+   * place; on a narrow one (a phone, `opensAsSheet`) a sheet below the picture, linked to the outlined place, so
+   * the place and its state stay visible (phone review of T3).
+   */
+  function picture(s: AdventureState, spots: readonly Hotspot[], acts: readonly Action[]): HTMLElement[] {
     const scene = c.scenes.get(s.scene);
     const now = s.dialogue ? undefined : roomNow(c, s);
     const tip = coachStep(s);
@@ -453,8 +544,9 @@ export function createAdventureView(context: GameContext, options: AdventureView
     for (const hs of spots) {
       const shape = shapeElement(hs.shape);
       const open = menuFor === hs.id && menuAt === 'picture';
+      const linked = open && opensAsSheet(pictureWidth);
       const device = now?.room.def.objects.some((def) => def.hs === hs.id && isMarked(c.objects.get(def.id) as CompiledObject)) === true;
-      shape.setAttribute('class', ['wp-adv__spot', open ? 'wp-adv__spot--open' : '', device ? 'wp-adv__spot--device' : ''].filter((x) => x !== '').join(' '));
+      shape.setAttribute('class', ['wp-adv__spot', open ? 'wp-adv__spot--open' : '', linked ? 'wp-adv__spot--linked' : '', device ? 'wp-adv__spot--device' : ''].filter((x) => x !== '').join(' '));
       shape.setAttribute('data-testid', `spot-${hs.id}`);
       // Pointer and touch: a tap opens the place's actions right there on the picture (never acts directly).
       // Keyboard and screen readers use the "things here" list, which offers the same actions.
@@ -487,12 +579,18 @@ export function createAdventureView(context: GameContext, options: AdventureView
     }
     if (now) stage.append(...wayButtons(s, tip === 'way'), ...effectChips(now.run, spots));
     const hs = menuAt === 'picture' && menuFor ? spots.find((x) => x.id === menuFor) : undefined;
-    if (hs) {
-      const pop = menu(s, hs, acts, 'picture');
-      for (const [k, v] of Object.entries(popoverPlacement(hs.shape))) pop.style.setProperty(k, v);
-      stage.append(pop);
+    if (!hs) return [stage];
+    const pop = menu(s, hs, acts, 'picture');
+    if (opensAsSheet(pictureWidth)) {
+      pop.classList.replace('wp-adv__menu--pop', 'wp-adv__menu--sheet');
+      // The notch points at the place (physical: the picture is never mirrored); refined after layout (fitSheet).
+      const b = shapeBox(hs.shape);
+      pop.style.setProperty('--wp-adv-notch', pct((b.x + b.w / 2) / VIEW_W));
+      return [stage, pop];
     }
-    return stage;
+    for (const [k, v] of Object.entries(popoverPlacement(hs.shape))) pop.style.setProperty(k, v);
+    stage.append(pop);
+    return [stage];
   }
 
   /**
@@ -564,6 +662,121 @@ export function createAdventureView(context: GameContext, options: AdventureView
   }
 
   /**
+   * Places the ways on so that none covers a marked time object, its ◆ or another way (phone review of T3: on a
+   * Pixel 7 "Crawl through" sat on the far fan, and a tap on the fan's edge hit the way). Each way tries spots on
+   * its own place (`wayPosition`), first on one line, then wrapped step by step narrower, to three lines at most
+   * (hyphenated in the page's language, never broken inside a word without one); an exit keeps its edge unless it
+   * covers a marked object. A way that fits nowhere goes to the row of ways right below the picture, with the same
+   * label, and its place is outlined (lit while the button is hovered or focused). Measured after layout; without
+   * layout nothing moves.
+   */
+  function placeWays(): void {
+    const stage = main.querySelector<HTMLElement>('.wp-adv__stage');
+    const ways = stage ? [...stage.querySelectorAll<HTMLElement>(':scope > .wp-adv__way')] : [];
+    const box = stage?.getBoundingClientRect();
+    if (!stage || !box || box.width === 0 || ways.length === 0) return;
+    const rel = (r: DOMRect): ScreenBox => ({ left: r.left - box.left, top: r.top - box.top, width: r.width, height: r.height });
+    const marked = [...stage.querySelectorAll('.wp-adv__spot--device, .wp-adv__mark')].map((e) => rel(e.getBoundingClientRect())).filter((r) => r.width > 0);
+    const scene = c.scenes.get(state?.scene ?? '');
+    const taken: ScreenBox[] = [];
+    const row: HTMLElement[] = [];
+    const exits = ways.filter((w) => w.classList.contains('wp-adv__way--exit'));
+    for (const w of exits) {
+      const r = rel(w.getBoundingClientRect());
+      if (marked.some((m) => boxesOverlap(r, m))) row.push(w);
+      else taken.push(r);
+    }
+    for (const w of ways.filter((x) => !exits.includes(x))) {
+      const hs = scene?.hotspots.find((x) => `way-${x.id}` === w.getAttribute('data-testid'));
+      const at = hs ? fitWay(w, hs.shape, box.width / VIEW_W, [...marked, ...taken], box) : null;
+      if (at) taken.push(at);
+      else row.push(w);
+    }
+    if (row.length === 0) return;
+    const list = h('div', { class: 'wp-adv__ways', 'data-testid': 'ways-row' });
+    for (const w of row) {
+      for (const k of ['left', 'right', 'top', 'bottom', 'max-inline-size', 'white-space', '--wp-adv-tx']) w.style.removeProperty(k);
+      w.classList.remove('wp-adv__way--compact', 'wp-adv__way--placed');
+      w.classList.add('wp-adv__way--row');
+      const id = (w.getAttribute('data-testid') ?? '').slice('way-'.length);
+      const spot = stage.querySelector(`[data-testid="spot-${CSS.escape(id)}"]`);
+      spot?.classList.add('wp-adv__spot--way');
+      const lit = (on: boolean) => (): void => void spot?.classList.toggle('wp-adv__spot--lit', on);
+      for (const [type, on] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]] as const) w.addEventListener(type, lit(on));
+      list.append(w);
+    }
+    // Right below the picture — after an open sheet, which stays next to the place it belongs to.
+    const next = stage.nextElementSibling;
+    (next?.classList.contains('wp-adv__menu--sheet') ? next : stage).after(list);
+  }
+
+  /** Tries a way's button on one line and then wrapped narrower; places it and returns its box, or `null`. */
+  function fitWay(w: HTMLElement, shape: Shape, scale: number, obstacles: readonly ScreenBox[], picture: DOMRect): ScreenBox | null {
+    w.style.setProperty('white-space', 'nowrap');
+    w.style.setProperty('max-inline-size', 'none');
+    const natural = w.getBoundingClientRect().width;
+    // At most three lines: a taller label would hide the place it names (the row of ways takes it instead).
+    const css = getComputedStyle(w);
+    const px = (k: string): number => parseFloat(css.getPropertyValue(k)) || 0;
+    const tallest = 3 * (px('line-height') || 1.2 * (px('font-size') || 16)) + px('padding-top') + px('padding-bottom') + px('border-top-width') + px('border-bottom-width') + 1;
+    // The widest that fits wins (fewest lines): one line, then a few px narrower at a time.
+    for (let width = natural; width >= TOUCH_PX; width = width === natural ? Math.floor(natural) - 4 : width - 6) {
+      if (width !== natural) {
+        w.style.setProperty('white-space', 'normal');
+        w.style.setProperty('max-inline-size', `${Math.floor(width)}px`);
+        // A word that cannot break (no hyphenation for the language) would overflow its button: try no narrower.
+        if (w.scrollWidth > w.clientWidth + 1) break;
+      }
+      const r = w.getBoundingClientRect();
+      if (r.height > tallest) break;
+      const at = wayPosition(shape, scale, { width: r.width, height: r.height }, obstacles, picture);
+      if (!at) continue;
+      for (const k of ['right', 'bottom', '--wp-adv-tx']) w.style.removeProperty(k);
+      w.classList.add('wp-adv__way--placed');
+      w.style.setProperty('left', `${at.left}px`);
+      w.style.setProperty('top', `${at.top}px`);
+      return { ...at, width: r.width, height: r.height };
+    }
+    w.style.removeProperty('white-space');
+    w.style.removeProperty('max-inline-size');
+    return null;
+  }
+
+  /**
+   * The sheet of a narrow picture: above the picture when the place and the sheet would not both fit the viewport
+   * below it (`sheetSide`), its notch over the place. Measured after layout.
+   */
+  function fitSheet(): void {
+    const sheet = main.querySelector<HTMLElement>('.wp-adv__menu--sheet');
+    const stage = main.querySelector<HTMLElement>('.wp-adv__stage');
+    const spot = main.querySelector('.wp-adv__spot--open');
+    if (!sheet || !stage || !spot) return;
+    const p = stage.getBoundingClientRect();
+    const target = spot.getBoundingClientRect();
+    const r = sheet.getBoundingClientRect();
+    if (p.width === 0 || r.height === 0) return;
+    if (sheetSide(target, p, r.height, window.innerHeight) === 'above') {
+      sheet.classList.add('wp-adv__menu--above');
+      stage.before(sheet);
+    }
+    const s = sheet.getBoundingClientRect();
+    const x = Math.max(16, Math.min(s.width - 16, target.left + target.width / 2 - s.left));
+    sheet.style.setProperty('--wp-adv-notch', `${Math.round(x)}px`);
+  }
+
+  /** Scrolls the page (only as much as needed) so the open place and its sheet are both in view. */
+  function showSheet(sheet: HTMLElement): void {
+    const spot = main.querySelector('.wp-adv__spot--open');
+    if (!spot) return;
+    const a = spot.getBoundingClientRect();
+    const b = sheet.getBoundingClientRect();
+    const top = Math.min(a.top, b.top) - 8;
+    const bottom = Math.max(a.bottom, b.bottom) + 8;
+    const dy = bottom > window.innerHeight ? Math.min(bottom - window.innerHeight, top) : top < 0 ? top : 0;
+    if (Math.abs(dy) >= 1) window.scrollBy({ top: dy });
+  }
+
+  /**
    * Keeps effect badges off the ways on and off each other (small places, narrow pictures): a badge that overlaps
    * one moves just above or below it, whichever is nearer and inside the picture. Ways stay where they are (they name their
    * place). Measured after layout; without layout (no sizes) nothing moves.
@@ -609,6 +822,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
   /** Brings an opened popover into view (phones pan wide pictures; review L4). */
   function placePopover(): void {
     fitPopover();
+    const sheet = main.querySelector<HTMLElement>('.wp-adv__menu--sheet');
+    if (sheet) {
+      showSheet(sheet);
+      return;
+    }
     const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
     if (pop && typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
@@ -1100,6 +1318,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   function render(): void {
     const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.getAttribute('data-testid')));
+    const laidOut = main.querySelector('.wp-adv__stage')?.getBoundingClientRect().width ?? 0;
+    if (laidOut > 0) pictureWidth = laidOut;
     clear(main);
     if (!state) return;
     const s = state;
@@ -1135,7 +1355,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     // In a time room the time bar and the first-time tip sit right under the picture, before the outcome.
     main.append(
       ...[h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)), eraBadge(s)].filter((x) => x !== null),
-      h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
+      h('figure', { class: 'wp-adv__figure' }, ...picture(s, spots, acts)),
       ...[timeBar(s), coach(s)].filter((x) => x !== null),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
       ...[fightPanel(s), timePanel(s, spots)].filter((x) => x !== null),
@@ -1149,8 +1369,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
     for (const d of main.querySelectorAll('details')) if (open.has(d.getAttribute('data-testid'))) d.setAttribute('open', '');
     if (root.isConnected) {
       compactExits();
+      placeWays();
       separateLabels();
       fitPopover();
+      fitSheet();
     }
     restoreFocus(null);
   }

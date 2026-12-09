@@ -427,9 +427,99 @@ describe('ways on, in the picture', () => {
       expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(false);
       boxes.set('spot-fan', rect(100, 150, 150, 300));
       v.click('time-wait-1');
-      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(true);
+      // It covers the fan; shrunk to its arrow it still would (the faked box does not shrink), so it goes to the
+      // row of ways below the picture, with its label again (phone review of T3).
+      expect(v.q('way-back')?.closest('[data-testid="ways-row"]')).not.toBeNull();
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(false);
     } finally {
       Element.prototype.getBoundingClientRect = real;
+    }
+  });
+
+  /** Fakes layout: boxes by test id or class attribute (as above); everything else has no size. */
+  const fakeLayout = (boxes: Map<string, DOMRect>) => {
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return boxes.get(this.getAttribute('data-testid') ?? this.getAttribute('class') ?? '') ?? new DOMRect(0, 0, 0, 0);
+    };
+    return () => void (Element.prototype.getBoundingClientRect = real);
+  };
+
+  it('a way is placed on its place clear of marked objects, or goes to the row below the picture (phone review)', () => {
+    const boxes = new Map<string, DOMRect>([['wp-adv__stage', new DOMRect(0, 0, 400, 225)], ['way-crawl', new DOMRect(0, 0, 60, 44)]]);
+    const restore = fakeLayout(boxes);
+    try {
+      const v = setup();
+      // The fan away from the crawl place (every fixture place is 100–300 scene units: 25–75 px here): placed on it.
+      boxes.set('spot-fan', new DOMRect(300, 100, 60, 100));
+      v.at('duct-door', 'use');
+      const crawl = v.q('way-crawl') as HTMLElement;
+      expect(crawl.classList.contains('wp-adv__way--placed')).toBe(true);
+      expect(crawl.parentElement?.classList.contains('wp-adv__stage')).toBe(true);
+      expect(crawl.style.getPropertyValue('left')).toMatch(/^\d+px$/);
+      expect(v.q('ways-row')).toBeNull();
+      // The fan over the whole place: no spot fits; the way goes to the row with the same label, its place outlined.
+      boxes.set('spot-fan', new DOMRect(0, 0, 120, 120));
+      v.click('time-wait-1');
+      const row = v.q('ways-row');
+      expect(row?.previousElementSibling?.classList.contains('wp-adv__stage')).toBe(true);
+      const moved = v.q('way-crawl') as HTMLElement;
+      expect(moved.parentElement).toBe(row);
+      expect(moved.classList.contains('wp-adv__way--row')).toBe(true);
+      expect(moved.style.getPropertyValue('left')).toBe('');
+      expect(moved.textContent).toContain('en:hs.duct.crawl.way.use');
+      const spot = v.q('spot-crawl');
+      expect(spot?.classList.contains('wp-adv__spot--way')).toBe(true);
+      moved.dispatchEvent(new FocusEvent('focus'));
+      expect(spot?.classList.contains('wp-adv__spot--lit')).toBe(true);
+      moved.dispatchEvent(new FocusEvent('blur'));
+      expect(spot?.classList.contains('wp-adv__spot--lit')).toBe(false);
+      // Still the same action.
+      const before = v.state().actions;
+      v.click('way-crawl');
+      expect(v.state().actions).toBe(before + 1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('on a narrow picture a place\'s actions open as a sheet below it, the place outlined; wide pictures keep the popover', () => {
+    const boxes = new Map<string, DOMRect>([['wp-adv__stage', new DOMRect(0, 0, 378, 213)]]);
+    const restore = fakeLayout(boxes);
+    try {
+      const v = setup();
+      v.at('duct-door', 'use');
+      v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const sheet = v.q('popover') as HTMLElement;
+      expect(sheet.classList.contains('wp-adv__menu--sheet')).toBe(true);
+      expect(sheet.classList.contains('wp-adv__menu--pop')).toBe(false);
+      // Outside the picture, right after it, in the same figure: the picture (and the fan's state) stays uncovered.
+      expect(sheet.previousElementSibling?.classList.contains('wp-adv__stage')).toBe(true);
+      expect(sheet.parentElement?.tagName).toBe('FIGURE');
+      expect(v.q('spot-fan')?.classList.contains('wp-adv__spot--linked')).toBe(true);
+      expect(sheet.style.getPropertyValue('--wp-adv-notch')).not.toBe('');
+      // The same group, state and powers; Escape closes it like the popover.
+      expect(sheet.getAttribute('role')).toBe('group');
+      expect(sheet.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.fan.p0');
+      expect(sheet.querySelector('[data-testid="time-hold-fan"]')).not.toBeNull();
+      v.root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(v.q('popover')).toBeNull();
+      expect(v.q('spot-fan')?.classList.contains('wp-adv__spot--linked')).toBe(false);
+      // A power chosen there closes it, as on the picture.
+      v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      v.click('time-hold-fan');
+      expect(v.run()?.effects).toEqual({ fan: 'hold' });
+      expect(v.q('popover')).toBeNull();
+      // A wide picture: the popover on the picture, next to the place, as before.
+      boxes.set('wp-adv__stage', new DOMRect(0, 0, 958, 539));
+      v.click('time-wait-1');
+      v.q('spot-crawl')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const pop = v.q('popover') as HTMLElement;
+      expect(pop.classList.contains('wp-adv__menu--pop')).toBe(true);
+      expect(pop.parentElement?.classList.contains('wp-adv__stage')).toBe(true);
+      expect(v.q('spot-crawl')?.classList.contains('wp-adv__spot--linked')).toBe(false);
+    } finally {
+      restore();
     }
   });
 
