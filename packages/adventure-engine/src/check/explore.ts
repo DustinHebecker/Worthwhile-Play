@@ -1,6 +1,6 @@
 import type { Compiled } from '../compile';
 import type { Action } from '../types';
-import { keyOf, moves, openGoals, readClues, startState, type AState } from './interpret';
+import { keyOf, moves, openGoals, readClues, startState, type AState, type Move } from './interpret';
 
 export interface Exploration {
   /** Reachable abstract states in breadth-first order (index 0 = start). */
@@ -21,8 +21,12 @@ export interface Exploration {
   readonly unsettled: readonly [number, Action | null] | null;
 }
 
-/** Breadth-first search over all abstract states reachable from the start, up to `budget` states. */
-export function explore(c: Compiled, budget: number): Exploration {
+/**
+ * Breadth-first search over all abstract states reachable from the start, up to `budget` states. `visit` sees every
+ * state once, in index order, with the moves just computed for it (per-state checks reuse them instead of
+ * interpreting the state again).
+ */
+export function explore(c: Compiled, budget: number, visit?: (i: number, s: AState, ms: readonly Move[]) => void): Exploration {
   const start = startState(c);
   // Clues no rule reads are left out of the identity: such states behave alike (see `readClues`).
   const read = readClues(c);
@@ -37,7 +41,9 @@ export function explore(c: Compiled, budget: number): Exploration {
   let unsettled: [number, Action | null] | null = start.unsettled ? [-1, null] : null;
   for (let i = 0; i < states.length; i++) {
     const out: [Action, number, number][] = [];
-    for (const m of moves(c, states[i] as AState)) {
+    const ms = moves(c, states[i] as AState);
+    visit?.(i, states[i] as AState, ms);
+    for (const m of ms) {
       m.fired.forEach((k) => fired.add(k));
       m.next.clues.forEach((k) => learned.add(k));
       if (m.overflow && !overflow) overflow = [i, m.action];
