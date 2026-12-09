@@ -153,7 +153,9 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await startGame(page, 'adventure-b');
   await expect(id(page, 'scene-name')).toHaveText(text('scene.bay.name'));
   await playBay(page);
-  // The vent duct (hold, capacity 1), played in the picture: the time bar right under it, a first-time tip.
+  // The vent duct (hold, capacity 1), played in the picture: the time bar right under it, a first-time tip, and Ilo,
+  // along in the tuner, saying what the tuner does here and which fan to watch.
+  await expect(id(page, 'outcome')).toContainText(text('scene.duct.enter.0'));
   await expect(id(page, 'time-bar')).toBeInViewport();
   await expect(id(page, 'coach')).toBeVisible();
   await expect(id(page, 'mark-fan-a')).toBeVisible();
@@ -190,6 +192,7 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await expect(id(page, 'time-beat')).toContainText(String(before?.beat));
   await id(page, 'way-crawl').click();
   await expect(id(page, 'time-state-crawler')).toHaveText(text('obj.crawler.middle'));
+  await expect(id(page, 'outcome')).toContainText(text('hs.duct.crawl.use.1'));
   // Let go of the near fan with its badge on the picture; wait for the far fan's gap, hold it, crawl on.
   await id(page, 'chip-fan-a').click();
   await expect(id(page, 'chip-fan-a')).toHaveCount(0);
@@ -199,14 +202,26 @@ test('adventure-b: chapter 1 can be played by tapping, through both time rooms, 
   await device(page, 'fan-b', 'time-hold-fan-b');
   await tap(page, 'crawl', 'use');
   await id(page, 'way-crawl').click();
-  // The outer ring.
+  // The outer ring: the fold through the window, the chief's plan, Ilo; the card alone does not unseal slow.
   await expect(id(page, 'scene-name')).toHaveText(text('scene.ring.name'));
+  await tap(page, 'window', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.ring.window.examine.0'));
+  await tap(page, 'board', 'examine');
   await tap(page, 'speaker', 'talk');
-  for (const o of ['lab', 'bye']) await id(page, `opt-${o}`).click();
+  for (const o of ['lab', 'more', 'chief', 'bye']) await id(page, `opt-${o}`).click();
   await tap(page, 'jacket', 'take');
   await select(page, 'card');
   await tap(page, 'dock', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.ring.dock.item.card.1'));
+  // The recorder and the port: three beats against four moves; slowed, six. Then the dock takes the card.
+  await tap(page, 'jacket', 'examine');
+  await tap(page, 'lab-door', 'examine');
+  await connect(page, 'chief-voice', 'lab-timing');
+  await select(page, 'card');
+  await tap(page, 'dock', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.ring.dock.item.card.0'));
   await tap(page, 'lab-door', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.ring.lab-door.use.1'));
   // The shear lab (slow, real time; its clock is paused on entry). Without slow the shutter wins: harmless.
   await expect(id(page, 'scene-name')).toHaveText(text('scene.lab.name'));
   await expect(id(page, 'clock-status')).toHaveCount(1);
