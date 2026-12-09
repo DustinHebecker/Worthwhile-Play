@@ -27,3 +27,9 @@ export function testRngFor(seed: number): RngFor {
     return createRng(h);
   };
 }
+
+/** Seeded random choice for play-throughs: an index in 0…n−1 (full-period generator, no short cycles). */
+export function randomIndex(seed: number): (n: number) => number {
+  const rng = createRng(seed);
+  return (n) => rng.int(0, n - 1);
+}

@@ -3,7 +3,7 @@ import {
   ALL_PARAMS, EVENTS_DE, PROFILE_DE, advanceUntilEvent, ageInYears, availableChoices, checkEvents, choose, isBalanced,
   isLifeState, lifeSystems, newLife, type LifeState
 } from '../src';
-import { testRngFor } from './helpers';
+import { randomIndex, testRngFor } from './helpers';
 
 /** Whole-life simulations: a generous timeout so they stay reliable on loaded machines. */
 const HEAVY = 120_000;
@@ -40,8 +40,7 @@ describe('Germany event pack', () => {
 
   it('plays whole lives with random choices: never stuck, money balanced, valid saves', () => {
     for (let seed = 0; seed < 60; seed++) {
-      let k = seed;
-      const { s } = play(seed, (n) => (k = (k * 1103515245 + 12345) >>> 0) % n);
+      const { s } = play(seed, randomIndex(seed));
       expect(s.alive).toBe(false);
       expect(isBalanced(s.ledger)).toBe(true);
       expect(isLifeState(s)).toBe(true);
@@ -52,8 +51,7 @@ describe('Germany event pack', () => {
   it('reaches every event over many lives', () => {
     const all = new Map<string, number>();
     for (let seed = 0; seed < 150; seed++) {
-      let k = seed * 7 + 1;
-      for (const [id, n] of play(seed, (m) => (k = (k * 1103515245 + 12345) >>> 0) % m).seen) all.set(id, (all.get(id) ?? 0) + n);
+      for (const [id, n] of play(seed, randomIndex(seed * 7 + 1)).seen) all.set(id, (all.get(id) ?? 0) + n);
     }
     const never = EVENTS_DE.map((e) => e.id).filter((id) => !all.has(id));
     // The work accident (≈ 20 ppm per month) is too rare to appear in 150 lives.

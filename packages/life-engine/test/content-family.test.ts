@@ -4,7 +4,7 @@ import {
   ALL_PARAMS, EVENTS_DE, EVENTS_DE_FAMILY, PROFILE_DE, advanceUntilEvent, availableChoices, budget, checkEvents, childAges,
   choose, holds, isBalanced, isLifeState, lifeSystems, monthAtAge, newLife, type EventDef, type LifeState
 } from '../src';
-import { life, testRngFor } from './helpers';
+import { life, randomIndex, testRngFor } from './helpers';
 
 const EVENTS: readonly EventDef[] = [...EVENTS_DE, ...EVENTS_DE_FAMILY];
 const systems = lifeSystems(PROFILE_DE);
@@ -36,8 +36,8 @@ function play(seed: number, pick: Picker): { s: LifeState; seen: Map<string, num
 }
 
 const random = (seed: number): Picker => {
-  let k = seed * 9 + 7;
-  return (_id, ids) => (k = (k * 1103515245 + 12345) >>> 0) % ids.length;
+  const pick = randomIndex(seed * 9 + 7);
+  return (_id, ids) => pick(ids.length);
 };
 
 describe('Germany family and career pack', () => {

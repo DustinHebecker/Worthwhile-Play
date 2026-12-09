@@ -3,7 +3,7 @@ import {
   EVENTS_DE, EVENTS_DE_FAMILY, PROFILE_DE, advanceUntilEvent, availableChoices, choose, isBalanced, isLifeState, lifeSystems,
   newLife, type EventDef, type LifeState
 } from '../src';
-import { testRngFor } from './helpers';
+import { randomIndex, testRngFor } from './helpers';
 
 /** Whole-life simulations: a generous timeout so they stay reliable on loaded machines. */
 const HEAVY = 120_000;
@@ -37,12 +37,19 @@ function play(seed: number, pick: Picker): { s: LifeState; seen: Map<string, num
 }
 
 const random = (seed: number): Picker => {
-  let k = seed * 9 + 7;
-  return (_id, ids) => (k = (k * 1103515245 + 12345) >>> 0) % ids.length;
+  const pick = randomIndex(seed * 9 + 7);
+  return (_id, ids) => pick(ids.length);
 };
 /** A "family" strategy: start relationships, move in, marry, try for children, take leave. */
 const family: Picker = (_id, ids) => {
   const prefer = ['together', 'move-in', 'marry', 'try', 'keep-trying', 'leave-12', 'part-time', 'full-time', 'study', 'stay', 'average', 'exams', 'job'];
+  for (const p of prefer) { const i = ids.indexOf(p); if (i >= 0) return i; }
+  return 0;
+};
+
+/** Like "family", but one parent stays at home after the leave (and looks for work again later). */
+const homeParent: Picker = (_id, ids) => {
+  const prefer = ['together', 'move-in', 'marry', 'try', 'keep-trying', 'leave-12', 'at-home', 'search', 'study', 'stay', 'average', 'exams', 'job'];
   for (const p of prefer) { const i = ids.indexOf(p); if (i >= 0) return i; }
   return 0;
 };
@@ -60,7 +67,7 @@ describe('Germany family and career pack (whole-life runs)', () => {
   it('reaches every family event text over many lives', () => {
     const all = new Map<string, number>();
     for (let seed = 0; seed < 120; seed++) {
-      for (const [k, n] of play(seed, seed % 2 === 0 ? family : random(seed)).seen) all.set(k, (all.get(k) ?? 0) + n);
+      for (const [k, n] of play(seed, [family, homeParent, random(seed)][seed % 3]!).seen) all.set(k, (all.get(k) ?? 0) + n);
     }
     const texts = new Set(EVENTS_DE_FAMILY.map((e) => e.textId ?? e.id));
     expect([...texts].filter((t) => !all.has(t))).toEqual([]);
