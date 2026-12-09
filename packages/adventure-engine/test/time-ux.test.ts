@@ -122,9 +122,11 @@ describe('checker: optional way labels', () => {
     expect(textErrors(placeholder)).toEqual(['de: placeholders of "hs.duct.crawl.way.use" differ from the reference']);
   });
 
-  it('a label only some locales give is fine while the reference lacks it; one for a place without the verb is unused', () => {
+  it('a label the reference lacks is reported in every locale that has it; one for a place without the verb is unused', () => {
     const t = both();
     delete t.en['hs.duct.crawl.way.use'];
+    expect(textErrors(t)).toEqual(['de: has a way label the reference lacks: "hs.duct.crawl.way.use"']);
+    delete t.de['hs.duct.crawl.way.use'];
     expect(textErrors(t)).toEqual([]);
     t.de['hs.duct.fan.way.use'] = 'Halten';
     expect(textErrors(t)).toEqual(['de: unused text "hs.duct.fan.way.use"']);
