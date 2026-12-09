@@ -343,6 +343,25 @@ describe('ways on, in the picture', () => {
     expect(v.q('outcome')?.textContent).toContain('en:hs.duct.crawl.use.2');
   });
 
+  it('a way the room undoes (pushed back to where you were) still says so in words, every time', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('time-wait-1');
+    v.click('time-wait-1');
+    const lines = (): string[] => [...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+    for (let i = 0; i < 2; i++) {
+      expect(v.run()?.objects['fan']).toBe(2 * 2);
+      const before = v.run()?.objects['passage'];
+      v.click('way-crawl');
+      // Crawled in, and the turning fan put the passage back as it was: no change, yet its state is reported.
+      expect(v.run()?.objects['passage']).toBe(before);
+      expect(lines()[0]).toBe('en:hs.duct.crawl.use.1');
+      expect(lines().some((l) => l.includes('en:obj.passage.out'))).toBe(true);
+      // Round the fan's cycle to its gap again.
+      for (let k = 0; k < 3; k++) v.click('time-wait-1');
+    }
+  });
+
   it('a way the last action made possible pulses once (no badge) and a neutral line says so; the next action clears it', () => {
     const v = setup();
     v.at('duct-door', 'use');
