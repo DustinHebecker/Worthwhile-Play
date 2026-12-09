@@ -83,28 +83,47 @@ export const abstractOf = (s: AdventureState): AState => ({
   room: s.time?.room ? copyRoom(s.time.room) : null
 });
 
-/** Canonical key of an abstract state (flags sorted; lists keep their order, which the engine keeps too). */
+/**
+ * The lists of the states the interpreter makes are frozen and never written to: an action that changes a list
+ * replaces it, so a copy of a state shares its unchanged lists, and `keyOf` serialises each list once (cached per
+ * frozen list) instead of sorting it again for every state that has it.
+ */
+const frozen = (xs: readonly string[]): string[] => (Object.isFrozen(xs) ? xs : Object.freeze([...xs])) as string[];
+const plus = (xs: readonly string[], x: string): string[] => Object.freeze([...xs, x]) as string[];
+
+/** A list as a set, serialised: sorted, as JSON. */
+const setJson = (xs: readonly string[]): string => JSON.stringify([...xs].sort());
+const setJsonCache = new WeakMap<readonly string[], string>();
+const readJsonCache = new WeakMap<ReadonlySet<string>, WeakMap<readonly string[], string>>();
+const listKey = (xs: readonly string[], read?: ReadonlySet<string>): string => {
+  const build = (): string => setJson(read ? xs.filter((x) => read.has(x)) : xs);
+  if (!Object.isFrozen(xs)) return build();
+  let cache = setJsonCache;
+  if (read) {
+    cache = readJsonCache.get(read) ?? new WeakMap();
+    readJsonCache.set(read, cache);
+  }
+  let k = cache.get(xs);
+  if (k === undefined) {
+    k = build();
+    cache.set(xs, k);
+  }
+  return k;
+};
+
 /**
  * The identity of a state for the explorer. Collections are compared as sets: no rule reads the order in
  * which things were picked up, learned or visited (that order only lays out lists), so states that differ
- * only in it behave alike — without this, every pickup order would count as a separate state.
+ * only in it behave alike — without this, every pickup order would count as a separate state. With `read`,
+ * only the clues in it count (see `readClues`). The key is the JSON of [scene, sorted flags, sorted items,
+ * used, clues, visited, goals done, dialogue, chapter, ending, sorted stages, room].
  */
 export const keyOf = (s: AState, read?: ReadonlySet<string>): string => {
-  const set = (xs: readonly string[]): string[] => [...xs].sort();
-  return JSON.stringify([
-    s.scene,
-    Object.keys(s.flags).sort().map((f) => [f, s.flags[f]]),
-    set(s.items),
-    set(s.used),
-    set(read ? s.clues.filter((x) => read.has(x)) : s.clues),
-    set(s.visited),
-    set(s.goalsDone),
-    s.dialogue && [s.dialogue.id, s.dialogue.node],
-    s.chapter,
-    s.ended,
-    Object.keys(s.stages).sort().map((r) => [r, s.stages[r]]),
-    s.room && [s.room.id, ...[s.room.objects, s.room.effects, s.room.history].map((rec) => Object.keys(rec).sort().map((k) => [k, rec[k]]))]
-  ]);
+  /** One element of a JSON array (`undefined` is written as null there). */
+  const j = (v: unknown): string => JSON.stringify(v) ?? 'null';
+  const entries = (rec: Readonly<Record<string, unknown>>): string => JSON.stringify(Object.keys(rec).sort().map((k) => [k, rec[k]]));
+  const r = s.room;
+  return `[${j(s.scene)},${entries(s.flags)},${listKey(s.items)},${listKey(s.used)},${listKey(s.clues, read)},${listKey(s.visited)},${listKey(s.goalsDone)},${j(s.dialogue && [s.dialogue.id, s.dialogue.node])},${j(s.chapter)},${j(s.ended)},${entries(s.stages)},${r ? `[${j(r.id)},${entries(r.objects)},${entries(r.effects)},${entries(r.history)}]` : 'null'}]`;
 };
 
 /**
@@ -132,24 +151,53 @@ export function readClues(c: Compiled): ReadonlySet<string> {
 
 const flagOf = (s: AState, f: string): number => (Object.hasOwn(s.flags, f) ? (s.flags[f] as number) : 0);
 
-/** Time-room content looked up from the raw adventure (not from `compile`'s indexes). */
-const roomDef = (c: Compiled, id: string): TimeRoom | undefined => c.adv.time?.rooms.find((r) => r.id === id);
-const objDef = (room: TimeRoom, id: string): TimeObject | undefined => room.objects.find((o) => o.id === id);
+/**
+ * Lookups the interpreter builds itself from the raw adventure (not from `compile`'s indexes), once per content: the
+ * checker interprets the same content hundreds of thousands of times, and scanning lists per lookup dominated its cost.
+ */
+const memo = <K extends object, V>(build: (k: K) => V): ((k: K) => V) => {
+  const cache = new WeakMap<K, V>();
+  return (k) => {
+    let v = cache.get(k);
+    if (v === undefined) {
+      v = build(k);
+      cache.set(k, v);
+    }
+    return v;
+  };
+};
+/** The first element per key, as `find` would return it. */
+const byKey = <T>(list: readonly T[], key: (x: T) => string): ReadonlyMap<string, T> => {
+  const m = new Map<string, T>();
+  for (const x of list) if (!m.has(key(x))) m.set(key(x), x);
+  return m;
+};
+const roomsById = memo((c: Compiled) => byKey(c.adv.time?.rooms ?? [], (r) => r.id));
+const roomsByScene = memo((c: Compiled) => byKey(c.adv.time?.rooms ?? [], (r) => r.scene));
+const objectsById = memo((room: TimeRoom) => byKey(room.objects, (o) => o.id));
+/** A room's object ids in sorted order (the order beats advance them in). */
+const sortedIds = memo((room: TimeRoom) => room.objects.map((o) => o.id).sort());
+const roomDef = (c: Compiled, id: string): TimeRoom | undefined => roomsById(c).get(id);
+const objDef = (room: TimeRoom, id: string): TimeObject | undefined => objectsById(room).get(id);
 const per = (o: TimeObject): number => o.every ?? 2;
 /** The named state of an object at a position. */
 const named = (o: TimeObject, pos: number): string => o.states[Math.trunc(pos / per(o))] as string;
 
 /** Eras, looked up from the raw adventure: the position of an era in `eras`, of a scene's era (-1: none). */
 const eraPos = (cc: Compiled, era: string | undefined): number => (cc.adv.eras ?? []).findIndex((e) => e.id === era);
-const sceneEraPos = (cc: Compiled, scene: string): number => eraPos(cc, cc.adv.scenes.find((x) => x.id === scene)?.era);
+const sceneEras = memo((cc: Compiled) => new Map([...byKey(cc.adv.scenes, (x) => x.id)].map(([id, x]) => [id, eraPos(cc, x.era)] as const)));
+const sceneEraPos = (cc: Compiled, scene: string): number => sceneEras(cc).get(scene) ?? eraPos(cc, undefined);
+const linksById = memo((cc: Compiled) => byKey(cc.adv.links ?? [], (l) => l.id));
+/** The kind of a condition: its one key besides the comparison operands. */
+const kindOf = memo((c: Cond): string | undefined => Object.keys(c).find((k) => k !== 'eq' && k !== 'gte' && k !== 'lte' && k !== 'is' && k !== 'stages'));
 
 export function test(c: Cond, s: AState, cc?: Compiled): boolean {
-  const kind = Object.keys(c).find((k) => k !== 'eq' && k !== 'gte' && k !== 'lte' && k !== 'is' && k !== 'stages');
+  const kind = kindOf(c);
   const v = (c as Record<string, unknown>)[kind ?? ''];
   switch (kind) {
     case 'link': {
       // A derived fact of a later era does not exist yet in an earlier one.
-      const link = cc?.adv.links?.find((l) => l.id === v);
+      const link = cc ? linksById(cc).get(v as string) : undefined;
       if (!cc || !link || sceneEraPos(cc, s.scene) < eraPos(cc, link.era)) return false;
       return test(link.when, s, cc);
     }
@@ -164,9 +212,11 @@ export function test(c: Cond, s: AState, cc?: Compiled): boolean {
       return want !== undefined && (s.stages[v as string] ?? 0) >= want;
     }
     case 'all':
-      return (v as Cond[]).reduce<boolean>((ok, x) => ok && test(x, s, cc), true);
+      for (const x of v as Cond[]) if (!test(x, s, cc)) return false;
+      return true;
     case 'any':
-      return (v as Cond[]).reduce<boolean>((ok, x) => ok || test(x, s, cc), false);
+      for (const x of v as Cond[]) if (test(x, s, cc)) return true;
+      return false;
     case 'not':
       return !test(v as Cond, s, cc);
     case 'flag': {
@@ -192,8 +242,18 @@ export function test(c: Cond, s: AState, cc?: Compiled): boolean {
   }
 }
 
+/** A copy to act on: records copied, lists shared (frozen, see `frozen`). */
 const clone = (s: AState): AState => ({
-  ...abstractOf({ ...s, time: undefined } as unknown as AdventureState),
+  scene: s.scene,
+  flags: { ...s.flags },
+  items: frozen(s.items),
+  used: frozen(s.used),
+  clues: frozen(s.clues),
+  visited: frozen(s.visited),
+  goalsDone: frozen(s.goalsDone),
+  dialogue: s.dialogue ? { ...s.dialogue } : null,
+  chapter: s.chapter,
+  ended: s.ended,
   stages: { ...s.stages },
   room: s.room && copyRoom(s.room)
 });
@@ -270,52 +330,71 @@ class Run {
     return failure !== undefined && test(failure, this.s, this.c);
   }
 
-  /** `n` beats: advance (id order), rules, goal / failure, memory. Ends early when the stage is solved. */
+  /**
+   * `n` beats (see `beat`), as long as the room run this action started in goes on: the run ends when the stage is
+   * solved or the room is left or restarted.
+   */
   passBeats(n: number, wasFailing: boolean): void {
-    const room = roomDef(this.c, (this.s.room as ARoom).id) as TimeRoom;
-    const ids = room.objects.map((o) => o.id).sort();
     const run = this.runs;
-    let prev = wasFailing;
-    for (let b = 0; b < n; b++) {
-      const r = this.s.room;
-      if (!r || this.runs !== run) return;
-      this.beats += 1;
-      for (const id of ids) {
-        const o = objDef(room, id) as TimeObject;
-        if (id === (b === 0 ? this.skip : null) || (o.trigger !== undefined && !test(o.trigger, this.s, this.c))) continue;
-        const fx = r.effects[id];
-        let pos = r.objects[id] as number;
-        for (let sub = SCALE[fx ?? 'none'] as number; sub > 0; sub--) {
-          const name = named(o, pos);
-          const to = o.next[name] as string;
-          if (to === name || ((o.rest ?? []).indexOf(name) >= 0 && fx !== 'hasten')) break;
-          pos += 1;
-          if (pos % per(o) === 0) pos = o.states.indexOf(to) * per(o);
-        }
-        r.objects[id] = pos;
+    let prev: boolean | null = wasFailing;
+    for (let b = 0; b < n && prev !== null && this.s.room !== null && this.runs === run; b++) prev = this.beat(prev, b === 0 ? this.skip : null);
+  }
+
+  /**
+   * One beat: advance (id order, `skip` stays), rules, goal / failure, memory. `prev`: whether the stage was failing
+   * before. Returns whether it is failing now, or null when the beat solved the stage (which ends the run).
+   */
+  beat(prev: boolean, skip: string | null): boolean | null {
+    const r = this.s.room as ARoom;
+    const room = roomDef(this.c, r.id) as TimeRoom;
+    this.beats += 1;
+    for (const id of sortedIds(room)) {
+      const o = objDef(room, id) as TimeObject;
+      if (id === skip || (o.trigger !== undefined && !test(o.trigger, this.s, this.c))) continue;
+      const fx = r.effects[id];
+      let pos = r.objects[id] as number;
+      for (let sub = SCALE[fx ?? 'none'] as number; sub > 0; sub--) {
+        const name = named(o, pos);
+        const to = o.next[name] as string;
+        if (to === name || ((o.rest ?? []).indexOf(name) >= 0 && fx !== 'hasten')) break;
+        pos += 1;
+        if (pos % per(o) === 0) pos = o.states.indexOf(to) * per(o);
       }
-      this.roomRules(room);
-      this.see(room, r);
-      const k = this.s.stages[room.id] ?? 0;
-      const stage = room.stages[k];
-      if (stage && test(stage.goal, this.s, this.c)) {
-        this.s.stages[room.id] = k + 1;
-        this.s.room = null;
-        this.fired.push(roomKey(room.id, 'solved', k));
-        this.effects(stage.solved ?? [], 0);
-        if (this.s.room === null && this.s.scene === room.scene) this.begin(room);
-        return;
-      }
-      const now = this.failing();
-      if (now && !prev) this.fired.push(roomKey(room.id, 'failed', k));
-      prev = now;
-      for (const o of room.objects) {
-        const h = r.history[o.id];
-        if (!h || h[h.length - 1] === r.objects[o.id]) continue;
-        h.push(r.objects[o.id] as number);
-        if (h.length > MEMORY) h.splice(0, h.length - MEMORY);
-      }
+      r.objects[id] = pos;
     }
+    this.roomRules(room);
+    this.see(room, r);
+    const k = this.s.stages[room.id] ?? 0;
+    const stage = room.stages[k];
+    if (stage && test(stage.goal, this.s, this.c)) {
+      this.s.stages[room.id] = k + 1;
+      this.s.room = null;
+      this.fired.push(roomKey(room.id, 'solved', k));
+      this.effects(stage.solved ?? [], 0);
+      if (this.s.room === null && this.s.scene === room.scene) this.begin(room);
+      return null;
+    }
+    const now = this.failing();
+    if (now && !prev) this.fired.push(roomKey(room.id, 'failed', k));
+    for (const o of room.objects) {
+      const h = r.history[o.id];
+      if (!h || h[h.length - 1] === r.objects[o.id]) continue;
+      h.push(r.objects[o.id] as number);
+      if (h.length > MEMORY) h.splice(0, h.length - MEMORY);
+    }
+    return now;
+  }
+
+  /** An independent copy of this run so far (state and bookkeeping). */
+  fork(): Run {
+    const f = new Run(this.c, clone(this.s));
+    f.fired.push(...this.fired);
+    f.overflow = this.overflow;
+    f.unsettled = this.unsettled;
+    f.beats = this.beats;
+    f.runs = this.runs;
+    f.skip = this.skip;
+    return f;
   }
 
   rule(rules: readonly Rule[] | undefined, key: (n: number) => string): boolean {
@@ -362,20 +441,20 @@ class Run {
       }
       case 'give': {
         const item = (e as { give: string }).give;
-        if (s.items.indexOf(item) < 0 && s.used.indexOf(item) < 0) s.items.push(item);
+        if (s.items.indexOf(item) < 0 && s.used.indexOf(item) < 0) s.items = plus(s.items, item);
         return;
       }
       case 'take': {
         const item = (e as { take: string }).take;
         const at = s.items.indexOf(item);
         if (at < 0) return;
-        s.items = s.items.filter((x) => x !== item);
-        s.used.push(item);
+        s.items = frozen(s.items.filter((x) => x !== item));
+        s.used = plus(s.used, item);
         return;
       }
       case 'learn': {
         const clue = (e as { learn: string }).learn;
-        if (s.clues.indexOf(clue) < 0) s.clues.push(clue);
+        if (s.clues.indexOf(clue) < 0) s.clues = plus(s.clues, clue);
         return;
       }
       case 'go':
@@ -446,9 +525,9 @@ class Run {
       return;
     }
     this.s.scene = scene;
-    if (this.s.visited.indexOf(scene) < 0) this.s.visited.push(scene);
+    if (this.s.visited.indexOf(scene) < 0) this.s.visited = plus(this.s.visited, scene);
     this.s.room = null;
-    const room = this.c.adv.time?.rooms.find((r) => r.scene === scene);
+    const room = roomsByScene(this.c).get(scene);
     if (room) this.begin(room);
     const rules = this.c.scenes.get(scene)?.onEnter ?? [];
     for (let n = 0; n < rules.length; n++) {
@@ -466,7 +545,7 @@ class Run {
     let before = -1;
     while (before !== s.goalsDone.length) {
       before = s.goalsDone.length;
-      for (const g of c.adv.goals) if (s.goalsDone.indexOf(g.id) < 0 && test(g.done, s, c)) s.goalsDone.push(g.id);
+      for (const g of c.adv.goals) if (s.goalsDone.indexOf(g.id) < 0 && test(g.done, s, c)) s.goalsDone = plus(s.goalsDone, g.id);
     }
     while (s.chapter < c.adv.chapters.length) {
       const ch = c.adv.chapters[s.chapter];
@@ -487,7 +566,7 @@ class Run {
 export function startState(c: Compiled): { state: AState; fired: string[]; overflow: boolean; unsettled: boolean } {
   const flags: Record<string, number> = {};
   for (const [f, n] of Object.entries(c.adv.start.flags ?? {})) if (n > 0) flags[f] = n;
-  const s: AState = { scene: c.adv.start.scene, flags, items: [...(c.adv.start.items ?? [])], used: [], clues: [], visited: [], goalsDone: [], dialogue: null, chapter: 0, ended: null, stages: {}, room: null };
+  const s: AState = { scene: c.adv.start.scene, flags, items: frozen(c.adv.start.items ?? []), used: frozen([]), clues: frozen([]), visited: frozen([]), goalsDone: frozen([]), dialogue: null, chapter: 0, ended: null, stages: {}, room: null };
   const run = new Run(c, s);
   run.enter(c.adv.start.scene, 0);
   run.settle();
@@ -562,7 +641,7 @@ export function moves(c: Compiled, s: AState): Move[] {
       });
     }
   }
-  if (s.room) roomMoves(c, s, spots, attempt);
+  if (s.room) roomMoves(c, s, spots, attempt, out);
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
       const to = c.scenes.get(scene);
@@ -579,8 +658,24 @@ export function moves(c: Compiled, s: AState): Move[] {
 
 type Attempt = (action: Action, body: (run: Run) => boolean, cost?: number) => void;
 
+/**
+ * The waits of 1 … LONGEST_WAIT beats. Waiting n + 1 beats is waiting n beats and one more (the run ends at the same
+ * beat either way), so one run is advanced beat by beat and each wait is a copy of it, settled — the same moves as
+ * `attempt` gives for each wait from scratch, with a sixth of the beats.
+ */
+function waits(c: Compiled, s: AState, out: Move[]): void {
+  const run = new Run(c, clone(s));
+  let prev: boolean | null = run.failing();
+  for (let n = 1; n <= LONGEST_WAIT; n++) {
+    if (prev !== null && run.s.room !== null && run.runs === 0) prev = run.beat(prev, null);
+    const w = run.fork();
+    w.settle();
+    out.push({ action: { a: 'wait', beats: n }, next: w.s, fired: w.fired, overflow: w.overflow, beats: w.beats, unsettled: w.unsettled });
+  }
+}
+
 /** Powers, releases, waits and reset inside a time room (rules T1–T5, T8). */
-function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: Attempt): void {
+function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: Attempt, out: Move[]): void {
   const r = s.room as ARoom;
   const room = roomDef(c, r.id) as TimeRoom;
   const time = c.adv.time;
@@ -629,7 +724,7 @@ function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: At
       }, b >= 0 ? 0 : 1);
     }
   }
-  for (let n = 1; n <= LONGEST_WAIT; n++) attempt({ a: 'wait', beats: n }, () => true, n);
+  waits(c, s, out);
   attempt({ a: 'resetRoom' }, (run) => {
     run.begin(room);
     return true;

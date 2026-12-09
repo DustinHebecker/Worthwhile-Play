@@ -7,7 +7,8 @@ import { MAX_HOPS } from '../engine';
 import { optionalTextKeys, textKeys } from '../text';
 import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power, type Rule, type Shape, type TimeRoom } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
-import { keyOf, moves, type AState } from './interpret';
+import { forwardCheck, type ForwardCheck } from './forward';
+import { keyOf, moves, type AState, type Move } from './interpret';
 
 export { abstractOf, keyOf, moves, readClues, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
@@ -31,6 +32,12 @@ export interface CheckOptions {
   readonly budget?: number;
   /** States the capacity check (P16) may visit per room stage (default DEFAULT_BUDGET, design § 8.3: ≤ 200 k per room). */
   readonly roomBudget?: number;
+  /**
+   * Profiling (tests and docs only): milliseconds per phase are added here — `compile`, `static` (geometry, usage,
+   * texts), `explore` (the breadth-first search), `p13` (forward causality, run inside the search), `graph` (dead
+   * ends, coverage, hints), `roomShortest`, `p15`, `minCapacity`, `p16`, `eraTravels`.
+   */
+  readonly timings?: Record<string, number>;
 }
 
 export interface CheckReport {
@@ -61,6 +68,20 @@ export interface CheckReport {
     readonly eraTravels?: number;
   };
 }
+
+/** Runs `f`, adding its milliseconds to `phase` (no-op without a timings record). */
+type Timer = <R>(phase: string, f: () => R) => R;
+const timer = (into: Record<string, number> | undefined): Timer =>
+  into === undefined
+    ? (_phase, f) => f()
+    : (phase, f) => {
+        const t0 = performance.now();
+        try {
+          return f();
+        } finally {
+          into[phase] = (into[phase] ?? 0) + performance.now() - t0;
+        }
+      };
 
 const show = (path: readonly unknown[]): string => (path.length === 0 ? '(start)' : path.map((a) => JSON.stringify(a)).join(' → '));
 const PLACEHOLDER = /\{(\w+)\}/g;
@@ -226,19 +247,9 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
   }
 }
 
-function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: string[], budget: number): CheckReport['metrics'] {
+/** Endings, dead ends, coverage and hints over the explored graph. */
+function graphChecks(c: Compiled, x: Exploration, errors: string[], warnings: string[]): { endings: Record<string, number>; lengths: number[] } {
   const { adv } = c;
-  if (x.overflow) {
-    const [from, action] = x.overflow;
-    const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
-    errors.push(`scene-change loop: an action leads through more than ${MAX_HOPS} onEnter scene changes (the engine stops there): ${where}`);
-  }
-  if (x.unsettled) {
-    const [from, action] = x.unsettled;
-    const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
-    errors.push(`time-room rules do not settle within 8 rounds (one change keeps causing another): ${where}`);
-  }
-  if (x.truncated) errors.push(`state budget exceeded: more than ${x.states.length} reachable states — split the content into chapters or simplify a puzzle`);
   const finish = canFinish(x);
   const endings: Record<string, number> = Object.fromEntries(adv.endings.map((e) => [e.id, -1]));
   x.states.forEach((s, i) => {
@@ -271,7 +282,24 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
   // Hints: every state where the player acts on their own has an open goal.
   const noGoal = x.states.findIndex((s) => s.ended === null && s.dialogue === null && openGoals(c, s).length === 0);
   if (noGoal >= 0) errors.push(`no open goal (so no hint) after: ${show(pathTo(x, noGoal))}`);
-  const room = x.truncated ? { rooms: {}, minPowers: {}, minCapacity: {} } : roomChecks(c, x, errors, budget);
+  return { endings, lengths };
+}
+
+function dynamicChecks(c: Compiled, x: Exploration, forward: ForwardCheck | null, errors: string[], warnings: string[], budget: number, tm: Timer): CheckReport['metrics'] {
+  const { adv } = c;
+  if (x.overflow) {
+    const [from, action] = x.overflow;
+    const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
+    errors.push(`scene-change loop: an action leads through more than ${MAX_HOPS} onEnter scene changes (the engine stops there): ${where}`);
+  }
+  if (x.unsettled) {
+    const [from, action] = x.unsettled;
+    const where = action === null ? 'at the start' : show([...pathTo(x, from), action]);
+    errors.push(`time-room rules do not settle within 8 rounds (one change keeps causing another): ${where}`);
+  }
+  if (x.truncated) errors.push(`state budget exceeded: more than ${x.states.length} reachable states — split the content into chapters or simplify a puzzle`);
+  const { endings, lengths } = tm('graph', () => graphChecks(c, x, errors, warnings));
+  const room = x.truncated ? { rooms: {}, minPowers: {}, minCapacity: {} } : roomChecks(c, x, errors, budget, tm);
   const metrics = {
     states: x.states.length,
     edges: x.edges.reduce((n, e) => n + e.length, 0),
@@ -281,8 +309,16 @@ function dynamicChecks(c: Compiled, x: Exploration, errors: string[], warnings: 
     ...(adv.time ? { minPowers: room.minPowers, minCapacity: room.minCapacity } : {})
   };
   if (c.eras.size === 0) return metrics;
-  if (!x.truncated) forwardOnly(c, x, errors);
-  return { ...metrics, eraTravels: eraTravels(c, x, errors) };
+  if (!x.truncated && forward) forwardReport(c, x, forward, errors);
+  return { ...metrics, eraTravels: tm('eraTravels', () => eraTravels(c, x, errors)) };
+}
+
+/** Reports P13 (forward causality, see `forward.ts`): the states of an earlier era that depend on a later-era fact. */
+function forwardReport(c: Compiled, x: Exploration, forward: ForwardCheck, errors: string[]): void {
+  const { count, first } = forward.result();
+  if (first < 0) return;
+  const era = c.adv.eras?.[c.sceneEra.get(x.states[first]?.scene ?? '') ?? -1]?.id;
+  errors.push(`forward causality (P13): in ${count} state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "${era}" after: ${show(pathTo(x, first))}`);
 }
 
 /** Changes of era along the shortest solution (story travel, § 9.1); more than the adventure's limit is an error. */
@@ -295,46 +331,6 @@ function eraTravels(c: Compiled, x: Exploration, errors: string[]): number {
   const max = c.adv.maxEraTravels ?? MAX_ERA_TRAVELS;
   if (n > max) errors.push(`story travel: the shortest solution changes the era ${n} times (at most ${max}, design § 9.1)`);
   return n;
-}
-
-/**
- * P13, forward causality (§ 9.6, T7): in every reachable state, what the player can do and what it leads to must not
- * depend on facts of a later era than the current one (era flags and solved time rooms of later-era scenes). The
- * check compares every state with a copy whose later-era facts are reset: the same moves must exist, fire the same
- * texts and lead to the same states (later-era facts set aside; a move that arrives in a later era is compared by
- * its existence only — there those facts may matter). `compile` rejects backward reads where the era of the content
- * is known; this finds them in content without a place (combinations, deductions, dialogues, goals, chapters).
- */
-function forwardOnly(c: Compiled, x: Exploration, errors: string[]): void {
-  const laterFacts = (era: number): { flags: string[]; rooms: string[] } => ({
-    flags: [...c.flagEra].filter(([, e]) => e > era).map(([f]) => f),
-    rooms: [...c.rooms.values()].filter((r) => (c.sceneEra.get(r.def.scene) ?? -1) > era).map((r) => r.def.id)
-  });
-  const strip = (s: AState, later: { flags: string[]; rooms: string[] }): AState => {
-    const t = structuredClone(s);
-    for (const f of later.flags) delete t.flags[f];
-    for (const r of later.rooms) delete t.stages[r];
-    return t;
-  };
-  const signature = (s: AState, era: number, later: { flags: string[]; rooms: string[] }): string =>
-    JSON.stringify(
-      moves(c, s)
-        .map((m) => JSON.stringify((c.sceneEra.get(m.next.scene) ?? -1) > era ? [m.action] : [m.action, keyOf(strip(m.next, later)), [...m.fired].sort()]))
-        .sort()
-    );
-  let first = -1;
-  let count = 0;
-  x.states.forEach((s, i) => {
-    const era = c.sceneEra.get(s.scene) ?? -1;
-    const later = laterFacts(era);
-    const t = strip(s, later);
-    if (keyOf(t) === keyOf(s) || signature(s, era, later) === signature(t, era, later)) return;
-    count++;
-    if (first < 0) first = i;
-  });
-  if (first < 0) return;
-  const era = c.adv.eras?.[c.sceneEra.get(x.states[first]?.scene ?? '') ?? -1]?.id;
-  errors.push(`forward causality (P13): in ${count} state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "${era}" after: ${show(pathTo(x, first))}`);
 }
 
 /** Per `room/stage` results of the time-room checks (see CheckReport metrics). */
@@ -351,7 +347,7 @@ interface RoomMetrics {
  * checker also measures the fewest distinct powers and the smallest capacity that solve it, and holds the stage to
  * its declared `needs` (P15, P16).
  */
-function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: number): RoomMetrics {
+function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: number, tm: Timer): RoomMetrics {
   const entries = new Set<number>();
   x.edges.forEach((out) => out.forEach(([a, j]) => a.a === 'resetRoom' && entries.add(j)));
   const best: Record<string, number> = {};
@@ -363,7 +359,7 @@ function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: numbe
     if (!room) continue;
     const stage = x.states[j]?.stages[room.id] ?? 0;
     const key = `${room.id}/${stage}`;
-    const beats = shortestSolve(x, j, room.id, stage);
+    const beats = tm('roomShortest', () => shortestSolve(x, j, room.id, stage));
     if (beats >= 0) {
       best[key] = Math.max(best[key] ?? 0, beats);
       byStage.set(key, [...(byStage.get(key) ?? []), j]);
@@ -389,7 +385,7 @@ function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: numbe
     // Powers (P15): the fewest over the entry contexts; the first context that reaches it is reported.
     let fewest: { entry: number; powers: readonly Power[] } | null = null;
     for (const j of list) {
-      const p = fewestPowers(x, j, id, stage);
+      const p = tm('p15', () => fewestPowers(x, j, id, stage));
       if (fewest === null || p.length < fewest.powers.length) fewest = { entry: j, powers: p };
     }
     const f = fewest as { entry: number; powers: readonly Power[] };
@@ -398,12 +394,13 @@ function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: numbe
       const which = f.powers.length === 0 ? 'none' : f.powers.join(', ');
       errors.push(`time room "${id}" stage ${stage} can be solved with ${f.powers.length} distinct power(s) (${which}), fewer than its needs.powers ${needs.powers} (P15); entered by: ${show(pathTo(x, f.entry))}`);
     }
-    if (!capacityRead) minCapacity[key] = Math.min(...list.map((j) => smallestCapacity(x, j, id, stage, flagOf(x.states[j] as AState, time.capacity))));
+    if (!capacityRead) minCapacity[key] = tm('minCapacity', () => Math.min(...list.map((j) => smallestCapacity(x, j, id, stage, flagOf(x.states[j] as AState, time.capacity)))));
     // Capacity (P16): explore the room again from every entry context with one unit of capacity less than declared.
-    if (needs.capacity === undefined) continue;
-    const below = solvesAtCapacity(c, x, list, id, stage, needs.capacity - 1, budget);
-    if (below === 'budget') errors.push(`time room "${id}" stage ${stage}: the capacity check (P16) stopped at the state budget of ${budget} — needs.capacity ${needs.capacity} is not proven`);
-    else if (below >= 0) errors.push(`time room "${id}" stage ${stage} can still be solved with capacity ${needs.capacity - 1}, below its needs.capacity ${needs.capacity} (P16); entered by: ${show(pathTo(x, below))}`);
+    const capacity = needs.capacity;
+    if (capacity === undefined) continue;
+    const below = tm('p16', () => solvesAtCapacity(c, x, list, id, stage, capacity - 1, budget));
+    if (below === 'budget') errors.push(`time room "${id}" stage ${stage}: the capacity check (P16) stopped at the state budget of ${budget} — needs.capacity ${capacity} is not proven`);
+    else if (below >= 0) errors.push(`time room "${id}" stage ${stage} can still be solved with capacity ${capacity - 1}, below its needs.capacity ${capacity} (P16); entered by: ${show(pathTo(x, below))}`);
   }
   return { rooms: best, minPowers, minCapacity };
 }
@@ -518,13 +515,21 @@ function shortestSolve(x: Exploration, from: number, id: string, stage: number):
 export function checkAdventure(adv: Adventure, opts: CheckOptions = {}): CheckReport {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const tm = timer(opts.timings);
   let c: Compiled;
   try {
-    c = compile(adv);
+    c = tm('compile', () => compile(adv));
   } catch (e) {
     return { errors: [(e as Error).message], warnings, metrics: { states: 0, edges: 0, shortestSolution: -1, endings: {}, rooms: {} } };
   }
-  staticChecks(c, opts, errors, warnings);
-  const metrics = dynamicChecks(c, explore(c, opts.budget ?? DEFAULT_BUDGET), errors, warnings, opts.roomBudget ?? DEFAULT_BUDGET);
+  tm('static', () => staticChecks(c, opts, errors, warnings));
+  // P13 runs inside the exploration, on the moves the explorer computes anyway.
+  const forward = c.eras.size > 0 ? forwardCheck(c) : null;
+  const visit = forward && opts.timings ? (i: number, s: AState, ms: readonly Move[]) => tm('p13', () => forward.visit(i, s, ms)) : forward?.visit;
+  const p13Before = opts.timings?.p13 ?? 0;
+  const x = tm('explore', () => explore(c, opts.budget ?? DEFAULT_BUDGET, visit));
+  // The search's own time, without the P13 hook.
+  if (opts.timings) opts.timings.explore = (opts.timings.explore ?? 0) - ((opts.timings.p13 ?? 0) - p13Before);
+  const metrics = dynamicChecks(c, x, forward, errors, warnings, opts.roomBudget ?? DEFAULT_BUDGET, tm);
   return { errors, warnings, metrics };
 }

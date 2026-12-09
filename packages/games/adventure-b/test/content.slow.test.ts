@@ -53,6 +53,7 @@ describe('Adventure B: the content checker over the whole adventure (slow)', () 
     expect(r.metrics.eraTravels).toBeLessThanOrEqual(ADVENTURE_B.maxEraTravels ?? 4);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
     expect(r.metrics.states).toBeLessThan(20_000);
-    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 35 s locally for chapters 1–5, ≈ 40 s for chapters 1–6, ≈ 55 s for chapters 1–7).
+    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 13 s locally for chapters 1–7 since the checker speed-up, T1f; it was ≈ 55 s).
+    // The budget keeps a wide margin for the slower CI runner and the chapters still to come.
   }, 180_000);
 });

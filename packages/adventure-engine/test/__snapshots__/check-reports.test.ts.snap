@@ -1,0 +1,361 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the checker reports exactly what it reported before its speed-up > crane 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 561,
+    "endings": {
+      "delivered": 5,
+    },
+    "minCapacity": {
+      "lift/0": 0,
+    },
+    "minPowers": {
+      "lift/0": 1,
+    },
+    "rooms": {
+      "lift/0": 5,
+    },
+    "shortestSolution": 5,
+    "states": 23,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > eras 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 274,
+    "endings": {
+      "found": 6,
+    },
+    "eraTravels": 2,
+    "minCapacity": {
+      "planter/0": 1,
+    },
+    "minPowers": {
+      "planter/0": 1,
+    },
+    "rooms": {
+      "planter/0": 2,
+    },
+    "shortestSolution": 6,
+    "states": 24,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > eras, a later-era fact read in the past (P13) 1`] = `
+{
+  "errors": [
+    "forward causality (P13): in 16 state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "past" after: {"a":"use","hs":"console"}",
+  ],
+  "metrics": {
+    "edges": 293,
+    "endings": {
+      "found": 6,
+    },
+    "eraTravels": 2,
+    "minCapacity": {
+      "planter/0": 1,
+    },
+    "minPowers": {
+      "planter/0": 1,
+    },
+    "rooms": {
+      "planter/0": 2,
+    },
+    "shortestSolution": 6,
+    "states": 24,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > fight 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 76,
+    "endings": {
+      "safe": 6,
+    },
+    "rooms": {},
+    "shortestSolution": 6,
+    "states": 20,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > station 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 19074,
+    "endings": {
+      "restored": 16,
+    },
+    "minCapacity": {
+      "duct/0": 1,
+      "garden/0": 1,
+      "garden/1": 1,
+      "lab/0": 1,
+    },
+    "minPowers": {
+      "duct/0": 1,
+      "garden/0": 2,
+      "garden/1": 1,
+      "lab/0": 1,
+    },
+    "rooms": {
+      "duct/0": 5,
+      "garden/0": 3,
+      "garden/1": 1,
+      "lab/0": 4,
+    },
+    "shortestSolution": 16,
+    "states": 636,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > station, small room budget 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 19074,
+    "endings": {
+      "restored": 16,
+    },
+    "minCapacity": {
+      "duct/0": 1,
+      "garden/0": 1,
+      "garden/1": 1,
+      "lab/0": 1,
+    },
+    "minPowers": {
+      "duct/0": 1,
+      "garden/0": 2,
+      "garden/1": 1,
+      "lab/0": 1,
+    },
+    "rooms": {
+      "duct/0": 5,
+      "garden/0": 3,
+      "garden/1": 1,
+      "lab/0": 4,
+    },
+    "shortestSolution": 16,
+    "states": 636,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 1563,
+    "endings": {
+      "through": 6,
+    },
+    "minCapacity": {
+      "twin/0": 2,
+    },
+    "minPowers": {
+      "twin/0": 1,
+    },
+    "rooms": {
+      "twin/0": 5,
+    },
+    "shortestSolution": 6,
+    "states": 55,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin, capacity 1 1`] = `
+{
+  "errors": [
+    "ending "through" is unreachable",
+    "dead end: 38 reachable state(s) can no longer reach an ending; shortest way into one: (start)",
+    "never shown: "hs.duct.crawl.use.0" (its rule, option or chapter can never fire)",
+    "never shown: "ending.through" (its rule, option or chapter can never fire)",
+    "never shown: "room.twin.solved.0" (its rule, option or chapter can never fire)",
+    "never shown: "obj.passage.inside" (no beat ever ends with the time object in this state)",
+    "never shown: "obj.passage.through" (no beat ever ends with the time object in this state)",
+    "time room "twin" stage 0 cannot be solved from its entry state, reached by: {"a":"use","hs":"door"}",
+  ],
+  "metrics": {
+    "edges": 1059,
+    "endings": {
+      "through": -1,
+    },
+    "minCapacity": {},
+    "minPowers": {},
+    "rooms": {},
+    "shortestSolution": -1,
+    "states": 38,
+  },
+  "warnings": [
+    "goal "twin" is never done",
+  ],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin, hold and slow 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 3053,
+    "endings": {
+      "through": 6,
+    },
+    "minCapacity": {
+      "twin/0": 2,
+    },
+    "minPowers": {
+      "twin/0": 2,
+    },
+    "rooms": {
+      "twin/0": 7,
+    },
+    "shortestSolution": 6,
+    "states": 103,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin, needs held 1`] = `
+{
+  "errors": [],
+  "metrics": {
+    "edges": 1563,
+    "endings": {
+      "through": 6,
+    },
+    "minCapacity": {
+      "twin/0": 2,
+    },
+    "minPowers": {
+      "twin/0": 1,
+    },
+    "rooms": {
+      "twin/0": 5,
+    },
+    "shortestSolution": 6,
+    "states": 55,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin, needs not held 1`] = `
+{
+  "errors": [
+    "Invalid adventure "twin":
+- time room "twin": needs.powers must be an integer 1…1 (the powers the device has)",
+  ],
+  "metrics": {
+    "edges": 0,
+    "endings": {},
+    "rooms": {},
+    "shortestSolution": -1,
+    "states": 0,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > twin, propped 1`] = `
+{
+  "errors": [
+    "time room "twin" stage 0 can still be solved with capacity 1, below its needs.capacity 2 (P16); entered by: {"a":"use","hs":"lever"} → {"a":"use","hs":"door"}",
+  ],
+  "metrics": {
+    "edges": 3488,
+    "endings": {
+      "through": 6,
+    },
+    "minCapacity": {
+      "twin/0": 1,
+    },
+    "minPowers": {
+      "twin/0": 1,
+    },
+    "rooms": {
+      "twin/0": 5,
+    },
+    "shortestSolution": 6,
+    "states": 122,
+  },
+  "warnings": [],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > watchtower over budget 1`] = `
+{
+  "errors": [
+    "state budget exceeded: more than 40 reachable states — split the content into chapters or simplify a puzzle",
+    "ending "map-found" is unreachable",
+    "scene "tower" is unreachable",
+    "item "chest-key" can never be obtained",
+    "item "map" can never be obtained",
+    "clue "gate-unwatched" can never be learned",
+    "never shown: "hs.yard.keeper.clue.gate-unwatched.0" (its rule, option or chapter can never fire)",
+    "never shown: "hs.yard.keeper.clue.gate-unwatched.1" (its rule, option or chapter can never fire)",
+    "never shown: "hs.yard.window.use.0" (its rule, option or chapter can never fire)",
+    "never shown: "hs.tower.chest.use.0" (its rule, option or chapter can never fire)",
+    "never shown: "hs.tower.chest.item.chest-key.0" (its rule, option or chapter can never fire)",
+    "never shown: "hs.tower.ladder.use.0" (its rule, option or chapter can never fire)",
+    "never shown: "deduce.ledger-dates.shifts.0" (its rule, option or chapter can never fire)",
+    "never shown: "chapter.above" (its rule, option or chapter can never fire)",
+    "never shown: "ending.map-found" (its rule, option or chapter can never fire)",
+  ],
+  "metrics": {
+    "edges": 105,
+    "endings": {
+      "map-found": -1,
+    },
+    "rooms": {},
+    "shortestSolution": -1,
+    "states": 40,
+  },
+  "warnings": [
+    "flag "keeper-mood" is never read",
+    "goal "reach-window" is never done",
+    "goal "keeper-secret" is never done",
+    "goal "open-chest" is never done",
+  ],
+}
+`;
+
+exports[`the checker reports exactly what it reported before its speed-up > watchtower with texts 1`] = `
+{
+  "errors": [
+    "de: missing text "scene.yard.name"",
+    "de: unused text "scene.nowhere"",
+  ],
+  "metrics": {
+    "edges": 1187,
+    "endings": {
+      "map-found": 14,
+    },
+    "rooms": {},
+    "shortestSolution": 14,
+    "states": 350,
+  },
+  "warnings": [
+    "flag "keeper-mood" is never read",
+  ],
+}
+`;
