@@ -234,9 +234,13 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
         if (t === undefined || t.trim() === '') errors.push(`${locale}: missing text "${k}"`);
         else if (ref?.[k] !== undefined && placeholders(t) !== placeholders(ref[k])) errors.push(`${locale}: placeholders of "${k}" differ from the reference`);
       }
-      // Optional keys (way labels): any locale may have them; once the reference has one, every locale must.
+      // Optional keys (way labels): once the reference has one, every locale must; a locale may not have one the
+      // reference lacks (it would show a label the reference locale never shows).
       for (const k of optional) {
-        if (ref?.[k] === undefined) continue;
+        if (ref?.[k] === undefined) {
+          if (cat[k] !== undefined) errors.push(`${locale}: has a way label the reference lacks: "${k}"`);
+          continue;
+        }
         const t = cat[k];
         if (t === undefined || t.trim() === '') errors.push(`${locale}: missing text "${k}"`);
         else if (placeholders(t) !== placeholders(ref[k])) errors.push(`${locale}: placeholders of "${k}" differ from the reference`);

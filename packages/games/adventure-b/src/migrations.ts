@@ -36,6 +36,14 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * the brig first sailed (era `harbour-late`). A save that ended there continues on that quay, as the new chapter exit
  * leaves it (the wedging's stage solved and its run cleared, nothing set on arrival), so the save equals a new
  * playthrough at the turn; every other version-6 save is already a valid version-7 save.
+ *
+ * 7 → 8 (chapter 1 revised after the owner's playtest, 2026-12-08): the outer ring got its story (the fold through the
+ * window, the chief's run plan, her recorder, Ilo's doubts and the chief it cannot find) and slow is earned — the tuner dock takes the chief's card
+ * only once you know what the lab needs (the deduction `slow-plan`: the shutter's three beats against four moves, and
+ * the chief's word that slowed it takes twice as long). In version 7, Ilo's lab topic said so itself ("slow mode would
+ * give you time, but it needs a crew key card"), so a save that heard it (`chief-card`) but has not unsealed slow yet
+ * keeps that promise: it learns the conclusion, and the card works in the dock as before. Every other version-7 save
+ * is already a valid version-8 save (the new ids are added, none removed; no new flags or items).
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -54,5 +62,9 @@ export const MIGRATIONS: ContentMigrations = {
       ? { ...s, ended: null, dialogue: null, scene: 'night-bay', visited: visit(s, 'night-bay'), clues: learn(s, 'night-record') }
       : s,
   5: (s) => (s['ended'] === 'night-end' ? { ...s, ended: null, dialogue: null, scene: 'found-spine', visited: visit(s, 'found-spine') } : s),
-  6: (s) => (s['ended'] === 'founding-end' ? { ...s, ended: null, dialogue: null, scene: 'late-quay', visited: visit(s, 'late-quay') } : s)
+  6: (s) => (s['ended'] === 'founding-end' ? { ...s, ended: null, dialogue: null, scene: 'late-quay', visited: visit(s, 'late-quay') } : s),
+  7: (s) => {
+    const flags = (s['flags'] ?? {}) as Record<string, unknown>;
+    return list(s['clues']).includes('chief-card') && !flags['p-slow'] ? { ...s, clues: learn(s, 'slow-plan') } : s;
+  }
 };

@@ -160,12 +160,15 @@ describe('adventure B art', () => {
     expect(height(off)).not.toBe(height(inLab));
   });
 
-  it('ring: the card leaves the jacket, then sits in the dock; the core rests in the dock at the end', () => {
+  it('ring: the card leaves the jacket (the jacket stays), then sits in the dock; the core rests in the dock at the end', () => {
     const atRing = play([...BAY_WALK, ...DUCT_WALK]);
     const before = html(atRing);
-    const taken = play(RING_WALK.slice(0, 4), atRing);
+    // The story beats (window, board, Ilo, recorder) change nothing in the picture; taking the card does.
+    const listened = play(RING_WALK.slice(0, 10), atRing);
+    expect(html(listened)).toBe(before);
+    const taken = play(RING_WALK.slice(10, 11), listened);
     expect(html(taken)).not.toBe(before);
-    const docked = play(RING_WALK.slice(4, 5), taken);
+    const docked = play(RING_WALK.slice(11, 14), taken);
     expect(html(docked)).not.toBe(html(taken));
     const end = play(WALKTHROUGH);
     expect(html(end, 'ring')).not.toBe(html(docked));

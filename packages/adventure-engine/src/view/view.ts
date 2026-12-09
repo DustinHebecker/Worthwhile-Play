@@ -330,7 +330,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
       const did = timeLine(action, r.state);
       if (did) lastText = [did];
     }
-    if (!fromClock) lastText.push(...roomChanges(before, r.state));
+    if (!fromClock) lastText.push(...roomChanges(before, r.state, 'hs' in action ? action.hs : null));
     onEvents(r.out.events);
     coachSeen(action, before);
     // A solved or failed stage, and leaving the room, stop the clock (a room is paused on entry, § 9.3).
@@ -377,9 +377,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
   /**
    * What a player's action changed in the room, in one short line each (§ 9.8 T3): the objects whose state
    * changed ("Near fan – gap at the floor"), and the ways on it opened ("Now possible: Way through the duct").
-   * Nothing when the action left the room or the room was restarted.
+   * The time object on the place the player acted on (`acted`) is always reported, changed or not: when the room
+   * undid what the action did (the duct's draft pushes you back to where you were), its state in words is the
+   * feedback, every time. Nothing when the action left the room or the room was restarted.
    */
-  function roomChanges(before: AdventureState, after: AdventureState): string[] {
+  function roomChanges(before: AdventureState, after: AdventureState, acted: string | null = null): string[] {
     const was = roomNow(c, before);
     const is = roomNow(c, after);
     freshWays = [];
@@ -389,7 +391,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
       const o = c.objects.get(def.id) as CompiledObject;
       const from = stateIndex(o, was.run.objects[def.id] ?? 0);
       const to = stateIndex(o, is.run.objects[def.id] ?? 0);
-      if (from === to || !visible.has(def.hs)) return [];
+      if ((from === to && def.hs !== acted) || !visible.has(def.hs)) return [];
       return [t('adv.time.change', { obj: hotspotName(def.hs), state: text(objStateKey(def.id, o.def.states[to] ?? '')) })];
     });
     const open = new Set(waysNow(before).flatMap((w) => (w.open ? [w.hs.id] : [])));
