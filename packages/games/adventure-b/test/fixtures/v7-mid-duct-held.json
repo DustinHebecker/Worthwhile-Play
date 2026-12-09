@@ -1,0 +1,82 @@
+{
+  "v": 1,
+  "content": 7,
+  "seed": 29,
+  "scene": "duct",
+  "selected": "tuner",
+  "flags": {
+    "p-hold": 1,
+    "capacity": 1,
+    "grille-open": 1
+  },
+  "items": [
+    "tuner"
+  ],
+  "used": [
+    "driver"
+  ],
+  "clues": [
+    "tuner-sealed",
+    "duct-way",
+    "log-steps",
+    "rig-limit",
+    "safe-setting"
+  ],
+  "visited": [
+    "bay",
+    "duct"
+  ],
+  "goalsDone": [
+    "ask-ilo",
+    "unseal-hold",
+    "open-grille"
+  ],
+  "dialogue": null,
+  "hints": {
+    "cross-duct": 1
+  },
+  "chapter": 0,
+  "log": [
+    "scene.bay.enter.0",
+    "hs.bay.console.talk.0",
+    "dlg.ilo.hello",
+    "dlg.ilo.hello.what",
+    "dlg.ilo.what",
+    "dlg.ilo.what.more",
+    "dlg.ilo.hello",
+    "dlg.ilo.hello.out",
+    "dlg.ilo.out",
+    "dlg.ilo.out.bye",
+    "hs.bay.log.examine.0",
+    "hs.bay.rig.examine.0",
+    "deduce.log-steps.rig-limit.0",
+    "hs.bay.console.talk.0",
+    "dlg.ilo.hello",
+    "dlg.ilo.hello.setting",
+    "dlg.ilo.setting",
+    "dlg.ilo.setting.bye",
+    "hs.bay.locker.use.0",
+    "hs.bay.grille.item.driver.0",
+    "hs.bay.grille.use.0",
+    "hs.duct.crawl.use.0",
+    "goal.cross-duct.hint.1"
+  ],
+  "actions": 19,
+  "ended": null,
+  "time": {
+    "stages": {},
+    "room": {
+      "id": "duct",
+      "beat": 4,
+      "objects": {
+        "crawler": 2,
+        "fan-a": 4,
+        "fan-b": 2
+      },
+      "effects": {
+        "fan-a": "hold"
+      },
+      "history": {}
+    }
+  }
+}

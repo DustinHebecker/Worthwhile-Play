@@ -10,6 +10,7 @@ import {
   STEEL_L,
   box,
   defs,
+  crawlingYou,
   effectOf,
   ell,
   ellipse,
@@ -36,7 +37,7 @@ import {
  * before the accident, in the same station style (steel panels, seams, strip lights, a pale cyan rim on the things you
  * can use), but whole and bright: no scorch on the rig, no loose panels, no folded ghost. Each scene stays within 70
  * elements. Time objects show their state by shape and position — the fan's gap, the brass cap's place on the duct
- * floor (gone through the grate), your light along the duct; the frost on the cover by its crystals, the key under the
+ * floor (gone through the grate), you, crawling along the duct; the frost on the cover by its crystals, the key under the
  * cover, on the bench or gone, the shutter's height; the sight glass by how much of it is still frosted, the inner
  * ring's gap at the glass or turned away, the vent's puff by its size — never by colour alone; a held thing gets a
  * dashed brace ring. Marks and effect glyphs are left to the engine view. No `<text>` and no randomness.
@@ -178,10 +179,10 @@ function nightDuct(state: St): SVGGElement {
     lens === 'taken'
       ? g({ class: 'advb-lens', 'data-state': lens })
       : g({ class: 'advb-lens', 'data-state': lens }, ellipse(lx, lens === 'grate' ? 700 : 640, 22, lens === 'rolling' ? 10 : 14, '#d6a64a', { stroke: '#6b5232', 'stroke-width': 3, opacity: lens === 'grate' ? 0.4 : 1 })),
-    // Your hand with the tuner's light (holding the cap once taken); a push back shows the draught.
-    ellipse(px, 600, 80, 70, 'url(#advb-nd-hand)', { class: 'advb-you', 'data-at': me }),
-    path(`M${px - 22} 616l14 -30h22l8 30Z`, '#232a33', { stroke: '#7fd4ea', 'stroke-width': 2.5 }),
-    lens === 'taken' ? ellipse(px + 26, 580, 12, 8, '#d6a64a') : g({}),
+    // You, crawling, the tuner's light in your front hand (the cap beside it once taken); a push back shows the draught.
+    ellipse(px + 70, 606, 80, 60, 'url(#advb-nd-hand)', { class: 'advb-you', 'data-at': me }),
+    path(crawlingYou(px, 620, 1.25), '#3a4a5e', { stroke: '#9fe3f3', 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+    lens === 'taken' ? ellipse(px + 118, 604, 12, 8, '#d6a64a') : g({}),
     me === 'pushed' ? line(range(4).map((i) => seg(px + 50 + i * 10, 540 + i * 26, px + 150 + i * 12, 520 + i * 24)).join(''), '#c8e4ee', 4, { opacity: 0.7 }) : g({}),
     line('M0 620H1600', '#56677d', 2)
   );

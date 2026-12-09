@@ -22,8 +22,12 @@ import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
  *   beat); a fan can only be passed through its gap, and squeezing through takes two actions — if the fan turns
  *   meanwhile, its draft pushes you back. Hold the near fan at its gap, crawl through, **release** it (capacity 1),
  *   wait for the far fan's gap, hold it, crawl through. Solving leads into the outer ring; there is no way back.
- * - **Outer ring** (`ring`): through the long window the same corridor repeats, newer and lit — the fold. Ilo
- *   explains the shear lab; the chief's key card in her jacket, put in the tuner dock, unseals *slow*.
+ *   Ilo rides along in the tuner and guides the duct in character (entry text, the push-back, past the held fan).
+ * - **Outer ring** (`ring`): through the long window the same corridor repeats, newer and lit — the fold, the chief
+ *   among the crew; the notice board holds her run plan ("interlock on"); Ilo explains the lab, its blank record of the
+ *   night, its doubts and the missing chief. Slow is earned (revised after the owner's playtest, 2026-12-08): the
+ *   chief's recorder (slowed, the shutter takes twice as long) + the lab door's port (three beats, four moves) ⇒
+ *   `slow-plan`; only then does her key card, in the tuner dock, unseal *slow*.
  * - **Shear lab** (`lab`, time room, *slow*, real-time): you stand on the plate that holds the lab's shutter open.
  *   Stepping off starts it down (shut after three beats); unclamping and taking the calibration core and getting
  *   out takes four actions. Slowed (½×), the shutter gives you the time. A shut shutter is a harmless failure
@@ -58,6 +62,7 @@ export const SHAPES = {
   },
   ring: {
     window: { x: 250, y: 110, w: 900, h: 250 },
+    board: { x: 330, y: 410, w: 250, h: 180 },
     speaker: { x: 1220, y: 150, w: 150, h: 170 },
     jacket: { x: 70, y: 380, w: 200, h: 330 },
     dock: { x: 690, y: 500, w: 260, h: 200 },
@@ -124,7 +129,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 7,
+  contentVersion: 8,
   // One story travel per chapter turn of the planned 13 chapters (owner 2026-12-08), plus a little room (§ 9.1).
   maxEraTravels: 14,
   start: { scene: 'bay', items: ['tuner'] },
@@ -231,7 +236,11 @@ export const ADVENTURE_B: Adventure = {
     { id: 'your-mark' },
     { id: 'stern-locker' },
     { id: 'mend-plan' },
-    { id: 'second-line' }
+    { id: 'second-line' },
+    // Chapter 1, revised after the owner's playtest (content version 8): the slow deduction in the outer ring.
+    { id: 'chief-voice' },
+    { id: 'lab-timing' },
+    { id: 'slow-plan' }
   ],
   scenes: [
     {
@@ -271,6 +280,9 @@ export const ADVENTURE_B: Adventure = {
       id: 'duct',
       region: 'station',
       era: 'now',
+      // Ilo, through the tuner, says what the device does here and which fan to watch (every entry while the room is
+      // unsolved: it is the advice); once crossed (the map in chapter 4), a plain line.
+      onEnter: [{ when: { not: { room: 'duct' } } }, {}],
       hotspots: [
         { id: 'back', shape: SHAPES.duct.back, on: { use: [{ then: [{ go: 'bay' }] }] } },
         { id: 'fan-a', shape: SHAPES.duct['fan-a'] },
@@ -295,16 +307,23 @@ export const ADVENTURE_B: Adventure = {
       id: 'ring',
       region: 'station',
       era: 'now',
-      onEnter: [{ when: { not: { room: 'lab' } } }, {}],
+      // Arrival from the duct; back from the lab with the core; otherwise (the map in chapter 4) the ring, steady now.
+      onEnter: [{ when: { not: { room: 'lab' } } }, { when: { has: 'core' } }, {}],
       hotspots: [
-        { id: 'window', shape: SHAPES.ring.window },
+        // Story only, so it learns nothing (an optional clue would multiply every later chapter's states for the checker).
+        // The fold, looked at: the same corridor years ago, the chief among the crew; gone in chapter 4.
+        { id: 'window', shape: SHAPES.ring.window, on: { examine: [{ when: { not: { flag: 'brig-sailed' } } }, {}] } },
+        // The chief's plan for the run: "never above 8, interlock on" (the core's record contradicts it).
+        { id: 'board', shape: SHAPES.ring.board, on: { examine: [{}] } },
         { id: 'speaker', shape: SHAPES.ring.speaker, on: { talk: [{ when: { not: { flag: 'brig-sailed' } }, then: [{ dialogue: 'ilo' }] }, { then: [{ dialogue: 'ilo-now' }] }] } },
-        { id: 'jacket', shape: SHAPES.ring.jacket, visible: notTaken('card'), on: { take: [{ then: [{ give: 'card' }] }] } },
+        // Her recorder (what slow does to the shutter) and her key card; the jacket stays once the card is taken.
+        { id: 'jacket', shape: SHAPES.ring.jacket, on: { examine: [{ then: [{ learn: 'chief-voice' }] }], take: [{ when: notTaken('card'), then: [{ give: 'card' }] }, {}] } },
         {
           id: 'dock',
           shape: SHAPES.ring.dock,
           items: {
-            card: [{ then: [{ take: 'card' }, { set: 'p-slow', to: 1 }] }],
+            // Earned: Ilo opens a seal with the chief's card only for a reason — what the lab needs (the deduction).
+            card: [{ when: { knows: 'slow-plan' }, then: [{ take: 'card' }, { set: 'p-slow', to: 1 }] }, {}],
             // The chapter turn: the record, then the fold pulls you far back (story travel, the only way across eras).
             core: [{ then: [{ take: 'core' }, { learn: 'core-record' }, { set: 'core-read', to: 1 }, { travelEra: 'bronze', at: 'hill' }] }],
             tuner: [{ when: { flag: 'p-slow' } }, {}]
@@ -313,7 +332,11 @@ export const ADVENTURE_B: Adventure = {
         {
           id: 'lab-door',
           shape: SHAPES.ring['lab-door'],
-          on: { use: [{ when: { room: 'lab' } }, { when: { flag: 'p-slow' }, then: [{ go: 'lab' }] }, {}] }
+          on: {
+            // Through its port: the shutter's stencil (three beats) against the four moves the core takes.
+            examine: [{ then: [{ learn: 'lab-timing' }] }],
+            use: [{ when: { room: 'lab' } }, { when: { flag: 'p-slow' }, then: [{ go: 'lab' }] }, {}]
+          }
         }
       ]
     },
@@ -356,6 +379,8 @@ export const ADVENTURE_B: Adventure = {
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
   deductions: [
     { clues: ['log-steps', 'rig-limit'], rules: [{ then: [{ learn: 'safe-setting' }] }] },
+    // Chapter 1, the ring: three beats are one too few for four moves; slowed, the shutter takes twice as long.
+    { clues: ['lab-timing', 'chief-voice'], rules: [{ then: [{ learn: 'slow-plan' }] }] },
     { clues: ['hide-signs', 'rewind-rule'], rules: [{ then: [{ learn: 'raft-plan' }] }] },
     { clues: ['lock-board', 'hasten-rule'], rules: [{ then: [{ learn: 'tide-plan' }] }] },
     { clues: ['founding', 'anchor-stone'], rules: [{ then: [{ learn: 'third-slot' }] }] },
@@ -379,13 +404,18 @@ export const ADVENTURE_B: Adventure = {
             // Owner decision P2: once the safe setting is deduced, telling Ilo becomes a topic.
             { id: 'setting', when: { all: [{ knows: 'safe-setting' }, { not: { flag: 'p-hold' } }] }, next: 'setting', then: [{ set: 'p-hold', to: 1 }, { set: 'capacity', to: 1 }] },
             { id: 'lab', when: { in: 'ring' }, next: 'lab', then: [{ learn: 'chief-card' }] },
+            // The ring's story: Ilo's doubts about the fold, and the chief it cannot find.
+            { id: 'fold', when: { in: 'ring' }, next: 'fold' },
+            { id: 'chief', when: { in: 'ring' }, next: 'chief' },
             { id: 'bye', next: null }
           ]
         },
         { id: 'what', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
         { id: 'out', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
         { id: 'setting', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
-        { id: 'lab', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
+        { id: 'lab', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'fold', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] },
+        { id: 'chief', options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] }
       ]
     },
     ELDER,

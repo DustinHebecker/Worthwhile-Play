@@ -4,8 +4,8 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
-import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey } from '../text';
-import { current, granted, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
+import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
+import { current, granted, marked as markedFor, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
 
@@ -56,6 +56,45 @@ function roomNow(c: Compiled, s: AdventureState): { s: AdventureState; run: Room
   return cur ? { s: ts, ...cur } : undefined;
 }
 
+/**
+ * The ways on of a time room in progress (§ 9.8 T3): every visible place that is not a device target (marked time
+ * object) and has *use* or *take*, with the action its button takes — the one that does something now, if any.
+ */
+export function waysOf(c: Compiled, s: AdventureState, spots: readonly Hotspot[], acts: readonly Action[]): Way[] {
+  const now = roomNow(c, s);
+  if (!now || s.dialogue) return [];
+  const devices = new Set(
+    now.room.def.objects.flatMap((def) => {
+      const o = c.objects.get(def.id);
+      return o && isMarked(o) ? [def.hs] : [];
+    })
+  );
+  return spots.flatMap((hs) => {
+    if (devices.has(hs.id)) return [];
+    const offered = (['use', 'take'] as const).flatMap((a): Action[] => (acts.some((b) => b.a === a && 'hs' in b && b.hs === hs.id) ? [{ a, hs: hs.id }] : []));
+    const first = offered[0];
+    if (!first) return [];
+    const open = offered.find((a) => effective(c, s, a));
+    const action = open ?? first;
+    const exit = (hs.on?.[action.a as 'use' | 'take'] ?? []).some((r) => (r.then ?? []).some((e) => 'go' in e || 'travelEra' in e));
+    return [{ hs, action, open: open !== undefined, exit }];
+  });
+}
+
+/**
+ * Where a label of a place sits on the picture, as CSS offsets of the picture box: on its top edge (an effect on
+ * an object) or on its middle (a way on: a sign on the place it names); centred on it — or aligned with its
+ * outer edge near the picture's sides, so the label stays inside the picture.
+ */
+export function anchorAt(shape: Shape, ySide: 'top' | 'middle'): Record<string, string> {
+  const b = shapeBox(shape);
+  const top = pct((ySide === 'top' ? b.y : b.y + b.h / 2) / VIEW_H);
+  const cx = (b.x + b.w / 2) / VIEW_W;
+  if (cx < 0.2) return { top, left: pct(b.x / VIEW_W), '--wp-adv-tx': '0%' };
+  if (cx > 0.8) return { top, right: pct(1 - (b.x + b.w) / VIEW_W), '--wp-adv-tx': '0%' };
+  return { top, left: pct(cx), '--wp-adv-tx': '-50%' };
+}
+
 export interface Speech {
   speak(text: string, lang: string): void;
   cancel(): void;
@@ -82,6 +121,57 @@ const VIEW_H = 900;
 /** Share of the picture height a popover needs beside a place before it goes on top of the place instead. */
 const POP_ROOM = 0.34;
 const pct = (v: number): string => `${Math.round(v * 10000) / 100}%`;
+
+/** Smallest touch target (CSS px) and the widest the picture ever needs to be for it (110 scene units ≥ 44 px). */
+const TOUCH_PX = 44;
+const MAX_STAGE_PX = 640;
+
+/**
+ * The narrowest the picture may get so every place on it stays a 44 px target (§ 6): a scene whose places are all
+ * large fits a phone's width without panning (owner playtest 2026-12-08: the lab's shutter was off screen);
+ * at most 640 px, the width that the checker's 110-unit minimum needs.
+ */
+export function stageMinWidth(spots: readonly Hotspot[]): number {
+  const side = Math.min(...spots.map((hs) => Math.min(shapeBox(hs.shape).w, shapeBox(hs.shape).h)));
+  return Number.isFinite(side) ? Math.min(MAX_STAGE_PX, Math.ceil((TOUCH_PX * VIEW_W) / Math.max(side, 1))) : 0;
+}
+
+/** A box on screen (CSS px), as `getBoundingClientRect` gives it. */
+export interface ScreenBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Where a popover's border box must sit, relative to its picture, to lie fully inside it — or `null` when it does
+ * already (or nothing is laid out). Too wide or too tall a popover keeps its start edge at the picture's start.
+ */
+export function fitInto(p: ScreenBox, box: ScreenBox): { left: number; top: number } | null {
+  if (p.width === 0 || box.width === 0) return null;
+  const clamp = (v: number, size: number, room: number): number => Math.max(0, Math.min(v, room - size));
+  const left = clamp(p.left - box.left, p.width, box.width);
+  const top = clamp(p.top - box.top, p.height, box.height);
+  return Math.abs(left - (p.left - box.left)) < 0.5 && Math.abs(top - (p.top - box.top)) < 0.5 ? null : { left, top };
+}
+
+/** The picture edge nearest to a place: where a way out of the scene sits, as a compact arrow (§ 9.8 T3). */
+export type Edge = 'left' | 'right' | 'top' | 'bottom';
+export function nearestEdge(shape: Shape): Edge {
+  const b = shapeBox(shape);
+  const cx = (b.x + b.w / 2) / VIEW_W;
+  const cy = (b.y + b.h / 2) / VIEW_H;
+  const d: [Edge, number][] = [['left', cx], ['right', 1 - cx], ['top', cy], ['bottom', 1 - cy]];
+  return d.reduce((best, x) => (x[1] < best[1] ? x : best))[0];
+}
+
+/** Offsets of an exit's arrow button on its edge, at the height (or across the width) of its place. */
+export function edgeAnchor(shape: Shape, edge: Edge): Record<string, string> {
+  const b = shapeBox(shape);
+  const along = edge === 'left' || edge === 'right' ? { top: pct((b.y + b.h / 2) / VIEW_H) } : { left: pct((b.x + b.w / 2) / VIEW_W) };
+  return { ...along, [edge]: '0.375rem', '--wp-adv-tx': edge === 'top' || edge === 'bottom' ? '-50%' : '0%' };
+}
 
 /** The bounding box of a hotspot shape, in scene units. */
 export function shapeBox(shape: Shape): { x: number; y: number; w: number; h: number } {
@@ -116,7 +206,38 @@ export function popoverPlacement(shape: Shape): Record<string, string> {
   }
   return style;
 }
+/** The places of a scene the player can act on now (a hotspot with at least one action offered). */
+const spotsOf = (c: Compiled, s: AdventureState, acts: readonly Action[]): Hotspot[] =>
+  (c.scenes.get(s.scene)?.hotspots ?? []).filter((hs) => acts.some((a) => 'hs' in a && a.hs === hs.id));
 const same = (a: Action, b: Action): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** What an action leaves behind in the story and the room run (beats, log and counters aside). */
+const footprint = (s: AdventureState): string =>
+  JSON.stringify([s.scene, s.flags, s.items, s.used, s.clues, s.time?.stages ?? {}, s.time?.room?.objects ?? null, s.time?.room?.effects ?? null]);
+
+/**
+ * Whether an action does something now beyond letting a beat pass (§ 9.8 T3): the way through a fan is open only
+ * while crawling would get you further than waiting would. Pure: both are tried on copies with the engine.
+ */
+export function effective(c: Compiled, s: AdventureState, action: Action): boolean {
+  const r = step(c, s, action);
+  if (!r.out.ok) return false;
+  const w = step(c, s, { a: 'wait', beats: 1 });
+  return footprint(r.state) !== footprint(w.out.ok ? w.state : s);
+}
+
+/** A way on in a time room (§ 9.8 T3): a place's action shown on the picture, open when it does something now. */
+export interface Way {
+  readonly hs: Hotspot;
+  readonly action: Action;
+  readonly open: boolean;
+  /** It leaves the scene (a rule of its verb goes or travels elsewhere): shown as an arrow at the picture's edge. */
+  readonly exit: boolean;
+}
+
+/** The first-time tips of a time room, in order (§ 9.8 T3). */
+export const COACH_STEPS = ['power', 'beat', 'way'] as const;
+export type CoachStep = (typeof COACH_STEPS)[number];
 
 /**
  * The adventure view kit (docs/design/adventures.md § 2, § 6): a picture with clickable places, and — the
@@ -147,6 +268,15 @@ export function createAdventureView(context: GameContext, options: AdventureView
   let clockStop: (() => void) | null = null;
   let tempo: Tempo = 'normal';
   const clock = options.clock ?? intervalScheduler;
+  /** The place whose popover shows the rewind frames of its object (a second step, like the clues). */
+  let framesFor: string | null = null;
+  /** Ways on that the last action opened (highlighted once, § 9.8 T3). */
+  let freshWays: string[] = [];
+  /** First-time tips: the ones done or skipped, and whether the player switched them off (presentation only). */
+  const coachDone = new Set<CoachStep>();
+  let coachOff = false;
+  /** The ways of the states asked for (the view asks several times per render and action). */
+  const waysMemo = new WeakMap<AdventureState, Way[]>();
 
   const live = h('p', { class: 'wp-adv__live', 'aria-live': 'polite', role: 'status' });
   const main = h('div', { class: 'wp-adv' });
@@ -182,6 +312,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     if (!state || paused) return;
     // A step, a reset or any other action taken by hand pauses the clock: the player acts between beats.
     if (!fromClock && (action.a === 'resetRoom' || action.a === 'wait')) stopClock();
+    const before = state;
     const r = step(c, state, action);
     // A connection attempt, right or wrong, clears the marks: the next pair starts fresh (owner play-test).
     if (action.a === 'deduce') marked = [];
@@ -199,7 +330,9 @@ export function createAdventureView(context: GameContext, options: AdventureView
       const did = timeLine(action, r.state);
       if (did) lastText = [did];
     }
+    if (!fromClock) lastText.push(...roomChanges(before, r.state, 'hs' in action ? action.hs : null));
     onEvents(r.out.events);
+    coachSeen(action, before);
     // A solved or failed stage, and leaving the room, stop the clock (a room is paused on entry, § 9.3).
     if (r.out.events.some((e) => e.type === 'room' || e.type === 'moved')) stopClock();
     // After an action on a place, its menu closes; from the list, the keyboard focus returns to the place (if
@@ -209,6 +342,12 @@ export function createAdventureView(context: GameContext, options: AdventureView
       else focusKey = null;
       menuFor = null;
     }
+    // A power or a release chosen on the picture closes its popover, so the picture shows what it did.
+    if ((action.a === 'power' || action.a === 'release') && menuAt === 'picture') {
+      menuFor = null;
+      focusKey = null;
+    }
+    framesFor = null;
     marked = marked.filter((m) => state?.clues.includes(m));
     context.requestSave();
     render();
@@ -223,6 +362,62 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const kind = action.a === 'release' ? 'release' : action.a === 'power' && action.power !== 'rewind' ? action.power : undefined;
     const o = kind && 'obj' in action ? c.objects.get(action.obj) : undefined;
     return kind && o ? t(`adv.time.did.${kind}`, { beat, obj: hotspotName(o.def.hs) }) : undefined;
+  }
+
+  /** The ways on of a state (memoized for the state object: renders ask several times). */
+  function waysNow(s: AdventureState): Way[] {
+    const known = waysMemo.get(s);
+    if (known) return known;
+    const acts = available(c, s);
+    const list = waysOf(c, s, spotsOf(c, s, acts), acts);
+    waysMemo.set(s, list);
+    return list;
+  }
+
+  /**
+   * What a player's action changed in the room, in one short line each (§ 9.8 T3): the objects whose state
+   * changed ("Near fan – gap at the floor"), and the ways on it opened ("Now possible: Way through the duct").
+   * The time object on the place the player acted on (`acted`) is always reported, changed or not: when the room
+   * undid what the action did (the duct's draft pushes you back to where you were), its state in words is the
+   * feedback, every time. Nothing when the action left the room or the room was restarted.
+   */
+  function roomChanges(before: AdventureState, after: AdventureState, acted: string | null = null): string[] {
+    const was = roomNow(c, before);
+    const is = roomNow(c, after);
+    freshWays = [];
+    if (!was || !is || was.run.id !== is.run.id || after.scene !== before.scene || is.run.beat < was.run.beat) return [];
+    const visible = new Set(spotsOf(c, after, available(c, after)).map((hs) => hs.id));
+    const changed = is.room.def.objects.flatMap((def) => {
+      const o = c.objects.get(def.id) as CompiledObject;
+      const from = stateIndex(o, was.run.objects[def.id] ?? 0);
+      const to = stateIndex(o, is.run.objects[def.id] ?? 0);
+      if ((from === to && def.hs !== acted) || !visible.has(def.hs)) return [];
+      return [t('adv.time.change', { obj: hotspotName(def.hs), state: text(objStateKey(def.id, o.def.states[to] ?? '')) })];
+    });
+    const open = new Set(waysNow(before).flatMap((w) => (w.open ? [w.hs.id] : [])));
+    const opened = waysNow(after).filter((w) => w.open && !open.has(w.hs.id) && !w.exit);
+    freshWays = opened.map((w) => w.hs.id);
+    const lines = changed.length > 0 ? [changed.join(' · ')] : [];
+    for (const w of opened) lines.push(t('adv.time.wayOpen', { way: wayLabel(w) }));
+    return lines;
+  }
+
+  /** A tip is done once the player did what it shows (power, beat, way on), whichever order. */
+  function coachSeen(action: Action, before: AdventureState): void {
+    if (action.a === 'power' || action.a === 'release') coachDone.add('power');
+    if (action.a === 'wait') coachDone.add('beat');
+    if ((action.a === 'use' || action.a === 'take') && waysNow(before).some((w) => w.hs.id === action.hs)) coachDone.add('way');
+  }
+
+  /**
+   * The tip to show now: only in a time room, only until the save has solved its first time-room stage. A tip is
+   * also done when the room shows it was (an effect on, a beat passed) — so a reload does not repeat it.
+   */
+  function coachStep(s: AdventureState): CoachStep | null {
+    const now = roomNow(c, s);
+    if (coachOff || !now || s.dialogue || Object.keys(now.s.time?.stages ?? {}).length > 0) return null;
+    const shown = (k: CoachStep): boolean => coachDone.has(k) || (k === 'power' && Object.keys(now.run.effects).length > 0) || (k === 'beat' && now.run.beat > 0);
+    return COACH_STEPS.find((k) => !shown(k)) ?? null;
   }
 
   function onEvents(events: readonly GameEvent[]): void {
@@ -244,7 +439,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   function picture(s: AdventureState, spots: readonly Hotspot[], acts: readonly Action[]): HTMLElement {
     const scene = c.scenes.get(s.scene);
-    const pic = svg('svg', { viewBox: VIEW_BOX, class: reveal ? 'wp-adv__picture wp-adv__picture--reveal' : 'wp-adv__picture', role: 'img', 'aria-label': text(sceneKey(s.scene, 'desc')) });
+    const now = s.dialogue ? undefined : roomNow(c, s);
+    const tip = coachStep(s);
+    const cls = ['wp-adv__picture', reveal ? 'wp-adv__picture--reveal' : '', now ? 'wp-adv__picture--time' : '', tip === 'power' ? 'wp-adv__picture--coach' : ''].filter((x) => x !== '');
+    const pic = svg('svg', { viewBox: VIEW_BOX, class: cls.join(' '), role: 'img', 'aria-label': text(sceneKey(s.scene, 'desc')) });
     if (scene) pic.append(art.render(scene, s));
     // A tap on the picture beside every place closes an open popover.
     pic.addEventListener('click', () => {
@@ -255,7 +453,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
     for (const hs of spots) {
       const shape = shapeElement(hs.shape);
       const open = menuFor === hs.id && menuAt === 'picture';
-      shape.setAttribute('class', open ? 'wp-adv__spot wp-adv__spot--open' : 'wp-adv__spot');
+      const device = now?.room.def.objects.some((def) => def.hs === hs.id && isMarked(c.objects.get(def.id) as CompiledObject)) === true;
+      shape.setAttribute('class', ['wp-adv__spot', open ? 'wp-adv__spot--open' : '', device ? 'wp-adv__spot--device' : ''].filter((x) => x !== '').join(' '));
       shape.setAttribute('data-testid', `spot-${hs.id}`);
       // Pointer and touch: a tap opens the place's actions right there on the picture (never acts directly).
       // Keyboard and screen readers use the "things here" list, which offers the same actions.
@@ -270,6 +469,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
         menuAt = 'picture';
         if (opening) stopClock();
         cluesFor = null;
+        framesFor = null;
         focusKey = null;
         render();
         if (opening) placePopover();
@@ -279,6 +479,13 @@ export function createAdventureView(context: GameContext, options: AdventureView
       if (glyph) pic.append(glyph);
     }
     const stage = h('div', { class: 'wp-adv__stage' }, pic);
+    // In a time room the picture is as narrow as its places allow (a way on has its own 44 px button, so only the
+    // other places count); elsewhere it keeps the 640 px of § 6, where popovers have room for every verb.
+    if (now) {
+      const ways = waysNow(s);
+      stage.style.setProperty('inline-size', `max(100%, ${stageMinWidth(spots.filter((x) => !ways.some((w) => w.hs.id === x.id)))}px)`);
+    }
+    if (now) stage.append(...wayButtons(s, tip === 'way'), ...effectChips(now.run, spots));
     const hs = menuAt === 'picture' && menuFor ? spots.find((x) => x.id === menuFor) : undefined;
     if (hs) {
       const pop = menu(s, hs, acts, 'picture');
@@ -288,22 +495,122 @@ export function createAdventureView(context: GameContext, options: AdventureView
     return stage;
   }
 
-  /** Keeps an opened popover inside the picture and in view (phones pan wide pictures; review L4). */
-  function placePopover(): void {
+  /**
+   * The ways on of a time room, on the picture (§ 9.8 T3): always visible, labelled with what they do ("Crawl
+   * through"; the place's name when the content gives no label), solid with ▸ when they do something now, dashed
+   * (and said so) when not. One the last action made possible pulses once — no badge: possible is not right.
+   * A way out of the scene is a compact arrow at the picture's nearest edge, so it covers nothing.
+   */
+  function wayButtons(s: AdventureState, coach: boolean): HTMLElement[] {
+    return waysNow(s).map((w) => {
+      const fresh = w.open && freshWays.includes(w.hs.id);
+      const edge = w.exit ? nearestEdge(w.hs.shape) : null;
+      const cls = ['wp-adv__way', w.open ? 'wp-adv__way--open' : 'wp-adv__way--closed', edge ? `wp-adv__way--exit wp-adv__way--${edge}` : '', fresh ? 'wp-adv__way--fresh' : '', coach ? 'wp-adv__coach-target' : ''];
+      const b = button('', `way-${w.hs.id}`, () => act(w.action), { class: cls.filter((x) => x !== '').join(' ') });
+      // The picture is never mirrored: an exit's arrow points at its edge; the label keeps its own direction.
+      const text = wayLabel(w);
+      const label = h('span', { dir: 'auto', class: 'wp-adv__way-label' }, text);
+      // An exit may shrink to its arrow on a narrow picture (compactExits): its label stays its name and tooltip.
+      if (edge) {
+        b.setAttribute('aria-label', w.open ? text : `${text} (${t('adv.way.closed')})`);
+        b.setAttribute('title', text);
+      }
+      const arrow = (g: string): HTMLElement => h('span', { 'aria-hidden': 'true', class: 'wp-adv__way-arrow' }, g);
+      if (edge === 'left' || edge === 'top') b.append(arrow(edge === 'left' ? '←' : '↑'), ' ', label);
+      else if (edge) b.append(label, ' ', arrow(edge === 'right' ? '→' : '↓'));
+      else b.append(label, ...(w.open ? [' ', arrow('▸')] : []));
+      if (!w.open) b.append(h('span', { class: 'wp-adv__live' }, ` (${t('adv.way.closed')})`));
+      for (const [k, v] of Object.entries(edge ? edgeAnchor(w.hs.shape, edge) : anchorAt(w.hs.shape, 'middle'))) b.style.setProperty(k, v);
+      return b;
+    });
+  }
+
+  /** A way's label: the content's verb for it if given ("Crawl through"), else the place's name. */
+  function wayLabel(w: Way): string {
+    const own = options.texts(t.locale)[wayKey(state?.scene ?? '', w.hs.id, w.action.a as 'use' | 'take')];
+    return own !== undefined && own.trim() !== '' ? own : hotspotName(w.hs.id);
+  }
+
+  /** Active effects as badges on their objects (§ 9.8 T3): glyph, word and ✕ — a tap lets go. */
+  function effectChips(run: RoomRun, spots: readonly Hotspot[]): HTMLElement[] {
+    return Object.entries(run.effects).flatMap(([obj, effect]) => {
+      const o = c.objects.get(obj);
+      const hs = o ? spots.find((x) => x.id === o.def.hs) : undefined;
+      if (!hs) return [];
+      const word = t(`adv.time.effect.${effect}`);
+      const b = button('', `chip-${obj}`, () => act({ a: 'release', obj }), { class: 'wp-adv__chip', 'aria-label': t('adv.time.letGo', { obj: hotspotName(hs.id), effect: word }) });
+      b.append(glyph(TIME_GLYPHS[effect]), ' ', word, ' ', h('span', { 'aria-hidden': 'true' }, '✕'));
+      for (const [k, v] of Object.entries(anchorAt(hs.shape, 'top'))) b.style.setProperty(k, v);
+      return [b];
+    });
+  }
+
+  /**
+   * On a narrow picture (under 480 px) — or where an exit's label would cover another way, an effect badge or a
+   * device target — exits show only their arrow; the label stays their accessible name and tooltip.
+   */
+  function compactExits(): void {
+    const exits = [...main.querySelectorAll<HTMLElement>('.wp-adv__way--exit')];
+    const stage = exits[0]?.parentElement;
+    if (!stage) return;
+    const width = stage.getBoundingClientRect().width;
+    if (width === 0) return;
+    const others = [...main.querySelectorAll<Element>('.wp-adv__way:not(.wp-adv__way--exit), .wp-adv__chip, .wp-adv__spot--device')].map((e) => e.getBoundingClientRect());
+    for (const exit of exits) {
+      const r = exit.getBoundingClientRect();
+      const covers = others.some((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+      if (width < 480 || covers) exit.classList.add('wp-adv__way--compact');
+    }
+  }
+
+  /**
+   * Keeps effect badges off the ways on and off each other (small places, narrow pictures): a badge that overlaps
+   * one moves just above or below it, whichever is nearer and inside the picture. Ways stay where they are (they name their
+   * place). Measured after layout; without layout (no sizes) nothing moves.
+   */
+  function separateLabels(): void {
+    const taken = [...main.querySelectorAll<HTMLElement>('.wp-adv__way')].map((w) => w.getBoundingClientRect());
+    for (const chip of main.querySelectorAll<HTMLElement>('.wp-adv__chip')) {
+      const box = chip.parentElement?.getBoundingClientRect();
+      const r = chip.getBoundingClientRect();
+      if (!box || r.height === 0) continue;
+      let top = r.top;
+      for (let tries = 0; tries < 4; tries++) {
+        const hit = taken.find((w) => r.left < w.right && w.left < r.right && top < w.bottom && w.top < top + r.height);
+        if (!hit) break;
+        // The nearer free side that stays inside the picture: above the obstacle or below it.
+        const above = hit.top - 4 - r.height;
+        const below = hit.bottom + 4;
+        const fits = (y: number): boolean => y >= box.top && y + r.height <= box.bottom;
+        top = fits(above) && (!fits(below) || top - above <= below - top) ? above : below;
+      }
+      if (top !== r.top) chip.style.setProperty('translate', `0 ${Math.round(top - r.top)}px`);
+      taken.push(new DOMRect(r.left, top, r.width, r.height));
+    }
+  }
+
+  /**
+   * Keeps an open popover fully inside the picture (narrow phones, places near an edge): measured after layout,
+   * moved to the nearest place inside on both axes.
+   */
+  function fitPopover(): void {
     const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
     const stage = pop?.parentElement;
     if (!pop || !stage) return;
-    const p = pop.getBoundingClientRect();
-    const box = stage.getBoundingClientRect();
+    const fit = fitInto(pop.getBoundingClientRect(), stage.getBoundingClientRect());
+    if (!fit) return;
+    // Offsets place the margin box; the vertical margin sits above the border box.
     const margin = parseFloat(getComputedStyle(pop).marginTop) || 0;
-    if (p.height > 0 && p.bottom + margin > box.bottom) {
-      pop.style.setProperty('top', `${Math.max(0, box.height - p.height - margin)}px`);
-      pop.style.removeProperty('bottom');
-    } else if (p.height > 0 && p.top < box.top) {
-      pop.style.setProperty('top', '0px');
-      pop.style.removeProperty('bottom');
-    }
-    if (typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    for (const k of ['right', 'bottom', 'transform']) pop.style.removeProperty(k);
+    pop.style.setProperty('left', `${fit.left}px`);
+    pop.style.setProperty('top', `${fit.top - margin}px`);
+  }
+
+  /** Brings an opened popover into view (phones pan wide pictures; review L4). */
+  function placePopover(): void {
+    fitPopover();
+    const pop = main.querySelector<HTMLElement>('.wp-adv__menu--pop');
+    if (pop && typeof pop.scrollIntoView === 'function') pop.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function menu(s: AdventureState, hs: Hotspot, acts: readonly Action[], at: 'picture' | 'list'): HTMLElement {
@@ -323,10 +630,17 @@ export function createAdventureView(context: GameContext, options: AdventureView
       return offered(a) ? [button(t('adv.present', { clue: text(clueKey(clue)) }), `act-present-${clue}-${hs.id}`, () => act(a))] : [];
     });
     // On the picture, the clues to present open as a second step: a popover with every clue would cover it.
+    const back = (): HTMLButtonElement => button(t('adv.back'), `back-${hs.id}`, () => ((cluesFor = null), (framesFor = null), render(), placePopover()));
     if (pop && cluesFor === hs.id) {
-      list.append(...presentButtons, button(t('adv.back'), `back-${hs.id}`, () => ((cluesFor = null), render(), placePopover())), close);
+      list.append(...presentButtons, back(), close);
       return list;
     }
+    const device = deviceActions(s, hs, pop);
+    if (pop && framesFor === hs.id) {
+      list.append(...device.frames, back(), close);
+      return list;
+    }
+    list.append(...device.main);
     if (s.selected) {
       const a: Action = { a: 'useItem', item: s.selected, hs: hs.id };
       if (offered(a)) list.append(button(t('adv.useItem', { item: itemName(s.selected) }), `act-useItem-${hs.id}`, () => act(a), { class: 'wp-adv__btn wp-adv__btn--primary' }));
@@ -502,7 +816,9 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const effect = now.run.effects[o.def.id];
     const b = shapeBox(hs.shape);
     const label = svg('text', { x: String(b.x + 12), y: String(b.y + 52), class: 'wp-adv__mark', 'aria-hidden': 'true', 'data-testid': `mark-${o.def.id}` });
-    label.textContent = effect ? `${TIME_GLYPHS.marked} ${TIME_GLYPHS[effect]}` : TIME_GLYPHS.marked;
+    // An effect shows as its own badge on the object (effectChips), which also says the device reaches it.
+    if (effect) return null;
+    label.textContent = TIME_GLYPHS.marked;
     return label;
   }
 
@@ -515,12 +831,60 @@ export function createAdventureView(context: GameContext, options: AdventureView
   }
 
   /**
-   * The device panel of a time room (§ 9.4, § 6): the beat, the capacity in use, one row per time object on a
-   * visible place (its state in words; for marked ones the mark, its effect and the powers, refused ones
-   * explained; for rewindable ones the remembered frames), waiting, Reset room and — in real-time rooms — the
-   * clock. Everything is a labelled button: glyphs only repeat what the words say.
+   * What the device can do at a place, first in its menu (§ 9.8 T3): the object's state in words, then the powers
+   * that apply now — or the release of its effect; a power refused only because every effect is in use says whom
+   * to let go of, with that release right there. Powers the object is not marked for are not offered. Rewind
+   * frames: inline in the list of things; on the picture a second step (`frames`), like the clues.
    */
-  function timePanel(s: AdventureState, spots: readonly Hotspot[]): HTMLElement | null {
+  function deviceActions(s: AdventureState, hs: Hotspot, pop: boolean): { main: HTMLElement[]; frames: HTMLElement[] } {
+    const now = s.dialogue ? undefined : roomNow(c, s);
+    const def = now?.room.def.objects.find((d) => d.hs === hs.id);
+    const o = def ? c.objects.get(def.id) : undefined;
+    if (!now || !o) return { main: [], frames: [] };
+    const { run } = now;
+    const ts = now.s;
+    const id = o.def.id;
+    const stateText = (pos: number): string => text(objStateKey(id, o.def.states[stateIndex(o, pos)] ?? ''));
+    const effect = run.effects[id];
+    const main: HTMLElement[] = [
+      h('p', { class: 'wp-adv__pop-state', 'data-testid': `menu-state-${id}` }, stateText(run.objects[id] ?? 0), effect ? ` · ${TIME_GLYPHS[effect]} ${t(`adv.time.effect.${effect}`)}` : '')
+    ];
+    if (!isMarked(o)) return { main, frames: [] };
+    if (effect) {
+      const b = button('', `time-release-${id}`, () => act({ a: 'release', obj: id }));
+      b.append(h('span', { 'aria-hidden': 'true' }, '✕'), ' ', t('adv.time.release', { effect: t(`adv.time.effect.${effect}`) }));
+      main.push(b);
+      return { main, frames: [] };
+    }
+    const effectNames = (): string => Object.keys(run.effects).map((x) => hotspotName((c.objects.get(x) as CompiledObject).def.hs)).join(', ');
+    let full = false;
+    for (const power of LASTING) {
+      if (!granted(c, ts, power) || !markedFor(o, power)) continue;
+      const why = powerRefusal(c, ts, power, id, 0);
+      full ||= why === 'capacity';
+      main.push(powerButton(power, id, why === 'capacity' ? t('adv.time.why.capacityOf', { names: effectNames() }) : null, () => act({ a: 'power', power, obj: id })));
+    }
+    if (full)
+      for (const [other, eff] of Object.entries(run.effects)) {
+        const name = hotspotName((c.objects.get(other) as CompiledObject).def.hs);
+        const b = button('', `time-letgo-${other}`, () => act({ a: 'release', obj: other }));
+        b.append(h('span', { 'aria-hidden': 'true' }, '✕'), ' ', t('adv.time.letGo', { obj: name, effect: t(`adv.time.effect.${eff}`) }));
+        main.push(b);
+      }
+    if (!granted(c, ts, 'rewind') || o.def.rewindable !== true) return { main, frames: [] };
+    const frames = rewindFrames(run, o, stateText);
+    const remembered = (run.history[id] ?? []).length >= 2;
+    if (!pop || !remembered) main.push(frames);
+    else main.push(button(`${TIME_GLYPHS.rewind} ${t('adv.time.rewindMenu')}`, `time-rewind-open-${id}`, () => ((framesFor = hs.id), render(), placePopover())));
+    return { main, frames: [frames] };
+  }
+
+  /**
+   * The time bar right under the picture (§ 9.8 T3): the beat and the effects in use, the one big Next beat (key
+   * N), letting go of an effect is on the picture; Reset room (first and prominent after a failure); a closed
+   * "More" with waiting several beats and — in real-time rooms — the clock and its tempo.
+   */
+  function timeBar(s: AdventureState): HTMLElement | null {
     const now = roomNow(c, s);
     if (!now || s.dialogue) return null;
     const { run, room } = now;
@@ -529,21 +893,16 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const failed = stage?.failure !== undefined && holds(stage.failure, ts, c);
     const lasting = LASTING.filter((p) => granted(c, ts, p));
     const capacity = own(ts.flags, c.adv.time?.capacity ?? '');
-    const status = h(
-      'p',
-      { class: 'wp-adv__time-status' },
-      h('span', { 'data-testid': 'time-beat' }, t('adv.time.beat', { n: run.beat })),
-      lasting.length > 0 ? h('span', { 'data-testid': 'time-capacity' }, t('adv.time.capacity', { used: Object.keys(run.effects).length, max: capacity })) : null
-    );
+    const tip = coachStep(s);
     const reset = button(t('adv.time.reset'), 'time-reset', () => act({ a: 'resetRoom' }), failed ? { class: 'wp-adv__btn wp-adv__btn--primary' } : {});
-    const rows = room.def.objects.flatMap((def) => {
-      const o = c.objects.get(def.id);
-      return o && spots.some((x) => x.id === def.hs) ? [objectRow(ts, run, o)] : [];
+    const next = button('', 'time-wait-1', () => act({ a: 'wait', beats: 1 }), {
+      class: `wp-adv__btn wp-adv__btn--primary wp-adv__next${tip === 'beat' ? ' wp-adv__coach-target' : ''}`,
+      'aria-keyshortcuts': 'N'
     });
+    next.append(t('adv.time.next'), ' ', h('span', { 'aria-hidden': 'true' }, '▸'), ' ', h('kbd', { class: 'wp-adv__kbd', 'aria-hidden': 'true' }, 'N'));
     const waits = h(
       'div',
       { class: 'wp-adv__menu', role: 'group', 'aria-label': t('adv.time.waiting') },
-      button(t('adv.time.wait1'), 'time-wait-1', () => act({ a: 'wait', beats: 1 })),
       h(
         'label',
         { class: 'wp-adv__toggle' },
@@ -557,21 +916,69 @@ export function createAdventureView(context: GameContext, options: AdventureView
       ),
       button(t('adv.time.wait'), 'time-wait', () => act({ a: 'wait', beats: waitBeats }))
     );
+    const more = h('details', { class: 'wp-adv__more', 'data-testid': 'time-more' }, h('summary', {}, t(room.def.realtime === true ? 'adv.time.moreClock' : 'adv.time.more')), waits, room.def.realtime === true ? clockControls() : null);
     return h(
       'section',
-      { class: 'wp-adv__time', 'data-testid': 'time-panel', 'aria-labelledby': 'wp-adv-time' },
-      h('h3', { id: 'wp-adv-time' }, t('adv.time.panel')),
+      { class: 'wp-adv__timebar', 'data-testid': 'time-bar', 'aria-label': t('adv.time.panel') },
       failed ? h('div', { class: 'wp-adv__time-failed', 'data-testid': 'time-failed' }, h('p', {}, t('adv.time.failed')), reset) : null,
-      status,
-      h('ul', { class: 'wp-adv__list wp-adv__time-objects' }, ...rows),
-      room.def.realtime === true ? clockControls() : null,
-      waits,
-      failed ? null : h('div', { class: 'wp-adv__menu' }, reset)
+      h(
+        'div',
+        { class: 'wp-adv__timebar-row' },
+        h(
+          'p',
+          { class: 'wp-adv__time-status' },
+          h('span', { 'data-testid': 'time-beat' }, t('adv.time.beat', { n: run.beat })),
+          lasting.length > 0 ? h('span', { 'data-testid': 'time-capacity' }, t('adv.time.capacity', { used: Object.keys(run.effects).length, max: capacity })) : null
+        ),
+        next,
+        clockStop ? button(t('adv.time.clock.pause'), 'clock-bar-pause', () => (stopClock(), render()), { 'data-focus': 'time-wait-1' }) : null,
+        failed ? null : reset
+      ),
+      more
     );
   }
 
-  /** One time object: name, state in words, mark, effect, powers (refused ones explained), rewind frames. */
-  function objectRow(ts: AdventureState, run: RoomRun, o: CompiledObject): HTMLElement {
+  /** The first-time tips (§ 9.8 T3): one at a time, never blocking; "Got it" moves on, "No more tips" ends them. */
+  function coach(s: AdventureState): HTMLElement | null {
+    const tip = coachStep(s);
+    if (!tip) return null;
+    const n = COACH_STEPS.indexOf(tip) + 1;
+    return h(
+      'aside',
+      { class: 'wp-adv__coach', 'data-testid': 'coach', 'aria-label': t('adv.coach.title') },
+      h('p', {}, h('strong', {}, t('adv.coach.count', { n, of: COACH_STEPS.length })), ' ', t(`adv.coach.${tip}`)),
+      h(
+        'div',
+        { class: 'wp-adv__menu' },
+        button(t('adv.coach.next'), 'coach-next', () => (coachDone.add(tip), render())),
+        button(t('adv.coach.off'), 'coach-off', () => ((coachOff = true), render()), { 'data-focus': 'time-wait-1' })
+      )
+    );
+  }
+
+  /**
+   * What the device shows, in words (§ 9.4, § 6) — the text path to every time object on a visible place: its
+   * state, its mark (or that the device does not reach it), its effect and what rests on what. The actions are
+   * in each place's menu and on the time bar.
+   */
+  function timePanel(s: AdventureState, spots: readonly Hotspot[]): HTMLElement | null {
+    const now = roomNow(c, s);
+    if (!now || s.dialogue) return null;
+    const { run, room } = now;
+    const rows = room.def.objects.flatMap((def) => {
+      const o = c.objects.get(def.id);
+      return o && spots.some((x) => x.id === def.hs) ? [objectRow(run, o)] : [];
+    });
+    return h(
+      'details',
+      { class: 'wp-adv__panel wp-adv__time', 'data-testid': 'time-panel' },
+      h('summary', {}, t('adv.time.inWords')),
+      h('ul', { class: 'wp-adv__list wp-adv__time-objects' }, ...rows)
+    );
+  }
+
+  /** One time object in words: name, state, mark (or not reached), effect, riding. */
+  function objectRow(run: RoomRun, o: CompiledObject): HTMLElement {
     const id = o.def.id;
     const stateText = (pos: number): string => text(objStateKey(id, o.def.states[stateIndex(o, pos)] ?? ''));
     const effect = run.effects[id];
@@ -588,17 +995,6 @@ export function createAdventureView(context: GameContext, options: AdventureView
       ),
       ...riding(run, o)
     );
-    if (!isMarked(o)) return row;
-    const powers = h('div', { class: 'wp-adv__menu' });
-    if (effect) powers.append(button(t('adv.time.release', { effect: t(`adv.time.effect.${effect}`) }), `time-release-${id}`, () => act({ a: 'release', obj: id })));
-    else
-      for (const power of LASTING) {
-        if (!granted(c, ts, power)) continue;
-        const why = powerRefusal(c, ts, power, id, 0);
-        powers.append(powerButton(power, id, why, () => act({ a: 'power', power, obj: id })));
-      }
-    if (powers.childElementCount > 0) row.append(powers);
-    if (granted(c, ts, 'rewind')) row.append(rewindFrames(ts, run, o, stateText));
     return row;
   }
 
@@ -621,20 +1017,15 @@ export function createAdventureView(context: GameContext, options: AdventureView
   function powerButton(power: Power, obj: string, why: string | null, onclick: () => void): HTMLButtonElement {
     const b = button('', `time-${power}-${obj}`, onclick, why ? { 'aria-disabled': 'true', class: 'wp-adv__btn wp-adv__btn--refused' } : {});
     b.append(glyph(TIME_GLYPHS[power]), ' ', t(`adv.time.power.${power}`));
-    if (why) b.append(h('span', { class: 'wp-adv__why' }, t(`adv.time.why.${why}`)));
+    if (why) b.append(h('span', { class: 'wp-adv__why' }, why));
     return b;
   }
 
   /** The frames a rewindable object remembers, newest first: one button per change (§ 9.8). */
-  function rewindFrames(ts: AdventureState, run: RoomRun, o: CompiledObject, stateText: (pos: number) => string): HTMLElement {
+  function rewindFrames(run: RoomRun, o: CompiledObject, stateText: (pos: number) => string): HTMLElement {
     const id = o.def.id;
     const ring = run.history[id] ?? [];
     const box = h('div', { class: 'wp-adv__menu wp-adv__frames', role: 'group', 'aria-label': t('adv.time.rewindOf', { name: hotspotName(o.def.hs) }), 'data-testid': `time-frames-${id}` });
-    const why = o.def.rewindable === true ? powerRefusal(c, ts, 'rewind', id, 1) : 'not-marked';
-    if (why === 'not-marked' || why === 'busy') {
-      box.append(powerButton('rewind', id, why, () => act({ a: 'power', power: 'rewind', obj: id, k: 1 })));
-      return box;
-    }
     if (ring.length < 2) {
       box.append(h('p', { class: 'wp-adv__muted' }, glyph(TIME_GLYPHS.rewind), ' ', t('adv.time.noFrames')));
       return box;
@@ -687,7 +1078,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
   /** One clock beat — unless something asks the clock to pause (then it stops and says so). */
   function tick(): void {
     const now = state ? roomNow(c, state) : undefined;
-    const busy = menuFor !== null || main.querySelector('details[open]') !== null || (state?.dialogue ?? null) !== null;
+    // The time bar's "More" (where the clock is started) and the device's words do not count as a menu.
+    const busy = menuFor !== null || main.querySelector('details[open]:not([data-testid^="time-"])') !== null || (state?.dialogue ?? null) !== null;
     if (!state || paused || !now || now.room.def.realtime !== true || busy || document.hidden) {
       stopClock();
       render();
@@ -712,7 +1104,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     if (!state) return;
     const s = state;
     const acts = available(c, s);
-    const spots = (c.scenes.get(s.scene)?.hotspots ?? []).filter((hs) => acts.some((a) => 'hs' in a && a.hs === hs.id));
+    const spots = spotsOf(c, s, acts);
 
     if (chapterBreak) {
       main.append(
@@ -740,9 +1132,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
     // Picture first, and what the player needs next to it right below: the outcome of the last action and the
     // conversation or the inventory — so playing on the picture needs no scrolling to a menu.
     const talk = dialogue(s, acts);
+    // In a time room the time bar and the first-time tip sit right under the picture, before the outcome.
     main.append(
       ...[h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)), eraBadge(s)].filter((x) => x !== null),
       h('figure', { class: 'wp-adv__figure' }, picture(s, spots, acts)),
+      ...[timeBar(s), coach(s)].filter((x) => x !== null),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),
       ...[fightPanel(s), timePanel(s, spots)].filter((x) => x !== null),
       live,
@@ -753,15 +1147,21 @@ export function createAdventureView(context: GameContext, options: AdventureView
     if (!talk) main.append(things(s, acts, spots));
     main.append(journal(s), map(acts), hints(s));
     for (const d of main.querySelectorAll('details')) if (open.has(d.getAttribute('data-testid'))) d.setAttribute('open', '');
+    if (root.isConnected) {
+      compactExits();
+      separateLabels();
+      fitPopover();
+    }
     restoreFocus(null);
   }
 
   /**
    * Where the keyboard focus goes when the pressed time control is gone: a power's button gives way to the
-   * object's release button and back; anything else (a frame rewound away) to waiting.
+   * object's release button and back; anything else (a frame rewound away, an effect let go, a way on gone) to
+   * Next beat.
    */
   function timeFocusBackup(key: string): string[] {
-    if (!/^(time|clock)-/.test(key)) return [];
+    if (!/^(time|clock|chip|way|coach)-/.test(key)) return [];
     const power = /^time-(?:hold|slow|hasten)-(.+)$/.exec(key);
     const release = /^time-release-(.+)$/.exec(key);
     const near = power ? [`time-release-${power[1]}`] : release ? LASTING.map((p) => `time-${p}-${release[1]}`) : [];
@@ -785,6 +1185,19 @@ export function createAdventureView(context: GameContext, options: AdventureView
   };
   root.addEventListener('keydown', onKey);
 
+  /** N lets the next beat pass in a time room, wherever the focus is — except while typing or choosing. */
+  const onShortcut = (event: KeyboardEvent): void => {
+    if (event.key.toLowerCase() !== 'n' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || !root.isConnected) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, select, textarea, [contenteditable="true"]')) return;
+    if (!state || paused || chapterBreak || !main.querySelector('[data-testid="time-wait-1"]')) return;
+    event.preventDefault();
+    const focused = document.activeElement instanceof HTMLElement && main.contains(document.activeElement) ? document.activeElement.closest('[data-focus]') : null;
+    focusKey = focused?.getAttribute('data-focus') ?? null;
+    act({ a: 'wait', beats: 1 });
+  };
+  document.addEventListener('keydown', onShortcut);
+
   const start = (s: AdventureState, texts: readonly string[]): void => {
     stopClock();
     state = s;
@@ -793,6 +1206,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
     chapterBreak = null;
     finishedSent = s.ended !== null;
     focusKey = null;
+    framesFor = null;
+    freshWays = [];
     lastText = texts.map(text);
     render();
   };
@@ -827,6 +1242,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     dispose() {
       stopClock();
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('keydown', onShortcut);
       speech?.cancel();
       root.removeEventListener('keydown', onKey);
       clear(root);

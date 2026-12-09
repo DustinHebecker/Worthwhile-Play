@@ -3,7 +3,7 @@ import {
   ALL_PARAMS, EVENTS_IN, HOSPITAL_BILL_PAISE, PROFILE_IN, advanceUntilEvent, ageInYears, availableChoices, checkEvents, choose,
   flowOf, isBalanced, isLifeState, lifeSystems, newLife, type LifeState
 } from '../src';
-import { testRngFor } from './helpers';
+import { randomIndex, testRngFor } from './helpers';
 
 /** Whole-life simulations: a generous timeout so they stay reliable on loaded machines. */
 const HEAVY = 120_000;
@@ -33,8 +33,8 @@ function play(seed: number, householdId: string | undefined, pick: (ids: string[
 }
 
 const random = (seed: number) => {
-  let k = seed * 7 + 3;
-  return (ids: string[]) => ((k = (k * 1103515245 + 12345) >>> 0) >>> 16) % ids.length;
+  const pick = randomIndex(seed * 7 + 3);
+  return (ids: string[]) => pick(ids.length);
 };
 /** Prefers the listed choices in order, else the first. */
 const prefer = (order: string[]) => (ids: string[]) => {

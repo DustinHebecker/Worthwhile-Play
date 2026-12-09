@@ -26,6 +26,7 @@ import {
   FOUND_SPINE_WALK,
   GUN_WALK,
   HILL_WALK,
+  LAB_WALK,
   HOIST_WALK,
   LATE_LOCK_WALK,
   LATE_LOG_WALK,
@@ -59,7 +60,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 3199772796;
+const PINNED_END_HASH = 2924004780;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -94,7 +95,7 @@ const NOW_IDS = {
   goals: NOW_GOALS.map((g) => g.id),
   clues: ['founding', 'core-way', 'anchor-stone', 'third-slot']
 };
-const CHAPTER_4_BAY_KEYS = ['scene.bay.enter.2', 'scene.bay.enter.3', 'hs.bay.console.talk.1', 'hs.bay.log.examine.1', 'hs.bay.door.use.1', 'hs.ring.speaker.talk.1'];
+const CHAPTER_4_BAY_KEYS = ['scene.bay.enter.2', 'scene.bay.enter.3', 'hs.bay.console.talk.1', 'hs.bay.log.examine.1', 'hs.bay.door.use.1', 'hs.ring.speaker.talk.1', 'hs.ring.window.examine.1', 'scene.ring.enter.2', 'scene.duct.enter.1'];
 const isChapter4Key = (k: string): boolean =>
   CHAPTER_4_BAY_KEYS.includes(k) ||
   NOW_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
@@ -181,13 +182,63 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(stateHash(end)).toBe(PINNED_END_HASH);
   });
 
-  it('powers come from the story: hold after the deduction (capacity 1), slow after the chief’s card', () => {
+  it('powers come from the story: hold after the deduction (capacity 1), slow after the second deduction and the chief’s card', () => {
     const s0 = initialState(c, 1);
     expect(s0.flags['p-hold'] ?? 0).toBe(0);
     const afterBay = play(BAY_WALK);
     expect(afterBay.flags).toMatchObject({ 'p-hold': 1, capacity: 1 });
     expect(afterBay.flags['p-slow'] ?? 0).toBe(0);
     expect(play(RING_WALK, play(DUCT_WALK, afterBay)).flags['p-slow']).toBe(1);
+  });
+
+  it('duct: Ilo comes along in the tuner and says, on entry, what the tuner does and which fan to watch', () => {
+    const inDuct = play(BAY_WALK);
+    expect(inDuct.log.slice(-2)).toEqual(['hs.bay.grille.use.0', 'scene.duct.enter.0']);
+    // Past the held near fan, Ilo comments (that rule is only reached while the fan is held: otherwise its draft pushes back).
+    expect(play(DUCT_WALK.slice(0, 4), inDuct).log.at(-1)).toBe('hs.duct.crawl.use.1');
+    for (const l of SUPPORTED_LOCALES) {
+      expect(texts[l]?.['scene.duct.enter.0'], l).toBeTruthy();
+      expect(texts[l]?.['obj.crawler.pushed-a'], l).toBeTruthy();
+    }
+  });
+
+  it('chapter 4: the chapter-1 ring and duct, reached by the map, greet you as they are now (no core in your arms, no fan advice)', () => {
+    const changed = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+    expect(changed.scene).toBe('bay');
+    const ring = play([{ a: 'travel', scene: 'ring' }], changed);
+    expect(ring.log.at(-1)).toBe('scene.ring.enter.2');
+    expect(play([{ a: 'examine', hs: 'window' }], ring).log.at(-1)).toBe('hs.ring.window.examine.1');
+    expect(play([{ a: 'travel', scene: 'duct' }], changed).log.at(-1)).toBe('scene.duct.enter.1');
+    // In chapter 1 the core comes back with you from the lab: that arrival keeps its own line.
+    expect(play([...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK]).log).toContain('scene.ring.enter.1');
+  });
+
+  it('ring: the dock takes the chief’s card only once you know what the lab needs (port + recorder → slow)', () => {
+    const atRing = play([...BAY_WALK, ...DUCT_WALK]);
+    const withCard = play([{ a: 'take', hs: 'jacket' }], atRing);
+    const refused = play([{ a: 'useItem', item: 'card', hs: 'dock' }], withCard);
+    expect(refused.log.at(-1)).toBe('hs.ring.dock.item.card.1');
+    expect(refused.flags['p-slow'] ?? 0).toBe(0);
+    expect(refused.items).toContain('card');
+    // The jacket stays (its recorder), its pockets empty.
+    expect(play([{ a: 'take', hs: 'jacket' }], refused).log.at(-1)).toBe('hs.ring.jacket.take.1');
+    const known = play([{ a: 'examine', hs: 'jacket' }, { a: 'examine', hs: 'lab-door' }, { a: 'deduce', x: 'chief-voice', y: 'lab-timing' }], refused);
+    expect(known.clues).toContain('slow-plan');
+    const unsealed = play([{ a: 'useItem', item: 'card', hs: 'dock' }], known);
+    expect(unsealed.log.at(-1)).toBe('hs.ring.dock.item.card.0');
+    expect(unsealed.flags['p-slow']).toBe(1);
+    // Before slow, Ilo sends you to the port; at the lab, Ilo says why slow helps.
+    expect(play([{ a: 'use', hs: 'lab-door' }], known).log.at(-1)).toBe('hs.ring.lab-door.use.2');
+    expect(play([{ a: 'use', hs: 'lab-door' }], unsealed).log.at(-1)).toBe('hs.ring.lab-door.use.1');
+  });
+
+  it('ring: the window, the board and Ilo’s topics on the fold and the chief are story only (no state beyond the log)', () => {
+    const atRing = play([...BAY_WALK, ...DUCT_WALK]);
+    const told = play(RING_WALK.slice(0, 9), atRing);
+    const keep = (s: AdventureState) => [s.scene, s.flags, s.items, s.used, s.clues, s.goalsDone, s.time];
+    // Asking Ilo about the lab is the one step that learns something (the chief's card).
+    expect(keep(told)).toEqual(keep(play([{ a: 'talk', hs: 'speaker' }, { a: 'choose', option: 'lab' }, { a: 'choose', option: 'bye' }], atRing)));
+    expect(told.log).toEqual(expect.arrayContaining(['hs.ring.window.examine.0', 'hs.ring.board.examine.0', 'dlg.ilo.fold', 'dlg.ilo.chief']));
   });
 
   it('duct: with capacity 1 the far fan cannot be held while the near one still is', () => {
@@ -246,7 +297,9 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(chapter7.length).toBeGreaterThan(150);
     expect(count(chapter7)).toBeGreaterThan(2000);
     expect(count(chapter7)).toBeLessThan(2700);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k)))).toBeLessThan(2200);
+    // Chapter 1 (and the shared texts) is the introduction: since the owner's playtest (2026-12-08) Ilo guides the duct
+    // and the ring has its own story and the slow deduction, so it is allowed a little more than the others (≈ 2 550).
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k)))).toBeLessThan(2600);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {

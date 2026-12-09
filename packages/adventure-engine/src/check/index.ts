@@ -4,7 +4,7 @@
  */
 import { compile, type Compiled } from '../compile';
 import { MAX_HOPS } from '../engine';
-import { textKeys } from '../text';
+import { optionalTextKeys, textKeys } from '../text';
 import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power, type Rule, type Shape, type TimeRoom } from '../types';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { forwardCheck, type ForwardCheck } from './forward';
@@ -224,6 +224,7 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
   // Texts.
   if (opts.texts) {
     const keys = textKeys(adv);
+    const optional = optionalTextKeys(adv);
     const locales = Object.keys(opts.texts);
     const ref = opts.texts.en ?? opts.texts[locales[0] ?? ''];
     for (const locale of locales) {
@@ -233,7 +234,18 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
         if (t === undefined || t.trim() === '') errors.push(`${locale}: missing text "${k}"`);
         else if (ref?.[k] !== undefined && placeholders(t) !== placeholders(ref[k])) errors.push(`${locale}: placeholders of "${k}" differ from the reference`);
       }
-      const known = new Set(keys);
+      // Optional keys (way labels): once the reference has one, every locale must; a locale may not have one the
+      // reference lacks (it would show a label the reference locale never shows).
+      for (const k of optional) {
+        if (ref?.[k] === undefined) {
+          if (cat[k] !== undefined) errors.push(`${locale}: has a way label the reference lacks: "${k}"`);
+          continue;
+        }
+        const t = cat[k];
+        if (t === undefined || t.trim() === '') errors.push(`${locale}: missing text "${k}"`);
+        else if (placeholders(t) !== placeholders(ref[k])) errors.push(`${locale}: placeholders of "${k}" differ from the reference`);
+      }
+      const known = new Set([...keys, ...optional]);
       for (const k of Object.keys(cat)) if (!known.has(k)) errors.push(`${locale}: unused text "${k}"`);
     }
   }

@@ -75,6 +75,27 @@ export function sector(cx: number, cy: number, r0: number, r1v: number, a0: numb
   const large = a1 - a0 > 180 ? 1 : 0;
   return `M${r1(x0)} ${r1(y0)}A${r1v} ${r1v} 0 ${large} 1 ${r1(x1)} ${r1(y1)}L${r1(x2)} ${r1(y2)}A${r0} ${r0} 0 ${large} 0 ${r1(x3)} ${r1(y3)}Z`;
 }
+/**
+ * You, as a small figure (owner playtest 2026-12-08: not a dot): crawling on all fours towards the far end, the
+ * tuner in the front hand — one path whose floor line is `fy`, `k` scales. Facing the way on (left to right).
+ */
+export const crawlingYou = (x: number, fy: number, k = 1): string =>
+  ell(x + 54 * k, fy - 66 * k, 14 * k, 15 * k) +
+  poly([[x - 52 * k, fy - 60 * k], [x + 38 * k, fy - 70 * k], [x + 42 * k, fy - 46 * k], [x - 48 * k, fy - 38 * k]]) +
+  poly([[x + 26 * k, fy - 60 * k], [x + 40 * k, fy - 62 * k], [x + 50 * k, fy - 4 * k], [x + 34 * k, fy - 2 * k]]) +
+  poly([[x - 52 * k, fy - 58 * k], [x - 34 * k, fy - 44 * k], [x - 22 * k, fy - 6 * k], [x - 40 * k, fy - 2 * k]]) +
+  poly([[x - 40 * k, fy - 2 * k], [x - 24 * k, fy - 14 * k], [x - 92 * k, fy - 12 * k], [x - 94 * k, fy]]) +
+  poly([[x + 40 * k, fy - 2 * k], [x + 50 * k, fy - 22 * k], [x + 72 * k, fy - 22 * k], [x + 78 * k, fy - 2 * k]]);
+
+/** You, standing, the tuner raised in one hand (the same figure upright; `fy` is the ground under the feet). */
+export const standingYou = (x: number, fy: number, k = 1): string =>
+  ell(x, fy - 150 * k, 17 * k, 19 * k) +
+  poly([[x - 26 * k, fy - 128 * k], [x + 26 * k, fy - 128 * k], [x + 20 * k, fy - 62 * k], [x - 20 * k, fy - 62 * k]]) +
+  poly([[x - 20 * k, fy - 64 * k], [x - 4 * k, fy - 64 * k], [x - 8 * k, fy], [x - 24 * k, fy]]) +
+  poly([[x + 4 * k, fy - 64 * k], [x + 20 * k, fy - 64 * k], [x + 24 * k, fy], [x + 8 * k, fy]]) +
+  poly([[x + 20 * k, fy - 124 * k], [x + 32 * k, fy - 118 * k], [x + 48 * k, fy - 150 * k], [x + 38 * k, fy - 156 * k]]) +
+  poly([[x + 34 * k, fy - 160 * k], [x + 56 * k, fy - 160 * k], [x + 52 * k, fy - 178 * k], [x + 38 * k, fy - 178 * k]]);
+
 /** Rivets along a horizontal or vertical run. */
 export const rivets = (x0: number, y0: number, x1: number, y1: number, count: number, r = 2.6): string =>
   range(count)
@@ -349,10 +370,10 @@ function rotor(cx: number, cy: number, r: number, slots: number, gapDeg: number,
 
 const GAP_A: Readonly<Record<string, number>> = { top: 0, falling: 90, open: 180, rising: 270 };
 const GAP_B: Readonly<Record<string, number>> = { falling: 60, open: 180, high: 300 };
-/** Where you are along the duct floor (the tuner's light in your hand). */
+/** Where you are along the duct floor (you crawl, the tuner's light in your hand). */
 const CRAWL_AT: Readonly<Record<string, readonly [number, number]>> = {
-  mouth: [250, 600],
-  'pushed-a': [210, 612],
+  mouth: [330, 600],
+  'pushed-a': [300, 612],
   'in-a': [560, 610],
   middle: [800, 606],
   'pushed-b': [770, 614],
@@ -372,7 +393,7 @@ function duct(state: St): SVGGElement {
   const eb = effectOf(state, DUCT, 'fan-b');
   const A = { x: s['fan-a'].x + s['fan-a'].w / 2, y: 420, r: 250 };
   const B = { x: s['fan-b'].x + s['fan-b'].w / 2, y: 420, r: 230 };
-  const [px, py] = CRAWL_AT[me] ?? [250, 600];
+  const [px, py] = CRAWL_AT[me] ?? [330, 600];
   const pushed = me === 'pushed-a' || me === 'pushed-b';
   const ribs = range(16).map((i) => seg(i * 100 + 40, DUCT_TOP + 50, i * 100 + 40, DUCT_BOT - 70)).join('');
   const floorSeams = range(16).map((i) => seg(i * 100 + 40, DUCT_BOT - 70, i * 100 + 10, DUCT_BOT)).join('');
@@ -424,9 +445,9 @@ function duct(state: St): SVGGElement {
     path(fanFrame(A.x, A.r), STEEL, { stroke: SEAM, 'stroke-width': 4, 'fill-rule': 'evenodd' }),
     path(rivets(A.x - 26, DUCT_TOP + 20, A.x - 26, DUCT_BOT - 20, 10) + rivets(A.x + 26, DUCT_TOP + 20, A.x + 26, DUCT_BOT - 20, 10), '#6b7c92'),
     rotor(A.x, 420, A.r, 4, GAP_A[fa] ?? 0, ea === 'hold', 0.5, 'a'),
-    // Your hand with the tuner's light; a pushed-back draft shows as streaks.
-    ellipse(px, py, 80, 70, 'url(#advb-d-hand)', { class: 'advb-you', 'data-at': me }),
-    path(`M${px - 22} ${py + 16}l14 -30h22l8 30Z`, '#232a33', { stroke: '#7fd4ea', 'stroke-width': 2.5 }),
+    // You, crawling, the tuner's light in your front hand; a pushed-back draft shows as streaks.
+    ellipse(px + 70, py + 6, 80, 60, 'url(#advb-d-hand)', { class: 'advb-you', 'data-at': me }),
+    path(crawlingYou(px, DUCT_BOT - 70, 1.25), '#3a4a5e', { stroke: '#9fe3f3', 'stroke-width': 3, 'stroke-linejoin': 'round' }),
     pushed ? line(range(4).map((i) => seg(px + 50 + i * 10, py - 60 + i * 26, px + 150 + i * 12, py - 80 + i * 24)).join(''), '#c8e4ee', 4, { opacity: 0.7 }) : g({})
   );
 }
@@ -449,6 +470,7 @@ function ring(state: St): SVGGElement {
   const d = s.dock;
   const ld = s['lab-door'];
   const sp = s.speaker;
+  const b = s.board;
   const dcx = d.x + d.w / 2;
   // The ceiling curves with the ring.
   const curveTop = 'M0 60Q900 150 1600 40';
@@ -480,9 +502,21 @@ function ring(state: St): SVGGElement {
     line(range(9).map((i) => seg(w.x + 30 + i * 105, w.y + 60, w.x + 30 + i * 105, w.y + w.h - 50)).join('') + seg(w.x, w.y + 140, w.x + w.w, w.y + 140), '#2a3648', 2.5, { opacity: 0.7 }),
     path(`M${w.x} ${w.y + w.h - 46}Q${w.x + w.w / 2} ${w.y + w.h - 70} ${w.x + w.w} ${w.y + w.h - 44}V${w.y + w.h}H${w.x}Z`, '#2a3546'),
     path(walker(w.x + 250, w.y + w.h - 52, 1, 4) + walker(w.x + 310, w.y + w.h - 54, 0.95, -3) + walker(w.x + 640, w.y + w.h - 50, 1.05, 5), '#151b26'),
+    // The chief among them, years younger: the amber badge on her sleeve, as on the jacket by the wall.
+    rect(w.x + 318, w.y + w.h - 100, 7, 10, AMBER),
     rect(w.x, w.y, w.w, w.h, '#a9e6f5', { rx: 14, opacity: 0.06 }),
     line(seg(w.x + 80, w.y + 20, w.x + 30, w.y + 120) + seg(w.x + 130, w.y + 20, w.x + 60, w.y + 160), '#ffffff', 3, { opacity: 0.12 }),
     line(`M${w.x - 14} ${w.y - 14}H${w.x + w.w + 14}`, RIM, 2.5),
+    // The notice board: the crew photo (a row of small figures, the chief in the middle with the tuner) and the chief's
+    // handwritten run plan (a pale sheet with scribbled lines), pinned in amber.
+    rect(b.x, b.y, b.w, b.h, SEAM, { rx: 8 }),
+    rect(b.x + 10, b.y + 10, b.w - 20, b.h - 20, '#3a3326', { rx: 4 }),
+    rect(b.x + 24, b.y + 30, 110, 80, '#8fa3b9', { transform: `rotate(-3 ${b.x + 79} ${b.y + 70})` }),
+    path(walker(b.x + 46, b.y + 104, 0.45, 2) + walker(b.x + 66, b.y + 104, 0.45, -2) + walker(b.x + 79, b.y + 102, 0.5, 1) + walker(b.x + 92, b.y + 104, 0.45, 2) + walker(b.x + 112, b.y + 104, 0.45, -1), '#1c2431', { transform: `rotate(-3 ${b.x + 79} ${b.y + 70})` }),
+    rect(b.x + 150, b.y + 24, 78, 120, '#e8eef4', { transform: `rotate(4 ${b.x + 189} ${b.y + 84})` }),
+    line(range(6).map((i) => `M${b.x + 160} ${b.y + 44 + i * 16}q10 -5 20 0t20 0t${i % 2 ? 10 : 18} 0`).join(''), '#3b4a60', 2.5, { fill: 'none', transform: `rotate(4 ${b.x + 189} ${b.y + 84})` }),
+    path(ell(b.x + 79, b.y + 30, 5, 5) + ell(b.x + 189, b.y + 26, 5, 5), AMBER),
+    line(`M${b.x} ${b.y}H${b.x + b.w}`, RIM, 2.5),
     // Ilo's speaker.
     rect(sp.x, sp.y, sp.w, sp.h, SEAM, { rx: 12 }),
     rect(sp.x + 12, sp.y + 12, sp.w - 24, sp.h - 24, STEEL_D, { rx: 8 }),
