@@ -13,6 +13,7 @@ import type { Adventure, Rule, Verb } from './types';
  *   room.<room>.solved.<stage> | .failed.<stage>   (stage = index; `failed` only for stages with a failure)
  *   obj.<object>.<state> | obj.<object>.blocked.<n>  (a time object's state description; a refused power)
  *   era.<era>.name   (the era badge in the scene header)
+ *   hs.<scene>.<hotspot>.way.<use|take>   (optional: the label of a way-on button in a time room)
  *
  * `<n>` is the index of the rule in its list. Ids contain no dots, so keys are unambiguous.
  */
@@ -41,6 +42,20 @@ export const roomKey = (room: string, outcome: 'solved' | 'failed', stage: numbe
 export const objStateKey = (obj: string, state: string): string => `obj.${obj}.${state}`;
 export const blockedKey = (obj: string, n: number): string => `obj.${obj}.blocked.${n}`;
 export const eraKey = (era: string): string => `era.${era}.name`;
+/**
+ * The optional label of a place's way-on button in a time room (§ 9.8 T3), per verb: "Crawl through", "Take the
+ * core". Not required (the button falls back to the place's name); once the reference locale has one, every
+ * locale must (checker).
+ */
+export const wayKey = (scene: string, hs: string, verb: 'use' | 'take'): string => `hs.${scene}.${hs}.way.${verb}`;
+
+/** Every optional text key an adventure may give: the way labels of the places in its time-room scenes. */
+export function optionalTextKeys(adv: Adventure): string[] {
+  const rooms = new Set((adv.time?.rooms ?? []).map((r) => r.scene));
+  return adv.scenes
+    .filter((scene) => rooms.has(scene.id))
+    .flatMap((scene) => scene.hotspots.flatMap((hs) => (['use', 'take'] as const).filter((v) => hs.on?.[v] !== undefined).map((v) => wayKey(scene.id, hs.id, v))));
+}
 
 /** Every text key the adventure can show, in a stable order (the reference for translation completeness). */
 export function textKeys(adv: Adventure): string[] {

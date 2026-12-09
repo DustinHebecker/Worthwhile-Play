@@ -8,4 +8,29 @@ export * from './text';
 export { defineAdventureGame, type AdventureGameOptions } from './define';
 export { plainArt, shapeElement, svg, SVG_NS, VIEW_BOX, type ArtProvider } from './view/art';
 export { ADVENTURE_UI_MESSAGES, withAdventureMessages } from './view/messages';
-export { browserSpeech, createAdventureView, intervalScheduler, popoverPlacement, shapeBox, TEMPO_MS, TIME_GLYPHS, type AdventureViewOptions, type Catalogue, type Scheduler, type Speech, type Tempo } from './view/view';
+export {
+  anchorAt,
+  browserSpeech,
+  COACH_STEPS,
+  createAdventureView,
+  edgeAnchor,
+  effective,
+  fitInto,
+  intervalScheduler,
+  nearestEdge,
+  popoverPlacement,
+  shapeBox,
+  stageMinWidth,
+  TEMPO_MS,
+  TIME_GLYPHS,
+  waysOf,
+  type AdventureViewOptions,
+  type Catalogue,
+  type Edge,
+  type ScreenBox,
+  type CoachStep,
+  type Scheduler,
+  type Speech,
+  type Tempo,
+  type Way
+} from './view/view';

@@ -60,18 +60,32 @@ const setup = (opts: { reducedMotion?: boolean; from?: AdventureState } = {}) =>
   return { ctx, inst, root, q, click, at, state, run };
 };
 
-describe('time panel', () => {
-  it('appears only in a time room in progress', () => {
+/** Opens a place's menu in the list of things (if not open yet) and presses one of its buttons. */
+const inMenu = (v: ReturnType<typeof setup>, hs: string, id: string) => {
+  if (!v.q(id)) v.click(`hs-${hs}`);
+  v.click(id);
+};
+
+describe('time bar and the device in words', () => {
+  it('appear only in a time room in progress; the words are a closed panel', () => {
     const v = setup();
+    expect(v.q('time-bar')).toBeNull();
     expect(v.q('time-panel')).toBeNull();
     v.at('duct-door', 'use');
-    expect(v.q('time-panel')).not.toBeNull();
-    expect(v.q('time-panel')?.querySelector('h3')?.textContent).toBe('Time device');
+    expect(v.q('time-bar')?.getAttribute('aria-label')).toBe('Time device');
+    const panel = v.q('time-panel');
+    expect(panel?.tagName).toBe('DETAILS');
+    expect(panel?.hasAttribute('open')).toBe(false);
+    expect(panel?.querySelector('summary')?.textContent).toBe('Time device: every state in words');
+    // The bar sits right under the picture, before the outcome.
+    const order = [...v.root.querySelectorAll('.wp-adv__figure, [data-testid="time-bar"], [data-testid="outcome"]')].map((e) => e.getAttribute('data-testid') ?? 'figure');
+    expect(order).toEqual(['figure', 'time-bar', 'outcome']);
     v.at('back', 'use');
+    expect(v.q('time-bar')).toBeNull();
     expect(v.q('time-panel')).toBeNull();
   });
 
-  it('shows the beat, the capacity and every object with its state in words; marks are a glyph plus a word', () => {
+  it('the bar shows the beat and the capacity; the words show every object with its state, marks as glyph plus word', () => {
     const v = setup();
     v.at('duct-door', 'use');
     expect(v.q('time-beat')?.textContent).toBe('Beat: 0');
@@ -81,102 +95,193 @@ describe('time panel', () => {
     const mark = v.q('time-marked-fan');
     expect(mark?.textContent).toBe('◆ marked');
     expect(mark?.querySelector('[aria-hidden="true"]')?.textContent).toBe('◆');
-    // An unmarked object: its state, and that the device does not reach it — no buttons.
     expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.out');
     expect(v.q('time-marked-passage')).toBeNull();
     expect(v.q('time-obj-passage')?.textContent).toContain('not marked');
-    expect(v.q('time-obj-passage')?.querySelector('button')).toBeNull();
+    expect(v.q('time-panel')?.querySelector('button')).toBeNull();
     // The picture marks the place too (decoration only).
     expect(v.q('mark-fan')?.textContent).toBe('◆');
     expect(v.q('mark-fan')?.getAttribute('aria-hidden')).toBe('true');
     expect(v.q('mark-passage')).toBeNull();
   });
 
-  it('only granted powers get buttons; one the object does not react to stays focusable, says why and explains when pressed', () => {
+  it('a capacity is shown only once a lasting power is granted', () => {
+    const v = setup({ from: { ...played([{ a: 'use', hs: 'duct-door' }]), flags: { capacity: 1 } } });
+    expect(v.q('time-beat')).not.toBeNull();
+    expect(v.q('time-capacity')).toBeNull();
+  });
+});
+
+describe('the device in the menu of a place', () => {
+  it('shows the state, then only the powers the object is marked for; an unmarked thing gets no powers', () => {
     const v = setup();
     v.at('duct-door', 'use');
-    expect(v.q('time-hold-fan')?.getAttribute('aria-disabled')).toBeNull();
+    v.click('hs-fan');
+    expect(v.q('menu-state-fan')?.textContent).toBe('en:obj.fan.p0');
     expect(v.q('time-hold-fan')?.textContent).toBe('‖ Hold');
-    const slow = v.q('time-slow-fan');
-    expect(slow?.getAttribute('aria-disabled')).toBe('true');
-    expect(slow?.hasAttribute('disabled')).toBe(false);
-    expect(slow?.textContent).toBe('◁ Slowdoes not react');
-    expect(slow?.querySelector('.wp-adv__why')?.textContent).toBe('does not react');
+    expect(v.q('time-hold-fan')?.getAttribute('aria-disabled')).toBeNull();
+    // Slow is granted but the fan is not marked for it: not offered at all (no disabled clutter).
+    expect(v.q('time-slow-fan')).toBeNull();
     expect(v.q('time-hasten-fan')).toBeNull();
     expect(v.q('time-frames-fan')).toBeNull();
-    const before = v.state();
-    v.click('time-slow-fan');
-    expect(v.q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.not-marked']);
-    expect(v.state()).toEqual(before);
-    expect(v.ctx.saveRequests()).toBe(1);
+    // The device part comes first, before the verbs.
+    const ids = [...(v.q('hs-fan')?.parentElement?.querySelectorAll('[data-testid]') ?? [])].map((e) => e.getAttribute('data-testid'));
+    expect(ids.indexOf('time-hold-fan')).toBeLessThan(ids.indexOf('act-examine-fan'));
+    v.click('hs-fan');
+    v.click('hs-crawl');
+    expect(v.q('menu-state-passage')?.textContent).toBe('en:obj.passage.out');
+    expect(v.root.querySelector('[data-testid^="time-hold-"], [data-testid^="time-slow-"]')).toBeNull();
   });
 
-  it('a power dispatches its action; the effect shows as glyph and word, with a free release; capacity counts it', () => {
+  it('a power dispatches its action; the effect shows in the menu, as a badge on the picture and in words; capacity counts it', () => {
     const v = setup();
     v.at('duct-door', 'use');
-    v.click('time-hold-fan');
+    inMenu(v, 'fan', 'time-hold-fan');
     expect(v.run()?.effects).toEqual({ fan: 'hold' });
+    // From the list, the menu stays open: the release replaces the power.
+    expect(v.q('menu-state-fan')?.textContent).toBe('en:obj.fan.p0 · ‖ held');
+    expect(v.q('time-hold-fan')).toBeNull();
+    expect(v.q('time-release-fan')?.textContent).toBe('✕ Let go (held)');
     expect(v.q('time-effect-fan')?.textContent).toBe('‖ held');
     expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 1 of 1');
-    expect(v.q('mark-fan')?.textContent).toBe('◆ ‖');
-    expect(v.q('time-hold-fan')).toBeNull();
-    expect(v.q('time-release-fan')?.textContent).toBe('Release (held)');
+    // On the picture: the badge replaces the mark.
+    expect(v.q('mark-fan')).toBeNull();
+    const chip = v.q('chip-fan');
+    expect(chip?.textContent).toBe('‖ held ✕');
+    expect(chip?.getAttribute('aria-label')).toBe('Let go of en:hs.duct.fan.name (held)');
     const beat = v.run()?.beat;
     v.click('time-release-fan');
     expect(v.run()?.effects).toEqual({});
     expect(v.run()?.beat).toBe(beat);
     expect(v.q('time-effect-fan')).toBeNull();
+    expect(v.q('chip-fan')).toBeNull();
     expect(v.ctx.saveRequests()).toBe(3);
   });
 
-  it('capacity: a second lasting effect is refused, explained on the button and in full when pressed', () => {
+  it('the badge on the picture lets go with one tap', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    inMenu(v, 'fan', 'time-hold-fan');
+    v.click('chip-fan');
+    expect(v.run()?.effects).toEqual({});
+    expect(v.q('outcome')?.textContent).toContain('en:hs.duct.fan.name released.');
+  });
+
+  it('on the picture: a tap on the object opens its popover with the powers; a power closes it', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const pop = v.q('popover');
+    expect(pop?.querySelector('[data-testid="time-hold-fan"]')).not.toBeNull();
+    expect(pop?.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.fan.p0');
+    v.click('time-hold-fan');
+    expect(v.run()?.effects).toEqual({ fan: 'hold' });
+    expect(v.q('popover')).toBeNull();
+    expect(v.q('chip-fan')).not.toBeNull();
+  });
+
+  it('capacity full: the powers say whom to let go of, and that release is right there', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
-    v.click('time-hasten-cell');
+    inMenu(v, 'cell', 'time-hasten-cell');
     expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 1 of 1');
+    v.click('hs-cell');
+    v.click('hs-vine');
     for (const p of ['hold', 'slow', 'hasten']) {
       expect(v.q(`time-${p}-vine`)?.getAttribute('aria-disabled'), p).toBe('true');
-      expect(v.q(`time-${p}-vine`)?.textContent, p).toContain('all effects in use');
+      expect(v.q(`time-${p}-vine`)?.querySelector('.wp-adv__why')?.textContent, p).toBe('let go of en:hs.garden.cell.name first');
     }
+    expect(v.q('time-letgo-cell')?.textContent).toBe('✕ Let go of en:hs.garden.cell.name (hastened)');
     v.click('time-slow-vine');
     expect(v.q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.capacity']);
     expect(v.run()?.effects).toEqual({ cell: 'hasten' });
+    v.click('time-letgo-cell');
+    expect(v.run()?.effects).toEqual({});
+    expect(v.q('time-letgo-cell')).toBeNull();
+    expect(v.q('time-slow-vine')?.getAttribute('aria-disabled')).toBeNull();
   });
+});
 
-  it('wait 1 beat and the chooser up to 24 beats', () => {
+describe('waiting and resetting', () => {
+  it('Next beat (also the key N) lets one beat pass; several beats wait in the closed "More"', () => {
     const v = setup();
     v.at('duct-door', 'use');
+    const next = v.q('time-wait-1');
+    expect(next?.textContent).toBe('Next beat ▸ N');
+    expect(next?.getAttribute('aria-keyshortcuts')).toBe('N');
+    expect(next?.classList.contains('wp-adv__btn--primary')).toBe(true);
     v.click('time-wait-1');
     expect(v.q('time-beat')?.textContent).toBe('Beat: 1');
     expect(v.q('time-state-fan')?.textContent).toBe('en:obj.fan.p1');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    expect(v.run()?.beat).toBe(2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'N', bubbles: true }));
+    expect(v.run()?.beat).toBe(3);
+    const more = v.q('time-more');
+    expect(more?.tagName).toBe('DETAILS');
+    expect(more?.hasAttribute('open')).toBe(false);
+    expect(more?.querySelector('summary')?.textContent).toBe('More: wait several beats');
     const select = v.q('time-wait-count') as HTMLSelectElement;
+    expect(more?.contains(select)).toBe(true);
     expect([...select.options].map((o) => o.value)).toEqual(Array.from({ length: 23 }, (_, i) => String(i + 2)));
     expect(select.closest('label')?.textContent).toContain('Beats:');
     select.value = '24';
     select.dispatchEvent(new Event('change'));
     v.click('time-wait');
-    expect(v.run()?.beat).toBe(25);
+    expect(v.run()?.beat).toBe(27);
     expect((v.q('time-wait-count') as HTMLSelectElement).value).toBe('24');
+  });
+
+  it('the key N does nothing with a modifier, while choosing in a field, outside a time room, or while paused', () => {
+    const v = setup();
+    const press = (init: KeyboardEventInit, target: EventTarget = document) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+    press({ key: 'n' });
+    expect(v.state().actions).toBe(0);
+    v.at('duct-door', 'use');
+    press({ key: 'n', ctrlKey: true });
+    press({ key: 'n', metaKey: true });
+    press({ key: 'n', altKey: true });
+    press({ key: 'm' });
+    press({ key: 'n' }, v.q('time-wait-count') as HTMLElement);
+    expect(v.run()?.beat).toBe(0);
+    const handled = new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true });
+    handled.preventDefault();
+    document.dispatchEvent(handled);
+    expect(v.run()?.beat).toBe(0);
+    v.inst.pause();
+    press({ key: 'n' });
+    expect(v.run()?.beat).toBe(0);
+    v.inst.resume();
+    v.q('time-reset')?.focus();
+    press({ key: 'n' });
+    expect(v.run()?.beat).toBe(1);
+    // The focus stays where the player had it.
+    expect(document.activeElement).toBe(v.q('time-reset'));
+    v.inst.dispose();
+    press({ key: 'n' });
   });
 
   it('Reset room restores the entry state of the stage (free)', () => {
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait-1');
-    v.click('time-hold-fan');
+    inMenu(v, 'fan', 'time-hold-fan');
     v.click('time-reset');
     expect(v.run()).toEqual({ id: 'duct', beat: 0, objects: { fan: 0, passage: 0 }, effects: {}, history: {} });
     expect(v.q('time-beat')?.textContent).toBe('Beat: 0');
+    // A reset is not a change the room made: no "what changed" line.
+    expect(v.q('outcome')?.textContent).toBe('');
   });
 
-  it('a failed room says so in the outcome and puts Reset room first, prominently; reset clears it', () => {
+  it('a failed room says so and puts Reset room first, prominently; reset clears it', () => {
     const v = setup();
     v.at('lab-door', 'use');
     expect(v.q('time-failed')).toBeNull();
     v.at('plate', 'use');
     v.click('time-wait-1');
-    expect(v.q('outcome')?.textContent).toBe('en:room.lab.failed.0');
+    expect(v.q('outcome')?.firstElementChild?.textContent).toBe('en:room.lab.failed.0');
     const failed = v.q('time-failed');
     expect(failed?.textContent).toContain('Nothing is lost.');
+    expect(v.q('time-bar')?.contains(failed ?? null)).toBe(true);
     expect(failed?.querySelector('[data-testid="time-reset"]')?.classList.contains('wp-adv__btn--primary')).toBe(true);
     expect(v.root.querySelectorAll('[data-testid="time-reset"]').length).toBe(1);
     v.click('time-reset');
@@ -184,16 +289,16 @@ describe('time panel', () => {
     expect(v.q('time-reset')?.classList.contains('wp-adv__btn--primary')).toBe(false);
   });
 
-  it('a solved room shows its text in the outcome; the panel goes with the room', () => {
+  it('a solved room shows its text in the outcome; the bar goes with the room', () => {
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait');
-    v.click('time-hold-fan');
+    inMenu(v, 'fan', 'time-hold-fan');
     v.at('crawl', 'use');
     v.at('crawl', 'use');
     expect(v.q('outcome')?.textContent).toBe('en:hs.duct.crawl.use.0en:room.duct.solved.0');
     expect(v.state().scene).toBe('hall');
-    expect(v.q('time-panel')).toBeNull();
+    expect(v.q('time-bar')).toBeNull();
   });
 
   it('a save from before time rooms shows the room it will start', () => {
@@ -206,9 +311,174 @@ describe('time panel', () => {
   });
 });
 
+describe('ways on, in the picture', () => {
+  it('every place with use or take that is not a device target gets a button labelled with its verb; open ones are solid with ▸', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    expect(v.q('way-fan')).toBeNull();
+    const crawl = v.q('way-crawl');
+    expect(crawl?.classList.contains('wp-adv__way--closed')).toBe(true);
+    expect(crawl?.classList.contains('wp-adv__way--exit')).toBe(false);
+    expect(crawl?.textContent).toBe('en:hs.duct.crawl.way.use (not possible at the moment)');
+    expect(crawl?.querySelector('[dir="auto"]')?.textContent).toBe('en:hs.duct.crawl.way.use');
+    // A way out of the scene: a compact arrow at the picture's nearest edge; without a label, the place's name.
+    const back = v.q('way-back');
+    expect(back?.classList.contains('wp-adv__way--open')).toBe(true);
+    expect(back?.classList.contains('wp-adv__way--exit')).toBe(true);
+    expect(back?.classList.contains('wp-adv__way--left')).toBe(true);
+    expect(back?.textContent).toBe('← en:hs.duct.back.name');
+    expect(back?.querySelector('[aria-hidden="true"]')?.textContent).toBe('←');
+    expect(back?.style.getPropertyValue('left')).toBe('0.375rem');
+    // Its label is also its accessible name and tooltip (it may shrink to the arrow on a narrow picture).
+    expect(back?.getAttribute('aria-label')).toBe('en:hs.duct.back.name');
+    expect(back?.getAttribute('title')).toBe('en:hs.duct.back.name');
+    expect(back?.classList.contains('wp-adv__way--compact')).toBe(false);
+    expect(crawl?.hasAttribute('aria-label')).toBe(false);
+    expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--time')).toBe(true);
+    expect(v.q('spot-fan')?.getAttribute('class')).toContain('wp-adv__spot--device');
+    expect(v.q('spot-crawl')?.getAttribute('class')).not.toContain('wp-adv__spot--device');
+    // Pressing a closed way still tries it (and says why nothing happens).
+    v.click('way-crawl');
+    expect(v.run()?.beat).toBe(1);
+    expect(v.q('outcome')?.textContent).toContain('en:hs.duct.crawl.use.2');
+  });
+
+  it('a way the last action made possible pulses once (no badge) and a neutral line says so; the next action clears it', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('time-wait');
+    expect(v.q('way-crawl')?.classList.contains('wp-adv__way--closed')).toBe(true);
+    inMenu(v, 'fan', 'time-hold-fan');
+    const crawl = v.q('way-crawl');
+    expect(crawl?.classList.contains('wp-adv__way--open')).toBe(true);
+    expect(crawl?.classList.contains('wp-adv__way--fresh')).toBe(true);
+    expect(crawl?.textContent).toBe('en:hs.duct.crawl.way.use ▸');
+    expect([...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(['Beat 3: en:hs.duct.fan.name held.', 'You could try now: en:hs.duct.crawl.way.use']);
+    v.click('way-crawl');
+    expect(v.q('way-crawl')?.classList.contains('wp-adv__way--fresh')).toBe(false);
+    expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.inside');
+    v.click('way-crawl');
+    expect(v.state().scene).toBe('hall');
+    expect(v.root.querySelector('.wp-adv__way')).toBeNull();
+    expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--time')).toBe(false);
+  });
+
+  it('after each beat one line says what changed, by name and state in words', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('time-wait-1');
+    expect([...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(['Beat 1: you wait.', 'en:hs.duct.fan.name – en:obj.fan.p1']);
+  });
+
+  it('take is offered when use is not (the sample), and the way follows what works now', () => {
+    const v = setup();
+    v.at('lab-door', 'use');
+    const sample = v.q('way-sample');
+    expect(sample?.classList.contains('wp-adv__way--closed')).toBe(true);
+    v.click('way-plate');
+    expect(v.q('way-sample')?.classList.contains('wp-adv__way--open')).toBe(true);
+    v.click('way-sample');
+    expect(v.q('time-state-sample')?.textContent).toBe('en:obj.sample.carried');
+  });
+
+  it('no ways, badges or tips in a scene without a room; its picture keeps the stylesheet width', () => {
+    const v = setup();
+    expect(v.root.querySelector('.wp-adv__way, .wp-adv__chip, [data-testid="coach"]')).toBeNull();
+    expect((v.root.querySelector('.wp-adv__stage') as HTMLElement).style.getPropertyValue('inline-size')).toBe('');
+  });
+
+  it('exits shrink to their arrow on a narrow picture or where their label would cover something', () => {
+    const rect = (x: number, y: number, w: number, h: number) => new DOMRect(x, y, w, h);
+    const boxes = new Map<string, DOMRect>();
+    const real = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return boxes.get(this.getAttribute('data-testid') ?? this.getAttribute('class') ?? '') ?? rect(0, 0, 0, 0);
+    };
+    try {
+      const v = setup();
+      boxes.set('wp-adv__stage', rect(0, 0, 400, 225));
+      v.at('duct-door', 'use');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(true);
+      expect(v.q('way-crawl')?.classList.contains('wp-adv__way--compact')).toBe(false);
+      // Wide picture: only an exit that covers a device target shrinks.
+      boxes.set('wp-adv__stage', rect(0, 0, 900, 506));
+      boxes.set('way-back', rect(10, 200, 120, 44));
+      boxes.set('spot-fan', rect(300, 100, 150, 300));
+      v.click('time-wait-1');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(false);
+      boxes.set('spot-fan', rect(100, 150, 150, 300));
+      v.click('time-wait-1');
+      expect(v.q('way-back')?.classList.contains('wp-adv__way--compact')).toBe(true);
+    } finally {
+      Element.prototype.getBoundingClientRect = real;
+    }
+  });
+
+  it('in a time room the picture is as narrow as its places without a way allow', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    // Every fixture place is 200 × 200: 44 × 1600 / 200 = 352 px (the ways do not count, the fan does).
+    expect((v.root.querySelector('.wp-adv__stage') as HTMLElement).style.getPropertyValue('inline-size')).toBe('max(100%, 352px)');
+  });
+});
+
+describe('first-time tips', () => {
+  it('walk through device, beat and way once, each done by doing it; then they are gone', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    const tip = () => v.q('coach')?.querySelector('p')?.textContent;
+    expect(tip()).toBe(`Tip 1 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.power']}`);
+    expect(v.q('coach')?.getAttribute('aria-label')).toBe('Tips for time rooms');
+    expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--coach')).toBe(true);
+    v.click('time-wait-1');
+    v.click('time-wait-1');
+    // Waiting first did the second tip; the first is still open.
+    expect(tip()).toContain('Tip 1 of 3');
+    inMenu(v, 'fan', 'time-hold-fan');
+    expect(tip()).toBe(`Tip 3 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.way']}`);
+    expect(v.q('way-crawl')?.classList.contains('wp-adv__coach-target')).toBe(true);
+    expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--coach')).toBe(false);
+    v.click('way-crawl');
+    expect(v.q('coach')).toBeNull();
+  });
+
+  it('Got it moves on (Next beat is pointed at); No more tips ends them', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('coach-next');
+    expect(v.q('coach')?.textContent).toContain('Tip 2 of 3');
+    expect(v.q('time-wait-1')?.classList.contains('wp-adv__coach-target')).toBe(true);
+    v.click('coach-off');
+    expect(v.q('coach')).toBeNull();
+    expect(document.activeElement).toBe(v.q('time-wait-1'));
+    expect(v.q('time-wait-1')?.classList.contains('wp-adv__coach-target')).toBe(false);
+  });
+
+  it('a reloaded room skips what it shows was done; no tips once a time room was solved', () => {
+    const held = setup({ from: played([{ a: 'use', hs: 'duct-door' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hold', obj: 'fan' }]) });
+    expect(held.q('coach')?.textContent).toContain('Tip 3 of 3');
+    held.inst.dispose();
+    const later = setup({ from: played([...STATION_WALKTHROUGH.slice(0, 5), { a: 'use', hs: 'lab-door' }]) });
+    expect(later.q('time-bar')).not.toBeNull();
+    expect(later.q('coach')).toBeNull();
+  });
+
+  it('the tips exist in all 16 locales with their placeholders', () => {
+    for (const [locale, m] of Object.entries(ADVENTURE_UI_MESSAGES)) {
+      for (const k of ['power', 'beat', 'way', 'next', 'off', 'title']) expect(m?.[`adv.coach.${k}`], `${locale} ${k}`).toBeTruthy();
+      expect(m?.['adv.coach.count'], locale).toMatch(/\{n\}.*\{of\}|\{of\}.*\{n\}/);
+      expect(m?.['adv.time.letGo'], locale).toContain('{obj}');
+      expect(m?.['adv.time.why.capacityOf'], locale).toContain('{names}');
+      expect(m?.['adv.time.wayOpen'], locale).toContain('{way}');
+      expect(m?.['adv.time.change'], locale).toMatch(/\{obj\}.*\{state\}/);
+    }
+  });
+});
+
 describe('rewind frames', () => {
-  it('lists remembered changes newest first, each a button that rewinds to it', () => {
+  it('in the list: remembered changes newest first, each a button that rewinds to it', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
+    v.click('hs-vine');
     expect(v.q('time-frames-vine')?.textContent).toBe('↺ Rewind: nothing remembered yet – it has not changed in this room.');
     v.click('time-wait-1');
     v.click('time-wait-1');
@@ -222,20 +492,46 @@ describe('rewind frames', () => {
     expect(v.run()?.history['vine']).toEqual([2, 4]);
   });
 
-  it('an object that is not rewindable says so; one under an effect asks for the release first', () => {
+  it('on the picture: a second step, like the clues, with a way back', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
-    expect(v.q('time-rewind-cell')?.getAttribute('aria-disabled')).toBe('true');
-    expect(v.q('time-rewind-cell')?.textContent).toBe('↺ Rewinddoes not react');
-    v.click('time-hasten-vine');
-    expect(v.q('time-rewind-vine')?.getAttribute('aria-disabled')).toBe('true');
-    expect(v.q('time-rewind-vine')?.textContent).toContain('release its effect first');
+    v.click('time-wait-1');
+    v.click('time-wait-1');
+    const tap = (id: string) => v.q(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    tap('spot-vine');
+    expect(v.q('popover')?.querySelector('[data-testid="time-rewind-vine-1"]')).toBeNull();
+    expect(v.q('time-rewind-open-vine')?.textContent).toBe('↺ Rewind …');
+    v.click('time-rewind-open-vine');
+    expect(v.q('popover')?.querySelector('[data-testid="time-rewind-vine-2"]')).not.toBeNull();
+    expect(v.q('time-hold-vine')).toBeNull();
+    v.click('back-vine');
+    expect(v.q('time-hold-vine')).not.toBeNull();
+    v.click('time-rewind-open-vine');
+    v.click('time-rewind-vine-2');
+    expect(v.run()?.history['vine']).toEqual([2]);
+    expect(v.q('popover')).toBeNull();
+    // Nothing remembered yet: the popover says so in place of the second step.
+    const w = setup({ from: played(GARDEN_ENTRY) });
+    w.q('spot-vine')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(w.q('time-rewind-open-vine')).toBeNull();
+    expect(w.q('time-frames-vine')?.textContent).toContain('nothing remembered yet');
   });
 
-  it('keyboard: frames are buttons in reading order; when the pressed frame is gone, focus moves to waiting', () => {
+  it('an object that is not rewindable has no rewind; one under an effect offers only its release', () => {
+    const v = setup({ from: played(GARDEN_ENTRY) });
+    v.click('hs-cell');
+    expect(v.q('time-frames-cell')).toBeNull();
+    v.click('hs-cell');
+    inMenu(v, 'vine', 'time-hasten-vine');
+    expect(v.q('time-frames-vine')).toBeNull();
+    expect(v.q('time-release-vine')).not.toBeNull();
+  });
+
+  it('keyboard: frames are buttons in reading order; when the pressed frame is gone, focus moves to Next beat', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
     v.click('time-wait-1');
     v.click('time-wait-1');
     expect(document.activeElement).toBe(v.q('time-wait-1'));
+    v.click('hs-vine');
     const frame = v.q('time-rewind-vine-2') as HTMLButtonElement;
     expect(frame.tagName).toBe('BUTTON');
     expect(frame.type).toBe('button');
@@ -244,12 +540,13 @@ describe('rewind frames', () => {
     expect(v.run()?.history['vine']).toEqual([2]);
     expect(v.q('time-rewind-vine-2')).toBeNull();
     expect(document.activeElement).toBe(v.q('time-wait-1'));
-    // A power pressed by keyboard hands the focus to the release button that replaces it, and back to the row's first power.
+    // A power pressed by keyboard hands the focus to the release button that replaces it, and back to the first power.
+    v.click('hs-cell');
     v.q('time-hasten-cell')?.focus();
     v.click('time-hasten-cell');
     expect(document.activeElement).toBe(v.q('time-release-cell'));
     v.click('time-release-cell');
-    expect(document.activeElement).toBe(v.q('time-hold-cell'));
+    expect(document.activeElement).toBe(v.q('time-slow-cell'));
   });
 });
 
@@ -286,6 +583,24 @@ describe('real-time clock', () => {
     expect(mc.timers).toEqual([]);
     expect(document.activeElement).toBe(v.q('clock-start'));
     expect(v.run()?.beat).toBe(3);
+  });
+
+  it('the clock lives in the closed "More"; while it runs, the bar offers Pause (focus then goes to Next beat)', () => {
+    const v = inLab();
+    expect(v.q('time-more')?.querySelector('summary')?.textContent).toBe('More: wait several beats, real-time clock');
+    expect(v.q('time-more')?.contains(v.q('clock'))).toBe(true);
+    expect(v.q('clock-bar-pause')).toBeNull();
+    v.click('clock-start');
+    expect(v.q('time-bar')?.contains(v.q('clock-bar-pause'))).toBe(true);
+    // An open "More" is not a menu: the clock keeps running.
+    v.q('time-more')?.setAttribute('open', '');
+    mc.fire();
+    expect(v.run()?.beat).toBe(1);
+    expect(v.q('time-more')?.hasAttribute('open')).toBe(true);
+    v.click('clock-bar-pause');
+    expect(mc.timers).toEqual([]);
+    expect(v.q('clock-bar-pause')).toBeNull();
+    expect(document.activeElement).toBe(v.q('time-wait-1'));
   });
 
   it('half tempo; switching while running keeps it running at the new tempo', () => {
@@ -423,31 +738,33 @@ describe('real-time clock', () => {
 
 describe('time outcome lines', () => {
   it('wait, hold, slow, hasten and release each replace the old outcome with a line naming the beat (and object)', () => {
+    const first = (v: ReturnType<typeof setup>) => v.q('outcome')?.firstElementChild?.textContent;
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait-1');
-    expect(v.q('outcome')?.textContent).toBe('Beat 1: you wait.');
-    v.click('time-hold-fan');
+    expect(first(v)).toBe('Beat 1: you wait.');
+    inMenu(v, 'fan', 'time-hold-fan');
     expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name held.');
     v.click('time-release-fan');
     expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name released.');
     v.inst.dispose();
     const lab = setup();
     lab.at('lab-door', 'use');
-    lab.click('time-slow-shutter');
+    inMenu(lab, 'shutter', 'time-slow-shutter');
     expect(lab.q('outcome')?.textContent).toBe('Beat 1: en:hs.lab.shutter.name slowed.');
     lab.click('clock-step');
-    expect(lab.q('outcome')?.textContent).toBe('Beat 2: you wait.');
+    expect(first(lab)).toBe('Beat 2: you wait.');
     lab.inst.dispose();
     const garden = setup({ from: played(GARDEN_ENTRY) });
-    garden.click('time-hasten-cell');
-    expect(garden.q('outcome')?.textContent).toBe(`Beat ${garden.run()?.beat}: en:hs.garden.cell.name hastened.`);
+    inMenu(garden, 'cell', 'time-hasten-cell');
+    expect(first(garden)).toBe(`Beat ${garden.run()?.beat}: en:hs.garden.cell.name hastened.`);
   });
 
   it('a clock tick never writes the line: the last outcome stays', () => {
     const v = setup();
     v.at('lab-door', 'use');
-    v.click('time-slow-shutter');
+    inMenu(v, 'shutter', 'time-slow-shutter');
+    v.click('hs-shutter');
     const said = v.q('outcome')?.textContent;
     v.click('clock-start');
     mc.fire(3);
@@ -471,20 +788,29 @@ describe('time outcome lines', () => {
 describe('time texts', () => {
   it('the panel uses only translated interface texts', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
-    v.click('time-hasten-cell');
+    inMenu(v, 'cell', 'time-hasten-cell');
+    v.click('hs-vine');
     v.click('time-wait-1');
+    v.click('time-wait-1');
+    v.q('spot-vine')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     v.inst.dispose();
     const w = setup();
     w.at('lab-door', 'use');
     w.at('plate', 'use');
     w.click('time-wait-1');
-    expect([...v.ctx.missingKeys, ...w.ctx.missingKeys]).toEqual([]);
+    const d = setup();
+    d.at('duct-door', 'use');
+    d.click('coach-next');
+    d.click('coach-off');
+    d.click('time-wait-1');
+    expect([...v.ctx.missingKeys, ...w.ctx.missingKeys, ...d.ctx.missingKeys]).toEqual([]);
   });
 
   it('interface texts never speak of left or right', () => {
     const en = ADVENTURE_UI_MESSAGES.en ?? {};
     const time = Object.entries(en).filter(([k]) => k.startsWith('adv.time.'));
     expect(time.length).toBeGreaterThan(30);
+    for (const [k, v] of Object.entries(en).filter(([x]) => x.startsWith('adv.coach.') || x.startsWith('adv.way.'))) expect(v, k).not.toMatch(/\b(left|right)\b/i);
     for (const [k, v] of time) expect(v, k).not.toMatch(/\b(left|right)\b/i);
   });
 });
