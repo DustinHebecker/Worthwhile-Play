@@ -280,8 +280,9 @@ export const ADVENTURE_B: Adventure = {
       id: 'duct',
       region: 'station',
       era: 'now',
-      // Ilo, through the tuner, says what the device does here and which fan to watch (every entry: it is the advice).
-      onEnter: [{}],
+      // Ilo, through the tuner, says what the device does here and which fan to watch (every entry while the room is
+      // unsolved: it is the advice); once crossed (the map in chapter 4), a plain line.
+      onEnter: [{ when: { not: { room: 'duct' } } }, {}],
       hotspots: [
         { id: 'back', shape: SHAPES.duct.back, on: { use: [{ then: [{ go: 'bay' }] }] } },
         { id: 'fan-a', shape: SHAPES.duct['fan-a'] },
@@ -306,7 +307,8 @@ export const ADVENTURE_B: Adventure = {
       id: 'ring',
       region: 'station',
       era: 'now',
-      onEnter: [{ when: { not: { room: 'lab' } } }, {}],
+      // Arrival from the duct; back from the lab with the core; otherwise (the map in chapter 4) the ring, steady now.
+      onEnter: [{ when: { not: { room: 'lab' } } }, { when: { has: 'core' } }, {}],
       hotspots: [
         // Story only, so it learns nothing (an optional clue would multiply every later chapter's states for the checker).
         // The fold, looked at: the same corridor years ago, the chief among the crew; gone in chapter 4.

@@ -26,6 +26,7 @@ import {
   FOUND_SPINE_WALK,
   GUN_WALK,
   HILL_WALK,
+  LAB_WALK,
   HOIST_WALK,
   LATE_LOCK_WALK,
   LATE_LOG_WALK,
@@ -94,7 +95,7 @@ const NOW_IDS = {
   goals: NOW_GOALS.map((g) => g.id),
   clues: ['founding', 'core-way', 'anchor-stone', 'third-slot']
 };
-const CHAPTER_4_BAY_KEYS = ['scene.bay.enter.2', 'scene.bay.enter.3', 'hs.bay.console.talk.1', 'hs.bay.log.examine.1', 'hs.bay.door.use.1', 'hs.ring.speaker.talk.1', 'hs.ring.window.examine.1'];
+const CHAPTER_4_BAY_KEYS = ['scene.bay.enter.2', 'scene.bay.enter.3', 'hs.bay.console.talk.1', 'hs.bay.log.examine.1', 'hs.bay.door.use.1', 'hs.ring.speaker.talk.1', 'hs.ring.window.examine.1', 'scene.ring.enter.2', 'scene.duct.enter.1'];
 const isChapter4Key = (k: string): boolean =>
   CHAPTER_4_BAY_KEYS.includes(k) ||
   NOW_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
@@ -199,6 +200,17 @@ describe('Adventure B (chapters 1–7): content', () => {
       expect(texts[l]?.['scene.duct.enter.0'], l).toBeTruthy();
       expect(texts[l]?.['obj.crawler.pushed-a'], l).toBeTruthy();
     }
+  });
+
+  it('chapter 4: the chapter-1 ring and duct, reached by the map, greet you as they are now (no core in your arms, no fan advice)', () => {
+    const changed = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK]);
+    expect(changed.scene).toBe('bay');
+    const ring = play([{ a: 'travel', scene: 'ring' }], changed);
+    expect(ring.log.at(-1)).toBe('scene.ring.enter.2');
+    expect(play([{ a: 'examine', hs: 'window' }], ring).log.at(-1)).toBe('hs.ring.window.examine.1');
+    expect(play([{ a: 'travel', scene: 'duct' }], changed).log.at(-1)).toBe('scene.duct.enter.1');
+    // In chapter 1 the core comes back with you from the lab: that arrival keeps its own line.
+    expect(play([...BAY_WALK, ...DUCT_WALK, ...RING_WALK, ...LAB_WALK]).log).toContain('scene.ring.enter.1');
   });
 
   it('ring: the dock takes the chief’s card only once you know what the lab needs (port + recorder → slow)', () => {
