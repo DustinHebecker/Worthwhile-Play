@@ -470,6 +470,7 @@ function ring(state: St): SVGGElement {
   const d = s.dock;
   const ld = s['lab-door'];
   const sp = s.speaker;
+  const b = s.board;
   const dcx = d.x + d.w / 2;
   // The ceiling curves with the ring.
   const curveTop = 'M0 60Q900 150 1600 40';
@@ -501,9 +502,21 @@ function ring(state: St): SVGGElement {
     line(range(9).map((i) => seg(w.x + 30 + i * 105, w.y + 60, w.x + 30 + i * 105, w.y + w.h - 50)).join('') + seg(w.x, w.y + 140, w.x + w.w, w.y + 140), '#2a3648', 2.5, { opacity: 0.7 }),
     path(`M${w.x} ${w.y + w.h - 46}Q${w.x + w.w / 2} ${w.y + w.h - 70} ${w.x + w.w} ${w.y + w.h - 44}V${w.y + w.h}H${w.x}Z`, '#2a3546'),
     path(walker(w.x + 250, w.y + w.h - 52, 1, 4) + walker(w.x + 310, w.y + w.h - 54, 0.95, -3) + walker(w.x + 640, w.y + w.h - 50, 1.05, 5), '#151b26'),
+    // The chief among them, years younger: the amber badge on her sleeve, as on the jacket by the wall.
+    rect(w.x + 318, w.y + w.h - 100, 7, 10, AMBER),
     rect(w.x, w.y, w.w, w.h, '#a9e6f5', { rx: 14, opacity: 0.06 }),
     line(seg(w.x + 80, w.y + 20, w.x + 30, w.y + 120) + seg(w.x + 130, w.y + 20, w.x + 60, w.y + 160), '#ffffff', 3, { opacity: 0.12 }),
     line(`M${w.x - 14} ${w.y - 14}H${w.x + w.w + 14}`, RIM, 2.5),
+    // The notice board: the crew photo (a row of small figures, the chief in the middle with the tuner) and the chief's
+    // handwritten run plan (a pale sheet with scribbled lines), pinned in amber.
+    rect(b.x, b.y, b.w, b.h, SEAM, { rx: 8 }),
+    rect(b.x + 10, b.y + 10, b.w - 20, b.h - 20, '#3a3326', { rx: 4 }),
+    rect(b.x + 24, b.y + 30, 110, 80, '#8fa3b9', { transform: `rotate(-3 ${b.x + 79} ${b.y + 70})` }),
+    path(walker(b.x + 46, b.y + 104, 0.45, 2) + walker(b.x + 66, b.y + 104, 0.45, -2) + walker(b.x + 79, b.y + 102, 0.5, 1) + walker(b.x + 92, b.y + 104, 0.45, 2) + walker(b.x + 112, b.y + 104, 0.45, -1), '#1c2431', { transform: `rotate(-3 ${b.x + 79} ${b.y + 70})` }),
+    rect(b.x + 150, b.y + 24, 78, 120, '#e8eef4', { transform: `rotate(4 ${b.x + 189} ${b.y + 84})` }),
+    line(range(6).map((i) => `M${b.x + 160} ${b.y + 44 + i * 16}q10 -5 20 0t20 0t${i % 2 ? 10 : 18} 0`).join(''), '#3b4a60', 2.5, { fill: 'none', transform: `rotate(4 ${b.x + 189} ${b.y + 84})` }),
+    path(ell(b.x + 79, b.y + 30, 5, 5) + ell(b.x + 189, b.y + 26, 5, 5), AMBER),
+    line(`M${b.x} ${b.y}H${b.x + b.w}`, RIM, 2.5),
     // Ilo's speaker.
     rect(sp.x, sp.y, sp.w, sp.h, SEAM, { rx: 12 }),
     rect(sp.x + 12, sp.y + 12, sp.w - 24, sp.h - 24, STEEL_D, { rx: 8 }),

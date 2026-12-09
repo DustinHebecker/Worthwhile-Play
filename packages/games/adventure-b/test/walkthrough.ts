@@ -34,12 +34,25 @@ export const DUCT_WALK: readonly Action[] = [
   { a: 'use', hs: 'crawl' }
 ];
 
-/** The outer ring: ask Ilo about the lab, take the chief's card from the jacket, unseal slow at the dock. */
+/**
+ * The outer ring (revised after the owner's playtest, content version 8): look at the fold through the window and at
+ * the chief's run plan, ask Ilo about the lab, the fold and the chief; listen to her recorder on the jacket and take her
+ * card; look through the lab door's port; deduce that the lab needs slow; the card in the dock unseals it.
+ */
 export const RING_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'window' },
+  { a: 'examine', hs: 'board' },
   { a: 'talk', hs: 'speaker' },
   { a: 'choose', option: 'lab' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'fold' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'chief' },
   { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'jacket' },
   { a: 'take', hs: 'jacket' },
+  { a: 'examine', hs: 'lab-door' },
+  { a: 'deduce', x: 'lab-timing', y: 'chief-voice' },
   { a: 'useItem', item: 'card', hs: 'dock' },
   { a: 'use', hs: 'lab-door' }
 ];
