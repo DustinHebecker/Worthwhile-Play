@@ -36,7 +36,7 @@ export interface CheckOptions {
   /**
    * Profiling (tests and docs only): milliseconds per phase are added here — `compile`, `static` (geometry, usage,
    * texts), `explore` (the breadth-first search), `p13` (forward causality, run inside the search), `graph` (dead
-   * ends, coverage, hints), `p17` (stale examine texts), `roomShortest`, `p15`, `minCapacity`, `p16`, `eraTravels`.
+   * ends, coverage, hints), `p17` (stale examine texts and scene descriptions, P17 and P18), `roomShortest`, `p15`, `minCapacity`, `p16`, `eraTravels`.
    */
   readonly timings?: Record<string, number>;
 }
