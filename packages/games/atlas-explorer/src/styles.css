@@ -110,7 +110,8 @@
 .wp-atlas-explorer .ae-dotring.ae-current circle, .wp-atlas-explorer .ae-dotring.ae-place circle, .wp-atlas-explorer .ae-dotring.ae-outline circle { stroke: var(--ae-place); }
 .wp-atlas-explorer .ae-dotring.ae-neighbour circle { stroke: var(--ae-neighbour); stroke-dasharray: 1 3; }
 .wp-atlas-explorer .ae-arrowhead circle { fill: var(--ae-guess); }
-.wp-atlas-explorer .ae-mapbtns { position: absolute; inset-block-start: 0.4rem; inset-inline-end: 0.4rem; display: grid; gap: 0.3rem; }
+/* Below the map, not over it: every point of the world stays tappable (a target under the buttons could not be set). */
+.wp-atlas-explorer .ae-mapbtns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; margin-block-start: 0.4rem; }
 .wp-atlas-explorer .ae-mapbtn { min-inline-size: var(--wp-touch); min-block-size: var(--wp-touch); padding-inline: 0.5rem; font-weight: 700; background: var(--wp-surface); }
 .wp-atlas-explorer .ae-pick {
   position: absolute; inset-block-start: 0.5rem; inset-inline-start: 0.5rem; z-index: 3; display: grid; gap: 0.3rem; padding: 0.6rem;

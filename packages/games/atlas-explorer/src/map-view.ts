@@ -7,7 +7,10 @@
 import type { Translator } from '@wp/game-core';
 import { announce, h } from '@wp/ui';
 import { inside, type Atlas, type Box, type Shape } from './atlas';
-import { EE_X_MAX, EE_Y_MAX, POLAR_CIRCLE, TROPIC, greatCircle, project, unproject } from './geo';
+import { EE_X_MAX, EE_Y_MAX, POLAR_CIRCLE, TROPIC, greatCircle, project, unproject, unprojectNear } from './geo';
+
+/** How far (CSS pixels) outside the map outline a tap still counts as its edge. */
+const EDGE_SLOP_PX = 12;
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 1000;
@@ -272,7 +275,10 @@ export function createMapView(o: MapOptions): MapView {
     setView((x0 + x1) / 2, (y0 + y1) / 2, Math.max(WORLD_W, WORLD_H * aspect) / w, animate);
   };
 
-  /** Client pixel → SVG units → lon/lat (null off the map). */
+  /**
+   * Client pixel → SVG units → lon/lat (null off the map). A tap up to EDGE_SLOP_PX outside the outline counts as its
+   * edge (a target at 180° lies exactly on it, and a finger cannot hit a line).
+   */
   const clientToLonLat = (clientX: number, clientY: number): [number, number] | null => {
     const rect = root.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -280,7 +286,7 @@ export function createMapView(o: MapOptions): MapView {
     const hgt = w / aspect;
     const x = cx - w / 2 + ((clientX - rect.left) / rect.width) * w;
     const y = cy - hgt / 2 + ((clientY - rect.top) / rect.height) * hgt;
-    return unproject(x / S, -y / S);
+    return unprojectNear(x / S, -y / S, (EDGE_SLOP_PX * w) / rect.width / S);
   };
 
   /* ---------- DOM: wrapper, buttons, live region ---------- */
