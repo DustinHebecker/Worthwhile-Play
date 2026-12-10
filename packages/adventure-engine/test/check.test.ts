@@ -77,7 +77,7 @@ describe('checkAdventure: broken content is reported', () => {
   });
 
   it('warns about tiny hotspots and unused items, without failing', () => {
-    const adv = withScene('yard', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'pebble', shape: { x: 0, y: 0, w: 40, h: 300 }, on: { take: [{ then: [{ give: 'pebble' }] }] } }] }));
+    const adv = withScene('yard', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'pebble', shape: { x: 0, y: 0, w: 40, h: 300 }, timeless: true, on: { take: [{ then: [{ give: 'pebble' }] }] } }] }));
     const r = checkAdventure({ ...adv, items: [...adv.items, { id: 'pebble' }] });
     expect(r.errors).toEqual([]);
     expect(r.warnings).toContain('hotspot yard/pebble: smaller than 110×110 (the renderer pads its hit area)');

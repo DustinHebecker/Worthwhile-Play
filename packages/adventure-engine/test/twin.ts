@@ -28,6 +28,8 @@ export interface TwinOptions {
 
 const box = { x: 100, y: 100, w: 200, h: 200 };
 const spot = (id: string, on: Hotspot['on'] = {}): Hotspot => ({ id, shape: box, on });
+/** A control whose (placeholder) description is right in every state (checker rule P17). */
+const control = (id: string, on: Hotspot['on']): Hotspot => ({ ...spot(id, on), timeless: true });
 /** Both gaps open (fan A's also while propped). */
 const gapsOf = (o: TwinOptions): Cond => {
   const a: Cond = { obj: 'fan-a', is: 'p2' };
@@ -72,7 +74,7 @@ export function twin(o: TwinOptions = {}): Adventure {
         region: 'station',
         hotspots: [
           spot('door', { use: [{ when: { not: { room: 'twin' } }, then: [{ go: 'duct' }] }] }),
-          ...(o.prop === true ? [spot('lever', { use: [{ when: { not: { flag: 'propped' } }, then: [{ set: 'propped', to: 1 }] }] })] : [])
+          ...(o.prop === true ? [control('lever', { use: [{ when: { not: { flag: 'propped' } }, then: [{ set: 'propped', to: 1 }] }] })] : [])
         ]
       },
       {
@@ -81,7 +83,7 @@ export function twin(o: TwinOptions = {}): Adventure {
         hotspots: [
           spot('fan-a'),
           spot('fan-b'),
-          spot('crawl', {
+          control('crawl', {
             use: [
               { when: { all: [gaps, { obj: 'passage', is: 'inside' }] }, then: [{ obj: 'passage', to: 'through' }] },
               { when: { all: [gaps, { obj: 'passage', is: 'out' }] }, then: [{ obj: 'passage', to: 'inside' }] },

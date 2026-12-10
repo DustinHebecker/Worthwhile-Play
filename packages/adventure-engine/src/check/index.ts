@@ -6,6 +6,7 @@ import { compile, type Compiled } from '../compile';
 import { MAX_HOPS } from '../engine';
 import { optionalTextKeys, textKeys } from '../text';
 import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power, type Rule, type Shape, type TimeRoom } from '../types';
+import { staleExamine } from './examine';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { forwardCheck, type ForwardCheck } from './forward';
 import { keyOf, moves, type AState, type Move } from './interpret';
@@ -35,7 +36,7 @@ export interface CheckOptions {
   /**
    * Profiling (tests and docs only): milliseconds per phase are added here — `compile`, `static` (geometry, usage,
    * texts), `explore` (the breadth-first search), `p13` (forward causality, run inside the search), `graph` (dead
-   * ends, coverage, hints), `roomShortest`, `p15`, `minCapacity`, `p16`, `eraTravels`.
+   * ends, coverage, hints), `p17` (stale examine texts), `roomShortest`, `p15`, `minCapacity`, `p16`, `eraTravels`.
    */
   readonly timings?: Record<string, number>;
 }
@@ -303,6 +304,7 @@ function dynamicChecks(c: Compiled, x: Exploration, forward: ForwardCheck | null
   }
   if (x.truncated) errors.push(`state budget exceeded: more than ${x.states.length} reachable states — split the content into chapters or simplify a puzzle`);
   const { endings, lengths } = tm('graph', () => graphChecks(c, x, errors, warnings));
+  if (!x.truncated) errors.push(...tm('p17', () => staleExamine(c, x, show)));
   const room = x.truncated ? { rooms: {}, minPowers: {}, minCapacity: {} } : roomChecks(c, x, errors, budget, tm);
   const metrics = {
     states: x.states.length,

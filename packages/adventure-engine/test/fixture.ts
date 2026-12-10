@@ -25,6 +25,8 @@ export const WATCHTOWER: Adventure = {
         {
           id: 'keeper',
           shape: box,
+          // Fixture texts are placeholders: the checker's P17 (stale examine texts) has its own fixtures.
+          timeless: true,
           on: { talk: [{ then: [{ dialogue: 'keeper' }] }] },
           clues: {
             'gate-unwatched': [
@@ -37,6 +39,7 @@ export const WATCHTOWER: Adventure = {
         {
           id: 'window',
           shape: { points: [[1000, 100], [1200, 100], [1100, 300]] },
+          timeless: true,
           on: { use: [{ when: { flag: 'grapnel-hooked' }, then: [{ go: 'tower' }] }, {}] },
           items: { grapnel: [{ then: [{ take: 'grapnel' }, { set: 'grapnel-hooked', to: 1 }] }] }
         }

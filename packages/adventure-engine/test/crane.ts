@@ -56,7 +56,7 @@ export const CRANE: Adventure = {
       id: 'quay',
       region: 'harbour',
       hotspots: [
-        spot('crate', {}, { items: { cargo: [{ when: { all: [{ obj: 'crate', is: 'ground' }, { obj: 'load', is: 'none' }] }, then: [{ obj: 'load', to: 'crate' }] }, {}] } }),
+        spot('crate', {}, { timeless: true, items: { cargo: [{ when: { all: [{ obj: 'crate', is: 'ground' }, { obj: 'load', is: 'none' }] }, then: [{ obj: 'load', to: 'crate' }] }, {}] } }),
         spot('load', {}, { visible: { obj: 'load', is: 'crate' } }),
         spot('jib'),
         spot('yard-gate', { use: [{ then: [{ go: 'yard' }] }] })

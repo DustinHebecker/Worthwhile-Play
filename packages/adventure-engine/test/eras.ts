@@ -63,7 +63,7 @@ export const ERAS: Adventure = {
       region: 'station',
       era: 'past',
       hotspots: [
-        spot('soil', { use: [{ when: { obj: 'seedling', is: 'bag' }, then: [{ obj: 'seedling', to: 'planted' }] }, {}] }),
+        { timeless: true, ...spot('soil', { use: [{ when: { obj: 'seedling', is: 'bag' }, then: [{ obj: 'seedling', to: 'planted' }] }, {}] }) },
         spot('back', { use: [{ then: [{ go: 'hall-past' }] }] })
       ]
     },

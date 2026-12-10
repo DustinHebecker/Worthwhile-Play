@@ -81,6 +81,11 @@ export interface Hotspot {
   readonly items?: Readonly<Record<Id, readonly Rule[]>>;
   /** Showing a known clue to this hotspot (usually a person), by clue id. */
   readonly clues?: Readonly<Record<Id, readonly Rule[]>>;
+  /**
+   * The hotspot's examine text is right in every state, although its own rules change the world (checker rule P17,
+   * design § 8.3): e.g. a hearth that lights a lamp stays the same hearth. Content metadata for the checker only.
+   */
+  readonly timeless?: true;
 }
 
 export interface Scene {
