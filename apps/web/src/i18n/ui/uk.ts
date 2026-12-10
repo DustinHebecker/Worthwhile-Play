@@ -21,8 +21,8 @@ const uk: UiCatalogue = {
   'home.filter': 'Фільтр за навичкою',
   'home.filterAll': 'Усі',
   'home.inProgress': 'Є збереження',
-  'collection.adventures.title': 'Пригоди',
-  'collection.adventures.tagline': 'Кампанії в жанрі point-and-click: кожна має власну історію та власне збереження.',
+  'collection.adventures.title': 'Квести point-and-click',
+  'collection.adventures.tagline': 'Сюжетні кампанії, кожна з власним збереженням.',
   'collection.choose': 'Оберіть кампанію',
 
   'skill.deduction': 'Дедукція',

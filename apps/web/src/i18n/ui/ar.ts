@@ -21,8 +21,8 @@ const ar: UiCatalogue = {
   'home.filter': 'تصفية حسب المهارة',
   'home.filterAll': 'الكل',
   'home.inProgress': 'لعبة محفوظة',
-  'collection.adventures.title': 'مغامرات',
-  'collection.adventures.tagline': 'حملات بأسلوب «أشِر وانقر»، لكلٍّ منها قصتها وحفظ لعبها الخاص.',
+  'collection.adventures.title': 'مغامرات أشِر وانقر',
+  'collection.adventures.tagline': 'حملات قصصية، لكلٍّ منها حفظ لعبها الخاص.',
   'collection.choose': 'اختر حملة',
 
   'skill.deduction': 'الاستنتاج',

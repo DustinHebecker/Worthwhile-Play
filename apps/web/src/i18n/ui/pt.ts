@@ -21,8 +21,8 @@ const pt: UiCatalogue = {
   'home.filter': 'Filtrar por habilidade',
   'home.filterAll': 'Todos',
   'home.inProgress': 'Jogo salvo',
-  'collection.adventures.title': 'Aventuras',
-  'collection.adventures.tagline': 'Campanhas de apontar e clicar, cada uma com sua própria história e seu próprio jogo salvo.',
+  'collection.adventures.title': 'Aventuras point-and-click',
+  'collection.adventures.tagline': 'Campanhas com história, cada uma com seu próprio jogo salvo.',
   'collection.choose': 'Escolha uma campanha',
 
   'skill.deduction': 'Dedução',

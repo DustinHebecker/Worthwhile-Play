@@ -46,7 +46,7 @@ describe('collection chooser (owner 2026-12-10: one entry for the adventures, ea
     await loadLocale('de');
     for (const id of ['adventure-a', 'adventure-b']) registry.entries.set(id, { metadata: metadata(id) });
     const main = render('de', 'adventures');
-    expect(main.querySelector('h1')!.textContent).toBe('Abenteuer');
+    expect(main.querySelector('h1')!.textContent).toBe(UI_MESSAGES.de!['collection.adventures.title']);
     expect(main.querySelector('h2')!.textContent).toBe('Kampagne wählen');
     const links = [...main.querySelectorAll<HTMLAnchorElement>('.game-card')].map((a) => [a.getAttribute('href'), a.querySelector('.game-card-tagline')!.textContent]);
     expect(links).toEqual([

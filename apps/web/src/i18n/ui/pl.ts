@@ -21,8 +21,8 @@ const pl: UiCatalogue = {
   'home.filter': 'Filtruj według umiejętności',
   'home.filterAll': 'Wszystkie',
   'home.inProgress': 'Zapisana gra',
-  'collection.adventures.title': 'Przygody',
-  'collection.adventures.tagline': 'Kampanie typu „wskaż i kliknij”, każda z własną historią i własnym zapisem gry.',
+  'collection.adventures.title': 'Przygodówki point-and-click',
+  'collection.adventures.tagline': 'Kampanie fabularne, każda z własnym zapisem gry.',
   'collection.choose': 'Wybierz kampanię',
 
   'skill.deduction': 'Dedukcja',
