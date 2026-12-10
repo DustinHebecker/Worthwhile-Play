@@ -417,6 +417,8 @@ const EARLY: Adventure = {
     {
       id: 'jetty',
       region: 'village',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'chain-open' } } }, {}],
       onEnter: [{ when: { not: { visited: 'square' } } }, {}],
       hotspots: [
         {
@@ -465,6 +467,8 @@ const EARLY: Adventure = {
     {
       id: 'hut',
       region: 'village',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'flask', shape: SHAPES.hut.flask, visible: notTaken('oil'), on: { take: [{ then: [{ give: 'oil' }] }] } },
         {
@@ -481,6 +485,8 @@ const EARLY: Adventure = {
     {
       id: 'landing',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'lane' } } }, {}],
       hotspots: [
         { id: 'keeper', shape: SHAPES.landing.keeper, on: { talk: [{}] } },
@@ -496,6 +502,8 @@ const EARLY: Adventure = {
     {
       id: 'lane',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'mender', shape: SHAPES.lane.mender, on: { talk: [{ then: [{ dialogue: 'mender' }] }] }, clues: { 'warden-story': [{}], 'night-contradiction': [{}] } },
         { id: 'memorial', shape: SHAPES.lane.memorial },
@@ -521,6 +529,8 @@ const EARLY: Adventure = {
     {
       id: 'boathouse',
       region: 'shore',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { all: [got('rope'), { any: [got('pole'), got('rake')] }, { any: [got('rake-head'), got('rake')] }] } } }, {}],
       hotspots: [
         { id: 'rope', shape: SHAPES.boathouse.rope, visible: notTaken('rope'), on: { take: [{ then: [{ give: 'rope' }] }] } },
         { id: 'pole', shape: SHAPES.boathouse.pole, visible: { all: [notTaken('pole'), notTaken('rake')] }, on: { take: [{ then: [{ give: 'pole' }] }] } },
@@ -531,6 +541,8 @@ const EARLY: Adventure = {
     {
       id: 'tower',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'marks', shape: SHAPES.tower.marks, on: { examine: [{ then: [{ learn: 'bell-marks' }] }] } },
         {
@@ -554,6 +566,8 @@ const EARLY: Adventure = {
     {
       id: 'gatehouse',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'shutter', shape: SHAPES.gatehouse.shutter, visible: { not: { flag: 'warden-called' } }, on: { use: [{}], talk: [{}] } },
         {
@@ -572,6 +586,8 @@ const EARLY: Adventure = {
     {
       id: 'gate',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'gate',
@@ -603,6 +619,8 @@ const EARLY: Adventure = {
     {
       id: 'lodge',
       region: 'works',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { all: [got('crank'), got('oil-can')] } } }, {}],
       hotspots: [
         // The keepers' plan is read where it lies (content version 4; it used to be two halves to carry and join).
         { id: 'desk', shape: SHAPES.lodge.desk, on: { use: [{ when: { not: { knows: 'sluice-plan' } }, then: [{ learn: 'sluice-plan' }] }, {}] } },
@@ -615,6 +633,8 @@ const EARLY: Adventure = {
     {
       id: 'gallery',
       region: 'works',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         wheel('heron', { flag: 'heron-crank' }, { crank: [{ then: [{ take: 'crank' }, { set: 'heron-crank', to: 1 }] }] }),
         wheel('fish', undefined, {}),
@@ -686,6 +706,8 @@ const EARLY: Adventure = {
     {
       id: 'reading-room',
       region: 'archive',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'stacks-open' } } }, {}],
       onEnter: [{ when: { not: { visited: 'catalogue' } } }, {}],
       hotspots: [
         { id: 'desk', shape: SHAPES['reading-room'].desk, on: { examine: [{ when: notTaken('magnifier') }, {}], use: [{ when: notTaken('magnifier'), then: [{ give: 'magnifier' }] }, {}] } },
@@ -702,6 +724,8 @@ const EARLY: Adventure = {
     {
       id: 'cell',
       region: 'archive',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'keys',
@@ -728,6 +752,8 @@ const EARLY: Adventure = {
     {
       id: 'stacks',
       region: 'archive',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'heron', shape: SHAPES.stacks.heron, timeless: true, on: { use: [{ when: { all: [{ knows: 'ledger-mark' }, notTaken('ledger')] }, then: [{ give: 'ledger' }] }, { when: got('ledger') }, {}] } },
         { id: 'fish', shape: SHAPES.stacks.fish, on: { use: [{}] } },
@@ -749,6 +775,8 @@ const EARLY: Adventure = {
     {
       id: 'street',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         // Waiting in the doorway lets both lanterns sweep on: A over three places, B over two.
         {
@@ -786,6 +814,8 @@ const EARLY: Adventure = {
     {
       id: 'house',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'old-square' } } }, {}],
       hotspots: [
         { id: 'echo', shape: SHAPES.house.echo, on: { talk: [{ then: [{ dialogue: 'echo' }] }] } },
@@ -798,6 +828,8 @@ const EARLY: Adventure = {
     {
       id: 'old-square',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'bell', shape: SHAPES['old-square'].bell },
         {
@@ -846,6 +878,8 @@ const EARLY: Adventure = {
     {
       id: 'office',
       region: 'foundry',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'moulds',
@@ -865,6 +899,8 @@ const EARLY: Adventure = {
     {
       id: 'casting-pit',
       region: 'foundry',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'hound-gone' } } }, { when: { not: { flag: 'box-open' } } }, {}],
       hotspots: [
         {
           id: 'hound',
@@ -896,6 +932,8 @@ const EARLY: Adventure = {
     {
       id: 'chamber',
       region: 'council',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { flag: 'clerk-q' } } }, {}],
       hotspots: [
         { id: 'table', shape: SHAPES.chamber.table, on: { examine: [{ then: [{ learn: 'seat-plates' }] }] } },
@@ -942,6 +980,8 @@ const EARLY: Adventure = {
     {
       id: 'quay',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'lock-chamber' } } }, {}],
       hotspots: [
         { id: 'boat', shape: SHAPES.quay.boat },
@@ -965,6 +1005,8 @@ const EARLY: Adventure = {
     {
       id: 'lock-chamber',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         paddle('empty', SHAPES['lock-chamber']['empty-paddle']),
         paddle('weir', SHAPES['lock-chamber'].weir),
@@ -993,6 +1035,8 @@ const EARLY: Adventure = {
     {
       id: 'reach',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { flag: 'eels-gone' } } }, {}],
       hotspots: [
         { id: 'eels', shape: SHAPES.reach.eels, visible: { not: { flag: 'eels-gone' } }, on: { examine: [{ then: [{ learn: 'eel-ways' }] }] } },

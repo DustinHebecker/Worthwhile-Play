@@ -221,6 +221,8 @@ export const LATE: Part = {
     {
       id: 'relief-hall',
       region: 'shafts',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         relief(1),
         relief(2),
@@ -237,6 +239,8 @@ export const LATE: Part = {
     {
       id: 'guardian-gallery',
       region: 'shafts',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       // No map travel back: the previous room's puzzle stays as it was left (chapter-local state).
       map: false,
       onEnter: [{}],
@@ -260,6 +264,8 @@ export const LATE: Part = {
     {
       id: 'echo-hall',
       region: 'echoes',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'crystal-lit' } } }, { when: notTaken('lens') }, {}],
       onEnter: [{}],
       hotspots: [
         { id: 'light-shaft', shape: S['echo-hall']['light-shaft'] },
@@ -288,6 +294,8 @@ export const LATE: Part = {
     {
       id: 'warden-hall',
       region: 'echoes',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'shade-gone' } } }, {}],
       // No map travel back: the previous room's puzzle stays as it was left (chapter-local state).
       map: false,
       onEnter: [{}],
@@ -309,6 +317,8 @@ export const LATE: Part = {
     {
       id: 'names-hall',
       region: 'names',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{}],
       hotspots: [
         {
@@ -332,6 +342,8 @@ export const LATE: Part = {
     {
       id: 'heart-gate',
       region: 'heart',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'stone-broken' } } }, { when: { not: { flag: 'guardian-gone' } } }, {}],
       onEnter: [{}],
       hotspots: [
         { id: 'guardian', shape: S['heart-gate'].guardian, visible: { not: { flag: 'guardian-gone' } }, on: { examine: [{ when: { not: { flag: 'stone-broken' } }, then: [{ learn: 'guardian-ways' }] }, {}] } },
@@ -345,6 +357,8 @@ export const LATE: Part = {
     {
       id: 'heart',
       region: 'heart',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'heart-lit' } } }, {}],
       // No map travel back: the previous room's puzzle stays as it was left (chapter-local state).
       map: false,
       onEnter: [{}],
@@ -383,6 +397,8 @@ export const LATE: Part = {
     {
       id: 'heart-core',
       region: 'decision',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: notTaken('charter') }, {}],
       onEnter: [{}],
       hotspots: [
         { id: 'venn', shape: S['heart-core'].venn, on: { talk: [{ then: [{ dialogue: 'venn' }] }] } },
