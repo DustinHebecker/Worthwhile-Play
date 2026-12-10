@@ -7,7 +7,7 @@ export const metadata: GameMetadata = {
   // Equals the content version (defineAdventureGame checks it): a save-breaking content change bumps both.
   stateVersion: ADVENTURE_A.contentVersion,
   skills: ['deduction', 'spatial', 'planning'],
-  typicalMinutes: [10, 45],
+  typicalMinutes: [15, 240],
   inputMethods: ['pointer', 'touch', 'keyboard'],
   capabilities: { offline: true, audio: 'optional', aiOptional: false, webgpu: 'none', network: 'none', pauseable: true },
   messages,
