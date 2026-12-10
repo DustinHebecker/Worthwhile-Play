@@ -20,7 +20,8 @@ import {
   project,
   segmentDistanceKm,
   sunTimeHours,
-  unproject
+  unproject,
+  unprojectNear
 } from '../src/geo';
 
 const RAD = Math.PI / 180;
@@ -91,6 +92,45 @@ describe('Equal Earth projection', () => {
     expect(unproject(0, 1.4)).toBeNull();
     expect(unproject(Number.NaN, 0)).toBeNull();
     expect(unproject(2.6, 1.2)).toBeNull();
+  });
+});
+
+describe('unprojectNear: a tap just outside the outline is its edge', () => {
+  const tol = 0.01;
+  it('equals unproject inside the map', () => {
+    fc.assert(
+      fc.property(lon, lat, (a, b) => {
+        const [x, y] = project(a, b);
+        expect(unprojectNear(x, y, tol)).toEqual(unproject(x, y));
+      })
+    );
+  });
+
+  it('snaps a point just beyond the 180° meridian onto it, at the same latitude (a target at 180° W can be hit)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: -85, max: 85, noNaN: true }), fc.double({ min: 0, max: 0.99, noNaN: true }), fc.boolean(), (b, f, west) => {
+        const [x, y] = project(west ? -180 : 180, b);
+        const out = unprojectNear(x + (west ? -1 : 1) * f * tol, y, tol)!;
+        expect(out[0]).toBeCloseTo(west ? -180 : 180, 9);
+        expect(out[1]).toBeCloseTo(b, 6);
+      })
+    );
+    // The e2e case: 60° S, 180° W, half a pixel outside.
+    const [x, y] = project(-180, -60);
+    expect(unprojectNear(x - 0.001, y, tol)).toEqual([-180, expect.closeTo(-60, 6)]);
+  });
+
+  it('snaps just above the top or below the bottom onto the pole line', () => {
+    expect(unprojectNear(0, EE_Y_MAX + tol / 2, tol)![1]).toBeCloseTo(90, 6);
+    expect(unprojectNear(0, -EE_Y_MAX - tol / 2, tol)![1]).toBeCloseTo(-90, 6);
+  });
+
+  it('is still off the map farther out, and without a tolerance', () => {
+    const [x, y] = project(180, 10);
+    expect(unprojectNear(x + 2 * tol, y, tol)).toBeNull();
+    expect(unprojectNear(0, EE_Y_MAX + 2 * tol, tol)).toBeNull();
+    expect(unprojectNear(x + tol / 2, y, 0)).toBeNull();
+    expect(unprojectNear(Number.NaN, 0, tol)).toBeNull();
   });
 });
 

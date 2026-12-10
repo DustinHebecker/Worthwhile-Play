@@ -61,6 +61,25 @@ export function unproject(x: number, y: number): [lon: number, lat: number] | nu
   return [Math.max(-180, Math.min(180, lambda / RAD)), Math.asin(s) / RAD];
 }
 
+/**
+ * Like `unproject`, but a point at most `tolerance` (projection units) outside the map outline snaps onto the
+ * nearest edge: the 180° meridian at the sides, the pole line at the top and bottom. A tap a few pixels past the edge
+ * of the world map means its edge (e.g. a target at 180° W, which lies exactly on the outline); farther out it is
+ * still off the map (`null`).
+ */
+export function unprojectNear(x: number, y: number, tolerance: number): [lon: number, lat: number] | null {
+  const exact = unproject(x, y);
+  if (exact || !Number.isFinite(x) || !Number.isFinite(y) || !(tolerance > 0)) return exact;
+  if (Math.abs(y) > EE_Y_MAX + tolerance) return null;
+  const yIn = Math.max(-EE_Y_MAX, Math.min(EE_Y_MAX, y));
+  const inside = unproject(x, yIn);
+  if (inside) return inside;
+  // Beyond the side edge: the edge's x at this latitude (λ = ±π).
+  const [, lat] = unproject(0, yIn) ?? [0, 0];
+  const [edge] = project(180, lat);
+  return Math.abs(x) - edge <= tolerance ? [x < 0 ? -180 : 180, lat] : null;
+}
+
 /* ---------- Distances and bearings ---------- */
 
 /**
