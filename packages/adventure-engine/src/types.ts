@@ -364,6 +364,8 @@ export interface Adventure {
   readonly dialogues: readonly Dialogue[];
   readonly goals: readonly Goal[];
   readonly chapters: readonly Chapter[];
+  /** The first chapter is a prologue: progress labels call it the prologue and number the chapters after it from 1. */
+  readonly prologue?: boolean;
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
   readonly duels?: readonly Duel[];
