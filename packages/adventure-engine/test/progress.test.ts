@@ -33,9 +33,18 @@ describe('progressLabel: where a save stands, for a campaign chooser', () => {
     expect(progressLabel(p, at(0), translator('de'))).toBe('Prolog');
   });
 
-  it('says finished once an ending is reached, whatever the chapter', () => {
-    expect(progressLabel(c, at(0, 'any-end'), translator('en'))).toBe('Finished');
-    expect(progressLabel(c, at(chapters, 'any-end'), translator('de'))).toBe('Abgeschlossen');
+  it('says finished once a complete adventure reaches an ending, whatever the chapter', () => {
+    const done = compile({ ...WATCHTOWER, complete: true });
+    expect(progressLabel(done, at(0, 'any-end'), translator('en'))).toBe('Finished');
+    expect(progressLabel(done, at(chapters, 'any-end'), translator('de'))).toBe('Abgeschlossen');
+  });
+
+  it('at the provisional ending of an unfinished adventure, names the last chapter played as done and more to come', () => {
+    expect(progressLabel(c, at(chapters, 'any-end'), translator('en'))).toBe(`Chapter ${chapters} ✓ · more to come`);
+    expect(progressLabel(c, at(chapters, 'any-end'), translator('de'))).toBe(`Kapitel ${chapters} ✓ · Fortsetzung folgt`);
+    const p = compile({ ...WATCHTOWER, prologue: true });
+    expect(progressLabel(p, at(1, 'any-end'), translator('en'))).toBe('Prologue ✓ · more to come');
+    expect(progressLabel(c, at(0, 'any-end'), translator('en'))).toBe('Chapter 1 ✓ · more to come');
   });
 
   it('stays within the chapters for a save past the last chapter or with a negative chapter', () => {
@@ -51,8 +60,9 @@ describe('progressLabel: where a save stands, for a campaign chooser', () => {
   it('every locale has the three texts, and the chapter text places the number', () => {
     for (const [locale, own] of Object.entries(ADVENTURE_UI_MESSAGES)) {
       const m = own as Record<string, string>;
-      for (const k of ['adv.progress.chapter', 'adv.progress.prologue', 'adv.progress.finished']) expect(m[k], `${locale} ${k}`).toBeTruthy();
+      for (const k of ['adv.progress.chapter', 'adv.progress.prologue', 'adv.progress.finished', 'adv.progress.chapterDone']) expect(m[k], `${locale} ${k}`).toBeTruthy();
       expect(m['adv.progress.chapter'], locale).toContain('{n}');
+      expect(m['adv.progress.chapterDone'], locale).toContain('{chapter}');
     }
     expect(Object.keys(ADVENTURE_UI_MESSAGES)).toHaveLength(16);
   });
