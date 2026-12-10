@@ -255,6 +255,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'workshop',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'workshop',
     hotspots: [
@@ -285,6 +287,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'hoist',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'hoist',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -311,6 +315,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'raise',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'raise',
     map: false,
@@ -337,6 +343,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'wedge',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'wedge',
     map: false,

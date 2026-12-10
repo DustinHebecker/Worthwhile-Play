@@ -213,6 +213,8 @@ export const NIGHT_SCENES: readonly Scene[] = [
   {
     id: 'night-duct',
     region: 'night',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { any: [{ obj: 'lens', is: 'floor' }, { obj: 'lens', is: 'rolling' }] } }, {}],
     era: 'calibration',
     location: 'duct',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -262,6 +264,8 @@ export const NIGHT_SCENES: readonly Scene[] = [
   {
     id: 'night-lab',
     region: 'night',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'spare-key', is: 'covered' } }, { when: { obj: 'spare-key', is: 'bared' } }, {}],
     era: 'calibration',
     location: 'lab',
     map: false,

@@ -166,6 +166,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
   {
     id: 'quay',
     region: 'harbour',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'harbour',
     location: 'quay',
     onEnter: [{ when: { not: { visited: 'yard' } } }, {}],
@@ -203,6 +205,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
   {
     id: 'yard',
     region: 'harbour',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'cask', is: 'quay' } }, {}],
     era: 'harbour',
     location: 'yard',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -230,6 +234,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
   {
     id: 'lock',
     region: 'harbour',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'gate', is: 'shut' } }, { when: { obj: 'brig', is: 'basin' } }, {}],
     era: 'harbour',
     location: 'lock',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.

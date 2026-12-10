@@ -246,6 +246,8 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'bay',
       region: 'station',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'now-back' } } }, {}],
       era: 'now',
       onEnter: [
         { when: { not: { visited: 'duct' } } },
@@ -280,6 +282,8 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'duct',
       region: 'station',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       era: 'now',
       // Ilo, through the tuner, says what the device does here and which fan to watch (every entry while the room is
       // unsolved: it is the advice); once crossed (the map in chapter 4), a plain line.
@@ -309,6 +313,8 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'ring',
       region: 'station',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       era: 'now',
       // Arrival from the duct; back from the lab with the core; otherwise (the map in chapter 4) the ring, steady now.
       onEnter: [{ when: { not: { room: 'lab' } } }, { when: { has: 'core' } }, {}],
@@ -348,6 +354,8 @@ export const ADVENTURE_B: Adventure = {
     {
       id: 'lab',
       region: 'station',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { all: [{ not: { obj: 'core', is: 'carried' } }, { not: got('core') }] } }, {}],
       era: 'now',
       hotspots: [
         { id: 'plate', shape: SHAPES.lab.plate, timeless: true, on: { use: [{ when: { obj: 'plate', is: 'pressed' }, then: [{ obj: 'plate', to: 'free' }] }, {}] } },

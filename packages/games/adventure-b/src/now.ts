@@ -174,6 +174,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'spine',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     onEnter: [{ when: { not: { knows: 'core-way' } } }, {}],
     hotspots: [
@@ -219,6 +221,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'stores',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -247,6 +251,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'lift',
     region: 'spine',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'resin', is: 'none' } }, {}],
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -272,6 +278,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'shear',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,

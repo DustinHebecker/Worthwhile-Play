@@ -229,6 +229,8 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
   {
     id: 'late-wall',
     region: 'harbour-late',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'harbour-late',
     location: 'wall',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -251,6 +253,8 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
   {
     id: 'late-yard',
     region: 'harbour-late',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'block', is: 'hanging' } }, {}],
     era: 'harbour-late',
     location: 'yard',
     map: false,
@@ -276,6 +280,8 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
   {
     id: 'late-lock',
     region: 'harbour-late',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { all: [{ not: { flag: 'brig-home' } }, { not: { any: [{ obj: 'old-brig', is: 'docked' }, { obj: 'old-brig', is: 'blocks' }] } }] } }, {}],
     era: 'harbour-late',
     location: 'lock',
     map: false,
