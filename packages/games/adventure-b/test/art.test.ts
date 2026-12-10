@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type Action, type AdventureState } from '@wp/adventure-engine';
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
+import { CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
 import { HOIST, RAISE, WEDGE } from '../src/founding';
 import { LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { LOCK, WALL, YARD } from '../src/harbour';
@@ -21,6 +22,11 @@ import {
   CHAPTER_4_WALK,
   CHAPTER_5_WALK,
   CHAPTER_6_WALK,
+  CHAPTER_7_WALK,
+  CIRCLE_LATE_WALK,
+  HILL_LATE_WALK,
+  QUARRY_LATE_WALK,
+  RIVER_LATE_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   FOUND_SPINE_WALK,
@@ -80,7 +86,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late'])
     );
   });
 
@@ -656,6 +662,75 @@ describe('adventure B art', () => {
 
   it('draws every chapter-7 state within the budget of the chapter-2 to -6 art (at most 70 elements)', () => {
     const extra = [atLateQuay, inLateWall, afterLateWall, inLateYard, afterLateYard, inLateLock, ...[1, 2, 3, 4, 5].map((n) => play(LATE_WALL_WALK.slice(0, n), inLateWall)), ...[1, 2, 3, 4, 5].map((n) => play(LATE_YARD_WALK.slice(0, n), inLateYard)), ...[2, 3, 4].map((n) => play(LATE_LOCK_WALK.slice(1, n), inLateLock)), play(LATE_LOCK_WALK.slice(1), inLateLock)];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 8: the hill, generations later ──
+  const atHillLate = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK]);
+  const inQuarryLate = play(HILL_LATE_WALK, atHillLate);
+  const afterQuarryLate = play(QUARRY_LATE_WALK, inQuarryLate);
+  const inRiverLate = play(RIVER_LATE_WALK.slice(0, 1), afterQuarryLate);
+  const afterRiverLate = play(RIVER_LATE_WALK.slice(1), inRiverLate);
+  const inCircleLate = play(CIRCLE_LATE_WALK.slice(0, 1), afterRiverLate);
+  const stateOf8 = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
+
+  it('the hill generations later: the seed basket at the keeper’s side until given; the willows at the bend once the bank is built', () => {
+    const attr = (st: AdventureState, cls: string, a: string) => draw(st, 'hill-late').querySelector(`.${cls}`)?.getAttribute(a);
+    expect([attr(atHillLate, 'advb-hill-late-basket', 'data-given'), attr(inQuarryLate, 'advb-hill-late-basket', 'data-given')]).toEqual(['0', '1']);
+    expect([attr(afterQuarryLate, 'advb-hill-late-bank', 'data-built'), attr(afterRiverLate, 'advb-hill-late-bank', 'data-built')]).toEqual(['0', '1']);
+  });
+
+  it('the quarry: the oak as a sapling, young, tall, old or fallen; the basket in your hands, in its fork (empty or full), spilled or carried', () => {
+    const oaks = [inQuarryLate, play(QUARRY_LATE_WALK.slice(0, 2), inQuarryLate), play(QUARRY_LATE_WALK.slice(0, 3), inQuarryLate), play([...QUARRY_LATE_WALK.slice(0, 2), { a: 'wait', beats: 2 }], inQuarryLate), play([...QUARRY_LATE_WALK.slice(0, 2), { a: 'wait', beats: 3 }], inQuarryLate)];
+    expect(oaks.map((st) => stateOf8(st, 'advb-oak'))).toEqual(['sapling', 'young', 'tall', 'old', 'fallen']);
+    expect(new Set(oaks.map((st) => draw(st).querySelector('.advb-oak')?.innerHTML)).size).toBe(5);
+    const baskets = [inQuarryLate, play(QUARRY_LATE_WALK.slice(0, 1), inQuarryLate), oaks[2] as AdventureState, oaks[4] as AdventureState];
+    expect(baskets.map((st) => stateOf8(st, 'advb-seed-basket'))).toEqual(['ground', 'fork', 'full', 'spilled']);
+    expect(new Set(baskets.map((st) => draw(st).querySelector('.advb-seed-basket')?.innerHTML)).size).toBe(4);
+    // Riding: the basket's place follows the fork up the growing tree and down the rewound one.
+    const y = (st: AdventureState) => Number(draw(st).querySelector('.advb-seed-basket path')?.getAttribute('d')?.match(/^M[\d.]+ ([\d.]+)/)?.[1]);
+    const down = play(QUARRY_LATE_WALK.slice(0, 5), inQuarryLate);
+    expect(y(oaks[2] as AdventureState)).toBeLessThan(y(baskets[1] as AdventureState));
+    expect(y(down)).toBe(y(baskets[1] as AdventureState));
+    expect(objectState(inQuarryLate, QUARRY_LATE, 'oak')).toBe('sapling');
+  });
+
+  it('the river bend: the flood’s height, the willows as cuttings, rooted, a thicket or tall (held, a brace), the bank raw, silted, built or washed', () => {
+    const floods = [0, 1, 2, 3, 4].map((n) => (n === 0 ? inRiverLate : play([{ a: 'wait', beats: n }], inRiverLate)));
+    expect(floods.map((st) => stateOf8(st, 'advb-bend-flood'))).toEqual(['low', 'rising', 'flood', 'ebbing', 'spent']);
+    expect(new Set(floods.map((st) => draw(st).querySelector('.advb-bend-flood rect')?.getAttribute('y'))).size).toBe(5);
+    expect(floods.slice(0, 4).map((st) => stateOf8(st, 'advb-withies'))).toEqual(['cuttings', 'rooted', 'thicket', 'tall']);
+    expect(new Set(floods.slice(0, 4).map((st) => draw(st).querySelector('.advb-withies')?.innerHTML)).size).toBe(4);
+    const held = play(RIVER_LATE_WALK.slice(1, 3), inRiverLate);
+    expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inRiverLate).querySelector('.advb-brace')).toBeNull();
+    const washed = play([{ a: 'power', power: 'hold', obj: 'withies' }, { a: 'wait', beats: 1 }], inRiverLate);
+    const banks = [inRiverLate, held, play(RIVER_LATE_WALK.slice(1, 4), inRiverLate), play([...RIVER_LATE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], inRiverLate), washed];
+    expect(banks.map((st) => stateOf8(st, 'advb-bank'))).toEqual(['cut', 'silting', 'silted', 'building', 'washed']);
+    expect(new Set(banks.map((st) => draw(st).querySelector('.advb-bank')?.innerHTML)).size).toBe(5);
+    expect(objectState(inRiverLate, RIVER_LATE, 'bank')).toBe('cut');
+  });
+
+  it('the slope below the circle: the hawthorn shows the season (held, a brace), the grove grows from bare turf to a wood, the slope’s block slides or is held', () => {
+    const seasons = [0, 2, 4, 6].map((n) => (n === 0 ? inCircleLate : play([{ a: 'wait', beats: n }], inCircleLate)));
+    expect(seasons.map((st) => stateOf8(st, 'advb-seasons'))).toEqual(['summer', 'autumn', 'winter', 'spring']);
+    expect(new Set(seasons.map((st) => draw(st).querySelector('.advb-seasons')?.innerHTML)).size).toBe(4);
+    const groves = [inCircleLate, ...[2, 3, 4].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate)), play(CIRCLE_LATE_WALK.slice(1), inCircleLate)];
+    expect(groves.map((st) => stateOf8(st, 'advb-grove'))).toEqual(['bare', 'seeded', 'seedlings', 'saplings', 'wood']);
+    expect(new Set(groves.map((st) => draw(st).querySelector('.advb-grove')?.innerHTML)).size).toBe(5);
+    expect(draw(groves[3] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    const slips = [0, 1, 2, 3].map((n) => (n === 0 ? inCircleLate : play([{ a: 'wait', beats: n }], inCircleLate)));
+    expect([...slips, groves[4] as AdventureState].map((st) => stateOf8(st, 'advb-slip'))).toEqual(['creeping', 'slumping', 'sliding', 'slid', 'bound']);
+    expect(new Set(slips.map((st) => draw(st).querySelector('.advb-slip')?.getAttribute('transform'))).size).toBe(4);
+    expect(objectState(inCircleLate, CIRCLE_LATE, 'grove')).toBe('bare');
+  });
+
+  it('draws every chapter-8 state within the budget of the chapter-2 to -7 art (at most 70 elements)', () => {
+    const extra = [atHillLate, inQuarryLate, afterQuarryLate, inRiverLate, afterRiverLate, inCircleLate, ...[1, 2, 3, 4, 5].map((n) => play(QUARRY_LATE_WALK.slice(0, n), inQuarryLate)), ...[1, 2, 3, 4].map((n) => play(RIVER_LATE_WALK.slice(1, 1 + n), inRiverLate)), ...[1, 2, 3, 4, 5].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate))];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);

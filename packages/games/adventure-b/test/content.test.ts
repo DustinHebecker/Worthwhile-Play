@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, QUARRY, RIVER } from '../src/bronze';
+import { BRONZE_LATE_GOALS, BRONZE_LATE_SCENES, CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, WALL, YARD } from '../src/harbour';
 import { FOUNDING_GOALS, FOUNDING_SCENES, HOIST, RAISE, WEDGE } from '../src/founding';
 import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
@@ -21,6 +22,11 @@ import {
   CHAPTER_5_WALK,
   CHAPTER_6_WALK,
   CHAPTER_7_WALK,
+  CHAPTER_8_WALK,
+  CIRCLE_LATE_WALK,
+  HILL_LATE_WALK,
+  QUARRY_LATE_WALK,
+  RIVER_LATE_WALK,
   CIRCLE_WALK,
   DUCT_WALK,
   FOUND_SPINE_WALK,
@@ -60,7 +66,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 2924004780;
+const PINNED_END_HASH = 2082319367;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -141,7 +147,20 @@ const isChapter7Key = (k: string): boolean =>
   HARBOUR_LATE_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   HARBOUR_LATE_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   HARBOUR_LATE_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.log.', 'dlg.successor.', 'deduce.rewind-rule.stern-locker', 'era.harbour-late.', 'chapter.harbour-late', 'ending.harbour-late-end'].some((p) => k.startsWith(p));
+  ['item.log.', 'dlg.successor.', 'deduce.rewind-rule.stern-locker', 'era.harbour-late.', 'chapter.harbour-late'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 8 (the hill generations later: the revisited hill, quarry, river bend and circle). */
+const BRONZE_LATE_IDS = {
+  scenes: BRONZE_LATE_SCENES.map((sc) => sc.id),
+  rooms: [QUARRY_LATE, RIVER_LATE, CIRCLE_LATE],
+  goals: BRONZE_LATE_GOALS.map((g) => g.id),
+  clues: ['hill-strangers', 'diamond-scratch', 'raiser']
+};
+const isChapter8Key = (k: string): boolean =>
+  BRONZE_LATE_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  BRONZE_LATE_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  BRONZE_LATE_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  BRONZE_LATE_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.basket.', 'item.acorns.', 'dlg.keeper.', 'deduce.diamond-scratch.', 'era.bronze-late.', 'chapter.grove', 'ending.grove-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -150,11 +169,11 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–7): content', () => {
-  it('the golden walkthrough plays the seven chapters to the current ending (end state pinned)', () => {
+describe('Adventure B (chapters 1–8): content', () => {
+  it('the golden walkthrough plays the eight chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('harbour-late-end');
-    expect(end.chapter).toBe(7);
+    expect(end.ended).toBe('grove-end');
+    expect(end.chapter).toBe(8);
     expect(end.time?.stages).toEqual({
       duct: 1,
       lab: 1,
@@ -175,7 +194,10 @@ describe('Adventure B (chapters 1–7): content', () => {
       wedge: 1,
       'late-wall': 1,
       'late-yard': 1,
-      'late-lock': 1
+      'late-lock': 1,
+      'quarry-late': 1,
+      'river-late': 1,
+      'circle-late': 1
     });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
@@ -307,7 +329,11 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(count(chapter7)).toBeLessThan(2700);
     // Chapter 1 (and the shared texts) is the introduction: since the owner's playtest (2026-12-08) Ilo guides the duct
     // and the ring has its own story and the slow deduction, so it is allowed a little more than the others (≈ 2 550).
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k)))).toBeLessThan(2600);
+    const chapter8 = all.filter(isChapter8Key);
+    expect(chapter8.length).toBeGreaterThan(150);
+    expect(count(chapter8)).toBeGreaterThan(2400);
+    expect(count(chapter8)).toBeLessThan(2900);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k)))).toBeLessThan(2600);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -444,7 +470,7 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(c.scenes.get('quay')?.era).toBe('harbour');
     // One way: no map travel back to the Bronze Age; the room scenes are off the map.
     expect(step(c, turn.state, { a: 'travel', scene: 'hill' }).out.ok).toBe(false);
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
   });
 
   it('hasten comes from the story: through the spyglass, the circle raised in the Bronze Age unseals it (capacity stays 1)', () => {
@@ -769,7 +795,7 @@ describe('Adventure B (chapters 1–7): content', () => {
 
   it('the station fact: the recorder woken is a fact of the station era; it ends chapter 4', () => {
     expect(ADVENTURE_B.flags['recorder-woken']).toEqual({ max: 1, era: 'now' });
-    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole', 'night-anchor', 'night-witness', 'log-arrived', 'stone-cores', 'ninth-mark', 'brig-returns', 'log-kept']);
+    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole', 'night-anchor', 'night-witness', 'log-arrived', 'stone-cores', 'ninth-mark', 'brig-returns', 'log-kept', 'stone-stands', 'grove-steady']);
     const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK.slice(0, -1)]);
     expect(end).toMatchObject({ ended: null, scene: 'shear', chapter: 3 });
     expect(holds({ link: 'brig-log' }, end, c)).toBe(true);
@@ -923,7 +949,7 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(turn.state.log).toEqual(expect.arrayContaining(['room.night-rig.solved.0', 'scene.found-spine.enter.0']));
     expect(turn.state.time?.room ?? null).toBeNull();
     // The founding lies between the harbour and the calibration night; the spine is the spine's location in that era.
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
     expect(c.scenes.get('found-spine')).toMatchObject({ era: 'founding', location: 'spine' });
     // One way: no map travel back into the night.
     expect(step(c, turn.state, { a: 'travel', scene: 'night-bay' }).out.ok).toBe(false);
@@ -1079,6 +1105,7 @@ describe('Adventure B (chapters 1–7): content', () => {
 
   // ── Chapter 7: the harbour, decades later ───────────────────────────────────────────────────────
 
+  const atHillLate = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK]);
   const atLateQuay = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK]);
   const inLateWall = (): AdventureState => play(LATE_QUAY_WALK, atLateQuay());
   const inLateYard = (): AdventureState => play([...LATE_WALL_WALK, ...LATE_LOG_WALK], inLateWall());
@@ -1093,7 +1120,7 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(turn.state).toMatchObject({ scene: 'late-quay', chapter: 6, ended: null });
     expect(turn.state.log).toEqual(expect.arrayContaining(['room.wedge.solved.0', 'scene.late-quay.enter.0']));
     // The harbour decades later lies between the harbour of chapter 3 and the founding.
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
     // The chapter-3 places, revisited: the same locations in a later era.
     for (const [late, old] of [['late-quay', 'quay'], ['late-wall', 'wall'], ['late-yard', 'yard'], ['late-lock', 'lock']] as const) {
       expect(c.scenes.get(late)).toMatchObject({ era: 'harbour-late', location: old });
@@ -1234,7 +1261,7 @@ describe('Adventure B (chapters 1–7): content', () => {
     expect(step(c, ebb, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
     // Rewound, the flood drains back out of the dock without an ebb: the tide changes, the brig keeps her place.
     const end = play(LATE_LOCK_WALK.slice(4), docked);
-    expect(end).toMatchObject({ ended: 'harbour-late-end', chapter: 7, scene: 'late-lock' });
+    expect(end).toMatchObject({ ended: null, chapter: 7, scene: 'hill-late' });
     expect(end.flags['brig-home']).toBe(1);
     // Exhaustive: hold alone or rewind alone will not do.
     expect(solvable(l, 3, ['hold'])).toBe(false);
@@ -1260,12 +1287,186 @@ describe('Adventure B (chapters 1–7): content', () => {
   it('the harbour decades later’s facts: the log saved and the brig home are facts of that era; the log reaches the station’s present only', () => {
     expect(ADVENTURE_B.flags['log-saved']).toEqual({ max: 1, era: 'harbour-late' });
     expect(ADVENTURE_B.flags['brig-home']).toEqual({ max: 1, era: 'harbour-late' });
-    const end = play(WALKTHROUGH);
-    expect(end).toMatchObject({ ended: 'harbour-late-end', scene: 'late-lock', chapter: 7 });
+    const end = atHillLate();
+    expect(end).toMatchObject({ ended: null, scene: 'hill-late', chapter: 7 });
     expect(holds({ link: 'log-kept' }, end, c)).toBe(false);
+    expect(holds({ link: 'log-kept' }, { ...end, scene: 'late-lock' }, c)).toBe(false);
     expect(holds({ link: 'log-kept' }, { ...end, scene: 'found-spine' }, c)).toBe(false);
     expect(holds({ link: 'log-kept' }, { ...end, scene: 'bay' }, c)).toBe(true);
     expect(CHAPTER_7_WALK.length).toBeGreaterThan(20);
+  });
+
+  // ── Chapter 8: the hill, generations later ──────────────────────────────────────────────────────
+
+  const inQuarryLate = (): AdventureState => play(HILL_LATE_WALK, atHillLate());
+  const inRiverLate = (): AdventureState => play([...QUARRY_LATE_WALK, RIVER_LATE_WALK[0] as Action], inQuarryLate());
+  const inCircleLate = (): AdventureState => play([...RIVER_LATE_WALK, CIRCLE_LATE_WALK[0] as Action], play(QUARRY_LATE_WALK, inQuarryLate()));
+
+  it('the chapter turn: the brig on the blocks ends chapter 7, and the fold carries the technician back to the hill, generations on', () => {
+    const before = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK.slice(0, -1)]);
+    const turn = step(c, before, CHAPTER_7_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(
+      expect.arrayContaining([{ type: 'chapter', chapter: 'harbour-late' }, { type: 'era', era: 'bronze-late' }, { type: 'moved', scene: 'hill-late' }])
+    );
+    expect(turn.state).toMatchObject({ scene: 'hill-late', chapter: 7, ended: null });
+    expect(turn.state.log).toEqual(expect.arrayContaining(['room.late-lock.solved.0', 'scene.hill-late.enter.0']));
+    // The hill generations later lies between the Bronze-Age site of chapter 2 and the harbour town.
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    // The chapter-2 places, revisited: the same locations in a later era.
+    for (const [late, old] of [['hill-late', 'hill'], ['quarry-late', 'quarry'], ['river-late', 'river'], ['circle-late', 'circle']] as const) {
+      expect(c.scenes.get(late)).toMatchObject({ era: 'bronze-late', location: old });
+      expect(c.scenes.get(old)).toMatchObject({ era: 'bronze', location: old });
+    }
+    // One way: no map travel back to the harbour decades later, nor across to the hill of chapter 2.
+    expect(step(c, turn.state, { a: 'travel', scene: 'late-quay' }).out.ok).toBe(false);
+    expect(step(c, turn.state, { a: 'travel', scene: 'hill' }).out.ok).toBe(false);
+  });
+
+  it('forward causality (T7): the stone you raised still stands (stone-stands); the hill generations later reads no later fact', () => {
+    const s = atHillLate();
+    expect(holds({ link: 'stone-stands' }, s, c)).toBe(true);
+    expect(holds({ link: 'stone-stands' }, { ...s, scene: 'hill' }, c)).toBe(false);
+    // Without the stone raised there would be no scratched stone to read.
+    const noStone = { ...s, flags: { ...s.flags, 'stone-raised': 0 } };
+    expect(holds({ link: 'stone-stands' }, noStone, c)).toBe(false);
+    expect(step(c, noStone, { a: 'examine', hs: 'stones' }).state.clues).not.toContain('diamond-scratch');
+    // The harbour, the harbour decades later, the founding, the night and the station now lie later: their facts change
+    // nothing here (the hub's moves stay the same with all of them cleared, in the hub and with the keeper).
+    const later = ['brig-sailed', 'log-saved', 'brig-home', 'ninth-set', 'night-seen', 'recorder-woken'];
+    const clear = (x: AdventureState): AdventureState => ({ ...x, flags: { ...x.flags, ...Object.fromEntries(later.map((f) => [f, 0])) } });
+    for (const x of [s, play(HILL_LATE_WALK.slice(0, 3), s), play(HILL_LATE_WALK.slice(0, 12), s)]) {
+      expect(available(c, clear(x))).toEqual(available(c, x));
+      for (const a of available(c, x)) expect(step(c, clear(x), a).state.log.at(-1)).toBe(step(c, x, a).state.log.at(-1));
+    }
+  });
+
+  it('the deduction: the story post’s two strangers + the scratch below the packing; acted out for the keeper (P2), she gives the basket', () => {
+    const s = atHillLate();
+    // Before, her people keep you from the quarry.
+    expect(step(c, s, { a: 'use', hs: 'quarry-path' }).state.log.at(-1)).toBe('hs.hill-late.quarry-path.use.2');
+    const seen = play(HILL_LATE_WALK.slice(0, 8), s);
+    expect(seen.clues).toEqual(expect.arrayContaining(['hill-strangers', 'diamond-scratch']));
+    // The worn cap: a text only (worn the same way as the scratch).
+    expect(seen.log).toContain('hs.hill-late.keeper.item.cap.0');
+    expect(seen.items).toContain('cap');
+    // The topic needs the deduction.
+    const talk = (x: AdventureState) => available(c, play([{ a: 'talk', hs: 'keeper' }], x));
+    expect(talk(seen)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'raised' }]));
+    const deduced = play(HILL_LATE_WALK.slice(8, 9), seen);
+    expect(deduced.clues).toContain('raiser');
+    expect(talk(deduced)).toEqual(expect.arrayContaining([{ a: 'choose', option: 'raised' }]));
+    const given = play(HILL_LATE_WALK.slice(9, 12), deduced);
+    expect(given.items).toContain('basket');
+    expect(talk(given)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'raised' }]));
+    expect(play(HILL_LATE_WALK.slice(12), given).scene).toBe('quarry-late');
+    // The river and the slope wait for the earlier rooms.
+    expect(step(c, given, { a: 'use', hs: 'river-path' }).state.log.at(-1)).toBe('hs.hill-late.river-path.use.2');
+    expect(step(c, given, { a: 'use', hs: 'circle-path' }).state.log.at(-1)).toBe('hs.hill-late.circle-path.use.1');
+  });
+
+  it('the quarry: the oak’s growth carries the basket up (riding forward), its years taken back bring it down full (hasten + rewind)', () => {
+    const q = inQuarryLate();
+    expect(q.scene).toBe('quarry-late');
+    expect(q.flags['capacity']).toBe(3);
+    expect(step(c, q, { a: 'power', power: 'hold', obj: 'oak' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // The basket rests loose in the fork and rides with the oak (rule T4) — up as it grows, down as it is rewound.
+    expect(QUARRY_LATE.objects.find((o) => o.id === 'seed-basket')?.restsOn).toEqual({ fork: 'oak', full: 'oak' });
+    const up = play(QUARRY_LATE_WALK.slice(0, 4), q);
+    expect([holds({ obj: 'oak', is: 'tall' }, up, c), holds({ obj: 'seed-basket', is: 'full' }, up, c)]).toEqual([true, true]);
+    // Up there it is out of reach; left alone the oak never grows (every stage rests), hastened on it falls and spills.
+    expect(step(c, up, { a: 'take', hs: 'basket' }).state.log.at(-1)).toBe('hs.quarry-late.basket.take.1');
+    expect(holds({ obj: 'oak', is: 'tall' }, play([{ a: 'wait', beats: 5 }], up), c)).toBe(true);
+    const spilled = play([{ a: 'power', power: 'hasten', obj: 'oak' }, { a: 'wait', beats: 1 }], up);
+    expect([holds({ obj: 'oak', is: 'fallen' }, spilled, c), holds({ obj: 'seed-basket', is: 'spilled' }, spilled, c)]).toEqual([true, true]);
+    expect(spilled.log).toContain('room.quarry-late.failed.0');
+    expect(step(c, spilled, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(q.time?.room?.objects);
+    // Rewound two changes, the sapling brings the full basket within reach.
+    const down = play(QUARRY_LATE_WALK.slice(4, 5), up);
+    expect([holds({ obj: 'oak', is: 'sapling' }, down, c), holds({ obj: 'seed-basket', is: 'full' }, down, c)]).toEqual([true, true]);
+    const done = play(QUARRY_LATE_WALK.slice(5), down);
+    expect(done).toMatchObject({ scene: 'hill-late' });
+    expect(done.items).toContain('acorns');
+    expect(done.used).toContain('basket');
+    // Exhaustive: hasten alone or rewind alone will not do.
+    expect(solvable(q, 3, ['hasten'])).toBe(false);
+    expect(solvable(q, 3, ['rewind'])).toBe(false);
+    expect(solvable(q, 1, ['hasten', 'rewind'])).toBe(true);
+  });
+
+  it('the river bend: one flood is half a bank; rewound, it comes again and its silt stays — the willows held low (hold + rewind)', () => {
+    const r = inRiverLate();
+    expect(r.scene).toBe('river-late');
+    expect(step(c, r, { a: 'power', power: 'hold', obj: 'bend-flood' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, r, { a: 'power', power: 'slow', obj: 'withies' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Left alone: the flood comes once through a rooted thicket, half a bank, and the river is spent for the year.
+    const once = play([{ a: 'wait', beats: 4 }], r);
+    expect([holds({ obj: 'bank', is: 'silted' }, once, c), holds({ obj: 'bend-flood', is: 'spent' }, once, c), holds({ obj: 'withies', is: 'tall' }, once, c)]).toEqual([true, true, true]);
+    // Rewound without the hold, the second flood finds the willows tall: they topple and tear the bank (harmless failure).
+    const torn = play([{ a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'bend-flood', k: 2 }, { a: 'wait', beats: 1 }], r);
+    expect(holds({ obj: 'bank', is: 'washed' }, torn, c)).toBe(true);
+    expect(torn.log).toContain('room.river-late.failed.0');
+    // Held while rooted and low, the replayed flood adds its silt: the bank is built.
+    const built = play(RIVER_LATE_WALK.slice(1), r);
+    expect(built.scene).toBe('hill-late');
+    expect(built.time?.stages['river-late']).toBe(1);
+    // Exhaustive: hold alone or rewind alone will not do; one effect is enough.
+    expect(solvable(r, 3, ['hold'])).toBe(false);
+    expect(solvable(r, 3, ['rewind'])).toBe(false);
+    expect(solvable(r, 1)).toBe(true);
+  });
+
+  it('the slope below the circle: the grove grows only hastened and not in winter — three effects at once; with two, no way (exhaustive)', () => {
+    const k = inCircleLate();
+    expect(k.scene).toBe('circle-late');
+    expect(step(c, k, { a: 'power', power: 'hold', obj: 'slip' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, k, { a: 'power', power: 'hasten', obj: 'seasons' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Unslowed, the slope slides in three beats (harmless failure).
+    const slid = play([{ a: 'wait', beats: 3 }], k);
+    expect(holds({ obj: 'slip', is: 'slid' }, slid, c)).toBe(true);
+    expect(slid.log).toContain('room.circle-late.failed.0');
+    // In winter the hastened grove stands still.
+    const planted = play(CIRCLE_LATE_WALK.slice(1, 4), k);
+    expect(holds({ obj: 'grove', is: 'seedlings' }, planted, c)).toBe(true);
+    const winter = play([{ a: 'wait', beats: 2 }], planted);
+    expect(holds({ obj: 'seasons', is: 'winter' }, winter, c)).toBe(true);
+    expect(holds({ obj: 'grove', is: 'saplings' }, winter, c)).toBe(true);
+    expect(holds({ obj: 'grove', is: 'saplings' }, play([{ a: 'wait', beats: 1 }], winter), c)).toBe(true);
+    // The intended way: three effects at once, then the grove binds the slope and the chapter ends.
+    const done = play(CIRCLE_LATE_WALK.slice(1), k);
+    expect(done).toMatchObject({ ended: 'grove-end', chapter: 8, scene: 'circle-late' });
+    expect(done.flags['grove-grown']).toBe(1);
+    expect(done.items).not.toContain('acorns');
+    expect(solvable(k, 2)).toBe(false);
+    expect(solvable(k, 3, ['slow', 'hasten'])).toBe(false);
+    expect(solvable(k, 3, ['hold', 'hasten'])).toBe(false);
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
+
+  it('every chapter-8 room declares its needs; the slope three effects at once; all four powers are used; what is new is checked', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(QUARRY_LATE_WALK)).toEqual(new Set(['hasten', 'rewind']));
+    expect(powers(RIVER_LATE_WALK)).toEqual(new Set(['hold', 'rewind']));
+    expect(powers(CIRCLE_LATE_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
+    expect(powers(CHAPTER_8_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
+    expect([QUARRY_LATE, RIVER_LATE, CIRCLE_LATE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }, { powers: 3, capacity: 3 }]);
+    // The quarry's rider moves with its host's own growth (every earlier rider was carried by a rewind).
+    expect(QUARRY_LATE.objects.find((o) => o.id === 'oak')).toMatchObject({ scalable: true, rewindable: true });
+    // The river's rewound object is the flood, which runs again; the goal asks for the bank.
+    expect(RIVER_LATE.objects.filter((o) => o.rewindable).map((o) => o.id)).toEqual(['bend-flood']);
+    expect(RIVER_LATE.stages[0]?.goal).toEqual({ obj: 'bank', is: 'built' });
+    // The slope's grove grows only while the year allows: a season as the condition.
+    expect(CIRCLE_LATE.objects.find((o) => o.id === 'grove')?.trigger).toEqual({ not: { obj: 'seasons', is: 'winter' } });
+  });
+
+  it('the hill generations later’s fact: the grove grown is a fact of that era; its link reaches the founding and after (for chapter 9)', () => {
+    expect(ADVENTURE_B.flags['grove-grown']).toEqual({ max: 1, era: 'bronze-late' });
+    const end = play(WALKTHROUGH);
+    expect(end).toMatchObject({ ended: 'grove-end', scene: 'circle-late', chapter: 8 });
+    expect(holds({ link: 'grove-steady' }, end, c)).toBe(false);
+    expect(holds({ link: 'grove-steady' }, { ...end, scene: 'late-quay' }, c)).toBe(false);
+    expect(holds({ link: 'grove-steady' }, { ...end, scene: 'found-spine' }, c)).toBe(true);
+    expect(holds({ link: 'grove-steady' }, { ...end, scene: 'bay' }, c)).toBe(true);
+    expect(CHAPTER_8_WALK.length).toBeGreaterThan(20);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {
@@ -1275,7 +1476,7 @@ describe('Adventure B (chapters 1–7): content', () => {
     for (const l of SUPPORTED_LOCALES) {
       const m = metadata.messages[l] ?? {};
       for (const k of ['title', 'tagline', 'rules']) expect(m[k], `${l}.${k}`).toBeTruthy();
-      expect(m['title'], l).toMatch(/1–7/);
+      expect(m['title'], l).toMatch(/1–8/);
     }
   });
 });

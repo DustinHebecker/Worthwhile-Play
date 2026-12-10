@@ -1,5 +1,6 @@
 import type { Adventure, Cond, Shape, TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_GOALS, BRONZE_SCENES, CIRCLE, ELDER, QUARRY, RIVER } from './bronze';
+import { BRONZE_LATE_GOALS, BRONZE_LATE_SCENES, CIRCLE_LATE, KEEPER, QUARRY_LATE, RIVER_LATE } from './bronze-late';
 import { ENGINEER, FOUNDING_GOALS, FOUNDING_SCENES, HOIST, RAISE, WEDGE } from './founding';
 import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbour';
 import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD, SUCCESSOR } from './harbour-late';
@@ -129,7 +130,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 8,
+  contentVersion: 9,
   // One story travel per chapter turn of the planned 13 chapters (owner 2026-12-08), plus a little room (§ 9.1).
   maxEraTravels: 14,
   start: { scene: 'bay', items: ['tuner'] },
@@ -166,12 +167,15 @@ export const ADVENTURE_B: Adventure = {
     'wall-ready': { max: 1 },
     // Facts of the harbour decades later: the brig's log saved from the water; the brig home in the dock.
     'log-saved': { max: 1, era: 'harbour-late' },
-    'brig-home': { max: 1, era: 'harbour-late' }
+    'brig-home': { max: 1, era: 'harbour-late' },
+    // A fact of the hill generations later (chapter 8): the grove's roots bind the slope under the circle.
+    'grove-grown': { max: 1, era: 'bronze-late' }
   },
   // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed → (chapter 5) the
   // calibration night, hours before chapter 1 → (chapter 6) the founding of the station → (chapter 7) the harbour,
-  // decades after the brig first sailed (before the founding).
-  eras: [{ id: 'bronze' }, { id: 'harbour' }, { id: 'harbour-late' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }],
+  // decades after the brig first sailed (before the founding) → (chapter 8) the hill, generations after the stone was
+  // raised (before the harbour town).
+  eras: [{ id: 'bronze' }, { id: 'bronze-late' }, { id: 'harbour' }, { id: 'harbour-late' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }],
   links: [
     // Chapter 4 (station now, changed): the stone raised in the Bronze Age still stands, so the founders copied a whole
     // circle into the station's anchor — the spine is steady, the bulkhead opens, the ninth pylon holds the stone's core.
@@ -195,9 +199,14 @@ export const ADVENTURE_B: Adventure = {
     { id: 'brig-returns', era: 'harbour-late', when: { flag: 'brig-sailed' } },
     // For the later chapters back in the station: the log saved from the water, with the line the archive copy lacks
     // (read by nothing yet; chapter 9).
-    { id: 'log-kept', era: 'now', when: { flag: 'log-saved' } }
+    { id: 'log-kept', era: 'now', when: { flag: 'log-saved' } },
+    // Chapter 8 (the hill, generations later): the stone you raised still stands, overgrown, the diamond cut into it.
+    { id: 'stone-stands', era: 'bronze-late', when: { flag: 'stone-raised' } },
+    // For the later chapters: the grove's roots hold the hill steady for the founders, who tune the anchor to its circle
+    // (read by nothing yet; chapter 9).
+    { id: 'grove-steady', era: 'founding', when: { flag: 'grove-grown' } }
   ],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }, { id: 'log' }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }, { id: 'log' }, { id: 'basket' }, { id: 'acorns' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -240,7 +249,11 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 1, revised after the owner's playtest (content version 8): the slow deduction in the outer ring.
     { id: 'chief-voice' },
     { id: 'lab-timing' },
-    { id: 'slow-plan' }
+    { id: 'slow-plan' },
+    // Chapter 8 (the hill, generations later).
+    { id: 'hill-strangers' },
+    { id: 'diamond-scratch' },
+    { id: 'raiser' }
   ],
   scenes: [
     {
@@ -389,7 +402,8 @@ export const ADVENTURE_B: Adventure = {
     ...NOW_SCENES,
     ...NIGHT_SCENES,
     ...FOUNDING_SCENES,
-    ...HARBOUR_LATE_SCENES
+    ...HARBOUR_LATE_SCENES,
+    ...BRONZE_LATE_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [{ items: ['tuner', 'shard'], rules: [{ then: [{ take: 'shard' }, { set: 'p-rewind', to: 1 }, { learn: 'rewind-rule' }] }] }],
@@ -406,7 +420,9 @@ export const ADVENTURE_B: Adventure = {
     { clues: ['interlock-note', 'marked-switch'], rules: [{ then: [{ learn: 'line-kept' }] }] },
     // Chapter 7: the log in the stern locker, and she must stay whole + what rewind does ⇒ break her open with the years,
     // take the log, rewind her whole.
-    { clues: ['stern-locker', 'rewind-rule'], rules: [{ then: [{ learn: 'mend-plan' }] }] }
+    { clues: ['stern-locker', 'rewind-rule'], rules: [{ then: [{ learn: 'mend-plan' }] }] },
+    // Chapter 8: two strangers with the diamond + the scratch cut before the stone stood ⇒ you are the one who raised it.
+    { clues: ['hill-strangers', 'diamond-scratch'], rules: [{ then: [{ learn: 'raiser' }] }] }
   ],
   dialogues: [
     {
@@ -440,7 +456,8 @@ export const ADVENTURE_B: Adventure = {
     ILO_NIGHT,
     CHIEF,
     ENGINEER,
-    SUCCESSOR
+    SUCCESSOR,
+    KEEPER
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -455,7 +472,8 @@ export const ADVENTURE_B: Adventure = {
     ...NOW_GOALS,
     ...NIGHT_GOALS,
     ...FOUNDING_GOALS,
-    ...HARBOUR_LATE_GOALS
+    ...HARBOUR_LATE_GOALS,
+    ...BRONZE_LATE_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
@@ -464,13 +482,14 @@ export const ADVENTURE_B: Adventure = {
     { id: 'changed', done: { flag: 'recorder-woken' } },
     { id: 'night', done: { flag: 'night-seen' } },
     { id: 'founding', done: { flag: 'ninth-set' } },
-    { id: 'harbour-late', done: { flag: 'brig-home' } }
+    { id: 'harbour-late', done: { flag: 'brig-home' } },
+    { id: 'grove', done: { flag: 'grove-grown' } }
   ],
-  // For now the adventure ends with chapter 7; chapter 8 (the hill, generations later) continues from here with a migration.
-  endings: [{ id: 'harbour-late-end', when: { flag: 'brig-home' } }],
+  // For now the adventure ends with chapter 8; chapter 9 (the second traveller's trail) continues from here with a migration.
+  endings: [{ id: 'grove-end', when: { flag: 'grove-grown' } }],
   time: {
     capacity: 'capacity',
     powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
-    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE, LATE_WALL, LATE_YARD, LATE_LOCK]
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE, LATE_WALL, LATE_YARD, LATE_LOCK, QUARRY_LATE, RIVER_LATE, CIRCLE_LATE]
   }
 };
