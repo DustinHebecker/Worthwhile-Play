@@ -21,6 +21,9 @@ const ru: UiCatalogue = {
   'home.filter': 'Фильтр по навыку',
   'home.filterAll': 'Все',
   'home.inProgress': 'Есть сохранение',
+  'collection.adventures.title': 'Приключения',
+  'collection.adventures.tagline': 'Квесты в жанре point-and-click: у каждой кампании своя история и своё сохранение.',
+  'collection.choose': 'Выберите кампанию',
 
   'skill.deduction': 'Дедукция',
   'skill.planning': 'Планирование',

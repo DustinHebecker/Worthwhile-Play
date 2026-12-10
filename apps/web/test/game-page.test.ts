@@ -884,3 +884,15 @@ describe('game page: a preview game shipping only some locales (ADR 0003 amendme
     }
   });
 });
+
+describe('game page: a campaign leads back to its chooser (owner 2026-12-10)', () => {
+  it('the breadcrumb of an adventure campaign opens the adventures chooser; other games go home', async () => {
+    fakeGame('adventure-a');
+    fakeGame('plain-game');
+    const campaign = openPlain('adventure-a').querySelector('.breadcrumb a')!;
+    expect([campaign.getAttribute('href'), campaign.textContent]).toEqual(['/collections/adventures', '← collection.adventures.title']);
+    document.body.innerHTML = '';
+    const plain = openPlain('plain-game').querySelector('.breadcrumb a')!;
+    expect([plain.getAttribute('href'), plain.textContent]).toEqual(['/', '← game.back']);
+  });
+});

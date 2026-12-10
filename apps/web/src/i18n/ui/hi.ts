@@ -21,6 +21,9 @@ const hi: UiCatalogue = {
   'home.filter': 'कौशल के अनुसार छाँटें',
   'home.filterAll': 'सभी',
   'home.inProgress': 'सहेजा गया खेल',
+  'collection.adventures.title': 'एडवेंचर',
+  'collection.adventures.tagline': 'पॉइंट-एंड-क्लिक अभियान, हर एक की अपनी कहानी और अपना सहेजा गया खेल।',
+  'collection.choose': 'एक अभियान चुनें',
 
   'skill.deduction': 'निगमनात्मक तर्क',
   'skill.planning': 'योजना बनाना',

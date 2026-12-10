@@ -21,6 +21,9 @@ const ja: UiCatalogue = {
   'home.filter': '能力で絞り込む',
   'home.filterAll': 'すべて',
   'home.inProgress': '保存データあり',
+  'collection.adventures.title': 'アドベンチャー',
+  'collection.adventures.tagline': 'ポイント＆クリックのキャンペーン。それぞれに独自の物語と個別のセーブデータがあります。',
+  'collection.choose': 'キャンペーンを選ぶ',
 
   'skill.deduction': '推論',
   'skill.planning': '計画',

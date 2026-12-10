@@ -1,10 +1,11 @@
-import { SKILLS, type Skill } from '@wp/game-core';
+import { SKILLS, type GameMetadata, type Skill } from '@wp/game-core';
 import { h } from '@wp/ui';
 import type { Page } from '../app';
 import { ROADMAP_URL } from '../config';
 import { gamePreview } from '../previews';
+import { collectionOf, type Collection } from '../collections';
 import { GAMES } from '../registry';
-import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
+import { collectionMetadata, gameBadges, gameTextAttrs, gameTranslator } from './shared';
 
 export const renderHome: Page = (main, app) => {
   const { t } = app;
@@ -14,7 +15,7 @@ export const renderHome: Page = (main, app) => {
   const requested = new URLSearchParams(location.search).get('skill');
   let active: Skill | undefined = skills.find((s) => s === requested);
 
-  const cards = GAMES.map(({ metadata }) => {
+  const gameCard = (metadata: GameMetadata) => {
     const gt = gameTranslator(metadata, app.locale);
     // A game that does not ship the UI locale shows its title and tagline in English, marked as such.
     const own = gameTextAttrs(gt, app.locale);
@@ -28,7 +29,30 @@ export const renderHome: Page = (main, app) => {
         gameBadges(metadata, t)
       )
     );
-    return { metadata, item, saved };
+    return { metadata, ids: [metadata.id], item, saved };
+  };
+  /** One card for a collection (owner 2026-12-10), at the place of its first member; it opens the chooser. */
+  const collectionCard = (collection: Collection) => {
+    const members = collection.members.flatMap((id) => GAMES.filter((g) => g.metadata.id === id).map((g) => g.metadata));
+    const metadata = collectionMetadata(collection.id, members);
+    const saved = h('span', { class: 'badge saved', hidden: true, 'data-testid': `saved-${collection.id}` }, `● ${t('home.inProgress')}`);
+    const item = h('li', { 'data-skills': metadata.skills.join(' ') },
+      h('a', { class: 'game-card', href: `/collections/${collection.id}`, 'data-testid': `game-card-${collection.id}` },
+        gamePreview(collection.members[0] as string),
+        h('span', { class: 'game-card-title' }, t(`collection.${collection.id}.title` as never), ' ', saved),
+        h('span', { class: 'game-card-tagline' }, t(`collection.${collection.id}.tagline` as never)),
+        gameBadges(metadata, t)
+      )
+    );
+    return { metadata, ids: members.map((m) => m.id), item, saved };
+  };
+  const shown = new Set<string>();
+  const cards = GAMES.flatMap(({ metadata }) => {
+    const collection = collectionOf(metadata.id);
+    if (!collection) return [gameCard(metadata)];
+    if (shown.has(collection.id)) return [];
+    shown.add(collection.id);
+    return [collectionCard(collection)];
   });
 
   const chip = (skill: Skill | undefined) => {
@@ -55,7 +79,7 @@ export const renderHome: Page = (main, app) => {
 
   // Mark games with a saved game, so resuming is one tap away.
   void app.store.then((store) => store.keys()).then((keys) => {
-    for (const { metadata, saved } of cards) saved.hidden = !keys.includes(metadata.id);
+    for (const { ids, saved } of cards) saved.hidden = !ids.some((id) => keys.includes(id));
   }).catch(() => undefined);
 
   const catalogue = h('section', { class: 'catalogue', 'aria-labelledby': 'catalogue-title' },

@@ -21,6 +21,9 @@ const it: UiCatalogue = {
   'home.filter': 'Filtra per abilità',
   'home.filterAll': 'Tutti',
   'home.inProgress': 'Partita salvata',
+  'collection.adventures.title': 'Avventure',
+  'collection.adventures.tagline': 'Campagne punta e clicca, ognuna con la sua storia e il suo salvataggio.',
+  'collection.choose': 'Scegli una campagna',
 
   'skill.deduction': 'Deduzione',
   'skill.planning': 'Pianificazione',

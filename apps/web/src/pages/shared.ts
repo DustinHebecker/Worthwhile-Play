@@ -39,3 +39,25 @@ export function gameBadges(metadata: GameMetadata, t: UiTranslator): HTMLElement
     caps.aiOptional ? h('span', { class: 'badge' }, t('game.aiOptional')) : null
   );
 }
+
+/**
+ * The catalogue facts of a collection card: the members' durations spanned, their skills joined (in first-seen
+ * order), "work in progress" if any member is a preview, "works offline" only if all are.
+ */
+export function collectionMetadata(id: string, members: readonly GameMetadata[]): GameMetadata {
+  const first = members[0] as GameMetadata;
+  const { status: _status, ...rest } = first;
+  return {
+    ...rest,
+    id,
+    skills: [...new Set(members.flatMap((m) => m.skills))],
+    typicalMinutes: [Math.min(...members.map((m) => m.typicalMinutes[0])), Math.max(...members.map((m) => m.typicalMinutes[1]))],
+    ...(members.some((m) => m.status === 'preview') ? { status: 'preview' as const } : {}),
+    capabilities: {
+      ...first.capabilities,
+      offline: members.every((m) => m.capabilities.offline),
+      network: members.some((m) => m.capabilities.network === 'required') ? 'required' : first.capabilities.network,
+      aiOptional: members.some((m) => m.capabilities.aiOptional)
+    }
+  };
+}

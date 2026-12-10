@@ -1,6 +1,7 @@
 export type Route =
   | { name: 'home' }
   | { name: 'game'; id: string; seed?: number; difficulty?: string; fresh?: boolean; deck?: string }
+  | { name: 'collection'; id: string }
   | { name: 'decks' }
   | { name: 'deck'; id: string }
   | { name: 'deck-import' }
@@ -23,6 +24,8 @@ export function parseRoute(pathname: string, search = ''): Route {
   if (path === '/decks/import') return { name: 'deck-import' };
   const deck = new RegExp(`^/decks/${SLUG}$`).exec(path);
   if (deck && deck[1] && deck[1].length <= 64) return { name: 'deck', id: deck[1] };
+  const collection = new RegExp(`^/collections/${SLUG}$`).exec(path);
+  if (collection && collection[1] && collection[1].length <= 64) return { name: 'collection', id: collection[1] };
   const match = new RegExp(`^/games/${SLUG}$`).exec(path);
   if (match) {
     const params = new URLSearchParams(search);
@@ -51,6 +54,8 @@ export function routeHref(route: Route): string {
       return '/';
     case 'game':
       return `/games/${route.id}`;
+    case 'collection':
+      return `/collections/${route.id}`;
     case 'about':
       return '/about';
     case 'settings':
