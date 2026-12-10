@@ -21,6 +21,9 @@ const es: UiCatalogue = {
   'home.filter': 'Filtrar por habilidad',
   'home.filterAll': 'Todos',
   'home.inProgress': 'Partida guardada',
+  'collection.adventures.title': 'Aventuras',
+  'collection.adventures.tagline': 'Campañas de apuntar y hacer clic, cada una con su propia historia y su propia partida guardada.',
+  'collection.choose': 'Elige una campaña',
 
   'skill.deduction': 'Deducción',
   'skill.planning': 'Planificación',

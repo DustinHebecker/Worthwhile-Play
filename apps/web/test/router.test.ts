@@ -11,6 +11,10 @@ describe('parseRoute', () => {
     ['/legal', { name: 'legal' }],
     ['/impressum', { name: 'legal' }],
     ['/games/tic-tac-toe', { name: 'game', id: 'tic-tac-toe' }],
+    ['/collections/adventures', { name: 'collection', id: 'adventures' }],
+    ['/collections/adventures/', { name: 'collection', id: 'adventures' }],
+    ['/collections/Bad_Id', { name: 'not-found' }],
+    [`/collections/${'a'.repeat(65)}`, { name: 'not-found' }],
     ['/decks', { name: 'decks' }],
     ['/decks/', { name: 'decks' }],
     ['/decks/import', { name: 'deck-import' }],
@@ -46,7 +50,7 @@ describe('parseRoute', () => {
   });
 
   it('round-trips hrefs', () => {
-    for (const route of [{ name: 'home' }, { name: 'about' }, { name: 'settings' }, { name: 'legal' }, { name: 'game', id: 'memory' }, { name: 'decks' }, { name: 'deck-import' }, { name: 'deck', id: 'flags' }] as const) {
+    for (const route of [{ name: 'home' }, { name: 'about' }, { name: 'settings' }, { name: 'legal' }, { name: 'game', id: 'memory' }, { name: 'decks' }, { name: 'deck-import' }, { name: 'deck', id: 'flags' }, { name: 'collection', id: 'adventures' }] as const) {
       expect(parseRoute(routeHref(route))).toEqual(route);
     }
     expect(routeHref({ name: 'not-found' })).toBe('/');

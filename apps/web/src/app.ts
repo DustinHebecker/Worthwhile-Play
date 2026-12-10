@@ -23,6 +23,7 @@ import { announce, clear, h } from '@wp/ui';
 import { APP_NAME } from './config';
 import { loadLocale, UI_MESSAGES, type UiKey } from './i18n';
 import { renderAbout } from './pages/about';
+import { renderCollection } from './pages/collection';
 import type * as DeckPages from './pages/decks';
 import { renderGamePage } from './pages/game';
 import { renderHome } from './pages/home';
@@ -193,6 +194,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   const pages: Record<Route['name'], Page> = {
     home: renderHome,
     game: (m, a) => renderGamePage(m, a, route as Extract<Route, { name: 'game' }>),
+    collection: (m, a) => renderCollection(m, a, (route as Extract<Route, { name: 'collection' }>).id),
     about: renderAbout,
     settings: renderSettings,
     // The deck library (import parser, built-in vocabulary) is a separate chunk, loaded on first use.

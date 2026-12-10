@@ -29,9 +29,11 @@ const metadata = (id: string, extra: Partial<GameMetadata> = {}): GameMetadata =
   ...extra
 });
 
-function render(locale: SupportedLocale): HTMLElement {
+function render(locale: SupportedLocale, savedIds: readonly string[] = []): HTMLElement {
   const t = createTranslator({ locale, sources: [UI_MESSAGES] }) as UiTranslator;
-  const app = { locale, t, store: Promise.resolve(Object.assign(createMemoryStore(), { persistent: true })) } as unknown as AppContext;
+  const store = createMemoryStore();
+  for (const gameId of savedIds) void store.write({ gameId } as never);
+  const app = { locale, t, store: Promise.resolve(Object.assign(store, { persistent: true })) } as unknown as AppContext;
   const main = document.createElement('main');
   document.body.append(main);
   renderHome(main, app);
@@ -71,5 +73,60 @@ describe('catalogue: preview games (ADR 0003 amendment 2026-10-24)', () => {
     const card = render('de').querySelector('[data-testid="game-card-early-game"]')!;
     expect(card.querySelector('.game-card-title')!.textContent).toContain('Titel early-game');
     expect(card.querySelector('[lang]')).toBeNull();
+  });
+});
+
+describe('catalogue: the adventure campaigns as one card (owner 2026-12-10)', () => {
+  const games = () => {
+    registry.games.push(
+      { metadata: metadata('first-game') },
+      { metadata: metadata('adventure-a', { skills: ['deduction', 'planning'], typicalMinutes: [15, 240], status: 'preview' }) },
+      { metadata: metadata('adventure-b', { skills: ['deduction', 'spatial'], typicalMinutes: [15, 130] }) },
+      { metadata: metadata('last-game') }
+    );
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('shows one "Adventures" card at the place of the first campaign, linking to the chooser, and no card per campaign', async () => {
+    await loadLocale('de');
+    games();
+    const main = render('de');
+    const ids = [...main.querySelectorAll('.game-card')].map((a) => a.getAttribute('data-testid'));
+    expect(ids).toEqual(['game-card-first-game', 'game-card-adventures', 'game-card-last-game']);
+    const card = main.querySelector('[data-testid="game-card-adventures"]')!;
+    expect(card.getAttribute('href')).toBe('/collections/adventures');
+    expect(card.querySelector('.game-card-title')!.textContent).toContain('Abenteuer');
+    expect(card.querySelector('.game-card-tagline')!.textContent).toBe(UI_MESSAGES.de!['collection.adventures.tagline']);
+  });
+
+  it('spans the campaigns: duration, joined skills, "work in progress" when one is a preview', async () => {
+    await loadLocale('en');
+    games();
+    const card = render('en').querySelector('[data-testid="game-card-adventures"]')!;
+    const badges = [...card.querySelectorAll('.badge')].map((b) => b.textContent);
+    expect(badges).toContain('15–240 min');
+    expect(badges).toEqual(expect.arrayContaining(['Deduction', 'Planning', 'Spatial reasoning', 'Work in progress']));
+    expect(card.closest('li')!.getAttribute('data-skills')).toBe('deduction planning spatial');
+  });
+
+  it('the skill filter keeps the card when any campaign exercises the skill', async () => {
+    await loadLocale('en');
+    games();
+    const main = render('en');
+    (main.querySelector('[data-testid="filter-spatial"]') as HTMLButtonElement).click();
+    expect((main.querySelector('[data-testid="game-card-adventures"]')!.closest('li') as HTMLElement).hidden).toBe(false);
+    expect((main.querySelector('[data-testid="game-card-first-game"]')!.closest('li') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('marks the card as saved when either campaign has a saved game', async () => {
+    await loadLocale('en');
+    games();
+    const none = render('en');
+    await settle();
+    expect((none.querySelector('[data-testid="saved-adventures"]') as HTMLElement).hidden).toBe(true);
+    document.body.innerHTML = '';
+    const one = render('en', ['adventure-b']);
+    await settle();
+    expect((one.querySelector('[data-testid="saved-adventures"]') as HTMLElement).hidden).toBe(false);
   });
 });
