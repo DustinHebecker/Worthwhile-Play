@@ -264,6 +264,7 @@ export function compile(adv: Adventure): Compiled {
     unique(scene.hotspots, `hotspot in scene "${scene.id}"`);
     if (scene.onEnter) rules(scene.onEnter, `scene ${scene.id} onEnter`, undefined, scene.id);
     const room = roomOfScene.get(scene.id);
+    scene.desc?.forEach((d, n) => d.when && cond(d.when, `scene ${scene.id} desc[${n}]`, room, scene.id));
     // Physical actions (take, use, use an item) cost a beat and may change time objects; reading never does.
     const inRoom = (changes: boolean): { room: string; changes: boolean } | undefined => (room === undefined ? undefined : { room, changes });
     for (const hs of scene.hotspots) {

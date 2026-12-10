@@ -213,6 +213,8 @@ export const NIGHT_SCENES: readonly Scene[] = [
   {
     id: 'night-duct',
     region: 'night',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { any: [{ obj: 'lens', is: 'floor' }, { obj: 'lens', is: 'rolling' }] } }, {}],
     era: 'calibration',
     location: 'duct',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -234,6 +236,8 @@ export const NIGHT_SCENES: readonly Scene[] = [
       {
         id: 'crawl',
         shape: S['night-duct'].crawl,
+        // The way on, right in every state; where you are shows in the room (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [has('night-crawler', 'mouth', 'pushed'), { obj: 'night-fan', is: 'open' }] }, then: [{ obj: 'night-crawler', to: 'in-fan' }] },
@@ -260,6 +264,8 @@ export const NIGHT_SCENES: readonly Scene[] = [
   {
     id: 'night-lab',
     region: 'night',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'spare-key', is: 'covered' } }, { when: { obj: 'spare-key', is: 'bared' } }, {}],
     era: 'calibration',
     location: 'lab',
     map: false,
@@ -268,6 +274,7 @@ export const NIGHT_SCENES: readonly Scene[] = [
         id: 'cover',
         shape: S['night-lab'].cover,
         on: {
+          examine: [{ when: { obj: 'spare-key', is: 'covered' } }, {}],
           use: [
             { when: { all: [{ obj: 'frost', is: 'clear' }, { obj: 'spare-key', is: 'covered' }] }, then: [{ obj: 'spare-key', to: 'bared' }] },
             { when: { obj: 'spare-key', is: 'covered' } },
@@ -278,7 +285,10 @@ export const NIGHT_SCENES: readonly Scene[] = [
       {
         id: 'key',
         shape: S['night-lab'].key,
-        on: { take: [{ when: { obj: 'spare-key', is: 'bared' }, then: [{ obj: 'spare-key', to: 'carried' }] }, { when: { obj: 'spare-key', is: 'covered' } }, {}] }
+        on: {
+          examine: [{ when: { obj: 'spare-key', is: 'covered' } }, { when: { obj: 'spare-key', is: 'bared' } }, {}],
+          take: [{ when: { obj: 'spare-key', is: 'bared' }, then: [{ obj: 'spare-key', to: 'carried' }] }, { when: { obj: 'spare-key', is: 'covered' } }, {}]
+        }
       },
       { id: 'core', shape: S['night-lab'].core, on: { examine: [{}] } },
       { id: 'shutter', shape: S['night-lab'].shutter },

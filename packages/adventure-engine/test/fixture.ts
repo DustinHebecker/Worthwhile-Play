@@ -18,13 +18,15 @@ export const WATCHTOWER: Adventure = {
   scenes: [
     {
       id: 'yard',
-      region: 'outside',
+      region: 'outside', timeless: true,
       onEnter: [{ when: { not: { visited: 'cellar' } } }, {}],
       hotspots: [
         { id: 'rope', shape: box, visible: notTaken('rope'), on: { take: [{ then: [{ give: 'rope' }] }] } },
         {
           id: 'keeper',
           shape: box,
+          // Fixture texts are placeholders: the checker's P17 (stale examine texts) has its own fixtures.
+          timeless: true,
           on: { talk: [{ then: [{ dialogue: 'keeper' }] }] },
           clues: {
             'gate-unwatched': [
@@ -37,6 +39,7 @@ export const WATCHTOWER: Adventure = {
         {
           id: 'window',
           shape: { points: [[1000, 100], [1200, 100], [1100, 300]] },
+          timeless: true,
           on: { use: [{ when: { flag: 'grapnel-hooked' }, then: [{ go: 'tower' }] }, {}] },
           items: { grapnel: [{ then: [{ take: 'grapnel' }, { set: 'grapnel-hooked', to: 1 }] }] }
         }
@@ -44,7 +47,7 @@ export const WATCHTOWER: Adventure = {
     },
     {
       id: 'cellar',
-      region: 'outside',
+      region: 'outside', timeless: true,
       hotspots: [
         { id: 'hook', shape: box, visible: notTaken('hook'), on: { take: [{ then: [{ give: 'hook' }] }] } },
         { id: 'ledger', shape: box, on: { examine: [{ then: [{ learn: 'ledger-dates' }] }] } },
@@ -53,7 +56,7 @@ export const WATCHTOWER: Adventure = {
     },
     {
       id: 'tower',
-      region: 'tower',
+      region: 'tower', timeless: true,
       map: false,
       hotspots: [
         {

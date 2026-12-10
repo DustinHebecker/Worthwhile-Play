@@ -81,6 +81,16 @@ export interface Hotspot {
   readonly items?: Readonly<Record<Id, readonly Rule[]>>;
   /** Showing a known clue to this hotspot (usually a person), by clue id. */
   readonly clues?: Readonly<Record<Id, readonly Rule[]>>;
+  /**
+   * The hotspot's examine text is right in every state, although its own rules change the world (checker rule P17,
+   * design § 8.3): e.g. a hearth that lights a lamp stays the same hearth. Content metadata for the checker only.
+   */
+  readonly timeless?: true;
+}
+
+/** A variant of a scene's description (text `scene.<id>.desc.<n>`): shown while `when` holds. */
+export interface SceneDesc {
+  readonly when?: Cond;
 }
 
 export interface Scene {
@@ -88,6 +98,16 @@ export interface Scene {
   readonly region: Id;
   /** Hotspots in authored reading order (hotspot list, Tab order). */
   readonly hotspots: readonly Hotspot[];
+  /**
+   * Conditional descriptions (design § 8.3, checker rule P18): the first variant whose `when` holds is the scene's
+   * description (`scene.<id>.desc.<n>`); without variants, or when none holds, it is `scene.<id>.desc`.
+   */
+  readonly desc?: readonly SceneDesc[];
+  /**
+   * The scene's description is right in every state, although things change in the scene (checker rule P18): it
+   * describes nothing that changes. Content metadata for the checker only.
+   */
+  readonly timeless?: true;
   /** Rules tried when the scene is entered (first matching rule wins). */
   readonly onEnter?: readonly Rule[];
   /** Whether the map may travel to and from this scene once visited (default true). */

@@ -29,7 +29,7 @@ export const FIGHT: Adventure = {
   scenes: [
     {
       id: 'yard',
-      region: 'r',
+      region: 'r', timeless: true,
       hotspots: [
         {
           id: 'hound',

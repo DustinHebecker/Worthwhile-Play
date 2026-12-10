@@ -165,6 +165,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
   {
     id: 'quarry',
     region: 'site',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'climber', is: 'top' } }, {}],
     era: 'bronze',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -174,6 +176,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
         id: 'stake',
         shape: S.quarry.stake,
         on: {
+          examine: [{ when: { obj: 'stake', is: 'tied' } }, {}],
           use: [
             { when: { all: [{ obj: 'climber', is: 'top' }, { obj: 'stake', is: 'tied' }] }, then: [{ obj: 'stake', to: 'free' }] },
             { when: { obj: 'stake', is: 'tied' } },
@@ -195,6 +198,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
       {
         id: 'slope',
         shape: S.quarry.slope,
+        // The way between top and foot, right wherever you stand (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { obj: 'climber', is: 'top' }, then: [{ obj: 'climber', to: 'foot' }] },
@@ -208,6 +213,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
   {
     id: 'river',
     region: 'site',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'beam', is: 'bank' } }, {}],
     era: 'bronze',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -217,6 +224,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
       {
         id: 'beam',
         shape: S.river.beam,
+        // Its size and weight, right on the bank or on the raft (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'beam', is: 'bank' }, { obj: 'raft', is: 'bend' }] }, then: [{ obj: 'beam', to: 'loaded' }] },
@@ -231,6 +240,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
   {
     id: 'circle',
     region: 'site',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'chock', is: 'in' } }, {}],
     era: 'bronze',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -239,6 +250,8 @@ export const BRONZE_SCENES: readonly Scene[] = [
       {
         id: 'pit',
         shape: S.circle.pit,
+        // What the pit is for, right in every state (checker rule P17).
+        timeless: true,
         items: {
           packers: [
             { when: { all: [{ obj: 'pit', is: 'open' }, { obj: 'stone', is: 'upright' }] }, then: [{ obj: 'pit', to: 'filled' }] },
@@ -250,7 +263,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
       {
         id: 'chock',
         shape: S.circle.chock,
-        on: { use: [{ when: { obj: 'chock', is: 'in' }, then: [{ obj: 'chock', to: 'out' }] }, {}] }
+        on: { examine: [{ when: { obj: 'chock', is: 'in' } }, {}], use: [{ when: { obj: 'chock', is: 'in' }, then: [{ obj: 'chock', to: 'out' }] }, {}] }
       },
       { id: 'rammer', shape: S.circle.rammer, on: { use: [{ when: { obj: 'rammer', is: 'chocked' } }, {}] } },
       { id: 'down', shape: S.circle.down, on: { use: [{ then: [{ go: 'hill' }] }] } }

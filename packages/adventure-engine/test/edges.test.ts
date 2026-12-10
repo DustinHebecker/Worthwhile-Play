@@ -312,7 +312,7 @@ describe('compile: boundaries', () => {
     ['option set flag', { ...WATCHTOWER, dialogues: [...WATCHTOWER.dialogues, { id: 'd', nodes: [{ id: 'n', options: [{ id: 'o', next: null, then: [{ set: 'keeper-mood', to: 1 }] }] }] }] }, true],
     ['duplicate option', { ...WATCHTOWER, dialogues: [...WATCHTOWER.dialogues, { id: 'd', nodes: [{ id: 'n', options: [{ id: 'o', next: null }, { id: 'o', next: null }] }] }] }, false],
     ['duplicate node', { ...WATCHTOWER, dialogues: [...WATCHTOWER.dialogues, { id: 'd', nodes: [{ id: 'n', options: [{ id: 'o', next: null }] }, { id: 'n', options: [{ id: 'o', next: null }] }] }] }, false],
-    ['bad scene id', { ...WATCHTOWER, scenes: [...WATCHTOWER.scenes, { id: 'Bad', region: 'r', hotspots: [] }] }, false]
+    ['bad scene id', { ...WATCHTOWER, scenes: [...WATCHTOWER.scenes, { id: 'Bad', region: 'r', timeless: true, hotspots: [] }] }, false]
   ])('%s → %s', (_, adv, ok) => {
     expect(errorOf(adv) === '').toBe(ok);
   });

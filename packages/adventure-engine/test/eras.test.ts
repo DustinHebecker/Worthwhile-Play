@@ -477,7 +477,7 @@ describe('eras: the checker, exact metrics and reports', () => {
   const THREE: Adventure = {
     ...clock,
     eras: [{ id: 'past' }, { id: 'now' }, { id: 'future' }],
-    scenes: [...clock.scenes, { id: 'hall-future', region: 'station', era: 'future', location: 'hall', hotspots: [{ id: 'dust', shape: box }] }],
+    scenes: [...clock.scenes, { id: 'hall-future', region: 'station', timeless: true, era: 'future', location: 'hall', hotspots: [{ id: 'dust', shape: box }] }],
     endings: [{ id: 'found', when: { visited: 'vault' } }, { id: 'ahead', when: { visited: 'hall-future' } }]
   };
   const p13 = (r: { errors: string[] }): string[] => r.errors.filter((e) => e.startsWith('forward causality (P13)'));
@@ -586,7 +586,7 @@ describe('eras: the independent interpreter, edge cases', () => {
     const jump = addSpot('vault', { id: 'jump', shape: box, on: { use: [{ then: [{ travelEra: 'past' }] }] } });
     const adv: Adventure = {
       ...jump,
-      scenes: [...jump.scenes, { id: 'vault-past', region: 'station', era: 'past', location: 'vault', hotspots: [] }],
+      scenes: [...jump.scenes, { id: 'vault-past', region: 'station', timeless: true, era: 'past', location: 'vault', hotspots: [] }],
       endings: [{ id: 'found', when: { visited: 'vault-past' } }]
     };
     const c = compile(adv);

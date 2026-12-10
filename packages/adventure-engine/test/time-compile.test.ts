@@ -23,9 +23,9 @@ const adventure = ({ r1 = {}, r2 = {}, room = [], out = [], ...rest }: { r1?: Pa
   items: [{ id: 'key' }],
   clues: [{ id: 'note' }],
   scenes: [
-    { id: 'room', region: 'r', hotspots: [...['a', 'b', 'c', ...many(20)].map((id) => spot(id)), spot('door', { on: { use: [{ then: [{ go: 'out' }] }] } }), ...room] },
-    { id: 'two', region: 'r', hotspots: [spot('z'), spot('door', { on: { use: [{ then: [{ go: 'out' }] }] } })] },
-    { id: 'out', region: 'r', hotspots: [spot('to-room', { on: { use: [{ then: [{ go: 'room' }] }] } }), spot('to-two', { on: { use: [{ then: [{ go: 'two' }] }] } }), ...out] }
+    { id: 'room', region: 'r', timeless: true, hotspots: [...['a', 'b', 'c', ...many(20)].map((id) => spot(id)), spot('door', { on: { use: [{ then: [{ go: 'out' }] }] } }), ...room] },
+    { id: 'two', region: 'r', timeless: true, hotspots: [spot('z'), spot('door', { on: { use: [{ then: [{ go: 'out' }] }] } })] },
+    { id: 'out', region: 'r', timeless: true, hotspots: [spot('to-room', { on: { use: [{ then: [{ go: 'room' }] }] } }), spot('to-two', { on: { use: [{ then: [{ go: 'two' }] }] } }), ...out] }
   ],
   combinations: [],
   deductions: [],

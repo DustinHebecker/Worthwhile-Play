@@ -5,6 +5,7 @@ import { createTestContext } from '@wp/testing';
 import type { GameModule } from '@wp/game-core';
 import { ADVENTURE_UI_MESSAGES, popoverPlacement, shapeBox, type AdventureState, type Speech } from '../src';
 import { FIGHT } from './fight';
+import { WATCHTOWER } from './fixture';
 import { fixtureGame } from './game';
 
 const game = fixtureGame();
@@ -33,6 +34,21 @@ describe('adventure view', () => {
     expect(q('outcome')?.textContent).toBe('en:scene.yard.enter.0');
     expect([...root.querySelectorAll('[data-testid^="hs-"]')].map((b) => b.textContent)).toEqual(['en:hs.yard.rope.name', 'en:hs.yard.keeper.name', 'en:hs.yard.stair.name', 'en:hs.yard.window.name']);
     expect(root.querySelector('svg')?.getAttribute('aria-label')).toBe('en:scene.yard.desc');
+  });
+
+  it('shows the description variant that holds, in the text and on the picture (Scene.desc, P18)', async () => {
+    const adv = { ...WATCHTOWER, scenes: WATCHTOWER.scenes.map((sc) => (sc.id === 'yard' ? { ...sc, desc: [{ when: { not: { has: 'rope' } } }, {}] } : sc)) };
+    const g = fixtureGame(undefined, adv);
+    await g.preload?.('en');
+    const ctx = createTestContext(g as GameModule<unknown>);
+    const inst = g.create(ctx.context);
+    inst.newGame({ seed: 1 });
+    const root = ctx.context.root;
+    expect(root.querySelector('.wp-adv__desc')?.textContent).toBe('en:scene.yard.desc.0');
+    root.querySelector<HTMLElement>('[data-testid="hs-rope"]')?.click();
+    root.querySelector<HTMLElement>('[data-testid="act-take-rope"]')?.click();
+    expect(root.querySelector('.wp-adv__desc')?.textContent).toBe('en:scene.yard.desc.1');
+    expect(root.querySelector('svg')?.getAttribute('aria-label')).toBe('en:scene.yard.desc.1');
   });
 
   it('a place opens its actions; acting closes the menu, shows the outcome and requests a save', () => {

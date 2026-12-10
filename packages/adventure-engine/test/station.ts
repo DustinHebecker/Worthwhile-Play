@@ -76,7 +76,7 @@ export const STATION: Adventure = {
   scenes: [
     {
       id: 'hall',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
         spot('duct-door', { use: [{ when: { not: { room: 'duct' } }, then: [{ go: 'duct' }] }, {}] }),
         spot('lab-door', { use: [{ then: [{ go: 'lab' }] }] }),
@@ -85,31 +85,31 @@ export const STATION: Adventure = {
     },
     {
       id: 'duct',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
         spot('fan'),
-        spot('crawl', {
+        { timeless: true, ...spot('crawl', {
           use: [
             { when: { all: [{ obj: 'fan', is: 'p2' }, { obj: 'passage', is: 'inside' }] }, then: [{ obj: 'passage', to: 'through' }] },
             { when: { all: [{ obj: 'fan', is: 'p2' }, { obj: 'passage', is: 'out' }] }, then: [{ obj: 'passage', to: 'inside' }] },
             {}
           ]
-        }),
+        }) },
         back
       ]
     },
     {
       id: 'lab',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
-        spot('plate', { use: [{ when: { obj: 'plate', is: 'on' }, then: [{ obj: 'plate', to: 'off' }] }] }),
-        spot('sample', { take: [{ when: { all: [{ obj: 'plate', is: 'off' }, { obj: 'sample', is: 'there' }] }, then: [{ obj: 'sample', to: 'carried' }] }, { when: { obj: 'sample', is: 'there' } }] }),
+        { timeless: true, ...spot('plate', { use: [{ when: { obj: 'plate', is: 'on' }, then: [{ obj: 'plate', to: 'off' }] }] }) },
+        { timeless: true, ...spot('sample', { take: [{ when: { all: [{ obj: 'plate', is: 'off' }, { obj: 'sample', is: 'there' }] }, then: [{ obj: 'sample', to: 'carried' }] }, { when: { obj: 'sample', is: 'there' } }] }) },
         spot('shutter'),
-        spot('gate', { use: [{ when: { all: [{ obj: 'sample', is: 'carried' }, { not: { obj: 'shutter', is: 'shut' } }] }, then: [{ obj: 'gate', to: 'through' }] }, {}] }),
+        { timeless: true, ...spot('gate', { use: [{ when: { all: [{ obj: 'sample', is: 'carried' }, { not: { obj: 'shutter', is: 'shut' } }] }, then: [{ obj: 'gate', to: 'through' }] }, {}] }) },
         back
       ]
     },
-    { id: 'garden', region: 'station', hotspots: [spot('vine'), spot('cell'), back] }
+    { id: 'garden', region: 'station', timeless: true, hotspots: [spot('vine'), spot('cell'), back] }
   ],
   combinations: [],
   deductions: [],
