@@ -138,6 +138,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
     id: 'hill',
     region: 'site',
     era: 'bronze',
+    location: 'hill',
     onEnter: [{ when: { not: { any: [{ visited: 'quarry' }, { visited: 'river' }] } } }, {}],
     hotspots: [
       {
@@ -168,6 +169,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
     // The description follows what changes here (checker rule P18).
     desc: [{ when: { obj: 'climber', is: 'top' } }, {}],
     era: 'bronze',
+    location: 'quarry',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [
@@ -216,6 +218,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
     // The description follows what changes here (checker rule P18).
     desc: [{ when: { obj: 'beam', is: 'bank' } }, {}],
     era: 'bronze',
+    location: 'river',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [
@@ -243,6 +246,7 @@ export const BRONZE_SCENES: readonly Scene[] = [
     // The description follows what changes here (checker rule P18).
     desc: [{ when: { obj: 'chock', is: 'in' } }, {}],
     era: 'bronze',
+    location: 'circle',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
     hotspots: [

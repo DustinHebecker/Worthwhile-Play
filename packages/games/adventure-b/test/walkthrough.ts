@@ -446,4 +446,67 @@ export const LATE_LOCK_WALK: readonly Action[] = [
 
 export const CHAPTER_7_WALK: readonly Action[] = [...LATE_QUAY_WALK, ...LATE_WALL_WALK, ...LATE_LOG_WALK, ...LATE_YARD_WALK, ...LATE_LOCK_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK];
+/**
+ * Chapter 8, the hill generations later (hub): read the story post (two strangers with the diamond), look at the stone you
+ * raised (the scratch runs on under the packing), ask the keeper with the tuner, show her the worn cap, deduce that you
+ * are the one who raised it and act it out for her (P2): she gives you the seed basket; down to the quarry.
+ */
+export const HILL_LATE_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'post' },
+  { a: 'examine', hs: 'stones' },
+  { a: 'talk', hs: 'keeper' },
+  { a: 'choose', option: 'tuner' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'hill' },
+  { a: 'choose', option: 'bye' },
+  { a: 'useItem', item: 'cap', hs: 'keeper' },
+  { a: 'deduce', x: 'hill-strangers', y: 'diamond-scratch' },
+  { a: 'talk', hs: 'keeper' },
+  { a: 'choose', option: 'raised' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'quarry-path' }
+];
+
+/**
+ * The quarry, generations later (hasten + rewind): put the basket in the sapling's fork, hasten the oak two generations
+ * until it lifts the basket under the old oak's boughs (it fills), release it, rewind it two changes to a sapling, and
+ * take the full basket.
+ */
+export const QUARRY_LATE_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'basket', hs: 'basket' },
+  { a: 'power', power: 'hasten', obj: 'oak' },
+  { a: 'wait', beats: 1 },
+  { a: 'release', obj: 'oak' },
+  { a: 'power', power: 'rewind', obj: 'oak', k: 2 },
+  { a: 'take', hs: 'basket' }
+];
+
+/**
+ * The river bend, generations later (hold + rewind): let the stakes root, hold the willows low while the flood leaves
+ * its silt, let it ebb, rewind the flood two changes so that it comes again, and let it ebb once more.
+ */
+export const RIVER_LATE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'river-path' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hold', obj: 'withies' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'rewind', obj: 'bend-flood', k: 2 },
+  { a: 'wait', beats: 2 }
+];
+
+/**
+ * The slope below the circle (hold + slow + hasten at once): slow the slope, plant the acorns, hasten the grove, and hold
+ * the year in autumn before the winter comes, until the grove's roots bind the slope.
+ */
+export const CIRCLE_LATE_WALK: readonly Action[] = [
+  { a: 'use', hs: 'circle-path' },
+  { a: 'power', power: 'slow', obj: 'slip' },
+  { a: 'useItem', item: 'acorns', hs: 'grove' },
+  { a: 'power', power: 'hasten', obj: 'grove' },
+  { a: 'power', power: 'hold', obj: 'seasons' },
+  { a: 'wait', beats: 1 }
+];
+
+export const CHAPTER_8_WALK: readonly Action[] = [...HILL_LATE_WALK, ...QUARRY_LATE_WALK, ...RIVER_LATE_WALK, ...CIRCLE_LATE_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK];
