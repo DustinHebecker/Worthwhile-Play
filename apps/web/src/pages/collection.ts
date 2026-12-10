@@ -1,3 +1,4 @@
+import { interpretSave } from '@wp/persistence';
 import { h } from '@wp/ui';
 import type { AppContext } from '../app';
 import { findCollection } from '../collections';
@@ -47,15 +48,34 @@ export function renderCollection(main: HTMLElement, app: AppContext, id: string)
       h('ul', { class: 'game-grid', role: 'list' }, ...entries.map((e) => e.item))
     )
   );
-  // Each campaign keeps its own saved game: "Continue" where one exists.
+  // Each campaign keeps its own saved game: "Continue" where one exists, with how far it has come when the game
+  // can say (`GameModule.progressLabel`; its code is loaded for that, only for campaigns with a save).
   void app.store
-    .then((store) => store.keys())
-    .then((keys) => {
-      for (const e of entries) {
-        const has = keys.includes(e.id);
-        e.saved.hidden = !has;
-        e.action.textContent = t(has ? 'game.continue' : 'game.newGame');
-      }
+    .then(async (store) => {
+      const keys = await store.keys();
+      await Promise.all(
+        entries.map(async (e) => {
+          const has = keys.includes(e.id);
+          e.saved.hidden = !has;
+          e.action.textContent = t(has ? 'game.continue' : 'game.newGame');
+          if (has) {
+            const label = await progressOf(e.id, store, app).catch(() => undefined);
+            if (label) e.action.textContent = `${t('game.continue')} · ${label}`;
+          }
+        })
+      );
     })
     .catch(() => undefined);
+}
+
+/** The game's own label for its saved game (`progressLabel`), or nothing; never throws past its promise. */
+async function progressOf(gameId: string, store: { read(id: string): Promise<unknown> }, app: AppContext): Promise<string | undefined> {
+  const entry = findGame(gameId);
+  if (!entry) return undefined;
+  const module = await entry.load();
+  if (!module.progressLabel) return undefined;
+  const loaded = interpretSave(await store.read(gameId), module);
+  if (loaded.status !== 'ok') return undefined;
+  const label = module.progressLabel(loaded.save.state, gameTranslator(module.metadata, app.locale));
+  return typeof label === 'string' && label.trim() !== '' ? label : undefined;
 }

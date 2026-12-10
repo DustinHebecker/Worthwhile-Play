@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameMetadata } from '@wp/game-core';
 import { createTranslator, type SupportedLocale } from '@wp/localization';
-import { createMemoryStore } from '@wp/persistence';
+import type { GameModule } from '@wp/game-core';
+import { createMemoryStore, createSave, type SaveStore } from '@wp/persistence';
 import type { AppContext, UiTranslator } from '../src/app';
 import { loadLocale, UI_MESSAGES } from '../src/i18n';
 import { renderCollection } from '../src/pages/collection';
@@ -10,7 +11,7 @@ import { renderCollection } from '../src/pages/collection';
 vi.hoisted(() => {
   Object.assign(globalThis, { __WP_VERSION__: 'test', __WP_LEGAL__: { name: '', address: [], email: '' } });
 });
-const registry = vi.hoisted(() => ({ entries: new Map<string, { metadata: unknown }>() }));
+const registry = vi.hoisted(() => ({ entries: new Map<string, { metadata: unknown; load?: () => Promise<unknown> }>() }));
 vi.mock('../src/registry', () => ({ findGame: (id: string) => registry.entries.get(id) }));
 
 const metadata = (id: string): GameMetadata => ({
@@ -25,9 +26,8 @@ const metadata = (id: string): GameMetadata => ({
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function render(locale: SupportedLocale, id: string, savedIds: readonly string[] = []): HTMLElement {
+function render(locale: SupportedLocale, id: string, savedIds: readonly string[] = [], store: SaveStore = createMemoryStore()): HTMLElement {
   const t = createTranslator({ locale, sources: [UI_MESSAGES] }) as UiTranslator;
-  const store = createMemoryStore();
   for (const gameId of savedIds) void store.write({ gameId } as never);
   const app = { locale, t, store: Promise.resolve(store) } as unknown as AppContext;
   const main = document.createElement('main');
@@ -72,5 +72,47 @@ describe('collection chooser (owner 2026-12-10: one entry for the adventures, ea
     const main = render('en', 'nope');
     expect(main.querySelector('h1')!.textContent).toBe(UI_MESSAGES.en!['game.notFound']);
     expect(main.querySelector('a')!.getAttribute('href')).toBe('/');
+  });
+
+  it('shows how far a saved campaign has come when the game can say (progressLabel), in the game’s own words', async () => {
+    await loadLocale('de');
+    const module = (id: string, label?: (state: { chapter: number }, t: (k: string, p?: Record<string, unknown>) => string) => string | undefined): GameModule<{ chapter: number }> => ({
+      metadata: { ...metadata(id), messages: { en: { ...metadata(id).messages.en, chapter: 'Chapter {n}' }, de: { ...metadata(id).messages.de, chapter: 'Kapitel {n}' } } },
+      create: () => { throw new Error('not used'); },
+      isValidState: (v): v is { chapter: number } => typeof (v as { chapter?: unknown })?.chapter === 'number',
+      ...(label ? { progressLabel: label as never } : {})
+    });
+    const a = module('adventure-a', (s, t) => t('chapter', { n: s.chapter }));
+    const b = module('adventure-b');
+    registry.entries.set('adventure-a', { metadata: a.metadata, load: async () => a });
+    registry.entries.set('adventure-b', { metadata: b.metadata, load: async () => b });
+    const store = createMemoryStore();
+    await store.write(createSave(a, 1, { chapter: 7 }));
+    await store.write(createSave(b, 1, { chapter: 3 }));
+    const main = render('de', 'adventures', [], store);
+    await vi.waitFor(() => expect(main.querySelector('[data-testid="choose-adventure-a"]')!.textContent).toBe(`${UI_MESSAGES.de!['game.continue']} · Kapitel 7`));
+    // Without progressLabel: plain "Continue".
+    expect(main.querySelector('[data-testid="choose-adventure-b"]')!.textContent).toBe(UI_MESSAGES.de!['game.continue']);
+  });
+
+  it('a throwing progressLabel or an unusable save just shows "Continue"', async () => {
+    await loadLocale('en');
+    const throwing: GameModule<{ chapter: number }> = {
+      metadata: metadata('adventure-a'),
+      create: () => { throw new Error('not used'); },
+      isValidState: (v): v is { chapter: number } => typeof (v as { chapter?: unknown })?.chapter === 'number',
+      progressLabel: () => { throw new Error('boom'); }
+    };
+    const strict: GameModule<{ chapter: number }> = { ...throwing, metadata: metadata('adventure-b'), progressLabel: () => 'never' };
+    registry.entries.set('adventure-a', { metadata: throwing.metadata, load: async () => throwing });
+    registry.entries.set('adventure-b', { metadata: strict.metadata, load: async () => strict });
+    const store = createMemoryStore();
+    await store.write(createSave(throwing, 1, { chapter: 2 }));
+    await store.write({ ...createSave(strict, 1, { chapter: 2 }), state: { nope: true } } as never);
+    const main = render('en', 'adventures', [], store);
+    await settle();
+    await settle();
+    expect(main.querySelector('[data-testid="choose-adventure-a"]')!.textContent).toBe('Continue');
+    expect(main.querySelector('[data-testid="choose-adventure-b"]')!.textContent).toBe('Continue');
   });
 });
