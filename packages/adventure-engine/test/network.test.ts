@@ -35,7 +35,7 @@ const SLUICES: Adventure = {
   scenes: [
     {
       id: 'works',
-      region: 'r',
+      region: 'r', timeless: true,
       hotspots: [
         toggle('s1'),
         toggle('s2'),

@@ -76,7 +76,7 @@ export const STATION: Adventure = {
   scenes: [
     {
       id: 'hall',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
         spot('duct-door', { use: [{ when: { not: { room: 'duct' } }, then: [{ go: 'duct' }] }, {}] }),
         spot('lab-door', { use: [{ then: [{ go: 'lab' }] }] }),
@@ -85,7 +85,7 @@ export const STATION: Adventure = {
     },
     {
       id: 'duct',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
         spot('fan'),
         { timeless: true, ...spot('crawl', {
@@ -100,7 +100,7 @@ export const STATION: Adventure = {
     },
     {
       id: 'lab',
-      region: 'station',
+      region: 'station', timeless: true,
       hotspots: [
         { timeless: true, ...spot('plate', { use: [{ when: { obj: 'plate', is: 'on' }, then: [{ obj: 'plate', to: 'off' }] }] }) },
         { timeless: true, ...spot('sample', { take: [{ when: { all: [{ obj: 'plate', is: 'off' }, { obj: 'sample', is: 'there' }] }, then: [{ obj: 'sample', to: 'carried' }] }, { when: { obj: 'sample', is: 'there' } }] }) },
@@ -109,7 +109,7 @@ export const STATION: Adventure = {
         back
       ]
     },
-    { id: 'garden', region: 'station', hotspots: [spot('vine'), spot('cell'), back] }
+    { id: 'garden', region: 'station', timeless: true, hotspots: [spot('vine'), spot('cell'), back] }
   ],
   combinations: [],
   deductions: [],

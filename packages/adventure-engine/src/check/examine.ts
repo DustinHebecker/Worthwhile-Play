@@ -130,19 +130,7 @@ export function staleExamine(c: Compiled, x: Exploration, show: (path: readonly 
     const moves = changes.get(`${scene}/${hs.id}`) ?? [];
     const shown = (s: AState): boolean => s.scene === scene && s.dialogue === null && s.ended === null && (hs.visible === undefined || test(hs.visible, s, c));
     const seen = new Set<number>();
-    const again = moves.find(([, , j]) => {
-      const queue = [j];
-      seen.add(j);
-      while (queue.length > 0) {
-        const k = queue.pop() as number;
-        if (shown(x.states[k] as AState)) return true;
-        for (const [, m] of x.edges[k] ?? []) if (!seen.has(m)) {
-          seen.add(m);
-          queue.push(m);
-        }
-      }
-      return false;
-    });
+    const again = moves.find(([, , j]) => reaches(x, j, shown, seen));
     if (!again) continue;
     const shows = hs.on?.examine ? 'its examine rules read' : 'its description (it has no examine rules) reads';
     errors.push(
@@ -150,4 +138,106 @@ export function staleExamine(c: Compiled, x: Exploration, show: (path: readonly 
     );
   }
   return errors;
+}
+
+// ── P18: stale scene descriptions ─────────────────────────────────────────────────────────────────
+
+/** Something in a scene that changes the world, with what it changes and whether it fired on an explored move. */
+interface Source {
+  readonly label: string;
+  readonly atoms: readonly string[];
+  /** Whether this source fired on the move `a` from `s` to `t` (s in the scene, or t for an entry). */
+  readonly fired: (s: AState, a: Action, t: AState) => boolean;
+}
+
+/** Whether a move from `s` ran rule `n` of the hotspot's list `label` (see `ruleLists`). */
+const runs = (c: Compiled, hs: Hotspot, label: string, n: number) => (s: AState, a: Action): boolean => {
+  if (!('hs' in a) || a.hs !== hs.id) return false;
+  const run = a.a === 'examine' ? (['examine', hs.on?.examine] as const) : listOf(hs, a);
+  if (!run || run[0] !== label) return false;
+  return (run[1] ?? []).findIndex((r) => r.when === undefined || test(r.when, s, c)) === n;
+};
+
+/**
+ * What changes the world in a scene (P18): rules of its hotspots (examine included; using up the item being used does
+ * not count), its onEnter rules, its fights and its time room's solved stages. The scene is a candidate — all its
+ * sources are returned — when its `desc` variants read none of the atoms any of them changes; once the description
+ * follows one change, the author has reviewed the scene, and the rest is a matter of reading (a scene says much more
+ * than one hotspot, so the checker cannot tell which changes its text mentions). Static; `staleScenes` confirms the
+ * candidates over the explored graph.
+ */
+export function staleSources(c: Compiled, sceneId: string): Source[] {
+  const scene = c.scenes.get(sceneId);
+  if (!scene || scene.timeless === true) return [];
+  const follows = new Set<string>();
+  for (const d of scene.desc ?? []) readBy(c, d.when, follows);
+  const out: Source[] = [];
+  const add = (label: string, effects: readonly Effect[] | undefined, fired: Source['fired'], used?: string): void => {
+    const atoms = (effects ?? []).filter((e) => !('take' in e && e.take === used)).flatMap((e) => changedBy(c, e));
+    if (atoms.length > 0) out.push({ label, atoms, fired });
+  };
+  for (const hs of scene.hotspots) {
+    const lists: [string, readonly Rule[], string | undefined][] = [...(hs.on?.examine ? [['examine', hs.on.examine, undefined] as [string, readonly Rule[], undefined]] : []), ...ruleLists(hs)];
+    for (const [label, list, used] of lists) list.forEach((r, n) => add(`${hs.id} ${label}.${n}`, r.then, (st, a) => st.scene === sceneId && runs(c, hs, label, n)(st, a), used));
+  }
+  scene.onEnter?.forEach((r, n) => add(`onEnter.${n}`, r.then, (s, _a, t) => s.scene !== sceneId && t.scene === sceneId));
+  for (const d of c.adv.duels ?? []) if (d.scene === sceneId) add(`duel ${d.id}`, [{ duel: d.id, move: d.moves[0]?.id ?? '' }], (st, a) => st.scene === sceneId && a.a === 'fight');
+  const room = c.adv.time?.rooms.find((r) => r.scene === sceneId);
+  room?.stages.forEach((st, n) => add(`room ${room.id} stage ${n}`, st.solved, (from, _a, t) => from.scene === sceneId && (from.stages[room.id] ?? 0) === n && (t.stages[room.id] ?? 0) > n));
+  return out.some((src) => src.atoms.some((x) => follows.has(x))) ? [] : out;
+}
+
+/**
+ * P18 errors: a scene is reported when one of its `staleSources` changes the world on some explored move (from a state
+ * in the scene, or entering it) and the scene is seen afterwards (a later state in it, before the end). A scene whose
+ * description is right in every state says so with `timeless: true`. One forward search per candidate scene.
+ */
+export function staleScenes(c: Compiled, x: Exploration, show: (path: readonly Action[]) => string): string[] {
+  const byScene = new Map<string, Source[]>();
+  for (const sc of c.adv.scenes) {
+    const sources = staleSources(c, sc.id);
+    if (sources.length > 0) byScene.set(sc.id, sources);
+  }
+  const changes = new Map<string, [number, Action, number, Source][]>();
+  x.states.forEach((s, i) => {
+    for (const [a, j] of x.edges[i] ?? []) {
+      const t = x.states[j] as AState;
+      for (const scene of new Set([s.scene, t.scene])) {
+        const hit = byScene.get(scene)?.find((src) => src.fired(s, a, t) && src.atoms.some((atom) => differs(s, t, atom)));
+        if (hit) changes.set(scene, [...(changes.get(scene) ?? []), [i, a, j, hit]]);
+      }
+    }
+  });
+  const errors: string[] = [];
+  for (const [scene, sources] of byScene) {
+    const seen = new Set<number>();
+    const again = changes.get(scene)?.find(([, , j]) => reaches(x, j, (s) => s.scene === scene && s.ended === null, seen));
+    if (!again) continue;
+    const shows = c.scenes.get(scene)?.desc ? 'its description variants read' : 'its description (it has no variants) reads';
+    errors.push(
+      `stale scene description (P18): scene ${scene} changes the world (${sources.map((src) => src.label).join(', ')}) and is seen again, but ${shows} nothing any of them changes — add description variants conditioned on what the text describes, or mark the scene timeless if its text is right in every state; changed by ${again[3].label} after: ${show([...pathTo(x, again[0]), again[1]])}`
+    );
+  }
+  return errors;
+}
+
+/**
+ * Whether a state satisfying `ok` is reachable from state `from` (forward search). `seen` is shared by the searches of
+ * one question: a state an earlier, unsuccessful search visited leads nowhere either, so each question costs at most
+ * one pass over the graph.
+ */
+function reaches(x: Exploration, from: number, ok: (s: AState) => boolean, seen: Set<number>): boolean {
+  if (seen.has(from)) return false;
+  seen.add(from);
+  const queue = [from];
+  while (queue.length > 0) {
+    const k = queue.pop() as number;
+    if (ok(x.states[k] as AState)) return true;
+    for (const [, m] of x.edges[k] ?? []) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      queue.push(m);
+    }
+  }
+  return false;
 }

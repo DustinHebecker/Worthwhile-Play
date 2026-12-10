@@ -4,12 +4,12 @@
  */
 import { compile, type Compiled } from '../compile';
 import { MAX_HOPS } from '../engine';
-import { optionalTextKeys, textKeys } from '../text';
+import { optionalTextKeys, sceneDescKey, textKeys } from '../text';
 import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power, type Rule, type Shape, type TimeRoom } from '../types';
-import { staleExamine } from './examine';
+import { staleExamine, staleScenes } from './examine';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { forwardCheck, type ForwardCheck } from './forward';
-import { keyOf, moves, type AState, type Move } from './interpret';
+import { keyOf, moves, test, type AState, type Move } from './interpret';
 
 export { abstractOf, keyOf, moves, readClues, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
@@ -279,10 +279,23 @@ function graphChecks(c: Compiled, x: Exploration, errors: string[], warnings: st
   for (const i of c.items) if (!items.has(i)) errors.push(`item "${i}" can never be obtained`);
   for (const cl of c.clues) if (!clues.has(cl)) errors.push(`clue "${cl}" can never be learned`);
   for (const g of adv.goals) if (!goals.has(g.id)) warnings.push(`goal "${g.id}" is never done`);
+  // Scene description variants are shown in every state where they are the first to hold.
+  const descs = new Set<string>();
+  for (const s of x.states) {
+    const n = c.scenes.get(s.scene)?.desc?.findIndex((d) => d.when === undefined || test(d.when, s, c)) ?? -1;
+    if (n >= 0) descs.add(sceneDescKey(s.scene, n));
+  }
   for (const k of textKeys(adv)) {
-    if (!isRuleKey(k) || x.fired.has(k)) continue;
+    if (!isRuleKey(k) || x.fired.has(k) || descs.has(k)) continue;
     const isObjState = k.startsWith('obj.') && k.split('.').length === 3;
-    errors.push(isObjState ? `never shown: "${k}" (no beat ever ends with the time object in this state)` : `never shown: "${k}" (its rule, option or chapter can never fire)`);
+    const isDesc = /^scene\.[^.]+\.desc\.\d+$/.test(k);
+    errors.push(
+      isObjState
+        ? `never shown: "${k}" (no beat ever ends with the time object in this state)`
+        : isDesc
+          ? `never shown: "${k}" (no reachable state is described by this variant)`
+          : `never shown: "${k}" (its rule, option or chapter can never fire)`
+    );
   }
   // Hints: every state where the player acts on their own has an open goal.
   const noGoal = x.states.findIndex((s) => s.ended === null && s.dialogue === null && openGoals(c, s).length === 0);
@@ -304,7 +317,7 @@ function dynamicChecks(c: Compiled, x: Exploration, forward: ForwardCheck | null
   }
   if (x.truncated) errors.push(`state budget exceeded: more than ${x.states.length} reachable states — split the content into chapters or simplify a puzzle`);
   const { endings, lengths } = tm('graph', () => graphChecks(c, x, errors, warnings));
-  if (!x.truncated) errors.push(...tm('p17', () => staleExamine(c, x, show)));
+  if (!x.truncated) errors.push(...tm('p17', () => [...staleExamine(c, x, show), ...staleScenes(c, x, show)]));
   const room = x.truncated ? { rooms: {}, minPowers: {}, minCapacity: {} } : roomChecks(c, x, errors, budget, tm);
   const metrics = {
     states: x.states.length,

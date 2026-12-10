@@ -18,7 +18,7 @@ export const WATCHTOWER: Adventure = {
   scenes: [
     {
       id: 'yard',
-      region: 'outside',
+      region: 'outside', timeless: true,
       onEnter: [{ when: { not: { visited: 'cellar' } } }, {}],
       hotspots: [
         { id: 'rope', shape: box, visible: notTaken('rope'), on: { take: [{ then: [{ give: 'rope' }] }] } },
@@ -47,7 +47,7 @@ export const WATCHTOWER: Adventure = {
     },
     {
       id: 'cellar',
-      region: 'outside',
+      region: 'outside', timeless: true,
       hotspots: [
         { id: 'hook', shape: box, visible: notTaken('hook'), on: { take: [{ then: [{ give: 'hook' }] }] } },
         { id: 'ledger', shape: box, on: { examine: [{ then: [{ learn: 'ledger-dates' }] }] } },
@@ -56,7 +56,7 @@ export const WATCHTOWER: Adventure = {
     },
     {
       id: 'tower',
-      region: 'tower',
+      region: 'tower', timeless: true,
       map: false,
       hotspots: [
         {

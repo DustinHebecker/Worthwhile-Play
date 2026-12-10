@@ -35,7 +35,7 @@ export const ERAS: Adventure = {
   scenes: [
     {
       id: 'hall-now',
-      region: 'station',
+      region: 'station', timeless: true,
       era: 'now',
       location: 'hall',
       hotspots: [
@@ -47,10 +47,10 @@ export const ERAS: Adventure = {
         spot('store-door', { use: [{ then: [{ go: 'store' }] }] })
       ]
     },
-    { id: 'store', region: 'station', era: 'now', hotspots: [spot('back', { use: [{ then: [{ go: 'hall-now' }] }] })] },
+    { id: 'store', region: 'station', timeless: true, era: 'now', hotspots: [spot('back', { use: [{ then: [{ go: 'hall-now' }] }] })] },
     {
       id: 'hall-past',
-      region: 'station',
+      region: 'station', timeless: true,
       era: 'past',
       location: 'hall',
       hotspots: [
@@ -60,14 +60,14 @@ export const ERAS: Adventure = {
     },
     {
       id: 'planter',
-      region: 'station',
+      region: 'station', timeless: true,
       era: 'past',
       hotspots: [
         { timeless: true, ...spot('soil', { use: [{ when: { obj: 'seedling', is: 'bag' }, then: [{ obj: 'seedling', to: 'planted' }] }, {}] }) },
         spot('back', { use: [{ then: [{ go: 'hall-past' }] }] })
       ]
     },
-    { id: 'vault', region: 'station', era: 'now', location: 'vault', hotspots: [spot('roots')] }
+    { id: 'vault', region: 'station', timeless: true, era: 'now', location: 'vault', hotspots: [spot('roots')] }
   ],
   combinations: [],
   deductions: [],

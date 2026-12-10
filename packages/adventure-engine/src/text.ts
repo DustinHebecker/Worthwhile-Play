@@ -3,7 +3,7 @@ import type { Adventure, Rule, Verb } from './types';
 /**
  * Text keys are derived from the structure (docs/design/adventures.md § 3.2), never written by hand:
  *
- *   scene.<scene>.name | .desc | .enter.<n>
+ *   scene.<scene>.name | .desc | .desc.<n> | .enter.<n>
  *   hs.<scene>.<hotspot>.name | .desc | .<verb>.<n> | .item.<item>.<n> | .clue.<clue>.<n>
  *   item.<item>.name | .desc          clue.<clue>
  *   combo.<a>.<b>.<n>  (a < b)        deduce.<a>.<b>.<n>  (a < b)
@@ -18,6 +18,8 @@ import type { Adventure, Rule, Verb } from './types';
  * `<n>` is the index of the rule in its list. Ids contain no dots, so keys are unambiguous.
  */
 export const sceneKey = (scene: string, part: 'name' | 'desc'): string => `scene.${scene}.${part}`;
+/** A conditional scene description (`Scene.desc`). */
+export const sceneDescKey = (scene: string, n: number): string => `scene.${scene}.desc.${n}`;
 export const enterKey = (scene: string, n: number): string => `scene.${scene}.enter.${n}`;
 export const hotspotKey = (scene: string, hs: string, part: 'name' | 'desc'): string => `hs.${scene}.${hs}.${part}`;
 export const verbKey = (scene: string, hs: string, verb: Verb, n: number): string => `hs.${scene}.${hs}.${verb}.${n}`;
@@ -63,6 +65,7 @@ export function textKeys(adv: Adventure): string[] {
   const rules = (list: readonly Rule[] | undefined, key: (n: number) => string): void => list?.forEach((_, n) => keys.push(key(n)));
   for (const scene of adv.scenes) {
     keys.push(sceneKey(scene.id, 'name'), sceneKey(scene.id, 'desc'));
+    scene.desc?.forEach((_, n) => keys.push(sceneDescKey(scene.id, n)));
     rules(scene.onEnter, (n) => enterKey(scene.id, n));
     for (const hs of scene.hotspots) {
       keys.push(hotspotKey(scene.id, hs.id, 'name'), hotspotKey(scene.id, hs.id, 'desc'));

@@ -46,7 +46,7 @@ export const CRANE: Adventure = {
   scenes: [
     {
       id: 'yard',
-      region: 'harbour',
+      region: 'harbour', timeless: true,
       hotspots: [
         spot('cargo', { take: [{ then: [{ give: 'cargo' }] }] }, { visible: { not: { any: [{ has: 'cargo' }, { used: 'cargo' }] } } }),
         spot('quay-gate', { use: [{ when: { has: 'cargo' }, then: [{ go: 'quay' }] }, {}] })
@@ -54,7 +54,7 @@ export const CRANE: Adventure = {
     },
     {
       id: 'quay',
-      region: 'harbour',
+      region: 'harbour', timeless: true,
       hotspots: [
         spot('crate', {}, { timeless: true, items: { cargo: [{ when: { all: [{ obj: 'crate', is: 'ground' }, { obj: 'load', is: 'none' }] }, then: [{ obj: 'load', to: 'crate' }] }, {}] } }),
         spot('load', {}, { visible: { obj: 'load', is: 'crate' } }),
@@ -62,7 +62,7 @@ export const CRANE: Adventure = {
         spot('yard-gate', { use: [{ then: [{ go: 'yard' }] }] })
       ]
     },
-    { id: 'loft', region: 'harbour', hotspots: [spot('hatch')] }
+    { id: 'loft', region: 'harbour', timeless: true, hotspots: [spot('hatch')] }
   ],
   combinations: [],
   deductions: [],

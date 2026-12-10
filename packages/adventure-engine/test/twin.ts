@@ -71,7 +71,7 @@ export function twin(o: TwinOptions = {}): Adventure {
     scenes: [
       {
         id: 'hall',
-        region: 'station',
+        region: 'station', timeless: true,
         hotspots: [
           spot('door', { use: [{ when: { not: { room: 'twin' } }, then: [{ go: 'duct' }] }] }),
           ...(o.prop === true ? [control('lever', { use: [{ when: { not: { flag: 'propped' } }, then: [{ set: 'propped', to: 1 }] }] })] : [])
@@ -79,7 +79,7 @@ export function twin(o: TwinOptions = {}): Adventure {
       },
       {
         id: 'duct',
-        region: 'station',
+        region: 'station', timeless: true,
         hotspots: [
           spot('fan-a'),
           spot('fan-b'),

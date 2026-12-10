@@ -3,7 +3,7 @@ import type { GameContext, GameInstance, NewGameOptions } from '@wp/game-core';
 import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
-import { activeDuel, activeGoals, available, HINT_TIERS, initialState, step } from '../engine';
+import { activeDuel, activeGoals, available, HINT_TIERS, initialState, sceneDescription, step } from '../engine';
 import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
 import { current, granted, marked as markedFor, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
@@ -533,7 +533,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const now = s.dialogue ? undefined : roomNow(c, s);
     const tip = coachStep(s);
     const cls = ['wp-adv__picture', reveal ? 'wp-adv__picture--reveal' : '', now ? 'wp-adv__picture--time' : '', tip === 'power' ? 'wp-adv__picture--coach' : ''].filter((x) => x !== '');
-    const pic = svg('svg', { viewBox: VIEW_BOX, class: cls.join(' '), role: 'img', 'aria-label': text(sceneKey(s.scene, 'desc')) });
+    const pic = svg('svg', { viewBox: VIEW_BOX, class: cls.join(' '), role: 'img', 'aria-label': text(sceneDescription(c, s)) });
     if (scene) pic.append(art.render(scene, s));
     // A tap on the picture beside every place closes an open popover.
     pic.addEventListener('click', () => {
@@ -1362,7 +1362,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
       live,
       talk ?? inventory(s),
       tools,
-      h('p', { class: 'wp-adv__desc' }, text(sceneKey(s.scene, 'desc')))
+      h('p', { class: 'wp-adv__desc' }, text(sceneDescription(c, s)))
     );
     if (!talk) main.append(things(s, acts, spots));
     main.append(journal(s), map(acts), hints(s));

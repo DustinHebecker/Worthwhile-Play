@@ -35,7 +35,7 @@ describe('checkAdventure: broken content is reported', () => {
   it.each<[string, Adventure, string]>([
     ['a dead end (tower without a way back)', withScene('tower', (s) => ({ ...s, hotspots: s.hotspots.filter((h) => h.id !== 'ladder') })), 'dead end: '],
     ['an unreachable ending', { ...WATCHTOWER, endings: [...WATCHTOWER.endings, { id: 'never', when: { all: [{ has: 'map' }, { used: 'map' }] } }] }, 'ending "never" is unreachable'],
-    ['an unreachable scene', { ...WATCHTOWER, scenes: [...WATCHTOWER.scenes, { id: 'attic', region: 'r', hotspots: [] }] }, 'scene "attic" is unreachable'],
+    ['an unreachable scene', { ...WATCHTOWER, scenes: [...WATCHTOWER.scenes, { id: 'attic', region: 'r', timeless: true, hotspots: [] }] }, 'scene "attic" is unreachable'],
     ['an item that is never given', { ...WATCHTOWER, items: [...WATCHTOWER.items, { id: 'coin' }] }, 'item "coin" is never given'],
     ['an item that can never be obtained', { ...withScene('cellar', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'coin', shape: { x: 0, y: 0, w: 120, h: 120 }, visible: { has: 'map' }, on: { take: [{ then: [{ give: 'coin' }] }] } }] })), items: [...WATCHTOWER.items, { id: 'coin' }] }, 'item "coin" can never be obtained'],
     ['a hotspot rule hidden behind the ending', withScene('cellar', (s) => ({ ...s, hotspots: [...s.hotspots, { id: 'coin', shape: { x: 0, y: 0, w: 120, h: 120 }, visible: { has: 'map' }, on: { take: [{}] } }] })), 'never shown: "hs.cellar.coin.take.0"'],

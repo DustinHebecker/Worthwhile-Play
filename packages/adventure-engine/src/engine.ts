@@ -1,7 +1,7 @@
 import { pairKey, type Compiled, type CompiledRoom } from './compile';
 import { holds, own } from './cond';
 import {
-  blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, verbKey
+  blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, sceneDescKey, sceneKey, verbKey
 } from './text';
 import {
   advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, rewindTarget, RING, setObject, settleRules, startRoom, timeOf
@@ -215,6 +215,15 @@ const visibleHotspot = (c: Compiled, s: AdventureState, id: string): Hotspot | u
 
 export const visibleHotspots = (c: Compiled, s: AdventureState): Hotspot[] =>
   (c.scenes.get(s.scene)?.hotspots ?? []).filter((hs) => hs.visible === undefined || holds(hs.visible, s, c));
+
+/**
+ * The text key of the current scene's description: its first conditional variant that holds (`Scene.desc`), else the
+ * static `scene.<id>.desc` (checker rule P18).
+ */
+export function sceneDescription(c: Compiled, s: AdventureState): string {
+  const n = c.scenes.get(s.scene)?.desc?.findIndex((d) => d.when === undefined || holds(d.when, s, c)) ?? -1;
+  return n < 0 ? sceneKey(s.scene, 'desc') : sceneDescKey(s.scene, n);
+}
 
 /** Goals that are active and not done, in authored order (journal "open questions", hint panel). */
 export const activeGoals = (c: Compiled, s: AdventureState): string[] =>
