@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { BAY_WALK, DUCT_WALK, RING_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -773,27 +773,92 @@ test('adventure-b: Arabic keeps the picture unmirrored and the text view and tim
   expect(width).toBeLessThanOrEqual(1);
 });
 
-test('adventure-b: popovers stay fully inside the picture on a 360 px phone, at places near every edge', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+for (const [vw, vh] of [[412, 839], [360, 780]] as const) {
+  test(`adventure-b: on a ${vw} px phone a place's actions open as a sheet below the picture, covering neither the place nor leaving the screen`, async ({ page }) => {
+    await page.setViewportSize({ width: vw, height: vh });
+    await startAt(page, BAY_WALK);
+    const sheet = async (hs: string) => {
+      await tapSpot(page, hs);
+      const pop = id(page, 'popover');
+      await expect(pop).toBeVisible();
+      await expect(pop).toHaveClass(/wp-adv__menu--sheet/);
+      await expect(id(page, `spot-${hs}`)).toHaveClass(/wp-adv__spot--linked/);
+      const [p, spot, fig] = await Promise.all([pop.boundingBox(), id(page, `spot-${hs}`).boundingBox(), root(page).locator('.wp-adv__figure').boundingBox()]);
+      if (!p || !spot || !fig) throw new Error('no layout');
+      // The place (and its state) stays visible: the sheet does not cover it, and both are on screen.
+      expect(overlap(p, spot), hs).toBe(false);
+      for (const b of [p, spot]) {
+        expect(b.y, hs).toBeGreaterThanOrEqual(-0.5);
+        expect(b.y + b.height, hs).toBeLessThanOrEqual(vh + 0.5);
+      }
+      expect(p.x, hs).toBeGreaterThanOrEqual(fig.x - 0.5);
+      expect(p.x + p.width, hs).toBeLessThanOrEqual(Math.min(vw, fig.x + fig.width + 0.5));
+      await pop.getByTestId(`act-close-${hs}`).click();
+      await expect(id(page, 'popover')).toHaveCount(0);
+    };
+    // The duct: the way back at the left edge, both fans, the far end at the right edge.
+    for (const hs of ['back', 'fan-a', 'fan-b', 'crawl']) await sheet(hs);
+    // Escape (with the focus in the game, as for the popover) closes it too.
+    await tapSpot(page, 'fan-b');
+    await expect(id(page, 'popover')).toBeVisible();
+    await id(page, 'time-hold-fan-b').focus();
+    await page.keyboard.press('Escape');
+    await expect(id(page, 'popover')).toHaveCount(0);
+    // The lab: the plate (bottom start), the core, the shutter (top end), the doorway (bottom end).
+    await startAt(page, [...BAY_WALK, ...DUCT_WALK, ...RING_WALK]);
+    for (const hs of ['plate', 'core', 'shutter', 'doorway']) await sheet(hs);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(width).toBeLessThanOrEqual(1);
+  });
+}
+
+test('adventure-b: on a desktop picture the popover still opens on the picture next to its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
   await startAt(page, BAY_WALK);
-  const inside = async (hs: string) => {
-    await tapSpot(page, hs);
-    const pop = id(page, 'popover');
-    await expect(pop).toBeVisible();
-    const [p, fig] = await Promise.all([pop.boundingBox(), root(page).locator('.wp-adv__figure').boundingBox()]);
-    if (!p || !fig) throw new Error('no layout');
-    expect(p.x, hs).toBeGreaterThanOrEqual(fig.x - 0.5);
-    expect(p.y, hs).toBeGreaterThanOrEqual(fig.y - 0.5);
-    expect(p.x + p.width, hs).toBeLessThanOrEqual(fig.x + fig.width + 0.5);
-    expect(p.y + p.height, hs).toBeLessThanOrEqual(fig.y + fig.height + 0.5);
-    expect(p.x + p.width, hs).toBeLessThanOrEqual(360);
-    await pop.getByTestId(`act-close-${hs}`).click();
-  };
-  // The duct: the way back at the left edge, both fans, the far end at the right edge.
-  for (const hs of ['back', 'fan-a', 'fan-b', 'crawl']) await inside(hs);
-  // The lab: the plate (bottom start), the core, the shutter (top end), the doorway (bottom end).
-  await startAt(page, [...BAY_WALK, ...DUCT_WALK, ...RING_WALK]);
-  for (const hs of ['plate', 'core', 'shutter', 'doorway']) await inside(hs);
-  const width = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(width).toBeLessThanOrEqual(1);
+  await tapSpot(page, 'fan-b');
+  await expect(id(page, 'popover')).toHaveClass(/wp-adv__menu--pop/);
+  await expect(root(page).locator('.wp-adv__stage > [data-testid="popover"]')).toHaveCount(1);
 });
+
+const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean =>
+  a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
+
+for (const [vw, vh] of [[412, 839], [360, 780]] as const) {
+  test(`adventure-b: at ${vw} px no way button covers a marked time object or its mark (duct, lab, shear core, night rig)`, async ({ page }) => {
+    await page.setViewportSize({ width: vw, height: vh });
+    const rooms: [string, readonly Action[]][] = [
+      ['duct', BAY_WALK],
+      ['lab', [...BAY_WALK, ...DUCT_WALK, ...RING_WALK]],
+      ['shear', [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...BAY_NOW_WALK, ...STORES_WALK, ...LIFT_WALK, ...ANCHOR_WALK, ...SHEAR_WALK.slice(0, 1)]],
+      ['night-rig', [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...NIGHT_BAY_WALK, ...NIGHT_DUCT_WALK, ...NIGHT_RING_WALK, ...NIGHT_LAB_WALK, ...NIGHT_CHIEF_WALK]]
+    ];
+    for (const [scene, before] of rooms) {
+      await startAt(page, before);
+      await expect(id(page, 'scene-name')).toHaveText(text(`scene.${scene}.name`));
+      const hits = await root(page).evaluate((el) => {
+        const box = (e: Element) => e.getBoundingClientRect();
+        const marked = [...el.querySelectorAll('.wp-adv__spot--device, .wp-adv__mark')];
+        return [...el.querySelectorAll('.wp-adv__way')].flatMap((way) => {
+          const a = box(way);
+          return marked
+            .filter((m) => {
+              const b = box(m);
+              return b.width > 0 && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+            })
+            .map((m) => `${way.getAttribute('data-testid')} covers ${m.getAttribute('data-testid')}`);
+        });
+      });
+      expect(hits, scene).toEqual([]);
+      // Every way is a 44 px target, on the picture or in the row below it, and inside the screen.
+      for (const b of await root(page).locator('.wp-adv__way').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect))) {
+        expect(Math.round(b.height), scene).toBeGreaterThanOrEqual(44);
+        expect(Math.round(b.width), scene).toBeGreaterThanOrEqual(44);
+        expect(b.right, scene).toBeLessThanOrEqual(vw + 0.5);
+      }
+    }
+    // The duct's way on works from wherever it sits (here it is pushed back: the far fan turns).
+    await startAt(page, BAY_WALK);
+    await id(page, 'way-crawl').click();
+    await expect(id(page, 'outcome')).not.toBeEmpty();
+  });
+}
