@@ -37,8 +37,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   ebb would carry her straight back out (the harmless failure). Rewind the tide to low water: the dock drains back,
  *   and she settles on the keel blocks, still inside. New: rewind the cause, keep the effect — the object you rewind is
  *   not the one you need moved, and going back takes a path that going on does not.
- *   Solving sets the harbour-late fact `brig-home`; the chapter ends there (for now the ending `harbour-late-end`,
- *   pointing to chapter 8, the hill generations later).
+ *   Solving sets the harbour-late fact `brig-home` and ends the chapter: the green hill shimmers like a fold, and the
+ *   fold carries the technician back to it, generations after the stone was raised (chapter 8, story travel).
  *
  * Forward causality (T7): the harbour-late era lies before the founding, so nothing here reads the founding, the
  * calibration night or the station now; it reads `brig-sailed` (link `brig-returns`), the harbour's sight of the circle
@@ -191,7 +191,9 @@ export const LATE_LOCK: TimeRoom = {
     {
       goal: { obj: 'old-brig', is: 'blocks' },
       failure: brigIs('sunk', 'stranded'),
-      solved: [{ set: 'brig-home', to: 1 }]
+      // The chapter turn: the green hill shimmers like a fold, and the fold carries the technician back to it, generations
+      // after the stone was raised (chapter 8).
+      solved: [{ set: 'brig-home', to: 1 }, { travelEra: 'bronze-late', at: 'hill-late' }]
     }
   ]
 };

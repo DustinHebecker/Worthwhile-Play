@@ -12,45 +12,45 @@ import { defs, effectOf, ell, ellipse, g, hash, line, linear, objectState, path,
  */
 
 // ---------------------------------------------------------------------------------------------------------
-// Palette
+// Palette (exported: chapter 8, the hill generations later, reuses it in art-bronze-late.ts)
 
-const SHADOW = '#1c140c';
-const SKY_TOP = '#5d7894';
-const SKY_LOW = '#efc996';
-const HILL_FAR = '#7d8c8a';
-const GRASS = '#6f7f3e';
-const GRASS_D = '#4e5b2a';
-const GRASS_L = '#93a150';
-const EARTH = '#7b5a39';
-const EARTH_D = '#563d25';
-const STONE = '#8e8d86';
-const STONE_D = '#5f5e58';
-const STONE_L = '#b8b5a8';
-const ROCK = '#a39a86';
-const ROCK_D = '#776f5e';
-const TIMBER = '#8a6237';
-const TIMBER_D = '#5a3d20';
-const ROPE = '#d2b98a';
-const WATER = '#5f8296';
-const WATER_D = '#3f5f72';
-const FOAM = '#eef3f2';
-const THATCH = '#b48e4f';
-const PAINT_RED = '#9c3b26';
-const PAINT_BLACK = '#2a2018';
-const HIDE = '#d9bf93';
-const FIRE = '#f0a43a';
+export const SHADOW = '#1c140c';
+export const SKY_TOP = '#5d7894';
+export const SKY_LOW = '#efc996';
+export const HILL_FAR = '#7d8c8a';
+export const GRASS = '#6f7f3e';
+export const GRASS_D = '#4e5b2a';
+export const GRASS_L = '#93a150';
+export const EARTH = '#7b5a39';
+export const EARTH_D = '#563d25';
+export const STONE = '#8e8d86';
+export const STONE_D = '#5f5e58';
+export const STONE_L = '#b8b5a8';
+export const ROCK = '#a39a86';
+export const ROCK_D = '#776f5e';
+export const TIMBER = '#8a6237';
+export const TIMBER_D = '#5a3d20';
+export const ROPE = '#d2b98a';
+export const WATER = '#5f8296';
+export const WATER_D = '#3f5f72';
+export const FOAM = '#eef3f2';
+export const THATCH = '#b48e4f';
+export const PAINT_RED = '#9c3b26';
+export const PAINT_BLACK = '#2a2018';
+export const HIDE = '#d9bf93';
+export const FIRE = '#f0a43a';
 /** Pale warm rim: marks the things you can use. */
-const RIM = '#fbeec6';
+export const RIM = '#fbeec6';
 
 const S = BRONZE_SHAPES;
 /** The entry of a per-state table, or a fallback (the tables cover every state; the fallback keeps the types total). */
-const pick = <T>(table: Readonly<Record<string, T>>, key: string, fallback: T): T => table[key] ?? fallback;
+export const pick = <T>(table: Readonly<Record<string, T>>, key: string, fallback: T): T => table[key] ?? fallback;
 
 // ---------------------------------------------------------------------------------------------------------
 // Shared outdoor parts
 
 /** Sky with a low sun glow, and two layers of distant hills. */
-function sky(id: string, horizon: number): SVGGElement {
+export function sky(id: string, horizon: number): SVGGElement {
   const far = `M0 ${horizon}` + range(9).map((i) => `Q${i * 200 + 100} ${horizon - 50 - hash(i, 3) * 60} ${(i + 1) * 200} ${horizon - hash(i + 1, 3) * 20}`).join('') + 'V900H0Z';
   const near = `M0 ${horizon + 40}` + range(6).map((i) => `Q${i * 280 + 140} ${horizon - 10 - hash(i, 5) * 50} ${(i + 1) * 280} ${horizon + 30 - hash(i + 1, 5) * 20}`).join('') + 'V900H0Z';
   return g(
@@ -64,7 +64,7 @@ function sky(id: string, horizon: number): SVGGElement {
 }
 
 /** Tufts of grass along a band (one element). */
-function tufts(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, color = GRASS_D): SVGPathElement {
+export function tufts(x0: number, x1: number, y0: number, y1: number, count: number, seed: number, color = GRASS_D): SVGPathElement {
   const d = range(count)
     .map((i) => {
       const x = x0 + hash(i, seed) * (x1 - x0);
@@ -77,7 +77,7 @@ function tufts(x0: number, x1: number, y0: number, y1: number, count: number, se
 }
 
 /** A trodden path of earth (a way out of the scene): a soft band widening towards the viewer, with a rim. */
-function trail(pts: readonly (readonly [number, number])[], width: number): SVGGElement {
+export function trail(pts: readonly (readonly [number, number])[], width: number): SVGGElement {
   const d = `M${pts.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}`;
   const last = pts[pts.length - 1] as readonly [number, number];
   const first = pts[0] as readonly [number, number];
@@ -91,7 +91,7 @@ function trail(pts: readonly (readonly [number, number])[], width: number): SVGG
 }
 
 /** A standing stone: a slightly irregular slab with a lit edge (cx at its foot). */
-function standing(cx: number, base: number, w: number, h: number, seed: number): string {
+export function standing(cx: number, base: number, w: number, h: number, seed: number): string {
   const t = hash(seed, 9) * 8 - 4;
   return poly([
     [cx - w / 2, base],
@@ -104,11 +104,11 @@ function standing(cx: number, base: number, w: number, h: number, seed: number):
 }
 
 /** A small person seen from afar (people are present, never in danger). */
-const figure = (x: number, base: number, s = 1): string =>
+export const figure = (x: number, base: number, s = 1): string =>
   ell(x, base - 44 * s, 7 * s, 8 * s) + poly([[x - 11 * s, base], [x - 7 * s, base - 34 * s], [x + 7 * s, base - 34 * s], [x + 11 * s, base]]);
 
 /** Loose fist-sized stones in a pile or a ring (one element). */
-const pebbles = (cx: number, cy: number, rx: number, ry: number, count: number, seed: number): string =>
+export const pebbles = (cx: number, cy: number, rx: number, ry: number, count: number, seed: number): string =>
   range(count)
     .map((i) => {
       const a = hash(i, seed) * Math.PI * 2;
