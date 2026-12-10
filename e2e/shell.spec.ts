@@ -24,7 +24,8 @@ test.describe('app shell', () => {
     await expect.poll(async () => (await readSave(page, 'adventure-b')) !== undefined).toBe(true);
     await page.locator('.breadcrumb a').click();
     await expect(page).toHaveURL(/\/collections\/adventures$/);
-    await expect(page.getByTestId('choose-adventure-b')).toHaveText('Continue');
+    // The save's place in the campaign (GameModule.progressLabel): a new game of B stands at chapter 1.
+    await expect(page.getByTestId('choose-adventure-b')).toHaveText('Continue · Chapter 1');
     await expect(page.getByTestId('choose-adventure-a')).toHaveText('New game');
     // The campaigns stay games of their own: direct links keep working.
     await page.goto('/games/adventure-a');
