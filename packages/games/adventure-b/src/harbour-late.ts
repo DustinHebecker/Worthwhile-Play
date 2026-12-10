@@ -240,6 +240,7 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
         id: 'locker',
         shape: S['late-wall'].locker,
         on: {
+          examine: [{ when: { not: box('carried', 'lost') } }, {}],
           use: [{ when: { all: [{ obj: 'log-box', is: 'shut' }, { obj: 'stern', is: 'split' }] }, then: [{ obj: 'log-box', to: 'loose' }] }, { when: { obj: 'log-box', is: 'shut' } }, {}],
           take: [{ when: { obj: 'log-box', is: 'loose' }, then: [{ obj: 'log-box', to: 'carried' }] }, { when: { obj: 'log-box', is: 'shut' } }, {}]
         }
@@ -258,6 +259,8 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
       {
         id: 'winch',
         shape: S['late-yard'].winch,
+        // What the winch does, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'block', is: 'hanging' }, overLighter] }, then: [{ obj: 'block', to: 'lowered' }] },
@@ -283,6 +286,8 @@ export const HARBOUR_LATE_SCENES: readonly Scene[] = [
       {
         id: 'capstan',
         shape: S['late-lock'].capstan,
+        // What the capstan does, right in every state (checker rule P17).
+        timeless: true,
         on: { use: [{ when: brigIs('afloat'), then: [{ obj: 'old-brig', to: 'docked' }] }, { when: brigIs('docked', 'blocks') }, {}] }
       },
       { id: 'out', shape: S['late-lock'].out, on: { use: [{ then: [{ go: 'late-quay' }] }] } }

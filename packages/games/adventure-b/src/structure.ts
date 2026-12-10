@@ -259,13 +259,14 @@ export const ADVENTURE_B: Adventure = {
         { id: 'rig', shape: SHAPES.bay.rig, on: { examine: [{ then: [{ learn: 'rig-limit' }] }] } },
         // Once the brig has sailed, the log reaches back to the founding charter, which quotes her log (T7).
         { id: 'log', shape: SHAPES.bay.log, on: { examine: [{ when: { not: { link: 'brig-log' } }, then: [{ learn: 'log-steps' }] }, { then: [{ learn: 'founding' }] }] } },
-        { id: 'locker', shape: SHAPES.bay.locker, on: { use: [{ when: notTaken('driver'), then: [{ give: 'driver' }] }, {}] } },
+        { id: 'locker', shape: SHAPES.bay.locker, on: { examine: [{ when: notTaken('driver') }, {}], use: [{ when: notTaken('driver'), then: [{ give: 'driver' }] }, {}] } },
         // Jammed in chapter 1; with the circle whole, the anchor keeps the spine steady and the frame is straight (T7).
         { id: 'door', shape: SHAPES.bay.door, on: { use: [{ when: { not: { link: 'circle-stands' } } }, { then: [{ go: 'spine' }] }] } },
         {
           id: 'grille',
           shape: SHAPES.bay.grille,
           on: {
+            examine: [{ when: { not: { flag: 'grille-open' } } }, {}],
             use: [
               { when: { all: [{ flag: 'grille-open' }, { flag: 'p-hold' }] }, then: [{ go: 'duct' }] },
               { when: { flag: 'grille-open' } },
@@ -290,6 +291,8 @@ export const ADVENTURE_B: Adventure = {
         {
           id: 'crawl',
           shape: SHAPES.duct.crawl,
+          // The way on, right in every state; where you are shows in the room (checker rule P17).
+          timeless: true,
           on: {
             use: [
               { when: { all: [crawler('mouth', 'pushed-a'), { obj: 'fan-a', is: 'open' }] }, then: [{ obj: 'crawler', to: 'in-a' }] },
@@ -317,10 +320,12 @@ export const ADVENTURE_B: Adventure = {
         { id: 'board', shape: SHAPES.ring.board, on: { examine: [{}] } },
         { id: 'speaker', shape: SHAPES.ring.speaker, on: { talk: [{ when: { not: { flag: 'brig-sailed' } }, then: [{ dialogue: 'ilo' }] }, { then: [{ dialogue: 'ilo-now' }] }] } },
         // Her recorder (what slow does to the shutter) and her key card; the jacket stays once the card is taken.
-        { id: 'jacket', shape: SHAPES.ring.jacket, on: { examine: [{ then: [{ learn: 'chief-voice' }] }], take: [{ when: notTaken('card'), then: [{ give: 'card' }] }, {}] } },
+        { id: 'jacket', shape: SHAPES.ring.jacket, timeless: true, on: { examine: [{ then: [{ learn: 'chief-voice' }] }], take: [{ when: notTaken('card'), then: [{ give: 'card' }] }, {}] } },
         {
           id: 'dock',
           shape: SHAPES.ring.dock,
+          // The cradle and its slot, right before and after (checker rule P17).
+          timeless: true,
           items: {
             // Earned: Ilo opens a seal with the chief's card only for a reason — what the lab needs (the deduction).
             card: [{ when: { knows: 'slow-plan' }, then: [{ take: 'card' }, { set: 'p-slow', to: 1 }] }, {}],
@@ -345,11 +350,12 @@ export const ADVENTURE_B: Adventure = {
       region: 'station',
       era: 'now',
       hotspots: [
-        { id: 'plate', shape: SHAPES.lab.plate, on: { use: [{ when: { obj: 'plate', is: 'pressed' }, then: [{ obj: 'plate', to: 'free' }] }, {}] } },
+        { id: 'plate', shape: SHAPES.lab.plate, timeless: true, on: { use: [{ when: { obj: 'plate', is: 'pressed' }, then: [{ obj: 'plate', to: 'free' }] }, {}] } },
         {
           id: 'core',
           shape: SHAPES.lab.core,
           on: {
+            examine: [{ when: { not: { obj: 'core', is: 'carried' } } }, {}],
             use: [{ when: { all: [{ obj: 'plate', is: 'free' }, { obj: 'core', is: 'clamped' }] }, then: [{ obj: 'core', to: 'loose' }] }, { when: { obj: 'core', is: 'clamped' } }, {}],
             take: [{ when: { obj: 'core', is: 'loose' }, then: [{ obj: 'core', to: 'carried' }] }, { when: { obj: 'core', is: 'clamped' } }, {}]
           }
@@ -358,6 +364,8 @@ export const ADVENTURE_B: Adventure = {
         {
           id: 'doorway',
           shape: SHAPES.lab.doorway,
+          // The way out, right in every state (checker rule P17).
+          timeless: true,
           on: {
             use: [
               { when: { all: [{ obj: 'core', is: 'carried' }, { not: { obj: 'shutter', is: 'shut' } }] }, then: [{ obj: 'you', to: 'out' }] },

@@ -271,7 +271,9 @@ describe('Adventure B (chapters 1–7): content', () => {
   });
 
   it('stays within the text budget (design § 4.2: about as many words per chapter as chapter 1, ≈ 2 k)', () => {
-    const count = (keys: readonly string[]) => keys.reduce((n, k) => n + (texts.en?.[k] ?? '').split(/\s+/).length, 0);
+    // Words a player can read: a hotspot with examine rules never shows its description (only an old save's log might).
+    const unshown = new Set(ADVENTURE_B.scenes.flatMap((sc) => sc.hotspots.filter((h) => h.on?.examine).map((h) => `hs.${sc.id}.${h.id}.desc`)));
+    const count = (keys: readonly string[]) => keys.reduce((n, k) => n + (unshown.has(k) ? 0 : (texts.en?.[k] ?? '').split(/\s+/).length), 0);
     const all = Object.keys(texts.en ?? {});
     const chapter2 = all.filter(isChapter2Key);
     expect(chapter2.length).toBeGreaterThan(150);

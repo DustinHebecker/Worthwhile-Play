@@ -173,6 +173,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
       {
         id: 'hill',
         shape: S.quay.hill,
+        // Seen with the naked eye, the hill stays as described (checker rule P17).
+        timeless: true,
         // The circle raised in the Bronze Age still stands (forward causality): the sight unseals hasten.
         items: { spyglass: [{ when: { link: 'circle-whole' }, then: [{ take: 'spyglass' }, { learn: 'hasten-rule' }, { set: 'p-hasten', to: 1 }] }] }
       },
@@ -212,6 +214,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
       {
         id: 'cask',
         shape: S.yard.cask,
+        // Its weight and shape, right wherever it lies (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'cask', is: 'quay' }, { obj: 'crate', is: 'ground' }] }, then: [{ obj: 'cask', to: 'crate' }] },
@@ -235,6 +239,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
       {
         id: 'gate',
         shape: S.lock.gate,
+        // How the gates work, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'gate', is: 'shut' }, { obj: 'tide', is: 'level' }] }, then: [{ obj: 'gate', to: 'open' }] },
@@ -247,6 +253,8 @@ export const HARBOUR_SCENES: readonly Scene[] = [
       {
         id: 'capstan',
         shape: S.lock.capstan,
+        // What the capstan does, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'brig', is: 'basin' }, { obj: 'gate', is: 'open' }] }, then: [{ obj: 'brig', to: 'in-gate' }] },
