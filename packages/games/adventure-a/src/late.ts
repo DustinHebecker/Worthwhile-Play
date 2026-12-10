@@ -133,6 +133,8 @@ function weight(id: 'small' | 'mid' | 'great'): Hotspot {
     id: `${id}-weight`,
     shape: S.heart[`${id}-weight`],
     visible: { flag: 'heart-lit' },
+    // Its size and notches, hung or not; the beam shows the balance (checker rule P17).
+    timeless: true,
     on: { use: [{ when: { flag: f }, then: [{ set: f, to: 0 }] }, { then: [{ set: f, to: 1 }] }] }
   };
 }
@@ -243,6 +245,7 @@ export const LATE: Part = {
         {
           id: 'well',
           shape: S['guardian-gallery'].well,
+          timeless: true,
           items: { pebbles: [{ then: [{ take: 'pebbles' }, { set: 'guardian-turned', to: 1 }] }] }
         },
         { id: 'rubble', shape: S['guardian-gallery'].rubble, visible: notTaken('pebbles'), on: { take: [{ then: [{ give: 'pebbles' }] }] } },
@@ -268,6 +271,7 @@ export const LATE: Part = {
           shape: S['echo-hall'].crystal,
           visible: notTaken('lens'),
           on: {
+            examine: [{ when: { not: { flag: 'crystal-lit' } } }, {}],
             use: [{ when: { all: [BEAM_PATH, { not: { flag: 'crystal-lit' } }] }, then: [{ set: 'crystal-lit', to: 1 }] }, { when: { not: { flag: 'crystal-lit' } } }, {}],
             // Once it has shown the night, the crystal comes loose: a lens that holds light.
             take: [{ when: { flag: 'crystal-lit' }, then: [{ give: 'lens' }] }, {}]
@@ -314,8 +318,9 @@ export const LATE: Part = {
           items: { 'rubbing-kit': [{ then: [{ take: 'rubbing-kit' }, { learn: 'rubbing' }] }] }
         },
         { id: 'founding-stone', shape: S['names-hall']['founding-stone'], on: { examine: [{ then: [{ learn: 'guild-stone' }] }] } },
-        { id: 'brazier', shape: S['names-hall'].brazier, on: { take: [{ when: notTaken('charcoal'), then: [{ give: 'charcoal' }] }, {}] } },
-        { id: 'lectern', shape: S['names-hall'].lectern, on: { take: [{ when: notTaken('vellum'), then: [{ give: 'vellum' }] }, {}] } },
+        // One stick or one sheet taken leaves them as described (checker rule P17).
+        { id: 'brazier', shape: S['names-hall'].brazier, timeless: true, on: { take: [{ when: notTaken('charcoal'), then: [{ give: 'charcoal' }] }, {}] } },
+        { id: 'lectern', shape: S['names-hall'].lectern, timeless: true, on: { take: [{ when: notTaken('vellum'), then: [{ give: 'vellum' }] }, {}] } },
         {
           id: 'stair',
           shape: S['names-hall'].stair,
@@ -344,7 +349,7 @@ export const LATE: Part = {
       map: false,
       onEnter: [{}],
       hotspots: [
-        { id: 'socket', shape: S.heart.socket, items: { lens: [{ then: [{ take: 'lens' }, { set: 'heart-lit', to: 1 }] }] } },
+        { id: 'socket', shape: S.heart.socket, on: { examine: [{ when: { not: { flag: 'heart-lit' } } }, {}] }, items: { lens: [{ then: [{ take: 'lens' }, { set: 'heart-lit', to: 1 }] }] } },
         {
           id: 'beam',
           shape: S.heart.beam,
