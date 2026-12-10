@@ -174,6 +174,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'spine',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     onEnter: [{ when: { not: { knows: 'core-way' } } }, {}],
     hotspots: [
@@ -186,6 +188,8 @@ export const NOW_SCENES: readonly Scene[] = [
       {
         id: 'anchor',
         shape: S.spine.anchor,
+        // The examine texts read the circle and the lift; the third slot shows on the tuner (checker rule P17).
+        timeless: true,
         // The anchor copies the circle the stone you raised made whole (forward causality, T7). The ninth pylon's service
         // port opens once the lift no longer draws on the anchor (its cage braked).
         on: { examine: [{ when: { all: [{ link: 'circle-stands' }, { room: 'lift' }] }, then: [{ learn: 'anchor-stone' }] }, { when: { link: 'circle-stands' } }] },
@@ -217,6 +221,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'stores',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -225,6 +231,8 @@ export const NOW_SCENES: readonly Scene[] = [
       {
         id: 'hook',
         shape: S.stores.hook,
+        // What the hook and winch do, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'hook', is: 'up' }, { obj: 'trolley', is: 'over' }, { obj: 'canister', is: 'under' }] }, then: [{ obj: 'hook', to: 'on' }] },
@@ -243,6 +251,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'lift',
     region: 'spine',
+    // The description follows what changes here (checker rule P18).
+    desc: [{ when: { obj: 'resin', is: 'none' } }, {}],
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -251,6 +261,8 @@ export const NOW_SCENES: readonly Scene[] = [
       {
         id: 'rail',
         shape: S.lift.rail,
+        // What the resin would do, right before and after (checker rule P17).
+        timeless: true,
         items: {
           resin: [
             { when: { all: [{ obj: 'resin', is: 'none' }, { obj: 'cage', is: 'landing' }] }, then: [{ obj: 'resin', to: 'wet' }] },
@@ -266,6 +278,8 @@ export const NOW_SCENES: readonly Scene[] = [
   {
     id: 'shear',
     region: 'spine',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'now',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
     map: false,
@@ -276,6 +290,8 @@ export const NOW_SCENES: readonly Scene[] = [
       {
         id: 'port',
         shape: S.shear.port,
+        // How the port works, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'tech', is: 'gantry' }, aligned, { obj: 'cell', is: 'full' }, { not: { obj: 'shield', is: 'shut' } }] }, then: [{ obj: 'tech', to: 'port' }] },

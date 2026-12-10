@@ -36,8 +36,8 @@ const clock = (dial: Partial<TimeObject> = {}, flags: Record<string, number> = {
     items: [],
     clues: [],
     scenes: [
-      { id: 'room', region: 'r', hotspots: [{ id: 'dial', shape: box }, { id: 'ticker', shape: box }, { id: 'door', shape: box, on: { use: [{ then: [{ go: 'out' }] }] } }] },
-      { id: 'out', region: 'r', hotspots: [{ id: 'door', shape: box, on: { use: [{ then: [{ go: 'room' }] }] } }] }
+      { id: 'room', region: 'r', timeless: true, hotspots: [{ id: 'dial', shape: box }, { id: 'ticker', shape: box }, { id: 'door', shape: box, on: { use: [{ then: [{ go: 'out' }] }] } }] },
+      { id: 'out', region: 'r', timeless: true, hotspots: [{ id: 'door', shape: box, on: { use: [{ then: [{ go: 'room' }] }] } }] }
     ],
     combinations: [],
     deductions: [],

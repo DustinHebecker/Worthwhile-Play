@@ -255,6 +255,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'workshop',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'workshop',
     hotspots: [
@@ -271,6 +273,7 @@ export const FOUNDING_SCENES: readonly Scene[] = [
         id: 'crates',
         shape: S.workshop.crates,
         on: {
+          examine: [{ when: { not: got('ninth-core') } }, {}],
           // The cores were drilled from the circle on the hill; the ninth from the stone you raised (T7).
           take: [
             { when: { all: [{ flag: 'trusted' }, { link: 'stone-cores' }, { not: got('ninth-core') }] }, then: [{ give: 'ninth-core' }] },
@@ -284,6 +287,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'hoist',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'hoist',
     // Chapters are one way and a solved room stays behind: no map travel into or out of a room scene.
@@ -293,6 +298,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
       {
         id: 'pallet',
         shape: S.hoist.pallet,
+        // The pallet and its failed brake, right in every state (checker rule P17).
+        timeless: true,
         items: {
           'ninth-core': [
             { when: { all: [{ obj: 'pallet', is: 'floor' }, { obj: 'hoist-core', is: 'carried' }] }, then: [{ obj: 'hoist-core', to: 'pallet' }] },
@@ -308,6 +315,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'raise',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'raise',
     map: false,
@@ -317,6 +326,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
       {
         id: 'winch',
         shape: S.raise.winch,
+        // What the winch does, right in every state (checker rule P17).
+        timeless: true,
         on: {
           use: [
             { when: { all: [{ obj: 'foot', is: 'hanging' }, overSocket, soft] }, then: [{ obj: 'foot', to: 'lowered' }] },
@@ -332,6 +343,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
   {
     id: 'wedge',
     region: 'founding',
+    // Its description names nothing that changes here (checker rule P18).
+    timeless: true,
     era: 'founding',
     location: 'wedge',
     map: false,
@@ -343,6 +356,8 @@ export const FOUNDING_SCENES: readonly Scene[] = [
       {
         id: 'signal',
         shape: S.wedge.signal,
+        // What the lever does, right in every state (checker rule P17).
+        timeless: true,
         on: { use: [{ when: { obj: 'signal', is: 'ready' }, then: [{ obj: 'signal', to: 'pulled' }] }, {}] }
       },
       { id: 'back', shape: S.wedge.back, on: { use: [{ then: [{ go: 'found-spine' }] }] } }

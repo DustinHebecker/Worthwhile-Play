@@ -253,10 +253,12 @@ function wheel(creature: 'heron' | 'fish' | 'frog', ready: Cond | undefined, ite
     { when: { flag: open }, then: [{ set: open, to: 0 }, { flow: 'works' }] },
     { then: [{ set: open, to: 1 }, { flow: 'works' }] }
   ] as const;
+  // Looking at it tells what keeps it from turning, else whether its sluice is open (checker rule P17).
+  const looks = [{ when: { flag: open } }, {}];
   return {
     id: creature,
     shape: SHAPES.gallery[creature],
-    on: { use: ready ? [{ when: { not: ready } }, ...turn] : turn },
+    on: { examine: ready ? [{ when: { not: ready } }, ...looks] : looks, use: ready ? [{ when: { not: ready } }, ...turn] : turn },
     items
   };
 }
@@ -299,6 +301,8 @@ function paddle(id: 'fill' | 'empty' | 'weir', shape: Shape): Hotspot {
   return {
     id: id === 'weir' ? 'weir' : `${id}-paddle`,
     shape,
+    // What it does, not where it stands: right in every state (checker rule P17).
+    timeless: true,
     on: {
       use: [
         { when: { flag: open }, then: [{ set: open, to: 0 }, { flow: 'canals' }] },
@@ -413,11 +417,15 @@ const EARLY: Adventure = {
     {
       id: 'jetty',
       region: 'village',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'chain-open' } } }, {}],
       onEnter: [{ when: { not: { visited: 'square' } } }, {}],
       hotspots: [
         {
           id: 'keeper',
           shape: SHAPES.jetty.keeper,
+          // She keeps watching the fog, lamp or not (checker rule P17).
+          timeless: true,
           on: { talk: [{ then: [{ dialogue: 'keeper' }] }] },
           items: {
             'lamp-lit': [{ then: [{ take: 'lamp-lit' }, { set: 'keeper-ready', to: 1 }] }],
@@ -459,11 +467,15 @@ const EARLY: Adventure = {
     {
       id: 'hut',
       region: 'village',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'flask', shape: SHAPES.hut.flask, visible: notTaken('oil'), on: { take: [{ then: [{ give: 'oil' }] }] } },
         {
           id: 'hearth',
           shape: SHAPES.hut.hearth,
+          // Lighting the lamp leaves the embers as they were (checker rule P17).
+          timeless: true,
           items: { 'lamp-filled': [{ then: [{ take: 'lamp-filled' }, { give: 'lamp-lit' }] }], lamp: [{}], oil: [{}] }
         },
         { id: 'door', shape: SHAPES.hut.door, on: { use: [{ then: [{ go: 'square' }] }] } }
@@ -473,6 +485,8 @@ const EARLY: Adventure = {
     {
       id: 'landing',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'lane' } } }, {}],
       hotspots: [
         { id: 'keeper', shape: SHAPES.landing.keeper, on: { talk: [{}] } },
@@ -488,6 +502,8 @@ const EARLY: Adventure = {
     {
       id: 'lane',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'mender', shape: SHAPES.lane.mender, on: { talk: [{ then: [{ dialogue: 'mender' }] }] }, clues: { 'warden-story': [{}], 'night-contradiction': [{}] } },
         { id: 'memorial', shape: SHAPES.lane.memorial },
@@ -495,7 +511,10 @@ const EARLY: Adventure = {
         {
           id: 'tower',
           shape: SHAPES.lane.tower,
-          on: { use: [{ when: { flag: 'tower-open' }, then: [{ go: 'tower' }] }, {}] },
+          on: {
+            examine: [{ when: { not: { flag: 'tower-open' } } }, {}],
+            use: [{ when: { flag: 'tower-open' }, then: [{ go: 'tower' }] }, {}]
+          },
           // Two parts, one tool, two uses: the bare pole or the finished rake levers the jammed beam.
           items: {
             pole: [{ when: { flag: 'tower-open' } }, { then: [{ set: 'tower-open', to: 1 }] }],
@@ -510,6 +529,8 @@ const EARLY: Adventure = {
     {
       id: 'boathouse',
       region: 'shore',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { all: [got('rope'), { any: [got('pole'), got('rake')] }, { any: [got('rake-head'), got('rake')] }] } } }, {}],
       hotspots: [
         { id: 'rope', shape: SHAPES.boathouse.rope, visible: notTaken('rope'), on: { take: [{ then: [{ give: 'rope' }] }] } },
         { id: 'pole', shape: SHAPES.boathouse.pole, visible: { all: [notTaken('pole'), notTaken('rake')] }, on: { take: [{ then: [{ give: 'pole' }] }] } },
@@ -520,12 +541,16 @@ const EARLY: Adventure = {
     {
       id: 'tower',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'marks', shape: SHAPES.tower.marks, on: { examine: [{ then: [{ learn: 'bell-marks' }] }] } },
         {
           id: 'bell',
           shape: SHAPES.tower.bell,
           on: {
+            // Whether the bell has answered shows at the gatehouse; here, only whether it has a rope (checker rule P17).
+            examine: [{ when: { not: { flag: 'bell-rope' } } }, { when: { not: { flag: 'warden-called' } } }, {}],
             use: [
               { when: { not: { flag: 'bell-rope' } } },
               { when: { flag: 'warden-called' } },
@@ -541,12 +566,16 @@ const EARLY: Adventure = {
     {
       id: 'gatehouse',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'shutter', shape: SHAPES.gatehouse.shutter, visible: { not: { flag: 'warden-called' } }, on: { use: [{}], talk: [{}] } },
         {
           id: 'warden',
           shape: SHAPES.gatehouse.warden,
           visible: { flag: 'warden-called' },
+          // Trusting you changes his mind, not how he looks (checker rule P17).
+          timeless: true,
           on: { talk: [{ then: [{ dialogue: 'warden' }] }] },
           clues: { 'night-contradiction': [{ when: { not: { flag: 'warden-trusts' } }, then: [{ set: 'warden-trusts', to: 1 }] }, {}], 'mender-story': [{}] }
         },
@@ -557,6 +586,8 @@ const EARLY: Adventure = {
     {
       id: 'gate',
       region: 'shore',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'gate',
@@ -588,6 +619,8 @@ const EARLY: Adventure = {
     {
       id: 'lodge',
       region: 'works',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { all: [got('crank'), got('oil-can')] } } }, {}],
       hotspots: [
         // The keepers' plan is read where it lies (content version 4; it used to be two halves to carry and join).
         { id: 'desk', shape: SHAPES.lodge.desk, on: { use: [{ when: { not: { knows: 'sluice-plan' } }, then: [{ learn: 'sluice-plan' }] }, {}] } },
@@ -600,6 +633,8 @@ const EARLY: Adventure = {
     {
       id: 'gallery',
       region: 'works',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         wheel('heron', { flag: 'heron-crank' }, { crank: [{ then: [{ take: 'crank' }, { set: 'heron-crank', to: 1 }] }] }),
         wheel('fish', undefined, {}),
@@ -607,6 +642,8 @@ const EARLY: Adventure = {
         {
           id: 'wheel',
           shape: SHAPES.gallery.wheel,
+          // What it does, right in every state (checker rule P17).
+          timeless: true,
           // The keepers' wheel shuts every sluice and lets the old channels refill the reading room: a reset.
           on: {
             use: [
@@ -669,15 +706,17 @@ const EARLY: Adventure = {
     {
       id: 'reading-room',
       region: 'archive',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'stacks-open' } } }, {}],
       onEnter: [{ when: { not: { visited: 'catalogue' } } }, {}],
       hotspots: [
-        { id: 'desk', shape: SHAPES['reading-room'].desk, on: { use: [{ when: notTaken('magnifier'), then: [{ give: 'magnifier' }] }, {}] } },
+        { id: 'desk', shape: SHAPES['reading-room'].desk, on: { examine: [{ when: notTaken('magnifier') }, {}], use: [{ when: notTaken('magnifier'), then: [{ give: 'magnifier' }] }, {}] } },
         { id: 'catalogue', shape: SHAPES['reading-room'].catalogue, on: { use: [{ then: [{ go: 'catalogue' }] }] } },
         { id: 'cell', shape: SHAPES['reading-room'].cell, on: { use: [{ then: [{ go: 'cell' }] }] } },
         {
           id: 'gate',
           shape: SHAPES['reading-room'].gate,
-          on: { use: [{ when: { flag: 'stacks-open' }, then: [{ go: 'stacks' }] }, {}] },
+          on: { examine: [{ when: { not: { flag: 'stacks-open' } } }, {}], use: [{ when: { flag: 'stacks-open' }, then: [{ go: 'stacks' }] }, {}] },
           items: { 'stacks-key': [{ then: [{ take: 'stacks-key' }, { set: 'stacks-open', to: 1 }, { go: 'stacks' }] }] }
         }
       ]
@@ -685,6 +724,8 @@ const EARLY: Adventure = {
     {
       id: 'cell',
       region: 'archive',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'keys',
@@ -694,7 +735,7 @@ const EARLY: Adventure = {
           // The rake from the keepers' shore reaches over the flooded floor.
           items: { rake: [{ then: [{ give: 'stacks-key' }] }] }
         },
-        { id: 'chest', shape: SHAPES.cell.chest, on: { use: [{ when: notTaken('blotter'), then: [{ give: 'blotter' }] }, {}] } },
+        { id: 'chest', shape: SHAPES.cell.chest, timeless: true, on: { use: [{ when: notTaken('blotter'), then: [{ give: 'blotter' }] }, {}] } },
         { id: 'door', shape: SHAPES.cell.door, on: { use: [{ then: [{ go: 'reading-room' }] }] } }
       ]
     },
@@ -711,8 +752,10 @@ const EARLY: Adventure = {
     {
       id: 'stacks',
       region: 'archive',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
-        { id: 'heron', shape: SHAPES.stacks.heron, on: { use: [{ when: { all: [{ knows: 'ledger-mark' }, notTaken('ledger')] }, then: [{ give: 'ledger' }] }, { when: got('ledger') }, {}] } },
+        { id: 'heron', shape: SHAPES.stacks.heron, timeless: true, on: { use: [{ when: { all: [{ knows: 'ledger-mark' }, notTaken('ledger')] }, then: [{ give: 'ledger' }] }, { when: got('ledger') }, {}] } },
         { id: 'fish', shape: SHAPES.stacks.fish, on: { use: [{}] } },
         { id: 'frog', shape: SHAPES.stacks.frog, on: { use: [{}] } },
         { id: 'trapdoor', shape: SHAPES.stacks.trapdoor, visible: { knows: 'ledger-entry' }, on: { use: [{ then: [{ set: 'undercroft', to: 1 }, { go: 'stair-foot' }] }] } },
@@ -732,11 +775,15 @@ const EARLY: Adventure = {
     {
       id: 'street',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         // Waiting in the doorway lets both lanterns sweep on: A over three places, B over two.
         {
           id: 'doorway',
           shape: SHAPES.street.doorway,
+          // The lanterns' positions are told by the lanterns themselves (checker rule P17).
+          timeless: true,
           on: {
             use: [
               { when: { all: [{ flag: 'lantern-a', eq: 2 }, { flag: 'lantern-b', eq: 1 }] }, then: [{ set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }, ...WATCHED] },
@@ -751,6 +798,7 @@ const EARLY: Adventure = {
         {
           id: 'house',
           shape: SHAPES.street.house,
+          timeless: true,
           on: {
             use: [
               // Across only while both lanterns look away: A at its far end, B turned to the water.
@@ -766,6 +814,8 @@ const EARLY: Adventure = {
     {
       id: 'house',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'old-square' } } }, {}],
       hotspots: [
         { id: 'echo', shape: SHAPES.house.echo, on: { talk: [{ then: [{ dialogue: 'echo' }] }] } },
@@ -778,6 +828,8 @@ const EARLY: Adventure = {
     {
       id: 'old-square',
       region: 'undercroft',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         { id: 'bell', shape: SHAPES['old-square'].bell },
         {
@@ -785,6 +837,7 @@ const EARLY: Adventure = {
           shape: SHAPES['old-square'].gate,
           // Through the gate the Watch is left behind: its lanterns no longer matter (one state per chapter end).
           on: {
+            examine: [{ when: { not: { flag: 'gate-levered' } } }, {}],
             use: [
               { when: { flag: 'gate-levered' }, then: [{ set: 'foundry-open', to: 1 }, { set: 'lantern-a', to: 0 }, { set: 'lantern-b', to: 0 }, { go: 'foundry-hall' }] },
               { when: { knows: 'foundry-bar' } },
@@ -825,10 +878,14 @@ const EARLY: Adventure = {
     {
       id: 'office',
       region: 'foundry',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         {
           id: 'moulds',
           shape: SHAPES.office.moulds,
+          // Reading the dam bell's mould stays true once its key is taken (checker rule P17).
+          timeless: true,
           on: {
             examine: [{ then: [{ learn: 'bell-mould' }] }],
             // The master's seal (chapter 4) tells which mould is the dam bell's: the key is hidden in it.
@@ -842,6 +899,8 @@ const EARLY: Adventure = {
     {
       id: 'casting-pit',
       region: 'foundry',
+      // The description follows what changes here (checker rule P18).
+      desc: [{ when: { not: { flag: 'hound-gone' } } }, { when: { not: { flag: 'box-open' } } }, {}],
       hotspots: [
         {
           id: 'hound',
@@ -853,7 +912,7 @@ const EARLY: Adventure = {
         {
           id: 'strongbox',
           shape: SHAPES['casting-pit'].strongbox,
-          on: { use: [{ when: { flag: 'hound-gone' } }, {}] },
+          on: { examine: [{ when: { not: { flag: 'box-open' } } }, {}], use: [{ when: { flag: 'hound-gone' } }, {}] },
           items: { 'box-key': [{ when: { not: { flag: 'hound-gone' } } }, { then: [{ take: 'box-key' }, { set: 'box-open', to: 1 }, { learn: 'furnace-way' }] }] }
         },
         { id: 'stairs', shape: SHAPES['casting-pit'].stairs, on: { use: [{ then: [{ go: 'foundry-hall' }] }] } }
@@ -873,6 +932,8 @@ const EARLY: Adventure = {
     {
       id: 'chamber',
       region: 'council',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { flag: 'clerk-q' } } }, {}],
       hotspots: [
         { id: 'table', shape: SHAPES.chamber.table, on: { examine: [{ then: [{ learn: 'seat-plates' }] }] } },
@@ -919,6 +980,8 @@ const EARLY: Adventure = {
     {
       id: 'quay',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { visited: 'lock-chamber' } } }, {}],
       hotspots: [
         { id: 'boat', shape: SHAPES.quay.boat },
@@ -942,11 +1005,13 @@ const EARLY: Adventure = {
     {
       id: 'lock-chamber',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       hotspots: [
         paddle('empty', SHAPES['lock-chamber']['empty-paddle']),
         paddle('weir', SHAPES['lock-chamber'].weir),
         // The lake intake: the keepers' way to start over (no losing state, as in chapter 2).
-        { id: 'intake', shape: SHAPES['lock-chamber'].intake, on: { use: [{ then: [...CANAL_REST, { set: 'canal-head', to: 1 }, { set: 'lock-water', to: 2 }] }] } },
+        { id: 'intake', shape: SHAPES['lock-chamber'].intake, timeless: true, on: { use: [{ then: [...CANAL_REST, { set: 'canal-head', to: 1 }, { set: 'lock-water', to: 2 }] }] } },
         { id: 'marks', shape: SHAPES['lock-chamber'].marks, on: { examine: [{ then: [{ learn: 'lock-rule' }] }] } },
         { id: 'echo', shape: SHAPES['lock-chamber'].echo, on: { talk: [{ then: [{ dialogue: 'lockkeeper' }] }] } },
         {
@@ -970,6 +1035,8 @@ const EARLY: Adventure = {
     {
       id: 'reach',
       region: 'canals',
+      // Its description names nothing that changes here (checker rule P18).
+      timeless: true,
       onEnter: [{ when: { not: { flag: 'eels-gone' } } }, {}],
       hotspots: [
         { id: 'eels', shape: SHAPES.reach.eels, visible: { not: { flag: 'eels-gone' } }, on: { examine: [{ then: [{ learn: 'eel-ways' }] }] } },

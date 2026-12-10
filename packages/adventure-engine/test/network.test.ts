@@ -12,6 +12,8 @@ const box = { x: 100, y: 100, w: 200, h: 200 };
 const toggle = (flag: string): Hotspot => ({
   id: flag,
   shape: box,
+  // A control: its (placeholder) description is right in every state (checker rule P17).
+  timeless: true,
   on: { use: [{ when: { flag }, then: [{ set: flag, to: 0 }, { flow: 'works' }] }, { then: [{ set: flag, to: 1 }, { flow: 'works' }] }] }
 });
 const WORKS: Network = {
@@ -33,13 +35,13 @@ const SLUICES: Adventure = {
   scenes: [
     {
       id: 'works',
-      region: 'r',
+      region: 'r', timeless: true,
       hotspots: [
         toggle('s1'),
         toggle('s2'),
         toggle('s3'),
         // Reset: the keepers' wheel puts the water back (no losing state).
-        { id: 'wheel', shape: box, on: { use: [{ then: [{ set: 'upper', to: 3 }, { set: 'middle', to: 0 }, { set: 'lower', to: 0 }, { set: 's1', to: 0 }, { set: 's2', to: 0 }, { set: 's3', to: 0 }] }] } },
+        { id: 'wheel', shape: box, timeless: true, on: { use: [{ then: [{ set: 'upper', to: 3 }, { set: 'middle', to: 0 }, { set: 'lower', to: 0 }, { set: 's1', to: 0 }, { set: 's2', to: 0 }, { set: 's3', to: 0 }] }] } },
         { id: 'gate', shape: box, on: { use: [{ when: { all: [{ flag: 'middle', eq: 2 }, { flag: 'lower', eq: 1 }] }, then: [{ set: 'open', to: 1 }] }, {}] } }
       ]
     }

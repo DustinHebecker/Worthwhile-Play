@@ -238,7 +238,7 @@ describe('checker speed: timings', () => {
     const timings: Record<string, number> = {};
     const timed = checkAdventure(ERAS, { timings });
     expect(timed).toEqual(checkAdventure(ERAS));
-    expect(Object.keys(timings).sort()).toEqual(['compile', 'eraTravels', 'explore', 'graph', 'minCapacity', 'p13', 'p15', 'roomShortest', 'static'].sort());
+    expect(Object.keys(timings).sort()).toEqual(['compile', 'eraTravels', 'explore', 'graph', 'minCapacity', 'p13', 'p15', 'p17', 'roomShortest', 'static'].sort());
     for (const v of Object.values(timings)) expect(v).toBeGreaterThanOrEqual(0);
     const room: Record<string, number> = {};
     checkAdventure(twin({ needs: { powers: 1, capacity: 2 } }), { timings: room });
