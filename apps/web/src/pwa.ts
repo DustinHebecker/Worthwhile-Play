@@ -1,6 +1,7 @@
 import { h } from '@wp/ui';
 import type { UiTranslator } from './app';
 import { setUpdateHandler } from './lib/update';
+import { createUpdateGate, type UpdateGate } from './lib/update-gate';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -15,13 +16,16 @@ let rerender: (() => void) | undefined;
 let registration: ServiceWorkerRegistration | undefined;
 /** A game page holds a save from a newer release: apply the next update at once, game page or not. */
 let updateWanted = false;
+let gate: UpdateGate | undefined;
 
 /**
  * Service-worker registration (`registerType: 'prompt'`).
  * Update policy: a new version is applied automatically (page reload) whenever no game is
- * open, so visitors always see the latest release. While a game page is open, the update
- * waits and is offered via a footer button, so a running game is never interrupted; it is
- * applied automatically on the next navigation away from the game.
+ * open, so visitors always see the latest release. On a game page it is also applied while the
+ * page is idle (`lib/update-gate.ts`): before the first touch or key press after loading, and on
+ * coming back after a long time in the background (an update check runs then). During active
+ * play the update waits and is offered via a footer button, so a running game is never
+ * interrupted; it is applied automatically on the next navigation away from the game.
  */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const isGamePage = (path = location.pathname) => path.startsWith('/games/');
@@ -83,11 +87,21 @@ export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
     rerender?.();
   });
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
+  gate = createUpdateGate({
+    doc: document,
+    win: window,
+    // Back after a long time in the background: apply a waiting update, or look for one now (the hourly
+    // check is throttled in background tabs and installed apps).
+    onResume: () => {
+      if (needRefresh && updateSW) void updateSW(true);
+      else void registration?.update().catch(() => undefined);
+    }
+  });
   void import('virtual:pwa-register').then(({ registerSW }) => {
     updateSW = registerSW({
       onNeedRefresh: () => {
         needRefresh = true;
-        if (!isGamePage() || updateWanted) void updateSW?.(true);
+        if (updateWanted || (gate?.canApplyNow(isGamePage()) ?? !isGamePage())) void updateSW?.(true);
         else rerender?.();
       },
       onRegisteredSW: (_url, reg) => {
