@@ -1297,6 +1297,8 @@ export const ADVENTURE_A: Adventure = {
   dialogues: [...EARLY.dialogues, ...LATE.dialogues],
   goals: [...EARLY.goals, ...LATE.goals],
   chapters: [...EARLY.chapters, ...LATE.chapters],
+  // The first chapter is the prologue (progress labels: "Prologue", then "Chapter 1" …).
+  prologue: true,
   endings: LATE.endings,
   duels: [...(EARLY.duels ?? []), ...LATE.duels]
 };
