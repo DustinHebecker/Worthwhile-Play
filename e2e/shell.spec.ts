@@ -9,6 +9,28 @@ test.describe('app shell', () => {
     await expect(page.getByTestId('legal-link')).toBeVisible();
   });
 
+  test('the adventure campaigns share one card; the chooser opens each with its own save, and the game leads back to it', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('game-card-adventures')).toBeVisible();
+    await expect(page.getByTestId('game-card-adventure-a')).toHaveCount(0);
+    await expect(page.getByTestId('game-card-adventure-b')).toHaveCount(0);
+    await page.getByTestId('game-card-adventures').click();
+    await expect(page).toHaveURL(/\/collections\/adventures$/);
+    await expect(page.getByTestId('choose-adventure-a')).toHaveText('New game');
+    await expect(page.getByTestId('choose-adventure-b')).toHaveText('New game');
+    await page.getByTestId('game-card-adventure-b').click();
+    await expect(page).toHaveURL(/\/games\/adventure-b$/);
+    await startGame(page, 'adventure-b');
+    await expect.poll(async () => (await readSave(page, 'adventure-b')) !== undefined).toBe(true);
+    await page.locator('.breadcrumb a').click();
+    await expect(page).toHaveURL(/\/collections\/adventures$/);
+    await expect(page.getByTestId('choose-adventure-b')).toHaveText('Continue');
+    await expect(page.getByTestId('choose-adventure-a')).toHaveText('New game');
+    // The campaigns stay games of their own: direct links keep working.
+    await page.goto('/games/adventure-a');
+    await expect(page.locator('h1')).toBeVisible();
+  });
+
   for (const locale of ['en', 'ar']) {
     test(`home at 360 px (${locale}): every card shows its decorative preview, no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 780 });

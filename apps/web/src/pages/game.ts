@@ -9,6 +9,7 @@ import { findGame } from '../registry';
 import type { Route } from '../router';
 import { hostLearning, loadLearningRecords, type HostLearning } from '../lib/learning';
 import { createPreferences } from '../lib/preferences';
+import { collectionOf } from '../collections';
 import { requestUpdate } from '../lib/update';
 import { safeStorage, sessionNoteEnabled } from './settings';
 import { renderSetupForm, settingsSummary } from './setup-form';
@@ -45,6 +46,10 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
     return async () => undefined;
   }
   const { metadata } = entry;
+  // A game in a collection (the adventure campaigns) leads back to its chooser.
+  const collection = collectionOf(metadata.id);
+  const backHref = collection ? `/collections/${collection.id}` : '/';
+  const backLabel = collection ? t(`collection.${collection.id}.title` as never) : t('game.back');
   // Until the game's chunk is loaded, only its catalogue messages are available (title, tagline, rules,
   // difficulty labels); the game itself always gets a translator over its complete messages.
   let gt = gameTranslator(metadata, app.locale);
@@ -57,7 +62,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   const gameRoot = h('div', { class: 'game-root', 'data-testid': 'game-root', hidden: true, ...own });
   const finishedSlot = h('div', { class: 'finished-slot' });
   main.append(
-    h('nav', { class: 'breadcrumb' }, h('a', { href: '/' }, `${t.direction === 'rtl' ? '→' : '←'} ${t('game.back')}`)),
+    h('nav', { class: 'breadcrumb' }, h('a', { href: backHref }, `${t.direction === 'rtl' ? '→' : '←'} ${backLabel}`)),
     h('header', { class: 'game-header' },
       h('h1', own, gt('title')),
       h('p', { class: 'lead', ...own }, gt('tagline')),
@@ -206,7 +211,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
         h('h2', {}, t('game.finished')),
         h('p', own, gt(outcome)),
         // Deliberately no automatic next game: the user decides whether to continue.
-        h('div', { class: 'wp-row' }, another, change, h('a', { class: 'wp-button', href: '/' }, t('game.back')))
+        h('div', { class: 'wp-row' }, another, change, h('a', { class: 'wp-button', href: backHref }, backLabel))
       )
     );
     void autosave?.flush(true);

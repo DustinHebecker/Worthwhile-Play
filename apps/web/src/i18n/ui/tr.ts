@@ -21,6 +21,9 @@ const tr: UiCatalogue = {
   'home.filter': 'Beceriye göre filtrele',
   'home.filterAll': 'Tümü',
   'home.inProgress': 'Kayıtlı oyun',
+  'collection.adventures.title': 'Maceralar',
+  'collection.adventures.tagline': 'Her birinin kendi hikâyesi ve kendi kayıtlı oyunu olan tıkla-ve-oyna kampanyaları.',
+  'collection.choose': 'Bir kampanya seç',
 
   'skill.deduction': 'Tümdengelim',
   'skill.planning': 'Planlama',
