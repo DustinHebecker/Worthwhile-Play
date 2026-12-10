@@ -63,14 +63,23 @@ export function unproject(x: number, y: number): [lon: number, lat: number] | nu
 
 /* ---------- Distances and bearings ---------- */
 
-/** Great-circle distance (km) by the haversine formula. */
+/**
+ * Great-circle distance (km), Vincenty's formula for the sphere (atan2 form). Unlike haversine, whose `asin` is
+ * ill-conditioned near antipodal points (errors of ~0.1 m there, enough to break the triangle inequality), it is
+ * well-conditioned at every distance.
+ */
 export function distanceKm(lon1: number, lat1: number, lon2: number, lat2: number): number {
   const p1 = lat1 * RAD;
   const p2 = lat2 * RAD;
-  const dp = p2 - p1;
   const dl = (lon2 - lon1) * RAD;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+  const s1 = Math.sin(p1);
+  const c1 = Math.cos(p1);
+  const s2 = Math.sin(p2);
+  const c2 = Math.cos(p2);
+  const cdl = Math.cos(dl);
+  const y = Math.hypot(c2 * Math.sin(dl), c1 * s2 - s1 * c2 * cdl);
+  const x = s1 * s2 + c1 * c2 * cdl;
+  return EARTH_RADIUS_KM * Math.atan2(y, x);
 }
 
 /** Initial bearing (degrees clockwise from north, 0 ≤ b < 360) of the great circle from point 1 to point 2. */
