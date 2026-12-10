@@ -95,7 +95,7 @@ describe('catalogue: the adventure campaigns as one card (owner 2026-12-10)', ()
     expect(ids).toEqual(['game-card-first-game', 'game-card-adventures', 'game-card-last-game']);
     const card = main.querySelector('[data-testid="game-card-adventures"]')!;
     expect(card.getAttribute('href')).toBe('/collections/adventures');
-    expect(card.querySelector('.game-card-title')!.textContent).toContain('Abenteuer');
+    expect(card.querySelector('.game-card-title')!.textContent).toContain(UI_MESSAGES.de!['collection.adventures.title']);
     expect(card.querySelector('.game-card-tagline')!.textContent).toBe(UI_MESSAGES.de!['collection.adventures.tagline']);
   });
 

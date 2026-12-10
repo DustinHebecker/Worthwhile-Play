@@ -21,8 +21,8 @@ const fr: UiCatalogue = {
   'home.filter': 'Filtrer par compétence',
   'home.filterAll': 'Tous',
   'home.inProgress': 'Partie enregistrée',
-  'collection.adventures.title': 'Aventures',
-  'collection.adventures.tagline': 'Des campagnes pointer-cliquer, chacune avec son histoire et sa propre partie sauvegardée.',
+  'collection.adventures.title': 'Aventures point-and-click',
+  'collection.adventures.tagline': 'Des campagnes narratives, chacune avec sa propre partie sauvegardée.',
   'collection.choose': 'Choisis une campagne',
 
   'skill.deduction': 'Déduction',

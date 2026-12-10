@@ -21,8 +21,8 @@ const ko: UiCatalogue = {
   'home.filter': '능력별 필터',
   'home.filterAll': '전체',
   'home.inProgress': '저장된 게임',
-  'collection.adventures.title': '어드벤처',
-  'collection.adventures.tagline': '포인트 앤 클릭 캠페인. 각각 고유한 이야기와 별도의 저장 게임이 있습니다.',
+  'collection.adventures.title': '포인트 앤 클릭 어드벤처',
+  'collection.adventures.tagline': '스토리 캠페인. 각각 별도의 저장 게임이 있습니다.',
   'collection.choose': '캠페인 선택',
 
   'skill.deduction': '연역 추론',

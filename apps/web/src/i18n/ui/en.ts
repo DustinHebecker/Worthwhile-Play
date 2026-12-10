@@ -20,8 +20,8 @@ const en = {
   'home.filter': 'Filter by skill',
   'home.filterAll': 'All',
   'home.inProgress': 'Saved game',
-  'collection.adventures.title': 'Adventures',
-  'collection.adventures.tagline': 'Point-and-click campaigns, each with its own story and its own saved game.',
+  'collection.adventures.title': 'Point & Click Adventures',
+  'collection.adventures.tagline': 'Story campaigns, each with its own saved game.',
   'collection.choose': 'Choose a campaign',
 
   'skill.deduction': 'Deduction',

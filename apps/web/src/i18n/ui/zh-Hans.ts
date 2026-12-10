@@ -21,8 +21,8 @@ const zhHans: UiCatalogue = {
   'home.filter': '按能力筛选',
   'home.filterAll': '全部',
   'home.inProgress': '有存档',
-  'collection.adventures.title': '冒险',
-  'collection.adventures.tagline': '点击式冒险战役，每个都有自己的故事和独立的存档。',
+  'collection.adventures.title': '点击冒险游戏',
+  'collection.adventures.tagline': '剧情战役，每个都有独立的存档。',
   'collection.choose': '选择一个战役',
 
   'skill.deduction': '演绎推理',

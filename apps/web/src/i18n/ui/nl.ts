@@ -21,8 +21,8 @@ const nl: UiCatalogue = {
   'home.filter': 'Filteren op vaardigheid',
   'home.filterAll': 'Alle',
   'home.inProgress': 'Opgeslagen spel',
-  'collection.adventures.title': 'Avonturen',
-  'collection.adventures.tagline': 'Point-and-click-campagnes, elk met een eigen verhaal en een eigen opgeslagen spel.',
+  'collection.adventures.title': 'Point-and-click-avonturen',
+  'collection.adventures.tagline': 'Verhaalcampagnes, elk met een eigen opgeslagen spel.',
   'collection.choose': 'Kies een campagne',
 
   'skill.deduction': 'Deductie',

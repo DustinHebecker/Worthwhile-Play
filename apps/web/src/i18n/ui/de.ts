@@ -21,8 +21,8 @@ const de: UiCatalogue = {
   'home.filter': 'Nach Fähigkeit filtern',
   'home.filterAll': 'Alle',
   'home.inProgress': 'Spielstand vorhanden',
-  'collection.adventures.title': 'Abenteuer',
-  'collection.adventures.tagline': 'Point-and-Click-Kampagnen, jede mit eigener Geschichte und eigenem Spielstand.',
+  'collection.adventures.title': 'Point-&-Click-Abenteuer',
+  'collection.adventures.tagline': 'Story-Kampagnen, jede mit eigenem Spielstand.',
   'collection.choose': 'Kampagne wählen',
 
   'skill.deduction': 'Deduktion',

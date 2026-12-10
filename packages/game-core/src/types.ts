@@ -443,6 +443,12 @@ export interface GameModule<S = unknown> {
    * Must not throw (the host treats a throw as `{}`); values are re-validated by the host.
    */
   settingsOf?(state: S): Readonly<Record<string, SettingValue>>;
+  /**
+   * Optional: a short label of how far a (validated) saved game has come, shown next to "Continue" outside the game
+   * (e.g. a campaign's chooser: "Chapter 7", "Finished"). `t` translates the game's own messages in the UI locale.
+   * Return `undefined` when there is nothing to say. Must not throw (the host then shows no label).
+   */
+  progressLabel?(state: S, t: Translator): string | undefined;
 }
 
 export type { Rng };
