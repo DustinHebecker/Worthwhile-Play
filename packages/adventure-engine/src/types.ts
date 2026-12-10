@@ -366,6 +366,11 @@ export interface Adventure {
   readonly chapters: readonly Chapter[];
   /** The first chapter is a prologue: progress labels call it the prologue and number the chapters after it from 1. */
   readonly prologue?: boolean;
+  /**
+   * The adventure is written to its end: its endings are real endings. Without it, an ending is the provisional end of
+   * the chapters so far (a later release carries the save on), and progress labels say so instead of "Finished".
+   */
+  readonly complete?: boolean;
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
   readonly duels?: readonly Duel[];
