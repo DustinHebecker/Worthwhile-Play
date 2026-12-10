@@ -113,6 +113,12 @@ describe('distances', () => {
     );
   });
 
+  it('keeps the triangle inequality next to antipodes (haversine broke it there by ~0.1 m)', () => {
+    // fast-check counterexample of the old haversine version (seed -2066888501).
+    const [a, b, c, d, e, f] = [0, 0, 0, -6.037091348628667e-7, -179.99999879258175, 0];
+    expect(distanceKm(a, b, e, f)).toBeLessThanOrEqual(distanceKm(a, b, c, d) + distanceKm(c, d, e, f) + 1e-6);
+  });
+
   it('puts antipodes half a circumference apart', () => {
     expect(distanceKm(0, 0, 180, 0)).toBeCloseTo(Math.PI * EARTH_RADIUS_KM, 6);
     expect(distanceKm(10, 45, -170, -45)).toBeCloseTo(Math.PI * EARTH_RADIUS_KM, 6);
