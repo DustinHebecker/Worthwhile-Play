@@ -42,14 +42,18 @@ export function defineAdventureGame(options: AdventureGameOptions): GameModule<A
 }
 
 /**
- * Where a save stands, for a campaign chooser's "Continue" button: "Finished" once an ending is reached, else the
+ * Where a save stands, for a campaign chooser's "Continue" button: "Finished" once a complete adventure's ending is
+ * reached; at the provisional ending of an unfinished one, its last chapter with a check ("Chapter 8 ✓"); else the
  * current chapter ("Prologue" for an adventure whose first chapter is one, then "Chapter n" counted after it).
  */
 export function progressLabel(c: Compiled, s: AdventureState, t: Translator): string | undefined {
-  if (s.ended !== null) return t('adv.progress.finished');
   const count = c.adv.chapters.length;
+  if (s.ended !== null && c.adv.complete === true) return t('adv.progress.finished');
   if (count === 0) return undefined;
-  const index = Math.min(Math.max(s.chapter, 0), count - 1);
-  if (c.adv.prologue === true) return index === 0 ? t('adv.progress.prologue') : t('adv.progress.chapter', { n: index });
-  return t('adv.progress.chapter', { n: index + 1 });
+  const chapter = (index: number): string =>
+    c.adv.prologue === true ? (index === 0 ? t('adv.progress.prologue') : t('adv.progress.chapter', { n: index })) : t('adv.progress.chapter', { n: index + 1 });
+  const clamp = (i: number): number => Math.min(Math.max(i, 0), count - 1);
+  // The provisional end of an unfinished adventure: the last chapter played is done, and more will follow.
+  if (s.ended !== null) return t('adv.progress.chapterDone', { chapter: chapter(clamp(s.chapter - 1)) });
+  return chapter(clamp(s.chapter));
 }

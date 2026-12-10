@@ -4,7 +4,7 @@ import { compile, initialState, step } from '@wp/adventure-engine';
 import game from '../src';
 import { messages } from '../src/messages';
 import { ADVENTURE_A } from '../src/structure';
-import { PROLOGUE_WALK, CHAPTER_1_WALK } from './walkthrough';
+import { PROLOGUE_WALK, CHAPTER_1_WALK, WALKTHROUGH } from './walkthrough';
 
 const t = ((key: string, params?: Readonly<Record<string, string | number>>) =>
   ((messages.en as Record<string, string>)[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? ''))) as Translator;
@@ -16,5 +16,10 @@ describe('Adventure A: the chooser label', () => {
     expect(game.progressLabel?.(initialState(c, 1), t)).toBe('Prologue');
     expect(game.progressLabel?.(play(PROLOGUE_WALK), t)).toBe('Chapter 1');
     expect(game.progressLabel?.(play([...PROLOGUE_WALK, ...CHAPTER_1_WALK]), t)).toBe('Chapter 2');
+  });
+  it('says finished at a real ending (the adventure is complete)', () => {
+    const end = play(WALKTHROUGH);
+    expect(end.ended).not.toBeNull();
+    expect(game.progressLabel?.(end, t)).toBe('Finished');
   });
 });
