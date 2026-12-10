@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -695,11 +695,79 @@ test('adventure-b: chapter 7 (the harbour, decades later) can be played by tappi
   await tap(page, 'capstan', 'use');
   await expect(id(page, 'time-state-old-brig')).toHaveText(text('obj.old-brig.docked'));
   await device(page, 'sea', 'time-rewind-late-tide-5');
-  // The brig on the blocks in the dock: the chapter screen, and for now the end of the adventure.
+  // The brig on the blocks in the dock: the chapter screen; then the fold carries on to the hill, generations later.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.late-lock.solved.0'));
   await expect(root(page)).toContainText(text('chapter.harbour-late'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['log-saved'], s.flags['brig-home']]; }).toEqual(['harbour-late-end', 7, 1, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['log-saved'], s.flags['brig-home']]; }).toEqual([null, 7, 'hill-late', 1, 1]);
+});
+
+test('adventure-b: chapter 8 (the hill, generations later) can be played by tapping, a grove grown with three effects and a reload at the bend', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill-late.name'));
+  await expect(id(page, 'era')).toContainText(text('era.bronze-late.name'));
+  // Two strangers on the story post; the scratch on the stone you raised runs on under the packing.
+  await tap(page, 'post', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.hill-late.post.examine.0'));
+  await tap(page, 'stones', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.hill-late.stones.examine.0'));
+  await tap(page, 'quarry-path', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.hill-late.quarry-path.use.2'));
+  // The deduction, acted out for the keeper: she gives the seed basket.
+  await connect(page, 'hill-strangers', 'diamond-scratch');
+  await expect(root(page)).toContainText(text('deduce.diamond-scratch.hill-strangers.0'));
+  await tap(page, 'keeper', 'talk');
+  for (const o of ['raised', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'quarry-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.quarry-late.name'));
+  // The quarry (hasten + rewind): the basket rides up the growing oak, fills, and comes down as its years are taken back.
+  await select(page, 'basket');
+  await tap(page, 'basket', 'useItem');
+  await device(page, 'oak', 'time-hasten-oak');
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-seed-basket')).toHaveText(text('obj.seed-basket.full'));
+  await id(page, 'chip-oak').click();
+  await device(page, 'oak', 'time-rewind-oak-2');
+  await expect(id(page, 'time-state-oak')).toHaveText(text('obj.oak.sapling'));
+  await tap(page, 'basket', 'take');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill-late.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.quarry-late.solved.0'));
+  // The river bend (hold + rewind): the stakes root, the willows are held low — then close the page.
+  await tap(page, 'river-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.river-late.name'));
+  await id(page, 'time-wait-1').click();
+  await device(page, 'withies', 'time-hold-withies');
+  await expect(id(page, 'time-state-bank')).toHaveText(text('obj.bank.silting'));
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ withies: 'hold' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.river-late.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'chip-withies')).toBeVisible();
+  // The flood ebbs; taken back, it comes again and its silt stays.
+  await id(page, 'time-wait-1').click();
+  await device(page, 'water', 'time-rewind-bend-flood-2');
+  await id(page, 'time-wait-1').click();
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hill-late.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.river-late.solved.0'));
+  // The slope below the circle (real time, paused on entry): slow the slope, plant, hasten the grove, hold the year.
+  await tap(page, 'circle-path', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.circle-late.name'));
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'slope', 'time-slow-slip');
+  await select(page, 'acorns');
+  await tap(page, 'grove', 'useItem');
+  await device(page, 'grove', 'time-hasten-grove');
+  await device(page, 'year', 'time-hold-seasons');
+  await expect(id(page, 'time-state-seasons')).toHaveText(text('obj.seasons.autumn'));
+  await id(page, 'time-wait-1').click();
+  // The grove binds the slope: the chapter screen, and for now the end of the adventure.
+  await expect(id(page, 'chapter-continue')).toBeVisible();
+  await expect(root(page)).toContainText(text('room.circle-late.solved.0'));
+  await expect(root(page)).toContainText(text('chapter.grove'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['grove-grown']]; }).toEqual(['grove-end', 8, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {
