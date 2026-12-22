@@ -9,6 +9,7 @@ import type { Adventure, Rule, Verb } from './types';
  *   combo.<a>.<b>.<n>  (a < b)        deduce.<a>.<b>.<n>  (a < b)
  *   dlg.<dialogue>.<node> | dlg.<dialogue>.<node>.<option>
  *   goal.<goal>.title | .hint.1-3     chapter.<chapter>     ending.<ending>
+ *   guise.<guise>.name  (who the player is passing for, in the scene header)
  *   duel.<duel>.name | .won | .lost | .intent.<intent> | .move.<move>  (name and moves label the fight panel)
  *   room.<room>.solved.<stage> | .failed.<stage>   (stage = index; `failed` only for stages with a failure)
  *   obj.<object>.<state> | obj.<object>.blocked.<n>  (a time object's state description; a refused power)
@@ -43,6 +44,7 @@ export const moveKey = (duel: string, move: string): string => `duel.${duel}.mov
 export const roomKey = (room: string, outcome: 'solved' | 'failed', stage: number): string => `room.${room}.${outcome}.${stage}`;
 export const objStateKey = (obj: string, state: string): string => `obj.${obj}.${state}`;
 export const blockedKey = (obj: string, n: number): string => `obj.${obj}.blocked.${n}`;
+export const guiseKey = (guise: string): string => `guise.${guise}.name`;
 export const eraKey = (era: string): string => `era.${era}.name`;
 /**
  * The optional label of a place's way-on button in a time room (§ 9.8 T3), per verb: "Crawl through", "Take the
@@ -101,5 +103,6 @@ export function textKeys(adv: Adventure): string[] {
     }
   }
   for (const era of adv.eras ?? []) keys.push(eraKey(era.id));
+  for (const x of adv.guises ?? []) keys.push(guiseKey(x.id));
   return keys;
 }

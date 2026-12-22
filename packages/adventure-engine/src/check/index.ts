@@ -92,7 +92,7 @@ const placeholders = (t: string): string => [...t.matchAll(PLACEHOLDER)].map((m)
 const isRuleKey = (k: string): boolean => {
   const parts = k.split('.');
   const kind = parts[0] ?? '';
-  if (kind === 'goal' || kind === 'item' || kind === 'clue' || kind === 'era') return false;
+  if (kind === 'goal' || kind === 'item' || kind === 'clue' || kind === 'era' || kind === 'guise') return false;
   if (kind === 'scene') return parts.length !== 3;
   if (kind === 'hs') return parts.length !== 4;
   // A fight's name is shown by the view's fight status, not by a rule.
@@ -154,6 +154,7 @@ function usage(adv: Adventure): { conds: Cond[]; effects: Effect[] } {
   adv.chapters.forEach((ch) => addCond(ch.done));
   adv.endings.forEach((e) => addCond(e.when));
   adv.links?.forEach((l) => addCond(l.when));
+  adv.guises?.forEach((x) => addCond(x.when));
   return { conds: cs, effects: es };
 }
 
@@ -550,6 +551,9 @@ export function checkAdventure(adv: Adventure, opts: CheckOptions = {}): CheckRe
   const x = tm('explore', () => explore(c, opts.budget ?? DEFAULT_BUDGET, visit));
   // The search's own time, without the P13 hook.
   if (opts.timings) opts.timings.explore = (opts.timings.explore ?? 0) - ((opts.timings.p13 ?? 0) - p13Before);
+  // Who you pass for: every guise is the first that holds in some state.
+  const shown = new Set(adv.guises ? x.states.map((s) => adv.guises?.find((u) => test(u.when, s, c))?.id) : []);
+  for (const u of adv.guises ?? []) if (!shown.has(u.id)) errors.push(`guise "${u.id}" is never shown`);
   const metrics = dynamicChecks(c, x, forward, errors, warnings, opts.roomBudget ?? DEFAULT_BUDGET, tm);
   return { errors, warnings, metrics };
 }

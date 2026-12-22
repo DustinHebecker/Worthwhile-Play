@@ -110,7 +110,8 @@ function duel(w: Work, id: string, moveId: string, hops: number): void {
   const max = (f: string): number => w.c.flags.get(f) ?? 0;
   const intent = d.intents[own(s.flags, d.step) % d.intents.length] as Duel['intents'][number];
   const armed = move.item === undefined || s.items.includes(move.item);
-  const dealt = intent.guard || !armed ? 0 : move.damage;
+  const lands = move.on === undefined || move.on.includes(intent.id);
+  const dealt = intent.guard || !armed || !lands ? 0 : move.damage;
   setFlag(w, d.foe, own(s.flags, d.foe) + dealt);
   if (own(s.flags, d.foe) >= max(d.foe)) {
     setFlag(w, d.step, 0);
