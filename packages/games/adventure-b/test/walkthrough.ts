@@ -28,7 +28,7 @@ export const DUCT_WALK: readonly Action[] = [
   { a: 'use', hs: 'crawl' },
   { a: 'use', hs: 'crawl' },
   { a: 'release', obj: 'fan-a' },
-  { a: 'wait', beats: 2 },
+  { a: 'wait', beats: 1 },
   { a: 'power', power: 'hold', obj: 'fan-b' },
   { a: 'use', hs: 'crawl' },
   { a: 'use', hs: 'crawl' }
@@ -95,7 +95,9 @@ export const QUARRY_WALK: readonly Action[] = [
   { a: 'use', hs: 'quarry-path' },
   { a: 'use', hs: 'stake' },
   { a: 'use', hs: 'slope' },
-  { a: 'power', power: 'rewind', obj: 'slab', k: 1 },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'rewind', obj: 'slab' },
+  { a: 'wait', beats: 1 },
   { a: 'use', hs: 'slab' }
 ];
 
@@ -104,17 +106,19 @@ export const RIVER_WALK: readonly Action[] = [
   { a: 'use', hs: 'river-path' },
   { a: 'wait', beats: 2 },
   { a: 'use', hs: 'beam' },
-  { a: 'power', power: 'rewind', obj: 'raft', k: 3 }
+  { a: 'power', power: 'rewind', obj: 'raft' },
+  { a: 'wait', beats: 3 }
 ];
 
 /** The stone circle (hold + rewind): free the rammer, let it haul the stone up, hold it, pack, rewind the rammer. */
 export const CIRCLE_WALK: readonly Action[] = [
   { a: 'use', hs: 'circle-path' },
   { a: 'use', hs: 'chock' },
-  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 2 },
   { a: 'power', power: 'hold', obj: 'stone' },
   { a: 'useItem', item: 'packers', hs: 'pit' },
-  { a: 'power', power: 'rewind', obj: 'rammer', k: 2 }
+  { a: 'power', power: 'rewind', obj: 'rammer' },
+  { a: 'wait', beats: 2 }
 ];
 
 export const CHAPTER_2_WALK: readonly Action[] = [...HILL_WALK, ...QUARRY_WALK, ...RIVER_WALK, ...CIRCLE_WALK];
@@ -141,9 +145,10 @@ export const QUAY_WALK: readonly Action[] = [
 export const YARD_WALK: readonly Action[] = [
   { a: 'use', hs: 'yard-path' },
   { a: 'power', power: 'hold', obj: 'arm' },
-  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 2 },
   { a: 'use', hs: 'cask' },
-  { a: 'power', power: 'rewind', obj: 'crate', k: 2 }
+  { a: 'power', power: 'rewind', obj: 'crate' },
+  { a: 'wait', beats: 2 }
 ];
 
 /**
@@ -153,9 +158,9 @@ export const YARD_WALK: readonly Action[] = [
 export const LOCK_WALK: readonly Action[] = [
   { a: 'use', hs: 'lock-path' },
   { a: 'power', power: 'hasten', obj: 'tide' },
-  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 2 },
   { a: 'release', obj: 'tide' },
-  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 2 },
   { a: 'power', power: 'slow', obj: 'tide' },
   { a: 'use', hs: 'gate' },
   { a: 'use', hs: 'capstan' },
@@ -174,8 +179,10 @@ export const GUN_WALK: readonly Action[] = [
 export const WALL_WALK: readonly Action[] = [
   { a: 'use', hs: 'wall-path' },
   { a: 'power', power: 'hasten', obj: 'fog' },
-  { a: 'power', power: 'slow', obj: 'fuse' },
-  { a: 'wait', beats: 1 }
+  { a: 'power', power: 'hold', obj: 'fuse' },
+  { a: 'wait', beats: 3 },
+  { a: 'release', obj: 'fuse' },
+  { a: 'wait', beats: 2 }
 ];
 
 export const CHAPTER_3_WALK: readonly Action[] = [...QUAY_WALK, ...YARD_WALK, ...LOCK_WALK, ...GUN_WALK, ...WALL_WALK];
@@ -202,8 +209,9 @@ export const BAY_NOW_WALK: readonly Action[] = [
 export const STORES_WALK: readonly Action[] = [
   { a: 'use', hs: 'stores-door' },
   { a: 'power', power: 'hold', obj: 'trolley' },
-  { a: 'power', power: 'slow', obj: 'canister' },
   { a: 'wait', beats: 1 },
+  { a: 'power', power: 'slow', obj: 'canister' },
+  { a: 'wait', beats: 2 },
   { a: 'use', hs: 'hook' },
   { a: 'use', hs: 'hook' },
   { a: 'use', hs: 'hook' }
@@ -215,7 +223,7 @@ export const LIFT_WALK: readonly Action[] = [
   { a: 'power', power: 'hold', obj: 'cage' },
   { a: 'useItem', item: 'resin', hs: 'rail' },
   { a: 'power', power: 'hasten', obj: 'resin' },
-  { a: 'wait', beats: 1 }
+  { a: 'wait', beats: 2 }
 ];
 
 /** The anchor: its ninth pylon's stone + the founding charter ⇒ the tuner held to the pylon opens a third slot. */
@@ -231,7 +239,7 @@ export const SHEAR_WALK: readonly Action[] = [
   { a: 'power', power: 'hold', obj: 'port-ring' },
   { a: 'power', power: 'slow', obj: 'shield' },
   { a: 'power', power: 'hasten', obj: 'cell' },
-  { a: 'wait', beats: 2 },
+  { a: 'wait', beats: 3 },
   { a: 'use', hs: 'port' },
   { a: 'use', hs: 'port' }
 ];
@@ -267,7 +275,8 @@ export const NIGHT_DUCT_WALK: readonly Action[] = [
   { a: 'power', power: 'hold', obj: 'night-fan' },
   { a: 'use', hs: 'crawl' },
   { a: 'use', hs: 'crawl' },
-  { a: 'power', power: 'rewind', obj: 'lens', k: 2 },
+  { a: 'power', power: 'rewind', obj: 'lens' },
+  { a: 'wait', beats: 2 },
   { a: 'take', hs: 'lens' }
 ];
 
@@ -281,6 +290,7 @@ export const NIGHT_RING_WALK: readonly Action[] = [
 export const NIGHT_LAB_WALK: readonly Action[] = [
   { a: 'power', power: 'hasten', obj: 'frost' },
   { a: 'power', power: 'slow', obj: 'night-shutter' },
+  { a: 'wait', beats: 2 },
   { a: 'use', hs: 'cover' },
   { a: 'take', hs: 'key' },
   { a: 'use', hs: 'doorway' }
@@ -301,10 +311,9 @@ export const NIGHT_CHIEF_WALK: readonly Action[] = [
  */
 export const NIGHT_RIG_WALK: readonly Action[] = [
   { a: 'power', power: 'hold', obj: 'inner' },
-  { a: 'wait', beats: 1 },
   { a: 'power', power: 'slow', obj: 'vent' },
   { a: 'power', power: 'hasten', obj: 'glass' },
-  { a: 'wait', beats: 3 }
+  { a: 'wait', beats: 4 }
 ];
 
 export const CHAPTER_5_WALK: readonly Action[] = [...NIGHT_BAY_WALK, ...NIGHT_DUCT_WALK, ...NIGHT_RING_WALK, ...NIGHT_LAB_WALK, ...NIGHT_CHIEF_WALK, ...NIGHT_RIG_WALK];
@@ -349,7 +358,8 @@ export const HOIST_WALK: readonly Action[] = [
   { a: 'wait', beats: 2 },
   { a: 'power', power: 'hold', obj: 'collar' },
   { a: 'useItem', item: 'ninth-core', hs: 'pallet' },
-  { a: 'power', power: 'rewind', obj: 'pallet', k: 2 },
+  { a: 'power', power: 'rewind', obj: 'pallet' },
+  { a: 'wait', beats: 2 },
   { a: 'release', obj: 'collar' },
   { a: 'wait', beats: 1 }
 ];
@@ -358,6 +368,7 @@ export const HOIST_WALK: readonly Action[] = [
 export const RAISE_WALK: readonly Action[] = [
   { a: 'use', hs: 'ninth' },
   { a: 'power', power: 'slow', obj: 'grout' },
+  { a: 'wait', beats: 1 },
   { a: 'power', power: 'hold', obj: 'swing' },
   { a: 'use', hs: 'winch' },
   { a: 'use', hs: 'winch' }
@@ -371,9 +382,10 @@ export const WEDGE_WALK: readonly Action[] = [
   { a: 'use', hs: 'ninth' },
   { a: 'power', power: 'slow', obj: 'hammer' },
   { a: 'power', power: 'hasten', obj: 'ram' },
+  { a: 'wait', beats: 1 },
   { a: 'use', hs: 'signal' },
   { a: 'power', power: 'hold', obj: 'sway' },
-  { a: 'wait', beats: 3 }
+  { a: 'wait', beats: 5 }
 ];
 
 export const CHAPTER_6_WALK: readonly Action[] = [...FOUND_SPINE_WALK, ...WORKSHOP_WALK, ...HOIST_WALK, ...RAISE_WALK, ...WEDGE_WALK];
@@ -405,10 +417,12 @@ export const LATE_QUAY_WALK: readonly Action[] = [
 export const LATE_WALL_WALK: readonly Action[] = [
   { a: 'power', power: 'hasten', obj: 'stern' },
   { a: 'power', power: 'slow', obj: 'flood' },
+  { a: 'wait', beats: 2 },
   { a: 'release', obj: 'stern' },
   { a: 'use', hs: 'locker' },
   { a: 'take', hs: 'locker' },
-  { a: 'power', power: 'rewind', obj: 'stern', k: 2 }
+  { a: 'power', power: 'rewind', obj: 'stern' },
+  { a: 'wait', beats: 2 }
 ];
 
 /** Back on the quay: the harbour master reads the saved log with you (the line the archive copy lacks); on to the yard. */
@@ -425,8 +439,7 @@ export const LATE_LOG_WALK: readonly Action[] = [
  */
 export const LATE_YARD_WALK: readonly Action[] = [
   { a: 'power', power: 'slow', obj: 'jib' },
-  { a: 'wait', beats: 2 },
-  { a: 'release', obj: 'jib' },
+  { a: 'wait', beats: 3 },
   { a: 'power', power: 'hold', obj: 'jib' },
   { a: 'use', hs: 'winch' },
   { a: 'use', hs: 'winch' }
@@ -439,9 +452,10 @@ export const LATE_YARD_WALK: readonly Action[] = [
 export const LATE_LOCK_WALK: readonly Action[] = [
   { a: 'use', hs: 'lock-path' },
   { a: 'power', power: 'hold', obj: 'old-brig' },
-  { a: 'wait', beats: 3 },
+  { a: 'wait', beats: 4 },
   { a: 'use', hs: 'capstan' },
-  { a: 'power', power: 'rewind', obj: 'late-tide', k: 5 }
+  { a: 'power', power: 'rewind', obj: 'late-tide' },
+  { a: 'wait', beats: 3 }
 ];
 
 export const CHAPTER_7_WALK: readonly Action[] = [...LATE_QUAY_WALK, ...LATE_WALL_WALK, ...LATE_LOG_WALK, ...LATE_YARD_WALK, ...LATE_LOCK_WALK];
@@ -475,9 +489,10 @@ export const HILL_LATE_WALK: readonly Action[] = [
 export const QUARRY_LATE_WALK: readonly Action[] = [
   { a: 'useItem', item: 'basket', hs: 'basket' },
   { a: 'power', power: 'hasten', obj: 'oak' },
-  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 2 },
   { a: 'release', obj: 'oak' },
-  { a: 'power', power: 'rewind', obj: 'oak', k: 2 },
+  { a: 'power', power: 'rewind', obj: 'oak' },
+  { a: 'wait', beats: 2 },
   { a: 'take', hs: 'basket' }
 ];
 
@@ -489,9 +504,9 @@ export const RIVER_LATE_WALK: readonly Action[] = [
   { a: 'use', hs: 'river-path' },
   { a: 'wait', beats: 1 },
   { a: 'power', power: 'hold', obj: 'withies' },
-  { a: 'wait', beats: 1 },
-  { a: 'power', power: 'rewind', obj: 'bend-flood', k: 2 },
-  { a: 'wait', beats: 2 }
+  { a: 'wait', beats: 3 },
+  { a: 'power', power: 'rewind', obj: 'bend-flood' },
+  { a: 'wait', beats: 3 }
 ];
 
 /**
@@ -504,7 +519,7 @@ export const CIRCLE_LATE_WALK: readonly Action[] = [
   { a: 'useItem', item: 'acorns', hs: 'grove' },
   { a: 'power', power: 'hasten', obj: 'grove' },
   { a: 'power', power: 'hold', obj: 'seasons' },
-  { a: 'wait', beats: 1 }
+  { a: 'wait', beats: 3 }
 ];
 
 export const CHAPTER_8_WALK: readonly Action[] = [...HILL_LATE_WALK, ...QUARRY_LATE_WALK, ...RIVER_LATE_WALK, ...CIRCLE_LATE_WALK];
@@ -534,8 +549,7 @@ export const KEEL_WALK: readonly Action[] = [
  * hold it, go through the doorway, take the cradle and come back out.
  */
 export const SPUR_WALK: readonly Action[] = [
-  { a: 'wait', beats: 3 },
-  { a: 'power', power: 'rewind', obj: 'hatch', k: 2 },
+  { a: 'wait', beats: 2 },
   { a: 'power', power: 'hold', obj: 'hatch' },
   { a: 'use', hs: 'alcove' },
   { a: 'use', hs: 'alcove' },
@@ -554,8 +568,9 @@ export const KEEL_CRADLE_WALK: readonly Action[] = [
 /** The hydroponics (hold + hasten): hasten the ice while her hold keeps the drain open, then hold the drain yourself. */
 export const HYDRO_WALK: readonly Action[] = [
   { a: 'power', power: 'hasten', obj: 'ice' },
+  { a: 'wait', beats: 1 },
   { a: 'power', power: 'hold', obj: 'drain' },
-  { a: 'wait', beats: 1 }
+  { a: 'wait', beats: 2 }
 ];
 
 /** Back in the gallery: the node to Ilo (the one frame it kept), the first deduction, on to the relay bay. */
@@ -572,8 +587,9 @@ export const KEEL_NODE_WALK: readonly Action[] = [
 export const RELAY_WALK: readonly Action[] = [
   { a: 'power', power: 'slow', obj: 'hum' },
   { a: 'power', power: 'hasten', obj: 'reel' },
-  { a: 'wait', beats: 1 },
-  { a: 'power', power: 'hold', obj: 'fold' }
+  { a: 'wait', beats: 3 },
+  { a: 'power', power: 'hold', obj: 'fold' },
+  { a: 'wait', beats: 3 }
 ];
 
 /** The second deduction, told to Ilo (P2): Ilo opens the fold where her trail ends; step into it. */
@@ -618,9 +634,8 @@ export const FAR_GARDEN_WALK: readonly Action[] = [
   { a: 'examine', hs: 'beds' },
   { a: 'power', power: 'hasten', obj: 'vines' },
   { a: 'wait', beats: 3 },
-  { a: 'release', obj: 'vines' },
-  { a: 'use', hs: 'cell' },
   { a: 'power', power: 'hold', obj: 'vines' },
+  { a: 'use', hs: 'cell' },
   { a: 'use', hs: 'cell' },
   { a: 'take', hs: 'cell' }
 ];
@@ -636,7 +651,8 @@ export const FAR_RING_WALK: readonly Action[] = [
   { a: 'examine', hs: 'window' },
   { a: 'wait', beats: 2 },
   { a: 'power', power: 'hold', obj: 'panel' },
-  { a: 'power', power: 'rewind', obj: 'chart', k: 3 },
+  { a: 'power', power: 'rewind', obj: 'chart' },
+  { a: 'wait', beats: 1 },
   { a: 'use', hs: 'chart' },
   { a: 'use', hs: 'chart' }
 ];
@@ -659,14 +675,14 @@ export const FAR_HEART_WALK: readonly Action[] = [
   { a: 'power', power: 'hasten', obj: 'prism' },
   { a: 'power', power: 'hold', obj: 'flow' },
   { a: 'use', hs: 'path' },
-  { a: 'wait', beats: 2 }
+  { a: 'wait', beats: 3 }
 ];
 
 export const CHAPTER_10_WALK: readonly Action[] = [...FAR_BAY_WALK, ...FAR_GARDEN_WALK, ...FAR_ILO_WALK, ...FAR_RING_WALK, ...FAR_WHY_WALK, ...FAR_HEART_WALK];
 
 const use = (hs: string): Action => ({ a: 'use', hs });
 const wait = (beats: number): Action => ({ a: 'wait', beats });
-const effect = (power: 'hold' | 'slow' | 'hasten', obj: string): Action => ({ a: 'power', power, obj });
+const effect = (power: 'hold' | 'slow' | 'hasten' | 'rewind', obj: string): Action => ({ a: 'power', power, obj });
 const release = (obj: string): Action => ({ a: 'release', obj });
 /** A conversation: talk to `hs`, then choose the options one after another. */
 const say = (hs: string, ...options: string[]): readonly Action[] => [{ a: 'talk', hs }, ...options.map((option): Action => ({ a: 'choose', option }))];
@@ -682,12 +698,12 @@ export const SEAM_WALK: readonly Action[] = [
   use('lab-door')
 ];
 /** The shear lab, twice: hold her rod in the air, hasten your clamp until it is open. */
-export const TWIN_LAB_WALK: readonly Action[] = [effect('hold', 'rod-b'), effect('hasten', 'clamp-a'), wait(2)];
+export const TWIN_LAB_WALK: readonly Action[] = [effect('hold', 'rod-b'), effect('hasten', 'clamp-a'), wait(3)];
 /** The deduction told to the chief (P2), then the ballast tank: hold her hatch at her high water, yours at yours, climb out. */
 export const SEAM_PLAN_WALK: readonly Action[] = [{ a: 'deduce', x: 'drift-clock', y: 'tide-read' }, ...say('chief', 'tie', 'bye'), use('tank-hatch')];
-export const TWIN_TANK_WALK: readonly Action[] = [wait(3), effect('hold', 'hatch-b'), wait(3), use('raft'), wait(1), effect('hold', 'ballast'), use('raft'), use('raft')];
+export const TWIN_TANK_WALK: readonly Action[] = [wait(3), effect('hold', 'hatch-b'), wait(4), use('raft'), wait(2), effect('hold', 'ballast'), use('raft'), use('raft')];
 /** The doors in the seam: slow the edge, hold your door while it is ajar, cross in two moves. */
-export const TWIN_DOORS_WALK: readonly Action[] = [use('seam-doors'), effect('slow', 'edge'), wait(3), effect('hold', 'door-a'), use('way'), use('way')];
+export const TWIN_DOORS_WALK: readonly Action[] = [use('seam-doors'), effect('slow', 'edge'), wait(4), effect('hold', 'door-a'), use('way'), use('way')];
 export const CHAPTER_11_WALK: readonly Action[] = [...SEAM_WALK, ...TWIN_LAB_WALK, ...SEAM_PLAN_WALK, ...TWIN_TANK_WALK, ...TWIN_DOORS_WALK];
 
 /** Chapter 12, the anchor, twice (hub): everything waits for the coupling rod; set it; onto the catwalk. */
@@ -702,21 +718,23 @@ export const JOINT_WALK: readonly Action[] = [
   use('catwalk')
 ];
 /** The catwalk, in step: slow the steam, hold the arm while it is away, set off as the steam turns calm. */
-export const IN_STEP_WALK: readonly Action[] = [effect('slow', 'steam-a'), wait(1), effect('hold', 'arm-b'), wait(3), use('walk'), use('walk'), use('walk'), use('walk'), wait(1)];
+export const IN_STEP_WALK: readonly Action[] = [effect('slow', 'steam-a'), wait(2), effect('hold', 'arm-b'), wait(4), use('walk'), use('walk'), use('walk'), use('walk'), wait(2)];
 /** What the rings need: how early they are + what a held and a rewound beat cost. */
 export const RING_PLAN_WALK: readonly Action[] = [{ a: 'examine', hs: 'rings' }, ...say('chief', 'beats', 'bye'), { a: 'deduce', x: 'ring-marks', y: 'her-beat' }, use('ring-stair')];
 /** The three rings: hers held for one beat, the founders' rewound by one change, then all three reach the mark. */
-export const THREE_RINGS_WALK: readonly Action[] = [effect('hold', 'ring-b'), release('ring-b'), { a: 'power', power: 'rewind', obj: 'ring-c', k: 1 }, wait(1)];
+export const THREE_RINGS_WALK: readonly Action[] = [effect('hold', 'ring-b'), wait(1), release('ring-b'), effect('rewind', 'ring-c'), wait(2)];
 /** The splice: slow the spark, hasten the tie, hold her pull at slack; rewind the strand to whole, hold it, wait. */
 export const SPLICE_WALK: readonly Action[] = [
   use('splice-way'),
   effect('slow', 'spark'),
   effect('hasten', 'tie'),
-  wait(1),
+  wait(3),
   effect('hold', 'pull-b'),
-  { a: 'power', power: 'rewind', obj: 'strand-b', k: 1 },
+  wait(1),
+  effect('rewind', 'strand-b'),
+  wait(1),
   effect('hold', 'strand-b'),
-  wait(1)
+  wait(3)
 ];
 export const CHAPTER_12_WALK: readonly Action[] = [...JOINT_WALK, ...IN_STEP_WALK, ...RING_PLAN_WALK, ...THREE_RINGS_WALK, ...SPLICE_WALK];
 
@@ -736,19 +754,20 @@ export const LAST_BAY_WALK: readonly Action[] = [
   { a: 'useItem', item: 'seal-key', hs: 'panel' }
 ];
 /** The interlock: hasten the dial, hold the run at six until the dial stands at fold, let the run go on. */
-export const RETUNE_WALK: readonly Action[] = [effect('hasten', 'dial'), wait(1), effect('hold', 'climb'), release('climb'), wait(1)];
+export const RETUNE_WALK: readonly Action[] = [effect('hasten', 'dial'), wait(2), effect('hold', 'climb'), wait(2), release('dial'), release('climb'), wait(1)];
 /** The last run: hold the run at eight, slow the line, hold the pylon plumb, hasten the fold; let the run go, hold it at eleven. */
 export const LAST_RUN_WALK: readonly Action[] = [
   { a: 'examine', hs: 'panel' },
   use('rig'),
   effect('hold', 'run'),
   effect('slow', 'line'),
+  wait(2),
   effect('hold', 'lean'),
   effect('hasten', 'seam-mouth'),
   release('run'),
   wait(1),
   effect('hold', 'run'),
-  wait(1)
+  wait(3)
 ];
 /** The fold healed: the log and Ilo agree, the chiefs name both ways; then stay (the walkthrough's end). */
 export const LAST_CHOICE_WALK: readonly Action[] = [{ a: 'examine', hs: 'log' }, { a: 'talk', hs: 'console' }, use('rig'), ...say('chiefs', 'choice', 'bye'), use('door')];

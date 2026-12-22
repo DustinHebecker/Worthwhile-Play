@@ -5,6 +5,8 @@
   width: 100%;
   max-width: 60rem;
   margin-inline: auto;
+  /* The view redraws itself while time runs: the browser must not take that for new content and scroll after it. */
+  overflow-anchor: none;
 }
 .wp-adv__scene { margin: 0; font-size: 1.25rem; }
 /* The era badge (§ 9.6): glyph and the era's name in words, never colour alone. */
@@ -98,9 +100,7 @@
 .wp-adv__why { display: block; font-size: 0.85em; }
 .wp-adv__time-failed { display: grid; gap: 0.25rem; padding-inline-start: 0.75rem; border-inline-start: 4px double var(--wp-accent); }
 .wp-adv__time-failed p { margin: 0; font-weight: 600; }
-.wp-adv__clock { display: grid; gap: 0.25rem; }
-.wp-adv__clock .wp-adv__menu, .wp-adv__time .wp-adv__menu { padding-inline-start: 0; margin-block: 0.25rem; }
-.wp-adv__select { min-block-size: var(--wp-touch); min-inline-size: var(--wp-touch); font: inherit; }
+.wp-adv__time .wp-adv__menu { padding-inline-start: 0; margin-block: 0.25rem; }
 .wp-adv__mark { font-size: 52px; font-weight: 700; fill: var(--wp-accent-contrast); stroke: rgb(0 0 0 / 0.6); stroke-width: 2; paint-order: stroke; pointer-events: none; }
 /* Time rooms in the picture (§ 9.8 T3): device targets outlined, ways on and effects as labelled buttons on the
    picture, the time bar right under it. Shapes and words carry the meaning; colour only repeats it. */
@@ -182,4 +182,15 @@
 .wp-adv__coach p { margin: 0; }
 .wp-adv__coach .wp-adv__menu { padding-inline-start: 0; margin-block: 0; }
 .wp-adv__coach-target { outline: 3px dashed var(--wp-focus); outline-offset: 3px; }
+/* The device's switches (§ 9.3): one row per marked thing, its state in words and its powers. */
+.wp-adv__desk { gap: 0.25rem; }
+.wp-adv__desk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding-block-start: 0.25rem; border-block-start: 1px solid var(--wp-border); }
+.wp-adv__desk-row .wp-adv__time-name { flex: 1 1 11rem; }
+.wp-adv__desk-powers { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.wp-adv__desk-powers .wp-adv__btn[aria-pressed='true'] { background: var(--wp-accent); color: var(--wp-accent-contrast); }
+.wp-adv__desk-powers .wp-adv__btn[aria-pressed='true']::before { content: none; }
+/* The next thing your hands do: a double frame and the word "next". */
+.wp-adv__way--next { border-style: double; border-width: 5px; }
+/* A press on the picture must not start a text selection or a page zoom while time runs. */
+.wp-adv__picture--time, .wp-adv__way, .wp-adv__chip { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .wp-adv__time .wp-adv__time-object { padding-block-end: 0.25rem; }

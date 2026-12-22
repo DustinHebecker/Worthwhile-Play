@@ -1,27 +1,30 @@
 /**
  * Time rooms (docs/design/adventures.md § 9): the mechanics of one room run — entry state, sub-steps, room
  * rules, history rings, powers. Pure functions on the step's private working copy; `engine.ts` drives the
- * beats (§ 9.3: action → advance → rules → goal/failure → history) and applies solved effects.
+ * ticks (§ 9.3: advance → rules → goal/failure → history) and applies solved effects.
  */
 import { holds, own } from './cond';
 import type { Compiled, CompiledObject, CompiledRoom } from './compile';
+import { blockedKey } from './text';
 import type { AdventureState, Power, RefusalReason, RoomRun, TimeContent, TimeEffect, TimeState } from './types';
 
-/** Sub-steps per beat for each scale (§ 9.3): integers, so `hasten(1) ≡ normal(4)` and `slow(2) ≡ normal(1)`. */
-export const SUBSTEPS: Readonly<Record<TimeEffect | 'normal', number>> = { hold: 0, slow: 1, normal: 2, hasten: 8 };
+/** Ticks per beat: time advances in ticks, so the player can act between any two of them (§ 9.3). */
+export const TICKS = 4;
 /**
- * History ring length per rewindable object (§ 9.5): the current position and the 23 before it. A frame is
- * recorded at the end of a beat only when the position changed, so rewind k goes back k *changes* ("when it was
- * still a vine"), a held object does not use up memory, and the checker's state space stays small.
+ * Sub-steps per tick for each scale (§ 9.3): integers, so `hasten(1) ≡ normal(4)` and `slow(2) ≡ normal(1)`. A state
+ * lasts `4 × every` sub-steps. (A rewind does not use them: it goes back one state per beat, see `advance`.)
+ */
+export const SUBSTEPS: Readonly<Record<Exclude<TimeEffect, 'rewind'> | 'normal', number>> = { hold: 0, slow: 1, normal: 2, hasten: 8 };
+/**
+ * History ring length per rewindable object (§ 9.5): the current state and the 23 before it. A state is remembered
+ * when it changed, so a held object does not use up memory and the checker's state space stays small.
  */
 export const RING = 24;
 /** Longest wait in one action. */
 export const MAX_WAIT = 24;
-/** Rounds of room rules per beat before the engine stops (content that does not settle fails the checker). */
+/** Rounds of room rules per tick before the engine stops (content that does not settle fails the checker). */
 export const MAX_ROUNDS = 8;
 
-/** Which mark a power needs (rule T1). */
-const MARK: Readonly<Record<Power, 'holdable' | 'scalable' | 'rewindable'>> = { hold: 'holdable', slow: 'scalable', hasten: 'scalable', rewind: 'rewindable' };
 
 export const stateIndex = (o: CompiledObject, pos: number): number => Math.floor(pos / o.every);
 
@@ -60,14 +63,14 @@ export function settleRules(c: Compiled, s: AdventureState, room: CompiledRoom, 
   }
 }
 
-/** Step 5: every rewindable object remembers its position at the end of the beat, if it changed. */
+/** Step 5: every rewindable object remembers its state at the end of the tick, if it changed. */
 export function pushHistory(room: CompiledRoom, run: RoomRun): void {
   for (const o of room.order) {
     if (!o.def.rewindable) continue;
     const ring = (run.history[o.def.id] ??= []);
-    const pos = run.objects[o.def.id] ?? 0;
-    if (ring[ring.length - 1] === pos) continue;
-    ring.push(pos);
+    const now = stateIndex(o, run.objects[o.def.id] ?? 0);
+    if (ring[ring.length - 1] === now) continue;
+    ring.push(now);
     if (ring.length > RING) ring.shift();
   }
 }
@@ -87,7 +90,7 @@ export function startRoom(c: Compiled, s: AdventureState, id: string): void {
   const entry = stage.entry ?? {};
   const objects: Record<string, number> = {};
   for (const o of room.order) objects[o.def.id] = (o.index.get(Object.hasOwn(entry, o.def.id) ? (entry[o.def.id] as string) : '') ?? 0) * o.every;
-  const run: RoomRun = { id, beat: 0, objects, effects: {}, history: {} };
+  const run: RoomRun = { id, ticks: 0, busy: 0, objects, effects: {}, history: {} };
   t.room = run;
   settleRules(c, s, room, run);
   pushHistory(room, run);
@@ -112,14 +115,21 @@ export function normalizeTime(c: Compiled, s: AdventureState): void {
 }
 
 /**
- * Step 2: every object that is not held and whose trigger holds takes its scale's sub-steps, in id order.
- * A rest state stops it unless hastened; a state that leads to itself stops it. `skip`: rewound this beat.
+ * Step 2 of a tick, in id order: a rewound object runs back (`back`); every other one that is not held and whose
+ * trigger holds takes its scale's sub-steps. A rest state stops it unless hastened; a state that leads to itself stops
+ * it. Returns the texts of rewinds that came to something solid (`obj.<id>.blocked.<n>`).
  */
-export function advance(c: Compiled, s: AdventureState, room: CompiledRoom, run: RoomRun, skip: string | null): void {
+export function advance(c: Compiled, s: AdventureState, room: CompiledRoom, run: RoomRun): string[] {
+  const texts: string[] = [];
   for (const o of room.order) {
     const id = o.def.id;
     const effect = run.effects[id];
-    if (id === skip || (o.def.trigger && !holds(o.def.trigger, s, c))) continue;
+    if (effect === 'rewind') {
+      const blocked = back(c, s, run, o);
+      if (blocked >= 0) texts.push(blockedKey(id, blocked));
+      continue;
+    }
+    if (o.def.trigger && !holds(o.def.trigger, s, c)) continue;
     let pos = run.objects[id] ?? 0;
     for (let i = 0; i < SUBSTEPS[effect ?? 'normal']; i++) {
       const st = stateIndex(o, pos);
@@ -129,6 +139,36 @@ export function advance(c: Compiled, s: AdventureState, room: CompiledRoom, run:
     }
     run.objects[id] = pos;
   }
+  return texts;
+}
+
+/**
+ * One tick of a rewind (rule T4): the object goes back through the states it was in, one per beat — its phase counts
+ * the way back — and arrives at the start of each. It stops, and the effect ends, where the memory ends or before a
+ * state that is refused now (its entry's index is returned, else -1).
+ */
+function back(c: Compiled, s: AdventureState, run: RoomRun, o: CompiledObject): number {
+  const id = o.def.id;
+  const ring = run.history[id] as number[];
+  const pos = (run.objects[id] as number) + o.every / TICKS;
+  if (pos % o.every !== 0) {
+    run.objects[id] = pos;
+    return -1;
+  }
+  const to = ring[ring.length - 2];
+  const blocked = to === undefined ? -1 : blockedBy(c, s, o, 'rewind', o.def.states[to]);
+  if (to !== undefined && blocked < 0) ring.pop();
+  run.objects[id] = (ring[ring.length - 1] as number) * o.every;
+  if (blocked >= 0 || ring.length < 2) delete run.effects[id];
+  return blocked;
+}
+
+/** Puts a power on an object, in place of the one on it. A rewind starts, and ends, at the start of a state. */
+export function setEffect(run: RoomRun, o: CompiledObject, power: TimeEffect | null): void {
+  const id = o.def.id;
+  if (power === 'rewind' || run.effects[id] === 'rewind') run.objects[id] = stateIndex(o, run.objects[id] as number) * o.every;
+  if (power === null) delete run.effects[id];
+  else run.effects[id] = power;
 }
 
 /** The power flag is set (the story granted it). */
@@ -137,22 +177,31 @@ export const granted = (c: Compiled, s: AdventureState, power: Power): boolean =
   return own(s.flags, flag ?? '') > 0;
 };
 
-export const marked = (o: CompiledObject, power: Power): boolean => o.def[MARK[power]] === true;
+/** Whether a power reaches an object (rule T1). */
+export function marked(o: CompiledObject, power: Power): boolean {
+  if (power === 'hold') return o.def.holdable === true;
+  if (power === 'rewind') return o.def.rewindable === true;
+  return o.def.scalable === true || o.def.scalable === power;
+}
+
+/** Effects that occupy capacity (rule T5: a rewind does not), leaving out the one on `except`. */
+export const inUse = (run: RoomRun, except?: string): string[] => Object.keys(run.effects).filter((id) => id !== except && run.effects[id] !== 'rewind');
 
 /**
  * Why a power cannot be used on an object now (`null`: it can). Checked in this order: the object is in the
- * room in progress, the power is granted, the object is marked for it, it is free, memory, capacity.
+ * room in progress, the power is granted, the object is marked for it, it is not under this very power, memory,
+ * capacity (the effect it replaces is free again).
  */
-export function powerRefusal(c: Compiled, s: AdventureState, power: Power, obj: string, k: number): RefusalReason | null {
+export function powerRefusal(c: Compiled, s: AdventureState, power: Power, obj: string): RefusalReason | null {
   const cur = current(c, s);
   const o = c.objects.get(obj);
   if (!cur || !o || o.room !== cur.run.id) return 'not-here';
   if (!granted(c, s, power)) return 'no-power';
   if (!marked(o, power)) return 'not-marked';
-  if (Object.hasOwn(cur.run.effects, obj)) return 'busy';
+  if (cur.run.effects[obj] === power) return 'busy';
   // Marked rewindable ⇒ it has a ring; rooms exist ⇒ the device (and its capacity flag) exists.
-  if (power === 'rewind') return k >= (cur.run.history[obj] as number[]).length ? 'beyond-memory' : null;
-  return Object.keys(cur.run.effects).length >= own(s.flags, (c.adv.time as TimeContent).capacity) ? 'capacity' : null;
+  if (power === 'rewind') return (cur.run.history[obj] as number[]).length < 2 ? 'beyond-memory' : null;
+  return inUse(cur.run, obj).length >= own(s.flags, (c.adv.time as TimeContent).capacity) ? 'capacity' : null;
 }
 
 /**
@@ -165,15 +214,8 @@ export const blockedBy = (c: Compiled, s: AdventureState, o: CompiledObject, pow
     (b) => (b.power === undefined || b.power === power) && (b.into === undefined || b.into.includes(into as string)) && (b.when === undefined || holds(b.when, s, c))
   );
 
-/** The state a rewind of k frames would return the object to (the ring holds more than k frames). */
-export const rewindTarget = (run: RoomRun, o: CompiledObject, k: number): string => {
+/** The state a rewind returns the object to next (it remembers more than the current one). */
+export const rewindTarget = (run: RoomRun, o: CompiledObject): string => {
   const ring = run.history[o.def.id] as number[];
-  return o.def.states[stateIndex(o, ring[ring.length - 1 - k] as number)] as string;
+  return o.def.states[ring[ring.length - 2] as number] as string;
 };
-
-/** Rewind k (rule T4): the exact position k frames (changes) ago; the ring is cut back to it. */
-export function rewind(run: RoomRun, obj: string, k: number): void {
-  const ring = run.history[obj] ?? [];
-  ring.length -= k;
-  run.objects[obj] = ring[ring.length - 1] as number;
-}

@@ -17,16 +17,16 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeObject, TimeRoom } from '@
  *   clocks a hair further apart at every look (`drift-clock`), Ilo answering from both layers. **Deduction**: the drift +
  *   the prism's reading (`tide-read`, chapter 10) ⇒ nothing ties the layers but the anchor's line: tie them there and
  *   walk them into step (`in-step`). Told to the chief (P2), she comes to the seam doors.
- * - **Shear lab, twice** (`twin-lab`, time room, **hasten + hold or rewind**, `needs: { powers: 2 }`): the anchor's
+ * - **Shear lab, twice** (`twin-lab`, time room, **hasten + hold**, `needs: { powers: 2 }`): the anchor's
  *   coupling rod is falling in her layer; once it breaks there, it lies in shards in yours a beat later. Its clamp in
  *   your layer has rusted shut and loosens only hastened, and only round a whole rod. Save the rod in her layer, open
  *   the clamp in yours.
- * - **Ballast tank, twice** (`twin-tank`, time room, **two holds at once**, `needs: { capacity: 2 }`): one body of water
+ * - **Ballast tank, twice** (`twin-tank`, time room, **two holds**, `needs: { powers: 1 }`): one body of water
  *   swings between the layers — when it stands high in hers, it is low in yours. High water lifts her to the top hatch,
  *   which she pushes open; it falls shut as soon as she sinks, and yours follows a beat later. You need her hatch open
  *   while *your* water is high: hold her hatch, then the water. On the ledge lies the founders' key (`founders-key`): one
  *   side marked *cut*, the other *fold*.
- * - **Seam doors** (`twin-doors`, time room, **hold + slow at once**, `needs: { powers: 2, capacity: 2 }`): both doors open
+ * - **Seam doors** (`twin-doors`, time room, **hold, slow as a help**, `needs: { powers: 1 }`): both doors open
  *   at once let the layers rush together and throw you back; yours stands ajar only for the beat after hers was open.
  *   Hold yours once hers has shut, and slow the seam's edge, which frays while your door is ajar. Crossing sets the
  *   station fact `seam-crossed` and ends the chapter.
@@ -96,15 +96,16 @@ const CLAMP = ['rusted', 'loosening', 'loose', 'free'] as const;
  * The shear lab in both layers: keep the rod from breaking in her layer, loosen the clamp in yours.
  *
  * Why two powers (P15): the clamp loosens only hastened (rest states), and starts over as soon as your rod lies in
- * shards — which it does a beat after hers has broken; hers is falling when you come in, so it must be held or rewound.
+ * shards — which it does a beat after hers has broken; hers is falling when you come in, so it must be held. (Rewind mends: her
+ * rod taken back into the air and held makes yours whole again.)
  */
 export const TWIN_LAB: TimeRoom = {
   id: 'twin-lab',
   scene: 'twin-lab',
   needs: { powers: 2 },
   objects: [
-    // The rusted clamp round your rod. Marked for slow and hasten.
-    { id: 'clamp-a', hs: 'clamp', states: CLAMP, next: chain(CLAMP), every: 8, rest: ['rusted', 'loosening', 'loose'], scalable: true, trigger: at('rod-a', 'whole') },
+    // The rusted clamp round your rod. Marked for hasten.
+    { id: 'clamp-a', hs: 'clamp', states: CLAMP, next: chain(CLAMP), every: 8, rest: ['rusted', 'loosening', 'loose'], scalable: 'hasten', trigger: at('rod-a', 'whole') },
     // Your rod: what hers was a beat ago (not marked).
     echoOf('rod-a', 'rod-a', 'whole', 'shards', not(at('rod-b', 'broken'))),
     // Her rod, falling off its shelf. Marked for hold and rewind.
@@ -120,14 +121,14 @@ const RIDER = ['deck', 'raft', 'ledge', 'out'] as const;
 /**
  * The ballast tank in both layers: hold the hatch she pushed open at her high water, and the water at yours.
  *
- * Why two holds at once (P16): her hatch falls shut the beat after her water sinks, yours a beat later, long before your
- * water is high; and climbing onto the ledge and out through the hatch takes two moves at high water, which lasts one
- * beat. (Hold is the only power that reaches anything here.)
+ * Why hold (the only power that reaches anything here): her hatch falls shut the beat after her water sinks, yours a beat
+ * later, long before your water is high; and climbing onto the ledge and out takes two moves at high water, which lasts one
+ * beat. Both held at once is the calm way; one after the other also works for a quick climber.
  */
 export const TWIN_TANK: TimeRoom = {
   id: 'twin-tank',
   scene: 'twin-tank',
-  needs: { powers: 1, capacity: 2 },
+  needs: { powers: 1 },
   objects: [
     // One body of water, swinging between the layers. Marked for hold.
     { id: 'ballast', hs: 'water', states: WATER, next: loop(WATER), holdable: true },
@@ -154,20 +155,20 @@ const passable = all(at('door-a', 'ajar'), not(at('door-b', 'open')), not(at('ed
 /**
  * The seam doors: yours ajar while hers is shut, held for two moves, the seam's edge slowed.
  *
- * Why both at once (P15/P16): your door stands ajar for one beat only (the beat after hers was open), and crossing takes
- * two moves, so it must be held; while it is ajar the edge frays and tears on the second beat unless it is slowed.
+ * Why a power at all (P15): your door stands ajar for one beat only (the beat after hers was open), and crossing takes two
+ * moves. Held, it stays; while it is ajar the edge frays and tears unless it is slowed or you go at once.
  */
 export const TWIN_DOORS: TimeRoom = {
   id: 'twin-doors',
   scene: 'twin-doors',
-  needs: { powers: 2, capacity: 2 },
+  needs: { powers: 1 },
   objects: [
     // Your door: ajar where hers was open a beat ago. Marked for hold (this copy is a real door too).
     { ...echoOf('door-a', 'door-a', 'closed', 'ajar', not(at('door-b', 'open'))), holdable: true },
     // Her door, on its own rhythm (not marked: she works it).
     { id: 'door-b', hs: 'door-b', states: DOOR_B, next: loop(DOOR_B) },
-    // The seam's edge: it frays while your door is ajar. Marked for slow and hasten.
-    { id: 'edge', hs: 'edge', states: EDGE, next: chain(EDGE), scalable: true, trigger: at('door-a', 'ajar') },
+    // The seam's edge: it frays while your door is ajar. Marked for slow.
+    { id: 'edge', hs: 'edge', states: EDGE, next: chain(EDGE), scalable: 'slow', trigger: at('door-a', 'ajar') },
     // You (not marked).
     { id: 'goer', hs: 'way', states: GOER, next: stay(GOER) }
   ],

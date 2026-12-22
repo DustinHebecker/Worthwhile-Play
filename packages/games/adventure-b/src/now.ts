@@ -24,13 +24,13 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   from the landing. Pour the resin into the brake shoe while the cage is level, hasten the resin until it is hard
  *   (rest states: it would take hours), and keep the cage level meanwhile — hold it, or rewind it back up once the resin
  *   is hard. Hastened too long, the resin crumbles (rewind it back to hard). The sunk cage is the harmless failure.
- * - **Shear core** (`shear`, time room, real time, **hold + slow + hasten at once, capacity 3**): the recorder sits in
+ * - **Shear core** (`shear`, time room, **hold + slow + hasten**, two at once needed): the recorder sits in
  *   the heart of the turning core ring, behind a port that lines up once per turn; getting through the port takes two
  *   moves and its hatch opens only for a charged recorder cell; the cell charges (only hastened, a rest process)
  *   from the anchor's line (`circle-stands`) through a contact on the ring and loses its charge whenever the port turns
  *   off the contact; the housing's shield lowers from the moment you step in. Hold the ring, slow the shield, hasten the
- *   cell — three effects at once — then crawl through. With two, the shield always shuts first (tested by exhaustive
- *   search). Solving sets the station fact `recorder-woken`.
+ *   cell — all three at once is the easy way (capacity 3) — then crawl through. One effect at a time is never enough
+ *   (P16). Solving sets the station fact `recorder-woken`.
  *
  * The chapter ends in the core: the recorder plays the night of the failed calibration, and the fold opens onto it —
  * the turn into chapter 5 (`night.ts`, era `calibration`).
@@ -84,13 +84,13 @@ export const STORES: TimeRoom = {
   // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
   needs: { powers: 2, capacity: 2 },
   objects: [
-    // The last canister of sealing resin, carried by the sorting belt towards the recycler. Marked for slow and hasten.
+    // The last canister of sealing resin, carried by the sorting belt towards the recycler. Marked for slow.
     {
       id: 'canister',
       hs: 'canister',
       states: CANISTER,
       next: { rack: 'belt', belt: 'under', under: 'chute', chute: 'hopper', hopper: 'hopper', hooked: 'hooked', lifted: 'lifted' },
-      scalable: true
+      scalable: 'slow'
     },
     // The hook on its chain (not marked: you work it by hand).
     { id: 'hook', hs: 'hook', states: ['up', 'on'], next: stay(['up', 'on']) },
@@ -122,8 +122,8 @@ export const LIFT: TimeRoom = {
     // The brakeless cage sinks away from the landing. Marked for hold and rewind.
     { id: 'cage', hs: 'cage', states: CAGE, next: { landing: 'sinking', sinking: 'foot', foot: 'foot', braked: 'braked' }, holdable: true, rewindable: true },
     // Poured into the brake shoe, it would take hours to set (rest states): hastened, a stage per beat, and on past hard
-    // until it crumbles. Marked for slow, hasten and rewind.
-    { id: 'resin', hs: 'rail', states: RESIN, next: { none: 'none', wet: 'tacky', tacky: 'hard', hard: 'crumbled', crumbled: 'crumbled' }, every: 8, rest: ['wet', 'tacky', 'hard'], scalable: true, rewindable: true }
+    // until it crumbles. Marked for hasten and rewind.
+    { id: 'resin', hs: 'rail', states: RESIN, next: { none: 'none', wet: 'tacky', tacky: 'hard', hard: 'crumbled', crumbled: 'crumbled' }, every: 8, rest: ['wet', 'tacky', 'hard'], scalable: 'hasten', rewindable: true }
   ],
   // Hard resin in the shoe of a level cage: the brake holds.
   rules: [{ when: { all: [{ obj: 'cage', is: 'landing' }, { obj: 'resin', is: 'hard' }] }, then: [{ obj: 'cage', to: 'braked' }] }],
@@ -141,16 +141,15 @@ export const SHEAR: TimeRoom = {
   id: 'shear',
   scene: 'shear',
   // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
-  needs: { powers: 3, capacity: 3 },
-  realtime: true,
+  needs: { powers: 2, capacity: 2 },
   objects: [
     // The recorder's cell charges from the anchor's line — only because the anchor is whole (the stone you raised) —
-    // and only while hastened (rest states). Marked for slow and hasten.
-    { id: 'cell', hs: 'cell', states: CELL, next: { flat: 'low', low: 'half', half: 'full', full: 'full' }, every: 8, rest: ['flat', 'low', 'half'], scalable: true, trigger: { link: 'circle-stands' } },
+    // and only while hastened (rest states). Marked for hasten.
+    { id: 'cell', hs: 'cell', states: CELL, next: { flat: 'low', low: 'half', half: 'full', full: 'full' }, every: 8, rest: ['flat', 'low', 'half'], scalable: 'hasten', trigger: { link: 'circle-stands' } },
     // The core ring turns; its port lines up with the gantry (and the cell's contact) one beat in four. Marked for hold.
     { id: 'port-ring', hs: 'ring', states: RING, next: loop(RING), holdable: true },
-    // The housing's shield lowers from the moment you step in: shut after four and a half beats. Marked for slow and hasten.
-    { id: 'shield', hs: 'shield', states: SHIELD, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, every: 3, scalable: true },
+    // The housing's shield lowers from the moment you step in: shut after four and a half beats. Marked for slow.
+    { id: 'shield', hs: 'shield', states: SHIELD, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, every: 3, scalable: 'slow' },
     // You (not marked).
     { id: 'tech', hs: 'port', states: TECH, next: stay(TECH) }
   ],

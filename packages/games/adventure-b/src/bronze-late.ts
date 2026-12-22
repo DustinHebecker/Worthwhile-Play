@@ -30,11 +30,11 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   grown tall and top-heavy topple in one and tear the bank. One flood comes; take it back after it has passed and it
  *   comes again — its silt stays (rewind as a replay: a process run twice to add up its effect). Meanwhile hold the
  *   willows at the age where they are rooted but still low (hold keeps a living thing at an age).
- * - **Slope below the circle** (`circle-late`, time room, real time, **hold + slow + hasten at once**, `needs: { powers: 3,
- *   capacity: 3 }`): the slope creeps towards its slide; plant the acorns and hasten the grove through generations until
+ * - **Slope below the circle** (`circle-late`, time room, **slow + hasten at once, hold as a help**, `needs: { powers: 2,
+ *   capacity: 2 }`): the slope creeps towards its slide; plant the acorns and hasten the grove through generations until
  *   its roots bind the slope. But nothing grows in winter: hold the year in a growing season (a season as the condition
- *   another object's growth needs), slow the slope (marked for slow and hasten only: nothing holds a hillside) and hasten
- *   the grove, all three at once. Solving sets the era fact `grove-grown`; the link `grove-steady` carries it on (the
+ *   another object's growth needs), slow the slope (nothing holds a hillside) and hasten the grove.
+ *   Quick planters are done before the winter and need no hold. Solving sets the era fact `grove-grown`; the link `grove-steady` carries it on (the
  *   hill stands steady for the founders; read in chapter 9 by the anchor's gauge). The chapter ends there: the air over the
  *   circle folds and carries the technician along a trail of small diamonds into the station now (chapter 9, `trail.ts`).
  *
@@ -99,8 +99,8 @@ export const QUARRY_LATE: TimeRoom = {
   scene: 'quarry-late',
   needs: { powers: 2 },
   objects: [
-    // The oak in the cleft: generations go by only while hastened. Marked for slow, hasten and rewind.
-    { id: 'oak', hs: 'oak', states: OAK, next: { sapling: 'young', young: 'tall', tall: 'old', old: 'fallen', fallen: 'fallen' }, every: 8, rest: ['sapling', 'young', 'tall', 'old'], scalable: true, rewindable: true },
+    // The oak in the cleft: generations go by only while hastened. Marked for hasten and rewind.
+    { id: 'oak', hs: 'oak', states: OAK, next: { sapling: 'young', young: 'tall', tall: 'old', old: 'fallen', fallen: 'fallen' }, every: 8, rest: ['sapling', 'young', 'tall', 'old'], scalable: 'hasten', rewindable: true },
     // The keeper's seed basket: in the fork it rides on the oak, up and down (rule T4; not marked).
     { id: 'seed-basket', hs: 'basket', states: SEED_BASKET, next: stay(SEED_BASKET), restsOn: { fork: 'oak', full: 'oak' } }
   ],
@@ -164,24 +164,23 @@ const SLIP = ['creeping', 'slumping', 'sliding', 'slid', 'bound'] as const;
 
 /**
  * The slope below the circle: plant the acorns, hasten the grove through generations until its roots bind the slope —
- * with the year held in a growing season (nothing grows in winter) and the slope slowed, all three at once.
+ * with the slope slowed, and the year held in a growing season if the winter comes too soon.
  *
- * Why three powers, three at once (P15/P16): the grove grows only while hastened and not in winter; at normal speed the
- * slope slides in four beats, sooner than planting and three hastened growing beats allow, so it must be slowed from the
- * start; and the slowed slope still slides before a grove whose growth stops for a winter, so the year must be held.
+ * Why two at once (P15/P16): the grove grows only while hastened, three beats and not in winter, and at normal speed the
+ * slope slides before that, so it must be slowed meanwhile. Planted at once, the grove is a wood before the winter; planted
+ * late, it stands still in the snow unless the year is held in autumn.
  */
 export const CIRCLE_LATE: TimeRoom = {
   id: 'circle-late',
   scene: 'circle-late',
-  needs: { powers: 3, capacity: 3 },
-  realtime: true,
+  needs: { powers: 2, capacity: 2 },
   objects: [
-    // The grove: generations go by only while hastened, and only while the year is not in winter. Marked for slow and hasten.
-    { id: 'grove', hs: 'grove', states: GROVE, next: { bare: 'bare', seeded: 'seedlings', seedlings: 'saplings', saplings: 'wood', wood: 'wood' }, every: 8, rest: ['seeded', 'seedlings', 'saplings'], scalable: true, trigger: { not: { obj: 'seasons', is: 'winter' } } },
+    // The grove: generations go by only while hastened, and only while the year is not in winter. Marked for hasten.
+    { id: 'grove', hs: 'grove', states: GROVE, next: { bare: 'bare', seeded: 'seedlings', seedlings: 'saplings', saplings: 'wood', wood: 'wood' }, every: 8, rest: ['seeded', 'seedlings', 'saplings'], scalable: 'hasten', trigger: { not: { obj: 'seasons', is: 'winter' } } },
     // The year on the hill, a season every two beats. Marked for hold only.
     { id: 'seasons', hs: 'year', states: SEASONS, next: loop(SEASONS), every: 4, holdable: true },
-    // The slope under the circle, creeping towards its slide. Marked for slow and hasten (nothing holds a hillside).
-    { id: 'slip', hs: 'slope', states: SLIP, next: { creeping: 'slumping', slumping: 'sliding', sliding: 'slid', slid: 'slid', bound: 'bound' }, scalable: true }
+    // The slope under the circle, creeping towards its slide. Marked for slow (nothing holds a hillside).
+    { id: 'slip', hs: 'slope', states: SLIP, next: { creeping: 'slumping', slumping: 'sliding', sliding: 'slid', slid: 'slid', bound: 'bound' }, scalable: 'slow' }
   ],
   rules: [
     // The grown wood's roots bind the slope.

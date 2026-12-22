@@ -29,7 +29,7 @@ const referenceKeyOf = (s: AState, read?: ReadonlySet<string>): string => {
     s.chapter,
     s.ended,
     Object.keys(s.stages).sort().map((r) => [r, s.stages[r]]),
-    s.room && [s.room.id, ...[s.room.objects, s.room.effects, s.room.history].map((rec) => Object.keys(rec).sort().map((k) => [k, rec[k]]))]
+    s.room && [s.room.id, s.room.busy, ...[s.room.objects, s.room.effects, s.room.history].map((rec) => Object.keys(rec).sort().map((k) => [k, rec[k]]))]
   ]);
 };
 
@@ -115,6 +115,7 @@ describe('checker speed: identities', () => {
     const variants = [
       s,
       variant((x) => (x.objects[obj] = 99)),
+      variant((x) => (x.busy = 3)),
       variant((x) => (x.effects[obj] = 'hold')),
       variant((x) => (x.effects[obj] = 'slow')),
       variant((x) => (x.history[hist] = [1, 2])),
@@ -159,24 +160,13 @@ describe('checker speed: settling', () => {
 });
 
 describe('checker speed: waits', () => {
-  it('in a time room every wait of 1 … 24 beats is a move, each passing as many beats as the run lasts', () => {
+  it('in a time room only a wait of one beat is a move: longer waits are several of it, a tick only refines it', () => {
     const x = explore(SC, 10_000);
     const inRoom = x.states.filter((s) => s.room !== null).slice(0, 40);
     expect(inRoom.length).toBeGreaterThan(0);
     for (const s of inRoom) {
-      const w = moves(SC, s).filter((m) => m.action.a === 'wait');
-      expect(w.map((m) => (m.action as { beats: number }).beats)).toEqual(Array.from({ length: 24 }, (_, n) => n + 1));
-      // A run goes on beat by beat until it ends; from then on, longer waits change nothing.
-      for (let n = 1; n < w.length; n++) {
-        const [a, b] = [w[n - 1] as Move, w[n] as Move];
-        if (a.beats < n) {
-          expect(b.beats).toBe(a.beats);
-          expect(keyOf(b.next)).toBe(keyOf(a.next));
-          expect(b.fired).toEqual(a.fired);
-        } else expect(b.beats - a.beats).toBeLessThanOrEqual(1);
-      }
-      // Every wait is its own state: settling one copy does not touch another.
-      expect(new Set(w.map((m) => m.next)).size).toBe(24);
+      const w = moves(SC, s).filter((m) => m.action.a === 'wait' || m.action.a === 'tick');
+      expect(w.map((m) => [m.action, m.beats])).toEqual([[{ a: 'wait', beats: 1 }, 1]]);
     }
   });
 });

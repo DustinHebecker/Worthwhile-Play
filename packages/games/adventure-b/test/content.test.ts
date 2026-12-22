@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { activeGoals, available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
+import { TICKS, activeGoals, available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
@@ -103,7 +103,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 4268059817;
+const PINNED_END_HASH = 3689723980;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -244,6 +244,9 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
+/** Lets a thing run backwards for so many beats. */
+const back = (obj: string, beats: number): Action[] => [{ a: 'power', power: 'rewind', obj }, { a: 'wait', beats }];
+
 describe('Adventure B (chapters 1–13): content', () => {
   it('the golden walkthrough plays the thirteen chapters to an ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
@@ -360,16 +363,16 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('duct: crawling into a turning fan is harmless — its draft pushes you back', () => {
     const inDuct = play(BAY_WALK);
-    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }], inDuct);
+    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }, { a: 'wait', beats: 1 }], inDuct);
     expect(pushed.scene).toBe('duct');
     expect(pushed.log.at(-1)).toBe('hs.duct.crawl.use.0');
-    // Positions are `stateIndex × every` (every = 2): pushed-a is the crawler's sixth state.
-    expect(pushed.time?.room?.objects['crawler']).toBe(5 * 2);
+    // Positions are `stateIndex × every × TICKS` (every = 2, four ticks to a beat): pushed-a is the crawler's sixth state.
+    expect(pushed.time?.room?.objects['crawler']).toBe(5 * 2 * TICKS);
   });
 
   it('lab: without slow the shutter shuts first (harmless failure); Reset room restores the entry state', () => {
     const atLab = play([...BAY_WALK, ...DUCT_WALK, ...RING_WALK]);
-    const failed = play([{ a: 'use', hs: 'plate' }, { a: 'use', hs: 'core' }, { a: 'take', hs: 'core' }], atLab);
+    const failed = play([{ a: 'use', hs: 'plate' }, { a: 'use', hs: 'core' }, { a: 'take', hs: 'core' }, { a: 'wait', beats: 1 }], atLab);
     expect(failed.log).toContain('room.lab.failed.0');
     expect(step(c, failed, { a: 'use', hs: 'doorway' }).state.log.at(-1)).toBe('hs.lab.doorway.use.1');
     const reset = step(c, failed, { a: 'resetRoom' }).state;
@@ -487,15 +490,15 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('quarry: the slab is marked for rewind only; by the time you are down it has cracked, and only rewind brings it back across', () => {
     const q = inQuarry();
     expect(step(c, q, { a: 'power', power: 'hold', obj: 'slab' }).out).toEqual({ ok: false, reason: 'not-marked' });
-    const down = play([{ a: 'use', hs: 'stake' }, { a: 'use', hs: 'slope' }], q);
+    const down = play([{ a: 'use', hs: 'stake' }, { a: 'use', hs: 'slope' }, { a: 'wait', beats: 1 }], q);
     expect(down.log.at(-1)).toBe('hs.quarry.slope.use.0');
     expect(holds({ obj: 'slab', is: 'cracked' }, down, c)).toBe(true);
     expect(step(c, down, { a: 'use', hs: 'slab' }).state.log.at(-1)).toBe('hs.quarry.slab.use.1');
     // Climbing down first leaves the stake out of reach (you can climb back up).
-    const early = play([{ a: 'use', hs: 'slope' }, { a: 'use', hs: 'stake' }], q);
+    const early = play([{ a: 'use', hs: 'slope' }, { a: 'use', hs: 'stake' }, { a: 'wait', beats: 1 }], q);
     expect(early.log.at(-1)).toBe('hs.quarry.stake.use.1');
     // Rewinding two frames puts it back at the brink: freed, it slides again and lies across while you wait below.
-    const again = play([{ a: 'power', power: 'rewind', obj: 'slab', k: 2 }, { a: 'wait', beats: 1 }, { a: 'use', hs: 'slab' }], down);
+    const again = play([...back('slab', 2), { a: 'wait', beats: 1 }, { a: 'use', hs: 'slab' }], down);
     expect(again.scene).toBe('hill');
     expect(again.items).toContain('packers');
   });
@@ -503,15 +506,15 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('river: the current only carries the beam away; rewinding the raft brings it back up, and a broken raft comes back whole', () => {
     const r = inRiver();
     // Loaded at the bend, the beam rides on to the rapids, where the raft breaks apart.
-    const broken = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'beam' }, { a: 'wait', beats: 6 }], r);
+    const broken = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'beam' }, { a: 'wait', beats: 7 }], r);
     expect(holds({ obj: 'raft', is: 'broken' }, broken, c)).toBe(true);
     expect(holds({ obj: 'beam', is: 'loaded' }, broken, c)).toBe(true);
     // Rewinding one frame makes the raft whole again; the beam is still lashed to it.
-    const whole = step(c, broken, { a: 'power', power: 'rewind', obj: 'raft', k: 1 }).state;
+    const whole = play(back('raft', 1), broken);
     expect(holds({ obj: 'raft', is: 'rapids' }, whole, c)).toBe(true);
     expect(holds({ obj: 'beam', is: 'loaded' }, whole, c)).toBe(true);
-    // All the way back to the landing: the people pull the beam ashore and the room is solved.
-    const home = step(c, broken, { a: 'power', power: 'rewind', obj: 'raft', k: 4 }).state;
+    // Left to run backwards, all the way to the landing: the people pull the beam ashore and the room is solved.
+    const home = play(back('raft', 4), broken);
     expect(home.time?.stages['river']).toBe(1);
     expect(home.scene).toBe('hill');
     // Trying to carry the beam is refused in words (it needs the raft at the bank).
@@ -521,7 +524,7 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('circle: packing first lets the stone lean and fall (harmless failure); Reset room restores the entry state', () => {
     const at = inCircle();
-    const fell = play([{ a: 'use', hs: 'chock' }, { a: 'wait', beats: 1 }, { a: 'useItem', item: 'packers', hs: 'pit' }, { a: 'wait', beats: 2 }], at);
+    const fell = play([{ a: 'use', hs: 'chock' }, { a: 'wait', beats: 2 }, { a: 'useItem', item: 'packers', hs: 'pit' }, { a: 'wait', beats: 3 }], at);
     expect(fell.log).toContain('room.circle.failed.0');
     expect(fell.flags['stone-raised'] ?? 0).toBe(0);
     expect(step(c, fell, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(at.time?.room?.objects);
@@ -530,7 +533,7 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('circle: hold takes the one unit of capacity, rewind needs none; the stone marked for hold only, the boulder for rewind only', () => {
     const held = play(CIRCLE_WALK.slice(1, 4), inCircle());
     expect(held.time?.room?.effects).toEqual({ stone: 'hold' });
-    expect(step(c, held, { a: 'power', power: 'rewind', obj: 'stone', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, held, { a: 'power', power: 'rewind', obj: 'stone' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, held, { a: 'power', power: 'hold', obj: 'rammer' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Packing goes in only around a standing stone.
     expect(step(c, inCircle(), { a: 'useItem', item: 'packers', hs: 'pit' }).state.log.at(-1)).toBe('hs.circle.pit.item.packers.1');
@@ -605,22 +608,25 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, told, { a: 'use', hs: 'wall-path' }).state.log.at(-1)).toBe('hs.quay.wall-path.use.1');
   });
 
-  it('yard: the arm is marked for hold only, the crate for rewind only; once the arm swings, a rewind to the hook is refused in words', () => {
+  it('yard: the arm is marked for hold only, the crate for rewind only; once the arm swings, the crate runs back only to mid-fall and the text says why', () => {
     const y = inYard();
     expect(refusal(y, { a: 'power', power: 'hold', obj: 'crate' })).toEqual({ ok: false, reason: 'not-marked' });
-    expect(refusal(y, { a: 'power', power: 'rewind', obj: 'arm', k: 1 })).toEqual({ ok: false, reason: 'not-marked' });
+    expect(refusal(y, { a: 'power', power: 'rewind', obj: 'arm' })).toEqual({ ok: false, reason: 'not-marked' });
     expect(refusal(y, { a: 'power', power: 'hasten', obj: 'crate' })).toEqual({ ok: false, reason: 'not-marked' });
     // Rolling the cask before the crate is down does nothing but say so.
     expect(step(c, y, { a: 'use', hs: 'cask' }).state.log.at(-1)).toBe('hs.yard.cask.use.1');
     // Without the hold: the crate lands, the cask goes in, but meanwhile the arm swings into the hook's place.
-    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'cask' }], y);
+    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'cask' }, { a: 'wait', beats: 1 }], y);
     expect(holds({ obj: 'arm', is: 'swinging' }, loaded, c)).toBe(true);
-    const refused = step(c, loaded, { a: 'power', power: 'rewind', obj: 'crate', k: 2 }).state;
-    expect(refused.log.at(-1)).toBe('obj.crate.blocked.0');
-    expect(refused.time?.room).toEqual(loaded.time?.room);
-    // Back to mid-fall is fine: the cask rides with the crate (rule T4) and falls again with it.
-    const midFall = step(c, loaded, { a: 'power', power: 'rewind', obj: 'crate', k: 1 }).state;
+    // Back to mid-fall is fine: the cask rides with the crate (rule T4).
+    const midFall = play(back('crate', 1), loaded);
     expect([holds({ obj: 'crate', is: 'falling' }, midFall, c), holds({ obj: 'cask', is: 'crate' }, midFall, c)]).toEqual([true, true]);
+    // The hook's place is taken: the rewind ends there, the crate waits for no one and falls again with the cask.
+    const stopped = play([{ a: 'wait', beats: 1 }], midFall);
+    expect(stopped.log.filter((k) => k === 'obj.crate.blocked.0')).toHaveLength(1);
+    expect(stopped.time?.room?.effects['crate']).toBeUndefined();
+    expect(holds({ obj: 'crate', is: 'hook' }, stopped, c)).toBe(false);
+    expect(holds({ obj: 'crate', is: 'ground' }, play([{ a: 'wait', beats: 1 }], stopped), c)).toBe(true);
     // The arm comes across: the harmless failure; Reset room restores the entry state.
     const across = play([{ a: 'wait', beats: 1 }], loaded);
     expect(across.log).toContain('room.yard.failed.0');
@@ -638,7 +644,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(play([{ a: 'wait', beats: 6 }], l).time?.room?.objects).toEqual(l.time?.room?.objects);
     expect(step(c, l, { a: 'use', hs: 'gate' }).state.log.at(-1)).toBe('hs.lock.gate.use.1');
     expect(step(c, l, { a: 'use', hs: 'capstan' }).state.log.at(-1)).toBe('hs.lock.capstan.use.3');
-    const hastened = play([{ a: 'power', power: 'hasten', obj: 'tide' }], l);
+    const hastened = play([{ a: 'power', power: 'hasten', obj: 'tide' }, { a: 'wait', beats: 1 }], l);
     expect(holds({ obj: 'tide', is: 'flooding' }, hastened, c)).toBe(true);
     const over = play([{ a: 'wait', beats: 2 }], hastened);
     expect(holds({ obj: 'tide', is: 'high' }, over, c)).toBe(true);
@@ -649,7 +655,7 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('lock: at normal speed level water lasts three beats, one too few: the current pushes the brig back and high water shuts the gates', () => {
     const level = play(LOCK_WALK.slice(1, 5), inLock());
     expect(holds({ obj: 'tide', is: 'level' }, level, c)).toBe(true);
-    const pushed = play([{ a: 'use', hs: 'gate' }, { a: 'use', hs: 'capstan' }, { a: 'use', hs: 'capstan' }], level);
+    const pushed = play([{ a: 'use', hs: 'gate' }, { a: 'use', hs: 'capstan' }, { a: 'use', hs: 'capstan' }, { a: 'wait', beats: 1 }], level);
     expect(holds({ obj: 'brig', is: 'basin' }, pushed, c)).toBe(true);
     expect(holds({ obj: 'gate', is: 'shut' }, pushed, c)).toBe(true);
     expect(pushed.log).toContain('room.lock.failed.0');
@@ -661,19 +667,19 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('wall: hastening the fog alone lets the fuse fire into fog (harmless failure); the fuse is not marked for rewind', () => {
     const w = inWall();
-    expect(refusal(w, { a: 'power', power: 'rewind', obj: 'fuse', k: 1 })).toEqual({ ok: false, reason: 'not-marked' });
+    expect(refusal(w, { a: 'power', power: 'rewind', obj: 'fuse' })).toEqual({ ok: false, reason: 'not-marked' });
     expect(refusal(w, { a: 'power', power: 'hold', obj: 'bar' })).toEqual({ ok: false, reason: 'not-here' });
-    const fogged = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 1 }], w);
+    const fogged = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 2 }], w);
     expect(holds({ obj: 'ship', is: 'back' }, fogged, c)).toBe(true);
     expect(fogged.log).toContain('room.wall.failed.0');
     // Holding the fuse alone stops nothing else: the fog lies still while it is not hastened.
-    const held = play([{ a: 'power', power: 'hold', obj: 'fuse' }, { a: 'wait', beats: 4 }], w);
+    const held = play([{ a: 'power', power: 'hold', obj: 'fuse' }, { a: 'wait', beats: 5 }], w);
     expect(holds({ obj: 'fog', is: 'thick' }, held, c)).toBe(true);
     // With capacity 1 (as before the lock), the second effect is refused.
     const one = { ...held, flags: { ...held.flags, capacity: 1 } };
     expect(refusal(one, { a: 'power', power: 'hasten', obj: 'fog' })).toEqual({ ok: false, reason: 'capacity' });
     // With two effects at once: hold the fuse, hasten the fog until it is gone, release the fuse.
-    const sailed = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 2 }, { a: 'release', obj: 'fuse' }, { a: 'wait', beats: 2 }], held);
+    const sailed = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 3 }, { a: 'release', obj: 'fuse' }, { a: 'wait', beats: 2 }], held);
     expect(sailed).toMatchObject({ ended: null, scene: 'bay', chapter: 3 });
   });
 
@@ -681,7 +687,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
     expect(powers(YARD_WALK)).toEqual(new Set(['hold', 'rewind']));
     expect(powers(LOCK_WALK)).toEqual(new Set(['hasten', 'slow']));
-    expect(powers(WALL_WALK)).toEqual(new Set(['hasten', 'slow']));
+    expect(powers(WALL_WALK)).toEqual(new Set(['hasten', 'hold']));
   });
 
   it('the harbour fact: the brig crossing the bar is a fact of the harbour era, and it ends the chapter', () => {
@@ -701,7 +707,8 @@ describe('Adventure B (chapters 1–13): content', () => {
   const inShear = (): AdventureState => play(SHEAR_WALK.slice(0, 1), play(ANCHOR_WALK, afterLift()));
   /**
    * Exhaustive search of a room from its entry (every in-room action, Reset room and leaving left out): can the stage be
-   * solved with the given capacity? Room states are compared without the beat, so the search is finite.
+   * solved with the given capacity? Room states are compared without the tick count, so the search is finite; it moves
+   * beat by beat, like the checker (longer waits and single ticks are left out).
    *
    * A fast cross-check only: the authority for "no way with fewer powers or less capacity" is the checker's P15/P16 over
    * the whole adventure's graph (content.slow.test.ts). To stay fast, the search leaves out moves that cost no beat and
@@ -709,13 +716,13 @@ describe('Adventure B (chapters 1–13): content', () => {
    * state, each such move must leave the room run, the flags, the items and the used items exactly as they were — it
    * may only add text and clues — so it can unlock no room move the search would miss.
    */
-  const SKIPPED_UNCHECKED = ['resetRoom', 'travel', 'hint', 'select'];
+  const SKIPPED_UNCHECKED = ['tick', 'resetRoom', 'travel', 'hint', 'select'];
   const SKIPPED_CHECKED = ['deduce', 'combine', 'examine'];
   const roomRelevant = (x: AdventureState) => JSON.stringify([x.time?.room ?? null, x.flags, x.items, x.used]);
   const solvable = (entry: AdventureState, capacity: number, powers?: readonly string[]): boolean => {
     const s0: AdventureState = { ...entry, flags: { ...entry.flags, capacity } };
     const room = s0.time?.room?.id as string;
-    const key = (x: AdventureState) => JSON.stringify({ ...x.time?.room, beat: 0 });
+    const key = (x: AdventureState) => JSON.stringify({ ...x.time?.room, ticks: 0 });
     const seen = new Set([key(s0)]);
     const checkedOnce = new Set<string>();
     const queue = [s0];
@@ -724,7 +731,7 @@ describe('Adventure B (chapters 1–13): content', () => {
       const before = roomRelevant(x);
       for (const a of available(c, x)) {
         // Moves that cannot change a running room (no beat, no object) are left out: the search stays fast.
-        if (SKIPPED_UNCHECKED.includes(a.a)) continue;
+        if (SKIPPED_UNCHECKED.includes(a.a) || (a.a === 'wait' && a.beats > 1)) continue;
         if (SKIPPED_CHECKED.includes(a.a)) {
           // Deductions and combinations read no room object and the global state is fixed while the room runs (only a
           // solved stage changes it), so each is checked once per search; examining may read objects: once per state.
@@ -812,7 +819,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, st, { a: 'power', power: 'hold', obj: 'canister' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, st, { a: 'power', power: 'slow', obj: 'trolley' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Held alone, the trolley stays over the belt, but the canister passes under the hook in one beat: the hook slips.
-    const slipped = play([{ a: 'power', power: 'hold', obj: 'trolley' }, { a: 'wait', beats: 1 }, { a: 'use', hs: 'hook' }, { a: 'use', hs: 'hook' }], st);
+    const slipped = play([{ a: 'power', power: 'hold', obj: 'trolley' }, { a: 'wait', beats: 2 }, { a: 'use', hs: 'hook' }, { a: 'use', hs: 'hook' }, { a: 'wait', beats: 1 }], st);
     expect(holds({ obj: 'hook', is: 'up' }, slipped, c)).toBe(true);
     const lost = play([{ a: 'wait', beats: 2 }], slipped);
     expect(lost.log).toContain('room.stores.failed.0');
@@ -827,10 +834,10 @@ describe('Adventure B (chapters 1–13): content', () => {
     const l = inLift();
     expect(step(c, l, { a: 'power', power: 'hasten', obj: 'cage' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Without hasten the resin stays wet (rest states).
-    const wet = play([{ a: 'power', power: 'hold', obj: 'cage' }, { a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'wait', beats: 6 }], l);
+    const wet = play([{ a: 'power', power: 'hold', obj: 'cage' }, { a: 'wait', beats: 1 }, { a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'wait', beats: 7 }], l);
     expect(holds({ obj: 'resin', is: 'wet' }, wet, c)).toBe(true);
     // The rewind way: pour, hasten, and rewind the sinking cage back to the landing as the resin comes hard.
-    const rewound = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'cage', k: 2 }], l);
+    const rewound = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 1 }, ...back('cage', 1)], l);
     expect(rewound.time?.stages['lift']).toBe(1);
     // Sunk to the foot of the shaft: the failure; Reset room restores the entry state.
     const sunk = play([{ a: 'wait', beats: 2 }], l);
@@ -845,28 +852,28 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('lift: hastened too long the resin crumbles, and a rewind of one change makes it hard again', () => {
     const l = inLift();
     // Poured while the cage sinks (no brake), hastened three beats: wet → tacky → hard → crumbled.
-    const crumbled = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 2 }], l);
+    const crumbled = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 3 }], l);
     expect(holds({ obj: 'resin', is: 'crumbled' }, crumbled, c)).toBe(true);
-    const hard = play([{ a: 'release', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'resin', k: 1 }], crumbled);
+    const hard = play([{ a: 'release', obj: 'resin' }, ...back('resin', 1), { a: 'release', obj: 'resin' }], crumbled);
     expect(holds({ obj: 'resin', is: 'hard' }, hard, c)).toBe(true);
     // Then the cage, rewound to the landing, is braked.
-    expect(play([{ a: 'power', power: 'rewind', obj: 'cage', k: 2 }], hard).time?.stages['lift']).toBe(1);
+    expect(play([...back('cage', 2)], hard).time?.stages['lift']).toBe(1);
   });
 
-  it('shear core: three effects at once — with two, the shield always shuts first (exhaustive search)', () => {
+  it('shear core: two effects at once — with one, no way (exhaustive search); all three powers at once is the easy way through', () => {
     const sh = inShear();
     expect(sh.flags['capacity']).toBe(3);
-    expect(solvable(sh, 2)).toBe(false);
-    expect(solvable(sh, 3)).toBe(true);
+    expect(solvable(sh, 1)).toBe(false);
+    expect(solvable(sh, 2)).toBe(true);
     expect(step(c, sh, { a: 'power', power: 'hold', obj: 'shield' }).out).toEqual({ ok: false, reason: 'not-marked' });
-    expect(step(c, sh, { a: 'power', power: 'rewind', obj: 'shield', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, sh, { a: 'power', power: 'rewind', obj: 'shield' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // The hatch opens only for a charged cell.
     expect(step(c, sh, { a: 'use', hs: 'port' }).state.log.at(-1)).toBe('hs.shear.port.use.3');
     // Off the contact the charge slips away: hastened without the ring held, the cell stays flat.
-    const slipped = play([{ a: 'power', power: 'hasten', obj: 'cell' }], sh);
+    const slipped = play([{ a: 'power', power: 'hasten', obj: 'cell' }, { a: 'wait', beats: 1 }], sh);
     expect(holds({ obj: 'cell', is: 'flat' }, slipped, c)).toBe(true);
     // Ring held and cell hastened, but the shield unslowed: it shuts with the cell full, before you are through.
-    const two = play([{ a: 'power', power: 'hold', obj: 'port-ring' }, { a: 'power', power: 'hasten', obj: 'cell' }, { a: 'wait', beats: 2 }, { a: 'use', hs: 'port' }], sh);
+    const two = play([{ a: 'power', power: 'hold', obj: 'port-ring' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hasten', obj: 'cell' }, { a: 'wait', beats: 3 }, { a: 'use', hs: 'port' }, { a: 'wait', beats: 1 }], sh);
     expect(two.log).toContain('room.shear.failed.0');
     expect(holds({ obj: 'tech', is: 'gantry' }, two, c)).toBe(true);
     expect(step(c, two, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(sh.time?.room?.objects);
@@ -876,7 +883,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
   }, 120_000);
 
-  it('every chapter-4 room needs two distinct powers on its walkthrough, and the shear core three effects at once', () => {
+  it('every chapter-4 room needs two distinct powers on its walkthrough, and the shear core uses three effects at once', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
     expect(powers(STORES_WALK)).toEqual(new Set(['hold', 'slow']));
     expect(powers(LIFT_WALK)).toEqual(new Set(['hold', 'hasten']));
@@ -945,14 +952,14 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('duct that night: hold alone lets the brass cap drop through the grate; only rewind brings it back (hold + rewind)', () => {
     const d = inNightDuct();
-    expect(step(c, d, { a: 'power', power: 'rewind', obj: 'night-fan', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, d, { a: 'power', power: 'rewind', obj: 'night-fan' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, d, { a: 'power', power: 'hold', obj: 'lens' }).out).toEqual({ ok: false, reason: 'not-marked' });
     const past = play(NIGHT_DUCT_WALK.slice(0, 4), d);
     expect(holds({ obj: 'night-crawler', is: 'past' }, past, c)).toBe(true);
     expect(holds({ obj: 'lens', is: 'grate' }, past, c)).toBe(true);
     expect(step(c, past, { a: 'take', hs: 'lens' }).state.log.at(-1)).toBe('hs.night-duct.lens.take.1');
     // Crawling into the turning fan pushes you back (harmless).
-    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }], d);
+    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }, { a: 'wait', beats: 1 }], d);
     expect(holds({ obj: 'night-crawler', is: 'pushed' }, pushed, c)).toBe(true);
     const done = play(NIGHT_DUCT_WALK.slice(4), past);
     expect(done.scene).toBe('night-ring');
@@ -968,7 +975,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, l, { a: 'power', power: 'hold', obj: 'night-shutter' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // The frost holds the cover fast until it is clear; it thaws only hastened (rest states).
     expect(step(c, l, { a: 'use', hs: 'cover' }).state.log.at(-1)).toBe('hs.night-lab.cover.use.1');
-    const shut = play([{ a: 'power', power: 'hasten', obj: 'frost' }, { a: 'wait', beats: 2 }], l);
+    const shut = play([{ a: 'power', power: 'hasten', obj: 'frost' }, { a: 'wait', beats: 3 }], l);
     expect(shut.log).toContain('room.night-lab.failed.0');
     expect(step(c, shut, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
     const done = afterNightLab();
@@ -1004,10 +1011,10 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, r, { a: 'power', power: 'slow', obj: 'inner' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, r, { a: 'power', power: 'hold', obj: 'vent' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Hastened while the gap turns away, the half-cleared glass frosts again.
-    const refrost = play([{ a: 'power', power: 'hasten', obj: 'glass' }], r);
+    const refrost = play([{ a: 'power', power: 'hasten', obj: 'glass' }, { a: 'wait', beats: 1 }], r);
     expect(holds({ obj: 'glass', is: 'frosted' }, refrost, c)).toBe(true);
     // Ring held and glass hastened, the vent unslowed: its puff frosts the glass before it is clear.
-    const puffed = play([{ a: 'power', power: 'hold', obj: 'inner' }, { a: 'power', power: 'hasten', obj: 'glass' }], r);
+    const puffed = play([{ a: 'power', power: 'hold', obj: 'inner' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hasten', obj: 'glass' }, { a: 'wait', beats: 1 }], r);
     expect(holds({ obj: 'vent', is: 'puff' }, puffed, c)).toBe(true);
     expect(holds({ obj: 'glass', is: 'frosted' }, puffed, c)).toBe(true);
     const end = play(NIGHT_RIG_WALK, r);
@@ -1112,13 +1119,13 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('hoist: the core rides up on the rewound pallet (T4) and the collar must be held hot — hold alone or rewind alone will not do', () => {
     const h = inHoist();
     expect(h.scene).toBe('hoist');
-    expect(step(c, h, { a: 'power', power: 'rewind', obj: 'collar', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, h, { a: 'power', power: 'rewind', obj: 'collar' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, h, { a: 'power', power: 'hold', obj: 'pallet' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, h, { a: 'useItem', item: 'ninth-core', hs: 'pallet' }).state.log.at(-1)).toBe('hs.hoist.pallet.item.ninth-core.1');
     // Loaded at the floor, the core rests on the pallet; rewound, it rides up with it — and without the hold the collar is cold.
-    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'useItem', item: 'ninth-core', hs: 'pallet' }], h);
+    const loaded = play([{ a: 'wait', beats: 2 }, { a: 'useItem', item: 'ninth-core', hs: 'pallet' }, { a: 'wait', beats: 1 }], h);
     expect(holds({ obj: 'hoist-core', is: 'pallet' }, loaded, c)).toBe(true);
-    const late = play([{ a: 'power', power: 'rewind', obj: 'pallet', k: 2 }], loaded);
+    const late = play([...back('pallet', 2)], loaded);
     expect(holds({ obj: 'pallet', is: 'top' }, late, c)).toBe(true);
     expect(holds({ obj: 'hoist-core', is: 'pallet' }, late, c)).toBe(true);
     expect(late.log).toContain('room.hoist.failed.0');
@@ -1131,15 +1138,16 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(done.items).not.toContain('ninth-core');
   });
 
-  it('raising: two effects at once — with one, no way (exhaustive search); grout set with the foot out is the harmless failure', () => {
+  it('raising: hold and slow, never one power alone (exhaustive search); grout set with the foot out is the harmless failure', () => {
     const r = inRaise();
     expect(r.scene).toBe('raise');
-    expect(solvable(r, 1)).toBe(false);
-    expect(solvable(r, 2)).toBe(true);
+    expect(solvable(r, 2, ['hold'])).toBe(false);
+    expect(solvable(r, 2, ['slow'])).toBe(false);
+    expect(solvable(r, 1, ['hold', 'slow'])).toBe(true);
     expect(step(c, r, { a: 'power', power: 'slow', obj: 'swing' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, r, { a: 'power', power: 'hold', obj: 'grout' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Winding while the pylon swings off lifts the foot back out (harmless).
-    const off = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'winch' }], r);
+    const off = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'winch' }, { a: 'wait', beats: 1 }], r);
     expect(holds({ obj: 'foot', is: 'hanging' }, off, c)).toBe(true);
     const set = play([{ a: 'wait', beats: 2 }], r);
     expect(set.log).toContain('room.raise.failed.0');
@@ -1162,17 +1170,17 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, w, { a: 'power', power: 'hasten', obj: 'wedges' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Before the signal nothing falls; after it, untouched, the light hammer strikes alone and springs the wedges.
     expect(play([{ a: 'wait', beats: 3 }], w).time?.room?.objects).toMatchObject({ hammer: 0, ram: 0 });
-    const lone = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], w);
+    const lone = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 2 }], w);
     expect(holds({ obj: 'hammer', is: 'struck' }, lone, c)).toBe(true);
     expect(holds({ obj: 'wedges', is: 'sprung' }, lone, c)).toBe(true);
     expect(lone.log).toContain('room.wedge.failed.0');
     expect(step(c, lone, { a: 'use', hs: 'signal' }).state.log.at(-1)).toBe('hs.wedge.signal.use.1');
     // In step but the pylon left to lean: the blow lands while it leans (or it leans before the wedges bite), and they spring.
-    const leaning = play([...WEDGE_WALK.slice(1, 4), { a: 'wait', beats: 2 }], w);
+    const leaning = play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], w);
     expect(holds({ obj: 'wedges', is: 'sprung' }, leaning, c)).toBe(true);
     expect(step(c, leaning, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(w.time?.room?.objects);
     // Both blows in the same beat with the pylon held: driven, then locked a beat later.
-    const driven = play([...WEDGE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], w);
+    const driven = play([...WEDGE_WALK.slice(1, 6), { a: 'wait', beats: 3 }], w);
     expect([holds({ obj: 'hammer', is: 'struck' }, driven, c), holds({ obj: 'ram', is: 'struck' }, driven, c), holds({ obj: 'wedges', is: 'driven' }, driven, c)]).toEqual([true, true, true]);
     const end = play(WEDGE_WALK.slice(1), w);
     // Chapter 6 ends here; the fold carries on to the harbour, decades later (chapter 7).
@@ -1189,7 +1197,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     // The wedging is not the rig again: two objects brought into step (one slowed, one hastened), a third held.
     expect(WEDGE.objects.filter((o) => o.scalable).map((o) => o.id)).toEqual(['hammer', 'ram']);
     expect(powers(CHAPTER_6_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
-    expect([HOIST, RAISE, WEDGE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2, capacity: 2 }, { powers: 3, capacity: 3 }]);
+    expect([HOIST, RAISE, WEDGE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }, { powers: 3, capacity: 3 }]);
     // The hoist rides: the core rests on the pallet.
     expect(HOIST.objects.find((o) => o.id === 'hoist-core')?.restsOn).toEqual({ pallet: 'pallet' });
   });
@@ -1286,10 +1294,10 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(holds({ obj: 'log-box', is: 'soaked' }, soaked, c)).toBe(true);
     expect(soaked.log).toContain('room.late-wall.failed.0');
     // Hastened without the slow, the stern splits but the flood is first.
-    const early = play([{ a: 'power', power: 'hasten', obj: 'stern' }, { a: 'wait', beats: 1 }, { a: 'release', obj: 'stern' }, { a: 'use', hs: 'locker' }], w);
+    const early = play([{ a: 'power', power: 'hasten', obj: 'stern' }, { a: 'wait', beats: 2 }, { a: 'release', obj: 'stern' }, { a: 'use', hs: 'locker' }, { a: 'wait', beats: 1 }], w);
     expect(holds({ obj: 'log-box', is: 'soaked' }, early, c)).toBe(true);
     // Hastened one beat too long, the stern falls apart and the log drops among the rocks.
-    const lost = play([{ a: 'power', power: 'hasten', obj: 'stern' }, { a: 'power', power: 'slow', obj: 'flood' }, { a: 'wait', beats: 1 }], w);
+    const lost = play([{ a: 'power', power: 'hasten', obj: 'stern' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'slow', obj: 'flood' }, { a: 'wait', beats: 2 }], w);
     expect(holds({ obj: 'stern', is: 'broken' }, lost, c)).toBe(true);
     expect(holds({ obj: 'log-box', is: 'lost' }, lost, c)).toBe(true);
     expect(step(c, lost, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(w.time?.room?.objects);
@@ -1303,10 +1311,9 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(done.flags['log-saved']).toBe(1);
   });
 
-  it('below the wall: two effects at once — with one, no way; without rewind or slow, no way (exhaustive search)', () => {
+  it('below the wall: hasten, slow and rewind, one after the other if need be; without rewind or slow, no way (exhaustive search)', () => {
     const w = inLateWall();
-    expect(solvable(w, 1)).toBe(false);
-    expect(solvable(w, 2)).toBe(true);
+    expect(solvable(w, 1)).toBe(true);
     expect(solvable(w, 3, ['hasten', 'slow'])).toBe(false);
     expect(solvable(w, 3, ['hasten', 'rewind'])).toBe(false);
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
@@ -1335,7 +1342,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     // Slowed, it stops over the lighter for one beat; a single turn of the winch then swings away and the block comes back up.
     const over = play(LATE_YARD_WALK.slice(0, 2), y);
     expect(holds({ obj: 'jib', is: 'lighter' }, over, c)).toBe(true);
-    const away = play([{ a: 'use', hs: 'winch' }, { a: 'use', hs: 'winch' }], over);
+    const away = play([{ a: 'use', hs: 'winch' }, { a: 'use', hs: 'winch' }, { a: 'wait', beats: 1 }], over);
     expect(holds({ obj: 'block', is: 'hanging' }, away, c)).toBe(true);
     expect(away.log.at(-1)).toBe('hs.late-yard.winch.use.2');
     // Exhaustive: hold (with hasten) never finds the lighter; slow alone never keeps it; slow then hold does.
@@ -1359,7 +1366,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     // Held, she floats at high water and is heaved into the dock; left to the ebb, she is carried back out.
     const docked = play(LATE_LOCK_WALK.slice(1, 4), l);
     expect([holds({ obj: 'old-brig', is: 'docked' }, docked, c), holds({ obj: 'late-tide', is: 'high' }, docked, c)]).toEqual([true, true]);
-    const ebb = play([{ a: 'wait', beats: 1 }], docked);
+    const ebb = play([{ a: 'wait', beats: 2 }], docked);
     expect(holds({ obj: 'old-brig', is: 'stranded' }, ebb, c)).toBe(true);
     expect(step(c, ebb, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(l.time?.room?.objects);
     // Rewound, the flood drains back out of the dock without an ebb: the tide changes, the brig keeps her place.
@@ -1372,13 +1379,13 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(solvable(l, 1)).toBe(true);
   });
 
-  it('every chapter-7 room declares its needs and uses two powers at least; the wall three, two of them at once; all four powers are used', () => {
+  it('every chapter-7 room declares its needs and uses two powers at least; the wall three; all four powers are used', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
     expect(powers(LATE_WALL_WALK)).toEqual(new Set(['hasten', 'slow', 'rewind']));
     expect(powers(LATE_YARD_WALK)).toEqual(new Set(['slow', 'hold']));
     expect(powers(LATE_LOCK_WALK)).toEqual(new Set(['hold', 'rewind']));
     expect(powers(CHAPTER_7_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
-    expect([LATE_WALL, LATE_YARD, LATE_LOCK].map((r) => r.needs)).toEqual([{ powers: 3, capacity: 2 }, { powers: 2 }, { powers: 2 }]);
+    expect([LATE_WALL, LATE_YARD, LATE_LOCK].map((r) => r.needs)).toEqual([{ powers: 3 }, { powers: 2 }, { powers: 2 }]);
     // Not the earlier rooms again: no riding thing, and the lock rewinds an object that is not the one the goal asks for.
     for (const r of [LATE_WALL, LATE_YARD, LATE_LOCK]) expect(r.objects.some((o) => o.restsOn)).toBe(false);
     expect(LATE_LOCK.objects.filter((o) => o.rewindable).map((o) => o.id)).toEqual(['late-tide']);
@@ -1479,14 +1486,14 @@ describe('Adventure B (chapters 1–13): content', () => {
     // Up there it is out of reach; left alone the oak never grows (every stage rests), hastened on it falls and spills.
     expect(step(c, up, { a: 'take', hs: 'basket' }).state.log.at(-1)).toBe('hs.quarry-late.basket.take.1');
     expect(holds({ obj: 'oak', is: 'tall' }, play([{ a: 'wait', beats: 5 }], up), c)).toBe(true);
-    const spilled = play([{ a: 'power', power: 'hasten', obj: 'oak' }, { a: 'wait', beats: 1 }], up);
+    const spilled = play([{ a: 'power', power: 'hasten', obj: 'oak' }, { a: 'wait', beats: 2 }], up);
     expect([holds({ obj: 'oak', is: 'fallen' }, spilled, c), holds({ obj: 'seed-basket', is: 'spilled' }, spilled, c)]).toEqual([true, true]);
     expect(spilled.log).toContain('room.quarry-late.failed.0');
     expect(step(c, spilled, { a: 'resetRoom' }).state.time?.room?.objects).toEqual(q.time?.room?.objects);
-    // Rewound two changes, the sapling brings the full basket within reach.
-    const down = play(QUARRY_LATE_WALK.slice(4, 5), up);
+    // Rewound for two changes, the sapling brings the full basket within reach.
+    const down = play(QUARRY_LATE_WALK.slice(4, 6), up);
     expect([holds({ obj: 'oak', is: 'sapling' }, down, c), holds({ obj: 'seed-basket', is: 'full' }, down, c)]).toEqual([true, true]);
-    const done = play(QUARRY_LATE_WALK.slice(5), down);
+    const done = play(QUARRY_LATE_WALK.slice(6), down);
     expect(done).toMatchObject({ scene: 'hill-late' });
     expect(done.items).toContain('acorns');
     expect(done.used).toContain('basket');
@@ -1505,7 +1512,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     const once = play([{ a: 'wait', beats: 4 }], r);
     expect([holds({ obj: 'bank', is: 'silted' }, once, c), holds({ obj: 'bend-flood', is: 'spent' }, once, c), holds({ obj: 'withies', is: 'tall' }, once, c)]).toEqual([true, true, true]);
     // Rewound without the hold, the second flood finds the willows tall: they topple and tear the bank (harmless failure).
-    const torn = play([{ a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'bend-flood', k: 2 }, { a: 'wait', beats: 1 }], r);
+    const torn = play([{ a: 'wait', beats: 3 }, ...back('bend-flood', 2), { a: 'wait', beats: 1 }], r);
     expect(holds({ obj: 'bank', is: 'washed' }, torn, c)).toBe(true);
     expect(torn.log).toContain('room.river-late.failed.0');
     // Held while rooted and low, the replayed flood adds its silt: the bank is built.
@@ -1518,7 +1525,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(solvable(r, 1)).toBe(true);
   });
 
-  it('the slope below the circle: the grove grows only hastened and not in winter — three effects at once; with two, no way (exhaustive)', () => {
+  it('the slope below the circle: the grove grows only hastened and not in winter — slow and hasten at once; with one, no way (exhaustive)', () => {
     const k = inCircleLate();
     expect(k.scene).toBe('circle-late');
     expect(step(c, k, { a: 'power', power: 'hold', obj: 'slip' }).out).toEqual({ ok: false, reason: 'not-marked' });
@@ -1527,33 +1534,33 @@ describe('Adventure B (chapters 1–13): content', () => {
     const slid = play([{ a: 'wait', beats: 3 }], k);
     expect(holds({ obj: 'slip', is: 'slid' }, slid, c)).toBe(true);
     expect(slid.log).toContain('room.circle-late.failed.0');
-    // In winter the hastened grove stands still.
-    const planted = play(CIRCLE_LATE_WALK.slice(1, 4), k);
-    expect(holds({ obj: 'grove', is: 'seedlings' }, planted, c)).toBe(true);
-    const winter = play([{ a: 'wait', beats: 2 }], planted);
+    // In winter the hastened grove stands still: planted late, it is caught as saplings.
+    const [slowed, plant, grow] = CIRCLE_LATE_WALK.slice(1, 4) as [Action, Action, Action];
+    const winter = play([slowed, { a: 'wait', beats: 2 }, plant, grow, { a: 'wait', beats: 2 }], k);
     expect(holds({ obj: 'seasons', is: 'winter' }, winter, c)).toBe(true);
     expect(holds({ obj: 'grove', is: 'saplings' }, winter, c)).toBe(true);
     expect(holds({ obj: 'grove', is: 'saplings' }, play([{ a: 'wait', beats: 1 }], winter), c)).toBe(true);
-    // The intended way: three effects at once, then the grove binds the slope and the chapter ends.
+    // The easy way: three effects at once, the year held in autumn, then the grove binds the slope and the chapter ends.
     const done = play(CIRCLE_LATE_WALK.slice(1), k);
     expect(done).toMatchObject({ ended: null, chapter: 8, scene: 'keel' });
     expect(done.flags['grove-grown']).toBe(1);
     expect(done.items).not.toContain('acorns');
-    expect(solvable(k, 2)).toBe(false);
-    expect(solvable(k, 3, ['slow', 'hasten'])).toBe(false);
+    expect(solvable(k, 1)).toBe(false);
+    expect(solvable(k, 2, ['slow', 'hasten'])).toBe(true);
     expect(solvable(k, 3, ['hold', 'hasten'])).toBe(false);
+    expect(solvable(k, 3, ['hold', 'slow'])).toBe(false);
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
   }, 120_000);
 
-  it('every chapter-8 room declares its needs; the slope three effects at once; all four powers are used; what is new is checked', () => {
+  it('every chapter-8 room declares its needs; the slope two effects at once; all four powers are used; what is new is checked', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
     expect(powers(QUARRY_LATE_WALK)).toEqual(new Set(['hasten', 'rewind']));
     expect(powers(RIVER_LATE_WALK)).toEqual(new Set(['hold', 'rewind']));
     expect(powers(CIRCLE_LATE_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
     expect(powers(CHAPTER_8_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
-    expect([QUARRY_LATE, RIVER_LATE, CIRCLE_LATE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }, { powers: 3, capacity: 3 }]);
+    expect([QUARRY_LATE, RIVER_LATE, CIRCLE_LATE].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }, { powers: 2, capacity: 2 }]);
     // The quarry's rider moves with its host's own growth (every earlier rider was carried by a rewind).
-    expect(QUARRY_LATE.objects.find((o) => o.id === 'oak')).toMatchObject({ scalable: true, rewindable: true });
+    expect(QUARRY_LATE.objects.find((o) => o.id === 'oak')).toMatchObject({ scalable: 'hasten', rewindable: true });
     // The river's rewound object is the flood, which runs again; the goal asks for the bank.
     expect(RIVER_LATE.objects.filter((o) => o.rewindable).map((o) => o.id)).toEqual(['bend-flood']);
     expect(RIVER_LATE.stages[0]?.goal).toEqual({ obj: 'bank', is: 'built' });
@@ -1614,7 +1621,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(inSpur().scene).toBe('spur');
   });
 
-  it('the cargo spur: her hold keeps your tuner off the hatch (in words, no beat); it is two beats too short; hold + rewind, both needed', () => {
+  it('the cargo spur: her hold keeps your tuner off the hatch (in words, no beat); as soon as hers has faded, yours can take over; one power is enough', () => {
     const sp = inSpur();
     const refused = step(c, sp, { a: 'power', power: 'hold', obj: 'hatch' });
     expect(refused.out.ok).toBe(true);
@@ -1622,20 +1629,20 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(refused.state.time?.room).toEqual(sp.time?.room);
     // Her effect is not a thing your tuner reaches.
     expect(SPUR.objects.find((o) => o.id === 'echo-hatch')).toEqual(expect.not.objectContaining({ holdable: true }));
-    expect(step(c, sp, { a: 'power', power: 'rewind', obj: 'echo-hatch', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, sp, { a: 'power', power: 'rewind', obj: 'echo-hatch' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Going straight in during her hold: the hatch shuts while you are in the alcove (harmless failure).
-    const shutIn = play([{ a: 'use', hs: 'alcove' }, { a: 'use', hs: 'alcove' }, { a: 'take', hs: 'cradle' }, { a: 'wait', beats: 1 }], sp);
+    const shutIn = play([{ a: 'use', hs: 'alcove' }, { a: 'use', hs: 'alcove' }, { a: 'take', hs: 'cradle' }, { a: 'wait', beats: 3 }], sp);
     expect(holds({ obj: 'hatch', is: 'shut' }, shutIn, c)).toBe(true);
     expect(shutIn.log).toContain('room.spur.failed.0');
-    // A rewound hatch closes again at once: the doorway pushes you back.
-    const pushed = play([{ a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'hatch', k: 2 }, { a: 'use', hs: 'alcove' }], sp);
-    expect(holds({ obj: 'fetcher', is: 'outside' }, pushed, c)).toBe(true);
+    // Shut, it opens again backwards, and then it can be held.
+    const reopened = play([{ a: 'wait', beats: 5 }, ...back('hatch', 2), { a: 'power', power: 'hold', obj: 'hatch' }], sp);
+    expect(holds({ obj: 'hatch', is: 'open' }, reopened, c)).toBe(true);
+    expect(play(SPUR_WALK.slice(2), reopened).items).toContain('cradle');
     const done = play(SPUR_WALK, sp);
     expect(done.scene).toBe('keel');
     expect(done.items).toContain('cradle');
-    expect(solvable(sp, 3, ['hold'])).toBe(false);
-    expect(solvable(sp, 3, ['rewind'])).toBe(false);
-    expect(solvable(sp, 1, ['hold', 'rewind'])).toBe(true);
+    expect(solvable(sp, 1, ['hold'])).toBe(true);
+    expect(solvable(sp, 1, [])).toBe(false);
   });
 
   it('hydroponics: ice melts only hastened; its water needs the drain open — her hold gives one beat, then hold it yourself (two at once)', () => {
@@ -1644,7 +1651,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(step(c, h, { a: 'power', power: 'hold', obj: 'ice' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // Left alone the ice never melts; hastened without the drain held, its water floods the tray.
     expect(holds({ obj: 'ice', is: 'frozen' }, play([{ a: 'wait', beats: 6 }], h), c)).toBe(true);
-    const soaked = play([{ a: 'power', power: 'hasten', obj: 'ice' }, { a: 'wait', beats: 1 }], h);
+    const soaked = play([{ a: 'power', power: 'hasten', obj: 'ice' }, { a: 'wait', beats: 2 }], h);
     expect(holds({ obj: 'ice', is: 'soaked' }, soaked, c)).toBe(true);
     expect(soaked.log).toContain('room.hydro.failed.0');
     const done = play(HYDRO_WALK, h);
@@ -1656,10 +1663,9 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(solvable(h, 2, ['hold', 'hasten'])).toBe(true);
   });
 
-  it('the relay bay: hold the fold, slow the hum, hasten the reel — three at once; her echo grips the fold every third beat (exhaustive)', () => {
+  it('the relay bay: hold the fold, slow the hum, hasten the reel — three powers, two at once at least; her echo grips the fold every third beat (exhaustive)', () => {
     const r = inRelay();
     expect(r.scene).toBe('relay');
-    expect(RELAY.realtime).toBe(true);
     expect(step(c, r, { a: 'power', power: 'hold', obj: 'reel' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, r, { a: 'power', power: 'slow', obj: 'fold' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // When her echo grips the fold, your hold is refused in words and the fold stands where it is.
@@ -1667,13 +1673,14 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(holds({ obj: 'grip-fold', is: 'grips' }, gripped, c)).toBe(true);
     expect(step(c, gripped, { a: 'power', power: 'hold', obj: 'fold' }).state.log.at(-1)).toBe('obj.fold.blocked.0');
     // Without slow, three open beats trip the relay on the second (harmless failure).
-    const tripped = play([{ a: 'power', power: 'hasten', obj: 'reel' }, { a: 'wait', beats: 1 }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hold', obj: 'fold' }], r);
+    const tripped = play([{ a: 'power', power: 'hasten', obj: 'reel' }, { a: 'wait', beats: 3 }, { a: 'power', power: 'hold', obj: 'fold' }, { a: 'wait', beats: 1 }], r);
     expect(holds({ obj: 'hum', is: 'burst' }, tripped, c)).toBe(true);
     expect(tripped.log).toContain('room.relay.failed.0');
     const done = play(RELAY_WALK, r);
     expect(done.scene).toBe('keel');
     expect(done.clues).toContain('older-voice');
-    expect(solvable(r, 2)).toBe(false);
+    expect(solvable(r, 1)).toBe(false);
+    expect(solvable(r, 2)).toBe(true);
     expect(solvable(r, 3, ['hold', 'hasten'])).toBe(false);
     expect(solvable(r, 3, ['slow', 'hasten'])).toBe(false);
     // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
@@ -1703,13 +1710,13 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(end).toMatchObject({ ended: null, chapter: 9, scene: 'far-bay' });
   });
 
-  it('every chapter-9 room declares its needs; the relay three at once; all four powers are used; her effects are unmarked objects', () => {
+  it('every chapter-9 room declares its needs; the relay three powers; her effects are unmarked objects', () => {
     const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
-    expect(powers(SPUR_WALK)).toEqual(new Set(['rewind', 'hold']));
+    expect(powers(SPUR_WALK)).toEqual(new Set(['hold']));
     expect(powers(HYDRO_WALK)).toEqual(new Set(['hasten', 'hold']));
     expect(powers(RELAY_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
-    expect(powers(CHAPTER_9_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
-    expect([SPUR, HYDRO, RELAY].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2, capacity: 2 }, { powers: 3, capacity: 3 }]);
+    expect(powers(CHAPTER_9_WALK)).toEqual(new Set(['hold', 'slow', 'hasten']));
+    expect([SPUR, HYDRO, RELAY].map((r) => r.needs)).toEqual([undefined, { powers: 2, capacity: 2 }, { powers: 3, capacity: 2 }]);
     for (const [room, echo, target] of [[SPUR, 'echo-hatch', 'hatch'], [HYDRO, 'echo-drain', 'drain'], [RELAY, 'grip-fold', 'fold']] as const) {
       const e = room.objects.find((o) => o.id === echo);
       expect([e?.holdable, e?.scalable, e?.rewindable]).toEqual([undefined, undefined, undefined]);
@@ -1762,38 +1769,38 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(play(FAR_ILO_WALK.slice(1), woken).scene).toBe('far-ring');
   });
 
-  it('the wild garden: hastened, the vines pass their withering; they close round your arm; hasten + hold or slow, never one power', () => {
+  it('the wild garden: hastened, the vines pass their withering; let go in time they stay withered; too late, they close round your arm', () => {
     const w = inGarden();
-    expect(step(c, w, { a: 'power', power: 'rewind', obj: 'vines', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
-    // Unhastened the thicket stays; two hastened beats rush past the withered season.
+    expect(step(c, w, { a: 'power', power: 'rewind', obj: 'vines' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Unhastened the thicket stays; hastened, one season passes with every beat.
     expect(holds({ obj: 'vines', is: 'thicket' }, play([{ a: 'wait', beats: 8 }], w), c)).toBe(true);
     const rushed = [1, 2, 3, 4].map((n) => play([{ a: 'power', power: 'hasten', obj: 'vines' }, ...(n > 1 ? [{ a: 'wait', beats: n - 1 } as Action] : [])], w));
     expect(rushed.map((x) => holds({ obj: 'vines', is: 'withered' }, x, c))).toEqual([false, false, false, true]);
-    // Let go without a second power, they sprout while your hand is on the cell.
-    const caught = play([{ a: 'power', power: 'hasten', obj: 'vines' }, { a: 'wait', beats: 3 }, { a: 'release', obj: 'vines' }, { a: 'use', hs: 'cell' }, { a: 'use', hs: 'cell' }], w);
+    // Let go a beat too late, they have sprouted again and push your hand back.
+    const caught = play([{ a: 'power', power: 'hasten', obj: 'vines' }, { a: 'wait', beats: 4 }, { a: 'release', obj: 'vines' }, { a: 'use', hs: 'cell' }, { a: 'use', hs: 'cell' }, { a: 'wait', beats: 1 }], w);
     expect(holds({ obj: 'reach', is: 'back' }, caught, c)).toBe(true);
     expect(play(FAR_GARDEN_WALK, w).items).toContain('battery');
-    expect(solvable(w, 3, ['hasten'])).toBe(false);
-    expect(solvable(w, 3, ['hold', 'slow'])).toBe(false);
-    expect(solvable(w, 1, ['hasten', 'hold'])).toBe(true);
-    expect(solvable(w, 1, ['hasten', 'slow'])).toBe(true);
+    expect(solvable(w, 1, ['hasten'])).toBe(true);
+    expect(solvable(w, 3, ['hold'])).toBe(false);
   });
 
-  it('the broken ring: the chart drifts, the panel is clear one beat in four and knocks the hook loose; hold + rewind, both needed', () => {
+  it('the broken ring: the chart drifts, the panel is clear one beat in four and knocks the hook loose; held clear, there is time', () => {
     const r = inFarRing();
     const lost = play([{ a: 'wait', beats: 6 }], r);
     expect(holds({ obj: 'chart', is: 'breach' }, lost, c)).toBe(true);
     expect(lost.log).toContain('room.far-ring.failed.0');
     // Hooked without the hold: the panel comes round and knocks the hook loose.
-    const loose = play([{ a: 'wait', beats: 2 }, { a: 'power', power: 'rewind', obj: 'chart', k: 2 }, { a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'chart', k: 3 }], r);
-    expect(solvable(loose, 3, ['rewind'])).toBe(false);
+    const hooked = play([{ a: 'wait', beats: 4 }, ...back('chart', 2), { a: 'use', hs: 'chart' }], r);
+    expect(holds({ obj: 'chart', is: 'hooked' }, hooked, c)).toBe(true);
+    expect(holds({ obj: 'chart', is: 'hooked' }, play([{ a: 'wait', beats: 1 }], hooked), c)).toBe(false);
     const done = play(FAR_RING_WALK, r);
     expect(done).toMatchObject({ scene: 'far-bay' });
     expect(done.items).toContain('chart');
     expect(done.clues).toContain('tide-chart');
     expect(done.log).not.toContain('room.far-ring.failed.0');
+    // The chart has to come back within reach; holding the panel is the calm way, not the only one.
     expect(solvable(r, 3, ['hold'])).toBe(false);
-    expect(solvable(r, 1, ['hold', 'rewind'])).toBe(true);
+    expect(solvable(r, 1, ['rewind'])).toBe(true);
   });
 
   it('why she did it: the interlock would have cut the line + the line still holds ⇒ the harm that can be undone; told to her (P2), capacity 4', () => {
@@ -1809,13 +1816,13 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(ADVENTURE_B.flags['capacity']).toEqual({ max: 4 });
   });
 
-  it('the heart: hold the tide, slow the iris and the coil, hasten the prism — four at once; it ends chapter 10', () => {
+  it('the heart: hold the tide, slow the iris and the coil, hasten the prism — three at once at least; it ends chapter 10', () => {
     const h = inHeart();
     expect(h.scene).toBe('far-heart');
-    expect([FAR_HEART.realtime, FAR_HEART.needs]).toEqual([true, { powers: 3, capacity: 4 }]);
+    expect(FAR_HEART.needs).toEqual({ powers: 3, capacity: 3 });
     expect(step(c, h, { a: 'power', power: 'hold', obj: 'iris' }).out).toEqual({ ok: false, reason: 'not-marked' });
     // The coil unslowed bursts on its second rise; the iris unslowed shuts with you inside (harmless failures).
-    const hot = play([...FAR_HEART_WALK.map((a): Action => (a.a === 'power' && a.obj === 'heat' ? { a: 'wait', beats: 1 } : a)).slice(0, 6), { a: 'wait', beats: 1 }], h);
+    const hot = play([...FAR_HEART_WALK.slice(0, 6).filter((a) => !(a.a === 'power' && a.obj === 'heat')), { a: 'wait', beats: 2 }], h);
     expect(hot.log).toContain('room.far-heart.failed.0');
     const four = play(FAR_HEART_WALK.slice(0, 6), h);
     expect(four.time?.room?.effects).toEqual({ iris: 'slow', heat: 'slow', prism: 'hasten', flow: 'hold' });
@@ -1826,7 +1833,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(c.scenes.get(done.scene)?.era).toBe('now');
     expect(done.clues).toContain('tide-read');
     expect(done.flags['far-steady']).toBe(1);
-    // "With three effects, no way" is proven by the checker's P16 over the whole room (content.slow.test.ts).
+    // "With two effects, no way" is proven by the checker's P16 over the whole room (content.slow.test.ts).
   });
 
   it('every chapter-10 room declares its needs; all four powers are used; the far future’s fact ends the chapter', () => {
@@ -1834,7 +1841,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     expect(powers(FAR_GARDEN_WALK)).toEqual(new Set(['hasten', 'hold']));
     expect(powers(FAR_RING_WALK)).toEqual(new Set(['hold', 'rewind']));
     expect(powers(FAR_HEART_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
-    expect([FAR_GARDEN, FAR_RING].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }]);
+    expect([FAR_GARDEN, FAR_RING].map((r) => r.needs)).toEqual([undefined, undefined]);
     expect(ADVENTURE_B.flags['far-steady']).toEqual({ max: 1, era: 'far' });
     expect(ADVENTURE_B.chapters[9]).toEqual({ id: 'far', done: { flag: 'far-steady' } });
   });
@@ -1868,7 +1875,7 @@ describe('Adventure B (chapters 1–13): content', () => {
       const room = ADVENTURE_B.time?.rooms.find((r) => r.id === from.time?.room?.id);
       const name = (n: number, obj: string): string => {
         const def = room?.objects.find((o) => o.id === obj);
-        return def?.states[Math.floor(((seen[n] as Record<string, number>)[obj] ?? 0) / (def.every ?? 2))] as string;
+        return def?.states[Math.floor(((seen[n] as Record<string, number>)[obj] ?? 0) / ((def.every ?? 2) * TICKS))] as string;
       };
       for (let n = 1; n <= beats; n++) expect(name(n, mine), `${mine} at beat ${n}`).toBe(map(name(n - 1, hers)));
     };
@@ -1893,17 +1900,22 @@ describe('Adventure B (chapters 1–13): content', () => {
     const l = inTwinLab();
     expect([is(play(waits(1), l), 'rod-b', 'broken'), is(play(waits(1), l), 'rod-a', 'whole'), is(play(waits(2), l), 'rod-a', 'shards')]).toEqual([true, true, true]);
     expect(step(c, l, { a: 'power', power: 'hold', obj: 'rod-a' }).out).toEqual({ ok: false, reason: 'not-marked' });
-    const seized = play([{ a: 'power', power: 'hasten', obj: 'clamp-a' }, ...waits(4)], l);
-    expect(is(seized, 'clamp-a', 'rusted')).toBe(true);
+    // Hastened alone, the clamp starts to give, but round the shards it seizes again.
+    const giving = play([{ a: 'power', power: 'hasten', obj: 'clamp-a' }, ...waits(1)], l);
+    expect([is(giving, 'clamp-a', 'loosening'), is(play(waits(1), giving), 'clamp-a', 'rusted')]).toEqual([true, true]);
     expect(play(TWIN_LAB_WALK, l)).toMatchObject({ scene: 'seam' });
     expect(play(TWIN_LAB_WALK, l).items).toContain('coupling');
     expect(solvable(l, 4, ['hasten'])).toBe(false);
     expect(solvable(l, 4, ['hold', 'rewind', 'slow'])).toBe(false);
     expect(solvable(l, 2, ['hasten', 'hold'])).toBe(true);
-    expect(solvable(l, 2, ['hasten', 'rewind'])).toBe(true);
+    // Rewind alone buys a beat too few, but it mends: her rod taken back into the air and held, yours is whole again.
+    expect(solvable(l, 2, ['hasten', 'rewind'])).toBe(false);
+    const mended = play([...waits(2), ...back('rod-b', 1), { a: 'power', power: 'hold', obj: 'rod-b' }, ...waits(1)], l);
+    expect(is(mended, 'rod-a', 'whole')).toBe(true);
+    expect(play([{ a: 'power', power: 'hasten', obj: 'clamp-a' }, ...waits(3)], mended).scene).toBe('seam');
   });
 
-  it('the ballast tank, twice: her hatch falls shut as she sinks; two holds at once, never one', () => {
+  it('the ballast tank, twice: her hatch falls shut as she sinks; two holds, one after the other or at once; no other power', () => {
     const t = inTwinTank();
     expect(t.scene).toBe('twin-tank');
     expect(step(c, t, { a: 'power', power: 'hold', obj: 'hatch-a' }).out).toEqual({ ok: false, reason: 'not-marked' });
@@ -1913,11 +1925,11 @@ describe('Adventure B (chapters 1–13): content', () => {
     const done = play(TWIN_TANK_WALK, t);
     expect(done.scene).toBe('seam');
     expect([done.items.includes('seal-key'), done.clues.includes('founders-key')]).toEqual([true, true]);
-    expect(solvable(t, 1)).toBe(false);
-    expect(solvable(t, 2, ['hold'])).toBe(true);
+    expect(solvable(t, 1, ['hold'])).toBe(true);
+    expect(solvable(t, 2, ['slow', 'hasten', 'rewind'])).toBe(false);
   });
 
-  it('the doors in the seam: yours stands ajar one beat after hers was open; hold it and slow the edge at once; crossing ends chapter 11', () => {
+  it('the doors in the seam: yours stands ajar one beat after hers was open; hold it, or slow the edge; crossing ends chapter 11', () => {
     const d = inTwinDoors();
     expect(d.scene).toBe('twin-doors');
     expect(step(c, d, { a: 'power', power: 'hold', obj: 'door-b' }).out).toEqual({ ok: false, reason: 'not-marked' });
@@ -1926,10 +1938,8 @@ describe('Adventure B (chapters 1–13): content', () => {
     const done = play(TWIN_DOORS_WALK.slice(1), d);
     expect(done).toMatchObject({ scene: 'joint', chapter: 11, ended: null });
     expect(done.flags['seam-crossed']).toBe(1);
-    expect(solvable(d, 1)).toBe(false);
-    expect(solvable(d, 4, ['hold'])).toBe(false);
-    expect(solvable(d, 4, ['slow', 'hasten'])).toBe(false);
-    expect(solvable(d, 2, ['hold', 'slow'])).toBe(true);
+    expect(solvable(d, 1)).toBe(true);
+    expect(solvable(d, 4, [])).toBe(false);
   });
 
   // ── Chapter 12: the anchor, twice ───────────────────────────────────────────────────────────────
@@ -1956,11 +1966,11 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('the catwalk: she follows one plank behind; whoever is hit, both start over; hold + slow at once', () => {
     const w = inStep();
     const walk: Action = { a: 'use', hs: 'walk' };
-    const two = play([walk, walk], w);
+    const two = play([walk, walk, { a: 'wait', beats: 1 }], w);
     const place = (s: AdventureState, o: string) => IN_STEP.objects.find((x) => x.id === o)?.states.find((st) => is(s, o, st));
     // The arm swings over her planks: as soon as she steps on one, both of you are back at the start.
     expect([place(two, 'you-a'), place(two, 'she-b')]).toEqual(['start', 'start']);
-    const mid = play(IN_STEP_WALK.slice(0, 6), w);
+    const mid = play([...IN_STEP_WALK.slice(0, 6), { a: 'wait', beats: 1 }], w);
     expect([place(mid, 'you-a'), place(mid, 'she-b')]).toEqual(['second', 'first']);
     expect(play(IN_STEP_WALK, w)).toMatchObject({ scene: 'joint' });
     expect(solvable(w, 1)).toBe(false);
@@ -1974,7 +1984,7 @@ describe('Adventure B (chapters 1–13): content', () => {
     const met = (s: AdventureState) => ['ring-a', 'ring-b', 'ring-c'].every((o) => is(s, o, 'mark'));
     for (let n = 0; n <= 8; n++) expect(met(play(waits(n), r))).toBe(false);
     expect(play(THREE_RINGS_WALK, r)).toMatchObject({ scene: 'joint' });
-    expect(step(c, r, { a: 'power', power: 'rewind', obj: 'ring-b', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, r, { a: 'power', power: 'rewind', obj: 'ring-b' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(step(c, r, { a: 'power', power: 'hold', obj: 'ring-c' }).out).toEqual({ ok: false, reason: 'not-marked' });
     expect(solvable(r, 4, ['hold'])).toBe(false);
     expect(solvable(r, 4, ['rewind'])).toBe(false);
@@ -1983,12 +1993,12 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('the splice: all four powers, four effects at once; no hold grips the strand under the pull; it makes the night one', () => {
     const s = inSplice();
-    expect([SPLICE.realtime, SPLICE.needs]).toEqual([true, { powers: 4, capacity: 4 }]);
+    expect(SPLICE.needs).toEqual({ powers: 4, capacity: 4 });
     expect(last(s, { a: 'power', power: 'hold', obj: 'strand-b' })).toBe('obj.strand-b.blocked.0');
-    const four = play(SPLICE_WALK.slice(1, 7), s);
+    const four = play(SPLICE_WALK.slice(1, 9), s);
     expect(four.time?.room?.effects).toEqual({ spark: 'slow', tie: 'hasten', 'pull-b': 'hold', 'strand-b': 'hold' });
     // Unslowed, the spark arcs (harmless failure).
-    const arced = play([...SPLICE_WALK.slice(1, 7).map((a): Action => (a.a === 'power' && a.obj === 'spark' ? { a: 'power', power: 'hasten', obj: 'spark' } : a)), ...waits(1)], s);
+    const arced = play([...SPLICE_WALK.slice(1, 9).filter((a) => !(a.a === 'power' && a.obj === 'spark')), ...waits(2)], s);
     expect(arced.log).toContain('room.splice.failed.0');
     const done = play(SPLICE_WALK.slice(1), s);
     expect(done).toMatchObject({ scene: 'last-bay', chapter: 12, ended: null });
@@ -2017,7 +2027,7 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('the interlock: the dial turns only hastened and only at six; past it, between the marks, it springs back; hold + hasten at once', () => {
     const r = inRetune();
     // Hastened without the hold, the run is past six before the dial stands at "fold".
-    const sprung = play([{ a: 'power', power: 'hasten', obj: 'dial' }, ...waits(2)], r);
+    const sprung = play([{ a: 'power', power: 'hasten', obj: 'dial' }, ...waits(3)], r);
     expect([is(sprung, 'climb', 'eight'), is(sprung, 'dial', 'cut')]).toEqual([true, true]);
     expect(play(waits(4), r).log).toContain('room.retune.failed.0');
     const done = play(RETUNE_WALK, r);
@@ -2031,7 +2041,7 @@ describe('Adventure B (chapters 1–13): content', () => {
 
   it('the last run: hold the run and the pylon, slow the line, hasten the fold — four at once; the fold is healed forward', () => {
     const r = inLastRun();
-    expect([LAST_RUN.realtime, LAST_RUN.needs]).toEqual([true, { powers: 3, capacity: 4 }]);
+    expect(LAST_RUN.needs).toEqual({ powers: 3, capacity: 4 });
     expect(play(waits(2), r).log).toContain('room.last-run.failed.0');
     const four = play(LAST_RUN_WALK.slice(2, -1), r);
     expect(four.time?.room?.effects).toEqual({ run: 'hold', line: 'slow', lean: 'hold', 'seam-mouth': 'hasten' });
@@ -2057,8 +2067,8 @@ describe('Adventure B (chapters 1–13): content', () => {
   it('chapters 11 to 13: every room declares its needs; all four powers are used in chapter 12; their facts are the station’s', () => {
     expect([TWIN_LAB, TWIN_TANK, TWIN_DOORS, IN_STEP, THREE_RINGS, SPLICE, RETUNE, LAST_RUN].map((r) => r.needs)).toEqual([
       { powers: 2 },
-      { powers: 1, capacity: 2 },
-      { powers: 2, capacity: 2 },
+      { powers: 1 },
+      { powers: 1 },
       { powers: 2, capacity: 2 },
       { powers: 2 },
       { powers: 4, capacity: 4 },

@@ -53,7 +53,7 @@ describe('time rooms: distinct powers per stage (P15)', () => {
   it('a stage overrides its room field by field: an introductory stage may need fewer powers', () => {
     const declared = needing(STATION, 'garden', { powers: 2 });
     expect(p15(checkAdventure(declared).errors)).toEqual([
-      'time room "garden" stage 1 can be solved with 1 distinct power(s) (hasten), fewer than its needs.powers 2 (P15); entered by: {"a":"use","hs":"lab-door"} → {"a":"power","power":"slow","obj":"shutter"} → {"a":"use","hs":"plate"} → {"a":"take","hs":"sample"} → {"a":"use","hs":"gate"} → {"a":"use","hs":"back"} → {"a":"use","hs":"garden-door"} → {"a":"power","power":"hasten","obj":"cell"} → {"a":"power","power":"rewind","obj":"vine","k":1} → {"a":"wait","beats":1}'
+      'time room "garden" stage 1 can be solved with 1 distinct power(s) (hasten), fewer than its needs.powers 2 (P15); entered by: {"a":"use","hs":"lab-door"} → {"a":"use","hs":"plate"} → {"a":"take","hs":"sample"} → {"a":"power","power":"slow","obj":"shutter"} → {"a":"use","hs":"gate"} → {"a":"use","hs":"back"} → {"a":"use","hs":"garden-door"} → {"a":"power","power":"hasten","obj":"cell"} → {"a":"wait","beats":1} → {"a":"power","power":"rewind","obj":"vine"} → {"a":"wait","beats":1} → {"a":"wait","beats":1}'
     ]);
     // The stage's own powers replace the room's; the room's capacity still applies to it.
     const stage1 = (n: TimeNeeds) => withRoom(STATION, 'garden', (g) => ({ ...g, needs: { powers: 2, capacity: 2 }, stages: [g.stages[0]!, { ...g.stages[1]!, needs: n }] }));
@@ -131,7 +131,7 @@ describe('time rooms: capacity per stage (P16)', () => {
   it('a room declared to need capacity 2 but solvable with 1 is an error', () => {
     const r = checkAdventure(needing(STATION, 'garden', { capacity: 2 }));
     expect(p16(r.errors)[0]).toBe(
-      'time room "garden" stage 0 can still be solved with capacity 1, below its needs.capacity 2 (P16); entered by: {"a":"use","hs":"lab-door"} → {"a":"power","power":"slow","obj":"shutter"} → {"a":"use","hs":"plate"} → {"a":"take","hs":"sample"} → {"a":"use","hs":"gate"} → {"a":"use","hs":"back"} → {"a":"use","hs":"garden-door"}'
+      'time room "garden" stage 0 can still be solved with capacity 1, below its needs.capacity 2 (P16); entered by: {"a":"use","hs":"lab-door"} → {"a":"use","hs":"plate"} → {"a":"take","hs":"sample"} → {"a":"power","power":"slow","obj":"shutter"} → {"a":"use","hs":"gate"} → {"a":"use","hs":"back"} → {"a":"use","hs":"garden-door"}'
     );
     expect(p16(checkAdventure(twin({ needs: { capacity: 3 } })).errors)).toEqual([`time room "twin" stage 0 can still be solved with capacity 2, below its needs.capacity 3 (P16); ${ENTER_DUCT}`]);
   });

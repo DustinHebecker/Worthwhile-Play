@@ -217,16 +217,17 @@ export interface Duel {
 
 // ── Time rooms (Adventure B, design § 9) ──────────────────────────────────────────────────────────
 
-/** The device's powers (§ 9.4). `rewind` is instantaneous; the others are effects that last until released. */
+/** The device's powers (§ 9.4): effects that last until they are released (a rewind also ends where the memory ends). */
 export type Power = 'hold' | 'slow' | 'hasten' | 'rewind';
 export const POWERS: readonly Power[] = ['hold', 'slow', 'hasten', 'rewind'];
-/** A lasting effect on a time object (it occupies one unit of capacity, rule T5). */
-export type TimeEffect = 'hold' | 'slow' | 'hasten';
+/** The effect on a time object. All but `rewind` occupy one unit of capacity (rule T5). */
+export type TimeEffect = Power;
 
 /**
  * A time object (§ 9.4): a small deterministic process on one hotspot of its room's scene. Its state in a save
- * is one integer, the *position* `stateIndex × every + phase`. Each beat a running object takes the sub-steps
- * of its scale (held 0, slow 1, normal 2, hastened 8); every `every` sub-steps it moves to `next[state]`.
+ * is one integer, the *position* `stateIndex × 4 × every + phase`. Time runs in ticks, four to a beat; each tick a
+ * running object takes the sub-steps of its scale (held 0, slow 1, normal 2, hastened 8) and moves to `next[state]`
+ * after `4 × every` of them. Rewound, it runs backwards through the states it was in, one per beat.
  * In a `rest` state the object only moves on while hastened (a grown vine stays a vine, hastened it withers).
  */
 export interface TimeObject {
@@ -238,14 +239,14 @@ export interface TimeObject {
   readonly states: readonly Id[];
   /** Transition table: every state → its successor (total and deterministic; a state may lead to itself). */
   readonly next: Readonly<Record<Id, Id>>;
-  /** Sub-steps per transition (default 2: one transition per beat at normal speed). */
+  /** How long a state lasts, in half beats at normal speed (default 2: one transition per beat). */
   readonly every?: number;
   /** States where the process waits unless hastened. */
   readonly rest?: readonly Id[];
   /** Marks (rule T1): which powers reach it. An object without marks is part of the room but never affected. */
   readonly holdable?: boolean;
-  /** Reached by `slow` and `hasten`. */
-  readonly scalable?: boolean;
+  /** Reached by `slow` and `hasten` — or by one of them only, where the other would be no use (one tap then does it). */
+  readonly scalable?: boolean | 'slow' | 'hasten';
   readonly rewindable?: boolean;
   /** The process runs only while this holds (e.g. the shutter closes once the plate is released). */
   readonly trigger?: Cond;
@@ -253,7 +254,7 @@ export interface TimeObject {
    * Rules T4/T8: a power (or any power) refused while `when` holds — "a rewind into solid stone", "that would
    * crush you". `into` (rewind only): the entry refuses only rewinds whose target state is one of these ("the jib
    * now swings where the hook was": back to the hook is refused, back to mid-fall is not). The first match shows
-   * `obj.<id>.blocked.<n>` and changes nothing (no beat passes).
+   * `obj.<id>.blocked.<n>` and changes nothing; a rewind that comes to such a state stops before it.
    */
   readonly blocked?: readonly TimeBlock[];
   /**
@@ -312,11 +313,8 @@ export interface TimeRoom {
   readonly objects: readonly TimeObject[];
   readonly rules?: readonly TimeRule[];
   readonly stages: readonly TimeStage[];
-  /**
-   * A short room whose time may also run on its own (§ 9.3, owner O2): the view offers a clock that only
-   * dispatches `wait(1)` at its tempo, paused on entry. The engine's semantics do not change (beats only).
-   */
-  readonly realtime?: boolean;
+  /** Milliseconds per beat at normal tempo while the room's time runs (default 1400; presentation only). */
+  readonly beatMs?: number;
   /** What every stage's solutions must take (checker only; a stage's own `needs` overrides it field by field). */
   readonly needs?: TimeNeeds;
 }
@@ -417,13 +415,14 @@ export type Action =
   | { readonly a: 'hint'; readonly goal: Id }
   /** One move in the fight of the current scene (while the foe stands). */
   | { readonly a: 'fight'; readonly move: Id }
-  /** Time rooms: use a power on a time object (1 beat); `k` = frames (remembered changes) to rewind (rewind only). */
-  | { readonly a: 'power'; readonly power: TimeEffect; readonly obj: Id }
-  | { readonly a: 'power'; readonly power: 'rewind'; readonly obj: Id; readonly k: number }
-  /** Ends a lasting effect (free: no beat). */
+  /** Time rooms: put a power on a time object, in place of the one on it (free: no time passes). */
+  | { readonly a: 'power'; readonly power: Power; readonly obj: Id }
+  /** Ends the effect on a time object (free: no time passes). */
   | { readonly a: 'release'; readonly obj: Id }
-  /** Lets `beats` beats pass (1–24). */
+  /** Lets `beats` beats pass (1–24): time step by step. */
   | { readonly a: 'wait'; readonly beats: number }
+  /** Lets one tick (a quarter of a beat) pass: what the running clock of the view sends. */
+  | { readonly a: 'tick' }
   /** Restores the room's entry state of the current stage (free). */
   | { readonly a: 'resetRoom' };
 
@@ -469,13 +468,15 @@ export interface TimeState {
 
 export interface RoomRun {
   id: Id;
-  /** Beats since the stage started (display only; never read by rules). */
-  beat: number;
-  /** Position per object: `stateIndex × every + phase`. */
+  /** Ticks since the stage started (display only; never read by rules). */
+  ticks: number;
+  /** Ticks until your hands are free again (a physical action takes a beat, 0–4). */
+  busy: number;
+  /** Position per object: `stateIndex × 4 × every + phase`. */
   objects: Record<Id, number>;
-  /** Lasting effects (≤ capacity). */
+  /** The effect per object (rewinds aside, at most as many as the capacity). */
   effects: Record<Id, TimeEffect>;
-  /** Per rewindable object: its last positions (a frame per change at a beat's end), oldest first, the current one last (≤ 24). */
+  /** Per rewindable object: the indexes of its last states, oldest first, the current one last (≤ 24). */
   history: Record<Id, number[]>;
 }
 
@@ -497,7 +498,7 @@ export type RefusalReason =
   | 'no-power'
   /** The object does not react to this power (rule T1). */
   | 'not-marked'
-  /** The object is already under an effect (release it first). */
+  /** This very power is already on the object. */
   | 'busy'
   /** All capacity is in use (rule T5). */
   | 'capacity'

@@ -2,6 +2,7 @@ import {
   POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type EraLink, type Hotspot, type Duel, type Network, type Rule,
   type Scene, type TimeNeeds, type TimeObject, type TimeRoom, type Verb
 } from './types';
+import { TICKS } from './time';
 
 /** Lower-case letters, digits and hyphens, 1–48 characters (no dots: text keys are dot-separated). */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -20,6 +21,7 @@ export const TIME_CAPS = { objects: 16, rewindable: 12, states: 32, every: 16, s
 export interface CompiledObject {
   readonly def: TimeObject;
   readonly room: string;
+  /** Sub-steps per state (four ticks per half beat, `TimeObject.every`). */
   readonly every: number;
   /** State index by state id. */
   readonly index: ReadonlyMap<string, number>;
@@ -525,7 +527,7 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
     if (roomOfScene.has(room.scene)) fail(`${where}: scene "${room.scene}" already has a time room`);
     roomOfScene.set(room.scene, room.id);
     if (room.stages.length === 0 || room.stages.length > TIME_CAPS.stages) fail(`${where} needs 1–${TIME_CAPS.stages} stages`);
-    if (room.realtime !== undefined && typeof room.realtime !== 'boolean') fail(`${where}: realtime must be true or false`);
+    if (room.beatMs !== undefined && (!Number.isInteger(room.beatMs) || room.beatMs < 400 || room.beatMs > 4000)) fail(`${where}: beatMs must be an integer 400…4000`);
     needs(room.needs, where);
     room.stages.forEach((st, n) => needs(st.needs, `${where} stage ${n}`));
     if (room.objects.length === 0 || room.objects.length > TIME_CAPS.objects) fail(`${where} needs 1–${TIME_CAPS.objects} time objects`);
@@ -539,8 +541,10 @@ function indexTime(adv: Adventure, scenes: ReadonlyMap<string, Scene>, flags: Re
       if (!scene?.hotspots.some((h) => h.id === o.hs)) fail(`${at}: "${o.hs}" is not a hotspot of scene "${room.scene}"`);
       if (spots.has(o.hs)) fail(`${at}: hotspot "${o.hs}" already holds a time object`);
       spots.add(o.hs);
-      const every = o.every ?? 2;
-      if (!Number.isInteger(every) || every < 1 || every > TIME_CAPS.every) fail(`${at}: every must be an integer 1…${TIME_CAPS.every}`);
+      if (![undefined, true, false, 'slow', 'hasten'].includes(o.scalable)) fail(`${at}: scalable must be true, false, "slow" or "hasten"`);
+      const halves = o.every ?? 2;
+      if (!Number.isInteger(halves) || halves < 1 || halves > TIME_CAPS.every) fail(`${at}: every must be an integer 1…${TIME_CAPS.every}`);
+      const every = halves * TICKS;
       if (o.states.length === 0 || o.states.length > TIME_CAPS.states) fail(`${at} needs 1–${TIME_CAPS.states} states`);
       const index = new Map<string, number>();
       o.states.forEach((st, i) => {
@@ -618,7 +622,7 @@ function loose(order: readonly CompiledObject[], fail: (m: string) => void): voi
       else on.add(host);
       if (o.next[i] !== i) fail(`${at}: lies still while it rests on "${host}" (state "${st}" must lead to itself)`);
     });
-    if (o.on.some((host) => host !== undefined) && (o.def.holdable === true || o.def.scalable === true || o.def.rewindable === true)) fail(`${at}: a loose thing carries no marks (powers reach the object it rests on)`);
+    if (o.on.some((host) => host !== undefined) && (o.def.holdable === true || (o.def.scalable ?? false) !== false || o.def.rewindable === true)) fail(`${at}: a loose thing carries no marks (powers reach the object it rests on)`);
     hosts.set(o.def.id, [...on]);
   }
   // Whether following what an object rests on leads back to it (`path`: hosts already followed, so a circle

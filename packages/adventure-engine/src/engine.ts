@@ -1,12 +1,12 @@
-import { pairKey, type Compiled, type CompiledRoom } from './compile';
+import { pairKey, type Compiled, type CompiledObject, type CompiledRoom } from './compile';
 import { holds, own } from './cond';
 import {
   blockedKey, chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, hintKey, hotspotKey, intentKey, itemOnKey, lineKey, optionKey, roomKey, sceneDescKey, sceneKey, verbKey
 } from './text';
 import {
-  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewind, rewindTarget, RING, setObject, settleRules, startRoom, timeOf
+  advance, blockedBy, current, enterRoom, granted, marked, MAX_WAIT, normalizeTime, powerRefusal, pushHistory, rewindTarget, setEffect, setObject, settleRules, startRoom, TICKS, timeOf
 } from './time';
-import { POWERS, type Action, type AdventureState, type Duel, type Effect, type GameEvent, type Hotspot, type RefusalReason, type RoomRun, type Rule, type StepResult, type Verb } from './types';
+import { POWERS, type Action, type AdventureState, type Duel, type Effect, type GameEvent, type Hotspot, type Power, type RefusalReason, type RoomRun, type Rule, type StepResult, type Verb } from './types';
 
 export { holds };
 
@@ -286,9 +286,9 @@ const normalized = (c: Compiled, state: AdventureState): AdventureState => {
 };
 
 /**
- * Time-room actions (§ 9): per object on a visible hotspot (declaration order) its release, or each granted power
- * it is marked for (rewind once per remembered beat); then wait 1–24 and reset. Capacity is not pre-checked:
- * trying explains it.
+ * Time-room actions (§ 9): per object on a visible hotspot (declaration order) its release, then each granted power it
+ * is marked for and not under (rewind once it remembers a change); then wait 1–24, a tick and reset. Capacity is not
+ * pre-checked: trying explains it.
  */
 function roomActions(c: Compiled, s: AdventureState, spots: readonly Hotspot[]): Action[] {
   const cur = current(c, s);
@@ -297,18 +297,15 @@ function roomActions(c: Compiled, s: AdventureState, spots: readonly Hotspot[]):
   for (const def of cur.room.def.objects) {
     const o = c.objects.get(def.id);
     if (!o || !spots.some((h) => h.id === def.hs)) continue;
-    if (Object.hasOwn(cur.run.effects, def.id)) {
-      out.push({ a: 'release', obj: def.id });
-      continue;
-    }
+    const effect = cur.run.effects[def.id];
+    if (effect) out.push({ a: 'release', obj: def.id });
     for (const power of POWERS) {
-      if (!granted(c, s, power) || !marked(o, power)) continue;
-      if (power !== 'rewind') out.push({ a: 'power', power, obj: def.id });
-      else for (let k = 1; k < (cur.run.history[def.id] as number[]).length; k++) out.push({ a: 'power', power, obj: def.id, k });
+      if (power === effect || !granted(c, s, power) || !marked(o, power)) continue;
+      if (power !== 'rewind' || (cur.run.history[def.id] as number[]).length > 1) out.push({ a: 'power', power, obj: def.id });
     }
   }
   for (let beats = 1; beats <= MAX_WAIT; beats++) out.push({ a: 'wait', beats });
-  out.push({ a: 'resetRoom' });
+  out.push({ a: 'tick' }, { a: 'resetRoom' });
   return out;
 }
 
@@ -319,44 +316,56 @@ const failing = (c: Compiled, s: AdventureState, room: CompiledRoom): boolean =>
 };
 
 /**
- * The beats of one action (§ 9.3), each: (2) advance the objects → (3) room rules → (4) goal / failure →
- * (5) history. Step (1), the action, has already been applied. Stops when the run ends (solved).
- * `wasFailing`: the failure condition before the action (its text shows only when it starts to hold).
+ * After a tick or a physical action in the room: (3) room rules → (4) goal / failure → (5) history. Returns whether
+ * the stage is failing now, or null when it was solved (which ends the run). `wasFailing`: before (the failure's
+ * text shows only when it starts to hold).
  */
-function beats(w: Work, run: RoomRun, n: number, skip: string | null, wasFailing: boolean): void {
+function judge(w: Work, run: RoomRun, wasFailing: boolean): boolean | null {
   const { c, s } = w;
   const room = c.rooms.get(run.id) as CompiledRoom;
   const t = timeOf(s);
-  let before = wasFailing;
-  for (let i = 0; i < n && t.room === run; i++) {
-    run.beat++;
-    advance(c, s, room, run, i === 0 ? skip : null);
-    settleRules(c, s, room, run);
-    const stage = own(t.stages, run.id);
-    const def = room.def.stages[stage];
-    if (def && holds(def.goal, s, c)) {
-      t.stages[run.id] = stage + 1;
-      t.room = null;
-      w.text.push(roomKey(run.id, 'solved', stage));
-      w.events.push({ type: 'room', room: run.id, stage, outcome: 'solved' });
-      apply(w, def.solved);
-      // Still here (no `go`): the next stage starts, or the room shows its finished state.
-      if (t.room === null && s.scene === room.def.scene) startRoom(c, s, run.id);
-      return;
-    }
-    const now = failing(c, s, room);
-    if (now && !before) {
-      w.text.push(roomKey(run.id, 'failed', stage));
-      w.events.push({ type: 'room', room: run.id, stage, outcome: 'failed' });
-    }
-    before = now;
-    pushHistory(room, run);
+  settleRules(c, s, room, run);
+  const stage = own(t.stages, run.id);
+  const def = room.def.stages[stage];
+  if (def && holds(def.goal, s, c)) {
+    t.stages[run.id] = stage + 1;
+    t.room = null;
+    w.text.push(roomKey(run.id, 'solved', stage));
+    w.events.push({ type: 'room', room: run.id, stage, outcome: 'solved' });
+    apply(w, def.solved);
+    // Still here (no `go`): the next stage starts, or the room shows its finished state.
+    if (t.room === null && s.scene === room.def.scene) startRoom(c, s, run.id);
+    return null;
   }
+  const now = failing(c, s, room);
+  if (now && !wasFailing) {
+    w.text.push(roomKey(run.id, 'failed', stage));
+    w.events.push({ type: 'room', room: run.id, stage, outcome: 'failed' });
+  }
+  pushHistory(room, run);
+  return now;
+}
+
+/** Lets `n` ticks pass (§ 9.3), each: (2) advance the objects, then `judge`. Stops when the run ends (solved). */
+function pass(w: Work, run: RoomRun, n: number, wasFailing: boolean): boolean | null {
+  const room = w.c.rooms.get(run.id) as CompiledRoom;
+  let before: boolean | null = wasFailing;
+  for (let i = 0; i < n && before !== null; i++) {
+    run.ticks++;
+    if (run.busy > 0) run.busy--;
+    w.text.push(...advance(w.c, w.s, room, run));
+    before = judge(w, run, before);
+  }
+  return before;
 }
 
 // ── Step ────────────────────────────────────────────────────────────────────────────────────────
 
 const refuse = (state: AdventureState, reason: RefusalReason): StepResult => ({ state, out: { ok: false, reason } });
+
+/** Whether a place has an answer to a physical action at all (one that has none is refused without letting time pass). */
+const answers = (hs: Hotspot | undefined, action: Action & { hs: string }, s: AdventureState): boolean =>
+  action.a === 'useItem' ? s.items.includes(action.item) && hs?.items?.[action.item] !== undefined : hs?.on?.[action.a as Verb] !== undefined;
 
 /**
  * Applies one player action. Pure: the input state is never mutated. Never throws for any action
@@ -370,11 +379,15 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
   const s = structuredClone(state);
   normalizeTime(c, s);
   const w: Work = { c, s, text: [], events: [] };
-  // Time rooms: the run before the action, whether its failure held, and the beats the action costs (§ 9.3).
+  // Time rooms: the run before the action and whether its failure held (§ 9.3).
   const cur = current(c, s);
-  const wasFailing = cur !== undefined && failing(c, s, cur.room);
-  let cost = 0;
-  let skip: string | null = null;
+  let failed: boolean | null = cur !== undefined && failing(c, s, cur.room);
+  const physical = action.a === 'take' || action.a === 'use' || action.a === 'useItem';
+  if (cur && physical && cur.run.busy > 0 && answers(visibleHotspot(c, s, action.hs), action, s)) {
+    // Your hands finish what they are doing first. When that ends the room, there is nothing left to do here.
+    failed = pass(w, cur.run, cur.run.busy, failed);
+    if (failed === null) return finish(w);
+  }
   const run = (rules: readonly Rule[] | undefined, key: (n: number) => string): RefusalReason | null => {
     const n = firstMatch(c, rules, s);
     if (n < 0) return 'nothing-happens';
@@ -394,7 +407,6 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       const rules = hs.on?.[action.a];
       if (action.a === 'examine' && !rules) w.text.push(hotspotKey(s.scene, hs.id, 'desc'));
       else refusal = run(rules, (n) => verbKey(s.scene, hs.id, action.a as Verb, n));
-      if (action.a === 'take' || action.a === 'use') cost = 1;
       break;
     }
     case 'useItem': {
@@ -402,7 +414,6 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       const hs = visibleHotspot(c, s, action.hs);
       if (!hs) return refuse(state, 'not-here');
       refusal = run(hs.items?.[action.item], (n) => itemOnKey(s.scene, hs.id, action.item, n));
-      cost = 1;
       break;
     }
     case 'present': {
@@ -458,29 +469,22 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
       break;
     }
     case 'power': {
-      const k = action.power === 'rewind' ? action.k : 0;
       const o = c.objects.get(action.obj);
-      const reason = o && visibleHotspot(c, s, o.def.hs) ? powerRefusal(c, s, action.power, action.obj, k) : 'not-here';
+      const reason = o && visibleHotspot(c, s, o.def.hs) ? powerRefusal(c, s, action.power, action.obj) : 'not-here';
       if (reason || !o || !cur) return refuse(state, reason ?? 'not-here');
-      const blocked = blockedBy(c, s, o, action.power, action.power === 'rewind' ? rewindTarget(cur.run, o, k) : undefined);
+      const blocked = blockedBy(c, s, o, action.power, action.power === 'rewind' ? rewindTarget(cur.run, o) : undefined);
       if (blocked >= 0) w.text.push(blockedKey(action.obj, blocked));
-      else if (action.power === 'rewind') {
-        rewind(cur.run, action.obj, k);
-        skip = action.obj;
-        cost = 1;
-      } else {
-        cur.run.effects[action.obj] = action.power;
-        cost = 1;
-      }
+      else setEffect(cur.run, o, action.power);
       break;
     }
     case 'release':
       if (!cur || !Object.hasOwn(cur.run.effects, action.obj)) return refuse(state, cur && Object.hasOwn(cur.run.objects, action.obj) ? 'nothing-happens' : 'not-here');
-      delete cur.run.effects[action.obj];
+      setEffect(cur.run, c.objects.get(action.obj) as CompiledObject, null);
       break;
     case 'wait':
+    case 'tick':
       if (!cur) return refuse(state, 'not-here');
-      cost = action.beats;
+      pass(w, cur.run, action.a === 'tick' ? 1 : action.beats * TICKS, failed);
       break;
     case 'resetRoom':
       if (!cur) return refuse(state, 'not-here');
@@ -495,13 +499,17 @@ export function step(c: Compiled, state: AdventureState, action: Action): StepRe
     }
   }
   if (refusal) return refuse(state, refusal);
-  // Beats pass only while the room of the action is still in progress (leaving or re-entering ends it, T6).
-  if (cur && cost > 0 && s.time?.room === cur.run) beats(w, cur.run, cost, skip, wasFailing);
+  // What you did shows at once, then your hands are busy for a beat (unless it ended or left the room, T6).
+  if (cur && physical && s.time?.room === cur.run && judge(w, cur.run, failed) !== null) cur.run.busy = TICKS;
+  return finish(w, action.a === 'tick' ? 0 : 1);
+}
 
+/** Goals, chapters and endings; then the outcome. `acted`: 0 for a tick of the clock, which is nothing the player did. */
+function finish(w: Work, acted = 1): StepResult {
   settle(w);
-  s.actions++;
-  s.log = [...s.log, ...w.text].slice(-LOG_MAX);
-  return { state: s, out: { ok: true, text: w.text, events: w.events } };
+  w.s.actions += acted;
+  w.s.log = [...w.s.log, ...w.text].slice(-LOG_MAX);
+  return { state: w.s, out: { ok: true, text: w.text, events: w.events } };
 }
 
 // ── Action shape (untrusted input) ──────────────────────────────────────────────────────────────
@@ -537,12 +545,12 @@ export function isActionShape(v: unknown): v is Action {
     case 'fight':
       return keys === 'a,move' && str(a.move);
     case 'power':
-      if (a.power === 'rewind') return keys === 'a,k,obj,power' && str(a.obj) && Number.isInteger(a.k) && (a.k as number) >= 1 && (a.k as number) < RING;
-      return keys === 'a,obj,power' && str(a.obj) && (a.power === 'hold' || a.power === 'slow' || a.power === 'hasten');
+      return keys === 'a,obj,power' && str(a.obj) && POWERS.includes(a.power as Power);
     case 'release':
       return keys === 'a,obj' && str(a.obj);
     case 'wait':
       return keys === 'a,beats' && Number.isInteger(a.beats) && (a.beats as number) >= 1 && (a.beats as number) <= MAX_WAIT;
+    case 'tick':
     case 'resetRoom':
       return keys === 'a';
     default:

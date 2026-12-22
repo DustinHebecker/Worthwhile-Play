@@ -14,23 +14,22 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   the beans the restarted chiller kept (`far-beans`, the hydroponics solved in chapter 9), her chart quotes the brig's
  *   log (`far-log`), the ninth pylon still stands in the heart (`far-ninth`), the rig's switch still bears the mark you saw
  *   that night (`far-night`).
- * - **Wild garden** (`far-garden`, time room, **hasten, then hold or slow**, `needs: { powers: 2 }`): a fresh cell lies in
- *   a thicket of bean vines. The vines wither only when hastened through their seasons (rest states; a hastened beat
- *   passes two of them, so the withered one is never where a hastened beat ends), and grow back within two beats;
- *   reaching in, gripping and pulling the cell out takes three. Hasten them past their withering, let them go round to
- *   it, and keep them there with hold or slow.
- * - **Broken ring** (`far-ring`, time room, **hold + rewind**, `needs: { powers: 2 }`): the ring's gravity failed; her
- *   chart of the folds drifts towards a breach. A tumbling panel crosses your throw three beats in four; hooking the
- *   chart and reeling it in need the panel clear twice running, and the chart has drifted off by then. Hold the panel
+ * - **Wild garden** (`far-garden`, time room, **hasten, with hold as a help**): a fresh cell lies in
+ *   a thicket of bean vines. The vines wither only when hastened through their seasons (rest states, one season a hastened
+ *   beat), and after a while they grow back; reaching in, gripping and pulling the cell out takes three beats. Hasten them
+ *   to their withering and let go in time, or hold them there.
+ * - **Broken ring** (`far-ring`, time room, **rewind, with hold as a help**): the ring's gravity failed; her
+ *   chart of the folds drifts towards a breach. A tumbling panel crosses your throw three beats in four; the
+ *   panel knocks a hooked chart loose again, and the chart has drifted off by the time the panel is clear. Hold the panel
  *   clear and rewind the chart back within reach. The clue `tide-chart`: the folds spring from the heart, where the
  *   anchor's line still runs, unbroken across the ages.
  * - Deduction: the founders' interlock would have cut the line (`line-kept`, chapter 6) + the line still holds across
  *   the ages (`tide-chart`) ⇒ she chose the harm that can be undone (`undoable`). Told to the chief (P2), she lays her worn
  *   tuner against yours: the two tuners in tune give **capacity 4** (the story's fourth slot).
- * - **The heart** (`far-heart`, time room, real time, **four effects at once**, `needs: { powers: 3, capacity: 4 }`):
+ * - **The heart** (`far-heart`, time room, **up to four effects at once**, `needs: { powers: 3, capacity: 3 }`):
  *   the fold's tide swells and ebbs through the anchor's core. Hold the tide at slack, slow the iris that closes behind
  *   you, slow the coil's heat while you stand in the core, and hasten the reading prism through its three stages — four
- *   effects at once (with three, no way: exhaustive search). The prism shows the line and the beat where the two layers
+ *   effects at once is the easy way; with two there is none (P16). The prism shows the line and the beat where the two layers
  *   part (`tide-read`); solving sets the far era's fact `far-steady`, ends the chapter, and the fold carries both of them back
  *   to the station now, each in their own layer (chapter 11, `layers.ts`).
  *
@@ -83,20 +82,18 @@ const REACH = ['back', 'reaching', 'gripping', 'pulled'] as const;
  * The wild garden: hasten the vines past their withering, bring them back to it and keep them there while you reach in,
  * grip and pull.
  *
- * Why two powers (P15): unhastened the thicket never withers (rest states); a hastened beat passes two seasons and never
- * ends on the withered one, and the withered vines grow back within two beats, while reaching in takes three — so hasten
- * alone never gets the cell out, and a second power (hold or slow) has to keep them withered once they fall back into it.
+ * A gentle room (no declared needs): hasten alone does it for a player who lets go at the right moment; holding the
+ * withered vines takes the hurry out of it.
  */
 export const FAR_GARDEN: TimeRoom = {
   id: 'far-garden',
   scene: 'far-garden',
-  needs: { powers: 2 },
   objects: [
     // You, reaching into the vines (not marked).
     { id: 'reach', hs: 'cell', states: REACH, next: stay(REACH) },
-    // The bean vines: their seasons pass only while hastened; withered, they grow back. Marked for hold, slow and hasten
+    // The bean vines: their seasons pass only while hastened; withered, they grow back. Marked for hold and hasten
     // (not for rewind: a rewindable thing that runs in a circle at several speeds has too many pasts to check).
-    { id: 'vines', hs: 'vines', states: VINES, next: loop(VINES), every: 4, rest: ['thicket', 'flowering', 'seeding'], holdable: true, scalable: true }
+    { id: 'vines', hs: 'vines', states: VINES, next: loop(VINES), every: 8, rest: ['thicket', 'flowering', 'seeding'], holdable: true, scalable: 'hasten' }
   ],
   // Vines that are not withered close round your arm: you let go.
   rules: [{ when: { all: [is('reach', 'reaching', 'gripping'), { not: { obj: 'vines', is: 'withered' } }] }, then: [{ obj: 'reach', to: 'back' }] }],
@@ -110,13 +107,12 @@ const clear: Cond = { obj: 'panel', is: 'clear' };
 /**
  * The broken ring: hold the tumbling panel clear and rewind her drifting chart back within reach; hook it and reel it in.
  *
- * Why both powers (P15): hooking and reeling need the panel clear two beats running, and it is clear one beat in four;
- * by the time it is, the chart has drifted off and only a rewind brings it back (it drifts on whenever it is not hooked).
+ * A gentle room (no declared needs): the chart always has to come back within reach (rewind); holding the panel clear is
+ * the calm way, meeting its gap with hook and reel the quick one.
  */
 export const FAR_RING: TimeRoom = {
   id: 'far-ring',
   scene: 'far-ring',
-  needs: { powers: 2 },
   objects: [
     // Her chart, drifting towards the breach, a stage every two beats. Marked for rewind only.
     { id: 'chart', hs: 'chart', states: CHART, next: { near: 'mid', mid: 'far', far: 'breach', breach: 'breach', hooked: 'hooked', caught: 'caught' }, every: 4, rewindable: true },
@@ -136,24 +132,23 @@ const inCore: Cond = { obj: 'walker', is: 'core' };
 /**
  * The heart: hold the tide at slack, slow the iris, slow the coil's heat, hasten the prism — four effects at once.
  *
- * Why four at once (P15/P16): the prism grows only hastened (rest states), only at slack tide (slack lasts one beat) and
+ * Why three at once (P15/P16): the prism grows only hastened (rest states), only at slack tide (slack lasts one beat) and
  * only while you stand in the core, three stages; the coil's heat rises while you stand there and bursts on its second
- * rise unless slowed; and the iris behind you shuts before the prism has grown unless it is slowed from early on. A
- * failure (the heat burst, or the iris shut with you inside) stops the prism.
+ * rise unless slowed; and the iris behind you closes meanwhile. A failure (the heat burst, or the iris shut with you
+ * inside) stops the prism. With the story's fourth slot nothing has to be juggled.
  */
 export const FAR_HEART: TimeRoom = {
   id: 'far-heart',
   scene: 'far-heart',
-  needs: { powers: 3, capacity: 4 },
-  realtime: true,
+  needs: { powers: 3, capacity: 3 },
   objects: [
     // The fold's tide through the core: slack, rising, full, ebbing, a beat each. Marked for hold only.
     { id: 'flow', hs: 'tide', states: TIDE, next: loop(TIDE), holdable: true },
-    // The coil's heat while you stand in the core. Marked for slow and hasten.
-    { id: 'heat', hs: 'coil', states: ['cool', 'warm', 'burst'], next: { cool: 'warm', warm: 'burst', burst: 'burst' }, scalable: true, trigger: inCore },
-    // The iris behind you, closing from the moment you come in. Marked for slow and hasten.
-    { id: 'iris', hs: 'iris', states: IRIS, next: { open: 'wide', wide: 'narrowing', narrowing: 'narrow', narrow: 'closing', closing: 'shut', shut: 'shut' }, scalable: true },
-    // The reading prism: it grows only hastened, at slack tide, with you in the core. Marked for slow and hasten.
+    // The coil's heat while you stand in the core. Marked for slow.
+    { id: 'heat', hs: 'coil', states: ['cool', 'warm', 'burst'], next: { cool: 'warm', warm: 'burst', burst: 'burst' }, scalable: 'slow', trigger: inCore },
+    // The iris behind you, closing from the moment you come in. Marked for slow.
+    { id: 'iris', hs: 'iris', states: IRIS, next: { open: 'wide', wide: 'narrowing', narrowing: 'narrow', narrow: 'closing', closing: 'shut', shut: 'shut' }, scalable: 'slow' },
+    // The reading prism: it grows only hastened, at slack tide, with you in the core. Marked for hasten.
     {
       id: 'prism',
       hs: 'prism',
@@ -161,7 +156,7 @@ export const FAR_HEART: TimeRoom = {
       next: { seed: 'budding', budding: 'growing', growing: 'formed', formed: 'formed' },
       every: 8,
       rest: ['seed', 'budding', 'growing'],
-      scalable: true,
+      scalable: 'hasten',
       trigger: { all: [{ obj: 'flow', is: 'slack' }, inCore, { not: { obj: 'heat', is: 'burst' } }, { not: { obj: 'iris', is: 'shut' } }] }
     },
     // You, on the path into the core (not marked).
