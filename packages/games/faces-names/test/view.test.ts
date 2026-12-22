@@ -158,6 +158,42 @@ describe('Faces & Names view', () => {
     expect(seen.size).toBe(3);
   });
 
+  it('a tapped feature starts an empty association field; it never overwrites typed text', () => {
+    const g = setup({ seed: 3 });
+    const [a, b] = standoutOptions(g.state().people, 0);
+    const note = g.el('fn-note') as HTMLInputElement;
+    const label = (f: string) => (g.el(`fn-standout-${f}`)?.textContent ?? '').replace('✓', '');
+    g.click(`fn-standout-${a}`);
+    expect(note.value).toBe(`${label(a as string)} → `);
+    expect(g.state().notes[0]).toBe(`${label(a as string)} → `);
+    // Switching the feature replaces the starter text; clearing it removes it.
+    g.click(`fn-standout-${b}`);
+    expect(note.value).toBe(`${label(b as string)} → `);
+    g.click(`fn-standout-${b}`);
+    expect(note.value).toBe('');
+    // Typed text stays.
+    typeNote(note, 'Sarah → Sahara');
+    g.click(`fn-standout-${a}`);
+    expect(note.value).toBe('Sarah → Sahara');
+    g.click(`fn-standout-${a}`);
+    expect(note.value).toBe('Sarah → Sahara');
+  });
+
+  it('a starter note that only repeats the feature is not shown twice in the hint', () => {
+    const g = setup({ seed: 6 });
+    const [a] = standoutOptions(g.state().people, 0);
+    g.click(`fn-standout-${a}`);
+    const label = (g.el(`fn-standout-${a}`)?.textContent ?? '').replace('✓', '');
+    g.toTest();
+    const withNote = g.state().questions.findIndex((q) => q.person === 0);
+    for (let i = 0; i < withNote; i++) {
+      g.click('fn-option-0');
+      g.click('fn-continue');
+    }
+    g.click('fn-hint');
+    expect(g.el('fn-hint-text')?.textContent).toBe(`You noticed: ${label}`);
+  });
+
   it('offers "Show my note" only when there is a note, records its use, and shows the note', () => {
     const g = setup({ seed: 6 });
     typeNote(g.el('fn-note') as HTMLInputElement, 'sunny Sahara');
