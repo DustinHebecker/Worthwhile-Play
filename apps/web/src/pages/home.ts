@@ -2,7 +2,7 @@ import { SKILLS, type GameMetadata, type Skill } from '@wp/game-core';
 import { h } from '@wp/ui';
 import type { Page } from '../app';
 import { ROADMAP_URL } from '../config';
-import { gamePreview } from '../previews';
+import { gamePreview, hasPreview } from '../previews';
 import { collectionOf, type Collection } from '../collections';
 import { GAMES } from '../registry';
 import { collectionMetadata, gameBadges, gameTextAttrs, gameTranslator } from './shared';
@@ -38,7 +38,7 @@ export const renderHome: Page = (main, app) => {
     const saved = h('span', { class: 'badge saved', hidden: true, 'data-testid': `saved-${collection.id}` }, `● ${t('home.inProgress')}`);
     const item = h('li', { 'data-skills': metadata.skills.join(' ') },
       h('a', { class: 'game-card', href: `/collections/${collection.id}`, 'data-testid': `game-card-${collection.id}` },
-        gamePreview(collection.members[0] as string),
+        gamePreview(hasPreview(collection.id) ? collection.id : (collection.members[0] as string)),
         h('span', { class: 'game-card-title' }, t(`collection.${collection.id}.title` as never), ' ', saved),
         h('span', { class: 'game-card-tagline' }, t(`collection.${collection.id}.tagline` as never)),
         gameBadges(metadata, t)

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIRRORED, PHOTOS, gamePreview, hasPreview, photoUrl, previewIds, previewMarkup } from '../src/previews';
+import { COLLECTIONS } from '../src/collections';
 import { GAMES } from '../src/registry';
 
 const ids = GAMES.map((g) => g.metadata.id);
@@ -31,11 +32,12 @@ const parse = (markup: string) => new DOMParser().parseFromString(markup, 'image
 describe('game previews on the home page', () => {
   it('every registered game has its own preview (a new game needs one in src/previews.ts)', () => {
     expect(ids.filter((id) => !hasPreview(id))).toEqual([]);
-    // No stale previews for games that are no longer registered.
-    expect(previewIds().filter((id) => !ids.includes(id))).toEqual([]);
+    // No stale previews for games that are no longer registered (collection cards have their own, too).
+    const collections = COLLECTIONS.map((c) => c.id);
+    expect(previewIds().filter((id) => !ids.includes(id) && !collections.includes(id))).toEqual([]);
     // Each preview is its own drawing.
     const bodies = ids.map(previewMarkup);
-    expect(ids.filter((id) => previewMarkup(id).startsWith('<picture'))).toEqual([...PHOTOS]);
+    expect(ids.filter((id) => previewMarkup(id).startsWith('<picture'))).toEqual([...PHOTOS].filter((id) => ids.includes(id)));
     expect(new Set(bodies).size).toBe(ids.length);
     expect(bodies).not.toContain(previewMarkup('no-such-game'));
   });
@@ -123,10 +125,11 @@ describe('game previews on the home page', () => {
       expect(webpSize(readFileSync(join(PUBLIC, 'logo.png')))).toBeUndefined();
     });
 
-    it('the photo games are Relay Command, Lootlings and Tower Defense', () => expect([...PHOTOS].sort()).toEqual(['card-quest', 'relay-command', 'tower-defense']));
+    it('the photo previews: Relay Command, Lootlings, Tower Defense, Hold the Line, both adventures and the adventures card', () =>
+      expect([...PHOTOS].sort()).toEqual(['adventure-a', 'adventure-b', 'adventures', 'card-quest', 'hold-the-line', 'relay-command', 'tower-defense']));
 
-    it.each([...PHOTOS])('%s: a registered game, without a drawing of its own', (id) => {
-      expect(ids).toContain(id);
+    it.each([...PHOTOS])('%s: a registered game (or a collection card), without a drawing of its own', (id) => {
+      expect([...ids, ...COLLECTIONS.map((c) => c.id)]).toContain(id);
       expect(previewMarkup(id)).not.toContain('<svg');
     });
 
