@@ -48,6 +48,23 @@ describe('view', () => {
     expect(start({ difficulty: 'bogus' }).instance.serialize().difficulty).toBe('standard');
   });
 
+  it('shows every attempt from the start as empty rows and lays the palette out in two rows', () => {
+    const { all, q, root } = start({ difficulty: 'standard' });
+    const empties = all('mm-empty-row-');
+    expect(empties).toHaveLength(10);
+    expect(empties.every((row) => row.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(empties[0]?.classList.contains('is-next')).toBe(true);
+    expect(empties[0]?.querySelectorAll('.mm-empty')).toHaveLength(4);
+    expect(all('mm-guess-')).toHaveLength(0);
+    expect(root.querySelector<HTMLElement>('.mm-palette')?.style.getPropertyValue('--mm-pal-cols')).toBe('3');
+    for (const k of [0, 1, 2, 3]) q(`mm-palette-${k}`)?.click();
+    q('mm-submit')?.click();
+    expect(all('mm-guess-')).toHaveLength(1);
+    expect(all('mm-empty-row-')).toHaveLength(9);
+    expect(q('mm-empty-row-1')?.classList.contains('is-next')).toBe(true);
+    expect(start({ difficulty: 'hard' }).root.querySelector<HTMLElement>('.mm-palette')?.style.getPropertyValue('--mm-pal-cols')).toBe('4');
+  });
+
   it('labels every symbol with a name and a key, not colour alone', () => {
     const { q } = start({ difficulty: 'hard' });
     const labels = Array.from({ length: 8 }, (_, i) => q(`mm-palette-${i}`)!.getAttribute('aria-label'));
