@@ -8,6 +8,7 @@ import {
   isFinished,
   minPresses,
   pressCell,
+  pressMask,
   requestHint,
   restartState,
   stateSize,
@@ -78,11 +79,66 @@ export function createLightsOut(context: GameContext): GameInstance<LightsOutSta
     live
   );
 
+  /**
+   * Press preview (view-only): while a mouse/pen hovers a cell, or keyboard focus is on it,
+   * the cells a press would toggle get a dashed frame. Nothing on touch.
+   */
+  let previewHover: number | null = null;
+  let previewFocus: number | null = null;
+  const showPreview = () => {
+    const at = previewHover ?? previewFocus;
+    const marked = at === null || isFinished(state) ? [] : pressMask(builtSize, at);
+    cells.forEach((cell, i) => {
+      const on = marked.includes(i);
+      if (on) cell.dataset.preview = 'true';
+      else delete cell.dataset.preview;
+    });
+  };
+  const cellIndex = (target: EventTarget | null) => (target instanceof Element ? cells.indexOf(target.closest('.lo-cell') as HTMLButtonElement) : -1);
+  /** Focus previews only follow the keyboard: the app's programmatic focus at start shows nothing. */
+  let keyboardUsed = false;
+  const onAnyKey = (event: KeyboardEvent) => {
+    keyboardUsed = true;
+    // The keyboard takes over from a resting mouse pointer until the pointer moves again.
+    previewHover = null;
+    if (event.target instanceof Element && board.contains(event.target)) {
+      const i = cellIndex(event.target);
+      if (i >= 0 && previewFocus === null) previewFocus = i;
+    }
+    showPreview();
+  };
+  const onAnyPointer = () => {
+    keyboardUsed = false;
+  };
+  document.addEventListener('keydown', onAnyKey, true);
+  document.addEventListener('pointerdown', onAnyPointer, true);
+  board.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch') return;
+    const i = cellIndex(event.target);
+    previewHover = i < 0 ? null : i;
+    showPreview();
+  });
+  board.addEventListener('pointerleave', () => {
+    previewHover = null;
+    showPreview();
+  });
+  board.addEventListener('focusin', (event) => {
+    const i = cellIndex(event.target);
+    previewFocus = i >= 0 && keyboardUsed ? i : null;
+    showPreview();
+  });
+  board.addEventListener('focusout', () => {
+    previewFocus = null;
+    showPreview();
+  });
+
   const position = (index: number) => ({ row: Math.floor(index / builtSize) + 1, col: (index % builtSize) + 1 });
 
   /** (Re)creates the cell buttons when the grid size changes; keeps them (and focus) otherwise. */
   const buildBoard = (size: number) => {
     if (size === builtSize) return;
+    previewHover = null;
+    previewFocus = null;
     disposeKeyboard();
     clear(board);
     builtSize = size;
@@ -138,6 +194,7 @@ export function createLightsOut(context: GameContext): GameInstance<LightsOutSta
     }
     undoButton.disabled = !canUndo(state);
     hintButton.disabled = solved;
+    showPreview();
   };
 
   const minimum = () => minPresses(state.start, stateSize(state)) ?? 0;
@@ -205,6 +262,8 @@ export function createLightsOut(context: GameContext): GameInstance<LightsOutSta
       context.requestSave();
     },
     dispose() {
+      document.removeEventListener('keydown', onAnyKey, true);
+      document.removeEventListener('pointerdown', onAnyPointer, true);
       disposeKeyboard();
       clear(root);
     }

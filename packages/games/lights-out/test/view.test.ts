@@ -27,6 +27,43 @@ function start(options: { seed?: number; difficulty?: string; locale?: Supported
 }
 
 describe('view', () => {
+  it('previews the cells a press would toggle on hover, not on touch', () => {
+    const { cells, q } = start({ seed: 3, difficulty: 'easy' });
+    const hover = (el: HTMLElement, pointerType: string) => {
+      const ev = new MouseEvent('pointerover', { bubbles: true }) as unknown as PointerEvent;
+      Object.defineProperty(ev, 'pointerType', { value: pointerType });
+      el.dispatchEvent(ev);
+    };
+    const previewed = () => cells().map((c, i) => (c.dataset.preview === 'true' ? i : -1)).filter((i) => i >= 0);
+    hover(q('cell-1-1') as HTMLElement, 'mouse');
+    expect(previewed()).toEqual([1, 3, 4, 5, 7]);
+    hover(q('cell-0-0') as HTMLElement, 'pen');
+    expect(previewed()).toEqual([0, 1, 3]);
+    q('board')?.dispatchEvent(new MouseEvent('pointerleave'));
+    expect(previewed()).toEqual([]);
+    hover(q('cell-2-2') as HTMLElement, 'touch');
+    expect(previewed()).toEqual([]);
+    // A hover on the bulb drawing inside a cell counts as the cell.
+    hover(q('cell-2-2')?.querySelector('svg') as unknown as HTMLElement, 'mouse');
+    expect(previewed()).toEqual([5, 7, 8]);
+    q('board')?.dispatchEvent(new MouseEvent('pointerleave'));
+  });
+
+  it('previews on keyboard focus only, not on the programmatic focus at start', () => {
+    const { cells, q } = start({ seed: 3, difficulty: 'easy' });
+    const previewed = () => cells().map((c, i) => (c.dataset.preview === 'true' ? i : -1)).filter((i) => i >= 0);
+    (q('cell-0-0') as HTMLElement).focus();
+    expect(previewed()).toEqual([]);
+    q('cell-0-0')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(document.activeElement).toBe(q('cell-0-1'));
+    expect(previewed()).toEqual([0, 1, 2, 4]);
+    (q('cell-0-1') as HTMLElement).blur();
+    expect(previewed()).toEqual([]);
+    document.dispatchEvent(new MouseEvent('pointerdown'));
+    (q('cell-1-1') as HTMLElement).focus();
+    expect(previewed()).toEqual([]);
+  });
+
   it('renders an n×n grid per difficulty that mirrors the logical board', () => {
     for (const [difficulty, size] of [['easy', 3], ['medium', 5], ['hard', 7]] as const) {
       const { cells, lights, instance, q } = start({ seed: 9, difficulty });
