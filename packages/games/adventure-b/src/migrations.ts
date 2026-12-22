@@ -70,6 +70,11 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * that stands twice (era `now`). A save that ended there continues at that seam, as the new chapter exit leaves it (the
  * heart's stage solved and its run cleared, nothing set on arrival), so the save equals a new playthrough at the turn;
  * every other version-11 save is already a valid version-12 save.
+ *
+ * 12 → 13 (time rooms run in real time, after the owner's playtest, 2026-12-22): a room in progress was counted in beats
+ * and half beats; now it runs in ticks, and some rooms were retuned. A save in the middle of a room starts that room
+ * again at its entry state (as "Reset room" does; nothing else is lost: solved rooms, items, clues and flags stay).
+ * Every other version-12 save is already a valid version-13 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -96,5 +101,9 @@ export const MIGRATIONS: ContentMigrations = {
   8: (s) => (s['ended'] === 'harbour-late-end' ? { ...s, ended: null, dialogue: null, scene: 'hill-late', visited: visit(s, 'hill-late') } : s),
   9: (s) => (s['ended'] === 'grove-end' ? { ...s, ended: null, dialogue: null, scene: 'keel', visited: visit(s, 'keel') } : s),
   10: (s) => (s['ended'] === 'trail-end' ? { ...s, ended: null, dialogue: null, scene: 'far-bay', visited: visit(s, 'far-bay') } : s),
-  11: (s) => (s['ended'] === 'far-end' ? { ...s, ended: null, dialogue: null, scene: 'seam', visited: visit(s, 'seam') } : s)
+  11: (s) => (s['ended'] === 'far-end' ? { ...s, ended: null, dialogue: null, scene: 'seam', visited: visit(s, 'seam') } : s),
+  12: (s) => {
+    const time = s['time'] as Record<string, unknown> | undefined;
+    return time?.['room'] ? { ...s, time: { ...time, room: null } } : s;
+  }
 };

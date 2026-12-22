@@ -15,7 +15,7 @@ import { all, any, at, chain, echoOf, loop, not, stay } from './layers';
  * - **Three rings** (`three-rings`, time room, **hold + rewind**, `needs: { powers: 2 }`): bring your ring, hers and the
  *   founders' to the mark on the same beat. Hers is a beat early and takes only hold; the founders' is two beats early
  *   and takes only rewind. New: a power used for what it *costs* — delays added up.
- * - **The splice** (`splice`, time room, real time, **all four powers, four effects at once**, `needs: { powers: 4,
+ * - **The splice** (`splice`, time room, **all four powers, four effects at once**, `needs: { powers: 4,
  *   capacity: 4 }`): close the tie round the line in both layers. It closes only hastened, only while the pull is slack in
  *   her layer and, a beat later, in yours, and only round a whole strand; the strand parts under the pull, where no hold
  *   grips it, so it has to be rewound once the pull is slack and then held; and closing it strikes a spark that has to be
@@ -71,13 +71,14 @@ export const IN_STEP: TimeRoom = {
   id: 'in-step',
   scene: 'in-step',
   needs: { powers: 2, capacity: 2 },
+  beatMs: 2000,
   objects: [
     // The swinging arm over her planks. Marked for hold.
     { id: 'arm-b', hs: 'arm', states: ['across', 'swinging', 'away', 'returning'], next: loop(['across', 'swinging', 'away', 'returning']), holdable: true },
     // The chief, one plank behind you (not marked).
     { id: 'she-b', hs: 'her', states: YOU, next: chain(YOU), trigger: any(...planks.map((i) => all(at('she-b', YOU[i]), at('you-a', ...YOU.slice(Math.min(i + 2, 4)))))) },
-    // The steam over your planks. Marked for slow and hasten.
-    { id: 'steam-a', hs: 'steam', states: ['calm', 'hiss', 'blast'], next: loop(['calm', 'hiss', 'blast']), scalable: true },
+    // The steam over your planks. Marked for slow.
+    { id: 'steam-a', hs: 'steam', states: ['calm', 'hiss', 'blast'], next: loop(['calm', 'hiss', 'blast']), scalable: 'slow' },
     // You (not marked).
     { id: 'you-a', hs: 'walk', states: YOU, next: stay(YOU) }
   ],
@@ -97,7 +98,7 @@ const HEADINGS = ['mark', 'past', 'far', 'near'] as const;
  * Three rings, a beat apart each: bring them to the mark together.
  *
  * Why both powers (P15): the rings turn alike, so left alone they never meet; hers can only be held (a beat late per held
- * beat), the founders' only rewound (a beat late per frame, and one for the rewinding itself).
+ * beat), the founders' only rewound (two beats late per rewound change: one back, and the one it did not go on).
  */
 export const THREE_RINGS: TimeRoom = {
   id: 'three-rings',
@@ -132,18 +133,17 @@ export const SPLICE: TimeRoom = {
   id: 'splice',
   scene: 'splice',
   needs: { powers: 4, capacity: 4 },
-  realtime: true,
   objects: [
     // The pull in your layer: a beat behind hers (not marked).
     echoOf('pull-a', 'pull-a', 'easy', 'pulling', at('pull-b', 'slack')),
     // The pull in her layer. Marked for hold.
     { id: 'pull-b', hs: 'pull-b', states: PULL, next: loop(PULL), holdable: true },
-    // The spark, while the tie closes. Marked for slow and hasten.
-    { id: 'spark', hs: 'spark', states: SPARK, next: chain(SPARK), scalable: true, trigger: all(slackBoth, at('strand-b', 'whole')) },
+    // The spark, while the tie closes. Marked for slow.
+    { id: 'spark', hs: 'spark', states: SPARK, next: chain(SPARK), scalable: 'slow', trigger: all(slackBoth, at('strand-b', 'whole')) },
     // The strand of the line in her layer: under the pull it parts within a beat. Marked for hold and rewind.
     { id: 'strand-b', hs: 'strand', states: STRAND, next: chain(STRAND), holdable: true, rewindable: true, blocked: [{ power: 'hold', when: at('pull-a', 'pulling') }] },
-    // The tie round the line. Marked for slow and hasten.
-    { id: 'tie', hs: 'tie', states: TIE, next: chain(TIE), every: 8, rest: ['open', 'closing', 'nearly'], scalable: true, trigger: all(slackBoth, at('strand-b', 'whole'), not(at('spark', 'arc'))) }
+    // The tie round the line. Marked for hasten.
+    { id: 'tie', hs: 'tie', states: TIE, next: chain(TIE), every: 8, rest: ['open', 'closing', 'nearly'], scalable: 'hasten', trigger: all(slackBoth, at('strand-b', 'whole'), not(at('spark', 'arc'))) }
   ],
   rules: [{ when: all(any(at('pull-a', 'pulling'), not(at('strand-b', 'whole'))), at('tie', 'closing', 'nearly')), then: [{ obj: 'tie', to: 'open' }] }],
   stages: [

@@ -95,6 +95,7 @@ export const ERAS_WALKTHROUGH: readonly Action[] = [
   { a: 'use', hs: 'planter-door' },
   { a: 'use', hs: 'soil' },
   { a: 'power', power: 'hasten', obj: 'seedling' },
+  { a: 'wait', beats: 1 },
   { a: 'use', hs: 'beacon' },
   { a: 'use', hs: 'crack' }
 ];

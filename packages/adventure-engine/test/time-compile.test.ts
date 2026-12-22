@@ -57,6 +57,8 @@ describe('time-room validation: accepted boundaries', () => {
   it.each<[string, Adventure]>([
     ['the base', adventure()],
     ['no time content', noTime(adventure())],
+    ['the shortest beat, the longest one', adventure({ r1: { beatMs: 400 }, r2: { beatMs: 4000 } })],
+    ['scales in one direction, in both, in none', adventure({ r1: { objects: [obj('a', { scalable: 'slow' }), obj('b', { scalable: 'hasten' }), obj('c', { scalable: false })] } })],
     ['no powers', adventure({ time: { capacity: 'cap', powers: {}, rooms: [R1, R2] } })],
     ['8 stages', adventure({ r1: { stages: Array.from({ length: TIME_CAPS.stages }, () => ({ goal })) } })],
     ['16 objects', adventure({ r1: { objects: many(16).map((id) => obj(id)), stages: [{ goal }] } })],
@@ -76,15 +78,15 @@ describe('time-room validation: accepted boundaries', () => {
     expect(errorsOf(adv)).toEqual([]);
   });
 
-  it('compiles every to 2 by default, tables to indexes and rest states to flags', () => {
+  it('compiles every (half beats) to sub-steps, 2 by default, tables to indexes and rest states to flags', () => {
     const c = compile(adventure({ r1: { objects: [obj('a'), obj('b', { states: ['p', 'q', 'r'], next: { p: 'q', q: 'r', r: 'r' }, rest: ['r', 'p'], every: 5 })] } }));
     const a = c.objects.get('a');
-    expect(a?.every).toBe(2);
+    expect(a?.every).toBe(8);
     expect(a?.room).toBe('r1');
     expect(a?.rest).toEqual([false, false]);
     expect(a?.next).toEqual([1, 0]);
     const b = c.objects.get('b');
-    expect(b?.every).toBe(5);
+    expect(b?.every).toBe(20);
     expect([...(b?.index ?? [])]).toEqual([['p', 0], ['q', 1], ['r', 2]]);
     expect(b?.next).toEqual([1, 2, 2]);
     expect(b?.rest).toEqual([true, false, true]);

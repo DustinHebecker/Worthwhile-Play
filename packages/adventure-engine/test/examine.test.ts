@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compile, initialState, sceneDescription, step, textKeys, type Adventure, type Hotspot, type Scene } from '../src';
+import { compile, initialState, sceneDescription, step, textKeys, type Action, type Adventure, type Hotspot, type Scene } from '../src';
 import { checkAdventure, explore } from '../src/check';
-import { changedBy, readBy, staleRules, staleSources } from '../src/check/examine';
+import { changedBy, readBy, staleExamine, staleRules, staleScenes, staleSources } from '../src/check/examine';
 import { FIGHT } from './fight';
 import { ERAS } from './eras';
 import { HOUND } from './fight';
@@ -173,5 +173,35 @@ describe('scene description variants (Scene.desc)', () => {
     const dead = roomScene({ desc: [{ when: { not: got('coin') } }, {}, {}] });
     expect(show(dead)).toEqual(['never shown: "scene.room.desc.2" (no reachable state is described by this variant)']);
     expect(explore(compile(dead), 1000).states.length).toBe(explore(compile(adv), 1000).states.length);
+  });
+});
+
+describe('P17 and P18: what a move with busy hands proves', () => {
+  const lights = [{ then: [{ set: 'lit', to: 1 }] }] as const;
+  const lamp: Hotspot = { id: 'lamp', shape: box, on: { take: lights, use: lights, talk: lights }, items: { match: lights } };
+  const adv = room({ timeless: true }, [lamp, { id: 'rug', shape: box }]);
+  const c = compile(adv);
+  const start = explore(c, 1).states[0]!;
+  /** One explored move `a` after which the lamp burns, made with hands busy for so many ticks (null: outside a time room). */
+  const found = (a: Action, busy: number | null): string[] => {
+    const held = busy === null ? null : ({ id: 'r', busy, objects: {}, effects: {}, history: {} } as unknown as NonNullable<typeof start.room>);
+    const states = [{ ...start, room: held }, { ...start, room: held, flags: { ...start.flags, lit: 1 } }];
+    const x = { states, edges: [[[a, 1, 0]], []], parent: [null, [0, a]], fired: new Set<string>(), learned: new Set<string>(), truncated: false, overflow: null, unsettled: null } as const;
+    return [...staleExamine(c, x, () => ''), ...staleScenes(c, x, () => '')].map((e) => /\((P1[78])\)/.exec(e)?.[1] ?? e);
+  };
+  const hands: Action[] = [{ a: 'use', hs: 'lamp' }, { a: 'take', hs: 'lamp' }, { a: 'useItem', item: 'match', hs: 'lamp' }];
+
+  it('counts it with free hands, in a time room or outside', () => {
+    for (const a of hands) for (const busy of [null, 0]) expect(found(a, busy), `${a.a} ${busy}`).toEqual(['P17', 'P18']);
+  });
+  it('proves nothing while the hands are busy: the room goes on before the move', () => {
+    for (const a of hands) for (const busy of [1, 4]) expect(found(a, busy), `${a.a} ${busy}`).toEqual([]);
+  });
+  it('still counts what needs no hands', () => {
+    expect(found({ a: 'talk', hs: 'lamp' }, 4)).toEqual(['P17', 'P18']);
+  });
+  it('asks only the place the move is about, and no move without a place', () => {
+    expect(found({ a: 'use', hs: 'rug' }, 0)).toEqual([]);
+    expect(found({ a: 'wait', beats: 1 }, 0)).toEqual([]);
   });
 });

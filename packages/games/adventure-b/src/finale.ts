@@ -17,7 +17,7 @@ import { all, any, at, chain, loop, not } from './layers';
  * - **The interlock** (`retune`, time room, **hold + hasten at once**, `needs: { powers: 2, capacity: 2 }`): the dial
  *   turns only while the run stands at six, the last safe setting (the deduction of chapter 1), and only hastened; past
  *   eight a dial between its marks springs back to *cut*. Hold the run at six, turn the dial to *fold*, let the run go on.
- * - **The last run** (`last-run`, time room, real time, **four effects at once**, `needs: { powers: 3, capacity: 4 }`):
+ * - **The last run** (`last-run`, time room, **four effects at once**, `needs: { powers: 3, capacity: 4 }`):
  *   at eleven the fold closes gently, in three stages, if the run stands there, the ninth pylon stands plumb, and the line
  *   does not start to sing. Hold the run, hold the pylon, slow the line, hasten the fold. Solving sets the station fact
  *   `healed`: from here on, recording and night agree. The chapter is complete.
@@ -67,8 +67,8 @@ export const RETUNE: TimeRoom = {
   objects: [
     // The run, climbing by itself, a step a beat. Marked for hold.
     { id: 'climb', hs: 'run', states: CLIMB, next: chain(CLIMB), holdable: true },
-    // The interlock's dial. Marked for slow and hasten.
-    { id: 'dial', hs: 'dial', states: DIAL, next: loop(DIAL), every: 8, rest: DIAL, scalable: true, trigger: at('climb', 'six') }
+    // The interlock's dial. Marked for hasten.
+    { id: 'dial', hs: 'dial', states: DIAL, next: loop(DIAL), every: 8, rest: DIAL, scalable: 'hasten', trigger: at('climb', 'six') }
   ],
   // Past the last safe setting a dial between its marks springs back to cut.
   rules: [{ when: all(at('climb', 'eight', 'eleven'), at('dial', 'between', 'past')), then: [{ obj: 'dial', to: 'cut' }] }],
@@ -91,16 +91,15 @@ export const LAST_RUN: TimeRoom = {
   id: 'last-run',
   scene: 'last-run',
   needs: { powers: 3, capacity: 4 },
-  realtime: true,
   objects: [
     // The ninth pylon, leaning with the run. Marked for hold.
     { id: 'lean', hs: 'pylon', states: LEAN, next: loop(LEAN), holdable: true },
-    // The anchor's line, drawn tight at eleven. Marked for slow and hasten.
-    { id: 'line', hs: 'line', states: LINE, next: chain(LINE), scalable: true, trigger: at('run', 'eleven') },
+    // The anchor's line, drawn tight at eleven. Marked for slow.
+    { id: 'line', hs: 'line', states: LINE, next: chain(LINE), scalable: 'slow', trigger: at('run', 'eleven') },
     // The run. Marked for hold.
     { id: 'run', hs: 'run', states: RUN, next: chain(RUN), holdable: true },
-    // The fold's mouth (its id sorts last: it closes on what the others are now). Marked for slow and hasten.
-    { id: 'seam-mouth', hs: 'fold', states: MOUTH, next: chain(MOUTH), every: 8, rest: ['wide', 'half', 'narrow'], scalable: true, trigger: all(at('run', 'eleven'), at('lean', 'plumb'), not(at('line', 'singing'))) }
+    // The fold's mouth (its id sorts last: it closes on what the others are now). Marked for hasten.
+    { id: 'seam-mouth', hs: 'fold', states: MOUTH, next: chain(MOUTH), every: 8, rest: ['wide', 'half', 'narrow'], scalable: 'hasten', trigger: all(at('run', 'eleven'), at('lean', 'plumb'), not(at('line', 'singing'))) }
   ],
   stages: [{ entry: { lean: 'leaning' }, goal: at('seam-mouth', 'closed'), failure: any(at('run', 'over'), at('line', 'singing')), solved: [{ set: 'healed', to: 1 }, { go: 'last-bay' }] }]
 };

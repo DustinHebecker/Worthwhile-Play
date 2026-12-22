@@ -28,11 +28,11 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   **rests on** the pallet (`restsOn`) — and rewind the pallet up to the head: the core rides along and drops into the
  *   collar; the collar must be held hot meanwhile (marked for hold only), then released to cool and grip. Hold alone
  *   cannot lift the core, rewind alone comes too late (P15). The collar cooled empty is the harmless failure.
- * - **Raising** (`raise`, time room, **hold + slow at once, capacity 2**): the pylon hangs from the founders' crane and
+ * - **Raising** (`raise`, time room, **hold + slow**): the pylon hangs from the founders' crane and
  *   swings over its socket one beat in four; lowering its foot into the socket takes two turns of the winch while it
  *   stays over the socket (it swings the foot back out otherwise), and the grout in the socket must still be soft:
- *   it sets after two beats. Slow the grout, then hold the pylon as it swings over the socket — both at once (P16).
- * - **Wedging** (`wedge`, time room, real time, **hold + slow + hasten at once, capacity 3**): the pylon stands in its
+ *   it sets after two beats. Slow the grout, then hold the pylon as it swings over the socket.
+ * - **Wedging** (`wedge`, time room, **hold + slow + hasten at once, capacity 3**): the pylon stands in its
  *   socket, still swaying on its guy lines; the wedges round its foot are driven by two drop hammers, a light one and a
  *   heavy ram, which must strike in the same beat once the founders' signal is pulled (a lone blow knocks the pylon off
  *   true), while the pylon stands plumb until the wedges bite. Bring the hammers into step — slow the light one, hasten
@@ -131,21 +131,19 @@ const soft: Cond = { not: { obj: 'grout', is: 'hard' } };
 /**
  * The raising: slow the grout, hold the hanging pylon over its socket, wind its foot down twice.
  *
- * Why both at once (P16): the pylon is over the socket at the end of the first beat and then not again before the
- * fifth; lowering takes two turns, so it must be held there — at the earliest by the second beat's action — and stay
- * held for the third and fourth. The grout is hard after two beats at normal speed; slowed from the first beat it is
- * still soft at the fourth, but released before the hold it sets by the fourth again. So slow (from the first beat)
- * and hold (from the second) run together; with one effect it cannot be done.
+ * Why both powers (P15): the pylon is over the socket at the end of the first beat and then not again before the fifth,
+ * and lowering takes two turns, so it must be held there; the grout is hard after two beats at normal speed, sooner than
+ * the second turn is done, so it must be slowed first.
  */
 export const RAISE: TimeRoom = {
   id: 'raise',
   scene: 'raise',
-  needs: { powers: 2, capacity: 2 },
+  needs: { powers: 2 },
   objects: [
     // The pylon on the crane's hook, swinging over the socket one beat in four. Marked for hold only.
     { id: 'swing', hs: 'pylon', states: SWING, next: loop(SWING), holdable: true },
-    // The grout bed in the socket, setting. Marked for slow and hasten.
-    { id: 'grout', hs: 'socket', states: GROUT, next: { wet: 'stiff', stiff: 'hard', hard: 'hard' }, scalable: true },
+    // The grout bed in the socket, setting. Marked for slow.
+    { id: 'grout', hs: 'socket', states: GROUT, next: { wet: 'stiff', stiff: 'hard', hard: 'hard' }, scalable: 'slow' },
     // The pylon's foot on the winch (not marked).
     { id: 'foot', hs: 'winch', states: FOOT, next: stay(FOOT) }
   ],
@@ -188,7 +186,6 @@ export const WEDGE: TimeRoom = {
   id: 'wedge',
   scene: 'wedge',
   needs: { powers: 3, capacity: 3 },
-  realtime: true,
   objects: [
     // The light drop hammer at the eighth pylon's side. Marked for slow and hasten; it falls once the signal is pulled.
     { id: 'hammer', hs: 'hammer', states: HAMMER, next: { raised: 'tipping', tipping: 'falling', falling: 'struck', struck: 'struck' }, every: 1, scalable: true, trigger: pulled },

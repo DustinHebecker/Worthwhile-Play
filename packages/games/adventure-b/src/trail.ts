@@ -18,21 +18,20 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   (T7): the ninth pylon's core shows your diamond (link `ninth-mark`) and beside it a second, worn one; the anchor's
  *   gauge stands steady over a hill that never slid (link `grove-steady`); Ilo's archive copy of the brig's log has the
  *   line it never had (link `log-kept`); and Ilo hears what you saw at the switch that night (link `night-witness`).
- * - **Cargo spur** (`spur`, time room, **hold + rewind**, `needs: { powers: 2 }`): the chief's tuner cradle lies in an
+ * - **Cargo spur** (`spur`, time room, **hold, or rewind and hold**): the chief's tuner cradle lies in an
  *   alcove behind a blast hatch. Her hold keeps the hatch open — two beats more, too short to go in, take the cradle and
- *   come out (passing the doorway takes two moves each way). Once her hold fades, the hatch starts closing in the same
- *   beat, so there is never a moment to hold it open yourself: let it shut, rewind it open (it no longer bears her
- *   effect), then hold it — taking her effect over.
+ *   come out (passing the doorway takes two moves each way). Once her hold has faded, the hatch stays open for a
+ *   moment before it closes: take her place then. Shut, it can be rewound open and held (it no longer bears her effect).
  * - **Hydroponics** (`hydro`, time room, **hold + hasten**, `needs: { powers: 2, capacity: 2 }`): the chiller failed in
  *   the fold, and Ilo's backup node lies frozen in the frost trap. Ice melts only while hastened (a rest process); while
  *   it melts, its water floods the node's tray unless the drain is open at every beat. Her hold keeps the drain open for
  *   one more beat; the drain cycles (open one beat in four) once it fades. Hasten the ice and hold the drain open.
- * - **Relay bay** (`relay`, time room, real time, **hold + slow + hasten at once**, `needs: { powers: 3, capacity: 3 }`):
+ * - **Relay bay** (`relay`, time room, **hold + slow + hasten**, `needs: { powers: 3, capacity: 2 }`):
  *   at the relays' heart the fold into the other layer opens one beat in four; through it her recorder plays, so slowly
  *   that only a hastened reel speaks — and only while the fold stays open (when it closes, the recording starts over).
  *   The relay's hum rises while the fold is open and trips the breaker on its second step unless slowed. Her echo grips
  *   the fold every third beat: it stops it where it is and refuses your hold then. Hold the fold open, slow the hum,
- *   hasten the reel — three effects at once.
+ *   hasten the reel.
  *
  * Deductions: the worn cap's nick fits the catch of the chief's cradle (`cap-seat`, a combination) + the one frame Ilo's
  * backup kept of the night: the hand at the switch, old, with the chief's ring and a worn tuner (`worn-frame`) ⇒ the
@@ -91,16 +90,14 @@ const FETCHER = ['outside', 'in-door', 'inside', 'laden', 'out-door', 'out'] as 
 const hatchOpen: Cond = { obj: 'hatch', is: 'open' };
 
 /**
- * The cargo spur: her fading hold on the hatch is two beats too short; let the hatch shut, rewind it open and hold it.
+ * The cargo spur: her fading hold on the hatch is too short; hold it yourself once hers is gone.
  *
- * Why both powers (P15): passing the doorway takes two moves, during which the hatch must stay open; once her hold has
- * faded the hatch starts closing at once, so hold alone finds it never open and free, and a rewound hatch closes again in
- * the next beat (the doorway pushes you back, harmlessly).
+ * A gentle room (no declared needs): going straight in, the hatch shuts while you are in the alcove (harmless); the
+ * moment between her hold and the closing is wide enough to take over, and a shut hatch can be rewound open.
  */
 export const SPUR: TimeRoom = {
   id: 'spur',
   scene: 'spur',
-  needs: { powers: 2 },
   objects: [
     // Her hold on the hatch, fading (not marked: her tuner's effect, not a thing your tuner reaches).
     { id: 'echo-hatch', hs: 'glint', states: FADING, next: fading },
@@ -113,6 +110,7 @@ export const SPUR: TimeRoom = {
       hs: 'hatch',
       states: ['open', 'closing', 'shut'],
       next: { open: 'closing', closing: 'shut', shut: 'shut' },
+      every: 3,
       holdable: true,
       rewindable: true,
       trigger: { obj: 'echo-hatch', is: 'faded' },
@@ -153,8 +151,8 @@ export const HYDRO: TimeRoom = {
     { id: 'drain', hs: 'drain', states: DRAIN, next: loop(DRAIN), holdable: true, trigger: { obj: 'echo-drain', is: 'faded' }, blocked: [{ when: { not: { obj: 'echo-drain', is: 'faded' } } }] },
     // Her hold on the drain, fading (not marked).
     { id: 'echo-drain', hs: 'glint', states: ['one', 'faded'], next: { one: 'faded', faded: 'faded' } },
-    // The frost trap's ice round the node: it melts only while hastened. Marked for slow and hasten.
-    { id: 'ice', hs: 'ice', states: ICE, next: { frozen: 'thawing', thawing: 'slush', slush: 'free', free: 'free', soaked: 'soaked' }, every: 8, rest: ['frozen', 'thawing', 'slush'], scalable: true }
+    // The frost trap's ice round the node: it melts only while hastened. Marked for hasten.
+    { id: 'ice', hs: 'ice', states: ICE, next: { frozen: 'thawing', thawing: 'slush', slush: 'free', free: 'free', soaked: 'soaked' }, every: 8, rest: ['frozen', 'thawing', 'slush'], scalable: 'hasten' }
   ],
   // Meltwater with the drain not open floods the node's tray.
   rules: [{ when: { all: [is('ice', 'thawing', 'slush'), { not: { obj: 'drain', is: 'open' } }] }, then: [{ obj: 'ice', to: 'soaked' }] }],
@@ -167,28 +165,26 @@ const foldOpen: Cond = { obj: 'fold', is: 'open' };
 const burst: Cond = { obj: 'hum', is: 'burst' };
 
 /**
- * The relay bay: hold the fold open, slow the hum, hasten the reel — three effects at once; her echo grips the fold every
+ * The relay bay: hold the fold open, slow the hum, hasten the reel; her echo grips the fold every
  * third beat.
  *
- * Why three powers at once (P15/P16): the reel speaks only hastened (a rest process) and only through an open fold, and
- * it needs three open beats in a row (a closing fold starts the recording over); left alone the fold is open at most two
- * beats in a row (one, or two when her grip catches it open), so it must be held; and three open beats trip the relay on
- * the second unless its hum is slowed.
+ * Why three powers, two at once (P15/P16): the reel speaks only hastened (a rest process) and only through an open fold,
+ * and it needs three open beats in a row (a closing fold starts the recording over); left alone the fold is not open that
+ * long, so it must be held; and a fold open that long trips the relay unless its hum is slowed.
  */
 export const RELAY: TimeRoom = {
   id: 'relay',
   scene: 'relay',
-  needs: { powers: 3, capacity: 3 },
-  realtime: true,
+  needs: { powers: 3, capacity: 2 },
   objects: [
     // The fold into the other layer: it opens one beat in four. Marked for hold; while her echo grips it, yours cannot.
     { id: 'fold', hs: 'fold', states: FOLD, next: loop(FOLD), holdable: true, trigger: { all: [{ not: { obj: 'grip-fold', is: 'grips' } }, { not: burst }] }, blocked: [{ when: { obj: 'grip-fold', is: 'grips' } }] },
     // Her echo, one beat ahead: it grips the fold every third beat (not marked).
     { id: 'grip-fold', hs: 'glint', states: GRIP, next: loop(GRIP) },
-    // The relay's hum, rising while the fold is open. Marked for slow and hasten.
-    { id: 'hum', hs: 'relay', states: ['quiet', 'whine', 'burst'], next: { quiet: 'whine', whine: 'burst', burst: 'burst' }, scalable: true, trigger: foldOpen },
-    // Her recorder's reel, beyond the fold: it speaks only hastened, and only while the fold is open. Marked for slow and hasten.
-    { id: 'reel', hs: 'reel', states: ['still', 'first', 'second', 'played'], next: { still: 'first', first: 'second', second: 'played', played: 'played' }, every: 8, rest: ['still', 'first', 'second'], scalable: true, trigger: { all: [foldOpen, { not: burst }] } }
+    // The relay's hum, rising while the fold is open. Marked for slow.
+    { id: 'hum', hs: 'relay', states: ['quiet', 'whine', 'burst'], next: { quiet: 'whine', whine: 'burst', burst: 'burst' }, scalable: 'slow', trigger: foldOpen },
+    // Her recorder's reel, beyond the fold: it speaks only hastened, and only while the fold is open. Marked for hasten.
+    { id: 'reel', hs: 'reel', states: ['still', 'first', 'second', 'played'], next: { still: 'first', first: 'second', second: 'played', played: 'played' }, every: 8, rest: ['still', 'first', 'second'], scalable: 'hasten', trigger: { all: [foldOpen, { not: burst }] } }
   ],
   rules: [
     // The breaker trips: the fold snaps shut and stays shut.

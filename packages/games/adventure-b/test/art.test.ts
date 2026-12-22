@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compile, initialState, step, type Action, type AdventureState } from '@wp/adventure-engine';
+import { TICKS, compile, initialState, step, type Action, type AdventureState } from '@wp/adventure-engine';
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
@@ -82,6 +82,23 @@ import {
 
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
 
+/** The same room with things put into given states (and lasting effects on them): a picture depends on nothing else. */
+const put = (st: AdventureState, states: Record<string, string>, effects: Record<string, 'hold' | 'slow' | 'hasten' | 'rewind'> = {}): AdventureState => {
+  const run = st.time?.room;
+  const def = ADVENTURE_B.time?.rooms.find((r) => r.id === run?.id);
+  if (!run || !def) throw new Error('no room in progress');
+  const objects = { ...run.objects };
+  for (const [id, name] of Object.entries(states)) {
+    const o = def.objects.find((x) => x.id === id);
+    if (!o || o.states.indexOf(name) < 0) throw new Error(`${def.id}.${id} has no state ${name}`);
+    objects[id] = o.states.indexOf(name) * (o.every ?? 2) * TICKS;
+  }
+  return { ...st, time: { stages: st.time?.stages ?? {}, room: { ...run, objects, effects } } };
+};
+/** Every state of one thing in the running room, in its own order. */
+const each = (st: AdventureState, obj: string): AdventureState[] =>
+  (ADVENTURE_B.time?.rooms.find((r) => r.id === st.time?.room?.id)?.objects.find((o) => o.id === obj)?.states ?? []).map((name) => put(st, { [obj]: name }));
+
 describe('adventure B art', () => {
   const c = compile(ADVENTURE_B);
   const s0 = initialState(c, 1);
@@ -149,7 +166,7 @@ describe('adventure B art', () => {
     const at = (st: AdventureState) => draw(st).querySelector('.advb-you')?.getAttribute('data-at');
     expect(at(inDuct)).toBe('mouth');
     expect(at(play(DUCT_WALK.slice(0, 3), inDuct))).toBe('in-a');
-    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }], inDuct);
+    const pushed = play([{ a: 'wait', beats: 2 }, { a: 'use', hs: 'crawl' }, { a: 'wait', beats: 1 }], inDuct);
     expect(at(pushed)).toBe('pushed-a');
   });
 
@@ -163,13 +180,13 @@ describe('adventure B art', () => {
     const state = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
     expect(state(inLab, 'advb-plate')).toBe('pressed');
     expect(state(inLab, 'advb-shutter')).toBe('open');
-    const off = play([{ a: 'use', hs: 'plate' }], inLab);
+    const off = play([{ a: 'use', hs: 'plate' }, { a: 'wait', beats: 1 }], inLab);
     expect(state(off, 'advb-plate')).toBe('free');
     expect(state(off, 'advb-shutter')).toBe('lowering');
-    const unclamped = play([{ a: 'use', hs: 'core' }], off);
+    const unclamped = play([{ a: 'use', hs: 'core' }, { a: 'wait', beats: 1 }], off);
     expect(draw(unclamped).querySelector('.advb-clamp')?.getAttribute('data-up')).toBe('1');
     expect(state(unclamped, 'advb-shutter')).toBe('low');
-    const shut = play([{ a: 'take', hs: 'core' }], unclamped);
+    const shut = play([{ a: 'take', hs: 'core' }, { a: 'wait', beats: 1 }], unclamped);
     expect(state(shut, 'advb-core')).toBe('carried');
     expect(state(shut, 'advb-shutter')).toBe('shut');
     const heights = [inLab, off, unclamped, shut].map((st) => draw(st).querySelector('.advb-shutter rect')?.getAttribute('height'));
@@ -224,9 +241,9 @@ describe('adventure B art', () => {
 
   it('quarry: the slab moves from the brink across the crack and breaks in it; the rope goes loose; your place follows', () => {
     expect([at(inQuarry, 'advb-slab'), at(inQuarry, 'advb-rope')]).toEqual(['brink', 'tied']);
-    const freed = play([{ a: 'use', hs: 'stake' }], inQuarry);
+    const freed = play([{ a: 'use', hs: 'stake' }, { a: 'wait', beats: 1 }], inQuarry);
     expect([at(freed, 'advb-slab'), at(freed, 'advb-rope')]).toEqual(['across', 'free']);
-    const down = play([{ a: 'use', hs: 'slope' }], freed);
+    const down = play([{ a: 'use', hs: 'slope' }, { a: 'wait', beats: 1 }], freed);
     expect(at(down, 'advb-slab')).toBe('cracked');
     expect(draw(down).querySelector('.advb-you')?.getAttribute('data-at')).toBe('foot');
     const shapes = [inQuarry, freed, down].map((st) => draw(st).querySelector('.advb-slab path')?.getAttribute('d'));
@@ -247,16 +264,14 @@ describe('adventure B art', () => {
 
   it('circle: the boulder rolls along its groove, the stone stands, a held stone gets a dashed brace, the pit fills and packs', () => {
     expect([at(inCircle, 'advb-rammer'), at(inCircle, 'advb-stone'), at(inCircle, 'advb-pit'), at(inCircle, 'advb-chock')]).toEqual(['chocked', 'lying', 'open', 'in']);
-    const up = play(CIRCLE_WALK.slice(1, 3), inCircle);
+    const up = put(inCircle, { rammer: 'taut', stone: 'upright', chock: 'out' });
     expect([at(up, 'advb-rammer'), at(up, 'advb-stone'), at(up, 'advb-chock')]).toEqual(['taut', 'upright', 'out']);
     expect(draw(up).querySelector('.advb-brace')).toBeNull();
-    const held = play(CIRCLE_WALK.slice(3, 4), up);
+    const held = put(up, { rammer: 'below' }, { stone: 'hold' });
     expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
     expect(at(held, 'advb-rammer')).toBe('below');
-    const filled = play(CIRCLE_WALK.slice(4, 5), held);
-    expect(at(filled, 'advb-pit')).toBe('filled');
-    const leaning = play([{ a: 'wait', beats: 1 }], up);
-    const down = play([{ a: 'wait', beats: 1 }], leaning);
+    expect(at(put(held, { pit: 'filled' }), 'advb-pit')).toBe('filled');
+    const [leaning, down] = [put(up, { stone: 'leaning' }), put(up, { stone: 'down' })];
     expect([at(leaning, 'advb-stone'), at(down, 'advb-stone')]).toEqual(['leaning', 'down']);
     const outlines = [inCircle, up, leaning, down].map((st) => draw(st).querySelector('.advb-stone path')?.getAttribute('d'));
     expect(new Set(outlines).size).toBe(4);
@@ -301,7 +316,7 @@ describe('adventure B art', () => {
     expect([at(falling, 'advb-crate'), at(ground, 'advb-crate')]).toEqual(['falling', 'ground']);
     const crates = [inYard, falling, ground].map((st) => draw(st).querySelector('.advb-crate rect')?.getAttribute('y'));
     expect(new Set(crates).size).toBe(3);
-    const loaded = play([{ a: 'use', hs: 'cask' }], ground);
+    const loaded = play([{ a: 'use', hs: 'cask' }, { a: 'wait', beats: 1 }], ground);
     expect(draw(loaded).querySelector('.advb-crate .advb-cask')?.getAttribute('data-state')).toBe('crate');
     expect(at(loaded, 'advb-arm')).toBe('swinging');
     const across = play([{ a: 'wait', beats: 1 }], loaded);
@@ -317,38 +332,35 @@ describe('adventure B art', () => {
   });
 
   it('lock: the height of the tide follows its state, the gates shut or swing back, the brig moves along the lock', () => {
-    // Every step of the walkthrough while the room runs (the last heave leaves it).
-    const tides = [inLock, ...LOCK_WALK.slice(1, -1).map((_, i) => play(LOCK_WALK.slice(1, i + 2), inLock))];
+    const tides = each(inLock, 'tide');
     const heights = tides.map((st) => draw(st).querySelector('.advb-tide rect')?.getAttribute('y'));
-    expect(new Set(tides.map((st) => at(st, 'advb-tide')))).toEqual(new Set(['low', 'flooding', 'rising', 'level']));
-    expect(new Set(heights).size).toBe(4);
-    const open = play(LOCK_WALK.slice(1, 7), inLock);
+    expect(tides.map((st) => at(st, 'advb-tide'))).toEqual(['low', 'flooding', 'rising', 'level', 'high']);
+    expect(new Set(heights).size).toBe(5);
+    const open = put(inLock, { gate: 'open' });
     expect([at(inLock, 'advb-gate'), at(open, 'advb-gate')]).toEqual(['shut', 'open']);
     expect(draw(open).querySelector('.advb-gate path')?.getAttribute('d')).not.toBe(draw(inLock).querySelector('.advb-gate path')?.getAttribute('d'));
-    const brigs = [6, 7, 8].map((n) => play(LOCK_WALK.slice(1, n + 1), inLock));
+    const brigs = each(open, 'brig').slice(0, 3);
     expect(brigs.map((st) => at(st, 'advb-brig'))).toEqual(['basin', 'in-gate', 'through']);
-    const high = play([{ a: 'power', power: 'hasten', obj: 'tide' }, { a: 'wait', beats: 2 }], inLock);
+    const high = play([{ a: 'power', power: 'hasten', obj: 'tide' }, { a: 'wait', beats: 3 }], inLock);
     expect(at(high, 'advb-tide')).toBe('high');
     expect(objectState(high, LOCK, 'tide')).toBe('high');
   });
 
   it('wall: the fuse shortens and fires, the fog thins and clears off the marks, the brig sails or turns back; the end shows her sailing', () => {
     expect([at(inWall, 'advb-fuse'), at(inWall, 'advb-fog'), at(inWall, 'advb-ship')]).toEqual(['long', 'thick', 'waiting']);
-    const thinning = play(WALL_WALK.slice(1, 2), inWall);
+    const thinning = put(inWall, { fuse: 'short', fog: 'thinning' });
     expect([at(thinning, 'advb-fuse'), at(thinning, 'advb-fog')]).toEqual(['short', 'thinning']);
-    const clearing = play(WALL_WALK.slice(2, 3), thinning);
+    const clearing = put(thinning, { fog: 'clearing' });
     expect(at(clearing, 'advb-fog')).toBe('clearing');
     const fogs = [inWall, thinning, clearing].map((st) => draw(st).querySelector('.advb-fog path')?.getAttribute('d'));
     expect(new Set(fogs).size).toBe(3);
-    const back = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 1 }], inWall);
+    const back = play([{ a: 'power', power: 'hasten', obj: 'fog' }, { a: 'wait', beats: 2 }], inWall);
     expect([at(back, 'advb-ship'), at(back, 'advb-fuse')]).toEqual(['back', 'fired']);
     expect(draw(back).querySelector('.advb-smoke')).not.toBeNull();
     const held = play([{ a: 'power', power: 'hold', obj: 'fuse' }], inWall);
     expect(draw(held).querySelector('.advb-fuse .advb-brace')).not.toBeNull();
     // The last beat: the gun fires over a clear bar and the brig sails (then the fold carries the technician on).
-    const last = play(WALL_WALK.slice(1, -1), inWall);
-    const run = last.time?.room;
-    const sailing: AdventureState = { ...last, time: { stages: last.time?.stages ?? {}, room: run ? { ...run, objects: { ...run.objects, ship: 2, fog: 24, fuse: 4 } } : null } };
+    const sailing = put(inWall, { ship: 'sailing', fog: 'clear', fuse: 'fired' });
     expect([at(sailing, 'advb-ship'), at(sailing, 'advb-fog'), at(sailing, 'advb-fuse')]).toEqual(['sailing', 'clear', 'fired']);
     expect(draw(sailing).querySelector('.advb-fog path')).toBeNull();
     expect(play(WALL_WALK.slice(1), inWall).scene).toBe('bay');
@@ -397,13 +409,11 @@ describe('adventure B art', () => {
     const trolleys = [0, 1, 2, 3].map((n) => play([{ a: 'wait', beats: 1 }], n === 0 ? inStores : play([{ a: 'wait', beats: n }], inStores)));
     expect(new Set(trolleys.map((st) => at(st, 'advb-trolley'))).size).toBe(4);
     expect(new Set(trolleys.map((st) => draw(st).querySelector('.advb-trolley')?.getAttribute('transform') + (draw(st).querySelector('.advb-hook')?.getAttribute('transform') ?? ''))).size).toBe(4);
-    const walk = [inStores, ...STORES_WALK.slice(1, -1).map((_, i) => play(STORES_WALK.slice(1, i + 2), inStores))];
-    expect(new Set(walk.map((st) => at(st, 'advb-canister')))).toEqual(new Set(['rack', 'belt', 'under', 'hooked']));
-    expect(draw(walk[1] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    const cans = each(inStores, 'canister');
+    expect(new Set(cans.map((st) => at(st, 'advb-canister'))).size).toBe(cans.length);
+    expect(draw(put(inStores, {}, { trolley: 'hold' })).querySelector('.advb-brace')).not.toBeNull();
     expect(draw(inStores).querySelector('.advb-brace')).toBeNull();
-    const lifted = play(STORES_WALK.slice(1, -1), inStores);
-    const run = lifted.time?.room;
-    const up: AdventureState = { ...lifted, time: { stages: lifted.time?.stages ?? {}, room: run ? { ...run, objects: { ...run.objects, canister: 12 } } : null } };
+    const up = put(inStores, { canister: 'lifted' });
     expect(at(up, 'advb-canister')).toBe('lifted');
     const lost = play([{ a: 'wait', beats: 4 }], inStores);
     expect([at(lost, 'advb-canister'), draw(lost).querySelector('.advb-hopper')?.getAttribute('data-shut')]).toEqual(['hopper', '1']);
@@ -416,11 +426,7 @@ describe('adventure B art', () => {
     expect(new Set(cages.map((st) => draw(st).querySelector('.advb-cage')?.getAttribute('transform'))).size).toBe(3);
     const held = play(LIFT_WALK.slice(1, 2), inLift);
     expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
-    const poured = play(LIFT_WALK.slice(1, 3), inLift);
-    const tacky = play(LIFT_WALK.slice(1, 4), inLift);
-    const crumbled = play([{ a: 'useItem', item: 'resin', hs: 'rail' }, { a: 'power', power: 'hasten', obj: 'resin' }, { a: 'wait', beats: 2 }], inLift);
-    const hard = play([{ a: 'release', obj: 'resin' }, { a: 'power', power: 'rewind', obj: 'resin', k: 1 }], crumbled);
-    const resins = [inLift, poured, tacky, hard, crumbled];
+    const resins = each(inLift, 'resin');
     expect(resins.map((st) => at(st, 'advb-resin'))).toEqual(['none', 'wet', 'tacky', 'hard', 'crumbled']);
     expect(new Set(resins.map((st) => draw(st).querySelector('.advb-resin')?.innerHTML)).size).toBe(5);
     expect(objectState(inLift, LIFT, 'resin')).toBe('none');
@@ -429,14 +435,15 @@ describe('adventure B art', () => {
   it('shear core: the port turns round the ring (held, a brace), the cell fills bar by bar, the shield comes down, you go through', () => {
     const ports = [0, 1, 2, 3].map((n) => (n === 0 ? inShear : play([{ a: 'wait', beats: n }], inShear)));
     expect(ports.map((st) => at(st, 'advb-port-ring'))).toEqual(['aligned', 'turning', 'away', 'returning']);
-    expect(new Set(ports.map((st) => draw(st).querySelector('.advb-port-ring path')?.getAttribute('d'))).size).toBe(4);
-    const shields = [0, 2, 3, 5].map((n) => (n === 0 ? inShear : play([{ a: 'wait', beats: n }], inShear)));
+    expect(new Set(ports.map((st) => draw(st).querySelector('.advb-port-ring')?.innerHTML)).size).toBe(4);
+    const shields = each(inShear, 'shield');
     expect(shields.map((st) => at(st, 'advb-shield'))).toEqual(['open', 'lowering', 'low', 'shut']);
     expect(new Set(shields.map((st) => draw(st).querySelector('.advb-shield rect')?.getAttribute('y'))).size).toBe(4);
-    const walk = [inShear, ...SHEAR_WALK.slice(1, -1).map((_, i) => play(SHEAR_WALK.slice(1, i + 2), inShear))];
-    expect(new Set(walk.map((st) => at(st, 'advb-cell')))).toEqual(new Set(['flat', 'low', 'full']));
-    expect(draw(walk[1] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
-    expect(at(walk.at(-1) as AdventureState, 'advb-tech')).toBe('port');
+    const cells = each(inShear, 'cell');
+    expect(cells.map((st) => at(st, 'advb-cell'))).toEqual(['flat', 'low', 'half', 'full']);
+    expect(new Set(cells.map((st) => draw(st).querySelector('.advb-cell')?.innerHTML)).size).toBe(4);
+    expect(draw(put(inShear, {}, { 'port-ring': 'hold' })).querySelector('.advb-brace')).not.toBeNull();
+    expect(at(put(inShear, { tech: 'port' }), 'advb-tech')).toBe('port');
     const end = play(SHEAR_WALK.slice(1), inShear);
     // Solved, the core shows its finished state (the story has moved on to the calibration night).
     expect(end.scene).toBe('night-bay');
@@ -494,10 +501,10 @@ describe('adventure B art', () => {
   });
 
   it('lab that night: the frost on the cover thaws crystal by crystal, the cover is lifted off the key, the key leaves, the shutter comes down', () => {
-    const frosts = [inNightLab, play(NIGHT_LAB_WALK.slice(0, 1), inNightLab), play(NIGHT_LAB_WALK.slice(0, 2), inNightLab)];
+    const frosts = each(inNightLab, 'frost');
     expect(frosts.map((st) => at(st, 'advb-frost'))).toEqual(['iced', 'thawing', 'clear']);
     expect(new Set(frosts.map((st) => draw(st).querySelector('.advb-frost')?.innerHTML)).size).toBe(3);
-    const keys = [frosts[2] as AdventureState, play(NIGHT_LAB_WALK.slice(0, 3), inNightLab), play(NIGHT_LAB_WALK.slice(0, 4), inNightLab)];
+    const keys = [frosts[2] as AdventureState, play(NIGHT_LAB_WALK.slice(0, 4), inNightLab), play(NIGHT_LAB_WALK.slice(0, 5), inNightLab)];
     expect(keys.map((st) => at(st, 'advb-spare-key'))).toEqual(['covered', 'bared', 'carried']);
     expect(draw(keys[0] as AdventureState).querySelector('.advb-frost path')?.getAttribute('d')).not.toBe(draw(keys[1] as AdventureState).querySelector('.advb-frost path')?.getAttribute('d'));
     const shutters = [0, 1, 2, 3].map((n) => (n === 0 ? inNightLab : play([{ a: 'wait', beats: n }], inNightLab)));
@@ -509,14 +516,14 @@ describe('adventure B art', () => {
   it('inside the rig: the gap turns (held, a brace), the vent puffs, the frost leaves the glass from the top; solved, the switch has flipped', () => {
     const rings = [inNightRig, play([{ a: 'wait', beats: 1 }], inNightRig)];
     expect(rings.map((st) => at(st, 'advb-inner'))).toEqual(['aligned', 'away']);
-    expect(new Set(rings.map((st) => draw(st).querySelector('.advb-inner path')?.getAttribute('d'))).size).toBe(2);
+    expect(new Set(rings.map((st) => draw(st).querySelector('.advb-inner')?.innerHTML)).size).toBe(2);
     expect(draw(play(NIGHT_RIG_WALK.slice(0, 1), inNightRig)).querySelector('.advb-brace')).not.toBeNull();
     const vents = [0, 1, 2].map((n) => (n === 0 ? inNightRig : play([{ a: 'wait', beats: n }], inNightRig)));
     expect(vents.map((st) => at(st, 'advb-vent'))).toEqual(['still', 'filling', 'puff']);
     expect(new Set(vents.map((st) => draw(st).querySelector('.advb-vent')?.innerHTML)).size).toBe(3);
-    const glasses = [3, 4, 5, 6].map((n) => play(NIGHT_RIG_WALK.slice(0, 4).concat(n > 4 ? [{ a: 'wait', beats: n - 4 }] : []), inNightRig));
-    expect([inNightRig, ...glasses.slice(1)].map((st) => at(st, 'advb-glass'))).toEqual(['frosted', 'misted', 'thin', 'thinner']);
-    expect(new Set([inNightRig, ...glasses.slice(1)].map((st) => draw(st).querySelector('.advb-glass rect')?.getAttribute('height'))).size).toBe(4);
+    const glasses = each(inNightRig, 'glass').slice(0, 4);
+    expect(glasses.map((st) => at(st, 'advb-glass'))).toEqual(['frosted', 'misted', 'thin', 'thinner']);
+    expect(new Set(glasses.map((st) => draw(st).querySelector('.advb-glass rect')?.getAttribute('height'))).size).toBe(4);
     const end = play(NIGHT_RIG_WALK, inNightRig);
     expect(end.scene).toBe('found-spine');
     expect([at(end, 'advb-glass', 'night-rig'), draw(end, 'night-rig').querySelector('.advb-switch')?.getAttribute('data-flipped')]).toEqual(['clear', '1']);
@@ -564,7 +571,7 @@ describe('adventure B art', () => {
     const collars = [0, 1, 2, 3].map((n) => (n === 0 ? inHoist : play([{ a: 'wait', beats: n }], inHoist)));
     expect(collars.map((st) => at(st, 'advb-collar'))).toEqual(['glowing', 'hot', 'warm', 'cold']);
     expect(new Set(collars.map((st) => draw(st).querySelector('.advb-collar path')?.getAttribute('d'))).size).toBe(4);
-    const cores = [inHoist, play(HOIST_WALK.slice(0, 3), inHoist), play(HOIST_WALK.slice(0, 4), inHoist)];
+    const cores = [inHoist, play(HOIST_WALK.slice(0, 3), inHoist), play(HOIST_WALK.slice(0, 5), inHoist)];
     expect(cores.map((st) => at(st, 'advb-hoist-core'))).toEqual(['carried', 'pallet', 'seated']);
     expect(new Set(cores.map((st) => draw(st).querySelector('.advb-hoist-core ellipse')?.getAttribute('cx') + ',' + draw(st).querySelector('.advb-hoist-core ellipse')?.getAttribute('cy'))).size).toBe(3);
     expect(draw(play(HOIST_WALK.slice(0, 2), inHoist)).querySelector('.advb-brace')).not.toBeNull();
@@ -579,9 +586,9 @@ describe('adventure B art', () => {
     const grouts = [inRaise, play([{ a: 'wait', beats: 1 }], inRaise), play([{ a: 'wait', beats: 2 }], inRaise)];
     expect(grouts.map((st) => at(st, 'advb-grout'))).toEqual(['wet', 'stiff', 'hard']);
     expect(new Set(grouts.map((st) => draw(st).querySelector('.advb-grout')?.innerHTML)).size).toBe(3);
-    const feet = [inRaise, play(RAISE_WALK.slice(1, 4), inRaise)];
+    const feet = [inRaise, play(RAISE_WALK.slice(1, 5), inRaise)];
     expect(feet.map((st) => draw(st).querySelector('.advb-swing')?.getAttribute('data-foot'))).toEqual(['hanging', 'lowered']);
-    expect(draw(play(RAISE_WALK.slice(1, 3), inRaise)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(play(RAISE_WALK.slice(1, 4), inRaise)).querySelector('.advb-brace')).not.toBeNull();
     expect(objectState(inRaise, RAISE, 'swing')).toBe('returning');
   });
 
@@ -589,16 +596,16 @@ describe('adventure B art', () => {
     const sways = [inWedge, play([{ a: 'wait', beats: 1 }], inWedge)];
     expect(sways.map((st) => at(st, 'advb-sway'))).toEqual(['leaning', 'plumb']);
     expect(new Set(sways.map((st) => draw(st).querySelector('.advb-sway')?.getAttribute('transform'))).size).toBe(2);
-    const pulled = play(WEDGE_WALK.slice(1, 4), inWedge);
+    const pulled = play(WEDGE_WALK.slice(1, 5), inWedge);
     expect([at(inWedge, 'advb-signal'), at(pulled, 'advb-signal')]).toEqual(['ready', 'pulled']);
     expect(draw(inWedge).querySelector('.advb-signal path')?.getAttribute('d')).not.toBe(draw(pulled).querySelector('.advb-signal path')?.getAttribute('d'));
-    // Slowed, hastened, released and held: each weight passes through its states down to the blow.
-    const rams = [0, 1, 2, 3].map((n) => (n === 0 ? inWedge : play([...WEDGE_WALK.slice(1, 4), ...(n > 1 ? [{ a: 'power', power: 'hold', obj: 'sway' } as Action] : []), ...(n > 2 ? [{ a: 'wait', beats: 1 } as Action] : [])], inWedge)));
+    // Slowed, hastened and the pylon held: each weight passes through its states down to the blow, beat by beat.
+    const rams = [0, 1, 2, 3].map((n) => (n === 0 ? inWedge : play([...WEDGE_WALK.slice(1, 6), { a: 'wait', beats: n }], inWedge)));
     expect(rams.map((st) => at(st, 'advb-hammer'))).toEqual(['raised', 'tipping', 'falling', 'struck']);
     expect(new Set(rams.map((st) => draw(st).querySelector('.advb-hammer')?.innerHTML)).size).toBe(4);
     expect(rams.map((st) => at(st, 'advb-ram'))).toEqual(['raised', 'sliding', 'falling', 'struck']);
     expect(new Set(rams.map((st) => draw(st).querySelector('.advb-ram')?.innerHTML)).size).toBe(4);
-    expect(draw(play(WEDGE_WALK.slice(1, 5), inWedge)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(play(WEDGE_WALK.slice(1, 6), inWedge)).querySelector('.advb-brace')).not.toBeNull();
     const sprung = play([{ a: 'wait', beats: 1 }, { a: 'use', hs: 'signal' }, { a: 'wait', beats: 1 }], inWedge);
     const wedges = [inWedge, rams[3] as AdventureState, sprung];
     expect(wedges.map((st) => at(st, 'advb-wedges'))).toEqual(['loose', 'driven', 'sprung']);
@@ -639,13 +646,13 @@ describe('adventure B art', () => {
   });
 
   it('below the wall: the stern fast, rotting, split open or fallen; the flood climbs its gauge; the log shut in, loose, held high, soaked or lost', () => {
-    const sterns = [inLateWall, play(LATE_WALL_WALK.slice(0, 1), inLateWall), play(LATE_WALL_WALK.slice(0, 2), inLateWall), play([...LATE_WALL_WALK.slice(0, 2), { a: 'wait', beats: 1 }], inLateWall)];
+    const sterns = each(inLateWall, 'stern');
     expect(sterns.map((st) => stateOf(st, 'advb-stern'))).toEqual(['whole', 'rotting', 'split', 'broken']);
     expect(new Set(sterns.map((st) => draw(st).querySelector('.advb-stern')?.innerHTML)).size).toBe(4);
     const floods = [0, 1, 2, 3, 4].map((n) => (n === 0 ? inLateWall : play([{ a: 'wait', beats: n }], inLateWall)));
     expect(floods.map((st) => stateOf(st, 'advb-flood'))).toEqual(['dry', 'creeping', 'rising', 'locker', 'over']);
     expect(new Set(floods.map((st) => draw(st).querySelector('.advb-flood rect')?.getAttribute('y'))).size).toBe(5);
-    const logs = [inLateWall, play(LATE_WALL_WALK.slice(0, 4), inLateWall), play(LATE_WALL_WALK.slice(0, 5), inLateWall), floods[3] as AdventureState, sterns[3] as AdventureState];
+    const logs = each(inLateWall, 'log-box');
     expect(logs.map((st) => stateOf(st, 'advb-log-box'))).toEqual(['shut', 'loose', 'carried', 'soaked', 'lost']);
     expect(new Set(logs.map((st) => draw(st).querySelector('.advb-log-box rect')?.getAttribute('x') + ',' + draw(st).querySelector('.advb-log-box rect')?.getAttribute('y'))).size).toBe(5);
     expect(draw(floods[3] as AdventureState).querySelector('.advb-drips')).not.toBeNull();
@@ -655,24 +662,24 @@ describe('adventure B art', () => {
   });
 
   it('the shipwrights’ yard: the jib’s tip and the turntable’s pointer at each heading (held, a brace); the block hangs, half down, on the lighter', () => {
-    const headings = [0, 1, 2, 3, 4, 5].map((n) => (n === 0 ? inLateYard : play([{ a: 'power', power: 'slow', obj: 'jib' }, ...(n > 1 ? [{ a: 'wait', beats: n - 1 } as Action] : [])], inLateYard)));
+    const headings = each(inLateYard, 'jib');
     expect(headings.map((st) => stateOf(st, 'advb-jib'))).toEqual(['sheds', 'stacks', 'slip', 'lighter', 'gate', 'basin']);
     expect(new Set(headings.map((st) => draw(st).querySelector('.advb-jib path')?.getAttribute('d'))).size).toBe(6);
     expect(new Set(headings.map((st) => draw(st).querySelector('.advb-jib-pointer')?.getAttribute('d'))).size).toBe(6);
-    expect(draw(play(LATE_YARD_WALK.slice(0, 4), inLateYard)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(play(LATE_YARD_WALK.slice(0, 3), inLateYard)).querySelector('.advb-brace')).not.toBeNull();
     expect(draw(inLateYard).querySelector('.advb-brace')).toBeNull();
-    const blocks = [inLateYard, play(LATE_YARD_WALK.slice(0, 5), inLateYard), { ...afterLateYard, scene: 'late-yard' }];
+    const blocks = [inLateYard, play(LATE_YARD_WALK.slice(0, 4), inLateYard), { ...afterLateYard, scene: 'late-yard' }];
     expect(blocks.map((st) => stateOf(st, 'advb-block'))).toEqual(['hanging', 'lowered', 'landed']);
     expect(new Set(blocks.map((st) => draw(st).querySelector('.advb-block rect')?.getAttribute('y'))).size).toBe(3);
     expect(objectState(inLateYard, LATE_YARD, 'jib')).toBe('sheds');
   });
 
   it('the lock and dry dock: the tide’s height in the dock and outside; the brig on the mud, sunk, afloat, in the dock, on the blocks or carried out (held, a brace)', () => {
-    const tides = [0, 2, 4, 6, 8].map((n) => (n === 0 ? inLateLock : play([{ a: 'power', power: 'hold', obj: 'old-brig' }, { a: 'wait', beats: n - 1 }], inLateLock)));
+    const tides = each(inLateLock, 'late-tide');
     expect(tides.map((st) => stateOf(st, 'advb-late-tide'))).toEqual(['low', 'flooding', 'high', 'ebbing', 'ebbed']);
     expect(new Set(tides.map((st) => draw(st).querySelector('.advb-late-tide rect')?.getAttribute('y'))).size).toBe(5);
     const docked = play(LATE_LOCK_WALK.slice(1, 4), inLateLock);
-    const brigs = [inLateLock, play([{ a: 'wait', beats: 1 }], inLateLock), play([{ a: 'wait', beats: 2 }], inLateLock), play(LATE_LOCK_WALK.slice(1, 3), inLateLock), docked, play(LATE_LOCK_WALK.slice(4), docked), play([{ a: 'wait', beats: 1 }], docked)];
+    const brigs = [inLateLock, play([{ a: 'wait', beats: 1 }], inLateLock), play([{ a: 'wait', beats: 2 }], inLateLock), play(LATE_LOCK_WALK.slice(1, 3), inLateLock), docked, play(LATE_LOCK_WALK.slice(4), docked), play([{ a: 'wait', beats: 2 }], docked)];
     expect(brigs.map((st) => draw(st, 'late-lock').querySelector('.advb-old-brig')?.getAttribute('data-state'))).toEqual(['mud', 'settling', 'sunk', 'afloat', 'docked', 'blocks', 'stranded']);
     expect(new Set(brigs.map((st) => draw(st, 'late-lock').querySelector('.advb-old-brig')?.getAttribute('transform'))).size).toBe(7);
     expect(draw(docked).querySelector('.advb-brace')).not.toBeNull();
@@ -705,16 +712,16 @@ describe('adventure B art', () => {
   });
 
   it('the quarry: the oak as a sapling, young, tall, old or fallen; the basket in your hands, in its fork (empty or full), spilled or carried', () => {
-    const oaks = [inQuarryLate, play(QUARRY_LATE_WALK.slice(0, 2), inQuarryLate), play(QUARRY_LATE_WALK.slice(0, 3), inQuarryLate), play([...QUARRY_LATE_WALK.slice(0, 2), { a: 'wait', beats: 2 }], inQuarryLate), play([...QUARRY_LATE_WALK.slice(0, 2), { a: 'wait', beats: 3 }], inQuarryLate)];
+    const oaks = each(inQuarryLate, 'oak');
     expect(oaks.map((st) => stateOf8(st, 'advb-oak'))).toEqual(['sapling', 'young', 'tall', 'old', 'fallen']);
     expect(new Set(oaks.map((st) => draw(st).querySelector('.advb-oak')?.innerHTML)).size).toBe(5);
-    const baskets = [inQuarryLate, play(QUARRY_LATE_WALK.slice(0, 1), inQuarryLate), oaks[2] as AdventureState, oaks[4] as AdventureState];
+    const baskets = [inQuarryLate, put(inQuarryLate, { 'seed-basket': 'fork' }), put(inQuarryLate, { oak: 'tall', 'seed-basket': 'full' }), put(inQuarryLate, { oak: 'fallen', 'seed-basket': 'spilled' })];
     expect(baskets.map((st) => stateOf8(st, 'advb-seed-basket'))).toEqual(['ground', 'fork', 'full', 'spilled']);
     expect(new Set(baskets.map((st) => draw(st).querySelector('.advb-seed-basket')?.innerHTML)).size).toBe(4);
     // Riding: the basket's place follows the fork up the growing tree and down the rewound one.
     const y = (st: AdventureState) => Number(draw(st).querySelector('.advb-seed-basket path')?.getAttribute('d')?.match(/^M[\d.]+ ([\d.]+)/)?.[1]);
-    const down = play(QUARRY_LATE_WALK.slice(0, 5), inQuarryLate);
-    expect(y(oaks[2] as AdventureState)).toBeLessThan(y(baskets[1] as AdventureState));
+    const down = play(QUARRY_LATE_WALK.slice(0, 6), inQuarryLate);
+    expect(y(baskets[2] as AdventureState)).toBeLessThan(y(baskets[1] as AdventureState));
     expect(y(down)).toBe(y(baskets[1] as AdventureState));
     expect(objectState(inQuarryLate, QUARRY_LATE, 'oak')).toBe('sapling');
   });
@@ -728,8 +735,7 @@ describe('adventure B art', () => {
     const held = play(RIVER_LATE_WALK.slice(1, 3), inRiverLate);
     expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
     expect(draw(inRiverLate).querySelector('.advb-brace')).toBeNull();
-    const washed = play([{ a: 'power', power: 'hold', obj: 'withies' }, { a: 'wait', beats: 1 }], inRiverLate);
-    const banks = [inRiverLate, held, play(RIVER_LATE_WALK.slice(1, 4), inRiverLate), play([...RIVER_LATE_WALK.slice(1, 5), { a: 'wait', beats: 1 }], inRiverLate), washed];
+    const banks = ['cut', 'silting', 'silted', 'building', 'washed'].map((bank) => put(inRiverLate, { bank }));
     expect(banks.map((st) => stateOf8(st, 'advb-bank'))).toEqual(['cut', 'silting', 'silted', 'building', 'washed']);
     expect(new Set(banks.map((st) => draw(st).querySelector('.advb-bank')?.innerHTML)).size).toBe(5);
     expect(objectState(inRiverLate, RIVER_LATE, 'bank')).toBe('cut');
@@ -740,10 +746,10 @@ describe('adventure B art', () => {
     expect(seasons.map((st) => stateOf8(st, 'advb-seasons'))).toEqual(['summer', 'autumn', 'winter', 'spring']);
     expect(new Set(seasons.map((st) => draw(st).querySelector('.advb-seasons')?.innerHTML)).size).toBe(4);
     // (The wood and the bound slope come with the solving beat, which carries you on into chapter 9.)
-    const groves = [inCircleLate, ...[2, 3, 4].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate))];
+    const groves = each(inCircleLate, 'grove').slice(0, 4);
     expect(groves.map((st) => stateOf8(st, 'advb-grove'))).toEqual(['bare', 'seeded', 'seedlings', 'saplings']);
     expect(new Set(groves.map((st) => draw(st).querySelector('.advb-grove')?.innerHTML)).size).toBe(4);
-    expect(draw(groves[3] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(play(CIRCLE_LATE_WALK.slice(1, 5), inCircleLate)).querySelector('.advb-brace')).not.toBeNull();
     const slips = [0, 1, 2, 3].map((n) => (n === 0 ? inCircleLate : play([{ a: 'wait', beats: n }], inCircleLate)));
     expect(slips.map((st) => stateOf8(st, 'advb-slip'))).toEqual(['creeping', 'slumping', 'sliding', 'slid']);
     expect(new Set(slips.map((st) => draw(st).querySelector('.advb-slip')?.getAttribute('transform'))).size).toBe(4);
@@ -781,12 +787,12 @@ describe('adventure B art', () => {
     const echoes = [0, 1, 2].map((n) => (n === 0 ? inSpur : play([{ a: 'wait', beats: n }], inSpur)));
     expect(echoes.map((st) => stateOf9(st, 'advb-echo-hatch'))).toEqual(['two', 'one', 'faded']);
     expect(new Set(echoes.map((st) => draw(st).querySelector('.advb-echo-hatch')?.innerHTML)).size).toBe(3);
-    const hatches = [inSpur, play([{ a: 'wait', beats: 2 }], inSpur), play([{ a: 'wait', beats: 3 }], inSpur)];
+    const hatches = each(inSpur, 'hatch');
     expect(hatches.map((st) => stateOf9(st, 'advb-hatch'))).toEqual(['open', 'closing', 'shut']);
     expect(new Set(hatches.map((st) => draw(st).querySelector('.advb-hatch rect')?.getAttribute('y'))).size).toBe(3);
     expect(draw(play(SPUR_WALK.slice(0, 3), inSpur)).querySelector('.advb-brace')).not.toBeNull();
     expect(draw(inSpur).querySelector('.advb-brace')).toBeNull();
-    const walk = [3, 4, 5, 6, 7].map((n) => play(SPUR_WALK.slice(0, n), inSpur));
+    const walk = [2, 3, 4, 5, 6].map((n) => play(SPUR_WALK.slice(0, n), inSpur));
     expect(walk.map((st) => stateOf9(st, 'advb-fetcher'))).toEqual(['outside', 'in-door', 'inside', 'laden', 'out-door']);
     expect(new Set(walk.map((st) => draw(st).querySelector('.advb-fetcher')?.innerHTML)).size).toBe(5);
     expect(walk.map((st) => draw(st).querySelector('.advb-spur-cradle')?.getAttribute('data-taken'))).toEqual(['0', '0', '0', '1', '1']);
@@ -794,33 +800,31 @@ describe('adventure B art', () => {
   });
 
   it('hydroponics: the ice as a block, thawing, slush or gone (or the tray flooded); the drain’s flap open, tilting or shut (held, a brace)', () => {
-    const ices = [inHydro, play(HYDRO_WALK.slice(0, 1), inHydro), play(HYDRO_WALK.slice(0, 2), inHydro), play([{ a: 'power', power: 'hasten', obj: 'ice' }, { a: 'wait', beats: 1 }], inHydro)];
+    const ices = ['frozen', 'thawing', 'slush', 'soaked'].map((ice) => put(inHydro, { ice }));
     expect(ices.map((st) => stateOf9(st, 'advb-ice'))).toEqual(['frozen', 'thawing', 'slush', 'soaked']);
     expect(new Set(ices.map((st) => draw(st).querySelector('.advb-ice')?.innerHTML)).size).toBe(4);
     const drains = [1, 2, 3, 4].map((n) => play([{ a: 'wait', beats: n }], inHydro));
     expect(drains.map((st) => stateOf9(st, 'advb-drain'))).toEqual(['open', 'closing', 'shut', 'opening']);
     expect(new Set(drains.map((st) => draw(st).querySelector('.advb-drain')?.getAttribute('transform'))).size).toBe(4);
-    expect(draw(ices[2] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(play(HYDRO_WALK.slice(0, 3), inHydro)).querySelector('.advb-brace')).not.toBeNull();
     expect([stateOf9(inHydro, 'advb-echo-drain'), stateOf9(drains[0] as AdventureState, 'advb-echo-drain')]).toEqual(['one', 'faded']);
     expect(objectState(inHydro, HYDRO, 'ice')).toBe('frozen');
   });
 
   it('the relay bay: the fold as a slit or an eye (held, a brace), her echo far, coming or gripping, the needle by the hum, the reel’s spokes and sound arcs', () => {
-    // (Unslowed, the hum trips the relay on the third beat: the closing fold is seen with the hum slowed.)
-    const folds = [inRelay, play([{ a: 'wait', beats: 1 }], inRelay), play([{ a: 'wait', beats: 2 }], inRelay), play([{ a: 'power', power: 'slow', obj: 'hum' }, { a: 'wait', beats: 3 }], inRelay)];
+    const folds = [inRelay, play([{ a: 'wait', beats: 1 }], inRelay), play([{ a: 'wait', beats: 2 }], inRelay), put(inRelay, { fold: 'closing' })];
     expect(folds.map((st) => stateOf9(st, 'advb-fold'))).toEqual(['closed', 'opening', 'open', 'closing']);
     expect(new Set(folds.map((st) => draw(st).querySelector('.advb-fold ellipse')?.getAttribute('ry'))).size).toBe(4);
     expect(folds.slice(0, 3).map((st) => stateOf9(st, 'advb-grip-fold'))).toEqual(['far', 'near', 'grips']);
     expect(new Set(folds.slice(0, 3).map((st) => draw(st).querySelector('.advb-grip-fold')?.innerHTML)).size).toBe(3);
-    const steps = [1, 2, 3].map((n) => play(RELAY_WALK.slice(0, n), inRelay));
-    expect(draw(play(RELAY_WALK.slice(0, 4), inRelay), 'relay').querySelector('.advb-brace')).toBeNull();
+    const steps = each(inRelay, 'reel').slice(0, 3);
+    expect(draw(play(RELAY_WALK.slice(0, 3), inRelay), 'relay').querySelector('.advb-brace')).toBeNull();
     expect(steps.map((st) => stateOf9(st, 'advb-reel'))).toEqual(['still', 'first', 'second']);
     expect(new Set(steps.map((st) => draw(st).querySelector('.advb-reel')?.innerHTML)).size).toBe(3);
-    const tripped = play([{ a: 'power', power: 'hasten', obj: 'reel' }, { a: 'wait', beats: 2 }, { a: 'power', power: 'hold', obj: 'fold' }], inRelay);
-    const hums = [inRelay, play([{ a: 'wait', beats: 2 }], inRelay), tripped];
+    const hums = each(inRelay, 'hum');
     expect(hums.map((st) => stateOf9(st, 'advb-hum'))).toEqual(['quiet', 'whine', 'burst']);
     expect(new Set(hums.map((st) => draw(st).querySelector('.advb-hum')?.innerHTML)).size).toBe(3);
-    const held = play([{ a: 'power', power: 'slow', obj: 'hum' }, { a: 'wait', beats: 2 }, { a: 'power', power: 'hold', obj: 'fold' }], inRelay);
+    const held = play([{ a: 'power', power: 'slow', obj: 'hum' }, { a: 'wait', beats: 3 }, { a: 'power', power: 'hold', obj: 'fold' }], inRelay);
     expect(stateOf9(held, 'advb-fold')).toBe('open');
     expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
     expect(objectState(inRelay, RELAY, 'reel')).toBe('still');
@@ -851,14 +855,13 @@ describe('adventure B art', () => {
 
   it('the far rooms show every state by shape: vines and arm, chart and panel, tide, coil, iris, prism and you (held things braced)', () => {
     const wait = (n: number): Action => ({ a: 'wait', beats: n });
-    const vines = [inGarden, ...[1, 2, 4, 5].map((n) => play([{ a: 'power', power: 'hasten', obj: 'vines' }, ...(n > 1 ? [wait(n - 1)] : [])], inGarden))];
-    expect(new Set(seen(vines, 'advb-far-vines')).size).toBe(distinct(vines, 'advb-far-vines'));
-    expect(seen(vines, 'advb-far-vines')).toEqual(expect.arrayContaining(['thicket', 'seeding', 'withered']));
-    const arms = [4, 5, 7].map((n) => play(FAR_GARDEN_WALK.slice(0, n), inGarden));
+    const vines = each(inGarden, 'vines');
+    expect(distinct(vines, 'advb-far-vines')).toBe(FAR_GARDEN.objects.find((o) => o.id === 'vines')?.states.length);
+    const arms = [4, 5, 6].map((n) => play(FAR_GARDEN_WALK.slice(0, n), inGarden));
     expect(seen(arms, 'advb-far-reach')).toEqual(['back', 'reaching', 'gripping']);
     expect(distinct(arms, 'advb-far-reach')).toBe(3);
     expect(draw(arms[2] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
-    const charts = [inFarRing, ...[2, 4, 6].map((n) => play([wait(n)], inFarRing)), play(FAR_RING_WALK.slice(0, 5), inFarRing)];
+    const charts = [inFarRing, ...[2, 4, 6].map((n) => play([wait(n)], inFarRing)), play(FAR_RING_WALK.slice(0, 6), inFarRing)];
     expect(seen(charts, 'advb-far-chart')).toEqual(['near', 'mid', 'far', 'breach', 'hooked']);
     expect(distinct(charts, 'advb-far-chart')).toBe(5);
     const panels = [inFarRing, ...[1, 2, 3].map((n) => play([wait(n)], inFarRing))];
@@ -871,13 +874,13 @@ describe('adventure B art', () => {
     expect(seen(beats.slice(0, 4), 'advb-far-tide')).toEqual(['slack', 'rising', 'full', 'ebbing']);
     expect(distinct(beats.slice(0, 4), 'advb-far-tide')).toBe(4);
     const core = play(FAR_HEART_WALK.slice(0, 6), inHeart);
-    const prisms = [inHeart, core, play([wait(1)], core)];
+    const prisms = [inHeart, play([wait(1)], core), play([wait(2)], core)];
     expect(seen(prisms, 'advb-far-prism')).toEqual(['seed', 'budding', 'growing']);
     expect(distinct(prisms, 'advb-far-prism')).toBe(3);
     expect(seen([inHeart, play(FAR_HEART_WALK.slice(0, 1), inHeart), core], 'advb-far-walker')).toEqual(['door', 'path', 'core']);
-    const hot = play(FAR_HEART_WALK.map((a): Action => (a.a === 'power' && a.obj === 'heat' ? { a: 'wait', beats: 1 } : a)).slice(0, 6), inHeart);
-    expect(seen([core, hot, play([wait(1)], hot)], 'advb-far-coil')).toEqual(['cool', 'warm', 'burst']);
-    expect(distinct([core, hot, play([wait(1)], hot)], 'advb-far-coil')).toBe(3);
+    const hot = put(core, { heat: 'warm' });
+    expect(seen([core, hot, put(core, { heat: 'burst' })], 'advb-far-coil')).toEqual(['cool', 'warm', 'burst']);
+    expect(distinct([core, hot, put(core, { heat: 'burst' })], 'advb-far-coil')).toBe(3);
     expect([objectState(inGarden, FAR_GARDEN, 'vines'), objectState(inFarRing, FAR_RING, 'chart'), objectState(inHeart, FAR_HEART, 'iris')]).toEqual(['thicket', 'near', 'open']);
     for (const st of [atFar, ...vines, ...arms, ...charts, ...panels, ...beats, ...prisms, hot, { ...inHeart, scene: 'far-bay' }]) {
       const n = draw(st).querySelectorAll('*').length;
@@ -911,13 +914,13 @@ describe('adventure B art', () => {
     const base = play(chapters(1, 13).slice(0, -1));
     for (const [room, classes] of rooms) {
       expect(Object.keys(classes).sort()).toEqual(room.objects.map((o) => o.id).sort());
-      const entry = Object.fromEntries(room.objects.map((o) => [o.id, o.states.indexOf(room.stages[0]?.entry?.[o.id] ?? (o.states[0] as string)) * (o.every ?? 2)]));
+      const entry = Object.fromEntries(room.objects.map((o) => [o.id, o.states.indexOf(room.stages[0]?.entry?.[o.id] ?? (o.states[0] as string)) * (o.every ?? 2) * TICKS]));
       const at = (objects: Record<string, number>, effects: Record<string, string> = {}): AdventureState =>
-        ({ ...base, scene: room.scene, time: { stages: base.time?.stages ?? {}, room: { id: room.id, beat: 0, objects: { ...entry, ...objects }, effects } } }) as unknown as AdventureState;
+        ({ ...base, scene: room.scene, time: { stages: base.time?.stages ?? {}, room: { id: room.id, ticks: 0, busy: 0, history: {}, objects: { ...entry, ...objects }, effects } } }) as unknown as AdventureState;
       for (const o of room.objects) {
         const cls = `advb-${(classes as Record<string, string>)[o.id]}`;
         const shapes = o.states.map((name, i) => {
-          const el = draw(at({ [o.id]: i * (o.every ?? 2) }));
+          const el = draw(at({ [o.id]: i * (o.every ?? 2) * TICKS }));
           const part = el.querySelector(`.${cls}`);
           expect(part?.getAttribute('data-state'), `${room.id}.${o.id}`).toBe(name);
           expect(el.querySelector('.advb-brace'), `${room.id}.${o.id}`).toBeNull();

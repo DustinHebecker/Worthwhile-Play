@@ -15,14 +15,18 @@ const ways = (s: AdventureState) => waysOf(SC, s, spots(s), available(SC, s)).ma
 const box = (x: number, y: number, w: number, h: number): Hotspot => ({ id: 'x', shape: { x, y, w, h } });
 
 describe('time-room UX (§ 9.8 T3): pure parts', () => {
-  it('effective: an action counts only when it leaves more behind than a beat of waiting would', () => {
+  it('effective: an action counts when it changes something at this moment', () => {
     const duct = played([{ a: 'use', hs: 'duct-door' }]);
     expect(effective(SC, duct, { a: 'use', hs: 'crawl' })).toBe(false);
     expect(effective(SC, duct, { a: 'use', hs: 'back' })).toBe(true);
     expect(effective(SC, duct, { a: 'use', hs: 'nowhere' })).toBe(false);
-    // At the gap but not held: crawling in is undone by the turning fan — the same as waiting.
+    // At the gap: crawling in works now (held or not); once the gap has turned away, it does not.
     const gap = played([{ a: 'use', hs: 'duct-door' }, { a: 'wait', beats: 2 }]);
-    expect(effective(SC, gap, { a: 'use', hs: 'crawl' })).toBe(false);
+    expect(effective(SC, gap, { a: 'use', hs: 'crawl' })).toBe(true);
+    expect(effective(SC, step(SC, gap, { a: 'wait', beats: 1 }).state, { a: 'use', hs: 'crawl' })).toBe(false);
+    // Busy hands do not matter: what would work once they are free counts as the room is now.
+    const inside = step(SC, gap, { a: 'use', hs: 'crawl' }).state;
+    expect(effective(SC, inside, { a: 'use', hs: 'crawl' })).toBe(true);
     const held = played([{ a: 'use', hs: 'duct-door' }, { a: 'wait', beats: 2 }, { a: 'power', power: 'hold', obj: 'fan' }]);
     expect(effective(SC, held, { a: 'use', hs: 'crawl' })).toBe(true);
     // Outside a room (waiting is refused) the action is compared with the state as it is.
@@ -101,8 +105,8 @@ describe('time-room UX (§ 9.8 T3): pure parts', () => {
     expect(keys.some((k) => k.startsWith('hs.duct.fan.'))).toBe(false);
   });
 
-  it('the tips come in the order device, beat, way', () => {
-    expect(COACH_STEPS).toEqual(['power', 'beat', 'way']);
+  it('the tips come in the order time, device, way', () => {
+    expect(COACH_STEPS).toEqual(['flow', 'power', 'way']);
   });
 });
 

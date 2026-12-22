@@ -427,8 +427,8 @@ function roomChecks(c: Compiled, x: Exploration, errors: string[], budget: numbe
 }
 
 const flagOf = (s: AState, f: string): number => s.flags[f] ?? 0;
-/** Lasting effects in use in a state's room run. */
-const inUse = (s: AState): number => Object.keys(s.room?.effects ?? {}).length;
+/** Capacity in use in a state's room run (rewinds take none), leaving out the object a power is put on. */
+const inUse = (s: AState, except: string): number => Object.entries(s.room?.effects ?? {}).filter(([o, p]) => o !== except && p !== 'rewind').length;
 /** Every set of powers, smallest first (bit k = POWERS[k]). */
 const POWER_SETS: readonly (readonly Power[])[] = Array.from({ length: 1 << POWERS.length }, (_, m) => POWERS.filter((_p, k) => (m >> k) % 2 === 1)).sort((a, b) => a.length - b.length);
 
@@ -472,7 +472,7 @@ function fewestPowers(x: Exploration, from: number, id: string, stage: number): 
  */
 function smallestCapacity(x: Exploration, from: number, id: string, stage: number, most: number): number {
   let k = 0;
-  while (k < most && !solvesWithin(x, from, id, stage, (s, a) => a.a !== 'power' || a.power === 'rewind' || inUse(s) < k)) k++;
+  while (k < most && !solvesWithin(x, from, id, stage, (s, a) => a.a !== 'power' || a.power === 'rewind' || inUse(s, a.obj) < k)) k++;
   return k;
 }
 

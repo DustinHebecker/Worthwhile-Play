@@ -17,8 +17,7 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   split the stern open, take the log, rewind the stern whole: what you carry is never pulled back (`mend-plan`). Told
  *   to him (P2), he lets you down to the brig. With the log in hand, he reads it with you: it has a line the station's
  *   copy lacks — "a second stranger came one tide earlier, with a worn device" (clue `second-line`).
- * - **Below the wall** (`late-wall`, time room, real time, **hasten + slow at once, then rewind**, `needs: { powers: 3,
- *   capacity: 2 }`): the stern's old timbers change only while hastened through the years (every stage rests) — rotting,
+ * - **Below the wall** (`late-wall`, time room, **hasten, slow, then rewind**, `needs: { powers: 3 }`): the stern's old timbers change only while hastened through the years (every stage rests) — rotting,
  *   then split, the locker open; hastened one beat further they fall apart and the log goes into the sea. The flood
  *   creeps up into the stern and soaks the log in three beats; slowed, it gives the time to prise the log loose and take
  *   it. Then rewind the stern to whole: the log in your arms stays (rule T4). New: destruction as the means and
@@ -26,11 +25,10 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   Solving gives the log and sets the harbour-late fact `log-saved`; the link `log-kept` carries it to the station's
  *   present (read by nothing yet: the archive copy's missing line, for chapter 9).
  * - **Shipwrights' yard** (`late-yard`, time room, **slow, then hold**, `needs: { powers: 2 }`): the slewing crane's
- *   governor is broken and its jib slews round on its own, two headings with every move — always past the lighter that
- *   will carry the keel block to the dock, never over it at the end of a beat (the lighter lies at an odd heading; hasten
- *   runs eight headings a beat, which is two again). Slowed, it turns one heading a beat and stops over the lighter; then
- *   release the slow and hold it there for the two turns of the winch. New: slow used to *land on* a state the normal
- *   pace skips, not to buy time.
+ *   governor is broken and its jib slews round on its own, two headings a beat — it sweeps past the lighter that will
+ *   carry the keel block to the dock before you can stop it there. Slowed, it turns one heading a beat and stands over the
+ *   lighter for a while; then hold it there for the two turns of the winch. New: slow used to *catch* a state the normal
+ *   pace runs past, not to buy time.
  * - **Lock and dry dock** (`late-lock`, time room, **hold + rewind**, `needs: { powers: 2 }`): the brig, warped to the
  *   lock on the morning's low water, lies on the mud outside the dock and settles deeper with every beat; held, she
  *   stops settling. The flood lifts her, and at high water the capstan heaves her over the sill into the dock — but the
@@ -90,23 +88,20 @@ const box = (...states: string[]): Cond => ({ any: states.map((is) => ({ obj: 'l
  * Below the harbour wall: hasten the stern's timbers until they split, slow the creeping flood meanwhile, prise the log
  * out and take it, then rewind the stern whole (the log in your arms stays, rule T4).
  *
- * Why three powers, two at once (P15/P16): the stern moves only while hastened (two beats to split, a third beat hastened
- * breaks it); prising the log loose and taking it are two more actions. The flood reaches the locker at
- * the end of the third beat at normal speed, so the log is soaked before it is out — unless the flood is slowed by the
- * time the stern splits, which needs the slow and the hasten together in the second beat. The goal wants the stern
- * whole again, and only rewind brings a split stern back.
+ * Why three powers (P15): the stern moves only while hastened (two beats to split; hastened on, it falls apart), prising
+ * the log loose and taking it keep the hands busy for two beats more, and the flood is at the locker before that unless it
+ * is slowed. The goal wants the stern whole again, and only rewind brings a split stern back.
  */
 export const LATE_WALL: TimeRoom = {
   id: 'late-wall',
   scene: 'late-wall',
-  needs: { powers: 3, capacity: 2 },
-  realtime: true,
+  needs: { powers: 3 },
   objects: [
     // The old stern timbers: years go by only while hastened (every state rests), one stage a hastened beat. Marked for
     // slow, hasten and rewind. (Resting stages keep its remembered positions few: one per stage.)
-    { id: 'stern', hs: 'stern', states: STERN, next: { whole: 'rotting', rotting: 'split', split: 'broken', broken: 'broken' }, every: 8, rest: ['whole', 'rotting', 'split'], scalable: true, rewindable: true },
-    // The flood, creeping into the stern: one stage a beat. Marked for slow and hasten (nothing holds the sea).
-    { id: 'flood', hs: 'water', states: FLOOD, next: { dry: 'creeping', creeping: 'rising', rising: 'locker', locker: 'over', over: 'over' }, scalable: true },
+    { id: 'stern', hs: 'stern', states: STERN, next: { whole: 'rotting', rotting: 'split', split: 'broken', broken: 'broken' }, every: 8, rest: ['whole', 'rotting', 'split'], scalable: 'hasten', rewindable: true },
+    // The flood, creeping into the stern: one stage a beat. Marked for slow (nothing holds the sea).
+    { id: 'flood', hs: 'water', states: FLOOD, next: { dry: 'creeping', creeping: 'rising', rising: 'locker', locker: 'over', over: 'over' }, scalable: 'slow' },
     // The log in its oilcloth, in the stern locker (not marked).
     { id: 'log-box', hs: 'locker', states: LOG_BOX, next: stay(LOG_BOX) }
   ],
@@ -131,12 +126,11 @@ const BLOCK = ['hanging', 'lowered', 'landed'] as const;
 const overLighter: Cond = { obj: 'jib', is: 'lighter' };
 
 /**
- * The shipwrights' yard: the crane's jib slews round on its own, two headings a beat (`every: 1`); hastened, eight —
- * two again in a round of six. So at the end of a beat it is never over the lighter (an odd heading) unless it has been
- * slowed. Slow it until it stops over the lighter, then release the slow and hold it there for two turns of the winch.
+ * The shipwrights' yard: the crane's jib slews round on its own, two headings a beat (`every: 1`): over the lighter it is
+ * only in passing. Slow it until it stands over the lighter, then hold it there for two turns of the winch.
  *
- * Why both powers (P15): hold alone (or with hasten) only ever finds the jib at an even heading; slow alone finds it over
- * the lighter for one beat, but lowering the block and setting it down are two actions, and the jib moves on between.
+ * Why both powers (P15): beat by beat, the jib unslowed is never seen over the lighter, so hold alone does not find it
+ * there (a very quick hand may); slow alone finds it there for one beat, but the block needs two turns of the winch.
  */
 export const LATE_YARD: TimeRoom = {
   id: 'late-yard',

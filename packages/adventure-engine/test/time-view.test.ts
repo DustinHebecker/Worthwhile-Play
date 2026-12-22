@@ -2,9 +2,18 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createTestContext } from '@wp/testing';
 import type { GameModule } from '@wp/game-core';
-import { ADVENTURE_UI_MESSAGES, initialState, step, TEMPO_MS, type Action, type AdventureState, type Scheduler } from '../src';
+import { ADVENTURE_UI_MESSAGES, BEAT_MS, compile, initialState, step, TEMPO, TICKS, type Action, type Adventure, type AdventureState, type Scheduler } from '../src';
 import { fixtureGame } from './game';
+import { CRANE, CRANE_WALKTHROUGH } from './crane';
 import { SC, STATION, STATION_WALKTHROUGH } from './station';
+import { twin as twinFans, twinRoom } from './twin';
+
+/** The twin fans with a third one: two effects at once, three things to hold. */
+const TWIN = ((): Adventure => {
+  const adv = twinFans();
+  const room = twinRoom();
+  return { ...adv, time: { ...adv.time!, rooms: [{ ...room, objects: [...room.objects, { id: 'fan-c', hs: 'back', states: ['a', 'b'], next: { a: 'b', b: 'a' }, holdable: true }] }] } };
+})();
 
 /** A clock that never runs by itself: the test fires its ticks. */
 function manualClock() {
@@ -27,8 +36,8 @@ const played = (actions: readonly Action[]): AdventureState =>
     return r.state;
   }, initialState(SC, 1));
 
-/** In the garden: the first 12 walkthrough actions (duct and lab solved, hasten and rewind granted). */
-const GARDEN_ENTRY = STATION_WALKTHROUGH.slice(0, 12);
+/** In the garden: the first 13 walkthrough actions (duct and lab solved, hasten and rewind granted). */
+const GARDEN_ENTRY = STATION_WALKTHROUGH.slice(0, 13);
 
 let mc = manualClock();
 // One module (its texts preloaded once); its clock hands every timer to the current test's manual clock.
@@ -57,7 +66,9 @@ const setup = (opts: { reducedMotion?: boolean; from?: AdventureState } = {}) =>
   const at = (hs: string, verb: string) => (click(`hs-${hs}`), click(`act-${verb}-${hs}`));
   const state = () => inst.serialize();
   const run = () => state().time?.room;
-  return { ctx, inst, root, q, click, at, state, run };
+  const beat = () => (run()?.ticks ?? NaN) / TICKS;
+  const tap = (hs: string) => q(`spot-${hs}`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  return { ctx, inst, root, q, click, at, state, run, beat, tap };
 };
 
 /** Opens a place's menu in the list of things (if not open yet) and presses one of its buttons. */
@@ -89,7 +100,8 @@ describe('time bar and the device in words', () => {
     const v = setup();
     v.at('duct-door', 'use');
     expect(v.q('time-beat')?.textContent).toBe('Beat: 0');
-    expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 0 of 1');
+    // A device that manages one thing at a time does not count.
+    expect(v.q('time-capacity')).toBeNull();
     expect(v.q('time-state-fan')?.textContent).toBe('en:obj.fan.p0');
     expect(v.q('time-obj-fan')?.getAttribute('aria-label')).toBe('en:hs.duct.fan.name');
     const mark = v.q('time-marked-fan');
@@ -105,10 +117,35 @@ describe('time bar and the device in words', () => {
     expect(v.q('mark-passage')).toBeNull();
   });
 
-  it('a capacity is shown only once a lasting power is granted', () => {
-    const v = setup({ from: { ...played([{ a: 'use', hs: 'duct-door' }]), flags: { capacity: 1 } } });
-    expect(v.q('time-beat')).not.toBeNull();
-    expect(v.q('time-capacity')).toBeNull();
+  it('the effects in use are counted as soon as the device manages more than one', () => {
+    const s = played([{ a: 'use', hs: 'duct-door' }]);
+    const v = setup({ from: { ...s, flags: { ...s.flags, capacity: 2 } } });
+    expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 0 of 2');
+    v.click('desk-hold-fan');
+    expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 1 of 2');
+  });
+
+  it('the switches: one row per marked thing with its state and its powers, pressed while on; the same button lets go', () => {
+    const v = setup({ from: played(GARDEN_ENTRY) });
+    const rows = [...(v.q('desk')?.querySelectorAll('li') ?? [])];
+    expect(rows.map((x) => [x.getAttribute('role'), x.getAttribute('aria-label')])).toEqual([['group', 'en:hs.garden.vine.name'], ['group', 'en:hs.garden.cell.name']]);
+    expect(v.q('desk-state-vine')?.textContent).toBe('en:obj.vine.sprout');
+    expect([...v.root.querySelectorAll('[data-testid^="desk-"][data-testid$="-cell"]')].map((e) => e.getAttribute('data-testid'))).toEqual(['desk-state-cell', 'desk-slow-cell', 'desk-hasten-cell']);
+    const hasten = v.q('desk-hasten-cell');
+    expect([hasten?.textContent, hasten?.getAttribute('aria-pressed')]).toEqual(['≫ Hasten', 'false']);
+    v.click('desk-hasten-cell');
+    expect(v.run()?.effects).toEqual({ cell: 'hasten' });
+    expect(v.q('desk-hasten-cell')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(v.q('desk-hasten-cell'));
+    // Another power takes its place; pressing the one that is on lets go.
+    v.click('desk-slow-cell');
+    expect(v.run()?.effects).toEqual({ cell: 'slow' });
+    v.click('desk-slow-cell');
+    expect(v.run()?.effects).toEqual({});
+    // No switch for what the player has no power over yet, none for things that carry no mark.
+    const duct = setup();
+    duct.at('duct-door', 'use');
+    expect([...duct.root.querySelectorAll('[data-testid^="desk-"]')].map((e) => e.getAttribute('data-testid'))).toEqual(['desk-state-fan', 'desk-hold-fan']);
   });
 });
 
@@ -123,7 +160,6 @@ describe('the device in the menu of a place', () => {
     // Slow is granted but the fan is not marked for it: not offered at all (no disabled clutter).
     expect(v.q('time-slow-fan')).toBeNull();
     expect(v.q('time-hasten-fan')).toBeNull();
-    expect(v.q('time-frames-fan')).toBeNull();
     // The device part comes first, before the verbs.
     const ids = [...(v.q('hs-fan')?.parentElement?.querySelectorAll('[data-testid]') ?? [])].map((e) => e.getAttribute('data-testid'));
     expect(ids.indexOf('time-hold-fan')).toBeLessThan(ids.indexOf('act-examine-fan'));
@@ -133,26 +169,23 @@ describe('the device in the menu of a place', () => {
     expect(v.root.querySelector('[data-testid^="time-hold-"], [data-testid^="time-slow-"]')).toBeNull();
   });
 
-  it('a power dispatches its action; the effect shows in the menu, as a badge on the picture and in words; capacity counts it', () => {
+  it('a power dispatches its action; the effect shows in the menu, as a badge on the picture and in words', () => {
     const v = setup();
     v.at('duct-door', 'use');
     inMenu(v, 'fan', 'time-hold-fan');
     expect(v.run()?.effects).toEqual({ fan: 'hold' });
-    // From the list, the menu stays open: the release replaces the power.
+    // From the list, the menu stays open: the power is a switch, pressed now.
     expect(v.q('menu-state-fan')?.textContent).toBe('en:obj.fan.p0 · ‖ held');
-    expect(v.q('time-hold-fan')).toBeNull();
-    expect(v.q('time-release-fan')?.textContent).toBe('✕ Let go (held)');
+    expect(v.q('time-hold-fan')?.getAttribute('aria-pressed')).toBe('true');
     expect(v.q('time-effect-fan')?.textContent).toBe('‖ held');
-    expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 1 of 1');
     // On the picture: the badge replaces the mark.
     expect(v.q('mark-fan')).toBeNull();
     const chip = v.q('chip-fan');
     expect(chip?.textContent).toBe('‖ held ✕');
     expect(chip?.getAttribute('aria-label')).toBe('Let go of en:hs.duct.fan.name (held)');
-    const beat = v.run()?.beat;
-    v.click('time-release-fan');
+    v.click('time-hold-fan');
     expect(v.run()?.effects).toEqual({});
-    expect(v.run()?.beat).toBe(beat);
+    expect(v.beat()).toBe(0);
     expect(v.q('time-effect-fan')).toBeNull();
     expect(v.q('chip-fan')).toBeNull();
     expect(v.ctx.saveRequests()).toBe(3);
@@ -167,93 +200,134 @@ describe('the device in the menu of a place', () => {
     expect(v.q('outcome')?.textContent).toContain('en:hs.duct.fan.name released.');
   });
 
-  it('on the picture: a tap on the object opens its popover with the powers; a power closes it', () => {
+  it('on the picture: an item still in hand is not in the way of the device; one made for the place comes first', async () => {
+    const s = { ...played([{ a: 'use', hs: 'duct-door' }]), items: ['cap'], selected: 'cap' };
+    const v = setup({ from: s });
+    v.tap('fan');
+    expect(v.run()?.effects).toEqual({ fan: 'hold' });
+    const fits: Adventure = { ...STATION, items: [{ id: 'cap' }], scenes: STATION.scenes.map((sc) => ({ ...sc, hotspots: sc.hotspots.map((hs) => (hs.id === 'fan' ? { ...hs, items: { cap: [{}] } } : hs)) })) };
+    const ctx = createTestContext(module as GameModule<unknown>);
+    const made = fixtureGame(undefined, fits);
+    await made.preload?.('en');
+    const inst = made.create({ ...ctx.context, reducedMotion: true });
+    inst.restore(s);
+    ctx.context.root.querySelector('[data-testid="spot-fan"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(ctx.context.root.querySelector('[data-testid="popover"]')).not.toBeNull();
+    expect((inst.serialize() as AdventureState).time?.room?.effects).toEqual({});
+  });
+
+  it('on the picture: a tap on a thing with one power puts it on at once, the next tap lets go', () => {
     const v = setup();
     v.at('duct-door', 'use');
-    v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const pop = v.q('popover');
-    expect(pop?.querySelector('[data-testid="time-hold-fan"]')).not.toBeNull();
-    expect(pop?.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.fan.p0');
-    v.click('time-hold-fan');
+    v.tap('fan');
     expect(v.run()?.effects).toEqual({ fan: 'hold' });
     expect(v.q('popover')).toBeNull();
     expect(v.q('chip-fan')).not.toBeNull();
+    expect(v.q('outcome')?.textContent).toContain('en:hs.duct.fan.name held.');
+    v.tap('fan');
+    expect(v.run()?.effects).toEqual({});
+    expect(v.q('popover')).toBeNull();
   });
 
-  it('capacity full: the powers say whom to let go of, and that release is right there', () => {
+  it('on the picture: a thing with several powers opens them; choosing one closes them; under an effect a tap lets go', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
-    inMenu(v, 'cell', 'time-hasten-cell');
-    expect(v.q('time-capacity')?.textContent).toBe('Effects in use: 1 of 1');
-    v.click('hs-cell');
-    v.click('hs-vine');
-    for (const p of ['hold', 'slow', 'hasten']) {
-      expect(v.q(`time-${p}-vine`)?.getAttribute('aria-disabled'), p).toBe('true');
-      expect(v.q(`time-${p}-vine`)?.querySelector('.wp-adv__why')?.textContent, p).toBe('let go of en:hs.garden.cell.name first');
-    }
-    expect(v.q('time-letgo-cell')?.textContent).toBe('✕ Let go of en:hs.garden.cell.name (hastened)');
-    v.click('time-slow-vine');
-    expect(v.q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.capacity']);
+    v.tap('cell');
+    const pop = v.q('popover');
+    expect([...(pop?.querySelectorAll('[data-testid^="time-"]') ?? [])].map((e) => e.getAttribute('data-testid'))).toEqual(['time-slow-cell', 'time-hasten-cell']);
+    expect(pop?.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.cell.empty');
+    v.click('time-hasten-cell');
     expect(v.run()?.effects).toEqual({ cell: 'hasten' });
-    v.click('time-letgo-cell');
+    expect(v.q('popover')).toBeNull();
+    v.tap('cell');
     expect(v.run()?.effects).toEqual({});
-    expect(v.q('time-letgo-cell')).toBeNull();
-    expect(v.q('time-slow-vine')?.getAttribute('aria-disabled')).toBeNull();
+    expect(v.q('popover')).toBeNull();
+  });
+
+  it('on the picture: a marked thing the player has no power over yet opens its place like any other', () => {
+    const s = played([{ a: 'use', hs: 'duct-door' }]);
+    const v = setup({ from: { ...s, flags: { capacity: 1 } } });
+    v.tap('fan');
+    expect(v.q('popover')?.querySelector('[data-testid="act-examine-fan"]')).not.toBeNull();
+    expect(v.run()?.effects).toEqual({});
+  });
+
+  it('a device that manages one thing at a time lets go of it by itself when the power goes on another', () => {
+    const v = setup({ from: played(GARDEN_ENTRY) });
+    v.click('desk-hasten-cell');
+    expect(v.q('desk-slow-vine')?.getAttribute('aria-disabled')).toBeNull();
+    v.click('desk-slow-vine');
+    expect(v.run()?.effects).toEqual({ vine: 'slow' });
+  });
+
+  it('with every effect in use, a power says whom to let go of, and pressing it explains', async () => {
+    const twin = fixtureGame(undefined, TWIN);
+    await twin.preload?.('en');
+    const c = compile(TWIN);
+    const start = step(c, initialState(c, 1), { a: 'use', hs: 'door' }).state;
+    const ctx = createTestContext(twin as GameModule<unknown>);
+    const inst = twin.create(ctx.context);
+    inst.restore(start);
+    const q = (id: string) => ctx.context.root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    q('desk-hold-fan-a')?.click();
+    q('desk-hold-fan-b')?.click();
+    expect(inst.serialize().time?.room?.effects).toEqual({ 'fan-a': 'hold', 'fan-b': 'hold' });
+    expect(q('desk-hold-fan-c')?.getAttribute('aria-disabled')).toBe('true');
+    expect(q('desk-hold-fan-c')?.querySelector('.wp-adv__why')?.textContent).toMatch(/^let go of .*, .* first$/);
+    q('desk-hold-fan-c')?.click();
+    expect(q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.capacity']);
+    expect(inst.serialize().time?.room?.effects).toEqual({ 'fan-a': 'hold', 'fan-b': 'hold' });
   });
 });
 
 describe('waiting and resetting', () => {
-  it('Next beat (also the key N) lets one beat pass; several beats wait in the closed "More"', () => {
+  it('time by hand: "One beat on" (also the key N) lives in the closed "More" and lets exactly one beat pass', () => {
     const v = setup();
     v.at('duct-door', 'use');
+    const more = v.q('time-more');
+    expect(more?.tagName).toBe('DETAILS');
+    expect(more?.hasAttribute('open')).toBe(false);
+    expect(more?.querySelector('summary')?.textContent).toBe('More: step by step, tempo');
     const next = v.q('time-wait-1');
-    expect(next?.textContent).toBe('Next beat ▸ N');
+    expect(more?.contains(next)).toBe(true);
+    expect(next?.textContent).toBe('One beat on N');
     expect(next?.getAttribute('aria-keyshortcuts')).toBe('N');
-    expect(next?.classList.contains('wp-adv__btn--primary')).toBe(true);
     v.click('time-wait-1');
     expect(v.q('time-beat')?.textContent).toBe('Beat: 1');
     expect(v.q('time-state-fan')?.textContent).toBe('en:obj.fan.p1');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
-    expect(v.run()?.beat).toBe(2);
+    expect(v.beat()).toBe(2);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'N', bubbles: true }));
-    expect(v.run()?.beat).toBe(3);
-    const more = v.q('time-more');
-    expect(more?.tagName).toBe('DETAILS');
-    expect(more?.hasAttribute('open')).toBe(false);
-    expect(more?.querySelector('summary')?.textContent).toBe('More: wait several beats');
-    const select = v.q('time-wait-count') as HTMLSelectElement;
-    expect(more?.contains(select)).toBe(true);
-    expect([...select.options].map((o) => o.value)).toEqual(Array.from({ length: 23 }, (_, i) => String(i + 2)));
-    expect(select.closest('label')?.textContent).toContain('Beats:');
-    select.value = '24';
-    select.dispatchEvent(new Event('change'));
-    v.click('time-wait');
-    expect(v.run()?.beat).toBe(27);
-    expect((v.q('time-wait-count') as HTMLSelectElement).value).toBe('24');
+    expect(v.beat()).toBe(3);
+    expect(mc.timers).toEqual([]);
   });
 
-  it('the key N does nothing with a modifier, while choosing in a field, outside a time room, or while paused', () => {
+  it('the keys N and P do nothing with a modifier, while typing, outside a time room, or while paused', () => {
     const v = setup();
     const press = (init: KeyboardEventInit, target: EventTarget = document) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
     press({ key: 'n' });
+    press({ key: 'p' });
     expect(v.state().actions).toBe(0);
     v.at('duct-door', 'use');
-    press({ key: 'n', ctrlKey: true });
-    press({ key: 'n', metaKey: true });
-    press({ key: 'n', altKey: true });
+    for (const key of ['n', 'p']) {
+      press({ key, ctrlKey: true });
+      press({ key, metaKey: true });
+      press({ key, altKey: true });
+      press({ key }, v.q('reveal') as HTMLElement);
+      const handled = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      handled.preventDefault();
+      document.dispatchEvent(handled);
+    }
     press({ key: 'm' });
-    press({ key: 'n' }, v.q('time-wait-count') as HTMLElement);
-    expect(v.run()?.beat).toBe(0);
-    const handled = new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true });
-    handled.preventDefault();
-    document.dispatchEvent(handled);
-    expect(v.run()?.beat).toBe(0);
+    expect(v.beat()).toBe(0);
+    expect(mc.timers).toEqual([]);
     v.inst.pause();
     press({ key: 'n' });
-    expect(v.run()?.beat).toBe(0);
+    press({ key: 'p' });
+    expect(v.beat()).toBe(0);
     v.inst.resume();
     v.q('time-reset')?.focus();
     press({ key: 'n' });
-    expect(v.run()?.beat).toBe(1);
+    expect(v.beat()).toBe(1);
     // The focus stays where the player had it.
     expect(document.activeElement).toBe(v.q('time-reset'));
     v.inst.dispose();
@@ -266,7 +340,7 @@ describe('waiting and resetting', () => {
     v.click('time-wait-1');
     inMenu(v, 'fan', 'time-hold-fan');
     v.click('time-reset');
-    expect(v.run()).toEqual({ id: 'duct', beat: 0, objects: { fan: 0, passage: 0 }, effects: {}, history: {} });
+    expect(v.run()).toEqual({ id: 'duct', ticks: 0, busy: 0, objects: { fan: 0, passage: 0 }, effects: {}, history: {} });
     expect(v.q('time-beat')?.textContent).toBe('Beat: 0');
     // A reset is not a change the room made: no "what changed" line.
     expect(v.q('outcome')?.textContent).toBe('');
@@ -277,6 +351,7 @@ describe('waiting and resetting', () => {
     v.at('lab-door', 'use');
     expect(v.q('time-failed')).toBeNull();
     v.at('plate', 'use');
+    v.click('time-wait-1');
     v.click('time-wait-1');
     expect(v.q('outcome')?.firstElementChild?.textContent).toBe('en:room.lab.failed.0');
     const failed = v.q('time-failed');
@@ -292,7 +367,8 @@ describe('waiting and resetting', () => {
   it('a solved room shows its text in the outcome; the bar goes with the room', () => {
     const v = setup();
     v.at('duct-door', 'use');
-    v.click('time-wait');
+    v.click('time-wait-1');
+    v.click('time-wait-1');
     inMenu(v, 'fan', 'time-hold-fan');
     v.at('crawl', 'use');
     v.at('crawl', 'use');
@@ -307,7 +383,7 @@ describe('waiting and resetting', () => {
     const v = setup({ from: old });
     expect(v.q('time-state-fan')?.textContent).toBe('en:obj.fan.p0');
     v.click('time-wait-1');
-    expect(v.run()?.beat).toBe(1);
+    expect(v.beat()).toBe(1);
   });
 });
 
@@ -339,44 +415,67 @@ describe('ways on, in the picture', () => {
     expect(v.q('spot-crawl')?.getAttribute('class')).not.toContain('wp-adv__spot--device');
     // Pressing a closed way still tries it (and says why nothing happens).
     v.click('way-crawl');
-    expect(v.run()?.beat).toBe(1);
+    expect(v.run()?.busy).toBe(TICKS);
     expect(v.q('outcome')?.textContent).toContain('en:hs.duct.crawl.use.2');
   });
 
-  it('a way the room undoes (pushed back to where you were) still says so in words, every time', () => {
+  it('a way is open while it works: the gap comes down, and the way through lights up; it closes with the gap', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    const open = () => v.q('way-crawl')?.classList.contains('wp-adv__way--open');
+    expect(open()).toBe(false);
+    v.click('time-play');
+    mc.fire(2 * TICKS - 1);
+    expect(open()).toBe(false);
+    mc.fire();
+    expect(open()).toBe(true);
+    // It is time that opened it, not the player: no pulse.
+    expect(v.q('way-crawl')?.classList.contains('wp-adv__way--fresh')).toBe(false);
+    mc.fire(TICKS);
+    expect(open()).toBe(false);
+  });
+
+  it('a way the room undoes (the turning fan pushes you back) says so in words', () => {
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait-1');
     v.click('time-wait-1');
-    const lines = (): string[] => [...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
-    for (let i = 0; i < 2; i++) {
-      expect(v.run()?.objects['fan']).toBe(2 * 2);
-      const before = v.run()?.objects['passage'];
-      v.click('way-crawl');
-      // Crawled in, and the turning fan put the passage back as it was: no change, yet its state is reported.
-      expect(v.run()?.objects['passage']).toBe(before);
-      expect(lines()[0]).toBe('en:hs.duct.crawl.use.1');
-      expect(lines().some((l) => l.includes('en:obj.passage.out'))).toBe(true);
-      // Round the fan's cycle to its gap again.
-      for (let k = 0; k < 3; k++) v.click('time-wait-1');
-    }
+    v.click('way-crawl');
+    expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.inside');
+    v.click('time-wait-1');
+    expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.out');
+    expect(v.q('outcome')?.textContent).toContain('en:hs.duct.crawl.name – en:obj.passage.out');
+  });
+
+  it('something you carry is used on a marked thing through its menu', async () => {
+    const crane = fixtureGame(undefined, CRANE);
+    await crane.preload?.('en');
+    const ctx = createTestContext(crane as GameModule<unknown>);
+    const inst = crane.create(ctx.context);
+    const c = compile(CRANE);
+    inst.restore(CRANE_WALKTHROUGH.slice(0, 4).reduce((s, a) => step(c, s, a).state, initialState(c, 1)));
+    const q = (id: string) => ctx.context.root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    // The crate is a marked thing: it keeps its own tap (rewind); the cargo is put on it through the inventory.
+    expect(q('way-crate')).toBeNull();
+    q('item-cargo')?.click();
+    q('spot-crate')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(q('popover')?.querySelector('[data-testid="act-useItem-crate"]')).not.toBeNull();
+    q('act-useItem-crate')?.click();
+    expect(inst.serialize().time?.room?.objects['load']).toBe(8);
   });
 
   it('a way the last action made possible pulses once (no badge) and a neutral line says so; the next action clears it', () => {
     const v = setup();
-    v.at('duct-door', 'use');
-    v.click('time-wait');
-    expect(v.q('way-crawl')?.classList.contains('wp-adv__way--closed')).toBe(true);
-    inMenu(v, 'fan', 'time-hold-fan');
-    const crawl = v.q('way-crawl');
-    expect(crawl?.classList.contains('wp-adv__way--open')).toBe(true);
-    expect(crawl?.classList.contains('wp-adv__way--fresh')).toBe(true);
-    expect(crawl?.textContent).toBe('en:hs.duct.crawl.way.use ▸');
-    expect([...(v.q('outcome')?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual(['Beat 3: en:hs.duct.fan.name held.', 'You could try now: en:hs.duct.crawl.way.use']);
-    v.click('way-crawl');
-    expect(v.q('way-crawl')?.classList.contains('wp-adv__way--fresh')).toBe(false);
-    expect(v.q('time-state-passage')?.textContent).toBe('en:obj.passage.inside');
-    v.click('way-crawl');
+    v.at('lab-door', 'use');
+    expect(v.q('way-sample')?.classList.contains('wp-adv__way--closed')).toBe(true);
+    v.click('way-plate');
+    const sample = v.q('way-sample');
+    expect(sample?.classList.contains('wp-adv__way--open')).toBe(true);
+    expect(sample?.classList.contains('wp-adv__way--fresh')).toBe(true);
+    expect(v.q('outcome')?.textContent).toContain('You could try now: en:hs.lab.sample.way.take');
+    v.click('time-reset');
+    expect(v.root.querySelector('.wp-adv__way--fresh')).toBeNull();
+    v.click('way-back');
     expect(v.state().scene).toBe('hall');
     expect(v.root.querySelector('.wp-adv__way')).toBeNull();
     expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--time')).toBe(false);
@@ -396,6 +495,7 @@ describe('ways on, in the picture', () => {
     expect(sample?.classList.contains('wp-adv__way--closed')).toBe(true);
     v.click('way-plate');
     expect(v.q('way-sample')?.classList.contains('wp-adv__way--open')).toBe(true);
+    mc.fire(TICKS);
     v.click('way-sample');
     expect(v.q('time-state-sample')?.textContent).toBe('en:obj.sample.carried');
   });
@@ -489,27 +589,21 @@ describe('ways on, in the picture', () => {
     try {
       const v = setup();
       v.at('duct-door', 'use');
-      v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      v.tap('crawl');
       const sheet = v.q('popover') as HTMLElement;
       expect(sheet.classList.contains('wp-adv__menu--sheet')).toBe(true);
       expect(sheet.classList.contains('wp-adv__menu--pop')).toBe(false);
       // Outside the picture, right after it, in the same figure: the picture (and the fan's state) stays uncovered.
       expect(sheet.previousElementSibling?.classList.contains('wp-adv__stage')).toBe(true);
       expect(sheet.parentElement?.tagName).toBe('FIGURE');
-      expect(v.q('spot-fan')?.classList.contains('wp-adv__spot--linked')).toBe(true);
+      expect(v.q('spot-crawl')?.classList.contains('wp-adv__spot--linked')).toBe(true);
       expect(sheet.style.getPropertyValue('--wp-adv-notch')).not.toBe('');
-      // The same group, state and powers; Escape closes it like the popover.
+      // The same group and state; Escape closes it like the popover.
       expect(sheet.getAttribute('role')).toBe('group');
-      expect(sheet.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.fan.p0');
-      expect(sheet.querySelector('[data-testid="time-hold-fan"]')).not.toBeNull();
+      expect(sheet.querySelector('.wp-adv__pop-state')?.textContent).toBe('en:obj.passage.out');
       v.root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(v.q('popover')).toBeNull();
-      expect(v.q('spot-fan')?.classList.contains('wp-adv__spot--linked')).toBe(false);
-      // A power chosen there closes it, as on the picture.
-      v.q('spot-fan')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      v.click('time-hold-fan');
-      expect(v.run()?.effects).toEqual({ fan: 'hold' });
-      expect(v.q('popover')).toBeNull();
+      expect(v.q('spot-crawl')?.classList.contains('wp-adv__spot--linked')).toBe(false);
       // A wide picture: the popover on the picture, next to the place, as before.
       boxes.set('wp-adv__stage', new DOMRect(0, 0, 958, 539));
       v.click('time-wait-1');
@@ -532,18 +626,19 @@ describe('ways on, in the picture', () => {
 });
 
 describe('first-time tips', () => {
-  it('walk through device, beat and way once, each done by doing it; then they are gone', () => {
+  it('walk through time, device and way once, each done by doing it; then they are gone', () => {
     const v = setup();
     v.at('duct-door', 'use');
     const tip = () => v.q('coach')?.querySelector('p')?.textContent;
-    expect(tip()).toBe(`Tip 1 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.power']}`);
+    expect(tip()).toBe(`Tip 1 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.flow']}`);
     expect(v.q('coach')?.getAttribute('aria-label')).toBe('Tips for time rooms');
+    expect(v.q('time-play')?.classList.contains('wp-adv__coach-target')).toBe(true);
+    v.click('time-play');
+    mc.fire(2 * TICKS);
+    v.click('time-play');
+    expect(tip()).toBe(`Tip 2 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.power']}`);
     expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--coach')).toBe(true);
-    v.click('time-wait-1');
-    v.click('time-wait-1');
-    // Waiting first did the second tip; the first is still open.
-    expect(tip()).toContain('Tip 1 of 3');
-    inMenu(v, 'fan', 'time-hold-fan');
+    v.tap('fan');
     expect(tip()).toBe(`Tip 3 of 3: ${ADVENTURE_UI_MESSAGES.en?.['adv.coach.way']}`);
     expect(v.q('way-crawl')?.classList.contains('wp-adv__coach-target')).toBe(true);
     expect(v.root.querySelector('.wp-adv__picture')?.classList.contains('wp-adv__picture--coach')).toBe(false);
@@ -551,30 +646,29 @@ describe('first-time tips', () => {
     expect(v.q('coach')).toBeNull();
   });
 
-  it('Got it moves on (Next beat is pointed at); No more tips ends them', () => {
+  it('Got it moves on; No more tips ends them', () => {
     const v = setup();
     v.at('duct-door', 'use');
     v.click('coach-next');
     expect(v.q('coach')?.textContent).toContain('Tip 2 of 3');
-    expect(v.q('time-wait-1')?.classList.contains('wp-adv__coach-target')).toBe(true);
+    expect(v.q('time-play')?.classList.contains('wp-adv__coach-target')).toBe(false);
     v.click('coach-off');
     expect(v.q('coach')).toBeNull();
-    expect(document.activeElement).toBe(v.q('time-wait-1'));
-    expect(v.q('time-wait-1')?.classList.contains('wp-adv__coach-target')).toBe(false);
+    expect(document.activeElement).toBe(v.q('time-play'));
   });
 
   it('a reloaded room skips what it shows was done; no tips once a time room was solved', () => {
     const held = setup({ from: played([{ a: 'use', hs: 'duct-door' }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hold', obj: 'fan' }]) });
     expect(held.q('coach')?.textContent).toContain('Tip 3 of 3');
     held.inst.dispose();
-    const later = setup({ from: played([...STATION_WALKTHROUGH.slice(0, 5), { a: 'use', hs: 'lab-door' }]) });
+    const later = setup({ from: played([...STATION_WALKTHROUGH.slice(0, 6), { a: 'use', hs: 'lab-door' }]) });
     expect(later.q('time-bar')).not.toBeNull();
     expect(later.q('coach')).toBeNull();
   });
 
   it('the tips exist in all 16 locales with their placeholders', () => {
     for (const [locale, m] of Object.entries(ADVENTURE_UI_MESSAGES)) {
-      for (const k of ['power', 'beat', 'way', 'next', 'off', 'title']) expect(m?.[`adv.coach.${k}`], `${locale} ${k}`).toBeTruthy();
+      for (const k of ['flow', 'power', 'way', 'next', 'off', 'title']) expect(m?.[`adv.coach.${k}`], `${locale} ${k}`).toBeTruthy();
       expect(m?.['adv.coach.count'], locale).toMatch(/\{n\}.*\{of\}|\{of\}.*\{n\}/);
       expect(m?.['adv.time.letGo'], locale).toContain('{obj}');
       expect(m?.['adv.time.why.capacityOf'], locale).toContain('{names}');
@@ -584,300 +678,324 @@ describe('first-time tips', () => {
   });
 });
 
-describe('rewind frames', () => {
-  it('in the list: remembered changes newest first, each a button that rewinds to it', () => {
+describe('rewinding', () => {
+  it('is a switch: the thing runs back while it is on; before it has changed, the switch says why not', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
-    v.click('hs-vine');
-    expect(v.q('time-frames-vine')?.textContent).toBe('↺ Rewind: nothing remembered yet – it has not changed in this room.');
+    const rewind = () => v.q('desk-rewind-vine');
+    expect(rewind()?.getAttribute('aria-disabled')).toBe('true');
+    expect(rewind()?.textContent).toBe('↺ Rewind has not changed yet'.replace('Rewind has', 'Rewindhas'));
+    v.click('desk-rewind-vine');
+    expect(v.q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.beyond-memory']);
     v.click('time-wait-1');
     v.click('time-wait-1');
-    const frames = [...(v.q('time-frames-vine')?.querySelectorAll('button') ?? [])];
-    expect(frames.map((b) => b.getAttribute('data-testid'))).toEqual(['time-rewind-vine-1', 'time-rewind-vine-2']);
-    expect(frames.map((b) => b.textContent)).toEqual(['↺ Back 1: en:obj.vine.vine', '↺ Back 2: en:obj.vine.sprout']);
-    expect(v.q('time-frames-vine')?.getAttribute('role')).toBe('group');
-    expect(v.q('time-frames-vine')?.getAttribute('aria-label')).toBe('Rewind en:hs.garden.vine.name: what the device remembers, newest first');
-    v.click('time-rewind-vine-1');
-    expect(v.q('time-state-vine')?.textContent).toBe('en:obj.vine.vine');
-    expect(v.run()?.history['vine']).toEqual([2, 4]);
+    expect(v.q('desk-state-vine')?.textContent).toBe('en:obj.vine.withered');
+    expect(rewind()?.getAttribute('aria-disabled')).toBeNull();
+    v.click('desk-rewind-vine');
+    expect(rewind()?.getAttribute('aria-pressed')).toBe('true');
+    expect(v.q('chip-vine')?.textContent).toBe('↺ running backwards ✕');
+    expect(v.q('outcome')?.textContent).toContain('en:hs.garden.vine.name runs backwards.');
+    v.click('time-play');
+    mc.fire(TICKS);
+    expect(v.q('desk-state-vine')?.textContent).toBe('en:obj.vine.vine');
+    v.click('desk-rewind-vine');
+    expect(v.run()?.effects).toEqual({});
+    expect(v.run()?.history['vine']).toEqual([1, 2]);
   });
 
-  it('on the picture: a second step, like the clues, with a way back', () => {
+  it('takes no slot: with one effect in use, a rewind goes on as well and lets go of nothing', () => {
     const v = setup({ from: played(GARDEN_ENTRY) });
+    v.click('desk-hasten-cell');
     v.click('time-wait-1');
-    v.click('time-wait-1');
-    const tap = (id: string) => v.q(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    tap('spot-vine');
-    expect(v.q('popover')?.querySelector('[data-testid="time-rewind-vine-1"]')).toBeNull();
-    expect(v.q('time-rewind-open-vine')?.textContent).toBe('↺ Rewind …');
-    v.click('time-rewind-open-vine');
-    expect(v.q('popover')?.querySelector('[data-testid="time-rewind-vine-2"]')).not.toBeNull();
-    expect(v.q('time-hold-vine')).toBeNull();
-    v.click('back-vine');
-    expect(v.q('time-hold-vine')).not.toBeNull();
-    v.click('time-rewind-open-vine');
-    v.click('time-rewind-vine-2');
-    expect(v.run()?.history['vine']).toEqual([2]);
-    expect(v.q('popover')).toBeNull();
-    // Nothing remembered yet: the popover says so in place of the second step.
-    const w = setup({ from: played(GARDEN_ENTRY) });
-    w.q('spot-vine')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(w.q('time-rewind-open-vine')).toBeNull();
-    expect(w.q('time-frames-vine')?.textContent).toContain('nothing remembered yet');
-  });
-
-  it('an object that is not rewindable has no rewind; one under an effect offers only its release', () => {
-    const v = setup({ from: played(GARDEN_ENTRY) });
-    v.click('hs-cell');
-    expect(v.q('time-frames-cell')).toBeNull();
-    v.click('hs-cell');
-    inMenu(v, 'vine', 'time-hasten-vine');
-    expect(v.q('time-frames-vine')).toBeNull();
-    expect(v.q('time-release-vine')).not.toBeNull();
-  });
-
-  it('keyboard: frames are buttons in reading order; when the pressed frame is gone, focus moves to Next beat', () => {
-    const v = setup({ from: played(GARDEN_ENTRY) });
-    v.click('time-wait-1');
-    v.click('time-wait-1');
-    expect(document.activeElement).toBe(v.q('time-wait-1'));
-    v.click('hs-vine');
-    const frame = v.q('time-rewind-vine-2') as HTMLButtonElement;
-    expect(frame.tagName).toBe('BUTTON');
-    expect(frame.type).toBe('button');
-    frame.focus();
-    frame.click();
-    expect(v.run()?.history['vine']).toEqual([2]);
-    expect(v.q('time-rewind-vine-2')).toBeNull();
-    expect(document.activeElement).toBe(v.q('time-wait-1'));
-    // A power pressed by keyboard hands the focus to the release button that replaces it, and back to the first power.
-    v.click('hs-cell');
-    v.q('time-hasten-cell')?.focus();
-    v.click('time-hasten-cell');
-    expect(document.activeElement).toBe(v.q('time-release-cell'));
-    v.click('time-release-cell');
-    expect(document.activeElement).toBe(v.q('time-slow-cell'));
+    v.click('desk-rewind-vine');
+    expect(v.run()?.effects).toEqual({ cell: 'hasten', vine: 'rewind' });
   });
 });
 
-describe('real-time clock', () => {
+describe('running time', () => {
   const inLab = (opts: { reducedMotion?: boolean } = {}) => {
     const v = setup(opts);
     v.at('lab-door', 'use');
     return v;
   };
 
-  it('only real-time rooms have a clock; it is paused on entry', () => {
+  it('stands still on entry; the big button (key P) lets it run and pauses it, also under reduced motion', () => {
+    for (const reducedMotion of [true, false]) {
+      const v = inLab({ reducedMotion });
+      expect(mc.timers).toEqual([]);
+      const play = v.q('time-play');
+      expect(play?.textContent).toBe('▶ Let time run P');
+      expect(play?.classList.contains('wp-adv__btn--primary')).toBe(true);
+      expect(play?.getAttribute('aria-keyshortcuts')).toBe('P');
+      expect(v.q('time-flow')?.textContent).toBe('Time stands still.');
+      v.click('time-play');
+      expect(mc.timers).toHaveLength(1);
+      expect(v.q('time-play')?.textContent).toBe('❚❚ Pause P');
+      expect(v.q('time-flow')?.textContent).toBe('Time is running.');
+      expect(document.activeElement).toBe(v.q('time-play'));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
+      expect(mc.timers).toEqual([]);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', bubbles: true }));
+      expect(mc.timers).toHaveLength(1);
+      v.inst.dispose();
+      expect(mc.timers).toEqual([]);
+    }
+  });
+
+  it('runs in ticks, four to a beat, at the room\'s own pace or the usual one; it is saved once per beat', () => {
+    const v = inLab();
+    v.click('time-play');
+    // The lab has a pace of its own (a beat of one second).
+    expect(mc.timers.map((x) => x.ms)).toEqual([1000 / TICKS]);
+    const saves = v.ctx.saveRequests();
+    mc.fire(2 * TICKS);
+    expect(v.beat()).toBe(2);
+    expect(v.q('time-beat')?.textContent).toBe('Beat: 2');
+    expect(v.ctx.saveRequests()).toBe(saves + 2);
+    v.at('back', 'use');
+    v.at('duct-door', 'use');
+    v.click('time-play');
+    expect(mc.timers.map((x) => x.ms)).toEqual([BEAT_MS / TICKS]);
+  });
+
+  it('calm tempo; switching while running keeps it running at the new tempo', () => {
+    const v = inLab();
+    expect(v.q('tempo-normal')?.getAttribute('aria-pressed')).toBe('true');
+    v.click('time-play');
+    v.click('tempo-calm');
+    expect(v.q('tempo-calm')?.getAttribute('aria-pressed')).toBe('true');
+    expect(v.q('tempo-normal')?.getAttribute('aria-pressed')).toBe('false');
+    expect(mc.timers.map((x) => x.ms)).toEqual([(1000 * TEMPO.calm) / TICKS]);
+    v.click('time-play');
+    v.click('time-play');
+    expect(mc.timers.map((x) => x.ms)).toEqual([(1000 * TEMPO.calm) / TICKS]);
+  });
+
+  it('starts by itself when the player does something with their hands; powers wait for the player', () => {
+    const v = inLab();
+    v.tap('shutter');
+    expect(v.run()?.effects).toEqual({ shutter: 'slow' });
+    expect(mc.timers).toEqual([]);
+    v.click('way-plate');
+    expect(mc.timers).toHaveLength(1);
+    // An exit is no such thing: the room is left.
+    v.click('way-back');
+    expect(mc.timers).toEqual([]);
+  });
+
+  it('a tap while the hands are busy is kept: it comes next, and the way says so', () => {
+    const v = inLab();
+    v.click('desk-slow-shutter');
+    v.click('way-plate');
+    mc.fire();
+    v.click('way-sample');
+    expect(v.run()?.objects['sample']).toBe(0);
+    expect(v.q('way-sample')?.textContent).toContain('Next: en:hs.lab.sample.way.take');
+    expect(v.q('way-sample')?.classList.contains('wp-adv__way--next')).toBe(true);
+    mc.fire(TICKS - 2);
+    expect(v.run()?.objects['sample']).toBe(0);
+    mc.fire();
+    expect(v.q('time-state-sample')?.textContent).toBe('en:obj.sample.carried');
+    expect(v.q('way-sample')?.classList.contains('wp-adv__way--next')).toBe(false);
+    // Only the last tap is kept; pausing drops it.
+    v.click('way-plate');
+    v.click('way-gate');
+    v.click('time-play');
+    v.click('time-play');
+    mc.fire(2 * TICKS);
+    expect(v.state().time?.stages).toEqual({});
+  });
+
+  it('a step by hand does what the hands were about to do, and time stands still again', () => {
+    const v = inLab();
+    v.click('way-plate');
+    v.click('way-sample');
+    expect(v.run()?.objects['sample']).toBe(0);
+    v.click('time-wait-1');
+    expect(v.q('time-state-sample')?.textContent).toBe('en:obj.sample.carried');
+    expect(mc.timers).toEqual([]);
+  });
+
+  it('a kept tap that has become impossible says so and changes nothing', () => {
+    const v = inLab();
+    v.click('way-plate');
+    v.click('way-plate');
+    expect(v.q('way-plate')?.classList.contains('wp-adv__way--next')).toBe(true);
+    mc.fire(TICKS);
+    expect(v.q('outcome')?.textContent).toBe(ADVENTURE_UI_MESSAGES.en?.['adv.refuse.nothing-happens']);
+    expect(v.beat()).toBe(1);
+  });
+
+  it('time by hand: after a step, acting does not start the running time, and the next action lets its beat pass', () => {
+    const v = inLab();
+    v.click('time-play');
+    v.click('time-wait-1');
+    expect(mc.timers).toEqual([]);
+    expect(v.beat()).toBe(1);
+    v.click('desk-slow-shutter');
+    v.click('way-plate');
+    v.click('way-sample');
+    expect(mc.timers).toEqual([]);
+    expect(v.beat()).toBe(2);
+    expect(v.q('time-state-sample')?.textContent).toBe('en:obj.sample.carried');
+    // Letting time run ends it.
+    v.click('time-play');
+    v.click('time-reset');
+    v.click('way-plate');
+    expect(mc.timers).toHaveLength(1);
+  });
+
+  it('a quiet tick redraws no button (a tap under way is not lost) and keeps the last outcome', () => {
     const v = setup();
     v.at('duct-door', 'use');
-    expect(v.q('clock')).toBeNull();
-    v.at('back', 'use');
-    v.at('lab-door', 'use');
-    expect(v.q('clock-status')?.textContent).toBe('The clock is paused: time passes only when you act.');
-    expect(v.q('clock-start')).not.toBeNull();
-    expect(mc.timers).toEqual([]);
-  });
-
-  it('Start runs it at 2 beats per second, each tick one wait(1) saved like any action; Pause stops it', () => {
-    const v = inLab();
-    const saves = v.ctx.saveRequests();
-    v.click('clock-start');
-    expect(mc.timers.map((x) => x.ms)).toEqual([TEMPO_MS.normal]);
-    expect(TEMPO_MS.normal).toBe(500);
-    expect(v.q('clock-status')?.textContent).toBe('The clock is running: time passes on its own.');
-    expect(document.activeElement).toBe(v.q('clock-pause'));
-    mc.fire(3);
-    expect(v.run()?.beat).toBe(3);
-    expect(v.ctx.saveRequests()).toBe(saves + 3);
-    v.click('clock-pause');
-    expect(mc.timers).toEqual([]);
-    expect(document.activeElement).toBe(v.q('clock-start'));
-    expect(v.run()?.beat).toBe(3);
-  });
-
-  it('the clock lives in the closed "More"; while it runs, the bar offers Pause (focus then goes to Next beat)', () => {
-    const v = inLab();
-    expect(v.q('time-more')?.querySelector('summary')?.textContent).toBe('More: wait several beats, real-time clock');
-    expect(v.q('time-more')?.contains(v.q('clock'))).toBe(true);
-    expect(v.q('clock-bar-pause')).toBeNull();
-    v.click('clock-start');
-    expect(v.q('time-bar')?.contains(v.q('clock-bar-pause'))).toBe(true);
-    // An open "More" is not a menu: the clock keeps running.
-    v.q('time-more')?.setAttribute('open', '');
-    mc.fire();
-    expect(v.run()?.beat).toBe(1);
-    expect(v.q('time-more')?.hasAttribute('open')).toBe(true);
-    v.click('clock-bar-pause');
-    expect(mc.timers).toEqual([]);
-    expect(v.q('clock-bar-pause')).toBeNull();
-    expect(document.activeElement).toBe(v.q('time-wait-1'));
-  });
-
-  it('half tempo; switching while running keeps it running at the new tempo', () => {
-    const v = inLab();
-    expect(v.q('clock-tempo-normal')?.getAttribute('aria-pressed')).toBe('true');
-    v.click('clock-start');
-    v.click('clock-tempo-half');
-    expect(v.q('clock-tempo-half')?.getAttribute('aria-pressed')).toBe('true');
-    expect(v.q('clock-tempo-normal')?.getAttribute('aria-pressed')).toBe('false');
-    expect(mc.timers.map((x) => x.ms)).toEqual([1000]);
-    v.click('clock-pause');
-    v.click('clock-start');
-    expect(mc.timers.map((x) => x.ms)).toEqual([1000]);
-  });
-
-  it('Step lets exactly one beat pass and pauses a running clock', () => {
-    const v = inLab();
-    v.click('clock-step');
-    expect(v.run()?.beat).toBe(1);
-    v.click('clock-start');
-    v.click('clock-step');
-    expect(v.run()?.beat).toBe(2);
-    expect(mc.timers).toEqual([]);
-  });
-
-  it('a clock beat with nothing to say keeps the last outcome; failure and reset stop the clock', () => {
-    const v = inLab();
-    const said = v.q('outcome')?.textContent;
-    v.click('clock-start');
-    mc.fire();
-    expect(v.run()?.beat).toBe(1);
+    v.click('time-play');
+    const [play, hold, said] = [v.q('time-play'), v.q('desk-hold-fan'), v.q('outcome')?.textContent];
+    mc.fire(TICKS);
+    expect(v.q('time-play')).toBe(play);
+    expect(v.q('desk-hold-fan')).toBe(hold);
+    expect(v.q('desk-state-fan')?.textContent).toBe('en:obj.fan.p1');
+    expect(v.q('time-state-fan')?.textContent).toBe('en:obj.fan.p1');
     expect(v.q('outcome')?.textContent).toBe(said);
-    v.click('clock-pause');
-    v.at('plate', 'use');
-    v.click('clock-start');
-    mc.fire();
-    expect(v.q('outcome')?.textContent).toBe('en:room.lab.failed.0');
-    expect(mc.timers).toEqual([]);
-    v.click('time-reset');
-    v.click('clock-start');
-    v.click('time-reset');
-    expect(mc.timers).toEqual([]);
-    expect(v.run()?.beat).toBe(0);
   });
 
-  it('a room entered again starts paused', () => {
+  it('waits while a finger is down, while a menu, the journal or the hints are open — and goes on after', () => {
     const v = inLab();
-    v.click('clock-start');
-    mc.fire();
-    v.at('back', 'use');
-    expect(v.q('clock')).toBeNull();
-    v.at('lab-door', 'use');
-    expect(v.q('clock-status')?.textContent).toContain('paused');
-    expect(v.run()?.beat).toBe(0);
-    expect(mc.timers).toEqual([]);
-  });
-
-  it('pauses when a menu or the journal opens, or a dialogue — and says so', () => {
-    const v = inLab();
-    v.click('clock-start');
+    v.click('time-play');
+    const stands = (n = 3) => {
+      const before = v.run()?.ticks;
+      mc.fire(n);
+      return v.run()?.ticks === before;
+    };
+    expect(stands()).toBe(false);
+    v.q('time-play')?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(stands()).toBe(true);
+    window.dispatchEvent(new Event('pointerup'));
+    expect(stands()).toBe(false);
     v.click('hs-plate');
-    expect(mc.timers).toEqual([]);
+    expect(stands()).toBe(true);
     v.click('hs-plate');
-    v.click('clock-start');
-    v.q('spot-gate')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(mc.timers).toEqual([]);
+    expect(stands()).toBe(false);
+    v.tap('gate');
+    expect(stands()).toBe(true);
     v.root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    v.click('clock-start');
+    expect(stands()).toBe(false);
     v.q('journal')?.setAttribute('open', '');
-    mc.fire();
-    expect(mc.timers).toEqual([]);
-    expect(v.run()?.beat).toBe(0);
-    expect(v.q('clock-status')?.textContent).toContain('paused');
+    expect(stands()).toBe(true);
+    v.q('journal')?.removeAttribute('open');
+    // The device's own "More" and its words are no menu.
+    v.q('time-more')?.setAttribute('open', '');
+    v.q('time-panel')?.setAttribute('open', '');
+    expect(stands()).toBe(false);
+    expect(mc.timers).toHaveLength(1);
   });
 
-  it('pauses when the page is hidden and on pause(); a reload starts paused', () => {
+  it('a failure and a reset stop it; the room says what happened', () => {
     const v = inLab();
-    v.click('clock-start');
+    v.click('way-plate');
+    mc.fire(2 * TICKS);
+    expect(v.q('outcome')?.textContent).toBe('en:room.lab.failed.0');
+    expect(v.q('time-failed')).not.toBeNull();
+    expect(v.q('time-play')?.classList.contains('wp-adv__btn--primary')).toBe(false);
+    expect(mc.timers).toEqual([]);
+    v.click('time-reset');
+    expect(v.beat()).toBe(0);
+    v.click('time-play');
+    v.click('time-reset');
+    expect(mc.timers).toEqual([]);
+  });
+
+  it('stops when the room is solved or left, when the page is hidden and on pause(); a reload stands still', () => {
+    const v = inLab();
+    v.click('time-play');
+    v.at('back', 'use');
+    expect(mc.timers).toEqual([]);
+    v.at('lab-door', 'use');
+    expect(v.q('time-flow')?.textContent).toBe('Time stands still.');
+    v.click('time-play');
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     try {
       document.dispatchEvent(new Event('visibilitychange'));
       expect(mc.timers).toEqual([]);
-      expect(v.q('clock-status')?.textContent).toContain('paused');
+      expect(v.q('time-flow')?.textContent).toBe('Time stands still.');
     } finally {
       delete (document as { hidden?: boolean }).hidden;
     }
-    v.click('clock-start');
+    v.click('time-play');
+    const tick = mc.timers[0]?.tick;
     v.inst.pause();
     expect(mc.timers).toEqual([]);
+    tick?.();
+    expect(v.beat()).toBe(0);
     v.inst.resume();
-    v.click('clock-start');
-    mc.fire();
+    v.click('time-play');
+    mc.fire(TICKS);
     const saved = v.state();
     v.inst.dispose();
     expect(mc.timers).toEqual([]);
     const w = setup({ from: saved });
-    expect(w.q('clock-status')?.textContent).toContain('paused');
+    expect(w.q('time-flow')?.textContent).toBe('Time stands still.');
     expect(mc.timers).toEqual([]);
-    expect(w.run()?.beat).toBe(1);
+    expect(w.beat()).toBe(1);
   });
 
-  it('a tick that finds the page hidden or the game paused does nothing but stop', () => {
+  it('a tick keeps the keyboard focus where the player moved it, also when it redraws the buttons', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    v.click('time-play');
+    v.q('tempo-calm')?.focus();
+    mc.fire(3 * TICKS);
+    expect(document.activeElement).toBe(v.q('tempo-calm'));
+  });
+
+  it('a way on tapped in the picture does not move the focus to the list below', () => {
     const v = inLab();
-    v.click('clock-start');
-    const tick = mc.timers[0]?.tick;
-    v.inst.pause();
-    tick?.();
-    expect(v.run()?.beat).toBe(0);
+    v.q('way-plate')?.focus();
+    v.click('way-plate');
+    expect(document.activeElement).toBe(v.q('way-plate'));
   });
 
-  it('a clock tick keeps the keyboard focus where the player moved it', () => {
-    const v = inLab();
-    v.click('clock-start');
-    v.q('time-wait-1')?.focus();
-    mc.fire();
-    expect(document.activeElement).toBe(v.q('time-wait-1'));
-    v.q('clock-tempo-half')?.focus();
-    mc.fire();
-    expect(document.activeElement).toBe(v.q('clock-tempo-half'));
-  });
-
-  it('under reduced motion Step comes first and is the main control; otherwise Start is', () => {
-    const order = (v: ReturnType<typeof setup>) => [...(v.q('clock')?.querySelectorAll('button') ?? [])].slice(0, 2).map((b) => b.getAttribute('data-testid'));
-    const reduced = inLab({ reducedMotion: true });
-    expect(order(reduced)).toEqual(['clock-step', 'clock-start']);
-    expect(reduced.q('clock-step')?.classList.contains('wp-adv__btn--primary')).toBe(true);
-    expect(reduced.q('clock-start')?.classList.contains('wp-adv__btn--primary')).toBe(false);
-    reduced.inst.dispose();
-    const moving = inLab({ reducedMotion: false });
-    expect(order(moving)).toEqual(['clock-start', 'clock-step']);
-    expect(moving.q('clock-start')?.classList.contains('wp-adv__btn--primary')).toBe(true);
-    expect(moving.q('clock-step')?.classList.contains('wp-adv__btn--primary')).toBe(false);
+  it('the texts exist in all 16 locales, and "pause" is not the word for the hold power', () => {
+    for (const [locale, m] of Object.entries(ADVENTURE_UI_MESSAGES)) {
+      for (const k of ['play', 'pause', 'running', 'paused', 'step', 'stepHelp', 'tempo', 'tempo.normal', 'tempo.calm', 'more', 'noFrames', 'effect.rewind']) expect(m?.[`adv.time.${k}`], `${locale} ${k}`).toBeTruthy();
+      expect(m?.['adv.time.queued'], locale).toContain('{way}');
+      expect(m?.['adv.time.pause'], locale).not.toBe(m?.['adv.time.power.hold']);
+      if (locale !== 'en') expect(m?.['adv.time.play'], locale).not.toBe(ADVENTURE_UI_MESSAGES.en?.['adv.time.play']);
+    }
   });
 });
 
 describe('time outcome lines', () => {
-  it('wait, hold, slow, hasten and release each replace the old outcome with a line naming the beat (and object)', () => {
+  it('a beat by hand, hold, slow, hasten and release each replace the old outcome with a line naming the beat (and object)', () => {
     const first = (v: ReturnType<typeof setup>) => v.q('outcome')?.firstElementChild?.textContent;
     const v = setup();
     v.at('duct-door', 'use');
     v.click('time-wait-1');
     expect(first(v)).toBe('Beat 1: you wait.');
     inMenu(v, 'fan', 'time-hold-fan');
-    expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name held.');
-    v.click('time-release-fan');
-    expect(v.q('outcome')?.textContent).toBe('Beat 2: en:hs.duct.fan.name released.');
+    expect(v.q('outcome')?.textContent).toBe('Beat 1: en:hs.duct.fan.name held.');
+    v.click('time-hold-fan');
+    expect(v.q('outcome')?.textContent).toBe('Beat 1: en:hs.duct.fan.name released.');
     v.inst.dispose();
     const lab = setup();
     lab.at('lab-door', 'use');
     inMenu(lab, 'shutter', 'time-slow-shutter');
-    expect(lab.q('outcome')?.textContent).toBe('Beat 1: en:hs.lab.shutter.name slowed.');
-    lab.click('clock-step');
-    expect(first(lab)).toBe('Beat 2: you wait.');
+    expect(lab.q('outcome')?.textContent).toBe('Beat 0: en:hs.lab.shutter.name slowed.');
+    lab.click('time-wait-1');
+    expect(first(lab)).toBe('Beat 1: you wait.');
     lab.inst.dispose();
     const garden = setup({ from: played(GARDEN_ENTRY) });
     inMenu(garden, 'cell', 'time-hasten-cell');
-    expect(first(garden)).toBe(`Beat ${garden.run()?.beat}: en:hs.garden.cell.name hastened.`);
+    expect(first(garden)).toBe(`Beat ${garden.beat()}: en:hs.garden.cell.name hastened.`);
   });
 
-  it('a clock tick never writes the line: the last outcome stays', () => {
+  it('running time never writes the line: the last outcome stays', () => {
     const v = setup();
     v.at('lab-door', 'use');
     inMenu(v, 'shutter', 'time-slow-shutter');
     v.click('hs-shutter');
     const said = v.q('outcome')?.textContent;
-    v.click('clock-start');
-    mc.fire(3);
-    expect(v.run()?.beat).toBe(4);
+    v.click('time-play');
+    mc.fire(3 * TICKS);
+    expect(v.beat()).toBe(3);
     expect(v.q('outcome')?.textContent).toBe(said);
   });
 
@@ -885,7 +1003,7 @@ describe('time outcome lines', () => {
     expect(Object.keys(ADVENTURE_UI_MESSAGES)).toHaveLength(16);
     for (const [locale, m] of Object.entries(ADVENTURE_UI_MESSAGES)) {
       expect(m?.['adv.time.did.wait'], locale).toContain('{beat}');
-      for (const k of ['hold', 'slow', 'hasten', 'release']) {
+      for (const k of ['hold', 'slow', 'hasten', 'rewind', 'release']) {
         const line = m?.[`adv.time.did.${k}`];
         expect(line, `${locale} ${k}`).toContain('{beat}');
         expect(line, `${locale} ${k}`).toContain('{obj}');
@@ -918,7 +1036,7 @@ describe('time texts', () => {
   it('interface texts never speak of left or right', () => {
     const en = ADVENTURE_UI_MESSAGES.en ?? {};
     const time = Object.entries(en).filter(([k]) => k.startsWith('adv.time.'));
-    expect(time.length).toBeGreaterThan(30);
+    expect(time.length).toBeGreaterThan(25);
     for (const [k, v] of Object.entries(en).filter(([x]) => x.startsWith('adv.coach.') || x.startsWith('adv.way.'))) expect(v, k).not.toMatch(/\b(left|right)\b/i);
     for (const [k, v] of time) expect(v, k).not.toMatch(/\b(left|right)\b/i);
   });
