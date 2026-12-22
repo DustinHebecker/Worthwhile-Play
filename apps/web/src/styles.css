@@ -64,6 +64,9 @@ main:focus { outline: none; }
   --pv-land: #e7dfc8; --pv-land-edge: #b9ab84; --pv-river: #cfe3ec; --pv-wave: #b4d1de; --pv-boat-in: #f4e3c6;
   --pv-s0: #d9b44a; --pv-s1: #8fb8d8; --pv-s2: #d99a7a; --pv-stone-edge: #2b2a26; --pv-platform: #6f6a5e; --pv-flow: #9cc9e0; --pv-hatch: #2f6f8f;
   --pv-pc-face: #fffefa; --pv-pc-edge: #9a9890; --pv-pc-ink: #1d1d1b; --pv-pc-red: #b3261e; --pv-pc-back: var(--wp-accent); --pv-pc-back-line: #a9cfc0;
+  --pv-ml-sky: #f3ead8; --pv-ml-ground: #c9b48f; --pv-ml-wall: #e8d9c0; --pv-ml-roof: #b4573a; --pv-ml-window: #9cc3d5; --pv-ml-door: #7a5236; --pv-ml-body: #a4532e;
+  --pv-eco-sky: #eef5f7; --pv-eco-water: #cfe3ea; --pv-eco-line: #2a2824; --pv-eco-mud: #8a7a62; --pv-eco-algae: #3f8a3a; --pv-eco-animal: #5a4a3a;
+  --pv-ae-sea: #dbe9f2; --pv-ae-land: #f3efe4; --pv-ae-border: #8a8170; --pv-ae-grat: #9fb6c6; --pv-ae-target: #b0473a;
   display: block; inline-size: 6rem; block-size: 4rem; border-radius: 6px; border: 1px solid var(--wp-border); background: var(--wp-bg); fill: none; stroke-linecap: round; stroke-linejoin: round;
 }
 @media (prefers-color-scheme: dark) {
@@ -76,6 +79,9 @@ main:focus { outline: none; }
     --pv-land: #34312a; --pv-land-edge: #5d5646; --pv-river: #1f3640; --pv-wave: #284653; --pv-boat-in: #3d2f1c;
     --pv-s0: #8a6d16; --pv-s1: #355f80; --pv-s2: #8a4a2e; --pv-stone-edge: #f0eee6; --pv-platform: #8d877a; --pv-flow: #24546b; --pv-hatch: #8fd0ee;
     --pv-pc-face: #2a2b27; --pv-pc-edge: #5d5e57; --pv-pc-ink: #ecebe4; --pv-pc-red: #ff8f84; --pv-pc-back: #24473d; --pv-pc-back-line: #6f9c8b;
+    --pv-ml-sky: #352e26; --pv-ml-ground: #5f5240; --pv-ml-wall: #5a4c3b; --pv-ml-roof: #c57a5c; --pv-ml-window: #6d97ab; --pv-ml-door: #a07a5a; --pv-ml-body: #e39a6d;
+    --pv-eco-sky: #1c2328; --pv-eco-water: #1d3540; --pv-eco-line: #ece6da; --pv-eco-mud: #5b4e3d; --pv-eco-algae: #8fd087; --pv-eco-animal: #e3d4c0;
+    --pv-ae-sea: #1c2a33; --pv-ae-land: #3a3832; --pv-ae-border: #8d8676; --pv-ae-grat: #46606f; --pv-ae-target: #f08a7c;
   }
 }
 /* Only the pure "text and flow" sketches follow the reading direction; boards, digits and letters never mirror. */
@@ -153,6 +159,27 @@ main:focus { outline: none; }
 .game-preview .pcl { stroke: var(--pv-pc-back-line); stroke-width: 0.4; }
 .game-preview .win { stroke: color-mix(in srgb, var(--wp-surface) 80%, var(--wp-text)); stroke-width: 0.6; stroke-linecap: butt; }
 .game-preview .fbg { fill: #e9e4db; } .game-preview .fsk { fill: #e0b089; stroke: #8c5a37; stroke-width: 0.6; } .game-preview .fsh { fill: #5f8f5a; } .game-preview .fhr { fill: #d4a94a; }
+.game-preview .mlsk { fill: var(--pv-ml-sky); }
+.game-preview .mlgr { fill: var(--pv-ml-ground); }
+.game-preview .mlwa { fill: var(--pv-ml-wall); stroke: var(--wp-text); stroke-width: 0.6; }
+.game-preview .mlrf { fill: var(--pv-ml-roof); stroke: var(--wp-text); stroke-width: 0.6; }
+.game-preview .mlwi { fill: var(--pv-ml-window); stroke: var(--wp-text); stroke-width: 0.5; }
+.game-preview .mldr { fill: var(--pv-ml-door); }
+.game-preview .mlbd { fill: var(--pv-ml-body); }
+.game-preview .mlbr { fill: #2f4a3a; stroke: var(--wp-text); stroke-width: 0.6; }
+.game-preview .mlch { stroke: #f4f1ea; stroke-width: 1; }
+.game-preview .ecsk { fill: var(--pv-eco-sky); }
+.game-preview .ecwa { fill: var(--pv-eco-water); }
+.game-preview .ecti { fill: #6aa83a; fill-opacity: 0.35; }
+.game-preview .ecln { stroke: var(--pv-eco-line); stroke-width: 0.6; stroke-opacity: 0.5; }
+.game-preview .ecmd { fill: var(--pv-eco-mud); }
+.game-preview .ecal { fill: var(--pv-eco-algae); }
+.game-preview .ecan { fill: var(--pv-eco-animal); }
+.game-preview .aesea { fill: var(--pv-ae-sea); stroke: var(--pv-ae-grat); stroke-width: 0.6; }
+.game-preview .aegr { stroke: var(--pv-ae-grat); stroke-width: 0.5; }
+.game-preview .aeld { fill: var(--pv-ae-land); stroke: var(--pv-ae-border); stroke-width: 0.6; }
+.game-preview .aetg { stroke: var(--pv-ae-target); stroke-width: 1.4; stroke-dasharray: 0.1 2.2; }
+.game-preview .blw { fill: var(--wp-accent); fill-opacity: 0.35; stroke: var(--wp-text); stroke-width: 0.8; }
 /* Text. */
 .game-preview .t { fill: var(--wp-text); stroke: none; font: 700 9px var(--wp-font); text-anchor: middle; dominant-baseline: central; }
 .game-preview .ts { fill: var(--wp-accent-contrast); }
@@ -186,6 +213,13 @@ main:focus { outline: none; }
 .game-header h1 { margin-block: 0.25rem; }
 .rules { margin-block: 0.75rem; }
 .rules summary { cursor: pointer; min-height: var(--wp-touch); display: flex; align-items: center; font-weight: 600; }
+/* display:flex drops the native disclosure triangle: draw it, so "How to play" reads as something that opens. */
+.rules summary { list-style: none; gap: 0.45rem; }
+.rules summary::-webkit-details-marker { display: none; }
+.rules summary::before { content: '▸'; color: var(--wp-muted); transition: transform 0.15s; }
+.rules summary:dir(rtl)::before { transform: scaleX(-1); }
+.rules[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .rules summary::before { transition: none; } }
 .host-panel { margin-block: 1rem; }
 .toolbar { justify-content: flex-start; }
 .field { display: grid; gap: 0.3rem; margin-block: 0.75rem; }
