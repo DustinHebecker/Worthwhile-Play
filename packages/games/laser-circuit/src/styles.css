@@ -76,7 +76,9 @@
 
 .wp-laser-circuit .lc-letter { font: 700 30px var(--wp-font); fill: #ffffff; paint-order: stroke; stroke: var(--lc-floor); stroke-width: 5px; }
 .wp-laser-circuit .lc-letter.lc-on-dark { stroke: none; fill: var(--lc-text-dark); }
-.wp-laser-circuit .lc-got { font: 700 22px var(--wp-font); fill: var(--lc-warn); paint-order: stroke; stroke: var(--lc-floor); stroke-width: 4px; }
+/* Wrong light at a target: a solid tag with a dark outline and the arriving colour's letter. */
+.wp-laser-circuit .lc-got-box { fill: var(--lc-warn); stroke: var(--lc-text-dark); stroke-width: 3; }
+.wp-laser-circuit .lc-got { font: 800 26px var(--wp-font); fill: var(--lc-text-dark); }
 
 .wp-laser-circuit .lc-emitter { fill: var(--lc-fixed); stroke: var(--lc-text-dark); stroke-width: 3; }
 .wp-laser-circuit .lc-emitter[data-colour='R'] { fill: var(--lc-red); }
@@ -182,4 +184,6 @@
   .wp-laser-circuit .lc-gate { fill: CanvasText; }
   .wp-laser-circuit .lc-mine { stroke: Highlight; }
   .wp-laser-circuit .lc-letter { fill: CanvasText; }
+  .wp-laser-circuit .lc-got-box { fill: Canvas; stroke: CanvasText; }
+  .wp-laser-circuit .lc-got { fill: CanvasText; }
 }
