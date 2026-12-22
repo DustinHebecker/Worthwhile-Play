@@ -251,6 +251,7 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
   };
 
   // ---------------------------------------------------------------- panels
+  // Decisions (bid or pass, pick up or play hand) are offered with equal weight; primary only for a lone next step.
   const button = (label: string, testid: string, onClick: () => void, primary = false) =>
     h('button', { type: 'button', class: primary ? 'primary' : undefined, 'data-testid': testid, onclick: onClick }, label);
 
@@ -278,13 +279,13 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
     const actions = h('div', { class: 'sk-actions' });
     if (status.expect === 'bid') {
       const value = nextBid(status.high);
-      if (value !== undefined) actions.append(button(t('bid.say', { value }), 'bid-say', () => act({ type: 'bid', value }), true));
+      if (value !== undefined) actions.append(button(t('bid.say', { value }), 'bid-say', () => act({ type: 'bid', value })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     } else if (status.expect === 'answer') {
-      actions.append(button(t('bid.yes', { value: status.high }), 'bid-yes', () => act({ type: 'yes' }), true));
+      actions.append(button(t('bid.yes', { value: status.high }), 'bid-yes', () => act({ type: 'yes' })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     } else {
-      actions.append(button(t('bid.play'), 'bid-play', () => act({ type: 'bid', value: 18 }), true));
+      actions.append(button(t('bid.play'), 'bid-play', () => act({ type: 'bid', value: 18 })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     }
     panel.append(actions);
@@ -489,7 +490,7 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
     } else if (phase === 'bidding') biddingPanel(d, panel);
     else if (phase === 'skat' && toAct(d) === HUMAN) {
       panel.append(h('div', { class: 'sk-actions' },
-        button(t('skat.pickup'), 'skat-pickup', () => act({ type: 'pickup' }), true),
+        button(t('skat.pickup'), 'skat-pickup', () => act({ type: 'pickup' })),
         button(t('skat.hand'), 'skat-hand', () => act({ type: 'hand' }))));
     } else if (phase === 'discard' && toAct(d) === HUMAN) {
       const confirm = button(t('discard.confirm'), 'discard-confirm', () => {
