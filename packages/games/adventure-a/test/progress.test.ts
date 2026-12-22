@@ -17,9 +17,10 @@ describe('Adventure A: the chooser label', () => {
     expect(game.progressLabel?.(play(PROLOGUE_WALK), t)).toBe('Chapter 1');
     expect(game.progressLabel?.(play([...PROLOGUE_WALK, ...CHAPTER_1_WALK]), t)).toBe('Chapter 2');
   });
-  it('says finished at a real ending (the adventure is complete)', () => {
-    const end = play(WALKTHROUGH);
-    expect(end.ended).not.toBeNull();
-    expect(game.progressLabel?.(end, t)).toBe('Finished');
+  it('at the end of the second season: finished, whichever way it ends', () => {
+    const other = WALKTHROUGH.map((a) => (a.a === 'use' && a.hs === 'winch-wheel' ? { a: 'use' as const, hs: 'gate-wheel' } : a));
+    const ends = [WALKTHROUGH, other].map(play);
+    expect(ends.map((s) => s.ended)).toEqual(['kept-end', 'released-end']);
+    for (const s of ends) expect(game.progressLabel?.(s, t)).toBe('Finished');
   });
 });

@@ -151,7 +151,7 @@ const BALANCED: Cond = {
 const LIGHT: Cond = { any: [{ flag: 'small-hung' }, { flag: 'mid-hung' }, { flag: 'great-hung' }] };
 
 type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'combinations' | 'deductions' | 'dialogues' | 'goals' | 'chapters'> &
-  Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags']; endings: Adventure['endings'] };
+  Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
 
 export const LATE: Part = {
   flags: {
@@ -437,7 +437,8 @@ export const LATE: Part = {
         {
           id: 'road',
           shape: S.homecoming.road,
-          on: { use: [{ when: { used: 'charter' }, then: [{ set: 'departed', to: 1 }] }, {}] }
+          // North, with the gaff and the magnifier; the rest stays with the keepers (second season, `north.ts`).
+          on: { use: [{ when: { used: 'charter' }, then: [{ take: 'rake' }, { take: 'oil-can' }, { take: 'ledger' }, { take: 'punt-pole' }, { set: 'departed', to: 1 }, { go: 'way-hut' }] }, {}] }
         }
       ]
     }
@@ -505,10 +506,6 @@ export const LATE: Part = {
     { id: 'heart', done: { flag: 'core-reached' } },
     { id: 'decision', done: { flag: 'choice', gte: 1 } },
     { id: 'surface', done: { flag: 'departed' } }
-  ],
-  endings: [
-    { id: 'restored-end', when: { all: [{ flag: 'departed' }, { flag: 'choice', eq: 1 }] } },
-    { id: 'opened-end', when: { all: [{ flag: 'departed' }, { flag: 'choice', eq: 2 }] } }
   ],
   duels: [
     {

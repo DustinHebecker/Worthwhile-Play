@@ -2,6 +2,8 @@
 
 Status: **Owner decisions recorded (2026-10-14, 2026-11-23, 2026-12-06)**; engine core (E1) in progress. This is the leading design document for roadmap milestone M8. It consolidates the adventure workstream's first draft and the orchestrator's draft (formerly `docs/design/adventure.md`, Q1–Q11), and records the owner's answers (section 0). Numbers marked *(calibrate)* are first estimates; the vertical slices confirm or correct them.
 
+A third adventure is planned in [`adventure-c.md`](adventure-c.md) (proposal, nothing decided).
+
 Scope:
 
 - `packages/adventure-engine` (`@wp/adventure-engine`): shared, deterministic point-and-click engine (scenes, hotspots, inventory, items, combinations, dialogue, clues, flags/state, puzzle mechanisms, scene transitions, save/load, read-aloud/audio hooks, localization) and its **content checker**.
@@ -670,6 +672,35 @@ Prologue and chapters 1–3 as built (A1–A4). The rest, working titles; each c
 - **Puzzle encounters** use what exists (flags, rules, mechanisms): an enemy's pattern is observable, and passing it is a puzzle with a reset, never a reflex test.
 - **Fights** are a mechanism kind **`duel`** (engine): a foe with health, the player's stamina and a *cycle of telegraphed intents* (e.g. "it crouches to spring" → a heavy blow next). Each turn the player picks a move (strike with a held weapon, block, dodge, use an item); the move and the foe's current intent resolve deterministically (no dice), then the foe's next intent is shown. Health and stamina are flags. Winning is reading the cycle and planning; losing restarts the fight from its start (no death, nothing lost). The checker explores fights like every mechanism (bounded integers), and the interpreter resolves turns independently.
 - **Balance rule (no button-mashing):** striking every turn must lose. A foe is open only on some intents (the others `guard`), and its hits over one cycle must exceed what the player can take before the foe falls to strikes alone. Each adventure pins this with a test, and the checker's shortest solution shows there is no shortcut past the intended number of cycles (found in A6: the first draft of the silt hound fell to three strikes in a row).
+
+### 10.5 Adventure A, second season: *The Older Water* (owner 2026-12-22: about 13 more chapters)
+
+Continues from either ending of chapter 13 with a content migration (the guild's letter). Chapters 14–26, one region each, two or three scenes, ≈ 1.2 k English words per chapter (as built ≈ 1.4 k in chapters 14–17; cap ≈ 18 k words for the season, on top of the 18 k of the first).
+
+- **Setting**: a high valley in the north at the end of winter. Above the village stands a dam of ice and stone, older than the guild; behind it lies black water that never freezes and, at night, sings. The village rings a bell every night, and nobody remembers why. Cold, wind and lamplight instead of silt and echoing cellars.
+- **Core mystery**: what the older dam holds, and why the guild wants a survey that is already written. Answer in layers: (1) the dam is eaten hollow by the thaw and the guild knows it: the village holds its water by a charter, and a broken dam would do here what an opened sluice did in the first valley; (2) the people of the wave, the tower and the key built the dam to keep a **memory**: they told the water their stories, as others write books; (3) after the flood of the first season Marit Holm, seat four of the drowned council and one of its three nays, carried the names of the drowned up here and told them to the water, so that they would be kept.
+- **Theme**: the first season asked who may read what was drowned; the second asks who keeps a memory, and what the keeping costs. History is about to repeat itself, and this time it can be stopped before it happens.
+- **People** (by role, as before): the bell keeper, the innkeeper, the smith, the guild's assessor. New name: Marit Holm. The assessor is an opponent with arguments, not a villain to be beaten up.
+
+| Ch. | Region | Core (what is new against every earlier chapter) | Enemies (P1) |
+|---|---|---|---|
+| 14 | *The pass* | a snowfield crossed from cairn to cairn: each cairn tells the way to the next, and its rule is on the waystation's wall; a wrong turn leads back to the hut | — — **built (A7)** |
+| 15 | *The winter village* | testimony; the survey the assessor lays before you is finished, and dated the day after tomorrow (deduction: nobody means to measure anything) | — — **built (A7)** |
+| 16 | *The ice road* | ice that bears or does not: sounding it, and only so much weight at a time | **fight**: the rime wolf, which fears fire — **built (A7)** |
+| 17 | *The dam of ice* | surveying: three stakes sighted from two places, read against the old marks: the dam has moved; its door opens to the order learnt in chapter 8 | — — **built (A7)** |
+| 18 | *The warm gallery* | measuring: a warm spring led into the dam (the guild's pipe and seal); the plug of ice melts under exactly four measures out of troughs of five and three (as built, instead of a second `network`) | — — **built (A8)** |
+| 19 | *The winding hall* | coupled winches: each raises its stone by two notches and lowers the next by one; the stair the stones stand in must rise by two | **puzzle**: the hall's counterweight sweeps from winch to winch; under it nobody can pull — **built (A8)** |
+| 20 | *The names in the ice* | four frozen moments in the wrong order; the candle in each tells the hour (order from evidence); Marit Holm's story | — — **built (A8)** |
+| 21 | *The hall of the first keepers* | two carvings read together give the reason for the bell: the water tells its stories back, and the bell calls the listeners home | **puzzle**: a figure under the ice does the opposite of every step; it is led onto the thin slab by walking away from it — **built (A8)** |
+| 22 | *The older water* | wax out of the candles, the names among the voices | **fight**: the Singer, two phases: with stopped ears it is watched and passed as the water draws back; with open ears it is told a story whenever it draws breath — **built (A9)** |
+| 23 | *The assessor's sled* | evidence: letters, a seal, a second survey; the first valley answers (its text depends on the choice of season one). As built: a chip in the seal press and in the seal, an order read from the blotter in a mirror, the same figures in three surveys | — — **built (A9)** |
+| 24 | *The moot* | a hearing in which the `duel` is made of arguments: each claim is announced, each is answered with the right evidence, never with a blow. As built: clues and one item shown to the assessor instead of the `duel` mechanism (a move would need its own right intent, which `duel` does not have; a third fight pattern would have been a repeat); a wrong proof costs nothing | **the assessor**, with words — **built (A9)** |
+| 25 | *The night of the thaw* | who does what: three helpers, three tasks, what each can and cannot do (assignment by evidence; exactly one of 27 ways holds the night, a wrong one only gathers everybody again); then the decision | — — **built (A9)** |
+| 26 | *Spring* | the valley changed by the choice; both seasons answered; endings `released-end` (the water goes down the river, and for one spring everyone along it hears the stories) and `kept-end` (the dam is mended, and the village takes turns at the bell, knowing why); as built the last act is to carve the reason into the wall of the waystation | — — **built (A9)** |
+
+- **Rules kept**: no death, no dead ends, no timers (the thaw waits for the player), no gore; every fight has a readable cycle and striking every turn loses; the endings are different, neither is bad.
+- **State cost**: the choice of season one stays as one flag and doubles the season's states; every chapter is entered one way and clears its own flags, as in chapters 8–13. Things carried from season one are left behind at the pass, except what the season uses.
+- **Increments**: A7 (chapters 14–17), A8 (18–21), A9 (22–26); each a PR with migration, art, texts in 16 locales, tests and e2e. While the season was unfinished the adventure was not marked complete, so its label said that more was to come; with A9 it is `complete`.
 
 ## 12. Intellectual-property guardrails
 
