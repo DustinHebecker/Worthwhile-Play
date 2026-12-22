@@ -990,3 +990,31 @@ test('relay-command: the editor shows a 48×32 map at 100 % in a frame; a tap pa
   await page.waitForTimeout(300);
   expect(await terrain()).toBe(painted);
 });
+
+test('relay-command: on a phone the map fits the screen width; the turn button and the whole map share one screen (UX review 2026-12-22)', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await start(page);
+  const frame = page.locator('.rc-mapwrap');
+  const map = page.getByTestId('rc-map');
+  // Field Exercise (12×12) is fitted to the frame: nothing of it lies beyond the edge, so no hint.
+  await expect(page.getByTestId('rc-zoom-fit')).toHaveAttribute('aria-pressed', 'true');
+  expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.getByTestId('rc-scroll-hint')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The far column is reachable by a tap: the top-right cell (counted from 1).
+  const box = (await map.boundingBox())!;
+  await map.click({ position: { x: box.width - box.width / 24, y: box.height / 24 } });
+  await expect(page.getByTestId('rc-cursor')).toContainText('Cell 12, 1');
+  // After the first turn the setup folds: "Lock turn" and the whole map fit on one screen.
+  await page.getByTestId('rc-lock').click();
+  await expect(page.getByTestId('rc-setup-fold')).toBeVisible();
+  const lock = (await page.getByTestId('rc-lock').boundingBox())!;
+  const fitted = (await map.boundingBox())!;
+  expect(fitted.y + fitted.height - lock.y).toBeLessThanOrEqual(915);
+  // "100 %" brings back the 44 px cells: the frame scrolls and says so; the page itself still does not.
+  await page.getByTestId('rc-zoom-full').click();
+  await expect(map).toHaveCSS('width', `${12 * 44}px`);
+  await expect(page.getByTestId('rc-scroll-hint')).toBeVisible();
+  expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});

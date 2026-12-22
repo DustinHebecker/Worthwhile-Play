@@ -223,6 +223,73 @@ describe('Relay Command view', () => {
     expect($('rc-view-top').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('on a narrow screen a map wider than its frame is fitted to the width by default, "100 %" scrolls with a hint (UX review 2026-12-22)', () => {
+    const map = $('rc-map') as HTMLCanvasElement;
+    const wrap = map.parentElement!;
+    // A Pixel 7: the board column is 380 px (378 px inside the frame's border). jsdom lays nothing out.
+    Object.defineProperty(wrap.parentElement!, 'clientWidth', { configurable: true, get: () => 380 });
+    Object.defineProperty(wrap, 'clientWidth', { configurable: true, get: () => 378 });
+    Object.defineProperty(wrap, 'scrollWidth', { configurable: true, get: () => Math.max(378, Math.ceil(parseFloat(map.style.width))) });
+    globalThis.dispatchEvent(new Event('resize'));
+    // Field Exercise (12×12, 528 px at 44 px a cell) shrinks to the frame's width, both directions alike.
+    expect(map.style.width).toBe('378px');
+    expect(map.style.height).toBe('378px');
+    expect($('rc-zoom').hidden).toBe(false);
+    expect($('rc-zoom-fit').hidden).toBe(false);
+    expect($('rc-zoom-fit').getAttribute('aria-pressed')).toBe('true');
+    expect($('rc-zoom-100').hidden).toBe(true);
+    expect($('rc-zoom-50').hidden).toBe(true);
+    expect($('rc-scroll-hint').hidden).toBe(true);
+    // "100 %": 44 px cells again, the frame scrolls and says so.
+    click('rc-zoom-full');
+    expect(map.style.width).toBe('528px');
+    expect($('rc-zoom-full').getAttribute('aria-pressed')).toBe('true');
+    expect($('rc-zoom-fit').getAttribute('aria-pressed')).toBe('false');
+    expect($('rc-scroll-hint').hidden).toBe(false);
+    expect($('rc-scroll-hint').textContent).toBe('The map is larger than its frame: swipe or scroll inside it to see the rest.');
+    expect(ctx.preferences.get('mapFit')).toBe('full');
+    later();
+    expect($('rc-live').textContent).toBe('Map size: 100 %.');
+    // Kept on this device, not in the saved game.
+    expect(JSON.stringify(state())).not.toContain('mapFit');
+    click('rc-zoom-fit');
+    expect(map.style.width).toBe('378px');
+    expect(ctx.preferences.get('mapFit')).toBe('fit');
+    later();
+    expect($('rc-live').textContent).toBe('Map size: 72 %.');
+    // A 24×16 map is fitted no further than half size (22 px a cell); beyond that it scrolls, with the hint.
+    const scenario = $('rc-scenario') as HTMLSelectElement;
+    scenario.value = 'random';
+    scenario.dispatchEvent(new Event('change'));
+    const size = $('rc-random-size') as HTMLSelectElement;
+    size.value = '24x16';
+    size.dispatchEvent(new Event('change'));
+    expect(map.style.width).toBe(`${24 * 22}px`);
+    expect(map.style.height).toBe(`${16 * 22}px`);
+    expect($('rc-scroll-hint').hidden).toBe(false);
+    // A large map keeps its own sizes (100 % by default); "Fit" is not offered there.
+    scenario.value = 'highland-line';
+    scenario.dispatchEvent(new Event('change'));
+    expect(map.style.width).toBe(`${48 * 44}px`);
+    expect($('rc-zoom-fit').hidden).toBe(true);
+    expect($('rc-zoom-full').hidden).toBe(true);
+    expect($('rc-zoom-100').hidden).toBe(false);
+    // A wide screen: the frame takes the whole map, nothing to choose.
+    scenario.value = 'field-exercise';
+    scenario.dispatchEvent(new Event('change'));
+    Object.defineProperty(wrap.parentElement!, 'clientWidth', { configurable: true, get: () => 900 });
+    globalThis.dispatchEvent(new Event('resize'));
+    expect(map.style.width).toBe('528px');
+    expect($('rc-zoom').hidden).toBe(true);
+    // A fresh view on this device starts at the kept choice ("100 %" here); a disposed view no longer listens.
+    ctx.preferences.set('mapFit', 'full');
+    instance.dispose();
+    expect(() => globalThis.dispatchEvent(new Event('resize'))).not.toThrow();
+    instance = game.create(ctx.context) as GameInstance<RcState>;
+    instance.newGame({ seed: 4 });
+    expect($('rc-zoom-full').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('large maps scroll in a frame of their own and can be shown smaller (owner request 2026-10-27); the size is kept on this device', () => {
     const map = $('rc-map') as HTMLCanvasElement;
     // Field Exercise (12×12): no frame, no size choice, 44 px a cell.

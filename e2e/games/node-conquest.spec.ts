@@ -288,3 +288,12 @@ test.describe('node-conquest at 360 px', () => {
     }
   });
 });
+
+test('node-conquest: the in-game button is not a second "Start", and the path dots have a legend entry (UX review 2026-12-22)', async ({ page }) => {
+  await startGame(page, 'node-conquest');
+  await expect(page.getByTestId('nc-pause')).toHaveText('Begin round');
+  await expect(page.getByTestId('nc-legend-paths')).toBeVisible();
+  await expect(page.getByTestId('nc-legend-paths')).toHaveText('Paths: filled = active, empty = free');
+  await page.getByTestId('nc-pause').click();
+  await expect(page.getByTestId('nc-pause')).toHaveText('Pause');
+});
