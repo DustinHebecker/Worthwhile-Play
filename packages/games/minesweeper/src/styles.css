@@ -49,11 +49,17 @@
 .wp-minesweeper .ms-board {
   display: grid;
   /* At most 10 columns: 10 × 28 px + gaps fit the 328 px content width of a 360 px phone. */
-  grid-template-columns: repeat(var(--ms-cols, 8), minmax(28px, 42px));
+  --ms-cell-max: 42px;
+  grid-template-columns: repeat(var(--ms-cols, 8), minmax(28px, var(--ms-cell-max)));
   gap: 2px;
   justify-content: center;
   width: 100%;
   min-width: min-content;
+}
+/* Wide screens: cells grow up to 60 px while the whole board still fits the viewport height
+   (8 × 8 gets 60 px cells on a 1280 × 800 screen; 15 rows stay at 42 px). */
+@media (min-width: 48rem) {
+  .wp-minesweeper .ms-board { --ms-cell-max: clamp(42px, calc((100vh - 16rem) / var(--ms-rows, 8)), 60px); }
 }
 .wp-minesweeper .ms-row { display: contents; }
 
