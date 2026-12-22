@@ -19,7 +19,11 @@
   background: var(--wp-surface); min-width: 0; align-content: start;
 }
 .wp-balance .bl-scene { min-width: 0; border-radius: var(--wp-radius, 8px); background: var(--wp-surface-2, transparent); }
-.wp-balance .bl-scene:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
+.wp-balance .bl-scene:focus { outline: none; }
+.wp-balance.bl-kbd .bl-scene:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
+/* The keyboard cursor shows only in keyboard use (bl-kbd); the drag ghost keeps its own ▼. */
+.wp-balance:not(.bl-kbd) .bl-cursor { visibility: hidden; }
+.wp-balance:not(.bl-kbd) .bl-body--cursor { stroke-width: 1.5; stroke-dasharray: none; }
 .wp-balance .bl-svg { display: block; inline-size: 100%; block-size: auto; max-block-size: min(72vh, 26rem); touch-action: manipulation; cursor: pointer; }
 .wp-balance .bl-ltr { display: grid; gap: 0.5rem; min-width: 0; }
 .wp-balance .bl-controls { display: grid; gap: 0.5rem; min-width: 0; }
@@ -94,6 +98,16 @@
 .wp-balance.bl-is-dragging .bl-cursor { visibility: hidden; }
 .wp-balance.bl-is-dragging .bl-ghost .bl-cursor { visibility: visible; }
 .wp-balance .bl-ghost { pointer-events: none; }
+/* The part in the hand: solid, follows the pointer; it settles onto its place on release. */
+.wp-balance .bl-ghost .bl-held .bl-mass, .wp-balance .bl-ghost .bl-held .bl-cube { stroke-width: 2; stroke-dasharray: none; fill-opacity: 1; }
+.wp-balance .bl-held { filter: drop-shadow(0 3px 2px rgb(0 0 0 / 0.3)); }
+@media (prefers-reduced-motion: no-preference) {
+  .wp-balance .bl-settle { animation: bl-settle 0.2s ease-in; }
+}
+@keyframes bl-settle {
+  from { transform: translateY(-10px); }
+  to { transform: none; }
+}
 .wp-balance .bl-ghost .bl-mass, .wp-balance .bl-ghost .bl-cube, .wp-balance .bl-ghost .bl-body { stroke-width: 2.4; stroke-dasharray: 4 3; fill-opacity: 0.2; }
 
 /* The tipping pose is computed from the verdict (an SVG transform); the cosmetic motion (≤ 0.7 s) is a SMIL

@@ -42,6 +42,19 @@ describe('view', () => {
     expect(m.q('bl-announcer')!.textContent).toBe(where);
   });
 
+  it('draws the keyboard cursor and the scene focus ring only in keyboard use', () => {
+    const m = mount({ mode: 'free', freeBench: 'beam' });
+    const box = m.root.querySelector('.wp-balance')!;
+    expect(box.classList.contains('bl-kbd')).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(box.classList.contains('bl-kbd')).toBe(true);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(box.classList.contains('bl-kbd')).toBe(false);
+    m.instance.dispose();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(box.classList.contains('bl-kbd')).toBe(false);
+  });
+
   it('renders every bench and kind without missing keys', () => {
     for (const bench of ['beam', 'mobile', 'stack'])
       for (const tasks of ['predict', 'build'])
@@ -379,6 +392,22 @@ describe('dragging with a pointer or a finger (owner decision 2026-10-29)', () =
     return sc.bench === 'beam' ? sc.s : null;
   };
 
+  it('lets the dropped weight settle onto its hook when motion is allowed', () => {
+    const ctx = createTestContext(game as GameModule<unknown>, 'en');
+    const instance = game.create({ ...ctx.context, reducedMotion: false });
+    instance.newGame({ seed: 4, difficulty: 'easy', settings: { bench: 'beam', tasks: 'build' } });
+    const m = { ctx, instance, root: ctx.context.root, q: (id: string) => ctx.context.root.querySelector<HTMLElement>(`[data-testid="${id}"]`), state: () => instance.serialize() as BalanceState };
+    const it0 = (m.state() as RoundState).items[0]!;
+    const hook = (it0.witness!.s as { weights: { hook: number; free?: boolean }[] }).weights.find((w) => w.free)!.hook;
+    const chip = m.q('bl-tray-0')!;
+    pointer(chip, 'pointerdown', chipPoint);
+    pointer(chip, 'pointermove', hookPoint(m as ReturnType<typeof mount>, 4, hook));
+    pointer(chip, 'pointerup', hookPoint(m as ReturnType<typeof mount>, 4, hook));
+    const settled = m.root.querySelectorAll('.bl-settle');
+    expect(settled).toHaveLength(1);
+    expect(settled[0]!.getAttribute('data-drag')).toMatch(/^weight:/);
+  });
+
   for (const pointerType of ['mouse', 'touch'])
     it(`drags a tray weight onto the hook under the pointer, previews the snap target and saves (${pointerType})`, () => {
       const m = mount({ bench: 'beam', tasks: 'build' });
@@ -389,11 +418,16 @@ describe('dragging with a pointer or a finger (owner decision 2026-10-29)', () =
       pointer(chip, 'pointerdown', chipPoint, pointerType);
       pointer(chip, 'pointermove', hookPoint(m, 4, hook), pointerType);
       expect(m.q('bl-drag-ghost')).not.toBeNull();
+      // The weight in the hand follows the pointer; it settles onto the hook on release.
+      expect(m.q('bl-drag-held')).not.toBeNull();
       expect(m.q('bl-where')!.textContent).toBe(hook === 0 ? 'Hook: 0 steps at the axle' : `Hook: ${Math.abs(hook)} steps ${hook < 0 ? 'left' : 'right'}`);
       expect(m.root.querySelector('.wp-balance')!.classList.contains('bl-is-dragging')).toBe(true);
       pointer(chip, 'pointerup', hookPoint(m, 4, hook), pointerType);
       expect(m.q('bl-drag-ghost')).toBeNull();
+      expect(m.q('bl-drag-held')).toBeNull();
       expect(beamDraft(m)!.weights.filter((w) => w.free).map((w) => w.hook)).toEqual([hook]);
+      // The test context asks for reduced motion: no settle animation.
+      expect(m.root.querySelectorAll('.bl-settle')).toHaveLength(0);
       expect(m.ctx.saveRequests()).toBeGreaterThan(saves);
       m.q('bl-letgo')!.click();
       expect(m.q('bl-outcome')!.dataset.status).toBe('solved');
