@@ -551,7 +551,76 @@ test('adventure-a: chapters 20–21 (the names in the ice, the first keepers) ca
   for (const a of W.MIRROR_WALK) await tap((a as { hs: string }).hs, 'use');
   await expect(id(page, 'outcome')).toContainText(en['hs.mirror-ice.to-key.use.0'] as string);
   await tap('far-arch', 'use');
-  await expect.poll(async () => (await saved(page)).ended).toBe('lake-end');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene]; }).toEqual([null, 'lake-shore']);
+});
+
+test('adventure-a: chapters 22–23 (the older water, the assessor’s sled) can be played by tapping, with a reload between the two phases of the fight', async ({ page }) => {
+  await startAt(page, [...beforeNorth, ...W.PASS_TO_DAM_WALK, ...W.DEEP_WALK]);
+  const { tap, select, connect } = ui(page);
+  const moves = (as: readonly unknown[]) => as.map((a) => (a as { move: string }).move);
+  // Chapter 22: wax out of the candles; the Singer unheard; the page closed; the Singer listening.
+  await tap('niche', 'examine');
+  await select('candles');
+  await id(page, 'item-fire-pot').click();
+  await expect(id(page, 'item-ear-wax')).toBeVisible();
+  await tap('ledge', 'use');
+  for (const m of moves(W.TIDE_WALK)) await id(page, `move-${m}`).click();
+  await expect.poll(async () => { const s = await saved(page); return [s.flags['tide-crossed'], s.items.includes('ear-wax')]; }).toEqual([2, false]);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.singer-rock.name'] as string);
+  // What the Singer is about to do is still announced after the reload.
+  await expect(id(page, 'fight-intent')).toHaveText(en['duel.song.intent.verse'] as string);
+  for (const m of moves(W.SONG_WALK)) await id(page, `move-${m}`).click();
+  await tap('stair', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 23: the chip in the press and in the seal; the letter in the mirror; the letter from home.
+  await select('magnifier');
+  await tap('seal-press', 'useItem');
+  await id(page, 'item-lead-seal').click();
+  await connect('press-nick', 'seal-nick');
+  await tap('mail-sack', 'examine');
+  await tap('back-door', 'use');
+  await tap('mirror', 'take');
+  await select('hand-mirror');
+  await tap('blotter', 'useItem');
+  await tap('blue-books', 'examine');
+  await connect('guild-order', 'other-survey');
+  await tap('out', 'use');
+  await tap('lane', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene]; }).toEqual([null, 'moot-hall']);
+});
+
+test('adventure-a: chapters 24–26 (the moot, the night of the thaw, spring) can be played by tapping to the end of the story', async ({ page }) => {
+  await startAt(page, [...beforeNorth, ...W.PASS_TO_DAM_WALK, ...W.DEEP_WALK, ...W.CHAPTER_22_WALK, ...W.CHAPTER_23_WALK]);
+  const { tap, select, present } = ui(page);
+  // Chapter 24: four claims, four proofs, then the pen.
+  await tap('assessor', 'talk');
+  await present('dam-moving', 'assessor');
+  await select('lead-seal');
+  await tap('assessor', 'useItem');
+  await present('guild-plan', 'assessor');
+  await present('valley-letter', 'assessor');
+  await tap('survey', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 25: three people, three posts; Marit Holm; this time the water is let go.
+  for (const [who, post] of [['smith', 'pipe'], ['innkeeper', 'bell'], ['bell-keeper', 'lake']] as const) {
+    await tap(who, 'talk');
+    await id(page, `opt-${post}`).click();
+  }
+  await tap('lantern', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.night-crown.name'] as string);
+  await tap('marit', 'talk');
+  for (const o of ['promise', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('gate-wheel', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 26: the chisel, the wall, the open door.
+  await tap('smith', 'talk');
+  await tap('track', 'use');
+  await select('chisel');
+  await tap('wall', 'useItem');
+  await tap('door', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('released-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

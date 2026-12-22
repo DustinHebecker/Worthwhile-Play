@@ -5,6 +5,7 @@ import { ART_LATE_B } from './art-late-b';
 import { ART_LATE_C } from './art-late-c';
 import { ART_NORTH } from './art-north';
 import { ART_DEEP } from './art-deep';
+import { ART_FINALE } from './art-finale';
 
 /**
  * Code-drawn scenes for Adventure A (owner decision Q1: vector art drawn in code, swappable later).
@@ -8262,7 +8263,8 @@ const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGE
   ...ART_LATE_B,
   ...ART_LATE_C,
   ...ART_NORTH,
-  ...ART_DEEP
+  ...ART_DEEP,
+  ...ART_FINALE
 };
 
 export const prologueArt: ArtProvider = {

@@ -201,7 +201,7 @@ const TILES: readonly Tile[] = [0, 1, 2].flatMap((y) => [0, 1, 2].map((x): Tile 
 /** Where one of the two stands, one text per slab. */
 const places = (who: 'you' | 'it'): Rule[] => TILES.filter((t) => PAIRS.some((p) => same(p[who === 'you' ? 0 : 1], t))).map((t) => ({ when: isAt(who, t) }));
 
-type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'combinations' | 'deductions' | 'dialogues' | 'goals' | 'chapters'> & { flags: Adventure['flags']; endings: Adventure['endings'] };
+type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'combinations' | 'deductions' | 'dialogues' | 'goals' | 'chapters'> & { flags: Adventure['flags'] };
 
 export const DEEP: Part = {
   flags: {
@@ -328,7 +328,7 @@ export const DEEP: Part = {
         stepTo('to-wall'),
         stepTo('to-door'),
         { id: 'thin-ice', shape: S['mirror-ice']['thin-ice'], on: { examine: [{ when: not({ flag: 'mirror-gone' }) }, {}] } },
-        { id: 'far-arch', shape: S['mirror-ice']['far-arch'], on: { use: [{ when: { flag: 'mirror-gone' }, then: [...zero('you-x', 'you-y', 'it-x', 'it-y'), { set: 'lake-reached', to: 1 }] }, {}] } },
+        { id: 'far-arch', shape: S['mirror-ice']['far-arch'], on: { use: [{ when: { flag: 'mirror-gone' }, then: [...zero('you-x', 'you-y', 'it-x', 'it-y'), { set: 'lake-reached', to: 1 }, { go: 'lake-shore' }] }, {}] } },
         { id: 'back', shape: S['mirror-ice'].back, visible: not({ flag: 'mirror-gone' }), on: { use: [{ then: [{ go: 'first-hall' }] }] } }
       ]
     }
@@ -368,7 +368,5 @@ export const DEEP: Part = {
     { id: 'winding', done: { flag: 'winding-passed' } },
     { id: 'ice-names', done: { flag: 'names-passed' } },
     { id: 'first-hall', done: { flag: 'lake-reached' } }
-  ],
-  // Provisional: the season goes on at the singing lake (chapter 22) with a migration.
-  endings: [{ id: 'lake-end', when: { flag: 'lake-reached' } }]
+  ]
 };

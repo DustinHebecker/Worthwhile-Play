@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type AdventureState } from '@wp/adventure-engine';
 import { prologueArt } from '../src/art';
 import { ART_DEEP, slab } from '../src/art-deep';
+import { ART_FINALE, singerPose } from '../src/art-finale';
 import { ART_NORTH } from '../src/art-north';
 import { DEEP } from '../src/deep';
+import { FINALE, HELPERS, POSTS } from '../src/finale';
 import { NORTH } from '../src/north';
 import { ADVENTURE_A } from '../src/structure';
 import { NORTH_WALK, WALKTHROUGH } from './walkthrough';
 
-describe('adventure A art, chapters 14–21', () => {
+describe('adventure A art, chapters 14–26', () => {
   const c = compile(ADVENTURE_A);
   const s0 = initialState(c, 1);
   const at = (flags: Record<string, number>, items: string[] = [], clues: string[] = []): AdventureState => ({ ...s0, items, clues, flags: { ...s0.flags, ...flags } });
@@ -19,6 +21,7 @@ describe('adventure A art, chapters 14–21', () => {
   it('draws every scene and every state of the walkthrough within the node budget, without text, with unique, prefixed ids', () => {
     expect(Object.keys(ART_NORTH).sort()).toEqual(NORTH.scenes.map((sc) => sc.id).sort());
     expect(Object.keys(ART_DEEP).sort()).toEqual(DEEP.scenes.map((sc) => sc.id).sort());
+    expect(Object.keys(ART_FINALE).sort()).toEqual(FINALE.scenes.map((sc) => sc.id).sort());
     let s = WALKTHROUGH.slice(0, WALKTHROUGH.length - NORTH_WALK.length).reduce((x, a) => step(c, x, a).state, s0);
     const seen = new Set<string>();
     for (const a of NORTH_WALK) {
@@ -35,7 +38,7 @@ describe('adventure A art, chapters 14–21', () => {
       for (const m of el.outerHTML.matchAll(/url\(#([^)]+)\)/g)) expect(ids, s.scene).toContain(m[1]);
       s = step(c, s, a).state;
     }
-    expect([...seen].sort()).toEqual([...Object.keys(ART_NORTH), ...Object.keys(ART_DEEP)].sort());
+    expect([...seen].sort()).toEqual([...Object.keys(ART_NORTH), ...Object.keys(ART_DEEP), ...Object.keys(ART_FINALE)].sort());
   });
 
   it('the cairn’s top stone: pointed, flat, none', () => {
@@ -111,5 +114,32 @@ describe('adventure A art, chapters 14–21', () => {
     expect([attr('mirror-ice', at({ 'you-x': 2, 'it-y': 2 }), 'you-on', 'data-at'), attr('mirror-ice', at({ 'you-x': 2, 'it-y': 2 }), 'figure', 'data-at')]).toEqual(['2,0', '0,2']);
     expect(draw('mirror-ice', at({ 'mirror-gone': 1 })).querySelector('.adva-n-figure')).toBeNull();
     expect([0, 1].map((v) => attr('mirror-ice', at({ 'mirror-gone': v }), 'thin', 'data-hole'))).toEqual(['0', '1']);
+  });
+
+  it('the Singer: a gesture of its own for every announcement in both phases, then calm water; you come nearer as you cross', () => {
+    const states = [...[0, 1, 2].map((n) => at({ 'tide-step': n })), ...[0, 1, 2, 3].map((n) => at({ 'tide-crossed': 2, 'song-step': n })), at({ 'tide-crossed': 2, 'singer-calm': 1 })];
+    expect(states.map(singerPose)).toEqual(['beckon', 'surge', 'ebb', 'verse', 'breath', 'chorus', 'silence', 'calm']);
+    expect(new Set(states.map((s) => draw('singer-rock', s).querySelector('.adva-n-singer')?.innerHTML)).size).toBe(8);
+    const you = [0, 1, 2].map((n) => draw('singer-rock', at({ 'tide-crossed': n })).querySelector('.adva-n-you-far')?.innerHTML);
+    expect(new Set(you).size).toBe(3);
+  });
+
+  it('proofs and posts: what has been shown lies on the table; each helper carries the sign of the post they are sent to', () => {
+    const table = [0, 1, 2, 3, 4].map((claim) => draw('moot-hall', at({ claim })).querySelectorAll('.adva-n-proofs path').length);
+    expect(table).toEqual([...table].sort((a, b) => a - b));
+    expect(new Set(table).size).toBe(5);
+    for (const h of Object.keys(HELPERS)) {
+      const seen = [0, 1, 2, 3].map((n) => draw('night-square', at({ [`post-${h}`]: n })).querySelector(`.adva-n-helper-${h}`)!);
+      expect(seen.map((e) => e.getAttribute('data-post'))).toEqual(['none', ...POSTS]);
+      expect(new Set(seen.map((e) => e.innerHTML)).size).toBe(4);
+    }
+    expect([[], ['hand-mirror']].map((items) => draw('back-room', at({}, items)).querySelector('.adva-n-mirror') !== null)).toEqual([true, false]);
+  });
+
+  it('spring follows both choices: the dam and the slate, or the gap and the stream; the lake or the archive; bell or wave on the wall', () => {
+    const has = (id: string, s: AdventureState, cls: string) => draw(id, s).querySelector(`.adva-n-${cls}`) !== null;
+    expect([1, 2].map((fate) => ['dam', 'roster', 'gap', 'stream'].map((x) => has('spring-square', at({ fate }), x)))).toEqual([[true, true, false, false], [false, false, true, true]]);
+    expect([1, 2].map((choice) => attr('spring-square', at({ fate: 1, choice }), 'news', 'data-valley'))).toEqual(['lake', 'archive']);
+    expect([at({ fate: 1 }), at({ fate: 1, 'reason-carved': 1 }), at({ fate: 2, 'reason-carved': 1 })].map((s) => attr('spring-hut', s, 'reason', 'data-sign'))).toEqual(['none', 'bell', 'wave']);
   });
 });

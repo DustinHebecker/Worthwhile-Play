@@ -33,6 +33,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 9 → 10 (chapters 18–21): the door in the dam used to end the game. A save that ended there continues behind it, in the warm
  * gallery.
+ *
+ * 10 → 11 (chapters 22–26, to the end): the far arch under the dam used to end the game. A save that ended there continues on
+ * the shore of the older water.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -92,5 +95,6 @@ export const MIGRATIONS: ContentMigrations = {
       visited: visit(s, 'way-hut')
     };
   },
-  9: (s) => (s['ended'] === 'dam-end' ? { ...s, ended: null, dialogue: null, scene: 'warm-gallery', visited: visit(s, 'warm-gallery') } : s)
+  9: (s) => (s['ended'] === 'dam-end' ? { ...s, ended: null, dialogue: null, scene: 'warm-gallery', visited: visit(s, 'warm-gallery') } : s),
+  10: (s) => (s['ended'] === 'lake-end' ? { ...s, ended: null, dialogue: null, scene: 'lake-shore', visited: visit(s, 'lake-shore') } : s)
 };

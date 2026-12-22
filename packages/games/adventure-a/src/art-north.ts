@@ -58,14 +58,14 @@ export const STONE_D = '#3c444f';
 export const STONE = '#59626e';
 export const STONE_L = '#8b95a1';
 export const BLACK_LAKE = '#070b12';
-const SKY: readonly Stop[] = [[0, '#4d6078'], [0.55, '#8b9db1'], [1, '#d2dbe3']];
-const DUSK_SKY: readonly Stop[] = [[0, '#28344a'], [0.6, '#5a6b85'], [1, '#b3a7a6']];
-const WINDOW: readonly Stop[] = [[0, '#ffd28a', 0.6], [0.4, '#ffbe6c', 0.2], [1, '#ffbe6c', 0]];
-const DAY_LIGHT: readonly Stop[] = [[0, '#e8f2fa', 0.5], [1, '#e8f2fa', 0]];
+export const SKY: readonly Stop[] = [[0, '#4d6078'], [0.55, '#8b9db1'], [1, '#d2dbe3']];
+export const DUSK_SKY: readonly Stop[] = [[0, '#28344a'], [0.6, '#5a6b85'], [1, '#b3a7a6']];
+export const WINDOW: readonly Stop[] = [[0, '#ffd28a', 0.6], [0.4, '#ffbe6c', 0.2], [1, '#ffbe6c', 0]];
+export const DAY_LIGHT: readonly Stop[] = [[0, '#e8f2fa', 0.5], [1, '#e8f2fa', 0]];
 const flag = (s: S_, f: string): number => s.flags[f] ?? 0;
 
 /** A ragged ridge from x0 to x1 between two heights, closed at `base` (one path). */
-const ridge = (x0: number, x1: number, lo: number, hi: number, base: number, n: number, seed: number): string => {
+export const ridge = (x0: number, x1: number, lo: number, hi: number, base: number, n: number, seed: number): string => {
   const pts = range(n + 1).map((i) => `${r1(x0 + ((x1 - x0) * i) / n)} ${r1(i % 2 === 0 ? lo - hash(i, seed) * 40 : hi + hash(i, seed + 1) * (lo - hi) * 0.5)}`);
   return `M${x0} ${base}L${pts.join('L')}L${x1} ${base}Z`;
 };
@@ -115,10 +115,10 @@ export function folk(x: number, foot: number, h: number, f: Folk, cls: string): 
     line(`M${X(38)} ${Y(216)}Q${X(58)} ${Y(160)} ${X(54)} ${Y(44)}`, RIM, 2, { opacity: 0.6 })
   );
 }
-const ASSESSOR: Folk = { coat: '#33476b', trim: '#b9a05c', hair: '#4a3626' };
-const BELL_KEEPER: Folk = { coat: '#4c3a48', trim: '#7d5a5a', hair: '#d8d5d0', shawl: '#8a5b4e' };
-const INNKEEPER: Folk = { coat: '#6a5640', trim: '#c9b58d', hair: '#8d7a64', apron: '#cfc5b2' };
-const SMITH: Folk = { coat: '#4a4442', trim: '#8a5a3a', hair: '#6d3a24', apron: '#3a2a22' };
+export const ASSESSOR: Folk = { coat: '#33476b', trim: '#b9a05c', hair: '#4a3626' };
+export const BELL_KEEPER: Folk = { coat: '#4c3a48', trim: '#7d5a5a', hair: '#d8d5d0', shawl: '#8a5b4e' };
+export const INNKEEPER: Folk = { coat: '#6a5640', trim: '#c9b58d', hair: '#8d7a64', apron: '#cfc5b2' };
+export const SMITH: Folk = { coat: '#4a4442', trim: '#8a5a3a', hair: '#6d3a24', apron: '#3a2a22' };
 /** You: the apprentice in a long grey hooded coat, seen from behind (no face, no gender). */
 export function apprentice(x: number, foot: number, h: number): SVGGElement {
   const k = h / 300;
@@ -136,7 +136,7 @@ export function apprentice(x: number, foot: number, h: number): SVGGElement {
 }
 
 /** A house under snow: wall, roof with a thick white cap, lit windows. */
-function snowHouse(x: number, w: number, eave: number, base: number, peak: number, wall: string, seed: number, windows: readonly (readonly [number, number])[], chimney: number): SVGGElement {
+export function snowHouse(x: number, w: number, eave: number, base: number, peak: number, wall: string, seed: number, windows: readonly (readonly [number, number])[], chimney: number): SVGGElement {
   const b = boards(x, eave, w, base - eave, 26, seed, false);
   const cx = x + w / 2;
   return g(
@@ -155,7 +155,7 @@ function snowHouse(x: number, w: number, eave: number, base: number, peak: numbe
   );
 }
 /** A plank door in its frame; `rim` marks it as usable. */
-function plankDoor(x: number, y: number, w: number, h: number, wood: string, seed: number): SVGGElement {
+export function plankDoor(x: number, y: number, w: number, h: number, wood: string, seed: number): SVGGElement {
   const b = boards(x + 12, y + 12, w - 24, h - 12, 30, seed, true);
   return g(
     {},
@@ -169,7 +169,7 @@ function plankDoor(x: number, y: number, w: number, h: number, wood: string, see
   );
 }
 /** A room: walls, floor boards, a beam ceiling and a corner of light. */
-function room(id: string, wall: string, floor: string, seed: number, stone = false): SVGElement[] {
+export function room(id: string, wall: string, floor: string, seed: number, stone = false): SVGElement[] {
   const w = boards(0, 90, 1600, 640, stone ? 60 : 54, seed, true);
   const f = boards(0, 730, 1600, 170, 34, seed + 1, false);
   return [
@@ -185,7 +185,7 @@ function room(id: string, wall: string, floor: string, seed: number, stone = fal
 }
 export const vignette = (id: string): SVGElement => rect(0, 0, 1600, 900, `url(#${id}-vig)`);
 /** A pot of embers. */
-const emberPot = (x: number, base: number, k: number): SVGGElement =>
+export const emberPot = (x: number, base: number, k: number): SVGGElement =>
   g({}, ellipse(x, base - 58 * k, 110 * k, 90 * k, 'url(#adva-n-ember)'), path(`M${r1(x - 40 * k)} ${r1(base - 56 * k)}Q${r1(x - 54 * k)} ${r1(base)} ${r1(x - 24 * k)} ${base}H${r1(x + 24 * k)}Q${r1(x + 54 * k)} ${r1(base)} ${r1(x + 40 * k)} ${r1(base - 56 * k)}Z`, '#8a4f36', { stroke: '#3b2018', 'stroke-width': 3 }), ellipse(x, base - 56 * k, 40 * k, 12 * k, '#ff9a3c', { stroke: '#3b2018', 'stroke-width': 3 }), path(ell(x - 14 * k, base - 58 * k, 8 * k, 5 * k) + ell(x + 12 * k, base - 54 * k, 9 * k, 5 * k), '#ffe08a'));
 export const EMBER: readonly Stop[] = [[0, '#ffb35c', 0.55], [1, '#ffb35c', 0]];
 /** A bundle of pitch sticks; a bundle of candles. */
@@ -196,7 +196,7 @@ const candleBundle = (x: number, base: number, k: number): SVGGElement => g({}, 
 // Chapter 14
 
 /** The cairns of the carved rule: pointed top to the rock, flat to the pine, none with the wind. */
-function carvedRule(x: number, y: number): string {
+export function carvedRule(x: number, y: number): string {
   const stack = (cx: number, by: number): string => ell(cx, by, 30, 10) + ell(cx, by - 18, 23, 9) + ell(cx, by - 34, 17, 8);
   const rows = [0, 1, 2].map((i) => y + 78 + i * 94);
   return (
