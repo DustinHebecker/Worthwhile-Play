@@ -2,6 +2,8 @@
 
 Status: **Owner decisions recorded (2026-10-14, 2026-11-23, 2026-12-06)**; engine core (E1) in progress. This is the leading design document for roadmap milestone M8. It consolidates the adventure workstream's first draft and the orchestrator's draft (formerly `docs/design/adventure.md`, Q1–Q11), and records the owner's answers (section 0). Numbers marked *(calibrate)* are first estimates; the vertical slices confirm or correct them.
 
+A third adventure is planned in [`adventure-c.md`](adventure-c.md) (proposal, nothing decided).
+
 Scope:
 
 - `packages/adventure-engine` (`@wp/adventure-engine`): shared, deterministic point-and-click engine (scenes, hotspots, inventory, items, combinations, dialogue, clues, flags/state, puzzle mechanisms, scene transitions, save/load, read-aloud/audio hooks, localization) and its **content checker**.
