@@ -6,6 +6,7 @@ import { compile, initialState, step, type Action, type AdventureState } from '@
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
+import { HYDRO, RELAY, SPUR } from '../src/trail';
 import { HOIST, RAISE, WEDGE } from '../src/founding';
 import { LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { LOCK, WALL, YARD } from '../src/harbour';
@@ -23,7 +24,15 @@ import {
   CHAPTER_5_WALK,
   CHAPTER_6_WALK,
   CHAPTER_7_WALK,
+  CHAPTER_8_WALK,
   CIRCLE_LATE_WALK,
+  HYDRO_WALK,
+  KEEL_CRADLE_WALK,
+  KEEL_END_WALK,
+  KEEL_NODE_WALK,
+  KEEL_WALK,
+  RELAY_WALK,
+  SPUR_WALK,
   HILL_LATE_WALK,
   QUARRY_LATE_WALK,
   RIVER_LATE_WALK,
@@ -86,7 +95,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late', 'keel', 'spur', 'hydro', 'relay'])
     );
   });
 
@@ -719,18 +728,95 @@ describe('adventure B art', () => {
     const seasons = [0, 2, 4, 6].map((n) => (n === 0 ? inCircleLate : play([{ a: 'wait', beats: n }], inCircleLate)));
     expect(seasons.map((st) => stateOf8(st, 'advb-seasons'))).toEqual(['summer', 'autumn', 'winter', 'spring']);
     expect(new Set(seasons.map((st) => draw(st).querySelector('.advb-seasons')?.innerHTML)).size).toBe(4);
-    const groves = [inCircleLate, ...[2, 3, 4].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate)), play(CIRCLE_LATE_WALK.slice(1), inCircleLate)];
-    expect(groves.map((st) => stateOf8(st, 'advb-grove'))).toEqual(['bare', 'seeded', 'seedlings', 'saplings', 'wood']);
-    expect(new Set(groves.map((st) => draw(st).querySelector('.advb-grove')?.innerHTML)).size).toBe(5);
+    // (The wood and the bound slope come with the solving beat, which carries you on into chapter 9.)
+    const groves = [inCircleLate, ...[2, 3, 4].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate))];
+    expect(groves.map((st) => stateOf8(st, 'advb-grove'))).toEqual(['bare', 'seeded', 'seedlings', 'saplings']);
+    expect(new Set(groves.map((st) => draw(st).querySelector('.advb-grove')?.innerHTML)).size).toBe(4);
     expect(draw(groves[3] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
     const slips = [0, 1, 2, 3].map((n) => (n === 0 ? inCircleLate : play([{ a: 'wait', beats: n }], inCircleLate)));
-    expect([...slips, groves[4] as AdventureState].map((st) => stateOf8(st, 'advb-slip'))).toEqual(['creeping', 'slumping', 'sliding', 'slid', 'bound']);
+    expect(slips.map((st) => stateOf8(st, 'advb-slip'))).toEqual(['creeping', 'slumping', 'sliding', 'slid']);
     expect(new Set(slips.map((st) => draw(st).querySelector('.advb-slip')?.getAttribute('transform'))).size).toBe(4);
     expect(objectState(inCircleLate, CIRCLE_LATE, 'grove')).toBe('bare');
   });
 
   it('draws every chapter-8 state within the budget of the chapter-2 to -7 art (at most 70 elements)', () => {
     const extra = [atHillLate, inQuarryLate, afterQuarryLate, inRiverLate, afterRiverLate, inCircleLate, ...[1, 2, 3, 4, 5].map((n) => play(QUARRY_LATE_WALK.slice(0, n), inQuarryLate)), ...[1, 2, 3, 4].map((n) => play(RIVER_LATE_WALK.slice(1, 1 + n), inRiverLate)), ...[1, 2, 3, 4, 5].map((n) => play(CIRCLE_LATE_WALK.slice(1, 1 + n), inCircleLate))];
+    for (const st of extra) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 9: the second traveller's trail ──
+  const atKeel = play(CHAPTER_8_WALK, atHillLate);
+  const inSpur = play(KEEL_WALK, atKeel);
+  const afterSpur = play([...SPUR_WALK, ...KEEL_CRADLE_WALK.slice(0, 2)], inSpur);
+  const inHydro = play(KEEL_CRADLE_WALK.slice(2), afterSpur);
+  const afterHydro = play([...HYDRO_WALK, ...KEEL_NODE_WALK.slice(0, 2)], inHydro);
+  const inRelay = play(KEEL_NODE_WALK.slice(2), afterHydro);
+  const afterRelay = play(RELAY_WALK, inRelay);
+  const stateOf9 = (st: AdventureState, cls: string) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state');
+
+  it('the keel gallery: the hydroponics door thaws after the spur, the relay bay lights after the hydroponics, the shimmer opens once Ilo knows', () => {
+    const attr = (st: AdventureState, cls: string, a: string) => draw(st, 'keel').querySelector(`.${cls}`)?.getAttribute(a);
+    expect([attr(atKeel, 'advb-keel-hydro', 'data-thawed'), attr(afterSpur, 'advb-keel-hydro', 'data-thawed')]).toEqual(['0', '1']);
+    expect([attr(afterSpur, 'advb-keel-relay', 'data-lit'), attr(afterHydro, 'advb-keel-relay', 'data-lit')]).toEqual(['0', '1']);
+    const told = play(KEEL_END_WALK.slice(0, 4), afterRelay);
+    expect([attr(afterRelay, 'advb-keel-shimmer', 'data-open'), attr(told, 'advb-keel-shimmer', 'data-open')]).toEqual(['0', '1']);
+  });
+
+  it('the cargo spur: her worn diamond dims as her hold fades; the hatch leaf comes down (held, a brace); you move through the doorway with the cradle', () => {
+    const echoes = [0, 1, 2].map((n) => (n === 0 ? inSpur : play([{ a: 'wait', beats: n }], inSpur)));
+    expect(echoes.map((st) => stateOf9(st, 'advb-echo-hatch'))).toEqual(['two', 'one', 'faded']);
+    expect(new Set(echoes.map((st) => draw(st).querySelector('.advb-echo-hatch')?.innerHTML)).size).toBe(3);
+    const hatches = [inSpur, play([{ a: 'wait', beats: 2 }], inSpur), play([{ a: 'wait', beats: 3 }], inSpur)];
+    expect(hatches.map((st) => stateOf9(st, 'advb-hatch'))).toEqual(['open', 'closing', 'shut']);
+    expect(new Set(hatches.map((st) => draw(st).querySelector('.advb-hatch rect')?.getAttribute('y'))).size).toBe(3);
+    expect(draw(play(SPUR_WALK.slice(0, 3), inSpur)).querySelector('.advb-brace')).not.toBeNull();
+    expect(draw(inSpur).querySelector('.advb-brace')).toBeNull();
+    const walk = [3, 4, 5, 6, 7].map((n) => play(SPUR_WALK.slice(0, n), inSpur));
+    expect(walk.map((st) => stateOf9(st, 'advb-fetcher'))).toEqual(['outside', 'in-door', 'inside', 'laden', 'out-door']);
+    expect(new Set(walk.map((st) => draw(st).querySelector('.advb-fetcher')?.innerHTML)).size).toBe(5);
+    expect(walk.map((st) => draw(st).querySelector('.advb-spur-cradle')?.getAttribute('data-taken'))).toEqual(['0', '0', '0', '1', '1']);
+    expect(objectState(inSpur, SPUR, 'hatch')).toBe('open');
+  });
+
+  it('hydroponics: the ice as a block, thawing, slush or gone (or the tray flooded); the drain’s flap open, tilting or shut (held, a brace)', () => {
+    const ices = [inHydro, play(HYDRO_WALK.slice(0, 1), inHydro), play(HYDRO_WALK.slice(0, 2), inHydro), play([{ a: 'power', power: 'hasten', obj: 'ice' }, { a: 'wait', beats: 1 }], inHydro)];
+    expect(ices.map((st) => stateOf9(st, 'advb-ice'))).toEqual(['frozen', 'thawing', 'slush', 'soaked']);
+    expect(new Set(ices.map((st) => draw(st).querySelector('.advb-ice')?.innerHTML)).size).toBe(4);
+    const drains = [1, 2, 3, 4].map((n) => play([{ a: 'wait', beats: n }], inHydro));
+    expect(drains.map((st) => stateOf9(st, 'advb-drain'))).toEqual(['open', 'closing', 'shut', 'opening']);
+    expect(new Set(drains.map((st) => draw(st).querySelector('.advb-drain')?.getAttribute('transform'))).size).toBe(4);
+    expect(draw(ices[2] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    expect([stateOf9(inHydro, 'advb-echo-drain'), stateOf9(drains[0] as AdventureState, 'advb-echo-drain')]).toEqual(['one', 'faded']);
+    expect(objectState(inHydro, HYDRO, 'ice')).toBe('frozen');
+  });
+
+  it('the relay bay: the fold as a slit or an eye (held, a brace), her echo far, coming or gripping, the needle by the hum, the reel’s spokes and sound arcs', () => {
+    // (Unslowed, the hum trips the relay on the third beat: the closing fold is seen with the hum slowed.)
+    const folds = [inRelay, play([{ a: 'wait', beats: 1 }], inRelay), play([{ a: 'wait', beats: 2 }], inRelay), play([{ a: 'power', power: 'slow', obj: 'hum' }, { a: 'wait', beats: 3 }], inRelay)];
+    expect(folds.map((st) => stateOf9(st, 'advb-fold'))).toEqual(['closed', 'opening', 'open', 'closing']);
+    expect(new Set(folds.map((st) => draw(st).querySelector('.advb-fold ellipse')?.getAttribute('ry'))).size).toBe(4);
+    expect(folds.slice(0, 3).map((st) => stateOf9(st, 'advb-grip-fold'))).toEqual(['far', 'near', 'grips']);
+    expect(new Set(folds.slice(0, 3).map((st) => draw(st).querySelector('.advb-grip-fold')?.innerHTML)).size).toBe(3);
+    const steps = [1, 2, 3].map((n) => play(RELAY_WALK.slice(0, n), inRelay));
+    expect(draw(play(RELAY_WALK.slice(0, 4), inRelay), 'relay').querySelector('.advb-brace')).toBeNull();
+    expect(steps.map((st) => stateOf9(st, 'advb-reel'))).toEqual(['still', 'first', 'second']);
+    expect(new Set(steps.map((st) => draw(st).querySelector('.advb-reel')?.innerHTML)).size).toBe(3);
+    const tripped = play([{ a: 'power', power: 'hasten', obj: 'reel' }, { a: 'wait', beats: 2 }, { a: 'power', power: 'hold', obj: 'fold' }], inRelay);
+    const hums = [inRelay, play([{ a: 'wait', beats: 2 }], inRelay), tripped];
+    expect(hums.map((st) => stateOf9(st, 'advb-hum'))).toEqual(['quiet', 'whine', 'burst']);
+    expect(new Set(hums.map((st) => draw(st).querySelector('.advb-hum')?.innerHTML)).size).toBe(3);
+    const held = play([{ a: 'power', power: 'slow', obj: 'hum' }, { a: 'wait', beats: 2 }, { a: 'power', power: 'hold', obj: 'fold' }], inRelay);
+    expect(stateOf9(held, 'advb-fold')).toBe('open');
+    expect(draw(held).querySelector('.advb-brace')).not.toBeNull();
+    expect(objectState(inRelay, RELAY, 'reel')).toBe('still');
+  });
+
+  it('draws every chapter-9 state within the budget of the chapter-2 to -8 art (at most 70 elements)', () => {
+    const extra = [atKeel, inSpur, afterSpur, inHydro, afterHydro, inRelay, afterRelay, ...[1, 2, 3, 4, 5, 6, 7].map((n) => play(SPUR_WALK.slice(0, n), inSpur)), ...[1, 2].map((n) => play(HYDRO_WALK.slice(0, n), inHydro)), ...[1, 2, 3].map((n) => play(RELAY_WALK.slice(0, n), inRelay)), play(KEEL_END_WALK.slice(0, 4), afterRelay)];
     for (const st of extra) {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);

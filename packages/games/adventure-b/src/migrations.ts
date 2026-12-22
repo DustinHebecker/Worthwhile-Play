@@ -51,6 +51,13 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * ended there continues on that hill, as the new chapter exit leaves it (the dock's stage solved and its run cleared,
  * nothing set on arrival), so the save equals a new playthrough at the turn; every other version-8 save is already a
  * valid version-9 save.
+ *
+ * 9 → 10 (chapter 9 added, the second traveller's trail): chapter 8 used to end the game when the grove's roots bound the
+ * slope below the circle. Now that moment is the chapter turn: the air over the circle folds and carries the technician
+ * along a trail of small diamonds into the station now, to the keel gallery (era `now`). A save that ended there continues
+ * in the gallery, as the new chapter exit leaves it (the slope's stage solved and its run cleared, nothing set on
+ * arrival), so the save equals a new playthrough at the turn; every other version-9 save is already a valid version-10
+ * save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -74,5 +81,6 @@ export const MIGRATIONS: ContentMigrations = {
     const flags = (s['flags'] ?? {}) as Record<string, unknown>;
     return list(s['clues']).includes('chief-card') && !flags['p-slow'] ? { ...s, clues: learn(s, 'slow-plan') } : s;
   },
-  8: (s) => (s['ended'] === 'harbour-late-end' ? { ...s, ended: null, dialogue: null, scene: 'hill-late', visited: visit(s, 'hill-late') } : s)
+  8: (s) => (s['ended'] === 'harbour-late-end' ? { ...s, ended: null, dialogue: null, scene: 'hill-late', visited: visit(s, 'hill-late') } : s),
+  9: (s) => (s['ended'] === 'grove-end' ? { ...s, ended: null, dialogue: null, scene: 'keel', visited: visit(s, 'keel') } : s)
 };
