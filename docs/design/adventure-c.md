@@ -1,0 +1,142 @@
+# Adventure C — concept: a secret agent nobody has ever seen
+
+Status: **proposal, nothing built, nothing decided** (2026-12-22). The owner asked for a plan of a third adventure "with a secret agent at its core". Section 9 lists what the owner has to decide before work starts. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
+
+Working id: `adventure-c`. Working title: *The Dead Letter Office* / *Amt für unzustellbare Briefe* (name check before use).
+
+## 1. Premise
+
+A small neutral harbour city lies between two larger neighbours that have not been on speaking terms for years. Its secret service is tiny, badly heated, and hides behind a real public office: the **Dead Letter Office**, where letters go that cannot be delivered. You sort them.
+
+One morning a letter arrives for **an agent of your own service, code name *Nobody***. You look the agent up, to forward it. The file is thick: sixteen years of missions, expenses, commendations. And there is no such person. Nobody was invented long ago, by a department head who needed a bigger budget. Since then both neighbours have spent a fortune on hunting, bribing and fearing Nobody, and because each believes the other is being watched, neither has dared to start a war.
+
+Now somebody else has begun to write **as** Nobody, and what they write is about to start one. There is only one way to find out who: somebody has to go out there and be Nobody. Everybody else in the office has a family, a cold or a pension to think of.
+
+- **Protagonist**: a clerk of the Dead Letter Office, unnamed and ungendered as in A and B. No licence for anything. The tools of the trade are the ones a clerk has: patience, handwriting, timetables, stamps, and the habit of reading what is really on the paper.
+- **Core mystery**, in layers: (1) who writes as Nobody (three suspects, each with a reason); (2) that the forged messages use the office's own old forms, so the leak is at home; (3) that the invented agent was not invented for the budget at all: the founder of the office made up a common enemy on purpose, so that two frightened neighbours would keep the peace.
+- **Theme**: A asks who may read and keep a memory; B asks what a cause is. **C asks what people believe, why, and who is responsible for it.**
+- **Tone**: dry and warm rather than cynical; fog, brass, wet coats, night trains, hotel corridors. No glamour, no gadgets that solve problems, no femme fatale, no villain's lair, no torture, no assassination. Danger is being found out, and being found out costs a scene, never a life.
+- **Period and place**: invented, around the time of telegraph offices and express trains. No real countries, services, wars, flags or languages; the two neighbours are named by their direction of the wind (*the Windward* and *the Lee side*, working names), so that nothing reads as a comment on real politics.
+
+### Two endings, neither "bad"
+
+- `nobody-retires`: the truth is laid before both delegations. Nobody never existed; for the first time in sixteen years the two sides have to talk to each other instead.
+- `nobody-stays`: the forger is stopped quietly and the legend goes on, in better hands: yours. The peace holds, and only you know what it rests on.
+
+## 2. What is new: covers and beliefs
+
+A's verbs are looking and deducing, B's are time powers. C adds two systems, both of them pure state and both checkable.
+
+### 2.1 Covers: who you are changes what a place is
+
+You carry **papers**, and at any time you wear one cover: *the piano tuner*, *the wagon inspector*, *the widow's lawyer*, *the lost guest*. A cover opens doors and topics and closes others; the same scene offers different things to a tuner and to an inspector. Rules:
+
+1. A cover is changed only where nobody sees it (marked places); never in the middle of a scene with people in it.
+2. Everybody who has met you remembers **one** cover. Meet the same person in another one and you are **recognised**: you are politely shown out, the scene starts over, and you know more than before. That is the "lost fight" of C.
+3. A cover must be **earned**: a paper, a tool and one thing the real person would know (three clues: evidence, never a guess).
+
+### 2.2 Beliefs: planting a sentence and seeing where it comes out
+
+People believe things, and they talk. You can tell three suspects three slightly different versions of the same harmless fact. Whichever version turns up in the next forged letter shows the leak. The journal shows what you told whom (words and signs, never colour alone). This is the classic *marked copy* test; as a puzzle it is a small experiment: choose the versions so that the result can only mean one thing.
+
+### 2.3 Ciphers that work in 16 languages
+
+The obvious spy puzzle is a letter cipher, and it does not survive localization: a shifted alphabet has no meaning in Chinese, and a solution word would have another length in every language. **Rule: ciphers in C never work on letters.** They work on things every locale shares:
+
+- **code books**: groups of three signs stand for whole words; the player finds the right book, edition and page, and the *locale's text* gives the words;
+- **transposition**: a message cut into strips of pictograms, put back into order by what the strips show;
+- **grilles**: a card with holes laid over a printed page; which way up it goes is the puzzle;
+- **timetables and stamps** as carriers: departure times, perforations, the order of the stamps on an envelope.
+
+No puzzle needs a pen, and every mechanism has a text view for screen readers.
+
+## 3. Danger without a game-over (P1: both kinds of enemy)
+
+- **To outwit**: the watcher on the pavement opposite, who is always one street behind; the hotel porter with a perfect memory for shoes; the customs dog that likes sausage and dislikes glue; the night train's conductor and his round.
+- **To face**, turn by turn, with announced moves as in A: an interrogation, a card game in which the stake is a passport, a struggle over a briefcase in a luggage van (umbrella against walking stick), and at the end the forger, in a duel of letters. No firearms anywhere.
+
+**A gap found while building A's moot (chapter 24):** in `duel` every move lands on every open intent, so "this answer fits only that question" cannot be expressed, and the moot was built from shown clues instead. Interrogations are the heart of C, so C needs a small engine extension, `Duel.moves[].on?: intent ids` (a move lands only on the intents it names; left out = as today). It is additive: A's fights keep their meaning, and a property test asserts that.
+
+## 4. Chapters
+
+One region per chapter, two or three scenes, about 1.3 k English words each (measured: A's second season has 1.3–1.4 k). Each chapter has a core no earlier chapter of A, B or C has.
+
+| Ch. | Region | Core puzzle | Enemy |
+|---|---|---|---|
+| Prologue | *The Dead Letter Office* | sorting undeliverable letters by evidence (stamp, dirt, hand): the game's own tutorial; the letter for Nobody | — |
+| 1 | *The file* | sixteen years of expenses: which missions cannot have happened (two trains, one evening) ⇒ Nobody does not exist | — |
+| 2 | *Papers* | the first cover: a paper, a tool, one thing the real person would know | the porter, who knows shoes |
+| 3 | *The night train* | the conductor's round and four compartments: being seen in the right place at the right minute (planning, no clock) | the conductor (puzzle) |
+| 4 | *The luggage van* | a code book cut in two; its second half travels with somebody else | **fight**: umbrella against walking stick |
+| 5 | *The spa hotel* | two covers in one house: who may meet whom (a graph of acquaintances) | recognition (2.1, rule 2) |
+| 6 | *The marked copy* | three suspects, three versions, one experiment | — |
+| 7 | *The watcher* | shedding a follower on a street plan, turn by turn: he always takes the shortest way, and that is his weakness | the watcher (pursuit puzzle) |
+| 8 | *The cable station* | two bearings to one hidden transmitter; the third bearing is a lie | the sea fog |
+| 9 | *The card game* | bluffing with open rules: what your opponent must believe you hold | **fight**: the game itself |
+| 10 | *The embassy ball* | all covers at once, one evening, in rooms that see each other | the porter again, with new shoes |
+| 11 | *The interrogation* | you are the one being questioned: answer truthfully and still say nothing | **fight**: questions, each with its own answer (needs § 3's extension) |
+| 12 | *The office at night* | the forger is one of us; the proof lies among the undeliverable letters, where nobody ever looks | — |
+| 13 | *The table* | both delegations, one true letter, and the choice | the forger: a duel of letters |
+
+About 18 k English words and 3½–4 hours of play. That time is an estimate: it scales A's catalogue figure (about seven hours for 26 chapters), which itself has not been measured with real players.
+
+## 5. Fairness and the checker
+
+Everything in 2 and 3 is flags, items and clues, so today's checker covers it: no dead ends, a hint for every goal, all texts reachable. New checks for C:
+
+- **Covers**: from every state, a place where the cover can be changed is reachable; no cover can be lost for good.
+- **Recognition** only ever resets the scene (asserted over all reachable states, as for A's figure under the ice).
+- **The marked copy**: of all ways to plant three versions, at least one identifies the leak, and a planting that proves nothing is answered by a text that says why.
+- **Pursuit** (chapter 7): solved exhaustively; the shortest solution is pinned, and no position is lost for the player.
+
+State budget: covers multiply states (4 covers × what each person remembers). Counter-measure, as in A: one-way chapters that put their flags back to rest, and at most two covers and three witnesses in play per chapter. Target below 80 k states (A has 50 k with 26 chapters, B 31 k with 13).
+
+## 6. Originality (extends § 12 of `adventures.md`)
+
+The spy genre is full of protected and overused material. Deliberately avoided: numbered agents, double-zero codes, a martini, a quartermaster with gadgets, tuxedo and casino glamour, self-destructing messages, masks that imitate a face, a mole called a mole, a wall through the city, any existing service, agent, villain or organisation name, any film's or novel's plot.
+
+Two neighbours of the premise need care, because the *invented agent* is an old motif in history and fiction: (a) stories in which an innocent traveller is **mistaken** for an agent who does not exist: here nobody is mistaken for anybody; the clerk knows from chapter 1 that the agent is an invention and takes the role on purpose; (b) stories in which a salesman **invents** reports for money: here the invention is sixteen years old, it was made for peace, and the plot is about who forges it now. No scene, name, object or twist of such works is used, and each content pull request is checked against this section.
+
+## 7. What it needs
+
+| Part | Owner | Size |
+|---|---|---|
+| `packages/games/adventure-c` (content, art, 16 locales, tests, e2e) | adventure agent | as A: per four or five chapters one pull request |
+| Engine: `Duel.moves[].on`; a line "You are travelling as …" with a way to read what each person knows of you | adventure agent | small, additive, own pull request |
+| Catalogue: `adventure-c` joins the collection *Point & Click Adventures*; registry, dependency, preview picture | orchestrator | small |
+| Art: new palette (fog, brass, lamp green), hats and coats as silhouettes; covers are told apart by hat, coat and tool, never by colour alone | adventure agent | as A |
+
+No new dependency, no network, no recorded sound.
+
+## 8. Increments
+
+| Step | Content | Done when |
+|---|---|---|
+| C0 | the owner's decisions of § 9, name check of the title, ids | this document says "decided" |
+| C1 | engine extension; prologue and chapters 1–2, all 16 locales | the owner has played it: **the point to stop or turn**, before the rest is written |
+| C2 | chapters 3–6 (train, hotel, marked copy) | gate green, played |
+| C3 | chapters 7–10 | gate green, played |
+| C4 | chapters 11–13, both endings, `complete` | gate green, played |
+
+C1 comes with a play test for a reason: covers are the one idea here that could turn out to be tedious (changing back and forth), and that shows only in play. If it does, the fallback is one fixed cover per chapter; story and chapters survive that unchanged.
+
+## 9. Open points for the owner
+
+| # | Question | Options | Recommendation |
+|---|---|---|---|
+| C-1 | Tone | dry and warm (as here) · dark and serious · comedy | **dry and warm**: it carries A's voice on, and it keeps the genre's clichés at a distance |
+| C-2 | Period | telegraph and night trains, invented place · near present · future | **invented past**: no phones, no cameras, and so every puzzle stays with people and paper |
+| C-3 | How much fighting | as in A (four duels in 13 chapters) · fewer · more | **as in A**, two of the four with words |
+| C-4 | The agent | a clerk who takes the role on (as here) · a trained agent | **the clerk**: learning the trade is the tutorial |
+| C-5 | Length | 13 chapters at once · 4 first, then decide | **C1 first**, then decide |
+| C-6 | Title | *The Dead Letter Office* · *Agent Nobody* · another | open until the name check |
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Changing covers becomes errands | at most two covers per chapter, places to change close by, C1 play test, fallback in § 8 |
+| Text puzzles break in translation | § 2.3: no ciphers on letters, no solution words, no puns that carry a solution |
+| States explode through memory of people | § 5: one-way chapters, limits per chapter |
+| Too close to known spy stories | § 6 checklist, invented world, name check |
+| Two unfinished series at once | A and B are complete before C starts; C1 stands on its own |

@@ -25,11 +25,24 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  *
  * 7 → 8 (chapters 8–13 added, to the end): a save that ended with chapter 7 continues at the mouth of the old
  * shafts, the canal's water and the eel fight's counters at rest as the chapter exit leaves them.
+ *
+ * 8 → 9 (the second season, chapters 14–17): the road out of the valley used to end the game, in either of two endings.
+ * Now it leads north. A save that ended there continues in the waystation below the pass, whichever way the great sluice
+ * was left; the tools the road leaves with the keepers are used up, in the road's order, so the save equals a new
+ * playthrough at the turn.
+ *
+ * 9 → 10 (chapters 18–21): the door in the dam used to end the game. A save that ended there continues behind it, in the warm
+ * gallery.
+ *
+ * 10 → 11 (chapters 22–26, to the end): the far arch under the dam used to end the game. A save that ended there continues on
+ * the shore of the older water.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s['visited']).includes(scene) ? list(s['visited']) : [...list(s['visited']), scene]);
 const HALVES = ['plan-top', 'plan-bottom'];
+/** What stays with the keepers when the road leads north (`homecoming`, `road`). */
+const LEFT_BEHIND = ['rake', 'oil-can', 'ledger', 'punt-pole'];
 export const MIGRATIONS: ContentMigrations = {
   1: (s) => {
     if (s['ended'] !== 'prologue-end') return s;
@@ -66,5 +79,22 @@ export const MIGRATIONS: ContentMigrations = {
     const flags = typeof s['flags'] === 'object' && s['flags'] !== null ? (s['flags'] as Record<string, unknown>) : {};
     return { ...s, flags: { ...flags, 'canal-head': 3 }, ended: null, dialogue: null, scene: 'quay', visited: visit(s, 'quay') };
   },
-  7: (s) => (s['ended'] === 'canals-end' ? { ...s, ended: null, dialogue: null, scene: 'shaft-mouth', visited: visit(s, 'shaft-mouth') } : s)
+  7: (s) => (s['ended'] === 'canals-end' ? { ...s, ended: null, dialogue: null, scene: 'shaft-mouth', visited: visit(s, 'shaft-mouth') } : s),
+  8: (s) => {
+    if (s['ended'] !== 'restored-end' && s['ended'] !== 'opened-end') return s;
+    const items = list(s['items']);
+    const behind = LEFT_BEHIND.filter((x) => items.includes(x));
+    return {
+      ...s,
+      items: items.filter((x) => !behind.includes(x as string)),
+      used: [...list(s['used']), ...behind],
+      selected: behind.includes(s['selected'] as string) ? null : s['selected'],
+      ended: null,
+      dialogue: null,
+      scene: 'way-hut',
+      visited: visit(s, 'way-hut')
+    };
+  },
+  9: (s) => (s['ended'] === 'dam-end' ? { ...s, ended: null, dialogue: null, scene: 'warm-gallery', visited: visit(s, 'warm-gallery') } : s),
+  10: (s) => (s['ended'] === 'lake-end' ? { ...s, ended: null, dialogue: null, scene: 'lake-shore', visited: visit(s, 'lake-shore') } : s)
 };

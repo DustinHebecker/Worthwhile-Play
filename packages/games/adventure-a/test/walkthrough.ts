@@ -234,14 +234,185 @@ export const CHAPTER_13_WALK: readonly Action[] = [
   { a: 'use', hs: 'road' }
 ];
 
-/** Chapters 8–13, after the canals. */
+/** Chapter 14, the pass: read letter and wall, make the snowshoes, go from cairn to cairn, down to the village. */
+export const CHAPTER_14_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'letter' },
+  { a: 'examine', hs: 'wall' },
+  { a: 'take', hs: 'frames' },
+  { a: 'take', hs: 'chest' },
+  { a: 'combine', x: 'frames', y: 'straps' },
+  { a: 'use', hs: 'door' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'use', hs: 'rock' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'use', hs: 'pine' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'examine', hs: 'streamer' },
+  { a: 'use', hs: 'gap' },
+  { a: 'examine', hs: 'dam' },
+  { a: 'use', hs: 'track' }
+];
+/** Chapter 15, the winter village: the finished survey + the guest book, told to the bell keeper; the sled loaded. */
+export const CHAPTER_15_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'board' },
+  { a: 'use', hs: 'inn-door' },
+  { a: 'examine', hs: 'guest-book' },
+  { a: 'use', hs: 'out' },
+  { a: 'use', hs: 'toll-door' },
+  { a: 'talk', hs: 'assessor' },
+  { a: 'choose', option: 'work' },
+  { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'survey' },
+  { a: 'take', hs: 'glass-case' },
+  { a: 'use', hs: 'out' },
+  { a: 'deduce', x: 'survey-written', y: 'assessor-early' },
+  { a: 'use', hs: 'bell-door' },
+  { a: 'talk', hs: 'bell-keeper' },
+  { a: 'choose', option: 'bell' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'sham' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'out' },
+  { a: 'talk', hs: 'smith' },
+  { a: 'use', hs: 'inn-door' },
+  { a: 'take', hs: 'candles' },
+  { a: 'use', hs: 'out' },
+  { a: 'useItem', item: 'ice-key', hs: 'ice-gate' }
+];
+/** The crossing in seven moves, then the rime wolf. */
+export const CROSSING_WALK: readonly Action[] = [
+  { a: 'use', hs: 'fire-near' },
+  { a: 'use', hs: 'walk' },
+  { a: 'use', hs: 'pitch-near' },
+  { a: 'use', hs: 'fire-far' },
+  { a: 'use', hs: 'candles-near' },
+  { a: 'use', hs: 'walk' },
+  { a: 'use', hs: 'fire-near' }
+];
+export const WOLF_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'wolf' },
+  { a: 'combine', x: 'fire-pot', y: 'pitch' },
+  ...[1, 2, 3].flatMap(() => fight('turn-away', 'turn-away', 'step-aside', 'thrust'))
+];
+export const CHAPTER_16_WALK: readonly Action[] = [{ a: 'useItem', item: 'gaff', hs: 'ice' }, ...CROSSING_WALK, { a: 'use', hs: 'bank' }, ...WOLF_WALK, { a: 'use', hs: 'way' }];
+/** Chapter 17, the dam of ice: the old marks by candlelight, three stakes from two footings, the door's three signs. */
+export const CHAPTER_17_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'candles', hs: 'plaque' },
+  { a: 'examine', hs: 'lintel' },
+  { a: 'use', hs: 'ladder' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-1' },
+  { a: 'use', hs: 'stand' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-2' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-3' },
+  { a: 'examine', hs: 'field-book' },
+  { a: 'examine', hs: 'black-lake' },
+  { a: 'deduce', x: 'old-marks', y: 'stakes-now' },
+  { a: 'use', hs: 'down' },
+  { a: 'use', hs: 'wave' },
+  { a: 'use', hs: 'tower' },
+  { a: 'use', hs: 'key' },
+  { a: 'use', hs: 'door' }
+];
+const uses = (...hs: string[]): Action[] => hs.map((x) => ({ a: 'use', hs: x }));
+/** Chapter 18, the warm gallery: the guild's pipe and its seal; four measures out of five and three. */
+export const MEASURE_WALK: readonly Action[] = uses('tap-great', 'great-trough', 'drain', 'great-trough', 'tap-great', 'great-trough', 'gate');
+export const CHAPTER_18_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'pipe' },
+  { a: 'take', hs: 'seal' },
+  { a: 'examine', hs: 'chalk' },
+  ...uses('steps'),
+  ...MEASURE_WALK,
+  ...uses('passage')
+];
+/** Chapter 19, the winding hall: the stair of stones raised by two notches, always away from the counterweight. */
+export const WINCH_WALK: readonly Action[] = uses('winch-2', 'winch-1', 'winch-2', 'winch-3', 'winch-3', 'winch-1');
+export const CHAPTER_19_WALK: readonly Action[] = [{ a: 'examine', hs: 'plate' }, ...WINCH_WALK, ...uses('grille')];
+/** Chapter 20, the names in the ice: four moments in the order of the candle; the list through the magnifier; Marit Holm. */
+export const CHAPTER_20_WALK: readonly Action[] = [
+  ...['council', 'boat', 'pass', 'water'].map((hs): Action => ({ a: 'useItem', item: 'candles', hs })),
+  { a: 'useItem', item: 'magnifier', hs: 'water' },
+  { a: 'talk', hs: 'marit' },
+  ...['who', 'more', 'names', 'more', 'pipe', 'bye'].map((option): Action => ({ a: 'choose', option })),
+  ...uses('way')
+];
+/** Chapter 21, the hall of the first keepers: two carvings make a reason; the figure is led onto the thin slab. */
+export const MIRROR_WALK: readonly Action[] = uses('to-wave', 'to-wave', 'to-wall', 'to-key', 'to-key', 'to-wall', 'to-key');
+export const CHAPTER_21_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'panel-tell' },
+  { a: 'examine', hs: 'panel-call' },
+  { a: 'deduce', x: 'sign-tell', y: 'sign-call' },
+  ...uses('floor-stair'),
+  { a: 'examine', hs: 'thin-ice' },
+  ...MIRROR_WALK,
+  ...uses('far-arch')
+];
+/** Chapter 22, the older water: wax from the candles, the Singer first unheard (two rounds), then listening. */
+export const TIDE_WALK: readonly Action[] = Array.from({ length: 2 }, () => ['look-down', 'hold-rock', 'go-on']).flat().map((move): Action => ({ a: 'fight', move }));
+export const SONG_WALK: readonly Action[] = ['knock-twice', 'tell', 'say-where', 'tell', 'knock-twice', 'tell'].map((move): Action => ({ a: 'fight', move }));
+export const CHAPTER_22_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'water' },
+  { a: 'examine', hs: 'niche' },
+  { a: 'combine', x: 'candles', y: 'fire-pot' },
+  ...uses('ledge'),
+  { a: 'examine', hs: 'singer' },
+  ...TIDE_WALK,
+  ...SONG_WALK,
+  ...uses('stair')
+];
+/** Chapter 23, the assessor's sled: one chipped seal, one letter in the mirror, one letter from home. */
+export const CHAPTER_23_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'magnifier', hs: 'seal-press' },
+  { a: 'combine', x: 'magnifier', y: 'lead-seal' },
+  { a: 'deduce', x: 'press-nick', y: 'seal-nick' },
+  { a: 'examine', hs: 'mail-sack' },
+  ...uses('back-door'),
+  { a: 'take', hs: 'mirror' },
+  { a: 'useItem', item: 'hand-mirror', hs: 'blotter' },
+  { a: 'examine', hs: 'blue-books' },
+  { a: 'deduce', x: 'guild-order', y: 'other-survey' },
+  ...uses('out', 'lane')
+];
+/** Chapter 24, the moot: four claims, four proofs; then the pen. */
+export const CHAPTER_24_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'assessor' },
+  { a: 'present', clue: 'dam-moving', hs: 'assessor' },
+  { a: 'useItem', item: 'lead-seal', hs: 'assessor' },
+  { a: 'present', clue: 'guild-plan', hs: 'assessor' },
+  { a: 'present', clue: 'valley-letter', hs: 'assessor' },
+  ...uses('survey')
+];
+/** Chapter 25, the night of the thaw: three helpers, three posts, and Marit Holm before the two wheels. */
+export const POSTS_WALK: readonly Action[] = [
+  ['smith', 'pipe'],
+  ['innkeeper', 'bell'],
+  ['bell-keeper', 'lake']
+].flatMap(([hs, post]): Action[] => [{ a: 'talk', hs: hs as string }, { a: 'choose', option: 'ask' }, { a: 'choose', option: 'more' }, { a: 'choose', option: post as string }]);
+export const NIGHT_WALK: readonly Action[] = [{ a: 'examine', hs: 'snow-plan' }, ...POSTS_WALK, ...uses('lantern'), { a: 'talk', hs: 'marit' }, ...['keep', 'more', 'release', 'more', 'promise', 'bye'].map((option): Action => ({ a: 'choose', option }))];
+export const CHAPTER_25_WALK: readonly Action[] = [...NIGHT_WALK, ...uses('winch-wheel')];
+/** Chapter 26, spring: the valley, the chisel, the wall, and out through the door. */
+export const CHAPTER_26_WALK: readonly Action[] = [
+  { a: 'present', clue: 'brother-voice', hs: 'innkeeper' },
+  { a: 'talk', hs: 'smith' },
+  ...uses('track'),
+  { a: 'examine', hs: 'collar' },
+  { a: 'useItem', item: 'chisel', hs: 'wall' },
+  ...uses('door')
+];
+/** The second season: its beginning (chapters 14–17), the inside of the dam (18–21), its end (22–26), and all of it. */
+export const PASS_TO_DAM_WALK: readonly Action[] = [...CHAPTER_14_WALK, ...CHAPTER_15_WALK, ...CHAPTER_16_WALK, ...CHAPTER_17_WALK];
+export const DEEP_WALK: readonly Action[] = [...CHAPTER_18_WALK, ...CHAPTER_19_WALK, ...CHAPTER_20_WALK, ...CHAPTER_21_WALK];
+export const FINALE_WALK: readonly Action[] = [...CHAPTER_22_WALK, ...CHAPTER_23_WALK, ...CHAPTER_24_WALK, ...CHAPTER_25_WALK, ...CHAPTER_26_WALK];
+export const NORTH_WALK: readonly Action[] = [...PASS_TO_DAM_WALK, ...DEEP_WALK, ...FINALE_WALK];
+
+/** Chapters 8 to the end, after the canals. */
 export const REST_WALK: readonly Action[] = [
   ...CHAPTER_8_WALK,
   ...CHAPTER_9_WALK,
   ...CHAPTER_10_WALK,
   ...CHAPTER_11_WALK,
   ...CHAPTER_12_WALK,
-  ...CHAPTER_13_WALK
+  ...CHAPTER_13_WALK,
+  ...NORTH_WALK
 ];
 
 export const WALKTHROUGH: readonly Action[] = [
@@ -258,5 +429,6 @@ export const WALKTHROUGH: readonly Action[] = [
   ...CHAPTER_10_WALK,
   ...CHAPTER_11_WALK,
   ...CHAPTER_12_WALK,
-  ...CHAPTER_13_WALK
+  ...CHAPTER_13_WALK,
+  ...NORTH_WALK
 ];
