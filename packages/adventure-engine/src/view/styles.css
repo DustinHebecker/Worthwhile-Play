@@ -41,6 +41,7 @@
 .wp-adv__live { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .wp-adv__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .wp-adv__list--row { display: flex; flex-wrap: wrap; }
+.wp-adv__thing--open { flex-basis: 100%; }
 .wp-adv__menu { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.5rem; padding-inline-start: 1rem; }
 .wp-adv__menu--pop {
   /* Physical offsets are set inline from the place's position: the picture is never mirrored. */
@@ -71,8 +72,8 @@
   cursor: pointer;
 }
 .wp-adv__btn:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
-/* Selected and marked state: a thick border and a check mark (never colour alone). */
-.wp-adv__btn[aria-pressed='true'] { border-width: 3px; border-color: var(--wp-accent); }
+/* Selected and marked state: filled, with a check mark (never colour alone). The ring round a button is the keyboard focus, nothing else. */
+.wp-adv__btn[aria-pressed='true'] { background: var(--wp-accent); color: var(--wp-accent-contrast); border-color: var(--wp-accent); }
 .wp-adv__btn[aria-pressed='true']::before { content: '✓ '; }
 .wp-adv__btn[aria-expanded='true'] { border-color: var(--wp-accent); }
 .wp-adv__btn--primary { background: var(--wp-accent); color: var(--wp-accent-contrast); }
@@ -187,7 +188,6 @@
 .wp-adv__desk-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding-block-start: 0.25rem; border-block-start: 1px solid var(--wp-border); }
 .wp-adv__desk-row .wp-adv__time-name { flex: 1 1 11rem; }
 .wp-adv__desk-powers { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.wp-adv__desk-powers .wp-adv__btn[aria-pressed='true'] { background: var(--wp-accent); color: var(--wp-accent-contrast); }
 .wp-adv__desk-powers .wp-adv__btn[aria-pressed='true']::before { content: none; }
 /* The next thing your hands do: a double frame and the word "next". */
 .wp-adv__way--next { border-style: double; border-width: 5px; }

@@ -1015,6 +1015,39 @@ for (const [vw, vh] of [[412, 839], [360, 780]] as const) {
   });
 }
 
+test('adventure-b: on a phone the things here are chips in rows, and a selected item is filled and ticked, unlike the focus', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startAt(page, [...W.BAY_WALK, ...W.DUCT_WALK]);
+  const chips = root(page).locator('.wp-adv__things li > [data-testid^="hs-"]');
+  const boxes = await chips.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+  const rows = new Set(boxes.map((b) => Math.round(b.y)));
+  expect(rows.size).toBeLessThan(boxes.length);
+  for (const b of boxes) {
+    expect(b.height).toBeGreaterThanOrEqual(43.5);
+    expect(b.right).toBeLessThanOrEqual(360.5);
+  }
+  // The open one gets a row of its own, its menu below it.
+  await id(page, 'hs-window').click();
+  const open = root(page).locator('.wp-adv__thing--open');
+  await expect(open).toHaveCount(1);
+  const [row, list] = await Promise.all([open.boundingBox(), root(page).locator('.wp-adv__things > ul').boundingBox()]);
+  expect(Math.abs((row?.width ?? 0) - (list?.width ?? 1))).toBeLessThanOrEqual(1);
+  // Selected and focused are two different looks.
+  const tuner = id(page, 'item-tuner');
+  const look = () => tuner.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, '::before').content, getComputedStyle(e).outlineStyle]);
+  const plain = await look();
+  await tuner.focus();
+  await page.keyboard.press('Enter');
+  await expect(tuner).toHaveAttribute('aria-pressed', 'true');
+  await expect(tuner).toBeFocused();
+  const both = await look();
+  await id(page, 'hs-window').focus();
+  const selected = await look();
+  expect(selected[0]).not.toBe(plain[0]);
+  expect([plain[1], selected[1]]).toEqual(['none', '"✓ "']);
+  expect([plain[2], both[2], selected[2]]).toEqual(['none', 'solid', 'none']);
+});
+
 test('adventure-b: on a desktop picture the popover still opens on the picture next to its place', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await startAt(page, W.BAY_WALK);

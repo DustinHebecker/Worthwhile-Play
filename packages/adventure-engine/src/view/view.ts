@@ -903,10 +903,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
   }
 
   function things(s: AdventureState, acts: readonly Action[], spots: readonly Hotspot[]): HTMLElement {
+    // Chips in rows, so the list stays short on a phone; the open one takes a row of its own for its menu.
     const items = spots.map((hs) =>
       h(
         'li',
-        {},
+        menuFor === hs.id && menuAt === 'list' ? { class: 'wp-adv__thing--open' } : {},
         button(
           hotspotName(hs.id),
           `hs-${hs.id}`,
@@ -920,7 +921,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
         menuFor === hs.id && menuAt === 'list' ? menu(s, hs, acts, 'list') : null
       )
     );
-    return h('section', { class: 'wp-adv__things', 'aria-labelledby': 'wp-adv-things' }, h('h3', { id: 'wp-adv-things' }, t('adv.things')), h('ul', { class: 'wp-adv__list' }, ...items));
+    return h('section', { class: 'wp-adv__things', 'aria-labelledby': 'wp-adv-things' }, h('h3', { id: 'wp-adv-things' }, t('adv.things')), h('ul', { class: 'wp-adv__list wp-adv__list--row' }, ...items));
   }
 
   function inventory(s: AdventureState): HTMLElement {
