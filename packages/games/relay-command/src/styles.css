@@ -104,6 +104,7 @@
 .wp-relay-command .rc-map { display: block; cursor: pointer; touch-action: manipulation; }
 .wp-relay-command .rc-map:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: -3px; }
 .wp-relay-command .rc-cursor { margin: 0; color: var(--wp-muted); min-height: 3em; }
+.wp-relay-command .rc-scroll-hint { margin: 0; font-size: 0.9em; color: var(--wp-muted); }
 .wp-relay-command .rc-side { display: grid; gap: 0.75rem; min-width: 0; }
 .wp-relay-command .rc-panel {
   border: 1px solid var(--wp-border);
