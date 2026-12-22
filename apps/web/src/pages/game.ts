@@ -60,6 +60,8 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   const status = h('div', { class: 'host-status' });
   const panel = h('div', { class: 'host-panel' });
   const gameRoot = h('div', { class: 'game-root', 'data-testid': 'game-root', hidden: true, ...own });
+  // The game number stays available (to replay or report a game) but sits quietly below the game, not in the toolbar.
+  const seedLine = h('p', { class: 'wp-muted seed', 'data-testid': 'seed', hidden: true });
   const finishedSlot = h('div', { class: 'finished-slot' });
   main.append(
     h('nav', { class: 'breadcrumb' }, h('a', { href: backHref }, `${t.direction === 'rtl' ? '→' : '←'} ${backLabel}`)),
@@ -73,7 +75,8 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
     status,
     panel,
     gameRoot,
-    finishedSlot
+    finishedSlot,
+    seedLine
   );
 
   let module: GameModule<unknown> | undefined;
@@ -261,8 +264,9 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
     button.addEventListener('click', () => void openStart());
     const summary = current?.known ? settingsSummary(summarySpecs(), current, gt, t) : '';
     panel.append(h('div', { class: 'wp-row toolbar' }, button,
-      summary ? h('span', { class: 'settings-summary', 'data-testid': 'settings-summary', ...own }, summary) : null,
-      current ? h('span', { class: 'wp-muted seed', 'data-testid': 'seed' }, t('game.seed', { seed: current.seed })) : null));
+      summary ? h('span', { class: 'settings-summary', 'data-testid': 'settings-summary', ...own }, summary) : null));
+    seedLine.textContent = current ? t('game.seed', { seed: current.seed }) : '';
+    seedLine.hidden = !current;
   };
 
   /** Focus the game's main area (data-autofocus) or its first control. */
@@ -334,6 +338,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
    */
   const showStart = (continueWith: GameSave<unknown> | 'running' | undefined, initial: Record<string, unknown>) => {
     clear(panel);
+    seedLine.hidden = true;
     const items: HTMLElement[] = [];
     if (continueWith) {
       const cont = h('button', { type: 'button', class: 'primary', 'data-testid': 'continue' }, t('game.continue'));
