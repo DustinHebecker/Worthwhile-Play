@@ -380,7 +380,14 @@ export function createNodeConquest(context: GameContext): GameInstance<NcState> 
       h('li', {}, legendIcon(svg('circle', { class: 'nc-legend-type', cx: 10, cy: 10, r: 7 })), t('type.standard')),
       h('li', {}, legendIcon(svg('path', { class: 'nc-legend-type', d: hexagon(10, 10, 8) })), t('type.shipyard')),
       h('li', {}, legendIcon(svg('path', { class: 'nc-legend-type', d: crosshair(10, 10, 3, 9) })), t('type.station')),
-      h('li', { 'data-type': 'bastion' }, legendIcon(svg('path', { class: 'nc-legend-type', d: battlements(10, 10, 6) })), t('type.bastion'))
+      h('li', { 'data-type': 'bastion' }, legendIcon(svg('path', { class: 'nc-legend-type', d: battlements(10, 10, 6) })), t('type.bastion')),
+      // The dots under a node (one per path its level allows; filled while in use) read like "∞" without a key.
+      h(
+        'li',
+        { 'data-testid': 'nc-legend-paths' },
+        legendIcon(svg('g', {}, svg('circle', { class: 'nc-pip is-used', cx: 5, cy: 10, r: 4 }), svg('circle', { class: 'nc-pip', cx: 15, cy: 10, r: 4 }))),
+        t('legend.paths')
+      )
     );
   };
 
