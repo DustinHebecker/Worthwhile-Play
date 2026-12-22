@@ -59,7 +59,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'The steps between the numbers are equal',
     'rule.lastIsSum': 'The last number is the sum of the first two',
     'rule.sumMultipleOf3': 'The sum of the numbers is divisible by 3',
-    'rule.nonDecreasing': 'No number is smaller than the one before'
+    'rule.nonDecreasing': 'No number is smaller than the one before',
+    'test.last': 'Last test:'
   },
   de: {
     title: 'Regeljagd',
@@ -115,7 +116,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Die Abstände zwischen den Zahlen sind gleich',
     'rule.lastIsSum': 'Die letzte Zahl ist die Summe der ersten beiden',
     'rule.sumMultipleOf3': 'Die Summe der Zahlen ist durch 3 teilbar',
-    'rule.nonDecreasing': 'Keine Zahl ist kleiner als die vorige'
+    'rule.nonDecreasing': 'Keine Zahl ist kleiner als die vorige',
+    'test.last': 'Letzter Test:'
   },
   nl: {
     title: 'Regeljacht',
@@ -171,7 +173,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'De stappen tussen de getallen zijn gelijk',
     'rule.lastIsSum': 'Het laatste getal is de som van de eerste twee',
     'rule.sumMultipleOf3': 'De som van de getallen is deelbaar door 3',
-    'rule.nonDecreasing': 'Geen getal is kleiner dan het vorige'
+    'rule.nonDecreasing': 'Geen getal is kleiner dan het vorige',
+    'test.last': 'Laatste test:'
   },
   es: {
     title: 'Caza de reglas',
@@ -227,7 +230,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Los saltos entre los números son iguales',
     'rule.lastIsSum': 'El último número es la suma de los dos primeros',
     'rule.sumMultipleOf3': 'La suma de los números es divisible entre 3',
-    'rule.nonDecreasing': 'Ningún número es menor que el anterior'
+    'rule.nonDecreasing': 'Ningún número es menor que el anterior',
+    'test.last': 'Última prueba:'
   },
   fr: {
     title: 'Chasse à la règle',
@@ -283,7 +287,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Les écarts entre les nombres sont égaux',
     'rule.lastIsSum': 'Le dernier nombre est la somme des deux premiers',
     'rule.sumMultipleOf3': 'La somme des nombres est divisible par 3',
-    'rule.nonDecreasing': 'Aucun nombre n’est plus petit que le précédent'
+    'rule.nonDecreasing': 'Aucun nombre n’est plus petit que le précédent',
+    'test.last': 'Dernier test :'
   },
   ru: {
     title: 'Охота за правилом',
@@ -339,7 +344,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Шаги между числами одинаковые',
     'rule.lastIsSum': 'Последнее число равно сумме первых двух',
     'rule.sumMultipleOf3': 'Сумма чисел делится на 3',
-    'rule.nonDecreasing': 'Ни одно число не меньше предыдущего'
+    'rule.nonDecreasing': 'Ни одно число не меньше предыдущего',
+    'test.last': 'Последняя проверка:'
   },
   'zh-Hans': {
     title: '规则猎手',
@@ -395,7 +401,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': '相邻两数的差相等',
     'rule.lastIsSum': '最后一个数等于前两个数之和',
     'rule.sumMultipleOf3': '三个数之和能被 3 整除',
-    'rule.nonDecreasing': '没有一个数比前一个小'
+    'rule.nonDecreasing': '没有一个数比前一个小',
+    'test.last': '上次测试：'
   },
   ko: {
     title: '규칙 사냥',
@@ -451,7 +458,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': '숫자 사이의 간격이 같습니다',
     'rule.lastIsSum': '마지막 숫자는 앞의 두 숫자의 합입니다',
     'rule.sumMultipleOf3': '세 숫자의 합이 3으로 나누어떨어집니다',
-    'rule.nonDecreasing': '어떤 숫자도 앞의 숫자보다 작지 않습니다'
+    'rule.nonDecreasing': '어떤 숫자도 앞의 숫자보다 작지 않습니다',
+    'test.last': '마지막 시험:'
   },
   ja: {
     title: 'ルールハント',
@@ -507,7 +515,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': '数と数の間隔が等しい',
     'rule.lastIsSum': '最後の数は最初の2つの和',
     'rule.sumMultipleOf3': '3つの数の合計が3で割り切れる',
-    'rule.nonDecreasing': '前の数より小さい数はない'
+    'rule.nonDecreasing': '前の数より小さい数はない',
+    'test.last': '前回の試し：'
   },
   ar: {
     title: 'صيد القاعدة',
@@ -563,7 +572,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'الفروق بين الأعداد متساوية',
     'rule.lastIsSum': 'العدد الأخير هو مجموع العددين الأولين',
     'rule.sumMultipleOf3': 'مجموع الأعداد يقبل القسمة على 3',
-    'rule.nonDecreasing': 'لا يوجد عدد أصغر من الذي قبله'
+    'rule.nonDecreasing': 'لا يوجد عدد أصغر من الذي قبله',
+    'test.last': 'آخر اختبار:'
   },
   pt: {
     title: 'Caça à regra',
@@ -619,7 +629,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Os intervalos entre os números são iguais',
     'rule.lastIsSum': 'O último número é a soma dos dois primeiros',
     'rule.sumMultipleOf3': 'A soma dos números é divisível por 3',
-    'rule.nonDecreasing': 'Nenhum número é menor que o anterior'
+    'rule.nonDecreasing': 'Nenhum número é menor que o anterior',
+    'test.last': 'Último teste:'
   },
   it: {
     title: 'Caccia alla regola',
@@ -675,7 +686,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Gli intervalli tra i numeri sono uguali',
     'rule.lastIsSum': 'L’ultimo numero è la somma dei primi due',
     'rule.sumMultipleOf3': 'La somma dei numeri è divisibile per 3',
-    'rule.nonDecreasing': 'Nessun numero è minore del precedente'
+    'rule.nonDecreasing': 'Nessun numero è minore del precedente',
+    'test.last': 'Ultima prova:'
   },
   pl: {
     title: 'Łowca reguł',
@@ -731,7 +743,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Odstępy między liczbami są równe',
     'rule.lastIsSum': 'Ostatnia liczba jest sumą dwóch pierwszych',
     'rule.sumMultipleOf3': 'Suma liczb jest podzielna przez 3',
-    'rule.nonDecreasing': 'Żadna liczba nie jest mniejsza od poprzedniej'
+    'rule.nonDecreasing': 'Żadna liczba nie jest mniejsza od poprzedniej',
+    'test.last': 'Ostatni test:'
   },
   tr: {
     title: 'Kural Avı',
@@ -787,7 +800,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Sayılar arasındaki adımlar eşit',
     'rule.lastIsSum': 'Son sayı ilk iki sayının toplamı',
     'rule.sumMultipleOf3': 'Sayıların toplamı 3’e tam bölünür',
-    'rule.nonDecreasing': 'Hiçbir sayı bir öncekinden küçük değil'
+    'rule.nonDecreasing': 'Hiçbir sayı bir öncekinden küçük değil',
+    'test.last': 'Son deneme:'
   },
   uk: {
     title: 'Полювання на правило',
@@ -843,7 +857,8 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'Кроки між числами однакові',
     'rule.lastIsSum': 'Останнє число дорівнює сумі перших двох',
     'rule.sumMultipleOf3': 'Сума чисел ділиться на 3',
-    'rule.nonDecreasing': 'Жодне число не менше за попереднє'
+    'rule.nonDecreasing': 'Жодне число не менше за попереднє',
+    'test.last': 'Остання перевірка:'
   },
   hi: {
     title: 'नियम की खोज',
@@ -899,6 +914,7 @@ export const messages: GameMessages = {
     'rule.equalSteps': 'संख्याओं के बीच के अंतर बराबर हैं',
     'rule.lastIsSum': 'आख़िरी संख्या पहली दो का योग है',
     'rule.sumMultipleOf3': 'संख्याओं का योग 3 से विभाज्य है',
-    'rule.nonDecreasing': 'कोई भी संख्या पिछली से छोटी नहीं है'
+    'rule.nonDecreasing': 'कोई भी संख्या पिछली से छोटी नहीं है',
+    'test.last': 'पिछली जाँच:'
   }
 };
