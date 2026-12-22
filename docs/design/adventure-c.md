@@ -1,8 +1,8 @@
 # Adventure C — concept: a secret agent nobody has ever seen
 
-Status: **proposal, nothing built, nothing decided** (2026-12-22). The owner asked for a plan of a third adventure "with a secret agent at its core". Section 9 lists what the owner has to decide before work starts. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
+Status: **started with increment C1** (2026-12-22): the owner asked for a third adventure "with a secret agent at its core", read the plan and said to begin. No open point of section 9 was answered separately, so C1 follows the recommendations there; each can still be changed after the owner's play test, which is what C1 is for. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
 
-Working id: `adventure-c`. Working title: *The Dead Letter Office* / *Amt für unzustellbare Briefe* (name check before use).
+Id: `adventure-c`. Working title: ***Agent Nobody* / *Agent Niemand***. A first web search (2026-12-22) found no game or novel of that name; it is not a trademark search. The earlier working title *The Dead Letter Office* was dropped: a game called *Dead Letter Dept.* came out in 2025.
 
 ## 1. Premise
 
@@ -80,6 +80,15 @@ One region per chapter, two or three scenes, about 1.3 k English words each (mea
 
 About 18 k English words and 3½–4 hours of play. That time is an estimate: it scales A's catalogue figure (about seven hours for 26 chapters), which itself has not been measured with real players.
 
+### As built: C1 (prologue, chapters 1–2)
+
+- **Prologue** (`office.ts`, scene `sorting-room`): three letters, three rounds, the postmen's notes decide. The messenger brings the fourth letter. **Chapter 1** (`registry`, `director-room`): four expense slips and a timetable, three deductions (a train that never ran, an evening in two places, therefore no such agent); the director adds why the invention keeps the peace, and opens the letter. **Chapter 2** (`papers.ts`, scenes `stamp-room`, `tuner-yard`, `hotel-hall`): the cover *piano tuner* from a paper (three rings, last year's pattern, this year's change: one of 27), a tool (the fork that draws the string's four lines in the sand) and one thing only the tuner knows (the key that sticks). The porter asks three questions, two of them without a word (`duel` with `talk` and `on`). The key sticks because it is a letter box: a ticket for the night train, compartment seven.
+- **Covers** are one flag so far (`tuner-cover`), shown by `guises` in the scene header and in the picture. The rules of § 2.1 about changing and being recognised come with the second cover (chapter 5).
+- **Planted, not used yet**: the registrar's loving round hand on the drawers *and* on the reports; the founder's photograph from behind, with a bicycle; the messenger's bicycle clip; more pins on both shores.
+- **For the writers of later chapters (spoilers)**: the registrar wrote all of Nobody's reports for sixteen years. When the department was to be closed he wrote one letter too many, to keep the file alive; he never meant it to be believed so well. The founder is the messenger, who gave up the director's chair to carry the letters himself.
+- **Numbers**: 5.5 k English words (1.85 k per chapter, more than the 1.3 k planned: a new cast has to be introduced), 1 731 states, shortest solution 42 actions, golden walkthrough 65.
+- **Found on the way**: the checker reported dialogue nodes at the end of a longer chain as unreachable (it took a new node from its queue for every comparison); fixed with a test.
+
 ## 5. Fairness and the checker
 
 Everything in 2 and 3 is flags, items and clues, so today's checker covers it: no dead ends, a hint for every goal, all texts reachable. New checks for C:
@@ -95,7 +104,7 @@ State budget: covers multiply states (4 covers × what each person remembers). C
 
 The spy genre is full of protected and overused material. Deliberately avoided: numbered agents, double-zero codes, a martini, a quartermaster with gadgets, tuxedo and casino glamour, self-destructing messages, masks that imitate a face, a mole called a mole, a wall through the city, any existing service, agent, villain or organisation name, any film's or novel's plot.
 
-Two neighbours of the premise need care, because the *invented agent* is an old motif in history and fiction: (a) stories in which an innocent traveller is **mistaken** for an agent who does not exist: here nobody is mistaken for anybody; the clerk knows from chapter 1 that the agent is an invention and takes the role on purpose; (b) stories in which a salesman **invents** reports for money: here the invention is sixteen years old, it was made for peace, and the plot is about who forges it now. No scene, name, object or twist of such works is used, and each content pull request is checked against this section.
+Three neighbours of the premise need care, because the *invented agent* is an old motif in history and fiction: (a) stories in which an innocent traveller is **mistaken** for an agent who does not exist: here nobody is mistaken for anybody; the clerk knows from chapter 1 that the agent is an invention and takes the role on purpose; (b) stories in which a salesman **invents** reports for money: here the invention is sixteen years old, it was made for peace, and the plot is about who forges it now; (c) Robert Sheckley's novel *The Game of X*, in which an amateur is passed off as a celebrated agent whose fame was made up by his colleagues: the nearest relative of "you must be the agent who never was". Here there is no fame to live up to in action scenes, the role is played with papers and patience, and the questions are who writes in that name and what the lie was good for. No scene, name, object or twist of such works is used, and each content pull request is checked against this section.
 
 ## 7. What it needs
 
@@ -112,8 +121,8 @@ No new dependency, no network, no recorded sound.
 
 | Step | Content | Done when |
 |---|---|---|
-| C0 | the owner's decisions of § 9, name check of the title, ids | this document says "decided" |
-| C1 | engine extension; prologue and chapters 1–2, all 16 locales | the owner has played it: **the point to stop or turn**, before the rest is written |
+| C0 **(done)** | recommendations of § 9 taken as the working basis, name check of the title, ids | this document says so |
+| C1 **(built)** | engine extension; prologue and chapters 1–2, all 16 locales | the owner has played it: **the point to stop or turn**, before the rest is written |
 | C2 | chapters 3–6 (train, hotel, marked copy) | gate green, played |
 | C3 | chapters 7–10 | gate green, played |
 | C4 | chapters 11–13, both endings, `complete` | gate green, played |

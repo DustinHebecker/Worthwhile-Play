@@ -4,7 +4,7 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, sceneDescription, step } from '../engine';
-import { clueKey, duelKey, endingKey, eraKey, goalKey, hintKey, hotspotKey, intentKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
+import { clueKey, duelKey, endingKey, eraKey, goalKey, guiseKey, hintKey, hotspotKey, intentKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
 import { current, granted, marked as markedFor, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
@@ -1020,10 +1020,10 @@ export function createAdventureView(context: GameContext, options: AdventureView
         'p',
         {},
         h('span', { 'aria-hidden': 'true' }, left(d.foe, wounds), ' '),
-        t('adv.fight.foe', { name: text(duelKey(d.id, 'name')), left: max(d.foe) - wounds, max: max(d.foe) }),
+        t(d.talk ? 'adv.talk.foe' : 'adv.fight.foe', { name: text(duelKey(d.id, 'name')), left: max(d.foe) - wounds, max: max(d.foe) }),
         ' · ',
         h('span', { 'aria-hidden': 'true' }, left(d.self, taken), ' '),
-        t('adv.fight.self', { left: max(d.self) - taken, max: max(d.self) })
+        t(d.talk ? 'adv.talk.self' : 'adv.fight.self', { left: max(d.self) - taken, max: max(d.self) })
       ),
       ...(announced && !lastText.includes(announced) ? [h('p', { class: 'wp-adv__intent', 'data-testid': 'fight-intent' }, announced)] : []),
       h('div', { class: 'wp-adv__menu' }, ...d.moves.map((m) => button(text(moveKey(d.id, m.id)), `move-${m.id}`, () => act({ a: 'fight', move: m.id }))))
@@ -1046,6 +1046,12 @@ export function createAdventureView(context: GameContext, options: AdventureView
   }
 
   const glyph = (g: string): HTMLElement => h('span', { class: 'wp-adv__glyph', 'aria-hidden': 'true' }, g);
+
+  /** Who the player is passing for, in words under the scene's name; only in adventures with guises. */
+  function guiseLine(s: AdventureState): HTMLElement | null {
+    const now = c.adv.guises?.find((x) => holds(x.when, s, c));
+    return now ? h('p', { class: 'wp-adv__guise', 'data-testid': 'guise' }, t('adv.guise', { guise: text(guiseKey(now.id)) })) : null;
+  }
 
   /** The current era in the scene header (§ 9.6): glyph + its name in words; only in adventures with eras. */
   function eraBadge(s: AdventureState): HTMLElement | null {
@@ -1359,7 +1365,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const talk = dialogue(s, acts);
     // In a time room the time bar and the first-time tip sit right under the picture, before the outcome.
     main.append(
-      ...[h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)), eraBadge(s)].filter((x) => x !== null),
+      ...[h('h2', { class: 'wp-adv__scene', 'data-testid': 'scene-name' }, sceneName(s.scene)), eraBadge(s), guiseLine(s)].filter((x) => x !== null),
       h('figure', { class: 'wp-adv__figure' }, ...picture(s, spots, acts)),
       ...[timeBar(s), coach(s)].filter((x) => x !== null),
       h('div', { class: 'wp-adv__outcome', 'data-testid': 'outcome' }, ...lastText.map((p) => h('p', {}, p))),

@@ -204,8 +204,13 @@ export interface Duel {
   readonly step: Id;
   /** The foe's cycle: how hard it hits this turn, and whether it guards (then strikes do nothing). */
   readonly intents: readonly { readonly id: Id; readonly hits: number; readonly guard?: boolean }[];
-  /** The player's moves: wounds dealt (if `item`, only while it is held), intents fully blocked. */
-  readonly moves: readonly { readonly id: Id; readonly damage: number; readonly item?: Id; readonly blocks?: readonly Id[] }[];
+  /**
+   * The player's moves: wounds dealt (if `item`, only while it is held), intents fully blocked. `on`: the move lands
+   * only on these intents — the answer to one question and no other (left out: on every intent that is not guarded).
+   */
+  readonly moves: readonly { readonly id: Id; readonly damage: number; readonly item?: Id; readonly blocks?: readonly Id[]; readonly on?: readonly Id[] }[];
+  /** Fought with words: the status counts the other's doubts and the player's composure instead of strength. */
+  readonly talk?: true;
   /** Applied once when the foe is beaten. */
   readonly won?: readonly Effect[];
 }
@@ -342,6 +347,15 @@ export interface EraLink {
   readonly when: Cond;
 }
 
+/**
+ * Who the player is passing for (Adventure C, docs/design/adventure-c.md § 2.1): the first one whose `when` holds stands in
+ * the scene header in words (text `guise.<id>.name`). Display only: rules read the same flags and items themselves.
+ */
+export interface Guise {
+  readonly id: Id;
+  readonly when: Cond;
+}
+
 export interface Ending {
   readonly id: Id;
   readonly when: Cond;
@@ -374,6 +388,8 @@ export interface Adventure {
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
   readonly duels?: readonly Duel[];
+  /** Adventure C: the covers, in order of precedence. */
+  readonly guises?: readonly Guise[];
   /** Adventure B: time rooms and the device (design § 9). */
   readonly time?: TimeContent;
   /** Adventure B: the eras, earliest first (design § 9.6). Without them nothing about eras applies. */

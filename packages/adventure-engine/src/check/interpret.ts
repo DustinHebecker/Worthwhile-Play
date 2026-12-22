@@ -578,7 +578,8 @@ class Run {
         if (!d || !mv) return;
         const at = flagOf(s, d.step) % d.intents.length;
         const intent = d.intents[at] as { id: string; hits: number; guard?: boolean };
-        const wounds = flagOf(s, d.foe) + (intent.guard === true || (mv.item !== undefined && s.items.indexOf(mv.item) < 0) ? 0 : mv.damage);
+        const misses = intent.guard === true || (mv.item !== undefined && s.items.indexOf(mv.item) < 0) || (mv.on !== undefined && mv.on.indexOf(intent.id) < 0);
+        const wounds = flagOf(s, d.foe) + (misses ? 0 : mv.damage);
         if (wounds >= max(d.foe)) {
           setFlag(d.foe, wounds);
           setFlag(d.step, 0);
