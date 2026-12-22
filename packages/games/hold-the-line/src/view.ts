@@ -1,6 +1,6 @@
 import { bcp47Tag, normalizeSeed, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { archetypeOf, type Entity, type SimEvent } from '@wp/strategy-engine';
-import { BASE_TOWERS, drawFrame, drawTerrain, isDefenderKind, isStructureKind, Motion, readPalette, TD_RULESET, TICKS_PER_SECOND, TOWER_PRIORITIES, TOWERS, type EnemyKind, type Palette, type TowerPriority } from '@wp/td-core';
+import { BASE_TOWERS, drawFrame, drawTerrain, isDefenderKind, isStructureKind, Motion, reachOf, readPalette, TD_RULESET, TICKS_PER_SECOND, TOWER_PRIORITIES, TOWERS, type EnemyKind, type Palette, type TowerPriority } from '@wp/td-core';
 import { announce, clear, gridKeyboard, h } from '@wp/ui';
 import { planRound } from './ai';
 import { mapForMode, ownPad } from './maps';
@@ -90,6 +90,9 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
   let playing = false;
   let speed: (typeof SPEEDS)[number] = 1;
   let selected: { x: number; y: number } | null = null;
+  /** The cell under the pointer or with the keyboard focus, and a build or upgrade option the player points at (its reach is shown). */
+  let aimed: { x: number; y: number } | null = null;
+  let previewKind: string | null = null;
   let frameId = 0;
   let lastTime = 0;
   let acc = 0;
@@ -119,7 +122,7 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
   const canvas = h('canvas', { class: 'td-canvas', 'aria-hidden': 'true' });
   const cells = h('div', { class: 'td-cells', role: 'group', 'aria-label': t('board'), 'data-testid': 'board' });
   const board = h('div', { class: 'td-board', dir: 'ltr' }, canvas, cells);
-  const panel = h('section', { class: 'td-panel wp-card', 'aria-label': t('panel.title'), 'data-testid': 'panel' });
+  const panel = h('section', { class: 'td-panel td-selection wp-card', 'aria-label': t('panel.title'), 'data-testid': 'panel' });
   const shop = h('section', { class: 'td-panel wp-card', 'aria-label': t('shop.title'), 'data-testid': 'shop' });
   const intel = h('section', { class: 'td-preview', 'data-testid': 'intel' });
   const outside = h('section', { class: 'td-preview', 'data-testid': 'outside' });
@@ -217,6 +220,10 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
             'data-testid': `cell-${x}-${y}`,
             tabindex: x === 0 && y === 0 ? 0 : -1,
             onclick: () => select(x, y),
+            onpointerenter: () => aim({ x, y }),
+            onpointerleave: () => aim(null),
+            onfocus: () => aim({ x, y }),
+            onblur: () => aim(null),
             onkeydown: (event: Event) => onCellKey(event as KeyboardEvent),
             onkeyup: (event: Event) => {
               if ((event as KeyboardEvent).key === ' ') event.preventDefault();
@@ -262,11 +269,26 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
     });
   };
 
-  const option = (label: string, testId: string, onclick: () => void, disabled: boolean, note?: string): HTMLElement =>
-    h('button', { type: 'button', class: 'td-option', 'data-testid': testId, disabled, onclick }, h('span', { class: 'td-option-name' }, label), note ? h('span', { class: 'td-option-note' }, note) : '');
+  /** An option button; `kind`: the tower it builds or upgrades to (its reach is shown while it is pointed at or focused). */
+  const option = (label: string, testId: string, onclick: () => void, disabled: boolean, note?: string, kind?: string): HTMLElement =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'td-option',
+        'data-testid': testId,
+        disabled,
+        onclick,
+        ...(kind && { onpointerenter: () => pointAt(kind), onpointerleave: () => pointAt(null), onfocus: () => pointAt(kind), onblur: () => pointAt(null) })
+      },
+      h('span', { class: 'td-option-name' }, label),
+      note ? h('span', { class: 'td-option-note' }, note) : ''
+    );
 
   const renderPanel = (): void => {
     clear(panel);
+    // Its option buttons go away (and with them any pointer on one).
+    previewKind = null;
     panel.append(h('h3', { class: 'td-subtitle' }, t('panel.title')));
     if (!selected) {
       panel.append(h('p', { class: 'wp-muted' }, t('panel.none')));
@@ -286,7 +308,7 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
       for (const kind of BASE_TOWERS) {
         const price = TOWERS[kind]!.price;
         const short = price > me().credits;
-        list.append(option(t('panel.price', { name: nameOf(kind), n: price }), `build-${kind}`, () => onPlan({ t: 'place', kind, x, y }), short, short ? `${about(kind)} ${t('panel.short')}` : about(kind)));
+        list.append(option(t('panel.price', { name: nameOf(kind), n: price }), `build-${kind}`, () => onPlan({ t: 'place', kind, x, y }), short, short ? `${about(kind)} ${t('panel.short')}` : about(kind), kind));
       }
       const short = EXTRACTOR_PRICE > me().credits;
       list.append(option(t('panel.price', { name: nameOf('extractor'), n: EXTRACTOR_PRICE }), 'build-extractor', () => onPlan({ t: 'extractor', x, y }), short, short ? `${about('extractor')} ${t('panel.short')}` : about('extractor')));
@@ -313,7 +335,7 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
       for (const kind of def.next) {
         const price = TOWERS[kind]!.price;
         const short = price > me().credits;
-        list.append(option(t('panel.upgradeTo', { name: nameOf(kind), n: price }), `upgrade-${kind}`, () => onPlan({ t: 'upgrade', id: s.id, kind }), short, short ? `${about(kind)} ${t('panel.short')}` : about(kind)));
+        list.append(option(t('panel.upgradeTo', { name: nameOf(kind), n: price }), `upgrade-${kind}`, () => onPlan({ t: 'upgrade', id: s.id, kind }), short, short ? `${about(kind)} ${t('panel.short')}` : about(kind), kind));
       }
       panel.append(list);
     } else if (def) panel.append(h('p', { class: 'wp-muted' }, t('panel.maxed')));
@@ -465,7 +487,48 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
       const [x, y] = r.points.at(-1)!;
       return { x, y, side: 1 - side };
     });
-    drawFrame(g, width, palette, { world: state.world, place, beams, hits, blasts, selected, entries, goals, viewer: PLAYER, split: m.split, neutralUnits: external(), hpMax, splashOf }, terrainLayer(width, dpr, palette));
+    drawFrame(
+      g,
+      width,
+      palette,
+      { world: state.world, place, beams, hits, blasts, selected, entries, goals, viewer: PLAYER, split: m.split, neutralUnits: external(), hpMax, splashOf, pads: freePads(), range: rangeShown() },
+      terrainLayer(width, dpr, palette)
+    );
+  };
+
+  /** The player's build pads with nothing on them (the other side's pads are not the player's to build on). */
+  const freePads = (): [number, number][] => {
+    const m = map();
+    const out: [number, number][] = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (ownPad(m, PLAYER, x, y) && !structureAt(x, y)) out.push([x, y]);
+    return out;
+  };
+  /**
+   * The reach shown (UX review 2026-12-22): of the option pointed at, on the selected cell; else of the
+   * tower under the pointer or keyboard focus (either side's); else of the selected tower.
+   */
+  const rangeShown = (): { x: number; y: number; r: number; min: number } | null => {
+    const at = (cell: { x: number; y: number } | null, kind: string | undefined) => {
+      const reach = cell && kind ? reachOf(kind) : null;
+      return cell && reach ? { x: cell.x, y: cell.y, ...reach } : null;
+    };
+    const option = previewKind ? at(selected, previewKind) : null;
+    if (option) return option;
+    if (aimed) {
+      const shown = at(aimed, structureAt(aimed.x, aimed.y)?.kind);
+      if (shown) return shown;
+    }
+    return selected ? at(selected, structureAt(selected.x, selected.y)?.kind) : null;
+  };
+  const aim = (cell: { x: number; y: number } | null): void => {
+    if (aimed?.x === cell?.x && aimed?.y === cell?.y) return;
+    aimed = cell;
+    draw();
+  };
+  const pointAt = (kind: string | null): void => {
+    if (previewKind === kind) return;
+    previewKind = kind;
+    draw();
   };
 
   let terrainKey = '';
@@ -764,6 +827,8 @@ export function createHoldTheLine(context: GameContext): GameInstance<HoldState>
     state = next;
     playing = false;
     selected = null;
+    aimed = null;
+    previewKind = null;
     motion.clear();
     hits = new Set();
     beams = [];
