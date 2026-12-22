@@ -1,6 +1,7 @@
 import { isRecord } from '@wp/game-core';
 import type { Compiled } from './compile';
 import { isValidAdventureState } from './state';
+import { normalizeTime } from './time';
 import type { AdventureState } from './types';
 
 /**
@@ -12,7 +13,8 @@ import type { AdventureState } from './types';
 export type ContentMigrations = Readonly<Record<number, (state: Record<string, unknown>) => Record<string, unknown>>>;
 
 /**
- * Brings an untrusted save from content version `from` up to the adventure's current version. Returns
+ * Brings an untrusted save from content version `from` up to the adventure's current version. A step may drop the run
+ * of a time room (`time.room: null`); the save then stands at the room's entry, as if just come in. Returns
  * `undefined` (the host then treats the save as unusable) when a step is missing, throws, or the result is not
  * a valid state of the current content. Never throws.
  */
@@ -26,7 +28,9 @@ export function migrateAdventureState(c: Compiled, migrations: ContentMigrations
       if (!step) return undefined;
       s = { ...step(s), content: v + 1 };
     }
-    return isValidAdventureState(c, s) ? s : undefined;
+    if (!isValidAdventureState(c, s)) return undefined;
+    if (s.ended === null && c.roomOfScene.has(s.scene)) normalizeTime(c, s);
+    return s;
   } catch {
     return undefined;
   }

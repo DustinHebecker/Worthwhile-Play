@@ -701,12 +701,22 @@ export function startState(c: Compiled): { state: AState; fired: string[]; overf
 const shown = (c: Compiled, s: AState): string[] =>
   (c.scenes.get(s.scene)?.hotspots ?? []).filter((h) => !h.visible || test(h.visible, s, c)).map((h) => h.id);
 
+/** A state in a time room's scene without a run (a save that lost it) stands at the entry of the room's current stage. */
+const opened = (c: Compiled, s: AState): AState => {
+  const room = s.room === null ? roomsByScene(c).get(s.scene) : undefined;
+  if (!room || (s.stages[room.id] ?? 0) >= room.stages.length) return s;
+  const run = new Run(c, clone(s));
+  run.begin(room);
+  return run.s;
+};
+
 /**
  * Every successful action from `s` with its result. Examining without rules, selecting and hints
  * never change the abstract state and are left out; refused actions have no move.
  */
-export function moves(c: Compiled, s: AState): Move[] {
-  if (s.ended !== null) return [];
+export function moves(c: Compiled, from: AState): Move[] {
+  if (from.ended !== null) return [];
+  const s = opened(c, from);
   const out: Move[] = [];
   // Its parts are shared with every copy the moves act on, so `settle` can tell what a move changed.
   const base = settled(c, s);

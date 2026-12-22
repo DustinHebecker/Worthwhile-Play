@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { available, compile, initialState, isValidAdventureState, migrateAdventureState, step, type Action, type AdventureState } from '@wp/adventure-engine';
+import { abstractOf, moves } from '@wp/adventure-engine/check';
 import { MIGRATIONS } from '../src/migrations';
 import { ADVENTURE_B } from '../src/structure';
 import V1_ENDED from './fixtures/v1-slice-ended.json';
@@ -26,6 +27,7 @@ import V11_ENDED from './fixtures/v11-far-ended.json';
 import V11_MID from './fixtures/v11-mid-heart-four.json';
 import V12_ENDED from './fixtures/v12-steady-ended.json';
 import V12_MID from './fixtures/v12-mid-splice-four.json';
+import V12_LAB from './fixtures/v12-mid-night-lab.json';
 import {
   ANCHOR_WALK,
   CHAPTER_1_WALK,
@@ -45,6 +47,7 @@ import {
   RELAY_WALK,
   CIRCLE_LATE_WALK,
   CIRCLE_WALK,
+  WALKTHROUGH,
   DUCT_WALK,
   END_WALK,
   GUN_WALK,
@@ -85,8 +88,22 @@ const play = (s: AdventureState, actions: readonly Action[]): AdventureState =>
     expect(r.out.ok, JSON.stringify(a)).toBe(true);
     return r.state;
   }, s);
-/** A save in the middle of a time room after content version 13 (real time): the same save, the room at its entry. */
-const restarted = (save: { time?: unknown }): object => ({ ...save, content: ADVENTURE_B.contentVersion, time: { ...(save.time as object), room: null } });
+/** The state in which the golden walkthrough comes into each time room, and what it does from there. */
+const ENTRIES = ((): Map<string, { state: AdventureState; rest: readonly Action[] }> => {
+  const out = new Map<string, { state: AdventureState; rest: readonly Action[] }>();
+  let s = initialState(c, 1);
+  WALKTHROUGH.forEach((a, i) => {
+    s = step(c, s, a).state;
+    const id = s.time?.room?.id;
+    if (id !== undefined && !out.has(id)) out.set(id, { state: s, rest: WALKTHROUGH.slice(i + 1) });
+  });
+  return out;
+})();
+/** A save in the middle of a time room after content version 13 (real time): the same save, the room as you come in. */
+const restarted = (save: { time?: unknown }): object => {
+  const time = save.time as { room: { id: string } };
+  return { ...save, content: ADVENTURE_B.contentVersion, time: { ...time, room: ENTRIES.get(time.room.id)?.state.time?.room } };
+};
 const migrate = (save: unknown, from: number) => migrateAdventureState(c, MIGRATIONS, structuredClone(save), from);
 
 describe('Adventure B content migrations (fixtures from released versions)', () => {
@@ -548,5 +565,34 @@ describe('Adventure B content migrations (fixtures from released versions)', () 
     expect(migrate(V1_ENDED, 12)).toBeUndefined();
     expect(migrate({ ...V11_ENDED, content: 13 }, 13)).toBeUndefined();
     expect(migrate({ ...V1_ENDED, content: 0 }, 0)).toBeUndefined();
+  });
+
+  it('12 → current: a save from the night’s lab, which has no way out but the solution, can use its powers at once and be finished', () => {
+    expect(V12_LAB).toMatchObject({ content: 12, scene: 'night-lab', time: { room: { id: 'night-lab' } } });
+    const m = migrate(V12_LAB, 12) as AdventureState;
+    expect(m).toEqual(restarted(V12_LAB));
+    expect(play(m, WALKTHROUGH.slice(WALKTHROUGH.indexOf(NIGHT_LAB_WALK[0] as Action))).ended).toBe('steady-end');
+  });
+
+  it('12 → current: from the middle of every time room, the room stands as on entry; engine and checker offer the same moves and solve it', () => {
+    expect([...ENTRIES.keys()].sort()).toEqual((ADVENTURE_B.time?.rooms ?? []).map((r) => r.id).sort());
+    for (const [id, { state: entry, rest }] of ENTRIES) {
+      const old = { ...entry, content: 12, time: { stages: entry.time?.stages, room: { id, beat: 3, objects: {}, effects: {}, history: {} } } };
+      const m = migrate(old, 12) as AdventureState;
+      expect(m, id).toEqual(entry);
+      expect(available(c, m), id).toEqual(available(c, entry));
+      expect(available(c, m).map((a) => a.a), id).toEqual(expect.arrayContaining(['tick', 'wait', 'resetRoom']));
+      // The checker follows the walkthrough's way through the room, from the save as it is and from one without a run.
+      for (const from of [m, { ...m, time: { stages: m.time?.stages ?? {}, room: null } }]) {
+        let s = abstractOf(from);
+        for (const a of rest.filter((x) => x.a !== 'examine').flatMap((x): Action[] => (x.a === 'wait' ? Array.from({ length: x.beats }, () => ({ a: 'wait', beats: 1 })) : [x]))) {
+          const next = moves(c, s).find((x) => JSON.stringify(x.action) === JSON.stringify(a));
+          expect(next, `${id} ${JSON.stringify(a)}`).toBeDefined();
+          s = (next as { next: typeof s }).next;
+          if (s.scene !== entry.scene) break;
+        }
+        expect(s.stages[id], id).toBe((entry.time?.stages[id] ?? 0) + 1);
+      }
+    }
   });
 });

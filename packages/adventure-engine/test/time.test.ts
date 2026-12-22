@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  available, canonicalJson, compile, initialState, isActionShape, isValidAdventureState, stateHash, step, textKeys,
+  available, canonicalJson, compile, initialState, isActionShape, isValidAdventureState, migrateAdventureState, stateHash, step, textKeys,
   type Action, type Adventure, type AdventureState, type Compiled, type TimeObject, type TimeRule, holds
 } from '../src';
 import { SUBSTEPS, TICKS } from '../src/time';
@@ -515,6 +515,31 @@ describe('time rooms: saves', () => {
     expect(available(SC, old)).toEqual(available(SC, s));
     expect(step(SC, old, { a: 'wait', beats: 1 }).state.time).toEqual(step(SC, s, { a: 'wait', beats: 1 }).state.time);
     expect(isValidAdventureState(SC, { ...s, time: { stages: {}, room: null } })).toBe(true);
+  });
+
+  it('a save in a room without its run: engine and checker both stand at the entry, whatever is done next; a finished room stays finished', () => {
+    const entry = play(SC, [{ a: 'use', hs: 'duct-door' }]);
+    const lost: AdventureState = { ...entry, time: { stages: {}, room: null } };
+    const next = (s: AdventureState) => moves(SC, abstractOf(s)).map((m) => [m.action, m.next]);
+    expect(next(lost)).toEqual(next(entry));
+    expect(moves(SC, abstractOf(lost)).map((m) => m.action.a)).toEqual(expect.arrayContaining(['power', 'wait', 'resetRoom']));
+    const done: AdventureState = { ...lost, time: { stages: { duct: SC.rooms.get('duct')?.def.stages.length ?? 0 }, room: null } };
+    expect(moves(SC, abstractOf(done)).map((m) => m.action.a)).not.toContain('wait');
+    expect(available(SC, done).map((a) => a.a)).not.toContain('wait');
+  });
+
+  it('a migrated save that dropped its room run stands at the entry of the room; elsewhere, and after the end, nothing is added', () => {
+    const c = compile({ ...STATION, contentVersion: 2 });
+    const drop = { 1: (s: Record<string, unknown>) => ({ ...s, time: { ...(s['time'] as object), room: null } }) };
+    const entry = play(SC, [{ a: 'use', hs: 'duct-door' }]);
+    const mid = play(SC, [{ a: 'power', power: 'hold', obj: 'fan' }, { a: 'wait', beats: 3 }], entry);
+    const m = migrateAdventureState(c, drop, mid, 1);
+    expect(m).toEqual({ ...mid, content: 2, time: entry.time });
+    const outside = initialState(SC, 1);
+    expect(migrateAdventureState(c, drop, outside, 1)?.time?.room).toBeNull();
+    const bare = structuredClone(outside);
+    delete bare.time;
+    expect(migrateAdventureState(c, { 1: (s) => s }, bare, 1)).toEqual({ ...bare, content: 2 });
   });
 
   it('adventures without time rooms never get a time field', () => {
