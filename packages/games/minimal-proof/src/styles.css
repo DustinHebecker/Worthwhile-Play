@@ -69,8 +69,13 @@
   touch-action: manipulation;
 }
 .wp-minimal-proof .mp-rule:hover { background: var(--wp-surface-2); }
-.wp-minimal-proof .mp-rule:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
-.wp-minimal-proof .mp-rule[data-state='ready'] { border-width: 2px; border-color: var(--wp-accent); }
+/* Focus is an outer ring (offset); "applicable" is a thick start bar with a tint, so the two never look alike. */
+.wp-minimal-proof .mp-rule:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 3px; }
+.wp-minimal-proof .mp-rule[data-state='ready'] {
+  border-color: var(--wp-accent); border-inline-start-width: 6px;
+  background: color-mix(in srgb, var(--wp-accent) 10%, var(--wp-surface));
+}
+.wp-minimal-proof .mp-rule[data-state='ready'] .mp-mark { color: var(--wp-accent); }
 .wp-minimal-proof .mp-rule[data-state='known'] { opacity: 0.75; border-style: dashed; }
 .wp-minimal-proof .mp-rule[aria-disabled='true'] { cursor: default; }
 .wp-minimal-proof .mp-mark { inline-size: 1.2rem; text-align: center; font-weight: 700; flex: none; }
@@ -85,3 +90,12 @@
 }
 .wp-minimal-proof .mp-controls button { min-height: var(--wp-touch, 44px); }
 .wp-minimal-proof .mp-help { font-size: 0.85rem; display: grid; gap: 0.25rem; }
+
+/* Compact symbol legend above the rules. */
+.wp-minimal-proof .mp-legend {
+  list-style: none; padding: 0; margin: 0 0 0.4rem;
+  display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.85rem;
+}
+.wp-minimal-proof .mp-legend-item { display: inline-flex; align-items: baseline; gap: 0.3rem; }
+.wp-minimal-proof .mp-legend-mark { font-weight: 700; color: var(--wp-text); }
+.wp-minimal-proof .mp-legend-item.is-ready .mp-legend-mark { color: var(--wp-accent); }

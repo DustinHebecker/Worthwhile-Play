@@ -43,12 +43,20 @@ export function createMinimalProof(context: GameContext): GameInstance<MinimalPr
     h('span', { 'aria-hidden': 'true' }, '↶ '), t('common.undo'));
   const resetButton = h('button', { type: 'button', 'data-testid': 'mp-reset', onclick: () => clearProof() }, t('action.resetProof'));
   const controls = h('div', { class: 'wp-row mp-controls' }, undoButton, resetButton);
-  const help = h('div', { class: 'mp-help wp-muted' }, h('p', {}, t('help')), h('p', { dir: 'auto' }, t('legend')));
+  // Compact symbol legend right above the rules (the same marks as on each rule); keyboard help below.
+  const legendItem = (mark: string, cls: string, text: string) =>
+    h('li', { class: `mp-legend-item ${cls}` }, h('span', { class: 'mp-legend-mark', 'aria-hidden': 'true' }, mark), text);
+  const legend = h('ul', { class: 'mp-legend wp-muted', 'data-testid': 'mp-legend' },
+    legendItem('▶', 'is-ready', t('rule.ready')),
+    legendItem('✓', 'is-known', t('rule.known')),
+    legendItem('○', 'is-missing', t('rule.missing')),
+    h('li', { class: 'mp-legend-item', dir: 'auto' }, t('legend')));
+  const help = h('div', { class: 'mp-help wp-muted' }, h('p', {}, t('help')));
   const container = h('div', { class: 'wp-minimal-proof', dir: t.direction, lang: bcp47Tag(t.locale) },
     goal,
     status,
     h('section', { class: 'mp-section' }, h('h3', { id: 'mp-facts-title' }, t('facts.title')), facts),
-    h('section', { class: 'mp-section' }, h('h3', { id: 'mp-rules-title' }, t('rules.title')), rulesList),
+    h('section', { class: 'mp-section' }, h('h3', { id: 'mp-rules-title' }, t('rules.title')), legend, rulesList),
     feedback,
     controls,
     help,
