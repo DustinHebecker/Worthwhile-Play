@@ -206,3 +206,26 @@ test('hold-the-line: a paused battle with defenders on the road survives a reloa
   await root(page).getByTestId('instant').click();
   await expect(game(page)).not.toHaveAttribute('data-phase', 'battle', PLANNING);
 });
+
+test('hold-the-line: on a phone, the map fits the width, Lock round stays at the top and the selection at the bottom (UX review 2026-12-22)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await startGame(page, 'hold-the-line');
+  const board = await root(page).getByTestId('board').boundingBox();
+  expect(board!.x).toBeGreaterThanOrEqual(0);
+  expect(board!.x + board!.width).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // An own pad near the bottom; then the middle of the map in view: both bars stay on screen.
+  await root(page).getByTestId('cell-1-16').click();
+  await expect(root(page).getByTestId('build-gun')).toBeVisible();
+  await root(page).getByTestId('cell-3-13').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const lock = await root(page).getByTestId('lock').boundingBox();
+  const panel = await root(page).getByTestId('panel').boundingBox();
+  const cell = await root(page).getByTestId('cell-3-13').boundingBox();
+  expect(lock!.y).toBeGreaterThanOrEqual(0);
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(740 + 1);
+  // The map's middle shows between them.
+  expect(cell!.y).toBeGreaterThanOrEqual(lock!.y + lock!.height - 1);
+  expect(cell!.y + cell!.height).toBeLessThanOrEqual(panel!.y + 1);
+  await root(page).getByTestId('build-gun').click();
+  await expect(root(page).getByTestId('credits')).toHaveAttribute('data-value', '200');
+});
