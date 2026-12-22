@@ -4,7 +4,7 @@ import type { GameContext, GameInstance, GameModule } from '@wp/game-core';
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@wp/localization';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
-import { revealMs } from '../src/view';
+import { REPLAY_MS, revealMs } from '../src/view';
 import { expectedCells, gridSide, ROUNDS, type PatternState } from '../src/rules';
 
 const instances: GameInstance<PatternState>[] = [];
@@ -174,6 +174,37 @@ describe('Pattern Memory view', () => {
     expect(g.cellsIn('wrong')).toEqual([outsider]);
     expect(g.cell(pattern[0] as number).textContent).toBe('○');
     expect(g.cell(outsider).textContent).toBe('✗');
+  });
+
+  it('after a miss, replays the correct cells once with numbers, without blocking Continue', () => {
+    vi.useFakeTimers();
+    const g = setup({ seed: 5, reducedMotion: false });
+    g.button('pm-mode-step').click();
+    watch(g);
+    const state = g.instance.serialize();
+    const expected = expectedCells(state.pattern, gridSide(state.size), state.difficulty);
+    answer(g, false);
+    const replayCells = () => [...g.root.querySelectorAll<HTMLElement>('[data-state="replay"]')].map((e) => [Number(e.dataset.testid?.slice(5)), e.textContent]);
+    expect(replayCells()).toEqual([[expected[0], '1']]);
+    expect(g.cell(expected[0] as number).hasAttribute('data-current')).toBe(true);
+    expect(g.button('pm-next').hidden).toBe(false);
+    vi.advanceTimersByTime(REPLAY_MS);
+    expect(replayCells()).toEqual([[expected[0], '1'], [expected[1], '2']]);
+    vi.advanceTimersByTime(REPLAY_MS * expected.length);
+    expect(replayCells()).toEqual([]);
+    expect(g.cellsIn('miss')).toEqual([expected[0]]);
+    // Continue during a replay stops it.
+    g.button('pm-next').click();
+    expect(g.instance.serialize()).toMatchObject({ round: 1, phase: 'showing' });
+    expect(replayCells()).toEqual([]);
+  });
+
+  it('with reduced motion there is no replay after a miss', () => {
+    const g = setup({ seed: 5 });
+    watch(g);
+    answer(g, false);
+    expect(g.cellsIn('replay')).toEqual([]);
+    expect(g.cellsIn('miss')).toHaveLength(1);
   });
 
   it('asks for the rotated pattern in the Rotated variant and shows the arrow hint', () => {
