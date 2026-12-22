@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { textWidth } from '../src/axis-view';
 import { createTestContext } from '@wp/testing';
 import type { GameModule } from '@wp/game-core';
 import { ev } from '../src/data';
@@ -89,6 +90,37 @@ describe('"When was it?"', () => {
     expect(m.q('tl-mark-target')).not.toBeNull();
     expect(m.q('tl-mark-guess')).not.toBeNull();
     expect(document.activeElement?.id).toBe('tl-review-heading');
+  });
+
+  it('on a narrow axis numbers the marks and names them in the list; tick labels never collide', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('tl-plot') ? 360 : 0;
+    });
+    try {
+      const m = mount(roundWith('when', 'easy', 'when'));
+      const axis = m.q('tl-axis')!;
+      expect(axis.classList.contains('tl-narrow')).toBe(true);
+      const numbers = [...axis.querySelectorAll('.tl-mark-number')].map((n) => n.textContent);
+      const listed = [...axis.querySelectorAll('.tl-numbered .tl-num')].map((n) => n.textContent);
+      expect(listed.length).toBeGreaterThan(0);
+      expect(listed).toEqual(listed.map((_, k) => String(k + 1)));
+      for (const n of numbers) expect(listed).toContain(n);
+      // No long label is drawn above the axis on a narrow screen.
+      expect([...axis.querySelectorAll('.tl-mark-label')].every((l) => l.classList.contains('tl-mark-number'))).toBe(true);
+      const spans = [...axis.querySelectorAll<SVGTextElement>('.tl-tick-label')].map((l) => {
+        const w = textWidth(l.textContent ?? '') + 3;
+        const x = Number(l.getAttribute('x'));
+        return [x - w / 2, x + w / 2] as const;
+      });
+      expect(spans.length).toBeGreaterThanOrEqual(2);
+      for (let k = 1; k < spans.length; k++) expect(spans[k]![0]).toBeGreaterThanOrEqual(spans[k - 1]![1]);
+      for (const [a, b] of spans) {
+        expect(a).toBeGreaterThanOrEqual(0);
+        expect(b).toBeLessThanOrEqual(360);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('explains invalid input, keeps the last valid answer and re-reads the number when the unit changes', () => {

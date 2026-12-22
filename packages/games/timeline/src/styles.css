@@ -132,3 +132,11 @@
 @media (prefers-reduced-motion: reduce) {
   .wp-timeline * { transition: none !important; }
 }
+
+/* Narrow screens: numbers above the marks on the axis, the numbered list underneath names them. */
+.wp-timeline .tl-narrow .tl-legend { flex-direction: column; gap: 0.15rem; }
+.wp-timeline .tl-numbered { display: flex; gap: 0.3rem; align-items: baseline; }
+.wp-timeline .tl-num {
+  display: inline-flex; align-items: center; justify-content: center; min-inline-size: 1.3rem; padding-inline: 0.2rem;
+  border: 1px solid var(--wp-line); border-radius: 999px; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
