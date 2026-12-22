@@ -38,6 +38,16 @@ export function createConstraintGrid(context: GameContext): GameInstance<Constra
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'cg-live' });
   const status = h('p', { class: 'wp-status cg-status', 'data-testid': 'cg-status' });
   const clueList = h('ol', { class: 'cg-clue-list', 'data-testid': 'cg-clues' });
+  /**
+   * Phones: the clue list sits above the grids and scrolls away while marking. This drawer repeats the clues in a
+   * compact, collapsible bar that stays at the top of the grids (sticky). Hidden on wide screens, where the clue
+   * column itself is sticky. Open/closed is view-only.
+   */
+  const drawerList = h('ol', { class: 'cg-drawer-list' });
+  let drawerEls: HTMLButtonElement[] = [];
+  const drawer = h('details', { class: 'cg-drawer', 'data-testid': 'cg-drawer' },
+    h('summary', {}, t('clues.heading')),
+    drawerList);
   const blocks = h('div', { class: 'cg-blocks', 'data-testid': 'cg-blocks' });
   const undoButton = h('button', { type: 'button', 'data-testid': 'cg-undo', onclick: () => runUndo() },
     h('span', { 'aria-hidden': 'true' }, '↶ '), t('common.undo'));
@@ -65,6 +75,7 @@ export function createConstraintGrid(context: GameContext): GameInstance<Constra
       h('section', { class: 'cg-grids', 'aria-labelledby': 'cg-grids-heading' },
         h('h2', { id: 'cg-grids-heading' }, t('grids.heading')),
         h('p', { class: 'wp-muted cg-hint' }, t('grid.help')),
+        drawer,
         blocks,
         controls
       )
@@ -147,6 +158,15 @@ export function createConstraintGrid(context: GameContext): GameInstance<Constra
       clueList.appendChild(h('li', {}, button));
       return button;
     });
+    clear(drawerList);
+    drawerEls = s.clues.map((clue, index) => {
+      const button = h('button', { type: 'button', class: 'cg-clue cg-clue-compact', 'data-testid': `drawer-clue-${index}`, onclick: () => toggleClue(index) },
+        h('span', { class: 'cg-clue-mark', 'aria-hidden': 'true' }),
+        h('span', { class: 'cg-clue-text' }, clueText(t, s, clue))
+      );
+      drawerList.appendChild(h('li', {}, button));
+      return button;
+    });
 
     cellEls = [];
     active = [];
@@ -205,7 +225,9 @@ export function createConstraintGrid(context: GameContext): GameInstance<Constra
     });
     blocks.querySelectorAll('[role="grid"]').forEach((grid) => grid.setAttribute('aria-readonly', String(solved)));
 
-    clueEls.forEach((button, index) => {
+    drawer.hidden = solved;
+    [...clueEls, ...drawerEls].forEach((button, i) => {
+      const index = i % clueEls.length;
       const used = state.used[index] === true;
       button.dataset.used = String(used);
       button.setAttribute('aria-pressed', String(used));

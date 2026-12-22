@@ -35,6 +35,10 @@ describe('Rule Hunt view', () => {
     const expected = fits(s.rule, [20, 1, 7]);
     expect(row?.dataset.fits).toBe(String(expected));
     expect(row?.textContent).toContain(expected ? '✓ Yes' : '✗ No');
+    // The answer is also shown right next to the inputs, without a separate notice.
+    expect(q('rd-last')?.dataset.triple).toBe('20,1,7');
+    expect(q('rd-last')?.textContent).toContain(expected ? '✓ Yes' : '✗ No');
+    expect(q('rd-notice')).toBeNull();
     expect(q('rd-stats')?.dataset.tests).toBe('1');
     expect(ctx.saveRequests()).toBeGreaterThan(0);
   });

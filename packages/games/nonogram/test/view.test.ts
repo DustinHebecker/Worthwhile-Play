@@ -220,6 +220,22 @@ describe('Nonogram view', () => {
     expect(byId(root, 'ng-check-result').textContent).toBe('No wrongly filled cells so far.');
   });
 
+  it('highlights the clues of the row and column the player moved to, not at start', () => {
+    const { root } = setup(5);
+    document.body.appendChild(root);
+    const cursorClues = () => [...root.querySelectorAll<HTMLElement>('.ng-clue.is-cursor')].map((el) => el.dataset.testid).sort();
+    cell(root, 0, 0).focus(); // what the app does at start
+    expect(cursorClues()).toEqual([]);
+    key(cell(root, 0, 0), 'ArrowRight');
+    key(cell(root, 0, 1), 'ArrowDown');
+    expect(document.activeElement).toBe(cell(root, 1, 1));
+    expect(cursorClues()).toEqual(['col-clue-1', 'row-clue-1']);
+    cell(root, 3, 4).focus();
+    expect(cursorClues()).toEqual(['col-clue-4', 'row-clue-3']);
+    cell(root, 3, 4).blur();
+    expect(cursorClues()).toEqual([]);
+  });
+
   it('marks satisfied clues with a check mark and text, not colour only', () => {
     const { root, instance } = setup(3);
     const s = instance.serialize();

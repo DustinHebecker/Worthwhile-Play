@@ -12,7 +12,10 @@
  *
  * Photos (PHOTOS below) are the other exception (owner decisions 2026-10-27: Relay Command "ein echtes Bild, das
  * entsprechend arrangiert ist", Lootlings "könnte ein thumbnail update gebrauchen"; 2026-11-01 Tower Defense "an der
- * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer): a real screen of the game, rendered
+ * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer; 2026-12-22 "update bitte
+ * auch die vorschaubilder bei bedarf": Hold the Line (both command posts of its illustrated map, the midline between),
+ * the adventures' opening scenes, and the shared adventures card, one diagonal slice per adventure; Adventure C added
+ * with its preview release the same day): a real screen of the game, rendered
  * by the game itself and saved as `public/previews/<id>-light.webp` and `<id>-dark.webp` (288×192, 3× the 96×64 card;
  * own work, no third-party art). Both files always exist; they may be identical when the game uses one palette in
  * both themes (Lootlings' card art). The card shows them as a decorative `<picture>` (`alt=""`, `aria-hidden`) whose
@@ -124,34 +127,6 @@ const PREVIEWS: Record<string, () => string> = {
       ngon(77, 47, 7, 6, 'o') + T(77, 47.5, 5, 't tsm') +
       C(18, 47, 7.5, 'p1 fn') + T(18, 47.5, 10, 't tsm ts') + C(24, 41, 2, 'o') +
       C(77, 14, 7.5, 'p2 fn') + T(77, 14.5, 10, 't tsm ts') + tri(83.5, 7.5, 2.4, 'o');
-  },
-  // Hold the Line: the two-lane duel map, your towers below and theirs above, a wave going each way.
-  'hold-the-line': () => {
-    const roads = R(6, 6, 8, 52, 'c') + R(6, 6, 42, 8, 'c') + R(82, 6, 8, 52, 'c') + R(48, 50, 42, 8, 'c');
-    const towers = R(60, 38, 6, 6, 'p1') + P('M30 34l3.5 3.5-3.5 3.5-3.5-3.5z', 'p1') + R(30, 20, 6, 6, 'p2') + ngon(66, 23, 3.8, 8, 'p2');
-    const units = C(10, 44, 2.2, 'p1') + C(10, 30, 2.2, 'p1') + C(24, 10, 2.2, 'p1') + C(86, 20, 2.2, 'p2') + C(86, 36, 2.2, 'p2') + C(70, 54, 2.2, 'p2');
-    return R(4, 4, 88, 56, 'e', 3) + L(4, 32, 92, 32, 'mu ds') + roads + towers + units;
-  },
-  // Adventure A: its opening scene, the jetty: drowned towers above a falling lake, bands of fog, the plank jetty with
-  // the lamp on its post, and the ferry boat on its chain. No text; not mirrored (a picture, like the game's own).
-  'adventure-a': () => {
-    const hills = P('M4 32Q20 25 38 29T70 27T92 28V32H4Z', 'd');
-    const towers = R(50, 19, 5, 13, 'bd') + P('M50 19l2.5-5 2.5 5z', 'bd') + R(61, 23, 4, 9, 'bd') + R(71, 16, 6, 16, 'bd') + P('M71 16l3-6 3 6z', 'bd');
-    const lake = R(4, 32, 88, 26, 'tw') + L(8, 36, 40, 36, 'mu ds') + L(50, 40, 88, 40, 'mu ds');
-    const jetty = P('M4 49L64 45L68 49L4 55Z', 'wd') + R(22, 21, 2.4, 31, 'fr') + L(24.4, 23, 28, 23, 'fn') + C(28, 26.5, 2.6, 'sun');
-    const boat = P('M66 51h20l-3 4h-14z', 'bd') + L(66, 52, 62, 48.5, 'fn');
-    return R(4, 4, 88, 56, 'e', 3) + hills + towers + lake + jetty + boat;
-  },
-  // Adventure B: its first time room, the station duct: a rotor (one blade gap to slip through), a shutter half way
-  // down, a strip light, and the tuner's hourglass mark on the rotor. No text; not mirrored (a picture, like the game's own).
-  'adventure-b': () => {
-    const panels = R(4, 4, 88, 56, 'e', 3) + L(4, 14, 92, 14, 'mu') + L(4, 50, 92, 50, 'mu') + L(30, 14, 30, 50, 'fn') + L(66, 14, 66, 50, 'fn');
-    const rotor = C(48, 32, 13, 'bd') + C(48, 32, 3, 'i') +
-      [0, 1, 2, 4, 5].map((k) => { const a = (k * Math.PI) / 3; return L(48 + 4 * Math.cos(a), 32 + 4 * Math.sin(a), 48 + 12 * Math.cos(a), 32 + 12 * Math.sin(a), 'k'); }).join('');
-    const shutter = R(70, 14, 18, 18, 'd') + L(70, 20, 88, 20, 'fn') + L(70, 26, 88, 26, 'fn') + L(70, 32, 88, 32, 'k');
-    const light = R(10, 8, 16, 3, 'sun', 1);
-    const glass = P('M57 17h8l-4 5 4 5h-8l4-5z', 'a');
-    return panels + rotor + shutter + light + glass;
   },
   // Nonogram: the 5×5 grid with stacked number clues above and beside it, most rows filled in, one cell crossed out.
   nonogram: () => {
@@ -357,13 +332,15 @@ const PREVIEWS: Record<string, () => string> = {
     L(12, 22, 16, 22, 'g') + L(36, 22, 46, 22, 'g') + L(66, 22, 78, 22, 'g') +
     [[0, 1], [1, 3], [2, 5]].map(([a, b], i) => R(8, 26 + i * 11, 80, 10, i % 2 ? 'c' : 'e') + T(14, 31.2 + i * 11, i + 1, 't tsm tm2') + T(40, 31.2 + i * 11, a!, 't tsm') + T(71, 31.2 + i * 11, b!, 't tsm')).join('') +
     L(8, 26, 8, 36, 'al'),
-  // Rule Hunt: the example triple that fits, the three inputs with the "does it fit?" button, the log of tested triples.
+  // Rule Hunt: the bold box with the triple that fits the hidden rule, the three inputs with the green "Does it fit?"
+  // button, and the list of candidate rules, one of them already ruled out.
   'rule-discovery': () =>
-    R(6, 3, 84, 16, 'ob', 3) + T(36, 11.5, 4) + C(44, 11.5, 0.9, 'i') + T(54, 11.5, 12) + C(64, 11.5, 0.9, 'i') + T(74, 11.5, 18) +
-    [4, 12, 5].map((v, i) => R(8 + i * 17, 24, 15, 10, 'c', 2) + T(15.5 + i * 17, 29.3, v, 't tsm')).join('') + R(62, 24, 26, 10, 'a', 2.5) +
-    [[4, 12, 18], [4, 12, 5]].map((t, i) => {
-      const y = 44 + i * 10;
-      return T(10, y, i + 1, 't tsm tm2') + t.map((v, j) => T(22 + j * 10, y, v, 't tsm')).join('') + check(72, y, 'okl', 0.9) + L(6, y + 5, 90, y + 5, 'bl');
+    R(6, 3, 84, 13, 'ob', 3) + T(36, 10, 5) + C(43, 10, 0.9, 'i') + T(51, 10, 11) + C(59, 10, 0.9, 'i') + T(67, 10, 17) +
+    [5, 11, 17].map((v, i) => R(8 + i * 15, 20, 13, 9, 'c', 2) + T(14.5 + i * 15, 24.8, v, 't tsm')).join('') + R(56, 20, 32, 9, 'a', 2.5) +
+    [0, 1, 2].map((i) => {
+      const y = 33 + i * 9.5;
+      // The second rule is ruled out: shaded, its text muted, a cross at its end.
+      return R(8, y, 80, 7.5, i === 1 ? 'e' : 'o', 1.5) + L(12, y + 3.8, 12 + [52, 44, 58][i]!, y + 3.8, i === 1 ? 'g' : 'tx') + (i === 1 ? cross(82, y + 3.8, 'fn', 1.6) : '');
     }).join(''),
   // Network Detective: the network on its panel, round nodes and the two square nodes named in the task, grey links.
   'graph-detective': () => {
@@ -401,22 +378,23 @@ const PREVIEWS: Record<string, () => string> = {
     R(10, 47, 24, 11, 'a', 3) +
     R(54, 4, 38, 40, 'c ab', 3) + L(59, 11, 72, 11, 'k') + cross(85, 11, 'dn', 2) +
     [0, 1, 2].map((i) => L(59, 21 + i * 8, 66, 21 + i * 8, 'g') + L(70, 21 + i * 8, 87, 21 + i * 8, 'mu')).join(''),
-  // Logic Grid: three small grids (name × floor, name × drink, floor × drink) with upright column labels, row labels,
-  // ticks and crosses; Undo and Check below.
+  // Logic Grid: the numbered clue cards in a column on the left, one already used, and the grids on the right, two side by
+  // side and the third below, with ticks and crosses.
   'constraint-grid': () => {
-    const s = 6.5;
+    const s = 5.5;
+    let out = [0, 1, 2, 3].map((i) => {
+      const y = 5 + i * 14;
+      return T(5, y + 5.5, i + 1, 't txs tm2') + R(9, y, 26, 11, 'o', 2) + L(12, y + 4, 31, y + 4, i === 0 ? 'g' : 'tx') + L(12, y + 7.5, 24, y + 7.5, i === 0 ? 'g' : 'tx');
+    }).join('');
     const marks = [['v..', '..x', 'x..'], ['.x.', 'v..', '..v'], ['x.v', '...', '.x.']];
-    return [10, 40, 70].map((x0, k) => {
-      const y0 = 23;
-      return L(x0, 5, x0 + 3 * s, 5, 'k') +
-        [0, 1, 2].map((q) => L(x0 + q * s + s / 2, 9, x0 + q * s + s / 2, 19, 'mu')).join('') +
-        [0, 1, 2].map((r) => L(x0 - 7, y0 + r * s + s / 2, x0 - 2.5, y0 + r * s + s / 2, 'mu')).join('') +
-        grid(x0, y0, 3, 3, s) + R(x0, y0, 3 * s, 3 * s, 'fn') +
+    ([[44, 7], [70, 7], [57, 37]] as [number, number][]).forEach(([x0, y0], k) => {
+      out += grid(x0, y0, 3, 3, s) + R(x0, y0, 3 * s, 3 * s, 'fn') + [0, 1, 2].map((r) => L(x0 - 5, y0 + r * s + s / 2, x0 - 2, y0 + r * s + s / 2, 'mu')).join('') +
         marks[k]!.map((line, r) => [...line].map((m, q) => {
           const cx = x0 + q * s + s / 2, cy = y0 + r * s + s / 2;
-          return m === 'v' ? check(cx + 0.3, cy, 'fn', 0.75) : m === 'x' ? cross(cx, cy, 'g', 1.6) : '';
+          return m === 'v' ? check(cx + 0.3, cy, 'fn', 0.65) : m === 'x' ? cross(cx, cy, 'g', 1.4) : '';
         }).join('')).join('');
-    }).join('') + R(28, 50, 18, 10, 'c', 3) + R(50, 50, 18, 10, 'c', 3);
+    });
+    return out;
   },
   // Proof Chain: the known statement (shaded, ticked), the goal, and the rules as rows of lettered chips; the rule that
   // can be applied now is marked.
@@ -580,18 +558,20 @@ const PREVIEWS: Record<string, () => string> = {
       Object.entries(p).map(([k, [x, y]]) => (k === 'J' ? R(x - 5, y - 5, 10, 10, 'ob', 1) + T(x, y + 0.5, 1, 't tsm') : C(x, y, 6, 'ob') + T(x, y + 0.5, k, 't tsm'))).join('');
   },
   'pixel-peel': () => {
-    // A dense pixel landscape partly peeled from the edge, its track with station ticks, and four lane fronts below.
-    const pic = ['..00000003300.', '.000000003300.', '00011000000000', '00111100004400', '01111155044440', '22222255222222', '22442222224422', '.222222222222.'];
-    const fill: Record<string, string> = { '0': 'm1', '1': 'm4', '2': 'm2', '3': 'm3', '4': 'm5', '5': 'm0' };
-    const s = 4, x0 = 20, y0 = 5, w = 14, h = 8;
-    let out = R(x0 - 4, y0 - 4, w * s + 8, h * s + 8, 'e', 3);
+    // A banded pixel scene like the game's pictures (sky, a pale sun, a dark temple silhouette, teal water) inside its
+    // dotted symbol border, the row of five free waiting places under it, and four shooter tiles below.
+    const pic = ['44444444444444', '444444444ss444', '4444k4k44ss444', '444kkkkk444444', '33kkkkkkk33333', '55555555555555', '55005555550055'];
+    const fill: Record<string, string> = { '4': 'm4', '3': 'm3', '5': 'm5', '0': 'm1', k: 'lf', s: 'sun' };
+    const s = 3.6, x0 = 23, y0 = 4, w = 14, h = 7;
+    let out = R(x0 - 3, y0 - 3, w * s + 6, h * s + 6, 'e', 2.5);
     let ticks = '';
-    for (let q = 0; q < w; q++) ticks += `M${n(x0 + q * s + s / 2)} ${n(y0 - 3)}v1.6M${n(x0 + q * s + s / 2)} ${n(y0 + h * s + 1.4)}v1.6`;
-    for (let r = 0; r < h; r++) ticks += `M${n(x0 - 3)} ${n(y0 + r * s + s / 2)}h1.6M${n(x0 + w * s + 1.4)} ${n(y0 + r * s + s / 2)}h1.6`;
-    out += P(ticks, 'g');
+    for (let q = 0; q < w; q++) ticks += `M${n(x0 + q * s + s / 2)} ${n(y0 - 1.8)}h0M${n(x0 + q * s + s / 2)} ${n(y0 + h * s + 1.8)}h0`;
+    for (let r = 0; r < h; r++) ticks += `M${n(x0 - 1.8)} ${n(y0 + r * s + s / 2)}h0M${n(x0 + w * s + 1.8)} ${n(y0 + r * s + s / 2)}h0`;
+    out += P(ticks, 'mu');
     pic.forEach((row, r) => [...row].forEach((ch, q) => {
-      out += R(x0 + q * s, y0 + r * s, s - 0.4, s - 0.4, ch === '.' ? 'hb' : (fill[ch] as string), 0.5);
+      out += R(x0 + q * s, y0 + r * s, s - 0.3, s - 0.3, fill[ch] as string, 0.4);
     }));
+    out += [0, 1, 2, 3, 4].map((i) => R(21 + i * 11.2, 35, 9, 6, 'c ds', 1.5)).join('');
     const token = (x: number, c: string, num: number, symbol: string) => R(x, 45, 19, 15, 'o', 3) + R(x + 2, 47, 8, 11, c, 1.5) + symbol + T(x + 14.3, 52.9, num, 't tsm');
     out += token(8, 'm2', 9, R(12.3, 50.6, 3.4, 3.8, 'sf'));
     out += token(29, 'm4', 6, poly([[35, 49.4], [37.6, 55.2], [32.4, 55.2]], 'sf'));
@@ -599,25 +579,32 @@ const PREVIEWS: Record<string, () => string> = {
     out += token(71, 'm1', 8, poly([[77, 49.6], [79.6, 52.5], [77, 55.4], [74.4, 52.5]], 'sf'));
     return out;
   },
-  // Estimation Lab: the question card, the review's log scale (decade ticks, hatched plausible range, the answer ◆ close
-  // to the reference line) and the model as three factor boxes joined by ×. No text or digits (language-neutral).
-  'fermi-lab': () =>
-    R(6, 3, 84, 14, 'e', 3) + L(12, 8.5, 70, 8.5, 'mu') + L(12, 12.5, 50, 12.5, 'mu') +
-    R(42, 24, 22, 13, 'o', 1) + [44, 49, 54, 59].map((x) => L(x, 36.5, x + 4, 24.5, 'fn')).join('') +
-    L(8, 30.5, 88, 30.5, 'k') + [10, 29, 48, 67, 86].map((x) => L(x, 27, x, 34, 'k')).join('') +
-    L(55, 20, 55, 41, 'al') + diamond(49, 30.5, 4.5, 'a') +
-    [8, 37, 66].map((x) => R(x, 47, 22, 13, 'o', 2)).join('') + cross(33, 53.5, 'k', 1.8) + cross(62, 53.5, 'k', 1.8),
+  // Estimation Lab: the model as stacked factor cards, each with its small operator badge; the given factors shaded with
+  // their value, the one being estimated with its input and the ×10 steppers; the model result in an outlined box below.
+  'fermi-lab': () => {
+    const times = (x: number, y: number) => cross(x, y, 'fn', 1.3);
+    const eq = (x: number, y: number) => P(`M${x} ${y - 0.9}h2.6M${x} ${y + 0.9}h2.6`, 'fn');
+    const badge = (y: number, op: string) => R(15, y, 6, 6, 'o', 1) + (op === 'x' ? times(18, y + 3) : P(`M16.4 ${y + 3}h3.2`, 'fn') + C(18, y + 1.5, 0.45, 'i') + C(18, y + 4.5, 0.45, 'i'));
+    let out = R(12, 4, 72, 12, 'e', 2) + badge(7, 'x') + L(25, 8.5, 46, 8.5, 'tx') + eq(25, 12.6) + T(33, 12.8, 75, 't txs') + R(66, 8.5, 14, 5, 'o', 2.5);
+    out += R(12, 19, 72, 14, 'o', 2) + badge(23, 'x') + R(25, 22.5, 22, 8, 'c', 1.5) + R(25, 22.5, 22, 8, 'pr', 1.5);
+    out += times(50.5, 26.6) + T(55, 26.7, 10, 't txs') + R(60, 23.5, 6, 6, 'o', 1) + P('M61.8 26.5h2.4', 'fn') + T(69.5, 26.7, 0, 't txs') +
+      R(73, 23.5, 6, 6, 'o', 1) + P('M74.8 26.5h2.4M76 25.3v2.4', 'fn');
+    out += R(12, 36, 72, 12, 'e', 2) + badge(39, '/') + L(25, 40.5, 42, 40.5, 'tx') + eq(25, 44.6) + T(33, 44.8, 24, 't txs') + R(66, 40.5, 14, 5, 'o', 2.5);
+    out += R(12, 51, 72, 9, 'ob', 2) + L(17, 55.5, 40, 55.5, 'tx');
+    return out;
+  },
+
+  // Many Lives: the game's scene on its warm paper: sky over a tan ground band, the house with terracotta roof, blue
+  // window and brown door, the person in rust with slate legs, a green chalkboard for the school years; meters on top.
   'many-lives': () => {
-    // The game's scene: a house behind on the left, the person in the centre, a desk on the right; stat meters on top.
-    let out = R(4, 4, 88, 10, 'e', 2);
+    let out = R(4, 4, 88, 56, 'mlsk', 3) + R(4, 47, 88, 11, 'mlgr');
     [[8, 0.7], [30, 0.5], [52, 0.6], [74, 0.4]].forEach(([x, f]) => {
       out += L(x as number, 9, (x as number) + 14, 9, 'g') + L(x as number, 9, (x as number) + 14 * (f as number), 9, 'al');
     });
-    out += L(4, 58, 92, 58, 'k');
-    out += R(10, 36, 22, 22, 'wd', 1) + poly([[7, 37], [21, 25], [35, 37]], 'i') + R(14, 40, 6, 6, 'e') + R(23, 46, 5, 12, 'd');
-    out += R(42, 40, 12, 14, 'a', 4) + C(48, 33, 6, 'fsk') + P('M42 32c0-7 12-7 12 0c-3-3-9-3-12 0z', 'fhr');
-    out += R(42, 54, 4, 4, 'd') + R(50, 54, 4, 4, 'd');
-    out += R(64, 48, 24, 3, 'wd') + R(70, 36, 12, 10, 'o', 1) + L(76, 46, 76, 48, 'k');
+    out += R(10, 31, 22, 17, 'mlwa') + poly([[7, 32], [21, 20], [35, 32]], 'mlrf') + R(13.5, 35, 6, 6, 'mlwi') + R(23, 38, 5.5, 10, 'mldr');
+    out += R(43, 34, 10, 11, 'mlbd', 3) + C(48, 28, 5, 'fsk') + P('M43 27c0-6.5 10-6.5 10 0c-2.5-2.5-7.5-2.5-10 0z', 'fhr');
+    out += R(44, 45, 3, 4, 'd') + R(49, 45, 3, 4, 'd');
+    out += R(63, 24, 25, 16, 'mlbr', 1.5) + L(67, 29, 84, 29, 'mlch') + L(67, 32.5, 82, 32.5, 'mlch') + L(67, 36, 78, 36, 'mlch');
     return out;
   },
   // Probability Detective: the case file (folded corner, story lines), the belief split bar (solid ● share, hatched ■
@@ -630,16 +617,19 @@ const PREVIEWS: Record<string, () => string> = {
     R(15, 46, 20, 6, 'o', 1.5) + R(61, 46, 20, 6, 'o', 1.5) +
     L(25, 52, 15, 55, 'fn') + L(25, 52, 35, 55, 'fn') + L(71, 52, 61, 55, 'fn') + L(71, 52, 81, 55, 'fn') +
     R(6, 55, 18, 6, 'ob', 1.5) + R(27, 55, 17, 6, 'o ds', 1.5) + R(52, 55, 17, 6, 'ob', 1.5) + R(72, 55, 18, 6, 'o ds', 1.5),
-  // The atlas page: sea, three abstract land masses (no real shapes), the Equator (solid) and a tropic (dashed),
-  // the target striped, the player's ◆ marker and the dashed great-circle line between them.
-  'atlas-explorer': () =>
-    R(4, 3, 88, 58, 'tw', 6) +
-    L(4, 32, 92, 32, 'fn') + L(4, 22.5, 92, 22.5, 'fn ds') +
-    P('M12 10c6-4 14-2 16 3c1 4-3 6-6 7c3 4 4 9 1 14c-2 4-5 7-7 9c-2-4 0-9-2-13c-4-3-5-8-4-12c0-3 1-6 2-8z', 'rl') +
-    P('M38 12c10-5 26-6 38-1c6 3 6 9 1 12c-5 2-10 1-14 3c-2 5-6 9-9 14c-2 3-5 4-7 1c-2-4-1-9-4-12c-4-2-6-6-4-10c-3-2-3-5-1-7z', 'rl') +
-    P('M70 41c5-3 12-2 15 1c2 3 1 7-3 8c-4 1-8 1-11-1c-3-2-3-6-1-8z', 'rl') +
-    L(72.5, 48, 75.5, 42.5, 'ab') + L(75.5, 49, 79, 42, 'ab') + L(79, 49, 82.5, 42, 'ab') + L(82.5, 48.5, 85, 44, 'ab') +
-    P('M50 52Q60 44 72 45', 'fn ds') + diamond(50, 52, 3.8, 'a'),
+  // Atlas Explorer: the world as the game shows it: a pale oval sea with curved meridians and straight parallels, cream
+  // land with thin borders, the target country outlined in bold dots, and the orange crosshair of the marker.
+  'atlas-explorer': () => {
+    let out = R(4, 4, 88, 56, 'e', 3) + P('M10 32a38 24 0 1 0 76 0a38 24 0 1 0 -76 0z', 'aesea');
+    out += [-0.66, -0.33, 0, 0.33, 0.66].map((k) => P(`M48 8Q${n(48 + k * 76)} 32 48 56`, 'aegr')).join('');
+    out += [[20, 32.9], [32, 38], [44, 32.9]].map(([y, w]) => L(48 - (w as number), y as number, 48 + (w as number), y as number, 'aegr')).join('');
+    out += P('M20 15q8-3 12 2t-2 8q-3 2-1 6t4 10q-1 6-5 4q-4-8-6-14t-2-16z', 'aeld');
+    out += P('M45 14q6-2 9 1t-1 5q4 1 5 6t-3 12q-3 6-6 2q-2-6-4-10t0-10q-2-3 0-6z', 'aeld');
+    out += P('M58 13q12-3 20 3t2 10q-4 2-8 1t-6 4q-3-2-5-8t-3-10z', 'aeld') + P('M71 40q5-2 8 1t-2 5q-4 1-6-6z', 'aeld');
+    out += P('M48 25q4 1 5 6t-3 12q-3 6-6 2q-2-6-4-10t1-9q4-2 7-1z', 'aetg');
+    out += C(70, 24, 3.4, 'pr') + P('M70 18.5v3M70 26.5v3M64.5 24h3M72.5 24h3', 'pr');
+    return out;
+  },
   // Sense of Time: three stacked order cards with ▲▼ handles above the timeline: an axis whose ticks close up towards
   // the right (the squeezed scale), the hatched accepted range with a bold outline and the answer ◆ just left of it.
   // No text or digits; not mirrored (the timeline runs left to right in every locale).
@@ -649,17 +639,22 @@ const PREVIEWS: Record<string, () => string> = {
       tri(73, y + 3, 1.8, 'i') + poly([[71.2, y + 5.6], [74.8, y + 5.6], [73, y + 7.6]], 'i')).join('') +
     L(4, 48, 92, 48, 'k') + [8, 36, 58, 74, 86].map((x) => L(x, 44.5, x, 51.5, 'k')).join('') +
     R(44, 43, 11, 10, 'ob', 1) + hatch(44, 43, 11, 10, 3, 'fn') + diamond(39, 48, 4.2, 'a'),
-  // Pond & Meadow: on the left a pond cross-section (waterline, muddy bottom, three wavy pondweed stems, two duckweed
-  // ovals on the surface, a small fish outline); on the right a tiny chart with a solid and a dashed line that cross
-  // once, and a circular loop arrow with the letter R in the corner. Not mirrored (the chart runs left to right).
-  ecosystem: () =>
-    R(3, 14, 56, 46, 'tw', 3) + P('M3 14q7-3 14 0t14 0t14 0t14 0', 'fn') + P('M3 54q14-5 28-1t28-2V60H3Z', 'th') +
-    [12, 24, 47].map((x, i) => P(`M${x} 55q-4-${8 + i * 2} 0-${16 + i * 3}t0-${18 + i * 4}`, 'okl')).join('') +
-    `<ellipse cx="20" cy="14" rx="4.5" ry="1.8" class="cd"/><ellipse cx="40" cy="14" rx="4" ry="1.6" class="cd"/>` +
-    P('M30 33q6-5 12 0q-6 5-12 0zM30 33l-4-3v6z', 'o') +
-    R(63, 4, 30, 26, 'e', 2) + L(66, 26, 90, 26, 'fn') + L(66, 8, 66, 26, 'fn') +
-    P('M66 22c6-1 9-12 14-12s6 9 10 10', 'al') + P('M66 12c7 0 10 12 14 11s5-4 10-5', 'k ds') +
-    P('M70 47a10 10 0 1 1 7 9.5', 'k') + tri(76, 56, 2.6, 'i') + T(78, 46.5, 'R'),
+  // Pond & Meadow: the pond as the game draws it (pale sky strip, water tinted by the algae, wavy surface, brown mud
+  // below, clusters of algae dots, water fleas as dark teardrops with antennae) and the chart beside it: axes, the grey
+  // "before" band with its flat line, and the dashed prediction reaching into the weeks still to run.
+  ecosystem: () => {
+    let out = R(4, 4, 50, 56, 'ecwa', 3) + R(4, 4, 50, 8, 'ecsk') + R(4, 12, 50, 34, 'ecti');
+    out += P('M4 13q4-2 8 0t8 0t8 0t8 0t8 0t8 0', 'ecln') + P('M4 46q6-3 12 0t13 0t13 0t12 0V60H4Z', 'ecmd');
+    ([[11, 20], [30, 17], [44, 26], [16, 35], [38, 38]] as [number, number][]).forEach(([x, y]) => {
+      out += C(x, y, 1.3, 'ecal') + C(x + 2.6, y + 0.8, 1.3, 'ecal') + C(x + 1.1, y + 2.6, 1.3, 'ecal');
+    });
+    ([[23, 27], [33, 31], [10, 28]] as [number, number][]).forEach(([x, y]) => {
+      out += P(`M${x} ${y}q2.2 2.6 0 5q-2.2-2.4 0-5z`, 'ecan') + P(`M${x - 0.4} ${y + 0.4}l-1.6-2.2M${x + 0.4} ${y + 0.4}l1.6-2.2`, 'fn');
+    });
+    out += R(58, 4, 34, 56, 'o', 3) + R(64, 9, 8, 43, 'e') + L(64, 9, 64, 52, 'fn') + L(64, 52, 88, 52, 'fn');
+    out += L(64, 30, 72, 30, 'k') + P('M72 30q5-14 16-13', 'mu ds');
+    return out;
+  },
   // Tones & Chords: a five-line staff fragment with two stacked noteheads a third apart on one stem and three sound-wave
   // arcs to their right; below, one octave of piano keys (7 white, 5 black) with two keys marked by dots. No text and no
   // clef glyph; not mirrored (pitch rises left to right in every locale).
@@ -672,14 +667,17 @@ const PREVIEWS: Record<string, () => string> = {
     [0, 1, 2, 3, 4, 5, 6].map((i) => R(6 + i * 12, 36, 12, 25, 'c', 1)).join('') +
     [0, 1, 3, 4, 5].map((i) => R(6 + (i + 1) * 12 - 3.6, 36, 7.2, 15, 'i', 0.8)).join('') +
     C(12, 55, 2.6, 'a') + C(36, 55, 2.6, 'a'),
-  // Weight & Balance: a level bar on a triangular stand with two hanging weights (the taller one nearer the axle, so
-  // 2 × 16 = 4 × 8); on the right a table edge with three blocks stacked past it and a dashed plumb line at the edge.
-  // No text; not mirrored (left and right are the picture's sides in every locale).
-  'balance-lab': () =>
-    poly([[30, 22], [23, 44], [37, 44]], 'e') + R(5, 18.5, 50, 3.5, 'o', 1.5) + C(30, 20.2, 1.4, 'i') +
-    L(14, 22, 14, 27, 'fn') + R(10, 27, 8, 8, 'a', 1) + L(38, 22, 38, 27, 'fn') + R(34, 27, 8, 16, 'a', 1) +
-    R(58, 48, 24, 14, 'wd') + R(71, 41, 13.2, 7, 'o', 1) + R(74.3, 34, 13.2, 7, 'o', 1) + R(80.9, 27, 13.2, 7, 'o', 1) +
-    L(82, 18, 82, 48, 'fn ds')
+  // Weight & Balance: the lever on its grey panel: a white bar with positions 4…0…4 above it, peg dots and the pivot,
+  // the outlined triangle stand, and two weights hanging from rings.
+  'balance-lab': () => {
+    let out = R(4, 4, 88, 56, 'e', 3) + R(12, 21, 72, 5, 'o', 2.5);
+    for (let i = -4; i <= 4; i++) out += T(48 + i * 8, 15.5, Math.abs(i), 't txs') + (i ? C(48 + i * 8, 23.5, 0.7, 'd') : '');
+    out += poly([[48, 26], [37, 54], [59, 54]], 'o') + C(48, 23.5, 1.7, 'i');
+    for (const [x, kg] of [[32, 4], [64, 4]] as const) {
+      out += L(x, 26, x, 29, 'fn') + C(x, 30.2, 1.2, 'fn') + P(`M${x - 4.5} 41h9l-1.6-9h-5.8z`, 'blw') + T(x, 37, kg, 't txs');
+    }
+    return out;
+  },
 };
 
 /** Pictures made only of text cards and lines: these follow the reading direction (flipped in RTL). */
@@ -689,7 +687,7 @@ export const MIRRORED: ReadonlySet<string> = new Set(['ambiguity-detector', 'aud
 const FALLBACK = () => C(28, 34, 11, 'a') + R(40, 22, 22, 22, 'o', 3) + tri(74, 36, 11, 'i');
 
 /** Games whose card shows a picture rendered by the game itself instead of a drawing (see the header comment). */
-export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense']);
+export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense', 'hold-the-line', 'adventure-a', 'adventure-b', 'adventure-c', 'adventures']);
 
 /** Same-origin URL of a game's preview photo, under the app's base URL (works at any deploy path and offline). */
 export const photoUrl = (id: string, scheme: 'light' | 'dark'): string => `${import.meta.env.BASE_URL}previews/${id}-${scheme}.webp`;

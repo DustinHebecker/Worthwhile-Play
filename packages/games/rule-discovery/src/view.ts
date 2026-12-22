@@ -41,9 +41,9 @@ export function createRuleDiscovery(context: GameContext): GameInstance<RuleDisc
   const answer = (fitsRule: boolean) => t(fitsRule ? 'log.yes' : 'log.no');
   const ruleText = (id: RuleId) => t(`rule.${id}`);
 
-  const commit = (next: RuleDiscoveryState, message: string) => {
+  const commit = (next: RuleDiscoveryState, message: string, showNotice = true) => {
     state = next;
-    notice = message;
+    notice = showNotice ? message : '';
     invalid.clear();
     render();
     context.requestSave();
@@ -66,7 +66,10 @@ export function createRuleDiscovery(context: GameContext): GameInstance<RuleDisc
     if (!canTest(state)) return;
     const next = runTest(state);
     const entry = next.log[next.log.length - 1];
-    if (entry) commit(next, t('announce.tested', { triple: tripleText(entry.triple), answer: answer(entry.fits) }));
+    if (entry) {
+      // The result is shown next to the inputs (renderLastTest), so no separate notice; screen readers still hear it.
+      commit(next, t('announce.tested', { triple: tripleText(entry.triple), answer: answer(entry.fits) }), false);
+    }
   };
 
   const doGuess = (id: RuleId) => {
@@ -150,9 +153,20 @@ export function createRuleDiscovery(context: GameContext): GameInstance<RuleDisc
       h('h3', { id: 'rd-test-heading' }, t('test.heading')),
       h('p', { class: 'wp-muted rd-small' }, t('domain', { min: MIN_VALUE, max: MAX_VALUE })),
       h('div', { class: 'rd-inputs', dir: 'ltr' }, ...fields),
-      h('div', { class: 'wp-row' },
-        h('button', { type: 'button', class: 'primary', 'data-testid': 'rd-test', 'data-focus': 'test', onclick: doTest }, t('action.test')))
+      h('div', { class: 'wp-row rd-test-row' },
+        h('button', { type: 'button', class: 'primary', 'data-testid': 'rd-test', 'data-focus': 'test', onclick: doTest }, t('action.test')),
+        renderLastTest())
     );
+  };
+
+  /** The most recent player test, right next to the inputs so the answer needn't be looked up in the log. */
+  const renderLastTest = () => {
+    let last: (typeof state.log)[number] | undefined;
+    for (let i = state.log.length - 1; i >= 0 && !last; i--) if (state.log[i]?.source === 'test') last = state.log[i];
+    if (!last) return null;
+    return h('p', { class: `rd-last ${last.fits ? 'is-yes' : 'is-no'}`, 'data-testid': 'rd-last', 'data-triple': last.triple.join(','), 'data-fits': last.fits ? 'true' : 'false' },
+      h('span', { class: 'wp-muted' }, t('test.last')), ' ', ltr(tripleText(last.triple)), ' ',
+      h('strong', { class: 'rd-last-answer' }, `${last.fits ? '✓' : '✗'} ${answer(last.fits)}`));
   };
 
   const renderInsight = () => {

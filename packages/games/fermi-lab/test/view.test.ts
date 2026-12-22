@@ -85,6 +85,22 @@ describe('view', () => {
     expect(m.finished[0]).toMatchObject({ stats: { modelsUsed: 0 } });
   });
 
+  it('writes 10ⁿ with a superscript and shows no × before the first factor', () => {
+    const m = mount(createInitial(21, { difficulty: 'medium', model: 'guided' }));
+    const task = taskOf(currentQuestion(m.state())!);
+    const first = m.state().questions[m.state().index]!.factors[0]!;
+    if (first.power === 1) expect(m.q('fl-op-0')).toBeNull();
+    else expect(m.q('fl-op-0')!.textContent).not.toMatch(/^×/);
+    if (m.state().questions[m.state().index]!.factors.length > 1 && m.state().questions[m.state().index]!.factors[1]!.power === 1) {
+      expect(m.q('fl-op-1')!.textContent).toBe('×');
+    }
+    const editable = task.factors.findIndex((x) => !x.fixed);
+    const exp = m.q(`fl-row-${editable}-exp`)!;
+    expect(exp.parentElement!.tagName).toBe('SUP');
+    m.click(`fl-row-${editable}-exp-plus`);
+    expect(m.q(`fl-row-${editable}-exp`)!.textContent).toBe('1');
+  });
+
   it('refuses an incomplete guided model', () => {
     const m = mount(createInitial(4));
     expect(m.q('fl-use-model')!.getAttribute('aria-disabled')).toBe('true');

@@ -5,7 +5,7 @@ import type { SupportedLocale } from '@wp/localization';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import { X_LIMIT, isValidState, type StackDuelState } from '../src/rules';
-import { FINE_STEP, MOVE_STEP, visibleFrames } from '../src/view';
+import { FINE_STEP, MOVE_STEP, landingShadow, visibleFrames } from '../src/view';
 
 let instances: GameInstance<StackDuelState>[] = [];
 
@@ -289,5 +289,34 @@ describe('stack duel view', () => {
     instance.newGame({ seed: 1, difficulty: 'easy' });
     expect(root.querySelector('.wp-stack-duel')!.getAttribute('dir')).toBe('rtl');
     expect(root.querySelector('.sd-controls')!.getAttribute('dir')).toBe('ltr');
+  });
+
+  it('frames a new game close around the pedestal and grows the view with the tower', () => {
+    const { instance, $ } = mount();
+    instance.newGame({ seed: 1, difficulty: 'easy' });
+    const svgEl = $('board').querySelector('svg')!;
+    const box = () => (svgEl.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    const [, top0, w0, h0] = box();
+    // Wide and low at the start (not a tall, mostly empty square), with the board's aspect following the view.
+    expect(h0! / w0!).toBeLessThan(0.7);
+    expect(svgEl.style.aspectRatio).toBe(`${w0!.toFixed(3)} / ${h0!.toFixed(3)}`);
+    const s = instance.serialize();
+    const tall: StackDuelState = { ...s, bodies: Array.from({ length: 6 }, (_, i) => ({ k: 0, x: 0, y: 0.5 + i, a: 0 })) };
+    instance.restore(tall);
+    const [, top1, , h1] = box();
+    expect(-top1!).toBeGreaterThan(-top0!);
+    expect(h1!).toBeGreaterThan(h0!);
+  });
+
+  it('shows a landing shadow under the held stone on the pedestal or the tower, none over the void', () => {
+    const { instance, $ } = mount();
+    instance.newGame({ seed: 1, difficulty: 'easy' });
+    expect($('shadow').hasAttribute('hidden')).toBe(false);
+    const block = { k: 0, x: 0, y: 0.5, a: 0 };
+    // Over the pedestal: at height 0; over a block (1 unit high): at its top.
+    expect(landingShadow([], { k: 0, x: 0, y: 3, a: 0 })?.y).toBe(0);
+    expect(landingShadow([block], { k: 0, x: 0, y: 3, a: 0 })?.y).toBeCloseTo(1, 9);
+    // Beside the pedestal with nothing below: no shadow.
+    expect(landingShadow([], { k: 0, x: 4, y: 3, a: 0 })).toBeNull();
   });
 });

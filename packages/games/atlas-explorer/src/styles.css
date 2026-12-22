@@ -54,7 +54,8 @@
 @media (max-width: 47.99rem) {
   .wp-atlas-explorer .ae-map { aspect-ratio: 4 / 3; max-block-size: 55vh; }
 }
-.wp-atlas-explorer .ae-map:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
+.wp-atlas-explorer .ae-map:focus { outline: none; }
+.wp-atlas-explorer .ae-kbd .ae-map:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
 .wp-atlas-explorer .ae-svg { display: block; inline-size: 100%; block-size: 100%; }
 .wp-atlas-explorer .ae-sea { fill: var(--ae-sea); }
 .wp-atlas-explorer .ae-country { fill: var(--ae-land); stroke: var(--ae-border); stroke-width: 0.6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
@@ -91,8 +92,10 @@
 .wp-atlas-explorer .ae-route { fill: none; stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .wp-atlas-explorer .ae-route-route { stroke: var(--ae-route); }
 .wp-atlas-explorer .ae-route-best { stroke: var(--ae-best); stroke-dasharray: 7 5; }
-.wp-atlas-explorer .ae-cursor-ring { fill: none; stroke: var(--wp-focus); stroke-width: 2.5; }
-.wp-atlas-explorer .ae-cursor-line { stroke: var(--wp-focus); stroke-width: 2.5; }
+/* Keyboard cursor: a viewfinder (corner brackets + centre dot) with a halo; placed markers are glyphs. */
+.wp-atlas-explorer .ae-cursor-halo { fill: none; stroke: var(--wp-bg); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.wp-atlas-explorer .ae-cursor-line { fill: none; stroke: var(--wp-focus); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.wp-atlas-explorer .ae-cursor-dot { fill: var(--wp-focus); stroke: var(--wp-bg); stroke-width: 1.5; }
 .wp-atlas-explorer .ae-fixed text { paint-order: stroke; stroke: var(--wp-bg); stroke-width: 3px; stroke-linejoin: round; fill: var(--wp-text); font-family: var(--wp-font); }
 .wp-atlas-explorer .ae-msym { font-size: 20px; font-weight: 700; }
 .wp-atlas-explorer .ae-m-marker .ae-msym, .wp-atlas-explorer .ae-m-marker .ae-mtext { fill: var(--ae-guess); }

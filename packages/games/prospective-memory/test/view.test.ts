@@ -35,6 +35,9 @@ describe('Keep in Mind view', () => {
     expect(g.el('pm-keys')?.textContent).toBe('Keys: F = Round, J = Corners, N = Note.');
     expect(g.el('pm-start')?.hasAttribute('data-autofocus')).toBe(true);
     expect(g.el('pm-status')?.textContent).toBe('Read your intentions, then start whenever you are ready.');
+    // The intro already says this: no second status line before the start.
+    expect(g.el('pm-status')?.hidden).toBe(true);
+    expect(g.el('pm-keys')?.classList.contains('wp-pm__keys')).toBe(true);
     expect(g.instance.serialize()).toMatchObject({ phase: 'ready', index: 0 });
     // Keys do nothing before the start.
     g.key('f');

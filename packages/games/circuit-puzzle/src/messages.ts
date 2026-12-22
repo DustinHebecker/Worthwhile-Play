@@ -35,7 +35,9 @@ export const messages: GameMessages = {
     'result.completed': 'Circuit complete.',
     'legend.help': 'Powered wires are thick and solid on a shaded tile; wires without power are thin and dashed. A ring marks a loose wire end.',
     'touch.help': 'Tap turns a tile clockwise; long-press or right-click turns it back.',
-    'keys.help': 'Keyboard: arrow keys move, Space or Enter turns clockwise, Shift+Space turns back, L locks a tile.'
+    'keys.help': 'Keyboard: arrow keys move, Space or Enter turns clockwise, Shift+Space turns back, L locks a tile.',
+    'lock.mode': 'Lock mode',
+    'lock.help': 'With Lock mode on, a tap locks or unlocks a tile instead of turning it; a locked tile cannot be turned by accident.'
   },
   de: {
     title: 'Schaltkreis',
@@ -67,7 +69,9 @@ export const messages: GameMessages = {
     'result.completed': 'Schaltkreis geschlossen.',
     'legend.help': 'Drähte mit Strom sind dick und durchgezogen auf schattierter Kachel; Drähte ohne Strom sind dünn und gestrichelt. Ein Ring markiert ein loses Drahtende.',
     'touch.help': 'Tippen dreht eine Kachel im Uhrzeigersinn; langes Drücken oder Rechtsklick dreht sie zurück.',
-    'keys.help': 'Tastatur: Pfeiltasten bewegen, Leertaste oder Eingabe dreht im Uhrzeigersinn, Umschalt+Leertaste dreht zurück, L sperrt eine Kachel.'
+    'keys.help': 'Tastatur: Pfeiltasten bewegen, Leertaste oder Eingabe dreht im Uhrzeigersinn, Umschalt+Leertaste dreht zurück, L sperrt eine Kachel.',
+    'lock.mode': 'Sperrmodus',
+    'lock.help': 'Im Sperrmodus sperrt oder entsperrt ein Tippen eine Kachel, statt sie zu drehen; eine gesperrte Kachel lässt sich nicht versehentlich drehen.'
   },
   nl: {
     title: 'Stroomkring',
@@ -99,7 +103,9 @@ export const messages: GameMessages = {
     'result.completed': 'Stroomkring gesloten.',
     'legend.help': 'Draden onder stroom zijn dik en doorgetrokken op een gearceerde tegel; draden zonder stroom zijn dun en gestippeld. Een ring markeert een los draadeinde.',
     'touch.help': 'Tikken draait een tegel met de klok mee; lang drukken of rechtsklikken draait hem terug.',
-    'keys.help': 'Toetsenbord: pijltjestoetsen verplaatsen, spatie of Enter draait met de klok mee, Shift+spatie draait terug, L vergrendelt een tegel.'
+    'keys.help': 'Toetsenbord: pijltjestoetsen verplaatsen, spatie of Enter draait met de klok mee, Shift+spatie draait terug, L vergrendelt een tegel.',
+    'lock.mode': 'Vergrendelmodus',
+    'lock.help': 'Met de vergrendelmodus aan vergrendelt of ontgrendelt een tik een tegel in plaats van hem te draaien; een vergrendelde tegel draai je niet per ongeluk.'
   },
   es: {
     title: 'Circuito',
@@ -131,7 +137,9 @@ export const messages: GameMessages = {
     'result.completed': 'Circuito completo.',
     'legend.help': 'Los cables con corriente son gruesos y continuos sobre una pieza sombreada; los cables sin corriente son finos y discontinuos. Un anillo marca un extremo suelto.',
     'touch.help': 'Tocar gira una pieza en sentido horario; mantener pulsado o hacer clic derecho la gira al revés.',
-    'keys.help': 'Teclado: las flechas mueven, Espacio o Intro gira en sentido horario, Mayús+Espacio gira al revés, L bloquea una pieza.'
+    'keys.help': 'Teclado: las flechas mueven, Espacio o Intro gira en sentido horario, Mayús+Espacio gira al revés, L bloquea una pieza.',
+    'lock.mode': 'Modo bloqueo',
+    'lock.help': 'Con el modo bloqueo activado, tocar una pieza la bloquea o desbloquea en lugar de girarla; una pieza bloqueada no se gira por error.'
   },
   fr: {
     title: 'Circuit',
@@ -163,7 +171,9 @@ export const messages: GameMessages = {
     'result.completed': 'Circuit complet.',
     'legend.help': 'Les fils alimentés sont épais et continus sur une tuile ombrée ; les fils non alimentés sont fins et pointillés. Un anneau signale une extrémité libre.',
     'touch.help': 'Toucher tourne une tuile dans le sens horaire ; un appui long ou un clic droit la tourne en sens inverse.',
-    'keys.help': 'Clavier : les flèches déplacent, Espace ou Entrée tourne dans le sens horaire, Maj+Espace tourne en sens inverse, L verrouille une tuile.'
+    'keys.help': 'Clavier : les flèches déplacent, Espace ou Entrée tourne dans le sens horaire, Maj+Espace tourne en sens inverse, L verrouille une tuile.',
+    'lock.mode': 'Mode verrouillage',
+    'lock.help': 'En mode verrouillage, toucher une tuile la verrouille ou la déverrouille au lieu de la tourner ; une tuile verrouillée ne tourne pas par mégarde.'
   },
   ru: {
     title: 'Схема',
@@ -195,7 +205,9 @@ export const messages: GameMessages = {
     'result.completed': 'Схема замкнута.',
     'legend.help': 'Провода под током толстые и сплошные на затенённой плитке; провода без тока тонкие и пунктирные. Кольцо отмечает свободный конец провода.',
     'touch.help': 'Нажатие поворачивает плитку по часовой стрелке; долгое нажатие или правый щелчок — обратно.',
-    'keys.help': 'Клавиатура: стрелки — перемещение, Пробел или Enter — поворот по часовой стрелке, Shift+Пробел — обратно, L — закрепить плитку.'
+    'keys.help': 'Клавиатура: стрелки — перемещение, Пробел или Enter — поворот по часовой стрелке, Shift+Пробел — обратно, L — закрепить плитку.',
+    'lock.mode': 'Режим закрепления',
+    'lock.help': 'В режиме закрепления касание закрепляет или открепляет плитку вместо поворота; закреплённую плитку нельзя повернуть случайно.'
   },
   'zh-Hans': {
     title: '电路',
@@ -227,7 +239,9 @@ export const messages: GameMessages = {
     'result.completed': '电路完成。',
     'legend.help': '通电的导线粗而连续，方块带阴影；未通电的导线细而为虚线。圆环表示松开的线头。',
     'touch.help': '点按使方块顺时针旋转；长按或右键单击则逆时针旋转。',
-    'keys.help': '键盘：方向键移动，空格或回车顺时针旋转，Shift+空格逆时针旋转，L 锁定方块。'
+    'keys.help': '键盘：方向键移动，空格或回车顺时针旋转，Shift+空格逆时针旋转，L 锁定方块。',
+    'lock.mode': '锁定模式',
+    'lock.help': '开启锁定模式后，点按方块会锁定或解锁它，而不是旋转；锁定的方块不会被误转。'
   },
   ko: {
     title: '회로',
@@ -259,7 +273,9 @@ export const messages: GameMessages = {
     'result.completed': '회로 완성.',
     'legend.help': '전기가 통하는 전선은 음영 타일 위에 굵은 실선으로, 통하지 않는 전선은 가는 점선으로 표시됩니다. 고리 표시는 풀린 전선 끝입니다.',
     'touch.help': '탭하면 타일이 시계 방향으로 돌고, 길게 누르거나 오른쪽 클릭하면 반대로 돕니다.',
-    'keys.help': '키보드: 화살표 키로 이동, Space 또는 Enter로 시계 방향 회전, Shift+Space로 반대 회전, L로 타일 잠금.'
+    'keys.help': '키보드: 화살표 키로 이동, Space 또는 Enter로 시계 방향 회전, Shift+Space로 반대 회전, L로 타일 잠금.',
+    'lock.mode': '잠금 모드',
+    'lock.help': '잠금 모드를 켜면 탭할 때 타일이 회전하지 않고 잠기거나 풀립니다. 잠긴 타일은 실수로 돌아가지 않습니다.'
   },
   ja: {
     title: '回路',
@@ -291,7 +307,9 @@ export const messages: GameMessages = {
     'result.completed': '回路が完成しました。',
     'legend.help': '電気が通った線は影付きのタイルに太い実線で、通っていない線は細い点線で表示されます。輪の印は余った線の端です。',
     'touch.help': 'タップで時計回りに回転、長押しまたは右クリックで反時計回りに回転します。',
-    'keys.help': 'キーボード：矢印キーで移動、スペースまたは Enter で時計回り、Shift+スペースで反時計回り、L でタイルを固定。'
+    'keys.help': 'キーボード：矢印キーで移動、スペースまたは Enter で時計回り、Shift+スペースで反時計回り、L でタイルを固定。',
+    'lock.mode': '固定モード',
+    'lock.help': '固定モードがオンのときは、タップでタイルを回す代わりに固定・解除します。固定したタイルは誤って回りません。'
   },
   ar: {
     title: 'الدائرة',
@@ -323,7 +341,9 @@ export const messages: GameMessages = {
     'result.completed': 'اكتملت الدائرة.',
     'legend.help': 'الأسلاك الموصولة بالكهرباء سميكة ومتصلة على بلاطة مظللة؛ والأسلاك بلا كهرباء رفيعة ومتقطعة. تشير الحلقة إلى طرف سلك سائب.',
     'touch.help': 'النقر يدير البلاطة باتجاه عقارب الساعة؛ الضغط المطوّل أو النقر بالزر الأيمن يديرها في الاتجاه المعاكس.',
-    'keys.help': 'لوحة المفاتيح: الأسهم للتنقل، والمسافة أو Enter للتدوير باتجاه عقارب الساعة، وShift+المسافة للتدوير المعاكس، وL لقفل البلاطة.'
+    'keys.help': 'لوحة المفاتيح: الأسهم للتنقل، والمسافة أو Enter للتدوير باتجاه عقارب الساعة، وShift+المسافة للتدوير المعاكس، وL لقفل البلاطة.',
+    'lock.mode': 'وضع القفل',
+    'lock.help': 'عند تشغيل وضع القفل، يقفل النقر البلاطة أو يفتحها بدلًا من تدويرها؛ ولا يمكن تدوير البلاطة المقفلة عن طريق الخطأ.'
   },
   pt: {
     title: 'Circuito',
@@ -355,7 +375,9 @@ export const messages: GameMessages = {
     'result.completed': 'Circuito completo.',
     'legend.help': 'Fios com energia são grossos e contínuos sobre uma peça sombreada; fios sem energia são finos e tracejados. Um anel marca uma ponta de fio solta.',
     'touch.help': 'Tocar gira uma peça no sentido horário; tocar e segurar ou clicar com o botão direito a gira no sentido anti-horário.',
-    'keys.help': 'Teclado: as setas movem, Espaço ou Enter gira no sentido horário, Shift+Espaço gira no sentido anti-horário, L bloqueia uma peça.'
+    'keys.help': 'Teclado: as setas movem, Espaço ou Enter gira no sentido horário, Shift+Espaço gira no sentido anti-horário, L bloqueia uma peça.',
+    'lock.mode': 'Modo bloqueio',
+    'lock.help': 'Com o modo bloqueio ativado, tocar numa peça bloqueia-a ou desbloqueia-a em vez de a girar; uma peça bloqueada não gira por engano.'
   },
   it: {
     title: 'Circuito',
@@ -387,7 +409,9 @@ export const messages: GameMessages = {
     'result.completed': 'Circuito completo.',
     'legend.help': 'I fili alimentati sono spessi e continui su una tessera ombreggiata; i fili senza corrente sono sottili e tratteggiati. Un anello segna un’estremità libera.',
     'touch.help': 'Un tocco ruota la tessera in senso orario; una pressione prolungata o il clic destro la ruota all’indietro.',
-    'keys.help': 'Tastiera: le frecce spostano, Spazio o Invio ruota in senso orario, Maiusc+Spazio ruota all’indietro, L blocca una tessera.'
+    'keys.help': 'Tastiera: le frecce spostano, Spazio o Invio ruota in senso orario, Maiusc+Spazio ruota all’indietro, L blocca una tessera.',
+    'lock.mode': 'Modalità blocco',
+    'lock.help': 'Con la modalità blocco attiva, un tocco blocca o sblocca una tessera invece di ruotarla; una tessera bloccata non si ruota per sbaglio.'
   },
   pl: {
     title: 'Obwód',
@@ -419,7 +443,9 @@ export const messages: GameMessages = {
     'result.completed': 'Obwód zamknięty.',
     'legend.help': 'Przewody pod napięciem są grube i ciągłe na zacienionej płytce; przewody bez prądu są cienkie i przerywane. Pierścień oznacza luźny koniec przewodu.',
     'touch.help': 'Dotknięcie obraca płytkę zgodnie z ruchem wskazówek zegara; długie przytrzymanie lub prawy przycisk myszy obraca ją z powrotem.',
-    'keys.help': 'Klawiatura: strzałki przesuwają, Spacja lub Enter obraca zgodnie z ruchem wskazówek zegara, Shift+Spacja obraca z powrotem, L blokuje płytkę.'
+    'keys.help': 'Klawiatura: strzałki przesuwają, Spacja lub Enter obraca zgodnie z ruchem wskazówek zegara, Shift+Spacja obraca z powrotem, L blokuje płytkę.',
+    'lock.mode': 'Tryb blokady',
+    'lock.help': 'Gdy tryb blokady jest włączony, dotknięcie blokuje lub odblokowuje płytkę zamiast ją obracać; zablokowanej płytki nie obrócisz przypadkiem.'
   },
   tr: {
     title: 'Devre',
@@ -451,7 +477,9 @@ export const messages: GameMessages = {
     'result.completed': 'Devre tamamlandı.',
     'legend.help': 'Elektrikli kablolar gölgeli karo üzerinde kalın ve düz çizgidir; elektriksiz kablolar ince ve kesik çizgidir. Halka, açıkta kalan bir kablo ucunu gösterir.',
     'touch.help': 'Dokunmak karoyu saat yönünde döndürür; uzun basmak veya sağ tıklamak geri döndürür.',
-    'keys.help': 'Klavye: ok tuşları hareket ettirir, Boşluk veya Enter saat yönünde döndürür, Shift+Boşluk geri döndürür, L karoyu kilitler.'
+    'keys.help': 'Klavye: ok tuşları hareket ettirir, Boşluk veya Enter saat yönünde döndürür, Shift+Boşluk geri döndürür, L karoyu kilitler.',
+    'lock.mode': 'Kilit modu',
+    'lock.help': 'Kilit modu açıkken dokunmak karoyu döndürmek yerine kilitler ya da kilidini açar; kilitli bir karo yanlışlıkla dönmez.'
   },
   uk: {
     title: 'Схема',
@@ -483,7 +511,9 @@ export const messages: GameMessages = {
     'result.completed': 'Схему замкнено.',
     'legend.help': 'Дроти під струмом товсті й суцільні на затіненій плитці; дроти без струму тонкі й пунктирні. Кільце позначає вільний кінець дроту.',
     'touch.help': 'Дотик повертає плитку за годинниковою стрілкою; довге натискання або правий клік — назад.',
-    'keys.help': 'Клавіатура: стрілки — переміщення, Пробіл або Enter — поворот за годинниковою стрілкою, Shift+Пробіл — назад, L — закріпити плитку.'
+    'keys.help': 'Клавіатура: стрілки — переміщення, Пробіл або Enter — поворот за годинниковою стрілкою, Shift+Пробіл — назад, L — закріпити плитку.',
+    'lock.mode': 'Режим закріплення',
+    'lock.help': 'У режимі закріплення дотик закріплює або відкріплює плитку замість повороту; закріплену плитку не можна повернути випадково.'
   },
   hi: {
     title: 'सर्किट',
@@ -515,6 +545,8 @@ export const messages: GameMessages = {
     'result.completed': 'सर्किट पूरा हुआ।',
     'legend.help': 'बिजली वाले तार छायांकित टाइल पर मोटे और ठोस दिखते हैं; बिना बिजली वाले तार पतले और टूटी रेखा वाले होते हैं। छल्ला खुले सिरे को दिखाता है।',
     'touch.help': 'टैप करने से टाइल घड़ी की दिशा में घूमती है; देर तक दबाने या राइट-क्लिक करने से उलटी दिशा में।',
-    'keys.help': 'कीबोर्ड: तीर कुंजियाँ चलाती हैं, Space या Enter घड़ी की दिशा में घुमाता है, Shift+Space उलटा घुमाता है, L टाइल को लॉक करता है।'
+    'keys.help': 'कीबोर्ड: तीर कुंजियाँ चलाती हैं, Space या Enter घड़ी की दिशा में घुमाता है, Shift+Space उलटा घुमाता है, L टाइल को लॉक करता है।',
+    'lock.mode': 'लॉक मोड',
+    'lock.help': 'लॉक मोड चालू होने पर टैप करने से टाइल घूमने के बजाय लॉक या अनलॉक होती है; लॉक की गई टाइल गलती से नहीं घूमती।'
   }
 };

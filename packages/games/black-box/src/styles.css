@@ -101,3 +101,14 @@
   .wp-black-box .bb-inputs { gap: 0.5rem; }
   .wp-black-box .bb-table th, .wp-black-box .bb-table td { padding-inline: 0.3rem; }
 }
+
+/* Dot plot of tried (x, f(x)) pairs; the log table below lists the same pairs as text. */
+.wp-black-box .bb-plot-figure { margin: 0; padding: 0.5rem; border: 1px solid var(--wp-border); border-radius: var(--wp-radius); background: var(--wp-surface); }
+.wp-black-box .bb-plot { display: block; width: 100%; max-width: 26rem; height: auto; margin-inline: auto; }
+.wp-black-box .bb-plot-grid { stroke: var(--wp-border); stroke-width: 1; }
+.wp-black-box .bb-plot-zero,
+.wp-black-box .bb-plot-axis { stroke: var(--wp-line); stroke-width: 1.5; }
+.wp-black-box .bb-plot-tick { fill: var(--wp-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.wp-black-box .bb-plot-name { fill: var(--wp-text); font-size: 12px; font-style: italic; font-weight: 600; }
+.wp-black-box .bb-plot-point { fill: var(--wp-accent); stroke: var(--wp-surface); stroke-width: 2; }
+.wp-black-box .bb-plot-ring { fill: none; stroke: var(--wp-text); stroke-width: 2; }

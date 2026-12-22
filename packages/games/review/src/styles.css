@@ -70,7 +70,13 @@
 .wp-review__rate--good { border-width: 2px; }
 .wp-review__speak { min-height: var(--wp-touch); }
 .wp-review__schedule { width: 100%; color: var(--wp-muted); font-size: 0.9rem; }
-.wp-review__schedule summary { cursor: pointer; min-height: var(--wp-touch); display: flex; align-items: center; justify-content: center; }
+.wp-review__schedule summary { cursor: pointer; min-height: var(--wp-touch); display: flex; align-items: center; justify-content: center; gap: 0.4em; list-style: none; }
+.wp-review__schedule summary::-webkit-details-marker { display: none; }
+.wp-review__schedule summary::before { content: '▸'; display: inline-block; transition: transform 0.15s ease; }
+.wp-review__schedule[open] > summary::before { transform: rotate(90deg); }
+[dir='rtl'] .wp-review__schedule summary::before { transform: scaleX(-1); }
+[dir='rtl'] .wp-review__schedule[open] > summary::before { transform: scaleX(-1) rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .wp-review__schedule summary::before { transition: none; } }
 .wp-review__schedule p { margin-block: 0.25rem 0; }
 
 .wp-review--motion .wp-review__side--answer { animation: wp-review-in 160ms ease-out; }

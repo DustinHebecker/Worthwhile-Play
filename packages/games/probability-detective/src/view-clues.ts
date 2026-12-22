@@ -79,7 +79,8 @@ export function clueScreen(host: Host, c: ClueCase): HTMLElement[] {
       before,
       paused: host.paused,
       set: (b, focus) => host.commit(setDraft(host.state(), b), focus),
-      share: (i, v, focus) => host.commit(shareDraft(host.state(), i, v), focus)
+      share: (i, v, focus) => host.commit(shareDraft(host.state(), i, v), focus),
+      dots: host.difficulty() === 'easy'
     });
     const last = k === c.clues.length - 1;
     const next = h('button', { type: 'button', class: 'pd-primary', 'data-testid': 'pd-commit' }, t(last ? 'action.close' : 'action.next'));

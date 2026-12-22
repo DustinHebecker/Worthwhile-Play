@@ -78,11 +78,16 @@ export const ar: Catalogue = {
   'btn.close': 'إغلاق',
 
   'fight.title': 'معركة',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'أنت {hero} : {monsters} — ستفوز إن لم يتدخل أحد.',
-  'fight.forecast.lose': 'أنت {hero} : {monsters} — ليس كافيًا بعد (تحتاج إلى أكثر من الوحوش).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name}: فوز متوقَّع.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name}: خسارة متوقَّعة.',
+
+  'fight.verdict.win': 'ستفوز إن لم يتدخل أحد.',
+
+  'fight.verdict.lose': 'ليس كافيًا بعد (تحتاج إلى أكثر من الوحوش).',
+
+  'fight.verdict.other.win': '{name}: فوز متوقَّع.',
+
+  'fight.verdict.other.lose': '{name}: خسارة متوقَّعة.',
+
+  'fight.side.monsters': 'الوحوش',
   'fight.for': 'لصالح {name}',
   'fight.against': 'لصالح الوحوش',
   'fight.reward': 'المكافأة: مستوى +{levels}، بطاقات غنيمة: {loot}',

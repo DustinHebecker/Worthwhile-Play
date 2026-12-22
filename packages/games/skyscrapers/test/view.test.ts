@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
-import { SIDES, type SkyscrapersState } from '../src/rules';
+import { SIDES, visibleCount, type SkyscrapersState } from '../src/rules';
 
 let running: GameInstance<SkyscrapersState>[] = [];
 afterEach(() => {
@@ -165,6 +165,40 @@ describe('Skyscrapers view', () => {
     expect(result.hidden).toBe(true);
     byId(root, 'sk-check').click();
     expect(result.textContent).toBe('No wrong or repeated digits so far.');
+  });
+
+  it('marks a clue ✓ or ! once its row is full, with the status in the accessible name', () => {
+    const { root, instance } = setup(5);
+    const s = instance.serialize();
+    const row = s.clues.left.findIndex((v) => v !== 0);
+    expect(row).toBeGreaterThanOrEqual(0);
+    const clue = byId(root, `clue-left-${row}`);
+    expect(clue.dataset.status).toBe('open');
+    expect(byId(root, `clue-badge-left-${row}`).textContent).toBe('');
+    const fill = (values: (i: number) => number) => {
+      for (let c = 0; c < 4; c++) {
+        const i = row * 4 + c;
+        if (s.givens[i] !== 0) continue;
+        cells(root)[i]?.click();
+        byId(root, `sk-pad-${values(i)}`).click();
+      }
+    };
+    fill((i) => s.solution[i] as number);
+    expect(clue.dataset.status).toBe('met');
+    expect(byId(root, `clue-badge-left-${row}`).textContent).toBe('✓');
+    expect(clue.getAttribute('aria-label')).toMatch(/ — met$/);
+    // A full row that shows a different count from the left: "!" and "not met".
+    const perms = (xs: number[]): number[][] => (xs.length <= 1 ? [xs] : xs.flatMap((x) => perms(xs.filter((y) => y !== x)).map((p) => [x, ...p])));
+    const clueValue = s.clues.left[row] as number;
+    const wrong = perms([1, 2, 3, 4]).find((p) => visibleCount(p) !== clueValue && p.every((v, c) => s.givens[row * 4 + c] === 0 || s.givens[row * 4 + c] === v));
+    expect(wrong).toBeDefined();
+    const cellsNow = [...instance.serialize().cells];
+    (wrong as number[]).forEach((v, c) => (cellsNow[row * 4 + c] = v));
+    instance.restore({ ...instance.serialize(), cells: cellsNow });
+    const restored = byId(root, `clue-left-${row}`);
+    expect(restored.dataset.status).toBe('violated');
+    expect(byId(root, `clue-badge-left-${row}`).textContent).toBe('!');
+    expect(restored.getAttribute('aria-label')).toMatch(/ — not met$/);
   });
 
   it('ignores input on given cells and while paused', () => {

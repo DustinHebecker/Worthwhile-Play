@@ -49,3 +49,14 @@
   .wp-rule-discovery .rd-number { width: 4.25rem; }
   .wp-rule-discovery .rd-table td { padding-inline: 0.3rem; }
 }
+
+/* Result of the last test, next to the "Does it fit?" button. */
+.wp-rule-discovery .rd-test-row { align-items: center; }
+.wp-rule-discovery .rd-last {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem; padding: 0.4rem 0.7rem;
+  border: 2px solid var(--wp-line); border-radius: 6px; background: var(--wp-surface-2);
+}
+.wp-rule-discovery .rd-last-answer { font-size: 1.1rem; }
+.wp-rule-discovery .rd-last.is-yes .rd-last-answer { color: var(--wp-ok); }
+.wp-rule-discovery .rd-last.is-no { border-style: dashed; }
+.wp-rule-discovery .rd-last.is-no .rd-last-answer { color: var(--wp-danger); }

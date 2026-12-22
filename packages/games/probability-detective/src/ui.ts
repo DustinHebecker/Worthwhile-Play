@@ -30,6 +30,8 @@ export interface Ui {
   mark(i: number): HTMLElement;
   named(name: string, i: number): HTMLElement;
   splitBar(b: readonly number[], ghost?: number, glyph?: string): HTMLElement;
+  /** A 10 × 10 grid of shapes: the first b[0] cells ●, the next b[1] ■, the rest ▲ (shares in whole percent). */
+  dotGrid(b: readonly number[]): HTMLElement;
   heading(tag: 'h2' | 'h3', id: string, label: string): HTMLElement;
   bandText(band: Band): string;
 }
@@ -74,6 +76,16 @@ export function createUi(t: Translator): Ui {
         ...b.map((x, i) => h('span', { class: `pd-seg pd-seg${i}`, style: `inline-size: ${x}%` })),
         ghost === undefined ? '' : h('span', { class: 'pd-ghost', style: `inset-inline-start: ${ghost}%` }, glyph)
       ),
+    dotGrid(b) {
+      const cells: HTMLElement[] = [];
+      const dot = (k: number) => h('span', { class: `pd-dot pd-m${k}` }, MARKS[k] ?? '');
+      b.forEach((x, k) => {
+        for (let n = 0; n < x && cells.length < 100; n++) cells.push(dot(k));
+      });
+      // Shares always add up to 100; any rounding gap goes to the last hypothesis.
+      while (cells.length < 100) cells.push(dot(b.length - 1));
+      return h('div', { class: 'pd-dots', 'aria-hidden': 'true', 'data-testid': 'pd-dots', 'data-counts': b.join(',') }, ...cells);
+    },
     heading: (tag, id, label) => h(tag, { id, tabindex: -1, class: 'pd-heading' }, label),
     bandText: (band) => `${BAND_MARKS[band]} ${t(`band.${band}`)}`
   };
@@ -90,6 +102,8 @@ export interface BeliefOptions {
   readonly set: (b: number[], focus: string) => void;
   /** Sets one share (three hypotheses, rebalancing). */
   readonly share: (i: number, v: number, focus: string) => void;
+  /** Also show the shares as 100 shapes (Easy). */
+  readonly dots?: boolean;
 }
 
 /** The belief controls: a range with − / + for two hypotheses, spinbuttons with − / + for three (design § 12). */
@@ -112,10 +126,16 @@ export function beliefControls(ui: Ui, o: BeliefOptions): HTMLElement[] {
     range.value = String(draft[0]);
     let bar = ui.splitBar(draft, o.before);
     const values = h('p', { class: 'pd-values', 'data-testid': 'pd-values' }, `${MARKS[0]} ${whole(draft[0]!)} · ${MARKS[1]} ${whole(draft[1]!)}`);
+    let dots = o.dots ? ui.dotGrid(draft) : null;
     const preview = (v: number) => {
       const next = ui.splitBar([v, 100 - v], o.before);
       bar.replaceWith(next);
       bar = next;
+      if (dots) {
+        const nextDots = ui.dotGrid([v, 100 - v]);
+        dots.replaceWith(nextDots);
+        dots = nextDots;
+      }
       values.textContent = `${MARKS[0]} ${whole(v)} · ${MARKS[1]} ${whole(100 - v)}`;
       range.setAttribute('aria-valuetext', t('belief.valuetext', { a: o.names[0]!, pa: whole(v), b: o.names[1]!, pb: whole(100 - v) }));
     };
@@ -131,9 +151,11 @@ export function beliefControls(ui: Ui, o: BeliefOptions): HTMLElement[] {
       values,
       h('div', { class: 'pd-slider-row' }, minus, range, plus)
     );
+    if (dots) controls.push(dots);
     return controls;
   }
   controls.push(h('div', { class: 'pd-barwrap' }, ui.splitBar(draft)));
+  if (o.dots) controls.push(ui.dotGrid(draft));
   draft.forEach((x, i) => {
     const spin = h(
       'span',

@@ -3,6 +3,8 @@ import { announce, clear, gridKeyboard, h } from '@wp/ui';
 import {
   check,
   clearCell,
+  clueStatuses,
+  SIDES,
   createInitialState,
   enterDigit,
   filledCount,
@@ -28,6 +30,7 @@ export function createSkyscrapers(context: GameContext): GameInstance<Skyscraper
   let selected = 0;
   let cellEls: HTMLElement[] = [];
   let padButtons: HTMLButtonElement[] = [];
+  let clueEls: Record<Side, HTMLElement[]> = { top: [], bottom: [], left: [], right: [] };
   let disposeKeyboard: () => void = () => undefined;
   /** Per-device display preference: draw placed heights as towers (default) or digits only. */
   let towers = context.preferences?.get(TOWERS_PREF) !== false;
@@ -129,15 +132,18 @@ export function createSkyscrapers(context: GameContext): GameInstance<Skyscraper
 
   const clueEl = (side: Side, i: number, role: string) => {
     const value = state.clues[side][i] as number;
-    const n = i + 1;
-    return h('div', {
+    const el = h('div', {
       class: `sk-clue sk-clue-${side}`,
       role,
       'data-testid': `clue-${side}-${i}`,
       'data-value': value,
-      'aria-label': value === 0 ? null : t(`clue.${side}`, { n, count: value }),
       'aria-hidden': value === 0 ? 'true' : null
-    }, value === 0 ? '' : String(value));
+    },
+    h('span', { class: 'sk-clue-num' }, value === 0 ? '' : String(value)),
+    // ✓ once the full line shows that many buildings, ! when it does not (text, not colour only).
+    h('span', { class: 'sk-clue-badge', 'aria-hidden': 'true', 'data-testid': `clue-badge-${side}-${i}` }));
+    clueEls[side][i] = el;
+    return el;
   };
 
   const corner = () => h('div', { class: 'sk-corner', role: 'presentation', 'aria-hidden': 'true' });
@@ -153,6 +159,7 @@ export function createSkyscrapers(context: GameContext): GameInstance<Skyscraper
     board.dataset.size = String(n);
     board.setAttribute('aria-label', t('board.label', { size: n }));
     cellEls = [];
+    clueEls = { top: [], bottom: [], left: [], right: [] };
 
     const edgeRow = (side: 'top' | 'bottom') => {
       const row = h('div', { class: 'sk-row', role: 'row' }, corner());
@@ -229,6 +236,19 @@ export function createSkyscrapers(context: GameContext): GameInstance<Skyscraper
         note.textContent = (state.notes[i] as number) & (1 << (k + 1)) ? String(k + 1) : '';
       });
     });
+
+    const statuses = clueStatuses(state);
+    for (const side of SIDES) {
+      clueEls[side].forEach((el, i) => {
+        const value = state.clues[side][i] as number;
+        const clueStatus = statuses[side][i] ?? 'none';
+        el.dataset.status = clueStatus;
+        (el.children[1] as HTMLElement).textContent = clueStatus === 'met' ? '✓' : clueStatus === 'violated' ? '!' : '';
+        if (value === 0) return;
+        const base = t(`clue.${side}`, { n: i + 1, count: value });
+        el.setAttribute('aria-label', clueStatus === 'met' || clueStatus === 'violated' ? base + t(`clue.${clueStatus}`) : base);
+      });
+    }
 
     const filled = filledCount(state.cells);
     status.textContent = solved ? t('status.solved', { moves: state.moves }) : t('status.progress', { filled, total: n * n });

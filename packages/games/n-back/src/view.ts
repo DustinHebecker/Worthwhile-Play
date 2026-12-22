@@ -89,6 +89,17 @@ export function createNBack(context: GameContext): GameInstance<NBackState> {
   const shapeStage = h('div', { class: 'wp-nb__shape', 'aria-hidden': 'true', 'data-testid': 'nb-shape' });
   const stage = h('div', { class: 'wp-nb__stage' }, grid, shapeStage);
   const itemEl = h('p', { class: 'wp-nb__item', 'data-testid': 'nb-item', 'data-index': '', 'data-position': '', 'data-symbol': '' });
+  // 1-back only: a small strip with the previous item, so the task can be learned by looking (view only).
+  const historyCells = Array.from({ length: POSITIONS }, () => h('span', { class: 'wp-nb__mini-cell' }));
+  const historyGrid = h('span', { class: 'wp-nb__mini-grid', dir: 'ltr', 'aria-hidden': 'true' }, ...historyCells);
+  const historyShape = h('span', { class: 'wp-nb__mini-shape', 'aria-hidden': 'true' });
+  const historyText = h('span', { class: 'wp-nb__history-text' });
+  const historyEl = h(
+    'div',
+    { class: 'wp-nb__history', 'data-testid': 'nb-history', 'data-index': '' },
+    h('span', { class: 'wp-nb__history-label' }, t('history.label')),
+    h('span', { class: 'wp-nb__history-item' }, historyGrid, historyShape, historyText)
+  );
   const matchBtn = h('button', { type: 'button', class: 'primary wp-nb__answer', 'data-testid': 'nb-match', onclick: () => commit(state ? matchBits() : 0) }, t('action.match'));
   const noMatchBtn = h('button', { type: 'button', class: 'wp-nb__answer', 'data-testid': 'nb-no-match', onclick: () => commit(0) }, t('action.noMatch'));
   const posBtn = h(
@@ -107,7 +118,7 @@ export function createNBack(context: GameContext): GameInstance<NBackState> {
   const keysEl = h('p', { class: 'wp-nb__muted', 'data-testid': 'nb-keys' });
   // The intro is skipped after the host's Start (ADR 0017): its notes on look-alikes and the timed pace stay visible.
   const reminderEl = h('p', { class: 'wp-nb__muted', 'data-testid': 'nb-reminder' });
-  const play = h('div', { class: 'wp-nb__play', 'data-testid': 'nb-play', tabindex: -1 }, promptEl, stage, itemEl, answers, keysEl, reminderEl);
+  const play = h('div', { class: 'wp-nb__play', 'data-testid': 'nb-play', tabindex: -1 }, promptEl, stage, itemEl, historyEl, answers, keysEl, reminderEl);
   const summaryEl = h('div', { class: 'wp-nb__summary', 'data-testid': 'nb-summary', tabindex: -1, hidden: true });
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
   const container = h('div', { class: `wp-nb${context.reducedMotion ? '' : ' wp-nb--motion'}`, dir: t.direction }, statusEl, intro, play, summaryEl, live);
@@ -141,10 +152,22 @@ export function createNBack(context: GameContext): GameInstance<NBackState> {
     }
   };
 
+  /** Hits, misses and false alarms side by side (value and label each), then the remaining lines. */
+  const streamFigures = (score: StreamScore): HTMLElement =>
+    h(
+      'dl',
+      { class: 'wp-nb__figures' },
+      ...(
+        [
+          ['hits', t('summary.hitsLabel'), t('summary.hitsValue', { hits: score.hits, targets: score.targets })],
+          ['misses', t('summary.missesLabel'), String(score.misses)],
+          ['false-alarms', t('summary.falseAlarmsLabel'), String(score.falseAlarms)]
+        ] as const
+      ).map(([id, label, value]) =>
+        h('div', { class: 'wp-nb__figure', 'data-testid': `nb-figure-${id}` }, h('dt', {}, label), h('dd', {}, value))
+      )
+    );
   const streamLines = (score: StreamScore): string[] => [
-    t('summary.hits', { hits: score.hits, targets: score.targets }),
-    t('summary.misses', { misses: score.misses }),
-    t('summary.falseAlarms', { falseAlarms: score.falseAlarms }),
     t('summary.correctRejections', { correctRejections: score.correctRejections }),
     t('summary.dPrime', { value: formatDPrime(dPrime(score)) })
   ];
@@ -163,6 +186,7 @@ export function createNBack(context: GameContext): GameInstance<NBackState> {
           'section',
           { class: 'wp-nb__stream', 'data-testid': `nb-summary-${labelKey === 'variant.position' ? 'position' : 'symbol'}` },
           h('h3', {}, t(labelKey)),
+          streamFigures(part),
           ...streamLines(part).map((line) => h('p', {}, line))
         )
       );
@@ -212,6 +236,21 @@ export function createNBack(context: GameContext): GameInstance<NBackState> {
     itemEl.dataset.index = item ? String(s.index) : '';
     itemEl.dataset.position = item && showPosition ? String(item.position) : '';
     itemEl.dataset.symbol = item && s.variant !== 'position' ? (SHAPES[item.symbol] as string) : '';
+
+    // Previous item (1-back only)
+    const previous = s.phase === 'running' && s.difficulty === 'n1' ? block[s.index - 1] : undefined;
+    historyEl.hidden = !(s.phase === 'running' && s.difficulty === 'n1');
+    historyEl.classList.toggle('is-empty', !previous);
+    historyEl.dataset.index = previous ? String(s.index - 1) : '';
+    historyGrid.hidden = !showPosition;
+    historyShape.hidden = showPosition;
+    historyCells.forEach((cell, i) => {
+      const on = !!previous && previous.position === i;
+      cell.classList.toggle('is-on', on);
+      cell.textContent = !on ? '' : s.variant === 'dual' ? GLYPHS[SHAPES[previous.symbol] as (typeof SHAPES)[number]] : '●';
+    });
+    historyShape.textContent = previous ? GLYPHS[SHAPES[previous.symbol] as (typeof SHAPES)[number]] : '';
+    historyText.textContent = previous ? itemText(s, s.index - 1) : '';
 
     // Answers
     const compare = canCompare(s);

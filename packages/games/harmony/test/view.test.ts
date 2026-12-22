@@ -73,9 +73,14 @@ describe('view (design § 15–16, § 20.3)', () => {
     expect(q(root, 'hm-keys')).toBeNull();
     expect(q(root, 'hm-play')!.textContent).toBe('Play');
     expect(root.textContent).not.toMatch(/[A-G][♯♭]?\d/);
+    // An empty staff and a blank, inert keyboard hold their places, so nothing jumps after Check.
+    expect(q(root, 'hm-staff-empty')!.querySelector('.hm-event')).toBeNull();
+    expect(q(root, 'hm-keys-empty')!.hasAttribute('inert')).toBe(true);
     choose(root, 0);
     expect(q(root, 'hm-staff')).toBeNull();
     q(root, 'hm-check')!.click();
+    expect(q(root, 'hm-staff-empty')).toBeNull();
+    expect(q(root, 'hm-keys-empty')).toBeNull();
     expect(q(root, 'hm-staff')).not.toBeNull();
     expect(q(root, 'hm-verdict')).not.toBeNull();
     expect(q(root, 'hm-keys')).not.toBeNull();

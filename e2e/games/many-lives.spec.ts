@@ -18,6 +18,8 @@ test('many lives: decisions and passed time survive a reload exactly', async ({ 
 test('many lives: the work-in-progress note and the household setting', async ({ page }) => {
   await startGame(page, 'many-lives', { settings: { household: 'basic-support' } });
   await expect(root(page).getByTestId('ml-wip')).toBeVisible();
+  // No answer option is styled as the suggested one (decision neutrality).
+  await expect(root(page).locator('.ml-choices button.primary')).toHaveCount(0);
   await expect(root(page).getByTestId('ml-event-title')).toHaveText('First day of school');
   const saved = (await readSave(page, 'many-lives')) as { state: { household: string; life: { householdId: string } } };
   expect(saved.state.life.householdId).toBe('basic-support');

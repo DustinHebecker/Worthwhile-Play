@@ -634,6 +634,17 @@ The owner asked for an endless mode in Tower Defense as in Hold the Line. Start-
 - **Stun-heavy boards** (review of PR #114): on Hard with every pad a Blackout, or Blackouts and Stasis fields in turn, waves take long because units are stopped and slowed all along the road; already the map's own waves 16–22 took 3,000–5,950 ticks. Letting a stopped unit on the entry shake the stop off was measured and did not shorten them, so it was not kept.
 - Also fixed: the map hint on the start screen still said "six short waves, twelve waves each" (since the playtest: 8 and 20).
 
+
+### 15.12 Map readability and phones (owner's UX review, 2026-12-22)
+
+Owner, after a UX review of all games: "Setze alles um". For Tower Defense and Hold the Line (shared drawing in `@wp/td-core`):
+
+- **Free build pads** are framed: a thin inset rectangle in `--wp-line` (the platform token for lines that carry meaning, at least 3:1 against the ground; until it is published, `--wp-muted`). In Hold the Line only the player's own free pads.
+- **Reach as a circle:** the cells whose centres lie inside are in reach (the engine compares squared distances between cell centres); a dead zone (Artillery, Mortar, Howitzer) is a dashed circle inside it, an aura (Amplifier) its radius. Shown for the build or upgrade option under the pointer or the keyboard focus (on the selected pad or tower), else for the tower under the pointer or the keyboard focus (in Hold the Line either side's), else for the selected tower. Production and economy buildings reach nothing and show none.
+- **Next wave's roads (Tower Defense):** in the build phase the roads the next wave takes are drawn as a dashed line along their waypoints with an arrowhead at the end (air routes dotted). Static: nothing moves, so reduced motion needs nothing else; it goes when the wave starts.
+- **Phones** (narrower than 45rem, where the map takes the full width and is taller than the screen): the controls (Start wave, Lock round, Play, Speed, Instant) stay at the top and the selection panel (what to build, what a tower does) at the bottom while the map scrolls between them; the panel scrolls itself beyond 38 % of the screen height. Desktop layout is unchanged.
+- Pause, resume, saves and timers are untouched (view only).
+
 ---
 
 ## 16. Hold the Line (strategy/TD hybrid), mode VS Small — as built (2026-11-01)

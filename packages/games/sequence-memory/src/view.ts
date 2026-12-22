@@ -5,6 +5,7 @@ import {
   beginRecall,
   COLUMNS,
   enterTile,
+  expectedAnswer,
   newSession,
   nextRound,
   ROUNDS,
@@ -28,6 +29,8 @@ import {
 export const LEAD_MS = 600;
 export const LIT_MS = 600;
 export const GAP_MS = 200;
+/** After a miss, the correct order is replayed once (one numbered tile per step), then the full answer stays. */
+export const REPLAY_MS = 700;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -68,6 +71,9 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
   let lit: number | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let focusIndex = 4;
+  // View-only replay of the correct order after a miss: how many steps are revealed so far.
+  let replayStep: number | undefined;
+  let replayTimer: ReturnType<typeof setTimeout> | undefined;
 
   const position = (tile: number) => t(`pos.${tile}`);
 
@@ -139,13 +145,18 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
     if (!state) return;
     const s = state;
     const marks = tileMarks(s, lit);
+    // During the replay only the first steps of the correct order are drawn (visual only: labels keep the full result).
+    const replayed = replayStep === undefined || (s.phase !== 'feedback' && s.phase !== 'finished') ? undefined : expectedAnswer(s.sequence, s.difficulty).slice(0, replayStep);
+    container.classList.toggle('is-replay', replayed !== undefined);
     tiles.forEach((tile, i) => {
       const mark = marks[i] ?? { kind: 'idle' };
-      tile.dataset.state = mark.kind;
+      const replayIndex = replayed?.indexOf(i) ?? -1;
+      tile.dataset.state = replayed === undefined ? mark.kind : replayIndex >= 0 ? 'replay' : 'idle';
+      tile.toggleAttribute('data-current', replayed !== undefined && replayIndex === replayed.length - 1);
       tile.setAttribute('aria-label', t(LABEL_KEY[mark.kind], { n: i + 1, position: position(i), step: 'step' in mark ? mark.step : '' }));
       tile.setAttribute('aria-disabled', String(s.phase !== 'recalling' || s.input.includes(i)));
       const markEl = tile.firstElementChild;
-      if (markEl) markEl.textContent = markText(mark);
+      if (markEl) markEl.textContent = replayed === undefined ? markText(mark) : replayIndex >= 0 ? String(replayIndex + 1) : '';
     });
     roundEl.textContent = t('info.round', { round: s.round + 1, rounds: ROUNDS });
     spanEl.textContent = t('info.span', { span: s.span });
@@ -184,7 +195,32 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
   };
+  const stopReplay = () => {
+    if (replayTimer !== undefined) clearTimeout(replayTimer);
+    replayTimer = undefined;
+    replayStep = undefined;
+  };
+  /** Replays the correct order once, one tile per step; never blocks "Continue" (no forced waiting). */
+  const startReplay = () => {
+    stopReplay();
+    if (context.reducedMotion || !state) return;
+    const span = state.span;
+    const step = (k: number) => {
+      replayStep = k;
+      update();
+      replayTimer = setTimeout(() => {
+        replayTimer = undefined;
+        if (k < span) step(k + 1);
+        else {
+          replayStep = undefined;
+          update();
+        }
+      }, REPLAY_MS);
+    };
+    step(1);
+  };
   const resetPresentation = () => {
+    stopReplay();
     stopTimer();
     presenting = false;
     shown = 0;
@@ -250,6 +286,8 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
     const entry = t('announce.entry', { n: event.step, position: position(tile) });
     const parts = event.kind === 'completed' ? [entry, statusText(next), ...(next.phase === 'finished' ? summaryLines(next) : [])] : [entry];
     apply(next, parts.join(' '));
+    // A miss: show the correct order once more, step by step (with reduced motion the numbered answer simply stays).
+    if (event.kind === 'completed' && !event.correct) startReplay();
     if (hadFocus && next.phase === 'feedback') continueBtn.focus();
   };
 
@@ -263,6 +301,7 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
   const proceed = () => {
     if (!state || paused || state.phase !== 'feedback') return;
     const hadFocus = focusInside();
+    stopReplay();
     apply(nextRound(state), '');
     // Pressing "Next round" is the player's go-ahead, so the new sequence starts right away.
     startPresentation(hadFocus);
@@ -307,7 +346,7 @@ export function createSequenceMemory(context: GameContext): GameInstance<Sequenc
     },
     pause() {
       paused = true;
-      if (presenting) {
+      if (presenting || replayStep !== undefined) {
         resetPresentation();
         update();
       }

@@ -152,3 +152,7 @@
   .wp-harmony .hm-key { border: 1px solid CanvasText; forced-color-adjust: none; background: Canvas; color: CanvasText; }
   .wp-harmony .hm-piano--piano .hm-black { background: CanvasText; color: Canvas; }
 }
+
+/* Before Check (by ear): an empty staff and an inert, unmarked keyboard hold the picture's place. */
+.wp-harmony .hm-placeholder { opacity: 0.5; }
+.wp-harmony .hm-keys-box.hm-placeholder { pointer-events: none; }

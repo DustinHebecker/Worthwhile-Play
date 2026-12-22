@@ -51,7 +51,7 @@ export const messages: GameMessages = {
     undone: 'Last step taken back.',
     cleared: 'Proof cleared.',
     'action.resetProof': 'Reset proof',
-    help: 'Rules marked ▶ can be applied now; ✓ means the conclusion is already known. Keyboard: arrow keys move between rules, Enter or Space applies one.',
+    help: 'Keyboard: arrow keys move between rules, Enter or Space applies one.',
     legend: 'Signs: → then, ∧ and, ∨ or, ¬ not',
     'result.completed': 'Goal proved.'
   },
@@ -91,7 +91,7 @@ export const messages: GameMessages = {
     undone: 'Letzter Schritt zurückgenommen.',
     cleared: 'Beweis geleert.',
     'action.resetProof': 'Beweis zurücksetzen',
-    help: 'Mit ▶ markierte Regeln sind jetzt anwendbar; ✓ heißt, die Folgerung ist schon bekannt. Tastatur: Pfeiltasten wechseln zwischen Regeln, Enter oder Leertaste wendet eine an.',
+    help: 'Tastatur: Pfeiltasten wechseln zwischen Regeln, Enter oder Leertaste wendet eine an.',
     legend: 'Zeichen: → dann, ∧ und, ∨ oder, ¬ nicht',
     'result.completed': 'Ziel bewiesen.'
   },
@@ -131,7 +131,7 @@ export const messages: GameMessages = {
     undone: 'Laatste stap teruggenomen.',
     cleared: 'Bewijs gewist.',
     'action.resetProof': 'Bewijs wissen',
-    help: 'Regels met ▶ zijn nu toepasbaar; ✓ betekent dat de conclusie al bekend is. Toetsenbord: pijltjestoetsen gaan tussen regels, Enter of spatie past er een toe.',
+    help: 'Toetsenbord: pijltjestoetsen gaan tussen regels, Enter of spatie past er een toe.',
     legend: 'Tekens: → dan, ∧ en, ∨ of, ¬ niet',
     'result.completed': 'Doel bewezen.'
   },
@@ -171,7 +171,7 @@ export const messages: GameMessages = {
     undone: 'Último paso deshecho.',
     cleared: 'Prueba borrada.',
     'action.resetProof': 'Borrar prueba',
-    help: 'Las reglas con ▶ se pueden aplicar ahora; ✓ significa que la conclusión ya se conoce. Teclado: las flechas recorren las reglas, Intro o Espacio aplica una.',
+    help: 'Teclado: las flechas recorren las reglas, Intro o Espacio aplica una.',
     legend: 'Signos: → entonces, ∧ y, ∨ o, ¬ no',
     'result.completed': 'Objetivo demostrado.'
   },
@@ -211,7 +211,7 @@ export const messages: GameMessages = {
     undone: 'Dernière étape annulée.',
     cleared: 'Preuve effacée.',
     'action.resetProof': 'Effacer la preuve',
-    help: 'Les règles marquées ▶ sont applicables maintenant ; ✓ signifie que la conclusion est déjà connue. Clavier : les flèches passent d’une règle à l’autre, Entrée ou Espace en applique une.',
+    help: 'Clavier : les flèches passent d’une règle à l’autre, Entrée ou Espace en applique une.',
     legend: 'Signes : → alors, ∧ et, ∨ ou, ¬ non',
     'result.completed': 'Objectif prouvé.'
   },
@@ -251,7 +251,7 @@ export const messages: GameMessages = {
     undone: 'Последний шаг отменён.',
     cleared: 'Доказательство очищено.',
     'action.resetProof': 'Сбросить доказательство',
-    help: 'Правила с ▶ можно применить сейчас; ✓ означает, что вывод уже известен. Клавиатура: стрелки переходят между правилами, Enter или пробел применяет правило.',
+    help: 'Клавиатура: стрелки переходят между правилами, Enter или пробел применяет правило.',
     legend: 'Знаки: → то, ∧ и, ∨ или, ¬ не',
     'result.completed': 'Цель доказана.'
   },
@@ -291,7 +291,7 @@ export const messages: GameMessages = {
     undone: '已撤回上一步。',
     cleared: '证明已清空。',
     'action.resetProof': '重置证明',
-    help: '标有 ▶ 的规则现在可以应用；✓ 表示结论已知。键盘：方向键在规则之间移动，回车或空格应用规则。',
+    help: '键盘：方向键在规则之间移动，回车或空格应用规则。',
     legend: '符号：→ 那么，∧ 且，∨ 或，¬ 非',
     'result.completed': '目标已证明。'
   },
@@ -331,7 +331,7 @@ export const messages: GameMessages = {
     undone: '마지막 단계를 되돌렸습니다.',
     cleared: '증명을 지웠습니다.',
     'action.resetProof': '증명 초기화',
-    help: '▶ 표시가 있는 규칙은 지금 적용할 수 있고, ✓는 결론이 이미 알려졌다는 뜻입니다. 키보드: 화살표 키로 규칙 사이를 이동하고 Enter나 Space로 적용합니다.',
+    help: '키보드: 화살표 키로 규칙 사이를 이동하고 Enter나 Space로 적용합니다.',
     legend: '기호: → 그러면, ∧ 그리고, ∨ 또는, ¬ 아님',
     'result.completed': '목표를 증명했습니다.'
   },
@@ -371,7 +371,7 @@ export const messages: GameMessages = {
     undone: '最後の手順を取り消しました。',
     cleared: '証明を消しました。',
     'action.resetProof': '証明をリセット',
-    help: '▶ の付いたルールは今すぐ適用できます。✓ は結論がもうわかっていることを示します。キーボード：矢印キーでルール間を移動し、Enter かスペースで適用します。',
+    help: 'キーボード：矢印キーでルール間を移動し、Enter かスペースで適用します。',
     legend: '記号：→ ならば、∧ かつ、∨ または、¬ でない',
     'result.completed': 'ゴールを証明しました。'
   },
@@ -411,7 +411,7 @@ export const messages: GameMessages = {
     undone: 'تم التراجع عن الخطوة الأخيرة.',
     cleared: 'تم مسح البرهان.',
     'action.resetProof': 'إعادة تعيين البرهان',
-    help: 'القواعد المعلّمة بـ ▶ يمكن تطبيقها الآن؛ و✓ تعني أن النتيجة معروفة بالفعل. لوحة المفاتيح: الأسهم للتنقل بين القواعد، وEnter أو المسافة لتطبيق قاعدة.',
+    help: 'لوحة المفاتيح: الأسهم للتنقل بين القواعد، وEnter أو المسافة لتطبيق قاعدة.',
     legend: 'الرموز: → فإن، ∧ و، ∨ أو، ¬ ليس',
     'result.completed': 'تم إثبات الهدف.'
   },
@@ -451,7 +451,7 @@ export const messages: GameMessages = {
     undone: 'Último passo desfeito.',
     cleared: 'Prova apagada.',
     'action.resetProof': 'Apagar prova',
-    help: 'As regras marcadas com ▶ podem ser aplicadas agora; ✓ significa que a conclusão já é conhecida. Teclado: as setas percorrem as regras, Enter ou Espaço aplica uma.',
+    help: 'Teclado: as setas percorrem as regras, Enter ou Espaço aplica uma.',
     legend: 'Sinais: → então, ∧ e, ∨ ou, ¬ não',
     'result.completed': 'Objetivo provado.'
   },
@@ -491,7 +491,7 @@ export const messages: GameMessages = {
     undone: 'Ultimo passo annullato.',
     cleared: 'Dimostrazione cancellata.',
     'action.resetProof': 'Azzera la dimostrazione',
-    help: 'Le regole con ▶ sono applicabili ora; ✓ significa che la conclusione è già nota. Tastiera: le frecce passano da una regola all’altra, Invio o Spazio ne applica una.',
+    help: 'Tastiera: le frecce passano da una regola all’altra, Invio o Spazio ne applica una.',
     legend: 'Segni: → allora, ∧ e, ∨ o, ¬ non',
     'result.completed': 'Obiettivo dimostrato.'
   },
@@ -531,7 +531,7 @@ export const messages: GameMessages = {
     undone: 'Cofnięto ostatni krok.',
     cleared: 'Dowód wyczyszczony.',
     'action.resetProof': 'Wyczyść dowód',
-    help: 'Reguły oznaczone ▶ można zastosować teraz; ✓ oznacza, że wniosek jest już znany. Klawiatura: strzałki przechodzą między regułami, Enter lub spacja stosuje regułę.',
+    help: 'Klawiatura: strzałki przechodzą między regułami, Enter lub spacja stosuje regułę.',
     legend: 'Znaki: → to, ∧ i, ∨ lub, ¬ nie',
     'result.completed': 'Cel udowodniony.'
   },
@@ -571,7 +571,7 @@ export const messages: GameMessages = {
     undone: 'Son adım geri alındı.',
     cleared: 'İspat temizlendi.',
     'action.resetProof': 'İspatı sıfırla',
-    help: '▶ işaretli kurallar şimdi uygulanabilir; ✓ sonucun zaten bilindiğini gösterir. Klavye: ok tuşları kurallar arasında gezer, Enter veya Boşluk bir kuralı uygular.',
+    help: 'Klavye: ok tuşları kurallar arasında gezer, Enter veya Boşluk bir kuralı uygular.',
     legend: 'İşaretler: → ise, ∧ ve, ∨ veya, ¬ değil',
     'result.completed': 'Hedef ispatlandı.'
   },
@@ -611,7 +611,7 @@ export const messages: GameMessages = {
     undone: 'Останній крок скасовано.',
     cleared: 'Доведення очищено.',
     'action.resetProof': 'Скинути доведення',
-    help: 'Правила з ▶ можна застосувати зараз; ✓ означає, що висновок уже відомий. Клавіатура: стрілки переходять між правилами, Enter або пробіл застосовує правило.',
+    help: 'Клавіатура: стрілки переходять між правилами, Enter або пробіл застосовує правило.',
     legend: 'Знаки: → то, ∧ і, ∨ або, ¬ не',
     'result.completed': 'Ціль доведено.'
   },
@@ -651,7 +651,7 @@ export const messages: GameMessages = {
     undone: 'आख़िरी चरण वापस लिया गया।',
     cleared: 'प्रमाण साफ़ किया गया।',
     'action.resetProof': 'प्रमाण रीसेट करें',
-    help: '▶ वाले नियम अभी लागू किए जा सकते हैं; ✓ का मतलब है कि निष्कर्ष पहले से ज्ञात है। कीबोर्ड: तीर कुंजियाँ नियमों के बीच ले जाती हैं, Enter या Space नियम लागू करता है।',
+    help: 'कीबोर्ड: तीर कुंजियाँ नियमों के बीच ले जाती हैं, Enter या Space नियम लागू करता है।',
     legend: 'चिह्न: → तो, ∧ और, ∨ या, ¬ नहीं',
     'result.completed': 'लक्ष्य सिद्ध हुआ।'
   },

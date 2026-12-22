@@ -100,6 +100,13 @@ export function createGraphDetective(context: GameContext): GameInstance<GdState
   const diagram = svg('svg', { class: 'gd-diagram', role: 'group', 'data-testid': 'gd-diagram', 'aria-describedby': 'gd-task' });
   diagram.addEventListener('click', (event) => onDiagramClick(event));
   diagram.addEventListener('keydown', (event) => onDiagramKey(event));
+  // The roving keyboard cursor (focus ring on a point or connection) is drawn only for keyboard users: the first
+  // key press turns it on, a pointer press turns it off. At load nothing looks selected.
+  // Listened for on the window, so Tab into the diagram from anywhere counts as keyboard use.
+  const onAnyKey = () => diagram.classList.add('gd-kbd');
+  const onAnyPointer = () => diagram.classList.remove('gd-kbd');
+  window.addEventListener('keydown', onAnyKey, true);
+  window.addEventListener('pointerdown', onAnyPointer, true);
 
   const choiceButtons: HTMLButtonElement[] = [];
   for (let n = 1; n <= MAX_CHOICE; n++) {
@@ -509,6 +516,8 @@ export function createGraphDetective(context: GameContext): GameInstance<GdState
     },
     dispose() {
       built = null;
+      window.removeEventListener('keydown', onAnyKey, true);
+      window.removeEventListener('pointerdown', onAnyPointer, true);
       clear(root);
     }
   };

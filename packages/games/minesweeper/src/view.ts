@@ -179,6 +179,7 @@ export function createMineLogic(context: GameContext): GameInstance<MinesState> 
     counts = state.mines ? adjacentCounts(rows, cols, state.mines) : new Array<number>(rows * cols).fill(0);
     focusIndex = Math.min(focusIndex, rows * cols - 1);
     board.style.setProperty('--ms-cols', String(cols));
+    board.style.setProperty('--ms-rows', String(rows));
     board.dataset.cols = String(cols);
     board.dataset.rows = String(rows);
     board.setAttribute('aria-label', t('board.label', { cols, rows }));

@@ -110,6 +110,7 @@ export function createVisualSearch(context: GameContext): GameInstance<SearchSta
   const introSample = h('div', { class: 'wp-vs__sample' });
   const introTarget = h('p', { class: 'wp-vs__target', 'data-testid': 'vs-intro-target' });
   const introPresence = h('p', {});
+  const introKeys = h('p', { class: 'wp-vs__muted', 'data-testid': 'vs-intro-keys' });
   const startBtn = h('button', { type: 'button', class: 'primary', 'data-testid': 'vs-start', 'data-autofocus': '', onclick: () => start() }, t('action.start'));
   const intro = h(
     'div',
@@ -118,7 +119,7 @@ export function createVisualSearch(context: GameContext): GameInstance<SearchSta
     introTarget,
     h('p', {}, t('intro.length')),
     introPresence,
-    h('p', { class: 'wp-vs__muted' }, t('intro.keys')),
+    introKeys,
     startBtn
   );
 
@@ -236,7 +237,10 @@ export function createVisualSearch(context: GameContext): GameInstance<SearchSta
     introSample.append(drawShape(r.target));
     introTarget.textContent = t('intro.target', { features: describeTarget(r) });
     introPresence.textContent = t(allowNotThere ? 'intro.sometimes' : 'intro.always');
-    reminderEl.textContent = `${t(allowNotThere ? 'intro.sometimes' : 'intro.always')} ${t('intro.keys')}`;
+    // The N key is only mentioned where "Not there" exists (not on Easy, where the target is always present).
+    const keys = t(allowNotThere ? 'intro.keys' : 'intro.keysAlways');
+    introKeys.textContent = keys;
+    reminderEl.textContent = `${t(allowNotThere ? 'intro.sometimes' : 'intro.always')} ${keys}`;
 
     const index = shownIndex();
     play.hidden = index === undefined;

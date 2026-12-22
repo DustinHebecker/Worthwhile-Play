@@ -94,6 +94,8 @@ const MAX_CANVAS_PIXELS = 12_000_000;
 const LARGE_MAP_CELLS = 24 * 16;
 /** Map sizes on large maps (owner request 2026-10-27, 48×32 maps): a share of the full 44 px a cell. */
 export const ZOOMS = [1, 0.75, 0.5] as const;
+/** Smallest share "Fit" shrinks a map to (the smallest large-map size); a map still wider scrolls in its frame. */
+export const MIN_FIT = 0.5;
 
 /** Where a cell lies on a map, by thirds (the name of a base in the setup). */
 export function placeOf(x: number, y: number, w: number, h: number): string {
@@ -393,6 +395,8 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
     'aria-describedby': `${uid}-cursor`
   });
   const mapWrap = h('div', { class: 'rc-mapwrap', dir: 'ltr' }, canvas);
+  /** Says so when the map is larger than its frame (nothing else shows that more of it lies beyond the edge). */
+  const scrollHint = h('p', { class: 'rc-scroll-hint', 'data-testid': 'rc-scroll-hint', hidden: true }, t('map.scrollHint'));
   /** How the map is drawn: from the side (default) or from above; a choice of this device, not of the game. */
   const readView = (): View => {
     try {
@@ -428,7 +432,32 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
   const zoomButtons = ZOOMS.map((z) =>
     h('button', { type: 'button', 'data-testid': `rc-zoom-${Math.round(z * 100)}`, 'aria-pressed': String(z === zoom), onclick: () => setZoom(z) }, percent(z))
   );
-  const zoomGroup = h('div', { class: 'rc-actions rc-view', role: 'group', 'aria-label': t('zoom.label'), 'data-testid': 'rc-zoom', hidden: true }, h('span', { class: 'rc-label' }, t('zoom.label')), ...zoomButtons);
+  /**
+   * A map that is not large but wider than its frame (a phone) is fitted to the frame's width by default
+   * (owner decision 2026-12-22); "100 %" keeps the 44 px cells and scrolls. A choice of this device.
+   */
+  const readFit = (): boolean => {
+    try {
+      return context.preferences?.get('mapFit') !== 'full';
+    } catch {
+      return true;
+    }
+  };
+  let fit = readFit();
+  const fitBtn = h('button', { type: 'button', 'data-testid': 'rc-zoom-fit', 'aria-pressed': String(fit), onclick: () => setFit(true) }, t('zoom.fit'));
+  const fullBtn = h('button', { type: 'button', 'data-testid': 'rc-zoom-full', 'aria-pressed': String(!fit), onclick: () => setFit(false) }, percent(1));
+  const zoomGroup = h(
+    'div',
+    { class: 'rc-actions rc-view', role: 'group', 'aria-label': t('zoom.label'), 'data-testid': 'rc-zoom', hidden: true },
+    h('span', { class: 'rc-label' }, t('zoom.label')),
+    fitBtn,
+    fullBtn,
+    ...zoomButtons
+  );
+  /** The scale the map was last drawn at, and the frame width it was fitted to (a resize redraws on a change). */
+  let drawnScale = 1;
+  let drawnAvail = -1;
+  let hintKey = '';
   /** Whether the next draw brings the cursor into the map's frame: centred (a new map, a handover) or only just ('near'). */
   let reveal: 'centre' | 'near' | null = 'centre';
   /**
@@ -647,7 +676,7 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
   const mainEl = h(
     'div',
     { class: 'rc-main', 'data-testid': 'rc-main' },
-    h('div', { class: 'rc-board' }, mapWrap, cursorDesc, viewGroup, zoomGroup, replayRow, legendEl),
+    h('div', { class: 'rc-board' }, mapWrap, scrollHint, cursorDesc, viewGroup, zoomGroup, replayRow, legendEl),
     h(
       'div',
       { class: 'rc-side' },
@@ -1710,6 +1739,24 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
     announce(live, t('zoom.changed', { size: percent(z) }));
   }
 
+  function setFit(f: boolean): void {
+    if (f === fit) return;
+    fit = f;
+    try {
+      context.preferences?.set('mapFit', f ? 'fit' : 'full');
+    } catch {
+      /* not kept: this session only */
+    }
+    fitBtn.setAttribute('aria-pressed', String(f));
+    fullBtn.setAttribute('aria-pressed', String(!f));
+    reveal = 'centre';
+    render();
+    announce(live, t('zoom.changed', { size: percent(drawnScale) }));
+  }
+
+  /** The width the map's frame can take (the board column, less the frame's border); 0 where nothing is laid out. */
+  const frameWidth = (): number => Math.max(0, (mapWrap.parentElement?.clientWidth ?? 0) - 2);
+
   /** Scrolls the large map's frame so the cursor cell is in view (centred, or only just). */
   function revealCursor(how: 'centre' | 'near', scale: number): void {
     const cell = CELL * scale;
@@ -1733,13 +1780,26 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
     const width = w.map.w * CELL;
     const height = w.map.h * CELL;
     const large = w.map.w * w.map.h > LARGE_MAP_CELLS;
-    const scale = large ? zoom : 1;
+    const avail = frameWidth();
+    // Wider than its frame (a phone): fitted by default, but never below MIN_FIT (then it still scrolls).
+    const tooWide = !large && avail > 0 && width > avail;
+    const scale = large ? zoom : tooWide && fit ? Math.max(MIN_FIT, avail / width) : 1;
+    drawnScale = scale;
+    drawnAvail = avail;
     canvas.style.width = `${width * scale}px`;
     canvas.style.height = `${height * scale}px`;
     mapWrap.classList.toggle('rc-large', large);
-    zoomGroup.hidden = !large;
+    zoomGroup.hidden = !large && !tooWide;
+    fitBtn.hidden = large;
+    fullBtn.hidden = large;
+    for (const b of zoomButtons) b.hidden = !large;
+    const key = `${width}x${height}@${scale}/${avail}/${globalThis.innerHeight}`;
+    if (key !== hintKey) {
+      hintKey = key;
+      scrollHint.hidden = !(mapWrap.scrollWidth > mapWrap.clientWidth + 1 || mapWrap.scrollHeight > mapWrap.clientHeight + 1);
+    }
     if (reveal) {
-      if (large) revealCursor(reveal, scale);
+      if (large || tooWide) revealCursor(reveal, scale);
       reveal = null;
     }
     canvas.setAttribute('data-cols', String(w.map.w));
@@ -2845,6 +2905,11 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
   canvas.addEventListener('click', onCanvasClick);
   canvas.addEventListener('keydown', onCanvasKey);
   canvas.addEventListener('focus', () => draw());
+  // A turned phone or a resized window: the fitted map follows the frame's new width.
+  const onResize = () => {
+    if (frameWidth() !== drawnAvail) render();
+  };
+  globalThis.addEventListener('resize', onResize);
   canvas.addEventListener('blur', () => draw());
 
   const homeCursor = () => {
@@ -2897,6 +2962,7 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
       stopReplay(false);
       canvas.removeEventListener('click', onCanvasClick);
       canvas.removeEventListener('keydown', onCanvasKey);
+      globalThis.removeEventListener('resize', onResize);
       clear(root);
     }
   };

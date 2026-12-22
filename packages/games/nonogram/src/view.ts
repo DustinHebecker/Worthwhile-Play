@@ -51,6 +51,12 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
   let pressStart = { x: 0, y: 0 };
   /** Set when a long press already acted, so the following click/contextmenu is ignored. */
   let pressHandled = false;
+  /**
+   * Cell whose row and column clues are highlighted (view-only), or null. Follows focus that the
+   * player moved (keyboard or pointer), never the focus the app sets when the game starts.
+   */
+  let cursor: number | null = null;
+  let playerInput = false;
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'ng-live' });
   const status = h('p', { class: 'wp-status ng-status', 'data-testid': 'ng-status' });
@@ -236,6 +242,16 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
     else if (state.lastCheck !== null) result = state.lastCheck === 0 ? t('check.none') : t('check.some', { n: state.lastCheck });
     checkResult.textContent = result;
     checkResult.hidden = result === '';
+    syncCursor();
+  };
+
+  const syncCursor = () => {
+    const n = state.size;
+    const active = cursor !== null && !isSolved(state);
+    const r = active ? Math.floor((cursor as number) / n) : -1;
+    const c = active ? (cursor as number) % n : -1;
+    rowClueEls.forEach((el, k) => el.classList.toggle('is-cursor', k === r));
+    colClueEls.forEach((el, k) => el.classList.toggle('is-cursor', k === c));
   };
 
   const setClue = (el: HTMLElement | undefined, done: boolean, label: string) => {
@@ -313,6 +329,18 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
   const onFocusIn = (event: FocusEvent) => {
     const i = cellIndexOf(event.target);
     if (i !== null) focusIndex = i;
+    cursor = i !== null && playerInput ? i : null;
+    syncCursor();
+  };
+
+  const onFocusOut = (event: FocusEvent) => {
+    if (event.relatedTarget instanceof Node && board.contains(event.relatedTarget)) return;
+    cursor = null;
+    syncCursor();
+  };
+
+  const onPlayerInput = () => {
+    playerInput = true;
   };
 
   board.addEventListener('click', onClick);
@@ -321,6 +349,9 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
   for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'] as const) board.addEventListener(type, cancelOnMove);
   board.addEventListener('keydown', onKeyDown);
   board.addEventListener('focusin', onFocusIn);
+  board.addEventListener('focusout', onFocusOut);
+  document.addEventListener('keydown', onPlayerInput, true);
+  document.addEventListener('pointerdown', onPlayerInput, true);
 
   function cancelOnMove(event: Event) {
     // Small finger jitter must not cancel a long press; a real drag or lift does.
@@ -334,6 +365,8 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
   const mount = () => {
     cancelPress();
     pressHandled = false;
+    cursor = null;
+    playerInput = false;
     build();
     update();
     if (!container.isConnected) context.root.appendChild(container);
@@ -373,6 +406,9 @@ export function createNonogram(context: GameContext): GameInstance<NonogramState
       for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'] as const) board.removeEventListener(type, cancelOnMove);
       board.removeEventListener('keydown', onKeyDown);
       board.removeEventListener('focusin', onFocusIn);
+      board.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('keydown', onPlayerInput, true);
+      document.removeEventListener('pointerdown', onPlayerInput, true);
       clear(context.root);
     }
   };

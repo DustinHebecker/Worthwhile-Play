@@ -376,3 +376,28 @@ export function drawGhost(scene: Scene, g: Ghost, o: Pick<SceneOptions, 'kgUnit'
   }
   return root;
 }
+
+/**
+ * The part in the hand while dragging (design § 13.1): drawn at the pointer, a little above it so a finger does not
+ * hide it; the dashed ghost shows where it would land. Weights and cubes only (a dragged plank shows its ghost).
+ */
+export function drawHeld(scene: Scene, g: Ghost, x: number, y: number, o: Pick<SceneOptions, 'kgUnit'>): SVGElement | null {
+  const opts = { ...o } as SceneOptions;
+  if (g.kind === 'beam' || g.kind === 'mobile') {
+    const w = g.kind === 'beam' && scene.bench === 'beam' ? Math.min(22, layoutBeam(scene.s.half).step * 0.92) : 18;
+    const hgt = 13 + g.kg * 2.5;
+    // The ring sits at the pointer's tip; the mass hangs below it.
+    return s('g', { class: 'bl-held', 'data-testid': 'bl-drag-held', 'aria-hidden': 'true' }, weightShape(x, y - hgt - 14, g.kg, true, opts, w));
+  }
+  if (g.kind === 'cube' && scene.bench === 'stack') {
+    const size = CUBE_WIDTH * layoutStack(scene.s).scale;
+    const top = y - size - 10;
+    return s(
+      'g',
+      { class: 'bl-held', 'data-testid': 'bl-drag-held', 'aria-hidden': 'true' },
+      s('path', { d: `M${x - size / 2 + 1.6} ${top + 3}H${x + size / 2 - 1.6}L${x + size / 2} ${top + size}H${x - size / 2}Z`, class: 'bl-cube' }),
+      kgLabel(x, top + size / 2 + 4, g.kg, opts, 6.8)
+    );
+  }
+  return null;
+}

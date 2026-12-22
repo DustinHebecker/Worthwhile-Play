@@ -78,11 +78,16 @@ export const zhHans: Catalogue = {
   'btn.close': '关闭',
 
   'fight.title': '战斗',
-  'fight.hero': '{name}：{n}',
-  'fight.forecast.win': '你 {hero} : {monsters}——如果没人捣乱，你会赢。',
-  'fight.forecast.lose': '你 {hero} : {monsters}——还不够（你需要比怪物更高）。',
-  'fight.forecast.other.win': '{name} {hero} : {monsters}——{name} 会赢。',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters}——{name} 会输。',
+
+  'fight.verdict.win': '如果没人捣乱，你会赢。',
+
+  'fight.verdict.lose': '还不够（你需要比怪物更高）。',
+
+  'fight.verdict.other.win': '{name} 会赢。',
+
+  'fight.verdict.other.lose': '{name} 会输。',
+
+  'fight.side.monsters': '怪物',
   'fight.for': '帮 {name}',
   'fight.against': '帮怪物',
   'fight.reward': '奖励：等级 +{levels}，宝物牌：{loot}',

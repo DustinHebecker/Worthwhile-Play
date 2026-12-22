@@ -176,6 +176,17 @@ describe('Compression Challenge view', () => {
     draft.value = 'The launch moves to 14 May.';
     draft.dispatchEvent(new Event('input'));
     expect(byId(root, 'cc-draft-count').textContent).toBe('Words: 6 (aim for about 25 or fewer)');
+    // The word meter beside the count follows the text; past the target it is marked as over.
+    const meter = byId(root, 'cc-meter');
+    expect(meter.getAttribute('aria-hidden')).toBe('true');
+    expect(meter.dataset.over).toBe('false');
+    expect(meter.querySelector<HTMLElement>('.cc-meter-fill')?.style.getPropertyValue('inline-size')).toBe('16%');
+    draft.value = Array.from({ length: 30 }, () => 'word').join(' ');
+    draft.dispatchEvent(new Event('input'));
+    expect(meter.dataset.over).toBe('true');
+    expect(meter.querySelector<HTMLElement>('.cc-meter-fill')?.style.getPropertyValue('inline-size')).toBe('80%');
+    draft.value = 'The launch moves to 14 May.';
+    draft.dispatchEvent(new Event('input'));
     expect(instance.serialize().draft).toBe('The launch moves to 14 May.');
     byId(root, 'cc-check-0').click();
     expect(instance.serialize().checks).toEqual([true, false, false]);

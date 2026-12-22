@@ -95,6 +95,30 @@ describe('Briefing Game view', () => {
     expect(ctx.saveRequests()).toBe(2);
   });
 
+  it('previews the briefing live while sorting and deciding; the open state survives re-renders', () => {
+    const { root, instance } = setup();
+    const preview = () => byId<HTMLDetailsElement>(root, 'bg-preview');
+    expect(preview().open).toBe(true);
+    expect(preview().querySelector('summary')?.textContent).toBe('Your briefing so far');
+    const [first, second] = instance.serialize().cards as [string, string];
+    sortCard(root, first, 'risks');
+    const risks = () => preview().querySelector<HTMLElement>('[data-section="risks"]')!;
+    expect(risks().dataset.count).toBe('1');
+    expect(risks().textContent).toContain(byId(root, `bg-card-${first}`).querySelector('.bg-card-text')?.textContent ?? '?');
+    // Left-out cards are not in the briefing.
+    sortCard(root, second, 'leave');
+    expect(preview().querySelectorAll('li')).toHaveLength(1);
+    preview().open = false;
+    preview().dispatchEvent(new Event('toggle'));
+    sortCard(root, first, 'facts');
+    expect(preview().open).toBe(false);
+    expect(preview().querySelector<HTMLElement>('[data-section="facts"]')?.dataset.count).toBe('1');
+    // While deciding, the chosen decision shows up in the preview too.
+    sortAndCheck(root, instance);
+    expect(step(root)).toBe('decide');
+    expect(maybe(root, 'bg-preview')).not.toBeNull();
+  });
+
   it('shows per-card verdicts with symbols, text and reasons, per-section counts and patterns', () => {
     const { root, instance } = setup('supplierDelay', 'hard');
     const wrong: Record<string, Slot> = { c4: 'facts', c5: 'facts', c12: 'context' };

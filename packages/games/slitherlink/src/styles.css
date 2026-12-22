@@ -1,6 +1,6 @@
 /* Loop (Slitherlink). All rules are scoped under .wp-slitherlink; the board mirrors in RTL. */
 .wp-slitherlink {
-  --sl-cell-max: 56px;
+  --sl-cell-max: 80px;
   --sl-line: 5px;
   display: grid;
   gap: 0.75rem;
@@ -13,15 +13,16 @@
 
 /*
  * Geometry: positions use doubled coordinates (--y, --x): dots at even/even, cells at
- * odd/odd, edges in between, so 100% / (2n) is half a cell. The board is at most
- * 56 px per cell and shrinks to fit (10 × 10 on a 360 px phone ≈ 29 px cells).
+ * odd/odd, edges in between, so 100% / (2n) is half a cell. The board grows to 35rem
+ * (560 px) on wide screens, at most 80 px per cell and 70% of the viewport height, and
+ * shrinks to fit (10 × 10 on a 360 px phone ≈ 29 px cells).
  * The edge diamonds along the border reach half a cell outside the board; the wrapper's
  * padding keeps them on the page.
  */
 .wp-slitherlink .sl-wrap { padding: 16px; max-width: 100%; box-sizing: border-box; overflow-x: clip; }
 .wp-slitherlink .sl-board {
   position: relative;
-  width: min(100%, calc(var(--n, 5) * var(--sl-cell-max)));
+  width: min(100%, 35rem, 70vh, calc(var(--n, 5) * var(--sl-cell-max)));
   aspect-ratio: 1;
   margin-inline: auto;
   container-type: inline-size;
@@ -62,6 +63,9 @@
   font-size: 0.75rem;
   line-height: 1;
   font-weight: 700;
+}
+@supports (width: 1cqi) {
+  .wp-slitherlink .sl-badge { font-size: min(1rem, max(0.75rem, calc(100cqi / var(--n) * 0.22))); }
 }
 .wp-slitherlink .sl-clue[data-status='done'] .sl-num { color: var(--wp-muted); }
 .wp-slitherlink .sl-clue[data-status='done'] .sl-badge { color: var(--wp-ok); }

@@ -41,7 +41,9 @@
 .wp-fermi-lab .fl-stepper { display: inline-flex; align-items: center; gap: 0.25rem; direction: ltr; }
 .wp-fermi-lab .fl-times { font-weight: 600; white-space: nowrap; }
 .wp-fermi-lab .fl-exp-btn { min-width: var(--wp-touch); padding: 0; font-size: 1.2rem; }
-.wp-fermi-lab .fl-exp-value { min-width: 2.2ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wp-fermi-lab .fl-exp-value { display: inline-block; min-width: 1.6ch; text-align: start; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wp-fermi-lab .fl-exp-sup { font-size: 0.75em; line-height: 0; vertical-align: 0.7em; margin-inline-start: 0.05em; }
+.wp-fermi-lab .fl-times { margin-inline-end: 0.2rem; }
 .wp-fermi-lab .fl-field-unit { font-weight: 600; }
 .wp-fermi-lab .fl-interp { min-height: 1.5em; font-size: 0.95rem; }
 .wp-fermi-lab .fl-interp-label { color: var(--wp-muted); }

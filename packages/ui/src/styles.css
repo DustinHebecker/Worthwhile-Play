@@ -7,6 +7,8 @@
   --wp-text: #1d1d1b;
   --wp-muted: #5c5b55;
   --wp-border: #cfcdc4;
+  /* Lines that carry meaning (board cells, holes, slots, tracks): ≥3:1 against bg, surface and surface-2 (WCAG 1.4.11). --wp-border stays decorative. */
+  --wp-line: #85827a;
   --wp-accent: #2f5d50;
   --wp-accent-contrast: #ffffff;
   --wp-focus: #b4530a;
@@ -27,6 +29,7 @@
     --wp-text: #ecebe4;
     --wp-muted: #a9a79d;
     --wp-border: #45463f;
+    --wp-line: #7a7a70;
     --wp-accent: #8fc1ad;
     --wp-accent-contrast: #10201a;
     --wp-focus: #f0a35e;

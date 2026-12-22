@@ -78,11 +78,16 @@ export const nl: Catalogue = {
   'btn.close': 'Sluiten',
 
   'fight.title': 'Gevecht',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'Jij {hero} : {monsters} — je zou winnen als niemand zich ermee bemoeit.',
-  'fight.forecast.lose': 'Jij {hero} : {monsters} — nog niet genoeg (je hebt meer nodig dan de monsters).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name} zou winnen.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name} zou verliezen.',
+
+  'fight.verdict.win': 'Je zou winnen als niemand zich ermee bemoeit.',
+
+  'fight.verdict.lose': 'Nog niet genoeg (je hebt meer nodig dan de monsters).',
+
+  'fight.verdict.other.win': '{name} zou winnen.',
+
+  'fight.verdict.other.lose': '{name} zou verliezen.',
+
+  'fight.side.monsters': 'Monsters',
   'fight.for': 'Voor {name}',
   'fight.against': 'Voor de monsters',
   'fight.reward': 'Beloning: niveau +{levels}, buitkaarten: {loot}',

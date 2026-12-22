@@ -98,11 +98,11 @@ export const en = {
 
   // Fight panel
   'fight.title': 'Fight',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'You {hero} : {monsters} — you would win if nobody interferes.',
-  'fight.forecast.lose': 'You {hero} : {monsters} — not enough yet (you need more than the monsters).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name} would win.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name} would lose.',
+  'fight.verdict.win': 'You would win if nobody interferes.',
+  'fight.verdict.lose': 'Not enough yet (you need more than the monsters).',
+  'fight.verdict.other.win': '{name} would win.',
+  'fight.verdict.other.lose': '{name} would lose.',
+  'fight.side.monsters': 'Monsters',
   'fight.for': 'For {name}',
   'fight.against': 'For the monsters',
   'fight.reward': 'Reward: level +{levels}, loot cards: {loot}',

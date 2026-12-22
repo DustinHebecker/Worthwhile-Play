@@ -312,3 +312,22 @@ describe('explore screens', () => {
   });
 });
 
+describe('run reveal', () => {
+  for (const reducedMotion of [false, true]) {
+    it(`a run ${reducedMotion ? 'shows the final curves at once (reduced motion)' : 'steps the curves in week by week'}; the final picture is in the DOM at once`, () => {
+      const ctx = createTestContext(module, 'en');
+      const instance = game.create({ ...ctx.context, reducedMotion });
+      instance.restore(predictWith('slow-runoff', 'medium'));
+      const root = ctx.context.root;
+      root.querySelector<HTMLInputElement>('.eco-option input')!.click();
+      root.querySelector<HTMLElement>('[data-testid="eco-run"]')!.click();
+      const main = root.querySelector<HTMLElement>('.eco-main')!;
+      expect(main.classList.contains('eco-reveal')).toBe(!reducedMotion);
+      if (!reducedMotion) expect(Number(main.style.getPropertyValue('--eco-steps'))).toBeGreaterThan(10);
+      expect(root.querySelector('[data-testid="eco-review"]')).not.toBeNull();
+      expect(root.querySelector('.eco-line-model')).not.toBeNull();
+      instance.dispose();
+    });
+  }
+});
+

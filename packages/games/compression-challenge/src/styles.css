@@ -14,18 +14,23 @@
 
 .wp-compression-challenge .cc-intro { display: grid; gap: 0.35rem; }
 
-/* Step progress chips: status shown by symbol and text, not colour alone. */
-.wp-compression-challenge .cc-steps { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+/* Progress indicator, not buttons: plain text in a row. The current step is bold, underlined with a thick bar and
+   marked ▶ (not colour alone); the markup carries aria-current="step". */
+.wp-compression-challenge .cc-steps { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.1rem; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; }
 .wp-compression-challenge .cc-chip {
-  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.65rem;
-  border: 1px solid var(--wp-border); border-radius: 999px; background: var(--wp-surface); font-size: 0.92rem;
+  display: inline-flex; align-items: baseline; gap: 0.3rem; padding-block: 0.1rem;
+  border-block-end: 3px solid transparent; color: var(--wp-muted); cursor: default;
 }
-.wp-compression-challenge .cc-chip-current { border-color: var(--wp-accent); border-width: 2px; font-weight: 600; }
+.wp-compression-challenge .cc-chip-current { border-block-end-color: var(--wp-accent); color: var(--wp-text); font-weight: 700; }
 .wp-compression-challenge .cc-chip-done { color: var(--wp-muted); }
 .wp-compression-challenge .cc-chip-mark { font-weight: 700; }
+.wp-compression-challenge[dir='rtl'] .cc-chip-current .cc-chip-mark { display: inline-block; transform: scaleX(-1); }
 
 .wp-compression-challenge .cc-step { display: grid; gap: 0.75rem; }
-.wp-compression-challenge .cc-step > h2:focus { outline-offset: 4px; }
+/* The step heading gets focus on every step: room above it when it is scrolled into view, so its focus ring is
+   never cut off at the top of a phone screen, and a ring close to the text. */
+.wp-compression-challenge .cc-step > h2 { scroll-margin-block: 1.5rem; border-radius: 4px; }
+.wp-compression-challenge .cc-step > h2:focus { outline-offset: 2px; }
 
 /* The source text, collapsible after step 1. */
 .wp-compression-challenge .cc-source { display: grid; gap: 0.5rem; }
@@ -89,3 +94,16 @@
 
 .wp-compression-challenge .cc-summary { display: grid; gap: 0.75rem; }
 .wp-compression-challenge .cc-summary-list { display: grid; gap: 0.35rem; margin: 0; padding-inline-start: 1.6rem; }
+.wp-compression-challenge h2[tabindex] { scroll-margin-block: 1.5rem; }
+
+/* Live word meter beside the count. Track = 1.5 × the target; the target mark sits at two thirds. */
+.wp-compression-challenge .cc-meter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; margin-block-start: 0.35rem; }
+.wp-compression-challenge .cc-meter {
+  position: relative; flex: 1 1 8rem; max-inline-size: 14rem; block-size: 0.75rem;
+  border: 1px solid var(--wp-line); border-radius: 999px; background: var(--wp-surface-2); overflow: hidden;
+}
+.wp-compression-challenge .cc-meter-fill { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 0; background: var(--wp-accent); }
+.wp-compression-challenge .cc-meter[data-over='true'] .cc-meter-fill {
+  background: repeating-linear-gradient(45deg, var(--wp-accent) 0 4px, var(--wp-surface-2) 4px 7px);
+}
+.wp-compression-challenge .cc-meter-target { position: absolute; inset-block: -1px; inset-inline-start: calc(100% / 1.5); inline-size: 2px; background: var(--wp-text); }

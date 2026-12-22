@@ -146,6 +146,13 @@ describe('Deep Read view', () => {
     expect(para.querySelector('.dr-pnum')?.textContent).toBe(`◆ ${support}`);
     expect(document.activeElement).toBe(para);
     expect(root.querySelectorAll('[data-support="true"]')).toHaveLength(1);
+    // Where the jump landed is briefly marked; only that paragraph.
+    expect(para.classList.contains('is-flash')).toBe(true);
+    expect(root.querySelectorAll('.is-flash')).toHaveLength(1);
+    // Jumping again with the text already open marks it again.
+    byId(root, 'dr-show-para').click();
+    expect(byId(root, `dr-para-${support}`).classList.contains('is-flash')).toBe(true);
+    expect(document.activeElement).toBe(byId(root, `dr-para-${support}`));
   });
 
   it('plays a whole text, writes a sentence, self-checks and finishes exactly once', () => {

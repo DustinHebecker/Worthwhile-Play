@@ -64,6 +64,9 @@ describe('Black Box view', () => {
     expect(byId(root, 'bb-input').getAttribute('role')).toBe('group');
     expect(byId(root, 'bb-stats').textContent).toBe('Experiments: 0 · Hypothesis tests: 0');
     expect(byId(root, 'bb-dec-0').getAttribute('aria-label')).toBe('Decrease x');
+    // The app focuses [data-autofocus] on start: the first input, not the Hint button.
+    expect(root.querySelector('[data-autofocus]')?.getAttribute('data-testid')).toBe('bb-input-0');
+    expect(maybe(root, 'bb-plot')).toBeNull();
   });
 
   it('runs experiments into the log and refuses duplicates', () => {
@@ -76,6 +79,8 @@ describe('Black Box view', () => {
     const expected = evaluate(ruleOf(s), [4]) as number;
     expect(byId(root, 'bb-log-row-0').dataset.input).toBe('4');
     expect(byId(root, 'bb-log-row-0').dataset.output).toBe(String(expected));
+    expect(byId(root, 'bb-plot').dataset.points).toBe('1');
+    expect(byId(root, 'bb-plot').getAttribute('aria-label')).toContain('experiment log lists the same pairs');
     expect(byId(root, 'bb-notice').textContent).toBe(`Input 4 gives ${String(expected).replace('-', '−')}.`);
     expect(ctx.saveRequests()).toBe(2);
     byId(root, 'bb-run').click();
@@ -120,6 +125,7 @@ describe('Black Box view', () => {
     expect(instance.serialize().draft).toEqual([0, 0, 1, 0]);
     byId(root, 'bb-run').click();
     expect(byId(root, 'bb-log-row-0').dataset.input).toBe('0,0,1,0');
+    expect(maybe(root, 'bb-plot')).toBeNull();
   });
 
   it('edits list inputs element by element', () => {

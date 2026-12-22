@@ -121,6 +121,33 @@
 .wp-poker .pk-end { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; }
 .wp-poker .pk-end p { margin: 0; flex: 1 1 100%; text-align: center; }
 
+/* Phone: one compact row per seat, so the table, own cards and the actions fit on one screen. */
+@media (max-width: 36rem) {
+  .wp-poker,
+  .wp-poker .pk-body { gap: 0.5rem; }
+  .wp-poker .pk-seats { grid-template-columns: 1fr; gap: 0.25rem; }
+  .wp-poker .pk-seat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.1rem;
+    padding: 0.15rem 0.5rem;
+    min-block-size: 2.1rem;
+    line-height: 1.25;
+  }
+  .wp-poker .pk-seat[data-state='to-act'] { padding: 0.1rem 0.45rem; }
+  .wp-poker .pk-seat-name { min-inline-size: 6.5rem; }
+  .wp-poker .pk-seat-cards { margin-inline-start: auto; }
+  .wp-poker .pk-seat-cards .wp-pc { --wp-card-w: 1.15rem; }
+  .wp-poker .pk-seat-hand { flex-basis: 100%; }
+  .wp-poker .pk-board .wp-pc,
+  .wp-poker .pk-slot { --wp-card-w: clamp(44px, 13vw, 76px); }
+  .wp-poker .pk-me .wp-hand { --wp-hand-card-w: clamp(64px, 19vw, 108px); padding-block: 0; }
+  .wp-poker .pk-actions { gap: 0.45rem; padding: 0.6rem; }
+  .wp-poker .pk-raise-box { gap: 0.35rem; }
+}
+
 @media (forced-colors: active) {
   .wp-poker .pk-seat { border-color: CanvasText; }
   .wp-poker .pk-seat[data-state='to-act'] { border-color: Highlight; }

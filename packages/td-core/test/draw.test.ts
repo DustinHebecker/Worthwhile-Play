@@ -12,6 +12,7 @@ import {
   TOWER_ICON,
   type Frame,
   type Palette,
+  reachOf,
 } from "../src/draw";
 import { ENEMY_KINDS, FAMILIES, TD_RULESET } from "../src/ruleset";
 
@@ -320,3 +321,53 @@ describe("unit pictures", () => {
     ).toBe(false);
   });
 });
+
+describe("pads, reach and the next wave's roads (UX review 2026-12-22)", () => {
+  const strokeRects = (calls: string[]) =>
+    calls.filter((c) => c.startsWith("strokeRect(")).length;
+
+  it("free pads get an inset frame in the line colour (muted without one)", () => {
+    const pads = [[0, 0], [4, 4]] as const;
+    const calls = draw(() => undefined, { pads });
+    expect(strokeRects(calls)).toBe(2);
+    // Inset by 12 % of the 44 px cell.
+    expect(calls).toContain("strokeRect(5.3,5.3,33.4,33.4)");
+    expect(calls).toContain(`strokeStyle=${PALETTE.muted}`);
+    const { g, calls: lined } = recorder();
+    const w = createWorld({ map: { w: 5, h: 5, terrain: "=".repeat(25) }, sides: 2, entities: [], seed: 1 }, TD_RULESET);
+    drawFrame(g, 220, { ...PALETTE, line: "#123456" }, { ...frameOf(w), pads }, null);
+    expect(lined).toContain("strokeStyle=#123456");
+    expect(strokeRects(draw(() => undefined))).toBe(0);
+  });
+
+  it("a reach is a circle of its range in cells around the cell's centre; a dead zone is a dashed circle inside", () => {
+    const calls = draw(() => undefined, { range: { x: 1, y: 2, r: 5, min: 2 } });
+    expect(calls).toContain(`arc(66,110,${5 * 44},0,${Math.round(Math.PI * 20) / 10})`);
+    expect(calls).toContain(`arc(66,110,${2 * 44},0,${Math.round(Math.PI * 20) / 10})`);
+    expect(calls).toContain("setLineDash(4,4)");
+    const plain = draw(() => undefined, { range: { x: 1, y: 2, r: 3, min: 0 } });
+    expect(plain.filter((c) => c.startsWith("arc(66,110,"))).toEqual([`arc(66,110,132,0,${Math.round(Math.PI * 20) / 10})`]);
+    expect(draw(() => undefined, { range: null }).some((c) => c.startsWith("arc(66,110,"))).toBe(false);
+  });
+
+  it("the next wave's roads: a line along the waypoints and an arrowhead at the end", () => {
+    const calls = draw(() => undefined, { routes: [{ points: [[0, 0], [0, 4], [4, 4]], air: false }] });
+    expect(calls).toContain("moveTo(22,22)");
+    expect(calls).toContain("lineTo(22,198)");
+    expect(calls).toContain("lineTo(198,198)");
+    // The arrowhead ends at the last waypoint (drawn as a second stroke after the line).
+    expect(calls.filter((c) => c === "lineTo(198,198)").length).toBe(2);
+    expect(calls).toContain(`strokeStyle=${PALETTE.enemy}`);
+    // A one-point route draws nothing.
+    expect(draw(() => undefined, { routes: [{ points: [[0, 0]], air: true }] }).some((c) => c === "moveTo(22,22)")).toBe(false);
+  });
+
+  it("reachOf: a weapon's range and dead zone, an aura's radius, nothing for buildings", () => {
+    expect(reachOf("gun")).toEqual({ r: 3, min: 0 });
+    expect(reachOf("artillery")).toEqual({ r: 5, min: 2 });
+    expect(reachOf("amplifier")).toEqual({ r: 2, min: 0 });
+    expect(reachOf("barracks")).toBeNull();
+    expect(reachOf("nothing")).toBeNull();
+  });
+});
+

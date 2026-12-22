@@ -46,7 +46,8 @@
   min-width: var(--wp-touch);
   min-height: var(--wp-touch);
   padding: 0;
-  border: 2px solid var(--wp-border);
+  /* --wp-line: the tile rims carry meaning (≥3:1 against the background). */
+  border: 2px solid var(--wp-line);
   border-radius: var(--wp-radius);
   background: var(--wp-surface);
   color: var(--wp-text);
@@ -57,7 +58,7 @@
   touch-action: manipulation;
 }
 .wp-seq__tile[aria-disabled='true'] { cursor: default; }
-.wp-seq__tile[aria-disabled='true']:hover { border-color: var(--wp-border); }
+.wp-seq__tile[aria-disabled='true']:hover { border-color: var(--wp-line); }
 
 /* Highlighted during the presentation: filled, very thick border and a ● symbol. */
 .wp-seq__tile[data-state='lit'],
@@ -81,6 +82,18 @@
 .wp-seq__tile[data-state='extra']:hover {
   border: 3px dotted var(--wp-danger);
   color: var(--wp-danger);
+}
+/* Replay of the correct order after a miss: numbered tiles appear one by one; the newest is filled. */
+.wp-seq__tile[data-state='replay'],
+.wp-seq__tile[data-state='replay']:hover {
+  border: 3px solid var(--wp-text);
+  background: var(--wp-surface-2);
+}
+.wp-seq__tile[data-state='replay'][data-current],
+.wp-seq__tile[data-state='replay'][data-current]:hover {
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+  border-width: 5px;
 }
 .wp-seq__actions {
   display: flex;

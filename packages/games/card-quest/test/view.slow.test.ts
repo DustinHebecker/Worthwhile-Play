@@ -34,7 +34,7 @@ describe('view (whole games)', () => {
   // languages; the person has own keys instead.
   for (const seed of [2, 3, 4]) {
     it(`sentences with a verb are only filled with computer players, never with the person (seed ${seed})`, () => {
-      const NPC_ONLY = ['next.fight.react', 'next.end.give', 'next.over.lost', 'act.curse', 'act.hero.other', 'fight.forecast.other.win', 'fight.forecast.other.lose'];
+      const NPC_ONLY = ['next.fight.react', 'next.end.give', 'next.over.lost', 'act.curse', 'act.hero.other', 'fight.verdict.other.win', 'fight.verdict.other.lose'];
       const ctx = createTestContext(game as GameModule<unknown>, 'en');
       const real = ctx.context.t;
       const misuse: string[] = [];

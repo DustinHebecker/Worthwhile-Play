@@ -30,6 +30,8 @@ import {
 export const AUTO_BASE_MS = 1500;
 export const AUTO_PER_CELL_MS = 300;
 export const revealMs = (size: number) => AUTO_BASE_MS + AUTO_PER_CELL_MS * size;
+/** After a miss, the correct cells are replayed once, one numbered cell per step (reading order). */
+export const REPLAY_MS = 450;
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -56,6 +58,9 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
   let side = 0;
   let cells: HTMLButtonElement[] = [];
   let disposeKeyboard = () => {};
+  // View-only replay of the correct cells after a miss: how many are revealed so far.
+  let replayStep: number | undefined;
+  let replayTimer: ReturnType<typeof setTimeout> | undefined;
 
   const roundEl = h('span', { 'data-testid': 'pm-round' });
   const sizeEl = h('span', { 'data-testid': 'pm-size' });
@@ -152,13 +157,18 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     const s = state;
     ensureBoard(gridSide(s.size));
     const marks = cellMarks(s, revealed);
+    const evaluated = s.phase === 'feedback' || s.phase === 'finished';
+    // During the replay only the first correct cells are drawn (visual only: labels keep the full result).
+    const replayed = replayStep === undefined || !evaluated ? undefined : expectedCells(s.pattern, gridSide(s.size), s.difficulty).slice(0, replayStep);
     cells.forEach((cell, i) => {
       const mark = marks[i] ?? 'idle';
-      cell.dataset.state = mark;
+      const replayIndex = replayed?.indexOf(i) ?? -1;
+      cell.dataset.state = replayed === undefined ? mark : replayIndex >= 0 ? 'replay' : 'idle';
+      cell.toggleAttribute('data-current', replayed !== undefined && replayIndex === replayed.length - 1);
       cell.setAttribute('aria-label', t(LABEL_KEY[mark], coords(i)));
       cell.setAttribute('aria-disabled', String(s.phase !== 'recalling'));
       const markEl = cell.firstElementChild;
-      if (markEl) markEl.textContent = MARK_TEXT[mark];
+      if (markEl) markEl.textContent = replayed === undefined ? MARK_TEXT[mark] : replayIndex >= 0 ? String(replayIndex + 1) : '';
     });
     roundEl.textContent = t('info.round', { round: s.round + 1, rounds: ROUNDS });
     sizeEl.textContent = t('info.size', { size: s.size });
@@ -167,7 +177,6 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     hintEl.hidden = s.difficulty !== 'rotated' || s.phase === 'finished';
     statusEl.textContent = statusText(s);
 
-    const evaluated = s.phase === 'feedback' || s.phase === 'finished';
     showBtn.hidden = !(s.phase === 'showing' && !revealed);
     memorisedBtn.hidden = !(s.phase === 'showing' && revealed);
     doneBtn.hidden = s.phase !== 'recalling';
@@ -189,6 +198,31 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
       const { maxSize, correctRounds, rounds } = summarize(next);
       context.finished({ outcome: 'completed', stats: { maxSize, correctRounds, rounds } });
     }
+  };
+
+  // --- replay after a miss (view state only; never blocks "Continue") ---
+  const stopReplay = () => {
+    if (replayTimer !== undefined) clearTimeout(replayTimer);
+    replayTimer = undefined;
+    replayStep = undefined;
+  };
+  const startReplay = () => {
+    stopReplay();
+    if (context.reducedMotion || !state) return;
+    const size = state.size;
+    const step = (k: number) => {
+      replayStep = k;
+      update();
+      replayTimer = setTimeout(() => {
+        replayTimer = undefined;
+        if (k < size) step(k + 1);
+        else {
+          replayStep = undefined;
+          update();
+        }
+      }, REPLAY_MS);
+    };
+    step(1);
   };
 
   // --- showing the pattern (view state only) ---
@@ -240,12 +274,15 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     const hadFocus = focusInside();
     const next = submit(state);
     apply(next, [statusText(next), ...(next.phase === 'finished' ? summaryLines(next) : [])].join(' '));
+    // A miss: show the correct cells once more, one by one (with reduced motion the ✓/○ answer simply stays).
+    if (next.history[next.history.length - 1]?.correct === false) startReplay();
     if (hadFocus && next.phase === 'feedback') nextBtn.focus();
   };
 
   const proceed = () => {
     if (!state || paused || state.phase !== 'feedback') return;
     const hadFocus = focusInside();
+    stopReplay();
     apply(nextRound(state), '');
     // Pressing "Next round" is the player's go-ahead, so the new pattern appears right away.
     reveal(hadFocus);
@@ -268,6 +305,7 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
 
   const start = (seed: number, difficulty: PatternState['difficulty'], presentation: Presentation) => {
     stopReveal();
+    stopReplay();
     state = newSession(seed, difficulty, presentation);
     mount();
     context.requestSave();
@@ -280,6 +318,7 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     restore(saved: PatternState) {
       // Closed while the pattern was visible? The player simply shows it again.
       stopReveal();
+      stopReplay();
       state = clone(saved);
       mount();
     },
@@ -289,8 +328,9 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     },
     pause() {
       paused = true;
-      if (revealed) {
+      if (revealed || replayStep !== undefined) {
         stopReveal();
+        stopReplay();
         update();
       }
     },
@@ -302,6 +342,7 @@ export function createPatternMemory(context: GameContext): GameInstance<PatternS
     },
     dispose() {
       stopReveal();
+      stopReplay();
       disposeKeyboard();
       clear(root);
       state = undefined;

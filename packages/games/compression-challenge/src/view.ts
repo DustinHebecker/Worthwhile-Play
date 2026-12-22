@@ -309,8 +309,15 @@ export function createCompressionChallenge(context: GameContext): GameInstance<C
 
   const renderReflect = () => {
     const count = h('p', { class: 'wp-muted cc-count', id: 'cc-draft-count', 'data-testid': 'cc-draft-count', 'aria-live': 'polite' });
+    // A live word meter next to the count: the bar fills towards the target mark (at two thirds of the track) and is
+    // hatched once past it (not colour alone). The count text above says the same in words.
+    const fill = h('span', { class: 'cc-meter-fill' });
+    const meter = h('span', { class: 'cc-meter', 'aria-hidden': 'true', 'data-testid': 'cc-meter' }, fill, h('span', { class: 'cc-meter-target' }));
     const updateCount = () => {
-      count.textContent = t('reflect.words', { n: words(state.draft), target: WORD_TARGET });
+      const n = words(state.draft);
+      count.textContent = t('reflect.words', { n, target: WORD_TARGET });
+      fill.style.setProperty('inline-size', `${Math.min(100, Math.round((n / (WORD_TARGET * 1.5)) * 100))}%`);
+      meter.dataset.over = String(n > WORD_TARGET);
     };
     updateCount();
     const field = h('textarea', {
@@ -328,7 +335,7 @@ export function createCompressionChallenge(context: GameContext): GameInstance<C
     return h('section', { class: 'cc-panel cc-reflect', 'aria-labelledby': 'cc-reflect-heading' },
       h('h3', { id: 'cc-reflect-heading' }, t('reflect.heading')),
       h('div', { class: 'cc-compare' },
-        h('div', {}, h('label', { for: 'cc-draft' }, t('reflect.label')), field, count),
+        h('div', {}, h('label', { for: 'cc-draft' }, t('reflect.label')), field, h('div', { class: 'cc-meter-row' }, count, meter)),
         h('div', { class: 'cc-model', 'data-testid': 'cc-model' }, h('p', { class: 'cc-model-label' }, t('reflect.model')), h('p', {}, text().summaries.faithful))
       ),
       h('fieldset', { class: 'cc-checks' },

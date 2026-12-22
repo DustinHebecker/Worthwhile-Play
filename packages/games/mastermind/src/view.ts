@@ -160,7 +160,10 @@ export function createMastermind(context: GameContext): GameInstance<MastermindS
       h('p', { class: `wp-status mm-status mm-status-${status}`, 'data-testid': 'mm-status', 'data-status': status, tabindex: -1, 'data-focus': 'status' }, statusText(state))
     );
 
-    if (history.length > 0) {
+    // While playing, every attempt is visible from the start: the unused ones as empty rows
+    // (decoration only; the status line says how many guesses are left).
+    const emptyRows = status === 'playing' ? MAX_GUESSES - history.length : 0;
+    if (history.length > 0 || emptyRows > 0) {
       const list = h('ol', { class: 'mm-history', 'aria-label': t('guesses.label'), 'data-testid': 'mm-history' });
       history.forEach((entry, i) => {
         list.appendChild(
@@ -172,6 +175,15 @@ export function createMastermind(context: GameContext): GameInstance<MastermindS
           )
         );
       });
+      for (let i = history.length; i < history.length + emptyRows; i++) {
+        list.appendChild(
+          h('li', { class: `mm-row mm-row-empty${i === history.length ? ' is-next' : ''}`, 'aria-hidden': 'true', 'data-testid': `mm-empty-row-${i}` },
+            h('span', { class: 'mm-row-n' }, i + 1),
+            h('span', { class: 'mm-code' }, ...Array.from({ length: config.positions }, () => tile(null, 'mm-small'))),
+            pegs(0, 0, config.positions)
+          )
+        );
+      }
       board.appendChild(list);
     }
 
@@ -212,7 +224,8 @@ export function createMastermind(context: GameContext): GameInstance<MastermindS
       slots.appendChild(button);
     });
 
-    const palette = h('div', { class: 'mm-palette', role: 'group', 'aria-label': t('palette.label') });
+    // Two tidy rows: 6 symbols in 3 columns, 8 in 4.
+    const palette = h('div', { class: 'mm-palette', role: 'group', 'aria-label': t('palette.label'), style: `--mm-pal-cols: ${Math.ceil(config.symbols / 2)}` });
     for (let s = 0; s < config.symbols; s++) {
       palette.appendChild(
         h('button', {
