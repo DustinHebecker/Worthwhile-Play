@@ -9,7 +9,9 @@ import {
   cloneState,
   createInitialState,
   cycleTimes,
+  DC,
   DIR_NAMES,
+  DR,
   isRepeat,
   levelCount,
   levelOf,
@@ -29,6 +31,7 @@ import {
   type Level,
   type LogicPathState,
   type PaletteEntry,
+  type Robot,
   type RunResult
 } from './rules';
 import './styles.css';
@@ -43,6 +46,7 @@ const ENTRY: Readonly<Record<PaletteEntry, { icon: string; id: string }>> = {
 };
 
 const STEP_MS = 280;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type CellKind = 'wall' | 'floor' | 'goal' | 'star' | 'collected';
 
@@ -68,6 +72,11 @@ export function createLogicPath(context: GameContext): GameInstance<LogicPathSta
   const board = h('div', { class: 'lp-board', role: 'group', dir: 'ltr', 'aria-label': t('board'), 'data-testid': 'lp-board' });
   const robot = h('span', { class: 'lp-robot', 'aria-hidden': 'true', 'data-testid': 'lp-robot' }, h('span', { class: 'lp-robot-arrow', 'aria-hidden': 'true' }, '▲'));
   const status = h('p', { class: 'wp-status lp-status', 'data-testid': 'lp-status' });
+  /** Overlay with the driven path (and the crash mark) of the shown run; one unit per cell. */
+  const trail = document.createElementNS(SVG_NS, 'svg');
+  trail.setAttribute('class', 'lp-trail');
+  trail.setAttribute('aria-hidden', 'true');
+  trail.setAttribute('data-testid', 'lp-trail');
 
   const count = h('span', { class: 'lp-count', 'data-testid': 'lp-count' });
   const programList = h('ol', { class: 'lp-program', 'data-testid': 'lp-program', 'aria-label': t('program') });
@@ -87,7 +96,9 @@ export function createLogicPath(context: GameContext): GameInstance<LogicPathSta
   const actions = h('div', { class: 'wp-row lp-actions' }, runButton, undoButton, clearButton);
 
   const legendItem = (kind: CellKind) => h('span', { class: 'lp-legend-item' }, h('span', { class: 'lp-swatch', 'data-kind': kind }, symbol(kind)), t(`cell.${kind}`));
-  const legend = h('p', { class: 'lp-legend wp-muted', 'aria-hidden': 'true' }, legendItem('goal'), legendItem('star'), legendItem('wall'));
+  const pathLegend = h('span', { class: 'lp-legend-item lp-legend-run' }, h('span', { class: 'lp-swatch lp-swatch-path' }, '•'), t('cell.path'));
+  const crashLegend = h('span', { class: 'lp-legend-item lp-legend-run' }, h('span', { class: 'lp-swatch lp-swatch-crash' }, '✕'), t('cell.crash'));
+  const legend = h('p', { class: 'lp-legend wp-muted', 'aria-hidden': 'true' }, legendItem('goal'), legendItem('star'), legendItem('wall'), pathLegend, crashLegend);
   const help = h('div', { class: 'lp-help wp-muted' }, h('p', {}, t('help')), h('p', {}, t('help.keys')));
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'lp-announcer' });
 
@@ -122,7 +133,8 @@ export function createLogicPath(context: GameContext): GameInstance<LogicPathSta
       const col = i % level.width;
       return h('span', { class: 'lp-cell', role: 'img', 'data-testid': `cell-${row}-${col}` }, h('span', { class: 'lp-symbol', 'aria-hidden': 'true' }));
     });
-    board.append(...cells);
+    board.append(...cells, trail);
+    trail.setAttribute('viewBox', `0 0 ${level.width} ${level.height}`);
     clear(palette);
     paletteButtons.clear();
     for (const entry of paletteOf(state)) {
@@ -165,16 +177,19 @@ export function createLogicPath(context: GameContext): GameInstance<LogicPathSta
     const collected = collectedAt(level, frames, frameIndex);
     const robotCell = pos.row * level.width + pos.col;
     const robotText = t('robot.label', { dir: t(`dir.${DIR_NAMES[pos.dir]}`) });
+    const crashed = result?.outcome === 'crash' && frameIndex === frames.length - 1;
+    const path = drawTrail(level, result ? frames.slice(0, frameIndex + 1) : [], crashed ? pos : null);
     cells.forEach((cell, i) => {
       const kind: CellKind = level.walls[i] ? 'wall' : i === level.goal ? 'goal' : level.stars.includes(i) ? (collected.has(i) ? 'collected' : 'star') : 'floor';
       if (cell.dataset.kind !== kind) {
         cell.dataset.kind = kind;
         (cell.firstChild as HTMLElement).textContent = symbol(kind);
       }
-      const content = i === robotCell ? `${t(`cell.${kind}`)}; ${robotText}` : t(`cell.${kind}`);
+      let content = i === robotCell ? `${t(`cell.${kind}`)}; ${robotText}` : t(`cell.${kind}`);
+      if (path.cells.has(i)) content += `; ${t('cell.path')}`;
+      if (path.crash === i) content += `; ${t('cell.crash')}`;
       cell.setAttribute('aria-label', t('cell.label', { row: Math.floor(i / level.width) + 1, col: (i % level.width) + 1, content }));
     });
-    const crashed = result?.outcome === 'crash' && frameIndex === frames.length - 1;
     robot.dataset.row = String(pos.row);
     robot.dataset.col = String(pos.col);
     robot.dataset.dir = DIR_NAMES[pos.dir];
@@ -186,6 +201,64 @@ export function createLogicPath(context: GameContext): GameInstance<LogicPathSta
     // Highlight the program step being executed.
     const active = frame && animating ? `${frame.item}/${frame.sub}` : '';
     for (const el of programList.querySelectorAll<HTMLElement>('[data-step]')) el.classList.toggle('lp-active', el.dataset.step === active);
+  };
+
+  /**
+   * Draws the driven path (start plus the given frames) as a line with a dot per visited cell, and — after a
+   * crash — a ✕ on the square the robot ran into (or on the board edge). Returns the visited cells and the crash
+   * cell index (-1 when the crash was into the board edge or there was none) for the cells' labels.
+   */
+  const drawTrail = (level: Level, frames: readonly Frame[], crashedAt: Readonly<Robot> | null): { cells: Set<number>; crash: number } => {
+    while (trail.firstChild) trail.removeChild(trail.firstChild);
+    const visited = new Set<number>();
+    pathLegend.hidden = frames.length === 0;
+    crashLegend.hidden = crashedAt === null;
+    if (frames.length === 0) return { cells: visited, crash: -1 };
+    const points = [level.start, ...frames].map((f) => {
+      visited.add(f.row * level.width + f.col);
+      return `${f.col + 0.5},${f.row + 0.5}`;
+    });
+    const svg = (tag: string, attrs: Record<string, string | number>) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+      trail.appendChild(node);
+      return node;
+    };
+    svg('polyline', { points: [...new Set(points)].length > 1 ? points.join(' ') : '', class: 'lp-trail-line' });
+    for (const cell of visited) svg('circle', { cx: (cell % level.width) + 0.5, cy: Math.floor(cell / level.width) + 0.5, r: 0.11, class: 'lp-trail-dot' });
+    let crash = -1;
+    if (crashedAt) {
+      const row = crashedAt.row + DR[crashedAt.dir];
+      const col = crashedAt.col + DC[crashedAt.dir];
+      const inside = row >= 0 && row < level.height && col >= 0 && col < level.width;
+      if (inside) crash = row * level.width + col;
+      const mark = document.createElementNS(SVG_NS, 'g');
+      mark.setAttribute('class', 'lp-crash-mark');
+      mark.setAttribute('data-testid', 'lp-crash-mark');
+      mark.setAttribute('data-cell', inside ? `${row}-${col}` : 'edge');
+      trail.appendChild(mark);
+      const add = (tag: string, attrs: Record<string, string | number>) => {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+        mark.appendChild(node);
+      };
+      if (inside) {
+        // A ✕ on the square the robot ran into.
+        const cx = col + 0.5;
+        const cy = row + 0.5;
+        add('circle', { cx, cy, r: 0.38, class: 'lp-crash-bg' });
+        add('line', { x1: cx - 0.22, y1: cy - 0.22, x2: cx + 0.22, y2: cy + 0.22, class: 'lp-crash-x' });
+        add('line', { x1: cx - 0.22, y1: cy + 0.22, x2: cx + 0.22, y2: cy - 0.22, class: 'lp-crash-x' });
+      } else {
+        // Drove into the board edge: a bold bar along that edge of the robot's square.
+        const dr = DR[crashedAt.dir];
+        const dc = DC[crashedAt.dir];
+        const ex = crashedAt.col + 0.5 + dc * 0.42;
+        const ey = crashedAt.row + 0.5 + dr * 0.42;
+        add('line', { x1: ex - Math.abs(dr) * 0.45, y1: ey - Math.abs(dc) * 0.45, x2: ex + Math.abs(dr) * 0.45, y2: ey + Math.abs(dc) * 0.45, class: 'lp-crash-x lp-crash-edge' });
+      }
+    }
+    return { cells: visited, crash };
   };
 
   const statusText = (result: RunResult): string => {

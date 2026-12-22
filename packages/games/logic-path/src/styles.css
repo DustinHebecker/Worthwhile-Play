@@ -151,3 +151,14 @@
   border-radius: 4px;
 }
 .wp-logic-path .lp-help { display: grid; gap: 0.25rem; font-size: 0.9rem; max-width: 32rem; }
+
+/* Driven path of the shown run (SVG overlay, one unit per cell) and the crash mark. Below the robot. */
+.wp-logic-path .lp-board { position: relative; }
+.wp-logic-path .lp-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.wp-logic-path .lp-trail-line { fill: none; stroke: var(--lp-robot); stroke-width: 0.08; stroke-dasharray: 0.16 0.1; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.wp-logic-path .lp-trail-dot { fill: var(--lp-robot); stroke: var(--wp-surface); stroke-width: 0.03; }
+.wp-logic-path .lp-crash-bg { fill: var(--wp-surface); stroke: var(--lp-crash); stroke-width: 0.06; }
+.wp-logic-path .lp-crash-x { stroke: var(--lp-crash); stroke-width: 0.1; stroke-linecap: round; }
+.wp-logic-path .lp-robot { z-index: 1; }
+.wp-logic-path .lp-swatch-path { color: var(--lp-robot); font-weight: 700; }
+.wp-logic-path .lp-swatch-crash { color: var(--lp-crash); font-weight: 700; }
