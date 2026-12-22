@@ -8,6 +8,9 @@ import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
 import { FAR_GARDEN, FAR_HEART, FAR_RING } from '../src/far';
 import { HYDRO, RELAY, SPUR } from '../src/trail';
+import { LAST_RUN, RETUNE } from '../src/finale';
+import { IN_STEP, SPLICE, THREE_RINGS } from '../src/joint';
+import { TWIN_DOORS, TWIN_LAB, TWIN_TANK } from '../src/layers';
 import { HOIST, RAISE, WEDGE } from '../src/founding';
 import { LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { LOCK, WALL, YARD } from '../src/harbour';
@@ -103,7 +106,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late', 'keel', 'spur', 'hydro', 'relay', 'far-bay', 'far-garden', 'far-ring', 'far-heart'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late', 'keel', 'spur', 'hydro', 'relay', 'far-bay', 'far-garden', 'far-ring', 'far-heart', 'seam', 'twin-lab', 'twin-tank', 'twin-doors', 'joint', 'in-step', 'three-rings', 'splice', 'last-bay', 'retune', 'last-run'])
     );
   });
 
@@ -880,6 +883,53 @@ describe('adventure B art', () => {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);
       expect(n, st.scene).toBeLessThanOrEqual(75);
+    }
+  });
+
+  // ── Chapters 11 to 13: the station twice, the anchor, the finale ──
+  it('the doubled ring, the anchor and the last bay show their progress: hatch, doors, socket, rings, passage, panel, log, the last small fold', () => {
+    const turns = [10, 11, 12, 13].map((n) => play(chapters(1, n)));
+    const attr = (st: AdventureState, scene: string, cls: string, a: string) => draw(st, scene).querySelector(`.${cls}`)?.getAttribute(a);
+    const [seam, joint, lastBay, end] = turns as [AdventureState, AdventureState, AdventureState, AdventureState];
+    expect([seam, joint].map((st) => [attr(st, 'seam', 'advb-seam-hatch', 'data-open'), attr(st, 'seam', 'advb-seam-doors', 'data-ready')])).toEqual([['0', '0'], ['1', '1']]);
+    expect([joint, lastBay].map((st) => [attr(st, 'joint', 'advb-joint-socket', 'data-tied'), attr(st, 'joint', 'advb-joint-rings', 'data-one'), attr(st, 'joint', 'advb-joint-way', 'data-open')])).toEqual([['0', '0', '0'], ['1', '1', '1']]);
+    expect([lastBay, end].map((st) => [attr(st, 'last-bay', 'advb-last-panel', 'data-set'), attr(st, 'last-bay', 'advb-last-rig-fold', 'data-open'), attr(st, 'last-bay', 'advb-last-log', 'data-healed')])).toEqual([['cut', '1', '0'], ['fold', '0', '1']]);
+    expect([lastBay, end].map((st) => draw(st, 'last-bay').querySelector('.advb-last-small-fold') !== null)).toEqual([false, true]);
+  });
+
+  it('every state of every time object of chapters 11 to 13 has its own shape, and every held thing a brace (all states, within the budget)', () => {
+    const rooms = [
+      [TWIN_LAB, { 'rod-b': 'twin-rod-b', 'rod-a': 'twin-rod-a', 'clamp-a': 'twin-clamp' }],
+      [TWIN_TANK, { ballast: 'twin-water', 'hatch-a': 'twin-hatch-a', 'hatch-b': 'twin-hatch-b', rider: 'twin-rider' }],
+      [TWIN_DOORS, { 'door-a': 'twin-door-a', 'door-b': 'twin-door-b', edge: 'twin-edge', goer: 'twin-goer' }],
+      [IN_STEP, { 'steam-a': 'step-steam', 'arm-b': 'step-arm', 'she-b': 'step-she', 'you-a': 'step-you' }],
+      [THREE_RINGS, { 'ring-a': 'three-ring-a', 'ring-b': 'three-ring-b', 'ring-c': 'three-ring-c' }],
+      [SPLICE, { 'pull-a': 'splice-pull-a', 'pull-b': 'splice-pull-b', 'strand-b': 'splice-strand', tie: 'splice-tie', spark: 'splice-spark' }],
+      [RETUNE, { climb: 'retune-run', dial: 'retune-dial' }],
+      [LAST_RUN, { run: 'last-run-column', line: 'last-line', 'seam-mouth': 'last-mouth', lean: 'last-pylon' }]
+    ] as const;
+    const base = play(chapters(1, 13).slice(0, -1));
+    for (const [room, classes] of rooms) {
+      expect(Object.keys(classes).sort()).toEqual(room.objects.map((o) => o.id).sort());
+      const entry = Object.fromEntries(room.objects.map((o) => [o.id, o.states.indexOf(room.stages[0]?.entry?.[o.id] ?? (o.states[0] as string)) * (o.every ?? 2)]));
+      const at = (objects: Record<string, number>, effects: Record<string, string> = {}): AdventureState =>
+        ({ ...base, scene: room.scene, time: { stages: base.time?.stages ?? {}, room: { id: room.id, beat: 0, objects: { ...entry, ...objects }, effects } } }) as unknown as AdventureState;
+      for (const o of room.objects) {
+        const cls = `advb-${(classes as Record<string, string>)[o.id]}`;
+        const shapes = o.states.map((name, i) => {
+          const el = draw(at({ [o.id]: i * (o.every ?? 2) }));
+          const part = el.querySelector(`.${cls}`);
+          expect(part?.getAttribute('data-state'), `${room.id}.${o.id}`).toBe(name);
+          expect(el.querySelector('.advb-brace'), `${room.id}.${o.id}`).toBeNull();
+          const n = el.querySelectorAll('*').length;
+          expect(n, `${room.id}.${o.id}=${name}`).toBeGreaterThan(30);
+          expect(n, `${room.id}.${o.id}=${name}`).toBeLessThanOrEqual(75);
+          expect(el.outerHTML).not.toMatch(/NaN|undefined/);
+          return part?.outerHTML.replace(/ data-state="[^"]*"/, '');
+        });
+        expect(new Set(shapes).size, `${room.id}.${o.id}`).toBe(o.states.length);
+        if (o.holdable) expect(draw(at({}, { [o.id]: 'hold' })).querySelectorAll('.advb-brace'), `${room.id}.${o.id} held`).toHaveLength(1);
+      }
     }
   });
 });

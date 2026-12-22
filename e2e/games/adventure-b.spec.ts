@@ -896,7 +896,144 @@ test('adventure-b: chapter 10 (the station far in the future) can be played by t
   await tap(page, 'path', 'use');
   for (let i = 0; i < 2; i++) await id(page, 'time-wait-1').click();
   await expect(root(page)).toContainText(text('chapter.far'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['far-steady']]; }).toEqual(['far-end', 10, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['far-steady']]; }).toEqual([null, 10, 'seam', 1]);
+});
+
+/** Lets beats pass one by one. */
+async function beats(page: Page, n: number): Promise<void> {
+  for (let i = 0; i < n; i++) await id(page, 'time-wait-1').click();
+}
+/** Closes the page in the middle of a room and comes back: the room is exactly as it was. */
+async function reloadInRoom(page: Page): Promise<void> {
+  const before = (await saved(page)).time?.room;
+  expect(before).toBeTruthy();
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'time-beat')).toBeVisible();
+  expect((await saved(page)).time?.room).toEqual(before);
+}
+
+test('adventure-b: chapter 11 (the station in two layers) can be played by tapping, with a reload in the ballast tank', async ({ page }) => {
+  await startAt(page, chapters(1, 10));
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.seam.name'));
+  await tap(page, 'clocks', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.seam.clocks.examine.0'));
+  // The shear lab, twice (hold + hasten): her rod kept in the air, your clamp hastened open.
+  await tap(page, 'lab-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.twin-lab.name'));
+  await device(page, 'rod-b', 'time-hold-rod-b');
+  await device(page, 'clamp', 'time-hasten-clamp-a');
+  await beats(page, 2);
+  await expect(id(page, 'outcome')).toContainText(text('room.twin-lab.solved.0'));
+  // Tie the layers at the anchor: deduced, then told to the chief.
+  await connect(page, 'drift-clock', 'tide-read');
+  await tap(page, 'chief', 'talk');
+  for (const o of ['tie', 'bye']) await id(page, `opt-${o}`).click();
+  // The ballast tank, twice: hold her hatch at her high water, then the water at yours — and close the page there.
+  await tap(page, 'tank-hatch', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.twin-tank.name'));
+  await beats(page, 3);
+  await device(page, 'hatch-b', 'time-hold-hatch-b');
+  await beats(page, 3);
+  await tap(page, 'raft', 'use');
+  await beats(page, 1);
+  await device(page, 'water', 'time-hold-ballast');
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ 'hatch-b': 'hold', ballast: 'hold' });
+  await reloadInRoom(page);
+  await tap(page, 'raft', 'use');
+  await tap(page, 'raft', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('room.twin-tank.solved.0'));
+  // The doors in the seam: slow the edge, hold your door while it stands ajar, cross in two moves.
+  await tap(page, 'seam-doors', 'use');
+  await device(page, 'edge', 'time-slow-edge');
+  await beats(page, 3);
+  await expect(id(page, 'time-state-door-a')).toHaveText(text('obj.door-a.ajar'));
+  await device(page, 'door-a', 'time-hold-door-a');
+  await tap(page, 'way', 'use');
+  await tap(page, 'way', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['seam-crossed']]; }).toEqual([null, 11, 'joint', 1]);
+});
+
+test('adventure-b: chapter 12 (the anchor, the layers in step) can be played by tapping, with all four powers at once and a reload at the splice', async ({ page }) => {
+  await startAt(page, chapters(1, 11));
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.joint.name'));
+  await select(page, 'coupling');
+  await tap(page, 'anchor', 'useItem');
+  await tap(page, 'catwalk', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.in-step.name'));
+  // The catwalk, in step (hold + slow): set off as the steam turns calm; she follows one plank behind.
+  await device(page, 'steam', 'time-slow-steam-a');
+  await beats(page, 1);
+  await expect(id(page, 'time-state-arm-b')).toHaveText(text('obj.arm-b.away'));
+  await device(page, 'arm', 'time-hold-arm-b');
+  await beats(page, 3);
+  for (let i = 0; i < 4; i++) await tap(page, 'walk', 'use');
+  await beats(page, 1);
+  await expect(id(page, 'outcome')).toContainText(text('room.in-step.solved.0'));
+  // The three rings: what each needs is deduced; hers held a beat, the founders' rewound by one change.
+  await tap(page, 'rings', 'examine');
+  await tap(page, 'chief', 'talk');
+  for (const o of ['beats', 'bye']) await id(page, `opt-${o}`).click();
+  await connect(page, 'ring-marks', 'her-beat');
+  await tap(page, 'ring-stair', 'use');
+  await device(page, 'ring-b', 'time-hold-ring-b');
+  await id(page, 'chip-ring-b').click();
+  await device(page, 'ring-c', 'time-rewind-ring-c-1');
+  await beats(page, 1);
+  await expect(id(page, 'outcome')).toContainText(text('room.three-rings.solved.0'));
+  // The splice (real time, paused on entry): four effects at once — then close the page in the middle of it.
+  await tap(page, 'splice-way', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.splice.name'));
+  await device(page, 'spark', 'time-slow-spark');
+  await device(page, 'tie', 'time-hasten-tie');
+  await beats(page, 1);
+  await device(page, 'pull-b', 'time-hold-pull-b');
+  await device(page, 'strand', 'time-rewind-strand-b-1');
+  await device(page, 'strand', 'time-hold-strand-b');
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ spark: 'slow', tie: 'hasten', 'pull-b': 'hold', 'strand-b': 'hold' });
+  await reloadInRoom(page);
+  await beats(page, 1);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['layers-one']]; }).toEqual([null, 12, 'last-bay', 1]);
+});
+
+test('adventure-b: chapter 13 (the finale) can be played by tapping to an ending, with a reload in the last run', async ({ page }) => {
+  await startAt(page, chapters(1, 12));
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.last-bay.name'));
+  // The interlock's second setting: deduced, told to both chiefs, then the key.
+  await connect(page, 'interlock-note', 'founders-key');
+  await tap(page, 'chiefs', 'talk');
+  for (const o of ['setting', 'bye']) await id(page, `opt-${o}`).click();
+  await select(page, 'seal-key');
+  await tap(page, 'panel', 'useItem');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.retune.name'));
+  await device(page, 'dial', 'time-hasten-dial');
+  await beats(page, 1);
+  await expect(id(page, 'time-state-climb')).toHaveText(text('obj.climb.six'));
+  await device(page, 'run', 'time-hold-climb');
+  await id(page, 'chip-climb').click();
+  await beats(page, 1);
+  await expect(id(page, 'outcome')).toContainText(text('room.retune.solved.0'));
+  // The last run (real time, paused on entry): run and pylon held, the line slowed, the fold hastened.
+  await tap(page, 'rig', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.last-run.name'));
+  await device(page, 'run', 'time-hold-run');
+  await device(page, 'line', 'time-slow-line');
+  await device(page, 'pylon', 'time-hold-lean');
+  await device(page, 'fold', 'time-hasten-seam-mouth');
+  await id(page, 'chip-run').click();
+  await beats(page, 1);
+  await device(page, 'run', 'time-hold-run');
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ line: 'slow', lean: 'hold', 'seam-mouth': 'hasten', run: 'hold' });
+  await reloadInRoom(page);
+  await beats(page, 1);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['healed']]; }).toEqual([null, 13, 'last-bay', 1]);
+  // The chapter's closing words, then both ways are open; stay.
+  await expect(root(page)).toContainText(text('chapter.last'));
+  await id(page, 'chapter-continue').click();
+  await expect(id(page, 'spot-last-fold')).toBeVisible();
+  await tap(page, 'door', 'use');
+  await expect(root(page)).toContainText(text('ending.steady-end'));
+  await expect.poll(async () => (await saved(page)).ended).toBe('steady-end');
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {

@@ -64,6 +64,12 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * far in the future, to its calibration bay (era `far`). A save that ended there continues in that bay, as the new chapter
  * exit leaves it (nothing set on arrival), so the save equals a new playthrough at the turn; every other version-10 save
  * is already a valid version-11 save.
+ *
+ * 11 → 12 (chapters 11 to 13 added, the story complete): chapter 10 used to end the game when the prism in the heart was
+ * whole. Now that moment is the chapter turn: the fold carries the technician back to the station now, to the outer ring
+ * that stands twice (era `now`). A save that ended there continues at that seam, as the new chapter exit leaves it (the
+ * heart's stage solved and its run cleared, nothing set on arrival), so the save equals a new playthrough at the turn;
+ * every other version-11 save is already a valid version-12 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -89,5 +95,6 @@ export const MIGRATIONS: ContentMigrations = {
   },
   8: (s) => (s['ended'] === 'harbour-late-end' ? { ...s, ended: null, dialogue: null, scene: 'hill-late', visited: visit(s, 'hill-late') } : s),
   9: (s) => (s['ended'] === 'grove-end' ? { ...s, ended: null, dialogue: null, scene: 'keel', visited: visit(s, 'keel') } : s),
-  10: (s) => (s['ended'] === 'trail-end' ? { ...s, ended: null, dialogue: null, scene: 'far-bay', visited: visit(s, 'far-bay') } : s)
+  10: (s) => (s['ended'] === 'trail-end' ? { ...s, ended: null, dialogue: null, scene: 'far-bay', visited: visit(s, 'far-bay') } : s),
+  11: (s) => (s['ended'] === 'far-end' ? { ...s, ended: null, dialogue: null, scene: 'seam', visited: visit(s, 'seam') } : s)
 };
