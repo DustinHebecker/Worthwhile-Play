@@ -78,11 +78,16 @@ export const hi: Catalogue = {
   'btn.close': 'बंद करो',
 
   'fight.title': 'लड़ाई',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'तुम {hero} : {monsters} — अगर कोई दख़ल न दे तो तुम जीत जाओगे।',
-  'fight.forecast.lose': 'तुम {hero} : {monsters} — अभी काफ़ी नहीं (राक्षसों से ज़्यादा चाहिए)।',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name}: जीत की संभावना।',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name}: हार की संभावना।',
+
+  'fight.verdict.win': 'अगर कोई दख़ल न दे तो तुम जीत जाओगे।',
+
+  'fight.verdict.lose': 'अभी काफ़ी नहीं (राक्षसों से ज़्यादा चाहिए)।',
+
+  'fight.verdict.other.win': '{name}: जीत की संभावना।',
+
+  'fight.verdict.other.lose': '{name}: हार की संभावना।',
+
+  'fight.side.monsters': 'राक्षस',
   'fight.for': '{name} के पक्ष में',
   'fight.against': 'राक्षसों के पक्ष में',
   'fight.reward': 'इनाम: स्तर +{levels}, लूट-कार्ड: {loot}',

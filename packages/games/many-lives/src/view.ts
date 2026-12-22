@@ -114,7 +114,8 @@ export function createManyLives(context: GameContext): GameInstance<ManyLivesSta
         h('p', {}, t(`event.${id}.text`)),
         h('div', { class: 'ml-choices', role: 'group', 'aria-label': t(`event.${id}.title`) },
           ...ev.choices.map((c, i) => h('button', {
-            type: 'button', class: i === 0 ? 'primary' : '', 'data-testid': `ml-choice-${c.id}`, 'data-autofocus': i === 0 ? true : undefined,
+            // All options look the same: none is styled as the suggested answer (focus only lands on the first).
+            type: 'button', 'data-testid': `ml-choice-${c.id}`, 'data-autofocus': i === 0 ? true : undefined,
             onclick: () => commit(decide(state, c.id))
           }, t(`choice.${id}.${c.id}`)))),
         ...(SUPPORT_NOTE_EVENTS.includes(id) ? [h('p', { class: 'ml-help', 'data-testid': 'ml-help' }, t('help.support'))] : [])

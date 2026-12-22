@@ -501,6 +501,13 @@ K1 is large (140 cards × 16 locales). If it becomes too big for one review, it 
   lost (seen as a coach switch that did not switch, and once as an Equip that did not equip). Late pictures are now
   put into the existing tiles, card detail and reveal in place; no control is replaced.
 
+### 10.5e UX review 2026-12-22: labelled comparison in the fight
+
+- Owner after a UX review of all games ("Setze alles um"): the monster total in the fight panel was an unlabelled
+  number. The panel now shows hero against monsters side by side, each number under its label ("You 6 : 8
+  Monsters"), then the verdict (▲/▼ and text, no colour-only information); each monster's own number reads
+  "Strength 8".
+
 ### 10.5 Owner feedback after the first play-test (2026-10-15) — backlog
 
 - **B1 Card text while choosing cards to give away or sell.** In the give-away and sell modes a tap selects the card, so its description cannot be read before choosing. Fix: an info button on every tile (or a long press) that opens the card detail in every mode; selection stays on the tile itself.

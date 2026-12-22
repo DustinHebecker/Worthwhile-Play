@@ -34,6 +34,15 @@ describe('Many Lives view', () => {
     expect(byId(root, 'ml-budget')?.textContent).toContain('Your parents still pay for everything.');
   });
 
+  it('shows every answer option alike: none is highlighted as the suggested choice', () => {
+    const { root } = setup();
+    const options = [...root.querySelectorAll<HTMLButtonElement>('.ml-choices button')];
+    expect(options.length).toBeGreaterThan(1);
+    for (const o of options) expect(o.className).toBe('');
+    expect(options[0]!.hasAttribute('data-autofocus')).toBe(true);
+    expect(options.slice(1).some((o) => o.hasAttribute('data-autofocus'))).toBe(false);
+  });
+
   it('a choice resolves the event and offers the time buttons; time moves to the next event', () => {
     const { root, instance, ctx } = setup();
     byId(root, 'ml-choice-friendly')!.click();

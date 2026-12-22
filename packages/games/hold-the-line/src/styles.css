@@ -139,3 +139,33 @@
 .td-wave-list button {
   min-block-size: var(--wp-touch, 44px);
 }
+/*
+ * Phones (UX review 2026-12-22): the map fills the width and is taller than the screen, so the
+ * controls stay at the top and the selection (what to build, what a tower does) at the bottom while
+ * the map scrolls between them; the selection scrolls itself when it is long.
+ */
+@media (max-width: 45rem) {
+  .td-controls {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    padding-block: 0.5rem;
+    background: var(--wp-bg, Canvas);
+  }
+  .td-side {
+    display: contents;
+  }
+  .td-layout > .td-panel,
+  .td-layout > .td-preview {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+  .td-selection {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 2;
+    max-block-size: 38dvh;
+    overflow-y: auto;
+    background: var(--wp-surface, Canvas);
+  }
+}

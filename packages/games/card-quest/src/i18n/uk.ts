@@ -78,11 +78,16 @@ export const uk: Catalogue = {
   'btn.close': 'Закрити',
 
   'fight.title': 'Бій',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'Ти {hero} : {monsters} — перемога, якщо ніхто не втрутиться.',
-  'fight.forecast.lose': 'Ти {hero} : {monsters} — поки замало (треба більше, ніж у монстрів).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name}: перемога.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name}: поразка.',
+
+  'fight.verdict.win': 'Перемога, якщо ніхто не втрутиться.',
+
+  'fight.verdict.lose': 'Поки замало (треба більше, ніж у монстрів).',
+
+  'fight.verdict.other.win': '{name}: перемога.',
+
+  'fight.verdict.other.lose': '{name}: поразка.',
+
+  'fight.side.monsters': 'Монстри',
   'fight.for': 'За гравця {name}',
   'fight.against': 'За монстрів',
   'fight.reward': 'Нагорода: рівень +{levels}, карти здобичі: {loot}',

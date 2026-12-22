@@ -586,9 +586,10 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     const hero = seatName(state.active);
     const mine = state.active === HUMAN;
     const win = totals.hero > totals.monsters;
-    const forecast = mine
-      ? t(win ? 'fight.forecast.win' : 'fight.forecast.lose', { hero: totals.hero, monsters: totals.monsters })
-      : t(win ? 'fight.forecast.other.win' : 'fight.forecast.other.lose', { name: hero, hero: totals.hero, monsters: totals.monsters });
+    const verdict = mine ? t(win ? 'fight.verdict.win' : 'fight.verdict.lose') : t(win ? 'fight.verdict.other.win' : 'fight.verdict.other.lose', { name: hero });
+    // Hero against monsters side by side, each number under its label (owner UX review 2026-12-22).
+    const side = (label: string, n: number, testid: string) =>
+      h('div', { class: 'cq-side', 'data-testid': testid }, h('span', { class: 'cq-side-label' }, label), h('span', { class: 'cq-side-num' }, String(n)));
     const monsters = h('div', { class: 'cq-fight-monsters' });
     fight.monsters.forEach((m, i) => {
       const parts = monsterStrength(state, i);
@@ -597,7 +598,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
           'div',
           { class: 'cq-fight-monster' },
           tile(m.card, { key: `fight-${i}`, onClick: () => select(m.card), testid: `fight-monster-${i}` }),
-          h('p', { class: 'cq-strong' }, `${Math.max(1, sum(parts))}`),
+          h('p', { class: 'cq-strong' }, t('table.strength', { n: Math.max(1, sum(parts)) })),
           partsList(parts, state.active)
         )
       );
@@ -609,8 +610,15 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       'section',
       { class: 'cq-fight', 'aria-labelledby': 'cq-fight-title', 'data-testid': 'fight' },
       h('h3', { id: 'cq-fight-title' }, t('fight.title')),
-      h('p', { class: 'cq-forecast', 'data-testid': 'forecast', 'data-win': String(win) }, h('span', { class: 'cq-forecast-icon', 'aria-hidden': 'true' }, win ? '▲' : '▼'), forecast),
-      h('div', { class: 'cq-fight-hero' }, h('p', { class: 'cq-strong' }, t('fight.hero', { name: hero, n: totals.hero })), partsList(heroParts(state), state.active)),
+      h(
+        'div',
+        { class: 'cq-compare', 'data-testid': 'compare' },
+        side(hero, totals.hero, 'compare-hero'),
+        h('span', { class: 'cq-compare-sep', 'aria-hidden': 'true' }, ':'),
+        side(t('fight.side.monsters'), totals.monsters, 'compare-monsters')
+      ),
+      h('p', { class: 'cq-forecast', 'data-testid': 'forecast', 'data-win': String(win) }, h('span', { class: 'cq-forecast-icon', 'aria-hidden': 'true' }, win ? '▲' : '▼'), verdict),
+      h('div', { class: 'cq-fight-hero' }, partsList(heroParts(state), state.active)),
       monsters,
       fight.helper !== null && fight.deal
         ? h('p', { 'data-testid': 'helper' }, t('fight.helper', { name: seatName(fight.helper), n: tableStrength(state, fight.helper), terms: termsOf(fight.deal) }))

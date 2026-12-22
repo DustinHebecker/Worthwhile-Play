@@ -1,8 +1,8 @@
-import type { Entity, World } from '@wp/strategy-engine';
+import { archetypeOf, type Entity, type World } from '@wp/strategy-engine';
 import { drawIcon, drawTerrainMap, type TerrainColours } from '@wp/strategy-art';
 import type { Placed } from './motion';
 import { drawBuilding } from './buildings';
-import { isDefenderKind, isStructureKind, TOWERS, type Family } from './ruleset';
+import { isDefenderKind, isStructureKind, TD_RULESET, TOWERS, type Family } from './ruleset';
 import { drawPennant, drawPosed, gaitOf, poseOf } from './units';
 
 /**
@@ -22,6 +22,8 @@ export interface Palette {
   enemy: string;
   focus: string;
   grid: string;
+  /** Lines that carry meaning, such as the outlines of free build pads (`--wp-line`, at least 3:1 against the ground); absent: `muted`. */
+  line?: string;
   terrain: TerrainColours & { key: string };
 }
 
@@ -43,6 +45,7 @@ export function readPalette(el: Element): Palette {
     enemy: v('--wp-p2', '#9a3412'),
     focus: v('--wp-focus', '#b4530a'),
     grid: v('--td-grid', dark ? 'rgba(236, 235, 228, 0.14)' : 'rgba(29, 29, 27, 0.14)'),
+    line: v('--wp-line', v('--wp-muted', '#5c5b55')),
     terrain: { base: (n) => ground[n] ?? ground.plain!, dark, key: Object.values(ground).join() }
   };
 }
@@ -108,6 +111,18 @@ export const ENEMY_ICON: Readonly<Record<string, readonly [string, number]>> = {
   'mortar-team': ['howitzer', 0.85]
 };
 
+/**
+ * How far a tower kind reaches (cells, from its cell's centre): its weapon's range and dead zone, or
+ * an aura's radius (UX review 2026-12-22: shown as a circle when a pad or tower is aimed at).
+ * `null`: it reaches nothing (production and economy buildings).
+ */
+export function reachOf(kind: string): { r: number; min: number } | null {
+  const a = archetypeOf(TD_RULESET, kind);
+  if (a?.weapon) return { r: a.weapon.range, min: a.weapon.minRange };
+  if (a?.aura) return { r: a.aura.radius, min: 0 };
+  return null;
+}
+
 export interface Frame {
   world: World;
   /**
@@ -136,6 +151,12 @@ export interface Frame {
   neutralUnits?: boolean;
   hpMax: (kind: string) => number;
   splashOf: (kind: string) => number;
+  /** Free build pads, outlined so they read as places to build (UX review 2026-12-22). */
+  pads?: readonly (readonly [number, number])[];
+  /** A reach to show: a circle of `r` cells around the cell (and the dead zone `min`, dashed). */
+  range?: { readonly x: number; readonly y: number; readonly r: number; readonly min: number } | null;
+  /** The roads the next wave will take, before it starts: a dashed line with an arrow at the end. */
+  routes?: readonly { readonly points: readonly (readonly [number, number])[]; readonly air: boolean }[];
 }
 
 const TAU = Math.PI * 2;
@@ -150,6 +171,37 @@ export function drawFrame(g: CanvasRenderingContext2D, width: number, palette: P
   const k = cell / 44;
   const own = { own: true, colour: palette.own, surface: palette.surface, view: 'profile' as const };
   const foe = { own: false, colour: palette.enemy, surface: palette.surface, view: 'profile' as const };
+
+  // Free build pads: a thin inset frame in the meaning line colour, so every place to build reads at a glance.
+  if (f.pads?.length) {
+    g.strokeStyle = palette.line ?? palette.muted;
+    g.lineWidth = Math.max(1.5, cell * 0.03);
+    const inset = cell * 0.12;
+    for (const [x, y] of f.pads) g.strokeRect(x * cell + inset, y * cell + inset, cell - 2 * inset, cell - 2 * inset);
+  }
+  // The next wave's roads: a dashed line along the waypoints, an arrowhead where it ends; air routes dotted.
+  if (f.routes?.length) {
+    g.strokeStyle = palette.enemy;
+    g.lineWidth = Math.max(2, cell * 0.07);
+    for (const route of f.routes) {
+      const pts = route.points.map(([x, y]) => [(x + 0.5) * cell, (y + 0.5) * cell] as const);
+      if (pts.length < 2) continue;
+      g.setLineDash(route.air ? [2, cell * 0.12] : [cell * 0.22, cell * 0.12]);
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? g.moveTo(x, y) : g.lineTo(x, y)));
+      g.stroke();
+      g.setLineDash([]);
+      const [ax, ay] = pts.at(-2)!;
+      const [bx, by] = pts.at(-1)!;
+      const a = Math.atan2(by - ay, bx - ax);
+      const head = cell * 0.3;
+      g.beginPath();
+      g.moveTo(bx - Math.cos(a - 0.5) * head, by - Math.sin(a - 0.5) * head);
+      g.lineTo(bx, by);
+      g.lineTo(bx - Math.cos(a + 0.5) * head, by - Math.sin(a + 0.5) * head);
+      g.stroke();
+    }
+  }
 
   const viewer = f.viewer ?? 0;
   const styleOf = (side: number) => (side === viewer ? own : foe);
@@ -372,6 +424,23 @@ export function drawFrame(g: CanvasRenderingContext2D, width: number, palette: P
     g.strokeStyle = palette.focus;
     g.lineWidth = 3;
     g.strokeRect(f.selected.x * cell + 2, f.selected.y * cell + 2, cell - 4, cell - 4);
+  }
+  // Reach: a solid circle (the cells whose centres it covers are in reach), the dead zone dashed.
+  if (f.range && f.range.r > 0) {
+    const cx = (f.range.x + 0.5) * cell;
+    const cy = (f.range.y + 0.5) * cell;
+    g.strokeStyle = palette.focus;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(cx, cy, f.range.r * cell, 0, TAU);
+    g.stroke();
+    if (f.range.min > 0) {
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.arc(cx, cy, f.range.min * cell, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+    }
   }
 }
 
