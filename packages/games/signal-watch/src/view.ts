@@ -74,13 +74,15 @@ export function createSignalWatch(context: GameContext): GameInstance<SignalStat
   }, t('action.respond'));
   const hintEl = h('p', { class: 'wp-sw__muted' }, t('action.respondHint'));
   const continueBtn = h('button', { type: 'button', class: 'primary', 'data-testid': 'sw-continue', onclick: () => proceed() }, t('action.continue'));
+  // A visible pause, held exactly like the host's pause (tab hidden): the stream stops at the current stimulus.
+  const pauseBtn = h('button', { type: 'button', class: 'wp-sw__pause', 'data-testid': 'sw-pause', onclick: () => hold() }, t('action.pause'));
   // The target stays named during the session (the intro is skipped after the host's Start, ADR 0017).
   const playTarget = h('p', { class: 'wp-sw__reminder', 'data-testid': 'sw-target' },
     h('span', { class: 'wp-sw__reminder-glyph', 'aria-hidden': 'true' }, GLYPHS[TARGET]),
     ' ',
     h('span', {}, t('intro.target', { name: symbolName(TARGET) }))
   );
-  const play = h('div', { class: 'wp-sw__play' }, playTarget, stimulusEl, respondBtn, hintEl, continueBtn);
+  const play = h('div', { class: 'wp-sw__play' }, playTarget, stimulusEl, respondBtn, hintEl, continueBtn, pauseBtn);
   const summaryEl = h('div', { class: 'wp-sw__summary', 'data-testid': 'sw-summary', hidden: true });
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
   const container = h(
@@ -142,6 +144,7 @@ export function createSignalWatch(context: GameContext): GameInstance<SignalStat
     respondBtn.hidden = s.phase !== 'running' || held;
     hintEl.hidden = respondBtn.hidden;
     continueBtn.hidden = !(s.phase === 'running' && held);
+    pauseBtn.hidden = respondBtn.hidden;
     respondBtn.setAttribute('aria-disabled', String(!!responseFor(s, s.index)));
     ackEl.textContent = s.phase === 'running' && !held && responseFor(s, s.index) ? t('status.noted') : '';
 
@@ -223,6 +226,16 @@ export function createSignalWatch(context: GameContext): GameInstance<SignalStat
     respondBtn.focus();
   };
 
+  /** Holds the session at the current stimulus (player's Pause and host pause alike). */
+  const hold = (moveFocus = true) => {
+    if (state?.phase !== 'running' || held) return;
+    stopTimers();
+    held = true;
+    update();
+    if (moveFocus) continueBtn.focus();
+    announce(live, t('status.paused'));
+  };
+
   const proceed = () => {
     if (!state || paused || state.phase !== 'running' || !held) return;
     held = false;
@@ -281,13 +294,7 @@ export function createSignalWatch(context: GameContext): GameInstance<SignalStat
     },
     pause() {
       paused = true;
-      if (state?.phase === 'running' && !held) {
-        const hadFocus = focusInside();
-        stopTimers();
-        held = true;
-        update();
-        if (hadFocus) continueBtn.focus();
-      }
+      hold(focusInside());
     },
     resume() {
       // The session stays on "Paused — continue" until the player chooses to go on.
