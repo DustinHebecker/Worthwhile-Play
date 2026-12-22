@@ -41,8 +41,15 @@ describe('Orbit Links view', () => {
     const v = start();
     expect($(`node-${v}`).dataset).toMatchObject({ owner: '0', level: '10', type: 'standard' });
     expect($(`node-${v}`).getAttribute('aria-label')).toContain('You');
-    expect($('nc-pause').textContent).toBe('Start');
+    // Not a second "Start" right after the host's start screen (UX review 2026-12-22).
+    expect($('nc-pause').textContent).toBe('Begin round');
     expect($('nc-status').textContent).toContain('Ready');
+    expect($('nc-status').textContent).toContain('Begin round');
+    // The path dots under each node have a legend entry: a filled one (active) and an empty one (free).
+    const paths = $('nc-legend-paths');
+    expect(paths.textContent).toBe('Paths: filled = active, empty = free');
+    expect(paths.querySelectorAll('.nc-pip')).toHaveLength(2);
+    expect(paths.querySelectorAll('.nc-pip.is-used')).toHaveLength(1);
     expect($('nc-speed').textContent).toBe('Speed 1×');
     // Map and opponents are chosen on the host's start screen (ADR 0017).
     expect(ctx.context.root.querySelector('select')).toBeNull();
