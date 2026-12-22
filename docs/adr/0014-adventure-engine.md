@@ -42,6 +42,7 @@ ADVENTURE_UI_MESSAGES · withAdventureMessages(own)            // shared interfa
 
   `metadata.stateVersion` equals the adventure's `contentVersion`, so a content change that breaks saves also
   bumps the version the host uses for `migrateState`.
+- **Talks and guises** (2026-12, for Adventure C, additive): a duel's move may name the intents it lands on (`moves[].on`), a duel fought with words (`talk`) counts doubts and composure instead of strength, and `Adventure.guises` names who the player is passing for (first match, shown in the scene header; text `guise.<id>.name`). The checker reports a guise that never shows.
 - **State** is plain JSON of logical state (ids only, bounded arrays), saved after every action; content ids are append-only, with `contentVersion` and pure content migrations.
 - **Content checker** (test-time only) with its own minimal interpreter: completable, no dead ends from any reachable state, coverage, fair clues, hint correctness, translation completeness, hit-area sizes, state-space budgets.
 - **Time (Adventure B)**: no running global time; eras change only through story beats; short time manipulations (hold, slow, hasten, rewind) happen in closed, resettable *time rooms* with integer beats that advance only through player actions. Rewind uses per-object 24-beat state rings and is not a generic undo.

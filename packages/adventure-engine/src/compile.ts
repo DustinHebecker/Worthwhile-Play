@@ -329,6 +329,7 @@ export function compile(adv: Adventure): Compiled {
   for (const c of adv.chapters) cond(c.done, `chapter ${c.id}`);
   for (const e of adv.endings) cond(e.when, `ending ${e.id}`);
   if (adv.endings.length === 0) fail('an adventure needs at least one ending');
+  for (const [id, g] of unique(adv.guises ?? [], 'guise')) cond(g.when, `guise ${id}`);
 
   for (const d of duels.values()) {
     const where = `duel "${d.id}"`;
@@ -352,8 +353,10 @@ export function compile(adv: Adventure): Compiled {
       if (!Number.isInteger(m.damage) || m.damage < 0) fail(`${where}: move "${m.id}" damage must be a whole number ≥ 0`);
       if (m.item !== undefined && !items.has(m.item)) fail(`${where}: move "${m.id}" needs unknown item "${m.item}"`);
       for (const b of m.blocks ?? []) if (!intents.has(b)) fail(`${where}: move "${m.id}" blocks unknown intent "${b}"`);
+      if (m.on?.length === 0) fail(`${where}: move "${m.id}" must name at least one intent it lands on, or leave \`on\` out`);
+      for (const o of m.on ?? []) if (!intents.has(o)) fail(`${where}: move "${m.id}" lands on unknown intent "${o}"`);
     }
-    if (!d.moves.some((m) => m.damage > 0)) fail(`${where}: no move ever wounds the foe`);
+    if (!d.moves.some((m) => m.damage > 0 && d.intents.some((i) => !i.guard && (m.on?.includes(i.id) ?? true)))) fail(`${where}: no move ever wounds the foe`);
     d.won?.forEach((e) => effect(e, `${where} won`, undefined, d.scene));
     for (const f of own) if (flagEra.has(f)) fail(`${where}: fight flag "${f}" cannot be an era fact`);
   }

@@ -349,3 +349,26 @@ describe('state identity in the explorer', () => {
     }
   });
 });
+
+describe('dialogue nodes', () => {
+  it('a chain of nodes is followed to its end, however long; only a node nothing leads to is reported', () => {
+    const node = (id: string, next: string | null) => ({ id, options: [{ id: 'on', next }] });
+    const talk = (nodes: ReturnType<typeof node>[]): Adventure => ({
+      id: 'talk',
+      contentVersion: 1,
+      start: { scene: 'room' },
+      flags: { done: { max: 1 } },
+      items: [],
+      clues: [],
+      scenes: [{ id: 'room', region: 'r', timeless: true, hotspots: [{ id: 'one', shape: { x: 100, y: 100, w: 200, h: 200 }, timeless: true, on: { talk: [{ then: [{ dialogue: 'chat' }] }], use: [{ then: [{ set: 'done', to: 1 }] }] } }] }],
+      combinations: [],
+      deductions: [],
+      dialogues: [{ id: 'chat', nodes }],
+      goals: [{ id: 'win', active: { visited: 'room' }, done: { flag: 'done' } }],
+      chapters: [],
+      endings: [{ id: 'end', when: { flag: 'done' } }]
+    });
+    expect(checkAdventure(talk([node('a', 'b'), node('b', 'c'), node('c', 'd'), node('d', null)])).errors).toEqual([]);
+    expect(checkAdventure(talk([node('a', 'b'), node('b', null), node('lost', null)])).errors).toContain('dialogue chat/lost cannot be reached from its first node');
+  });
+});
