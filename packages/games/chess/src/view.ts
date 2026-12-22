@@ -412,6 +412,7 @@ export function createChess(context: GameContext): GameInstance<ChessState> {
     variationButton.hidden = state.variation !== undefined;
     resignConfirm.hidden = !confirmResign || !playing;
     promoDialog.hidden = promotion === null;
+    promoDialog.dataset.color = view.pos.side > 0 ? 'w' : 'b';
 
     if (hint || note) {
       explanation.hidden = false;
@@ -469,6 +470,7 @@ export function createChess(context: GameContext): GameInstance<ChessState> {
     varEngineButton.hidden = confirmSolution;
     solutionConfirm.hidden = !confirmSolution;
     varPromo.element.hidden = varPromotion === null;
+    varPromo.element.dataset.color = pos.side > 0 ? 'w' : 'b';
     if (varEngine) {
       varEngineBox.hidden = false;
       varEngineBox.textContent = varEngine.text;
