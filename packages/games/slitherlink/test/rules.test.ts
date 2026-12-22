@@ -572,9 +572,19 @@ describe('game state', () => {
 
   it('reports clue status with ✓-ready states', () => {
     const s = squareState([0, 1, 2, 3, NO_CLUE, NO_CLUE, NO_CLUE, NO_CLUE, NO_CLUE]);
-    expect(clueStatuses(s)).toEqual(['done', 'open', 'open', 'open', 'none', 'none', 'none', 'none', 'none']);
-    expect(satisfiedCount(s)).toBe(1);
+    // An empty board meets nothing yet: the 0 is not counted before the first line.
+    expect(clueStatuses(s)).toEqual(['open', 'open', 'open', 'open', 'none', 'none', 'none', 'none', 'none']);
+    expect(satisfiedCount(s)).toBe(0);
     expect(clueTotal(s)).toBe(4);
+    // Any line anywhere starts the count; the untouched 0 is then met.
+    const far = cellEdges(SQUARE_N, 2, 2)[1];
+    s.edges[far] = LINE;
+    expect(clueStatuses(s)[0]).toBe('done');
+    expect(satisfiedCount(s)).toBe(1);
+    // Crosses alone do not start it.
+    s.edges[far] = CROSS;
+    expect(clueStatuses(s)[0]).toBe('open');
+    s.edges[far] = UNKNOWN;
     const [t1, b1] = cellEdges(SQUARE_N, 0, 1);
     s.edges[t1] = LINE;
     s.edges[b1] = LINE;
