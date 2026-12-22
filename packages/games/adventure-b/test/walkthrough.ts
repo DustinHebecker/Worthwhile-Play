@@ -664,6 +664,96 @@ export const FAR_HEART_WALK: readonly Action[] = [
 
 export const CHAPTER_10_WALK: readonly Action[] = [...FAR_BAY_WALK, ...FAR_GARDEN_WALK, ...FAR_ILO_WALK, ...FAR_RING_WALK, ...FAR_WHY_WALK, ...FAR_HEART_WALK];
 
+const use = (hs: string): Action => ({ a: 'use', hs });
+const wait = (beats: number): Action => ({ a: 'wait', beats });
+const effect = (power: 'hold' | 'slow' | 'hasten', obj: string): Action => ({ a: 'power', power, obj });
+const release = (obj: string): Action => ({ a: 'release', obj });
+/** A conversation: talk to `hs`, then choose the options one after another. */
+const say = (hs: string, ...options: string[]): readonly Action[] => [{ a: 'talk', hs }, ...options.map((option): Action => ({ a: 'choose', option }))];
+
+/** Chapter 11, the outer ring, twice (hub): the chief's rule, the two clocks, Ilo; the tank and the doors wait; into the lab. */
+export const SEAM_WALK: readonly Action[] = [
+  ...say('chief', 'rule', 'more', 'here', 'bye'),
+  { a: 'examine', hs: 'clocks' },
+  { a: 'examine', hs: 'window' },
+  { a: 'talk', hs: 'speaker' },
+  use('tank-hatch'),
+  use('seam-doors'),
+  use('lab-door')
+];
+/** The shear lab, twice: hold her rod in the air, hasten your clamp until it is open. */
+export const TWIN_LAB_WALK: readonly Action[] = [effect('hold', 'rod-b'), effect('hasten', 'clamp-a'), wait(2)];
+/** The deduction told to the chief (P2), then the ballast tank: hold her hatch at her high water, yours at yours, climb out. */
+export const SEAM_PLAN_WALK: readonly Action[] = [{ a: 'deduce', x: 'drift-clock', y: 'tide-read' }, ...say('chief', 'tie', 'bye'), use('tank-hatch')];
+export const TWIN_TANK_WALK: readonly Action[] = [wait(3), effect('hold', 'hatch-b'), wait(3), use('raft'), wait(1), effect('hold', 'ballast'), use('raft'), use('raft')];
+/** The doors in the seam: slow the edge, hold your door while it is ajar, cross in two moves. */
+export const TWIN_DOORS_WALK: readonly Action[] = [use('seam-doors'), effect('slow', 'edge'), wait(3), effect('hold', 'door-a'), use('way'), use('way')];
+export const CHAPTER_11_WALK: readonly Action[] = [...SEAM_WALK, ...TWIN_LAB_WALK, ...SEAM_PLAN_WALK, ...TWIN_TANK_WALK, ...TWIN_DOORS_WALK];
+
+/** Chapter 12, the anchor, twice (hub): everything waits for the coupling rod; set it; onto the catwalk. */
+export const JOINT_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'anchor' },
+  ...say('chief', 'how', 'more', 'after', 'bye'),
+  use('catwalk'),
+  use('splice-way'),
+  { a: 'useItem', item: 'coupling', hs: 'anchor' },
+  { a: 'examine', hs: 'anchor' },
+  use('ring-stair'),
+  use('catwalk')
+];
+/** The catwalk, in step: slow the steam, hold the arm while it is away, set off as the steam turns calm. */
+export const IN_STEP_WALK: readonly Action[] = [effect('slow', 'steam-a'), wait(1), effect('hold', 'arm-b'), wait(3), use('walk'), use('walk'), use('walk'), use('walk'), wait(1)];
+/** What the rings need: how early they are + what a held and a rewound beat cost. */
+export const RING_PLAN_WALK: readonly Action[] = [{ a: 'examine', hs: 'rings' }, ...say('chief', 'beats', 'bye'), { a: 'deduce', x: 'ring-marks', y: 'her-beat' }, use('ring-stair')];
+/** The three rings: hers held for one beat, the founders' rewound by one change, then all three reach the mark. */
+export const THREE_RINGS_WALK: readonly Action[] = [effect('hold', 'ring-b'), release('ring-b'), { a: 'power', power: 'rewind', obj: 'ring-c', k: 1 }, wait(1)];
+/** The splice: slow the spark, hasten the tie, hold her pull at slack; rewind the strand to whole, hold it, wait. */
+export const SPLICE_WALK: readonly Action[] = [
+  use('splice-way'),
+  effect('slow', 'spark'),
+  effect('hasten', 'tie'),
+  wait(1),
+  effect('hold', 'pull-b'),
+  { a: 'power', power: 'rewind', obj: 'strand-b', k: 1 },
+  effect('hold', 'strand-b'),
+  wait(1)
+];
+export const CHAPTER_12_WALK: readonly Action[] = [...JOINT_WALK, ...IN_STEP_WALK, ...RING_PLAN_WALK, ...THREE_RINGS_WALK, ...SPLICE_WALK];
+
+/** Chapter 13, the calibration bay, one again (hub): both chiefs, the log, Ilo, the panel; the second setting; the key. */
+export const LAST_BAY_WALK: readonly Action[] = [
+  ...say('chiefs', 'night', 'more', 'both', 'bye'),
+  { a: 'examine', hs: 'log' },
+  { a: 'talk', hs: 'console' },
+  { a: 'examine', hs: 'panel' },
+  { a: 'useItem', item: 'seal-key', hs: 'panel' },
+  use('rig'),
+  use('door'),
+  { a: 'useItem', item: 'cap', hs: 'chiefs' },
+  { a: 'useItem', item: 'cradle', hs: 'chiefs' },
+  { a: 'deduce', x: 'interlock-note', y: 'founders-key' },
+  ...say('chiefs', 'setting', 'bye'),
+  { a: 'useItem', item: 'seal-key', hs: 'panel' }
+];
+/** The interlock: hasten the dial, hold the run at six until the dial stands at fold, let the run go on. */
+export const RETUNE_WALK: readonly Action[] = [effect('hasten', 'dial'), wait(1), effect('hold', 'climb'), release('climb'), wait(1)];
+/** The last run: hold the run at eight, slow the line, hold the pylon plumb, hasten the fold; let the run go, hold it at eleven. */
+export const LAST_RUN_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'panel' },
+  use('rig'),
+  effect('hold', 'run'),
+  effect('slow', 'line'),
+  effect('hold', 'lean'),
+  effect('hasten', 'seam-mouth'),
+  release('run'),
+  wait(1),
+  effect('hold', 'run'),
+  wait(1)
+];
+/** The fold healed: the log and Ilo agree, the chiefs name both ways; then stay (the walkthrough's end). */
+export const LAST_CHOICE_WALK: readonly Action[] = [{ a: 'examine', hs: 'log' }, { a: 'talk', hs: 'console' }, use('rig'), ...say('chiefs', 'choice', 'bye'), use('door')];
+export const CHAPTER_13_WALK: readonly Action[] = [...LAST_BAY_WALK, ...RETUNE_WALK, ...LAST_RUN_WALK, ...LAST_CHOICE_WALK];
+
 const CHAPTER_WALKS: readonly (readonly Action[])[] = [
   CHAPTER_1_WALK,
   CHAPTER_2_WALK,
@@ -674,7 +764,10 @@ const CHAPTER_WALKS: readonly (readonly Action[])[] = [
   CHAPTER_7_WALK,
   CHAPTER_8_WALK,
   CHAPTER_9_WALK,
-  CHAPTER_10_WALK
+  CHAPTER_10_WALK,
+  CHAPTER_11_WALK,
+  CHAPTER_12_WALK,
+  CHAPTER_13_WALK
 ];
 
 /** The walkthrough of chapters `from` to `to` (both included, counted from 1). */

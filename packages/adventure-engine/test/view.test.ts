@@ -376,4 +376,46 @@ describe('fight status', () => {
     expect(q('fight')).toBeNull();
     expect(q('move-strike')).toBeNull();
   });
+
+  it('the foe’s announced intent is always on screen: when the fight begins, after a look around, and after a reload', async () => {
+    const g = fixtureGame(undefined, FIGHT);
+    await g.preload?.('en');
+    const ctx = createTestContext(g as GameModule<unknown>);
+    const inst = g.create(ctx.context);
+    inst.newGame({ seed: 1 });
+    const q = (id: string) => ctx.context.root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    // The first turn has no turn before it that could have announced it.
+    expect(q('fight-intent')?.textContent).toBe('en:duel.hound.intent.circle');
+    q('move-strike')?.click();
+    // Just announced by the outcome of the turn: said once, not twice.
+    expect(q('outcome')?.textContent).toContain('en:duel.hound.intent.crouch');
+    expect(q('fight-intent')).toBeNull();
+    // Looking at something replaces the outcome; the announcement stays.
+    q('hs-hound')?.click();
+    q('act-examine-hound')?.click();
+    expect(q('outcome')?.textContent).not.toContain('intent');
+    expect(q('fight-intent')?.textContent).toBe('en:duel.hound.intent.crouch');
+    const later = createTestContext(g as GameModule<unknown>);
+    g.create(later.context).restore(JSON.parse(JSON.stringify(inst.serialize())));
+    expect(later.context.root.querySelector('[data-testid="fight-intent"]')?.textContent).toBe('en:duel.hound.intent.crouch');
+  });
+});
+
+describe('a finished adventure, opened again', () => {
+  it('shows how it ended instead of an empty scene without a word', async () => {
+    const g = fixtureGame(undefined, FIGHT);
+    await g.preload?.('en');
+    const ctx = createTestContext(g as GameModule<unknown>);
+    const inst = g.create(ctx.context);
+    inst.newGame({ seed: 1 });
+    const q = (id: string) => ctx.context.root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    for (const move of ['strike', 'brace', 'brace', 'strike', 'brace', 'brace', 'strike']) q(`move-${move}`)?.click();
+    const end = inst.serialize() as { ended: string | null };
+    expect(end.ended).not.toBeNull();
+    const later = createTestContext(g as GameModule<unknown>);
+    g.create(later.context).restore(JSON.parse(JSON.stringify(end)));
+    expect(later.context.root.querySelector('[data-testid="outcome"]')?.textContent).toBe(`en:ending.${end.ended}`);
+    // The end was reported when it happened, not again.
+    expect(later.results).toHaveLength(0);
+  });
 });
