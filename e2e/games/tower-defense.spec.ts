@@ -121,3 +121,25 @@ test('tower-defense: endless is the default on the start screen (owner 2026-11-0
   await startGame(page, 'tower-defense');
   await expect(root(page).getByTestId('wave')).toContainText('endless');
 });
+
+test('tower-defense: on a phone, Start wave stays at the top and the selection at the bottom while the map scrolls (UX review 2026-12-22)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await startGame(page, 'tower-defense', { settings: { map: 'training', length: 'waves' } });
+  // A pad near the bottom of the map: the map is taller than the screen.
+  await root(page).getByTestId('cell-6-12').click();
+  await expect(root(page).getByTestId('build-gun')).toBeVisible();
+  // Scroll the map's middle into view: both bars stay on screen with it.
+  await root(page).getByTestId('cell-3-10').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const start = await root(page).getByTestId('start').boundingBox();
+  const panel = await root(page).getByTestId('panel').boundingBox();
+  const cell = await root(page).getByTestId('cell-3-10').boundingBox();
+  expect(start!.y).toBeGreaterThanOrEqual(0);
+  expect(panel!.y + panel!.height).toBeLessThanOrEqual(740 + 1);
+  // The map's middle shows between them.
+  expect(cell!.y).toBeGreaterThanOrEqual(start!.y + start!.height - 1);
+  expect(cell!.y + cell!.height).toBeLessThanOrEqual(panel!.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // Building from the bar works as anywhere else.
+  await root(page).getByTestId('build-gun').click();
+  await expect(root(page).getByTestId('credits')).toHaveAttribute('data-value', '200');
+});
