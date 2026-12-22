@@ -84,6 +84,30 @@ describe('view', () => {
     instance.dispose();
   });
 
+  it('the fight panel shows hero against monsters side by side, each number under its label (UX review 2026-12-22)', () => {
+    const s0 = arranged((s) => {
+      s.encounter.splice(s.encounter.indexOf('kz.gold-rat'), 1);
+      s.encounter.push('kz.gold-rat');
+    });
+    const fight = step(s0, 0, { a: 'open' })!;
+    for (const [locale, you, monsters, strength] of [['en', 'You', 'Monsters', 'Strength 5'], ['de', 'Du', 'Monster', 'Stärke 5']] as const) {
+      const ctx = createTestContext(game as GameModule<unknown>, locale);
+      const instance = game.create(ctx.context as never);
+      instance.restore(fight);
+      const root = ctx.context.root;
+      const side = (id: string) => [...root.querySelectorAll(`[data-testid="${id}"] span`)].map((e) => e.textContent);
+      // Level 1 against the Gold Rat (level 5): the person 1, the monsters 5.
+      expect(side('compare-hero')).toEqual([you, '1']);
+      expect(side('compare-monsters')).toEqual([monsters, '5']);
+      expect(root.querySelector('[data-testid="compare"]')!.textContent).toBe(`${you}1:${monsters}5`);
+      expect(root.querySelector('[data-testid="forecast"]')!.getAttribute('data-win')).toBe('false');
+      expect(root.querySelector('[data-testid="forecast"]')!.textContent).not.toMatch(/\d/);
+      expect(root.querySelector('.cq-fight-monster .cq-strong')!.textContent).toBe(strength);
+      expect(ctx.missingKeys).toEqual([]);
+      instance.dispose();
+    }
+  });
+
   it('deal, give-away and curse lines use the forms for the person, in every combination', () => {
     const combos: [number, number][] = [[0, 1], [1, 0], [1, 2]];
     for (const [seat, to] of combos) {

@@ -78,11 +78,16 @@ export const ko: Catalogue = {
   'btn.close': '닫기',
 
   'fight.title': '전투',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': '너 {hero} : {monsters} — 아무도 끼어들지 않으면 이긴다.',
-  'fight.forecast.lose': '너 {hero} : {monsters} — 아직 부족하다(몬스터보다 높아야 한다).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name} 승리 예상.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name} 패배 예상.',
+
+  'fight.verdict.win': '아무도 끼어들지 않으면 이긴다.',
+
+  'fight.verdict.lose': '아직 부족하다(몬스터보다 높아야 한다).',
+
+  'fight.verdict.other.win': '{name} 승리 예상.',
+
+  'fight.verdict.other.lose': '{name} 패배 예상.',
+
+  'fight.side.monsters': '몬스터',
   'fight.for': '{name} 편',
   'fight.against': '몬스터 편',
   'fight.reward': '보상: 레벨 +{levels}, 전리품 카드: {loot}',

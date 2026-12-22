@@ -90,11 +90,16 @@ export const de: Catalogue = {
   'btn.close': 'Schließen',
 
   'fight.title': 'Kampf',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'Du {hero} : {monsters} – du würdest gewinnen, wenn niemand eingreift.',
-  'fight.forecast.lose': 'Du {hero} : {monsters} – noch nicht genug (du brauchst mehr als die Monster).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} – {name} würde gewinnen.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} – {name} würde verlieren.',
+
+  'fight.verdict.win': 'Du würdest gewinnen, wenn niemand eingreift.',
+
+  'fight.verdict.lose': 'Noch nicht genug (du brauchst mehr als die Monster).',
+
+  'fight.verdict.other.win': '{name} würde gewinnen.',
+
+  'fight.verdict.other.lose': '{name} würde verlieren.',
+
+  'fight.side.monsters': 'Monster',
   'fight.for': 'Für {name}',
   'fight.against': 'Für die Monster',
   'fight.reward': 'Belohnung: Level +{levels}, Beutekarten: {loot}',

@@ -59,6 +59,12 @@
 
 /* Fight */
 .cq-fight { border: 2px solid var(--cq-monster); border-radius: var(--wp-radius); padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; background: var(--wp-surface); }
+.cq-compare { display: flex; align-items: center; gap: 0.5rem; }
+.cq-side { flex: 1; display: grid; justify-items: center; gap: 0.1rem; padding: 0.35rem 0.5rem; border: 2px solid var(--wp-line, var(--wp-border)); border-radius: var(--wp-radius); background: var(--wp-surface-2); }
+.cq-side[data-testid='compare-monsters'] { border-color: var(--cq-monster); border-radius: 2px 12px; }
+.cq-side-label { font-size: 0.85rem; color: var(--wp-muted); text-align: center; overflow-wrap: anywhere; }
+.cq-side-num { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.cq-compare-sep { font-size: 1.4rem; font-weight: 800; }
 .cq-forecast { font-weight: 600; display: flex; gap: 0.4rem; align-items: baseline; }
 .cq-forecast-icon { font-size: 0.9rem; }
 .cq-fight-monsters { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }

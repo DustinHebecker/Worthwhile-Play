@@ -78,11 +78,16 @@ export const ja: Catalogue = {
   'btn.close': '閉じる',
 
   'fight.title': '戦闘',
-  'fight.hero': '{name}：{n}',
-  'fight.forecast.win': 'きみ {hero} : {monsters} ― だれも横やりを入れなければ勝てる。',
-  'fight.forecast.lose': 'きみ {hero} : {monsters} ― まだ足りない（モンスターより高くないとダメ）。',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} ― {name}の勝ちになりそう。',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} ― {name}の負けになりそう。',
+
+  'fight.verdict.win': 'だれも横やりを入れなければ勝てる。',
+
+  'fight.verdict.lose': 'まだ足りない（モンスターより高くないとダメ）。',
+
+  'fight.verdict.other.win': '{name}の勝ちになりそう。',
+
+  'fight.verdict.other.lose': '{name}の負けになりそう。',
+
+  'fight.side.monsters': 'モンスター',
   'fight.for': '{name}の味方',
   'fight.against': 'モンスターの味方',
   'fight.reward': 'ごほうび：レベル+{levels}、お宝カード：{loot}',
