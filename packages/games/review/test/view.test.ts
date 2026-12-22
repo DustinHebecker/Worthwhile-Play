@@ -336,7 +336,8 @@ describe('Review view', () => {
     expect(specs.map((spec) => (spec.kind === 'choice' ? [spec.id, spec.default] : spec.kind))).toEqual([
       ['deck', 'first-words'],
       ['direction', 'forward'],
-      ['mode', 'review']
+      // A new player has nothing due yet: the cards default to "Not seen yet", so the first session has cards.
+      ['mode', 'new']
     ]);
     const deck = specs[0]!;
     expect(deck.kind === 'choice' && deck.values).toEqual(['first-words', 'flags', 'capitals', 'ai-basics', OWN.id]);
@@ -351,6 +352,24 @@ describe('Review view', () => {
     expect(reviewSettings({ ...plain.settingsEnv, launch: { deck: 'flags' } })[0]).toMatchObject({ default: 'flags' });
     plain.preferences.set(DECK_PREFERENCE, 'user-gone-1');
     expect(reviewSettings({ ...plain.settingsEnv, launch: { deck: 'user-gone-2' } })[0]).toMatchObject({ default: 'first-words' });
+  });
+
+  it('defaults the cards to "Worth reviewing" once something is due, and to "Not seen yet" while nothing is', () => {
+    const modeDefault = (learning: ReturnType<typeof learningWith>, launch?: { deck: string }) => {
+      const ctx = createTestContext(game as GameModule<unknown>, 'en', undefined, { learning });
+      const specs = reviewSettings({ ...ctx.settingsEnv, ...(launch ? { launch } : {}) });
+      const mode = specs.find((spec) => spec.kind === 'choice' && spec.id === 'mode');
+      return mode?.kind === 'choice' ? mode.default : undefined;
+    };
+    const flags = builtinItemIds('flags') ?? [];
+    expect(modeDefault(learningWith(), { deck: 'flags' })).toBe('new');
+    // Something due (in either direction) → review.
+    expect(modeDefault(learningWith([dueRecord('flags', flags[0] as string, 'backward')]), { deck: 'flags' })).toBe('review');
+    // Records of another deck do not count.
+    expect(modeDefault(learningWith([dueRecord('capitals', (builtinItemIds('capitals') ?? [])[0] as string)]), { deck: 'flags' })).toBe('new');
+    // Every card seen and nothing due: "Nothing to review right now" is the honest answer.
+    const notDue = flags.flatMap((id) => (['forward', 'backward'] as const).map((d) => ({ ...dueRecord('flags', id, d), due: '2999-01-01' })));
+    expect(modeDefault(learningWith(notDue), { deck: 'flags' })).toBe('review');
   });
 
   it('pause blocks input; reset restarts the same session without recording again', () => {
