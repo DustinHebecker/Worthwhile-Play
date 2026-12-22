@@ -72,7 +72,7 @@ export function createSignalWatch(context: GameContext): GameInstance<SignalStat
       if ((event as MouseEvent).detail === 0) onRespond();
     }
   }, t('action.respond'));
-  const hintEl = h('p', { class: 'wp-sw__muted' }, t('action.respondHint'));
+  const hintEl = h('p', { class: 'wp-sw__muted wp-sw__keyhint' }, t('action.respondHint'));
   const continueBtn = h('button', { type: 'button', class: 'primary', 'data-testid': 'sw-continue', onclick: () => proceed() }, t('action.continue'));
   // A visible pause, held exactly like the host's pause (tab hidden): the stream stops at the current stimulus.
   const pauseBtn = h('button', { type: 'button', class: 'wp-sw__pause', 'data-testid': 'sw-pause', onclick: () => hold() }, t('action.pause'));
