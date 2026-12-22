@@ -87,7 +87,6 @@
 .wp-river-crossing .rc-boat-title { font-weight: 600; display: flex; justify-content: space-between; gap: 0.4rem; }
 .wp-river-crossing .rc-boat-info { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .wp-river-crossing .rc-boat-empty { font-size: 0.85rem; }
-.wp-river-crossing:not(.rc-reduced) .rc-boat { transition: transform 0.25s ease; }
 
 .wp-river-crossing .rc-slot { display: flex; flex-wrap: wrap; gap: 0.4rem; align-content: flex-start; }
 
@@ -104,6 +103,10 @@
 }
 .wp-river-crossing .rc-token[data-side='boat'] { border-style: dashed; border-width: 2px; }
 .wp-river-crossing .rc-token[aria-disabled='true'] { cursor: default; }
+/* A refused crossing: the figures it is about get a thick outline and a "conflict" label (never colour alone). */
+.wp-river-crossing .rc-token[data-conflict] { outline: 3px solid var(--wp-danger, #b3261e); outline-offset: 2px; }
+.wp-river-crossing .rc-badge-conflict { font-weight: 700; border: 2px solid currentColor; }
+.wp-river-crossing .rc-conflict-mark { margin-inline-end: 0.2rem; }
 .wp-river-crossing .rc-icon { width: 1.4rem; height: 1.4rem; flex: none; fill: var(--rc-icon); }
 .wp-river-crossing .rc-icon .rc-hole { fill: var(--wp-surface); }
 .wp-river-crossing .rc-icon .rc-stroke { fill: none; stroke: var(--rc-icon); stroke-width: 2; stroke-linecap: round; }
@@ -151,4 +154,5 @@
   .wp-river-crossing .rc-icon .rc-hole { fill: Canvas; }
   .wp-river-crossing .rc-icon .rc-stroke, .wp-river-crossing .rc-oar .rc-stroke { stroke: CanvasText; }
   .wp-river-crossing .rc-boat { border-color: CanvasText; }
+  .wp-river-crossing .rc-token[data-conflict] { outline-color: Highlight; }
 }

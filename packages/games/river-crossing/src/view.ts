@@ -1,6 +1,7 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions, type Translator } from '@wp/game-core';
 import { announce, clear, h } from '@wp/ui';
 import {
+  applyCrossing,
   canRestart,
   canUndo,
   choosePuzzle,
@@ -221,6 +222,8 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
   let builtKey = '';
   let tokens: HTMLButtonElement[] = [];
   let note: { text: string; kind: StatusKind } | null = null;
+  /** Entities named by the last refused crossing (outlined and labelled until the next change). */
+  let conflict: number[] = [];
 
   const puzzleStatus = h('p', { class: 'rc-puzzle', 'data-testid': 'rc-puzzle' });
   const crossings = h('p', { class: 'rc-stats', 'data-testid': 'rc-crossings' });
@@ -324,10 +327,16 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
       details.push(text);
       badges.push(h('span', { class: 'rc-badge', 'data-testid': `trips-${entity.id}` }, text));
     }
+    const clash = conflict.includes(i);
+    if (clash) {
+      details.push(t('token.conflict'));
+      badges.push(h('span', { class: 'rc-badge rc-badge-conflict', 'data-testid': `conflict-${entity.id}` }, h('span', { class: 'rc-conflict-mark', 'aria-hidden': 'true' }, '⚠\uFE0E'), t('token.conflict')));
+    }
     const label = name(i);
     token.replaceChildren(icon(KIND_ICON[entity.kind]), h('span', { class: 'rc-name' }, label), ...badges);
     token.setAttribute('aria-label', formatList(t.locale, [label, ...details, t(`token.where.${where}`)], 'unit'));
     token.dataset.side = where;
+    token.toggleAttribute('data-conflict', clash);
   };
 
   const render = () => {
@@ -381,9 +390,13 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
   /** Applies a new state (saving it); `message` is announced. */
   const commit = (next: RiverState, message: () => string) => {
     const wasSolved = progressOf(state).solved;
+    const boatBefore = boat.getBoundingClientRect();
+    const sideBefore = progressOf(state).position.boat;
     state = next;
     note = null;
+    conflict = [];
     render();
+    if (progressOf(state).position.boat !== sideBefore) glide(boatBefore);
     context.requestSave();
     const progress = progressOf(state);
     if (progress.solved && !wasSolved) {
@@ -394,9 +407,42 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
     }
   };
 
+  /**
+   * The boat glides from where it was to its new bank (presentation only: the state has already changed).
+   * Skipped under reduced motion; without the Web Animations API the boat simply appears there.
+   */
+  const glide = (from: DOMRect) => {
+    if (context.reducedMotion || typeof boat.animate !== 'function') return;
+    const to = boat.getBoundingClientRect();
+    const dx = from.left - to.left;
+    const dy = from.top - to.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    boat.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 450, easing: 'ease-in-out' });
+  };
+
+  /** The entities a refused crossing is about: the two that may not be left together, or those left without help. */
+  const conflictOf = (violation: CrossViolation): number[] => {
+    switch (violation.kind) {
+      case 'apart':
+      case 'boatApart':
+        return [violation.a, violation.b];
+      case 'needs':
+        return [...violation.who];
+      case 'outnumber': {
+        const rule = puzzleOf(state).rules[violation.rule] as Extract<RuleDef, { kind: 'outnumber' }>;
+        const sides = applyCrossing(progressOf(state).position, state.boat).sides;
+        const ids = new Set([...rule.group, ...rule.by]);
+        return puzzleOf(state).entities.flatMap((e, i) => (ids.has(e.id) && sides[i] === violation.bank ? [i] : []));
+      }
+      default:
+        return [];
+    }
+  };
+
   /** Shows (and announces) why something was not done; the state is unchanged. */
-  const explain = (text: string) => {
+  const explain = (text: string, about: number[] = []) => {
     note = { text, kind: 'blocked' };
+    conflict = about;
     render();
     announce(live, text);
   };
@@ -416,7 +462,7 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
     if (paused) return;
     const result = cross(state);
     if (result.violation) {
-      if (result.violation.kind !== 'solved') explain(`${violationText(t, puzzleOf(state), result.violation)} ${t('why.nothingChanged')}`);
+      if (result.violation.kind !== 'solved') explain(`${violationText(t, puzzleOf(state), result.violation)} ${t('why.nothingChanged')}`, conflictOf(result.violation));
       return;
     }
     commit(result.state, () => {
@@ -460,6 +506,7 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
   const show = (next: RiverState) => {
     state = next;
     note = null;
+    conflict = [];
     if (!container.isConnected) root.appendChild(container);
     builtKey = '';
     render();
