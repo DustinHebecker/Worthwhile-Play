@@ -18,7 +18,22 @@
 }
 .wp-deep-read.dr-size-1 .dr-text { font-size: 1.2rem; }
 .wp-deep-read.dr-size-2 .dr-text { font-size: 1.38rem; }
-.wp-deep-read .dr-para { position: relative; padding-inline-start: 2.2rem; border-radius: 6px; }
+.wp-deep-read .dr-para { position: relative; padding-inline-start: 2.2rem; border-radius: 6px; scroll-margin-block: 5rem; }
+/* Jumped to from "Show paragraph n": an outline marks where the jump landed, fading out after a moment
+   (it stays, without fading, under reduced motion). The programmatic focus itself draws no ring. */
+.wp-deep-read .dr-para:focus { outline: none; }
+.wp-deep-read .dr-para.is-flash {
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 3px;
+  animation: dr-flash 2.4s ease-out forwards;
+}
+@keyframes dr-flash {
+  0%, 60% { outline-color: var(--wp-focus); }
+  100% { outline-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-deep-read .dr-para.is-flash { animation: none; }
+}
 .wp-deep-read .dr-pnum {
   position: absolute; inset-inline-start: 0; top: 0.2em; min-width: 1.8rem; font-size: 0.75em; color: var(--wp-muted);
   font-variant-numeric: tabular-nums; white-space: nowrap;
