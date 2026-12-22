@@ -28,6 +28,7 @@ import {
   sector,
   seg,
   stripLight,
+  turned,
   type St
 } from './art';
 
@@ -294,7 +295,7 @@ function shear(state: St): SVGGElement {
   const bars = pick(CELL_BARS, cell, 0);
   const tx = pick(TECH_X, tech, 300);
   const sh = S.shear.shield;
-  const [px, py] = polar(rcx, rcy, 300, deg);
+  const [px, py] = polar(rcx, rcy, 300, 0);
   return g(
     { class: 'advb-shear' },
     defs(linear('advb-sh-wall', [[0, '#10151d'], [1, '#1c2431']]), radial('advb-sh-heart', [[0, '#e8fbff', 0.9], [0.4, '#7fd4ea', 0.4], [1, '#7fd4ea', 0]]), radial('advb-sh-glow', [[0, LAMP, 0.35], [1, LAMP, 0]])),
@@ -308,9 +309,14 @@ function shear(state: St): SVGGElement {
     // The core ring with its port (a gap in the rim), turning.
     g(
       { class: 'advb-port-ring', 'data-state': port },
-      path(sector(rcx, rcy, 250, 340, deg + 18, deg + 342), '#3a4a60', { stroke: SEAM, 'stroke-width': 5 }),
-      line(range(12).map((i) => { const [x0, y0] = polar(rcx, rcy, 256, deg + 30 + i * 26); const [x1, y1] = polar(rcx, rcy, 334, deg + 30 + i * 26); return seg(x0, y0, x1, y1); }).join(''), SEAM, 4),
-      ellipse(px, py, 40, 40, 'none', { stroke: RIM, 'stroke-width': 3 }),
+      turned(
+        deg,
+        rcx,
+        rcy,
+        path(sector(rcx, rcy, 250, 340, 18, 342), '#3a4a60', { stroke: SEAM, 'stroke-width': 5 }),
+        line(range(12).map((i) => { const [x0, y0] = polar(rcx, rcy, 256, 30 + i * 26); const [x1, y1] = polar(rcx, rcy, 334, 30 + i * 26); return seg(x0, y0, x1, y1); }).join(''), SEAM, 4),
+        ellipse(px, py, 40, 40, 'none', { stroke: RIM, 'stroke-width': 3 })
+      ),
       held ? brace(rcx, rcy, 370, 370) : g({})
     ),
     // The recorder in the heart, its cell with charge bars.

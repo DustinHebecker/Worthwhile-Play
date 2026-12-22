@@ -29,6 +29,7 @@ import {
   rect,
   sector,
   seg,
+  turned,
   type St
 } from './art';
 
@@ -150,7 +151,7 @@ function nightDuct(state: St): SVGGElement {
   const px = pick(CRAWL_X, me, 250);
   const lx = pick(LENS_X, lens, 860);
   // Blades: three wide sectors around the gap.
-  const blades = range(3).map((i) => sector(fx, fy, r * 0.2, r * 0.94, gap + 90 * (i + 1) - 40, gap + 90 * (i + 1) + 40)).join('');
+  const blades = range(3).map((i) => sector(fx, fy, r * 0.2, r * 0.94, 90 * (i + 1) - 40, 90 * (i + 1) + 40)).join('');
   return g(
     { class: 'advb-night-duct' },
     defs(linear('advb-nd-back', [[0, '#202a38'], [1, '#141b25']]), radial('advb-nd-end', [[0, '#f4fbff'], [0.5, '#bfe7f3', 0.7], [1, '#9fd8ea', 0]]), radial('advb-nd-hand', [[0, '#e8fbff', 0.95], [1, '#7fd4ea', 0]])),
@@ -170,8 +171,7 @@ function nightDuct(state: St): SVGGElement {
     g(
       { class: 'advb-night-fan', 'data-state': fan, 'data-gap': gap, transform: `translate(${fx} ${fy}) scale(0.5 1) translate(${-fx} ${-fy})` },
       ellipse(fx, fy, r, r, '#06090d'),
-      path(sector(fx, fy, r * 0.2, r * 0.94, gap - 40, gap + 40), '#cfeaf3', { opacity: 0.75 }),
-      path(blades, '#4d5d72', { stroke: SEAM, 'stroke-width': 4 }),
+      turned(gap, fx, fy, path(sector(fx, fy, r * 0.2, r * 0.94, -40, 40), '#cfeaf3', { opacity: 0.75 }), path(blades, '#4d5d72', { stroke: SEAM, 'stroke-width': 4 })),
       ellipse(fx, fy, r * 0.22, r * 0.22, STEEL_D, { stroke: SEAM, 'stroke-width': 5 })
     ),
     held ? brace(fx, fy, 150, 270) : g({}),
@@ -310,7 +310,7 @@ function nightRig(state: St): SVGGElement {
   const deg = inner === 'aligned' ? 90 : 270;
   const fh = pick(FROST_H, glass, 220);
   const vr = pick(VENT_R, vent, 0);
-  const [gx, gy] = polar(rcx, rcy, 240, deg);
+  const [gx, gy] = polar(rcx, rcy, 240, 0);
   const sx = gl.x + gl.w / 2;
   const sy = gl.y + gl.h / 2;
   return g(
@@ -325,8 +325,7 @@ function nightRig(state: St): SVGGElement {
     // The inner ring, its gap at the glass or turned away; a held ring gets a dashed brace.
     g(
       { class: 'advb-inner', 'data-state': inner },
-      path(sector(rcx, rcy, 210, 270, deg + 20, deg + 340), '#4a5a70', { stroke: SEAM, 'stroke-width': 5 }),
-      ellipse(gx, gy, 30, 30, 'none', { stroke: RIM, 'stroke-width': 3 }),
+      turned(deg, rcx, rcy, path(sector(rcx, rcy, 210, 270, 20, 340), '#4a5a70', { stroke: SEAM, 'stroke-width': 5 }), ellipse(gx, gy, 30, 30, 'none', { stroke: RIM, 'stroke-width': 3 })),
       held ? brace(rcx, rcy, 300, 300) : g({})
     ),
     // The coolant vent and its puff (a cloud by size).

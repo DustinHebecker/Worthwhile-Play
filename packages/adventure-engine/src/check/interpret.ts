@@ -11,13 +11,15 @@ import type { Compiled } from '../compile';
 import {
   chapterKey, clueOnKey, comboKey, deduceKey, duelKey, endingKey, enterKey, intentKey, itemOnKey, lineKey, optionKey, verbKey
 } from '../text';
-import type { Action, AdventureState, Cond, Effect, Rule, TimeObject, TimeRoom } from '../types';
+import type { Action, AdventureState, Cond, Effect, Power, Rule, TimeObject, TimeRoom } from '../types';
 import { blockedKey, objStateKey, roomKey } from '../text';
 
-/** A time room in progress, as the interpreter sees it (the beat counter is display-only and left out). */
+/** A time room in progress, as the interpreter sees it (the tick counter is display-only and left out). */
 export interface ARoom {
   id: string;
-  /** Position per object: state index × every + phase (the engine's encoding, so states compare directly). */
+  /** Ticks until the hands are free again. */
+  busy: number;
+  /** Position per object: state index × 4 × every + phase (the engine's encoding, so states compare directly). */
   objects: Record<string, number>;
   effects: Record<string, string>;
   history: Record<string, number[]>;
@@ -46,7 +48,7 @@ export interface Move {
   readonly fired: readonly string[];
   /** The action hit the scene-change limit (an onEnter chain longer than the engine follows). */
   readonly overflow: boolean;
-  /** Beats the action let pass in a time room (0 outside rooms). */
+  /** Beats the action let pass in a time room (0 outside rooms; whole ones, as the search moves beat by beat). */
   readonly beats: number;
   /** A time room's rules did not settle within the engine's rounds. */
   readonly unsettled: boolean;
@@ -54,15 +56,16 @@ export interface Move {
 
 /** Scene changes per action, as specified for the engine (MAX_HOPS). */
 const HOPS = 8;
-/** Time rooms as specified in design § 9.3–9.5: sub-steps per scale, ring length, longest wait, rule rounds. */
+/** Time rooms as specified in design § 9.3–9.5: ticks per beat, sub-steps per scale and tick, ring length, rule rounds. */
+const BEAT = 4;
 const SCALE: Readonly<Record<string, number>> = { hold: 0, slow: 1, none: 2, hasten: 8 };
-/** Frames per rewindable object; a frame is recorded only when the position changed. */
+/** States remembered per rewindable object; one is recorded only when it changed. */
 const MEMORY = 24;
-const LONGEST_WAIT = 24;
 const ROUNDS = 8;
 
 const copyRoom = (r: ARoom): ARoom => ({
   id: r.id,
+  busy: r.busy,
   objects: { ...r.objects },
   effects: { ...r.effects },
   history: Object.fromEntries(Object.entries(r.history).map(([k, v]) => [k, [...v]]))
@@ -147,7 +150,7 @@ export const keyOf = (s: AState, read?: ReadonlySet<string>): string => {
   const j = (v: unknown): string => JSON.stringify(v) ?? 'null';
   const entries = recordKey;
   const r = s.room;
-  return `[${j(s.scene)},${entries(s.flags)},${listKey(s.items)},${listKey(s.used)},${listKey(s.clues, read)},${listKey(s.visited)},${listKey(s.goalsDone)},${j(s.dialogue && [s.dialogue.id, s.dialogue.node])},${j(s.chapter)},${j(s.ended)},${entries(s.stages)},${r ? `[${j(r.id)},${entries(r.objects)},${entries(r.effects)},${entries(r.history)}]` : 'null'}]`;
+  return `[${j(s.scene)},${entries(s.flags)},${listKey(s.items)},${listKey(s.used)},${listKey(s.clues, read)},${listKey(s.visited)},${listKey(s.goalsDone)},${j(s.dialogue && [s.dialogue.id, s.dialogue.node])},${j(s.chapter)},${j(s.ended)},${entries(s.stages)},${r ? `[${j(r.id)},${r.busy},${entries(r.objects)},${entries(r.effects)},${entries(r.history)}]` : 'null'}]`;
 };
 
 /**
@@ -181,8 +184,9 @@ export function identities(c: Compiled, read?: ReadonlySet<string>): (s: AState)
     const def = roomDef(c, r.id);
     // Every object of the room has a position; effects and memory are listed per object, in one fixed order.
     const ids = def ? sortedIds(def) : [];
-    if (ids.length !== Object.keys(r.objects).length || !ids.every((o) => Object.hasOwn(r.objects, o))) return `?${recordKey(r.objects)}${recordKey(r.effects)}${recordKey(r.history)}`;
-    let k = '';
+    const odd = `?${r.busy}${recordKey(r.objects)}${recordKey(r.effects)}${recordKey(r.history)}`;
+    if (ids.length !== Object.keys(r.objects).length || !ids.every((o) => Object.hasOwn(r.objects, o))) return odd;
+    let k = `${r.busy}`;
     let used = 0;
     let kept = 0;
     for (const o of ids) {
@@ -199,7 +203,7 @@ export function identities(c: Compiled, read?: ReadonlySet<string>): (s: AState)
       }
     }
     // Entries of unknown objects (never made by the interpreter) would be lost: fall back to the full key.
-    return used === Object.keys(r.effects).length && kept === Object.keys(r.history).length ? k : `?${recordKey(r.objects)}${recordKey(r.effects)}${recordKey(r.history)}`;
+    return used === Object.keys(r.effects).length && kept === Object.keys(r.history).length ? k : odd;
   };
   return (s) => {
     const d = s.dialogue;
@@ -257,11 +261,11 @@ const byKey = <T>(list: readonly T[], key: (x: T) => string): ReadonlyMap<string
 const roomsById = memo((c: Compiled) => byKey(c.adv.time?.rooms ?? [], (r) => r.id));
 const roomsByScene = memo((c: Compiled) => byKey(c.adv.time?.rooms ?? [], (r) => r.scene));
 const objectsById = memo((room: TimeRoom) => byKey(room.objects, (o) => o.id));
-/** A room's object ids in sorted order (the order beats advance them in). */
+/** A room's object ids in sorted order (the order ticks advance them in). */
 const sortedIds = memo((room: TimeRoom) => room.objects.map((o) => o.id).sort());
 const roomDef = (c: Compiled, id: string): TimeRoom | undefined => roomsById(c).get(id);
 const objDef = (room: TimeRoom, id: string): TimeObject | undefined => objectsById(room).get(id);
-const per = (o: TimeObject): number => o.every ?? 2;
+const per = (o: TimeObject): number => (o.every ?? 2) * BEAT;
 /** The named state of an object at a position. */
 const named = (o: TimeObject, pos: number): string => o.states[Math.trunc(pos / per(o))] as string;
 
@@ -354,8 +358,6 @@ class Run {
   beats = 0;
   /** Room runs started during this action (a new run means the room was left or re-entered). */
   runs = 0;
-  /** Object rewound by this action (it does not advance in the action's beat). */
-  skip: string | null = null;
   constructor(readonly c: Compiled, readonly s: AState) {}
 
   // ── Time rooms (written independently of engine.ts / time.ts) ──
@@ -373,11 +375,11 @@ class Run {
       const want = stage.entry && Object.hasOwn(stage.entry, o.id) ? stage.entry[o.id] : undefined;
       objects[o.id] = (want === undefined ? 0 : o.states.indexOf(want)) * per(o);
     }
-    const r: ARoom = { id: room.id, objects, effects: {}, history: {} };
+    const r: ARoom = { id: room.id, busy: 0, objects, effects: {}, history: {} };
     this.s.room = r;
     this.roomRules(room);
     this.see(room, r);
-    for (const o of room.objects) if (o.rewindable === true) r.history[o.id] = [r.objects[o.id] as number];
+    for (const o of room.objects) if (o.rewindable === true) r.history[o.id] = [Math.floor((r.objects[o.id] as number) / per(o))];
   }
 
   /** Object states the room shows now (coverage of `obj.<id>.<state>`). */
@@ -419,27 +421,33 @@ class Run {
   }
 
   /**
-   * `n` beats (see `beat`), as long as the room run this action started in goes on: the run ends when the stage is
-   * solved or the room is left or restarted.
+   * `n` ticks (see `tick`), as long as the room run this action started in goes on: the run ends when the stage is
+   * solved or the room is left or restarted. Returns what the last one did.
    */
-  passBeats(n: number, wasFailing: boolean): void {
+  passTicks(n: number, wasFailing: boolean): boolean | null {
     const run = this.runs;
     let prev: boolean | null = wasFailing;
-    for (let b = 0; b < n && prev !== null && this.s.room !== null && this.runs === run; b++) prev = this.beat(prev, b === 0 ? this.skip : null);
+    for (let k = 0; k < n && prev !== null && this.s.room !== null && this.runs === run; k++) prev = this.tick(prev);
+    this.beats += n / BEAT;
+    return prev;
   }
 
   /**
-   * One beat: advance (id order, `skip` stays), rules, goal / failure, memory. `prev`: whether the stage was failing
-   * before. Returns whether it is failing now, or null when the beat solved the stage (which ends the run).
+   * One tick: advance (id order), then `after`. `prev`: whether the stage was failing before. Returns whether it is
+   * failing now, or null when the tick solved the stage (which ends the run).
    */
-  beat(prev: boolean, skip: string | null): boolean | null {
+  tick(prev: boolean): boolean | null {
     const r = this.s.room as ARoom;
     const room = roomDef(this.c, r.id) as TimeRoom;
-    this.beats += 1;
+    if (r.busy > 0) r.busy -= 1;
     for (const id of sortedIds(room)) {
       const o = objDef(room, id) as TimeObject;
-      if (id === skip || (o.trigger !== undefined && !test(o.trigger, this.s, this.c))) continue;
       const fx = r.effects[id];
+      if (fx === 'rewind') {
+        this.backwards(r, o);
+        continue;
+      }
+      if (o.trigger !== undefined && !test(o.trigger, this.s, this.c)) continue;
       let pos = r.objects[id] as number;
       for (let sub = SCALE[fx ?? 'none'] as number; sub > 0; sub--) {
         const name = named(o, pos);
@@ -450,6 +458,30 @@ class Run {
       }
       r.objects[id] = pos;
     }
+    return this.after(prev);
+  }
+
+  /** One tick of a rewind: a quarter of the way to the state before; there the way goes on, ends or is barred. */
+  backwards(r: ARoom, o: TimeObject): void {
+    const past = r.history[o.id] as number[];
+    const here = Math.floor((r.objects[o.id] as number) / per(o));
+    const gone = ((r.objects[o.id] as number) % per(o)) * BEAT / per(o) + 1;
+    if (gone < BEAT) {
+      r.objects[o.id] = here * per(o) + (gone * per(o)) / BEAT;
+      return;
+    }
+    const before = past.length > 1 ? (past[past.length - 2] as number) : null;
+    const bar = before === null ? -1 : refusedBy(this.c, this.s, o, 'rewind', o.states[before]);
+    if (bar >= 0) this.fired.push(blockedKey(o.id, bar));
+    else if (before !== null) past.length -= 1;
+    r.objects[o.id] = (past[past.length - 1] as number) * per(o);
+    if (bar >= 0 || past.length === 1) delete r.effects[o.id];
+  }
+
+  /** What a tick or a physical action leads to: rules, goal / failure, memory (the result as for `tick`). */
+  after(prev: boolean): boolean | null {
+    const r = this.s.room as ARoom;
+    const room = roomDef(this.c, r.id) as TimeRoom;
     this.roomRules(room);
     this.see(room, r);
     const k = this.s.stages[room.id] ?? 0;
@@ -466,23 +498,12 @@ class Run {
     if (now && !prev) this.fired.push(roomKey(room.id, 'failed', k));
     for (const o of room.objects) {
       const h = r.history[o.id];
-      if (!h || h[h.length - 1] === r.objects[o.id]) continue;
-      h.push(r.objects[o.id] as number);
+      const at = Math.floor((r.objects[o.id] as number) / per(o));
+      if (!h || h[h.length - 1] === at) continue;
+      h.push(at);
       if (h.length > MEMORY) h.splice(0, h.length - MEMORY);
     }
     return now;
-  }
-
-  /** An independent copy of this run so far (state and bookkeeping). */
-  fork(): Run {
-    const f = new Run(this.c, clone(this.s));
-    f.fired.push(...this.fired);
-    f.overflow = this.overflow;
-    f.unsettled = this.unsettled;
-    f.beats = this.beats;
-    f.runs = this.runs;
-    f.skip = this.skip;
-    return f;
   }
 
   rule(rules: readonly Rule[] | undefined, key: (n: number) => string): boolean {
@@ -680,21 +701,38 @@ export function startState(c: Compiled): { state: AState; fired: string[]; overf
 const shown = (c: Compiled, s: AState): string[] =>
   (c.scenes.get(s.scene)?.hotspots ?? []).filter((h) => !h.visible || test(h.visible, s, c)).map((h) => h.id);
 
+/** A state in a time room's scene without a run (a save that lost it) stands at the entry of the room's current stage. */
+const opened = (c: Compiled, s: AState): AState => {
+  const room = s.room === null ? roomsByScene(c).get(s.scene) : undefined;
+  if (!room || (s.stages[room.id] ?? 0) >= room.stages.length) return s;
+  const run = new Run(c, clone(s));
+  run.begin(room);
+  return run.s;
+};
+
 /**
  * Every successful action from `s` with its result. Examining without rules, selecting and hints
  * never change the abstract state and are left out; refused actions have no move.
  */
-export function moves(c: Compiled, s: AState): Move[] {
-  if (s.ended !== null) return [];
+export function moves(c: Compiled, from: AState): Move[] {
+  if (from.ended !== null) return [];
+  const s = opened(c, from);
   const out: Move[] = [];
   // Its parts are shared with every copy the moves act on, so `settle` can tell what a move changed.
   const base = settled(c, s);
-  /** `cost`: beats the action lets pass if it succeeds and the room it started in is still running. */
-  const attempt = (action: Action, body: (run: Run) => boolean, cost = 0): void => {
+  /** `hands`: a physical action on that place — it waits until the hands are free and then keeps them busy for a beat. */
+  const attempt = (action: Action, body: (run: Run) => boolean, hands?: string): void => {
     const run = new Run(c, clone(s));
-    const wasFailing = run.failing();
-    if (!body(run)) return;
-    if (cost > 0 && run.s.room !== null && run.runs === 0) run.passBeats(cost, wasFailing);
+    let failing: boolean | null = run.failing();
+    if (hands !== undefined && run.s.room !== null && run.s.room.busy > 0) {
+      failing = run.passTicks(run.s.room.busy, failing);
+      if (failing !== null && shown(c, run.s).indexOf(hands) < 0) return;
+    }
+    // The room ended while the hands were busy: there is nothing left to do in it.
+    if (failing !== null) {
+      if (!body(run)) return;
+      if (hands !== undefined && run.s.room !== null && run.runs === 0 && run.after(failing) !== null) (run.s.room as ARoom).busy = BEAT;
+    }
     run.settle(base);
     out.push({ action, next: run.s, fired: run.fired, overflow: run.overflow, beats: run.beats, unsettled: run.unsettled });
   };
@@ -717,11 +755,11 @@ export function moves(c: Compiled, s: AState): Move[] {
     const hs = c.hotspots.get(`${s.scene}/${hsId}`);
     for (const verb of ['examine', 'take', 'use', 'talk'] as const) {
       const rules = hs?.on?.[verb];
-      if (rules) attempt({ a: verb, hs: hsId }, (run) => run.rule(rules, (n) => verbKey(s.scene, hsId, verb, n)), verb === 'take' || verb === 'use' ? 1 : 0);
+      if (rules) attempt({ a: verb, hs: hsId }, (run) => run.rule(rules, (n) => verbKey(s.scene, hsId, verb, n)), verb === 'take' || verb === 'use' ? hsId : undefined);
     }
     for (const item of s.items) {
       const rules = hs?.items?.[item];
-      if (rules) attempt({ a: 'useItem', item, hs: hsId }, (run) => run.rule(rules, (n) => itemOnKey(s.scene, hsId, item, n)), 1);
+      if (rules) attempt({ a: 'useItem', item, hs: hsId }, (run) => run.rule(rules, (n) => itemOnKey(s.scene, hsId, item, n)), hsId);
     }
     for (const clue of s.clues) {
       const rules = hs?.clues?.[clue];
@@ -747,7 +785,7 @@ export function moves(c: Compiled, s: AState): Move[] {
       });
     }
   }
-  if (s.room) roomMoves(c, s, base, spots, attempt, out);
+  if (s.room) roomMoves(c, s, spots, attempt);
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
       const to = c.scenes.get(scene);
@@ -762,75 +800,54 @@ export function moves(c: Compiled, s: AState): Move[] {
   return out;
 }
 
-type Attempt = (action: Action, body: (run: Run) => boolean, cost?: number) => void;
+type Attempt = (action: Action, body: (run: Run) => boolean, hands?: string) => void;
 
 /**
- * The waits of 1 … LONGEST_WAIT beats. Waiting n + 1 beats is waiting n beats and one more (the run ends at the same
- * beat either way), so one run is advanced beat by beat and each wait is a copy of it, settled — the same moves as
- * `attempt` gives for each wait from scratch, with a sixth of the beats.
+ * The first entry that refuses a power on an object now, or -1. `to`: the state a rewind returns to (an entry with
+ * `into` refuses only rewinds into those states, rule T4).
  */
-function waits(c: Compiled, s: AState, base: AState | null, out: Move[]): void {
-  const run = new Run(c, clone(s));
-  let prev: boolean | null = run.failing();
-  for (let n = 1; n <= LONGEST_WAIT; n++) {
-    if (prev !== null && run.s.room !== null && run.runs === 0) prev = run.beat(prev, null);
-    const w = run.fork();
-    w.settle(base);
-    out.push({ action: { a: 'wait', beats: n }, next: w.s, fired: w.fired, overflow: w.overflow, beats: w.beats, unsettled: w.unsettled });
-  }
-}
+const refusedBy = (c: Compiled, s: AState, o: TimeObject, power: string, to?: string): number =>
+  (o.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === power) && (b.into === undefined || b.into.some((x) => x === to)) && (b.when === undefined || test(b.when, s, c)));
 
-/** Powers, releases, waits and reset inside a time room (rules T1–T5, T8). */
-function roomMoves(c: Compiled, s: AState, base: AState | null, spots: readonly string[], attempt: Attempt, out: Move[]): void {
+/**
+ * Powers, releases, waiting and reset inside a time room (rules T1–T5, T8). The search moves beat by beat — a player who
+ * decides once per beat — so a room it can solve asks for no quick reaction. Longer waits are waits of one beat in a row,
+ * and single ticks only refine them: both are left out.
+ */
+function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: Attempt): void {
   const r = s.room as ARoom;
   const room = roomDef(c, r.id) as TimeRoom;
   const time = c.adv.time;
-  const has = (p: 'hold' | 'slow' | 'hasten' | 'rewind'): boolean => {
+  const has = (p: Power): boolean => {
     const f = time?.powers[p];
     return f !== undefined && flagOf(s, f) > 0;
   };
-  const inUse = Object.keys(r.effects).length;
   for (const o of room.objects) {
     if (spots.indexOf(o.hs) < 0) continue;
-    if (r.effects[o.id] !== undefined) {
-      attempt({ a: 'release', obj: o.id }, (run) => {
-        delete (run.s.room as ARoom).effects[o.id];
-        return true;
-      });
-      continue;
-    }
-    // `to`: the state a rewind returns to (an entry with `into` refuses only rewinds into those states, rule T4).
-    const blocked = (p: string, to?: string): number =>
-      (o.blocked ?? []).findIndex((b) => (b.power === undefined || b.power === p) && (b.into === undefined || b.into.some((x) => x === to)) && (b.when === undefined || test(b.when, s, c)));
-    for (const p of ['hold', 'slow', 'hasten'] as const) {
-      const mark = p === 'hold' ? o.holdable : o.scalable;
-      if (!has(p) || mark !== true || inUse >= flagOf(s, time?.capacity ?? '')) continue;
-      const b = blocked(p);
-      attempt({ a: 'power', power: p, obj: o.id }, (run) => {
-        if (b >= 0) run.fired.push(blockedKey(o.id, b));
-        else (run.s.room as ARoom).effects[o.id] = p;
-        return true;
-      }, b >= 0 ? 0 : 1);
-    }
-    if (!has('rewind') || o.rewindable !== true) continue;
-    // Rewind granted and marked ⇒ the object has its frames.
-    const frames = r.history[o.id] as number[];
-    for (let k = 1; k < frames.length; k++) {
-      const b = blocked('rewind', named(o, frames[frames.length - 1 - k] as number));
-      attempt({ a: 'power', power: 'rewind', obj: o.id, k }, (run) => {
-        if (b >= 0) {
-          run.fired.push(blockedKey(o.id, b));
-          return true;
-        }
-        const ring = (run.s.room as ARoom).history[o.id] as number[];
-        ring.splice(ring.length - k, k);
-        (run.s.room as ARoom).objects[o.id] = ring[ring.length - 1] as number;
-        run.skip = o.id;
-        return true;
-      }, b >= 0 ? 0 : 1);
+    const fx = r.effects[o.id];
+    /** Puts `p` on the object, or lifts what is on it: a rewind begins and ends at the start of a state. */
+    const put = (p: Power | null) => (run: Run): boolean => {
+      const q = run.s.room as ARoom;
+      if (p === 'rewind' || fx === 'rewind') q.objects[o.id] = (q.objects[o.id] as number) - ((q.objects[o.id] as number) % per(o));
+      if (p === null) delete q.effects[o.id];
+      else q.effects[o.id] = p;
+      return true;
+    };
+    if (fx !== undefined) attempt({ a: 'release', obj: o.id }, put(null));
+    const others = Object.keys(r.effects).filter((x) => x !== o.id && r.effects[x] !== 'rewind').length;
+    for (const p of ['hold', 'slow', 'hasten', 'rewind'] as const) {
+      const mark = p === 'hold' ? o.holdable : p === 'rewind' ? o.rewindable : o.scalable === true || o.scalable === p;
+      if (p === fx || !has(p) || mark !== true) continue;
+      const past = r.history[o.id] ?? [];
+      if (p === 'rewind' ? past.length < 2 : others >= flagOf(s, time?.capacity ?? '')) continue;
+      const b = refusedBy(c, s, o, p, p === 'rewind' ? o.states[past[past.length - 2] as number] : undefined);
+      attempt({ a: 'power', power: p, obj: o.id }, b < 0 ? put(p) : (run) => (run.fired.push(blockedKey(o.id, b)), true));
     }
   }
-  waits(c, s, base, out);
+  attempt({ a: 'wait', beats: 1 }, (run) => {
+    run.passTicks(BEAT, run.failing());
+    return true;
+  });
   attempt({ a: 'resetRoom' }, (run) => {
     run.begin(room);
     return true;

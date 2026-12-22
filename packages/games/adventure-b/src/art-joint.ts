@@ -26,6 +26,7 @@ import {
   sector,
   seg,
   standingYou,
+  turned,
   type St
 } from './art';
 
@@ -174,19 +175,24 @@ function inStep(state: St): SVGGElement {
 const HEADING: Readonly<Record<string, number>> = { mark: 0, past: 90, far: 180, near: 270 };
 
 function threeRings(state: St): SVGGElement {
-  const ring = (id: 'ring-a' | 'ring-b' | 'ring-c', body: (cx: number, cy: number, turn: number) => SVGElement[]): SVGGElement => {
+  const ring = (id: 'ring-a' | 'ring-b' | 'ring-c', body: (cx: number, cy: number) => SVGElement[]): SVGGElement => {
     const s = S['three-rings'][id];
     const cx = s.x + s.w / 2;
     const cy = s.y + s.h / 2;
     const st = objectState(state, THREE_RINGS, id);
     const turn = pick(HEADING, st, 0);
-    const [mx, my] = polar(cx, cy, 170, turn);
+    const [mx, my] = polar(cx, cy, 170, 0);
     return g(
       { class: `advb-three-${id}`, 'data-state': st },
-      ...body(cx, cy, turn),
-      // The bright mark on the ring, and a small spoke so its heading reads from afar.
-      line(seg(...polar(cx, cy, 60, turn), ...polar(cx, cy, 140, turn)), LAMP, 6, { opacity: 0.7 }),
-      path(`M${r1(mx)} ${r1(my - 26)}L${r1(mx + 20)} ${r1(my)}L${r1(mx)} ${r1(my + 26)}L${r1(mx - 20)} ${r1(my)}Z`, LAMP, { stroke: SEAM, 'stroke-width': 4 }),
+      turned(
+        turn,
+        cx,
+        cy,
+        ...body(cx, cy),
+        // The bright mark on the ring, and a small spoke so its heading reads from afar.
+        line(seg(...polar(cx, cy, 60, 0), ...polar(cx, cy, 140, 0)), LAMP, 6, { opacity: 0.7 }),
+        path(`M${r1(mx)} ${r1(my - 26)}L${r1(mx + 20)} ${r1(my)}L${r1(mx)} ${r1(my + 26)}L${r1(mx - 20)} ${r1(my)}Z`, LAMP, { stroke: SEAM, 'stroke-width': 4 })
+      ),
       // The pointer over the ring.
       path(poly([[cx - 22, cy - 238], [cx + 22, cy - 238], [cx, cy - 204]]), AMBER, { stroke: SEAM, 'stroke-width': 3 })
     );
@@ -201,9 +207,9 @@ function threeRings(state: St): SVGGElement {
     ellipse(800, 430, 760, 120, 'url(#advb-tr-glow)', { opacity: 0.6 }),
     line(seg(0, 430, 1600, 430), LAMP, 7, { opacity: 0.8 }),
     path(range(3).map((i) => poly([[250 + i * 490, 760], [280 + i * 490, 640], [340 + i * 490, 640], [370 + i * 490, 760]])).join(''), STEEL_D, { stroke: SEAM, 'stroke-width': 4 }),
-    ring('ring-a', (cx, cy, turn) => [line(ell(cx, cy, 170, 170), STEEL_L, 46), line(ell(cx, cy, 192, 192) + ell(cx, cy, 148, 148), SEAM, 4), path(range(12).map((i) => ell(...polar(cx, cy, 170, turn + 15 + i * 30), 6, 6)).join(''), SEAM)]),
-    ring('ring-b', (cx, cy, turn) => [line(ell(cx, cy, 170, 170), PALE_D, 40, { opacity: 0.7 }), line(ell(cx, cy, 190, 190) + ell(cx, cy, 150, 150) + ell(cx + 10, cy - 8, 196, 196), PALE, 4), line(range(4).map((i) => seg(...polar(cx, cy, 152, turn + 45 + i * 90), ...polar(cx, cy, 188, turn + 45 + i * 90))).join(''), PALE, 6)]),
-    ring('ring-c', (cx, cy, turn) => [line(ell(cx, cy, 170, 170), BRASS, 44), path(range(16).map((i) => sector(cx, cy, 190, 206, turn + 6 + i * 22.5, turn + 17 + i * 22.5)).join(''), BRASS, { stroke: BRASS_D, 'stroke-width': 2 }), line(ell(cx, cy, 148, 148) + ell(cx, cy, 160, 160), BRASS_D, 4)]),
+    ring('ring-a', (cx, cy) => [line(ell(cx, cy, 170, 170), STEEL_L, 46), line(ell(cx, cy, 192, 192) + ell(cx, cy, 148, 148), SEAM, 4), path(range(12).map((i) => ell(...polar(cx, cy, 170, 15 + i * 30), 6, 6)).join(''), SEAM)]),
+    ring('ring-b', (cx, cy) => [line(ell(cx, cy, 170, 170), PALE_D, 40, { opacity: 0.7 }), line(ell(cx, cy, 190, 190) + ell(cx, cy, 150, 150) + ell(cx + 10, cy - 8, 196, 196), PALE, 4), line(range(4).map((i) => seg(...polar(cx, cy, 152, 45 + i * 90), ...polar(cx, cy, 188, 45 + i * 90))).join(''), PALE, 6)]),
+    ring('ring-c', (cx, cy) => [line(ell(cx, cy, 170, 170), BRASS, 44), path(range(16).map((i) => sector(cx, cy, 190, 206, 6 + i * 22.5, 17 + i * 22.5)).join(''), BRASS, { stroke: BRASS_D, 'stroke-width': 2 }), line(ell(cx, cy, 148, 148) + ell(cx, cy, 160, 160), BRASS_D, 4)]),
     effectOf(state, THREE_RINGS, 'ring-b') === 'hold' ? brace(b.x + b.w / 2, b.y + b.h / 2, 222, 222) : g({}),
     effectOf(state, THREE_RINGS, 'ring-c') === 'hold' ? brace(c.x + c.w / 2, c.y + c.h / 2, 222, 222) : g({}),
     path(standingYou(540, 860, 1), SKIN, { stroke: SEAM, 'stroke-width': 3 }),

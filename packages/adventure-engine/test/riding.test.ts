@@ -38,15 +38,17 @@ const compileErrors = (adv: Adventure): string => {
 const ON_QUAY = CRANE_WALKTHROUGH.slice(0, 2);
 /** The crate has landed (beat 3, jib over the hook's place). */
 const LANDED: readonly Action[] = [...ON_QUAY, { a: 'wait', beats: 3 }];
-/** The cargo lies on the fallen crate (beat 4, jib clear). */
+/** The cargo lies on the fallen crate (beat 3, your hands busy with it for a beat). */
 const LOADED: readonly Action[] = [...LANDED, { a: 'useItem', item: 'cargo', hs: 'crate' }];
-const rewindCrate = (k: number): Action => ({ a: 'power', power: 'rewind', obj: 'crate', k });
+const REWIND: Action = { a: 'power', power: 'rewind', obj: 'crate' };
+/** Rewinds the crate for `beats` beats: that many changes back. */
+const rewound = (c: Compiled, s: AdventureState, beats: number): AdventureState => play(c, [REWIND, { a: 'wait', beats }], s);
 
 describe('riding (rule T4): loose things ride along with the object they rest on', () => {
   it('rewinding the crate to the hook carries the cargo lying on it up: the room is solved', () => {
     const s = play(cc(), LOADED);
     expect([stateOf(s, 'crate'), stateOf(s, 'load')]).toEqual(['ground', 'crate']);
-    const r = step(cc(), s, rewindCrate(2));
+    const r = step(cc(), rewound(cc(), s, 1), { a: 'wait', beats: 1 });
     expect(r.out.ok && r.out.text).toEqual(['room.lift.solved.0', 'ending.delivered']);
     expect(r.state.scene).toBe('loft');
     expect(r.state.used).toEqual(['cargo']);
@@ -54,16 +56,16 @@ describe('riding (rule T4): loose things ride along with the object they rest on
   });
 
   it('the loose thing follows the host on every move: rewound to mid-fall, then falling again by its own process', () => {
-    const s1 = step(cc(), play(cc(), LOADED), rewindCrate(1)).state;
+    const s1 = play(cc(), [{ a: 'release', obj: 'crate' }], rewound(cc(), play(cc(), LOADED), 1));
     expect([stateOf(s1, 'crate'), stateOf(s1, 'load')]).toEqual(['falling', 'crate']);
-    expect(run(s1)?.history.crate).toEqual([0, 2]);
+    expect(run(s1)?.history.crate).toEqual([0, 1]);
     const s2 = step(cc(), s1, { a: 'wait', beats: 1 }).state;
     expect([stateOf(s2, 'crate'), stateOf(s2, 'load')]).toEqual(['ground', 'crate']);
-    expect(run(s2)?.history.crate).toEqual([0, 2, 4]);
+    expect(run(s2)?.history.crate).toEqual([0, 1, 2]);
   });
 
   it('without the cargo on it, the crate rises alone and falls again', () => {
-    const s = step(cc(), play(cc(), [...LANDED, { a: 'wait', beats: 1 }]), rewindCrate(2)).state;
+    const s = rewound(cc(), play(cc(), LANDED), 2);
     expect([stateOf(s, 'crate'), stateOf(s, 'load')]).toEqual(['hook', 'none']);
     expect(run(s)).not.toBeNull();
     expect(stateOf(step(cc(), s, { a: 'wait', beats: 2 }).state, 'crate')).toBe('ground');
@@ -72,7 +74,7 @@ describe('riding (rule T4): loose things ride along with the object they rest on
   it('items you carry are never pulled back: rewinds leave the inventory, used items and flags alone', () => {
     const s = play(cc(), LOADED);
     expect(s.items).toEqual(['cargo']);
-    const r = step(cc(), s, rewindCrate(1));
+    const r = { state: rewound(cc(), s, 1) };
     expect(r.state.items).toEqual(['cargo']);
     expect(r.state.used).toEqual([]);
     expect(r.state.flags).toEqual(s.flags);
@@ -90,8 +92,8 @@ describe('riding (rule T4): loose things ride along with the object they rest on
       const s = play(cc(), pathTo(x, i));
       for (const a of available(cc(), s)) {
         if (a.a !== 'power' || a.power !== 'rewind') continue;
-        const r = step(cc(), s, a);
-        expect(r.out.ok).toBe(true);
+        expect(step(cc(), s, a).out.ok).toBe(true);
+        const r = step(cc(), step(cc(), s, a).state, { a: 'wait', beats: 1 });
         if (!run(r.state)) {
           // Solved: only the stage's own effects changed the world.
           expect(r.state.used).toEqual(['cargo']);
@@ -107,49 +109,55 @@ describe('riding (rule T4): loose things ride along with the object they rest on
 });
 
 describe('a rewind into a place where something solid now is, is refused (rule T4)', () => {
-  it('back to the hook while the jib is over it: the blocked text, no beat, nothing else changes', () => {
-    const s = play(cc(), [...LANDED.slice(0, 2), { a: 'wait', beats: 2 }]);
+  it('back to the hook while the jib is over it: the crate stops before it, with the blocked text, and falls again', () => {
+    const s = play(cc(), [...ON_QUAY, { a: 'wait', beats: 2 }]);
     expect(stateOf(s, 'jib')).toBe('over');
-    const r = step(cc(), s, rewindCrate(2));
+    // Asked for at mid-fall, it is refused outright: no time passes, nothing else changes.
+    const mid = play(cc(), [...ON_QUAY, { a: 'wait', beats: 2 }, REWIND, { a: 'wait', beats: 1 }, { a: 'release', obj: 'crate' }]);
+    expect([stateOf(mid, 'crate'), stateOf(mid, 'jib')]).toEqual(['falling', 'over']);
+    const r = step(cc(), mid, REWIND);
     expect(r.out.ok && r.out.text).toEqual(['obj.crate.blocked.0']);
-    expect({ ...r.state, log: s.log, actions: s.actions }).toEqual(s);
+    expect({ ...r.state, log: mid.log, actions: mid.actions }).toEqual(mid);
+    // On the way there, it stops.
+    const on = step(cc(), rewound(cc(), s, 1), { a: 'wait', beats: 1 });
+    expect(on.out.ok && on.out.text).toEqual(['obj.crate.blocked.0']);
+    expect([stateOf(on.state, 'crate'), run(on.state)?.effects]).toEqual(['falling', {}]);
+    expect(stateOf(play(cc(), [{ a: 'wait', beats: 1 }], on.state), 'crate')).toBe('ground');
   });
 
   it('back to mid-fall is not refused: the block names its target state', () => {
-    const s = play(cc(), [...LANDED.slice(0, 2), { a: 'wait', beats: 2 }]);
-    const r = step(cc(), s, rewindCrate(1));
+    const s = play(cc(), [...ON_QUAY, { a: 'wait', beats: 2 }]);
+    const r = step(cc(), s, REWIND);
     expect(r.out.ok && r.out.text).toEqual([]);
-    expect(stateOf(r.state, 'crate')).toBe('falling');
-    expect(run(r.state)?.beat).toBe(3);
+    const back = play(cc(), [{ a: 'wait', beats: 1 }], r.state);
+    expect(stateOf(back, 'crate')).toBe('falling');
+    expect(run(back)?.ticks).toBe(12);
   });
 
   it('once the jib has swung clear, the same rewind goes through', () => {
-    const s = play(cc(), [...LANDED.slice(0, 2), { a: 'wait', beats: 4 }]);
-    expect(stateOf(s, 'jib')).toBe('clear');
-    expect(stateOf(step(cc(), s, rewindCrate(2)).state, 'crate')).toBe('hook');
+    const s = play(cc(), [...ON_QUAY, { a: 'wait', beats: 3 }]);
+    expect(stateOf(rewound(cc(), s, 2), 'crate')).toBe('hook');
   });
 
   it('an entry without `when` refuses rewinds into its states always; other powers are not concerned', () => {
     const adv = withObject('crate', (o) => ({ ...o, holdable: true, blocked: [{ power: 'rewind', into: ['falling'] }, { power: 'hold', when: { obj: 'jib', is: 'over' } }] }));
     const c = compile({ ...adv, start: { ...adv.start, flags: { ...adv.start.flags, 'p-hold': 1 } }, flags: { ...adv.flags, 'p-hold': { max: 1 } }, time: { ...(adv.time as NonNullable<Adventure['time']>), powers: { rewind: 'p-rewind', hold: 'p-hold' } } });
     const s = play(c, LANDED);
-    expect(step(c, s, rewindCrate(1)).out).toEqual({ ok: true, text: ['obj.crate.blocked.0'], events: [] });
-    expect(stateOf(step(c, s, rewindCrate(2)).state, 'crate')).toBe('hook');
+    expect(step(c, s, REWIND).out).toEqual({ ok: true, text: ['obj.crate.blocked.0'], events: [] });
     // The jib is over the hook: hold is refused by the second entry, the first (rewind into falling) is skipped.
     expect(step(c, s, { a: 'power', power: 'hold', obj: 'crate' }).out).toEqual({ ok: true, text: ['obj.crate.blocked.1'], events: [] });
   });
 
   it('an entry without `into` refuses rewinds into any state (T1 behaviour unchanged)', () => {
     const c = compile(withObject('crate', (o) => ({ ...o, blocked: [{ power: 'rewind', when: { obj: 'jib', is: 'over' } }] })));
-    const s = play(c, [...LANDED.slice(0, 2), { a: 'wait', beats: 2 }]);
-    expect(step(c, s, rewindCrate(1)).out).toEqual({ ok: true, text: ['obj.crate.blocked.0'], events: [] });
-    expect(step(c, s, rewindCrate(2)).out).toEqual({ ok: true, text: ['obj.crate.blocked.0'], events: [] });
+    const s = play(c, [...ON_QUAY, { a: 'wait', beats: 2 }]);
+    expect(step(c, s, REWIND).out).toEqual({ ok: true, text: ['obj.crate.blocked.0'], events: [] });
   });
 });
 
 describe('riding: saves', () => {
   it('a state with the cargo on the rewound crate survives JSON, validates and hashes the same', () => {
-    const s = step(cc(), play(cc(), LOADED), rewindCrate(1)).state;
+    const s = rewound(cc(), play(cc(), LOADED), 1);
     const back = JSON.parse(JSON.stringify(s)) as AdventureState;
     expect(isValidAdventureState(cc(), back)).toBe(true);
     expect(stateHash(back)).toBe(stateHash(s));
@@ -161,7 +169,7 @@ describe('riding: saves', () => {
   it('rejects a loose thing out of range, like any object', () => {
     const s = play(cc(), LOADED);
     const bad = JSON.parse(JSON.stringify(s)) as AdventureState;
-    (bad.time?.room as NonNullable<ReturnType<typeof run>>).objects.load = 4;
+    (bad.time?.room as NonNullable<ReturnType<typeof run>>).objects.load = 16;
     expect(isValidAdventureState(cc(), bad)).toBe(false);
   });
 });
@@ -236,7 +244,7 @@ describe('riding: the independent interpreter agrees with the engine', () => {
     const interp = new Map(moves(c, abs).map((m) => [JSON.stringify(m.action), keyOf(m.next)]));
     const seen = new Set<string>();
     for (const a of available(c, s)) {
-      if (a.a === 'select' || a.a === 'hint') continue;
+      if (a.a === 'select' || a.a === 'hint' || a.a === 'tick' || (a.a === 'wait' && a.beats > 1)) continue;
       const r = step(c, s, a);
       const k = JSON.stringify(a);
       const silentExamine = a.a === 'examine' && interp.get(k) === undefined && r.out.ok && keyOf(abstractOf(r.state)) === keyOf(abs);
@@ -290,14 +298,18 @@ describe('riding: the independent interpreter agrees with the engine', () => {
   });
 
   it('the interpreter refuses exactly the rewinds into a blocked state', () => {
-    const s = play(cc(), [...LANDED.slice(0, 2), { a: 'wait', beats: 2 }]);
-    const out = new Map(moves(cc(), abstractOf(s)).map((m) => [JSON.stringify(m.action), m]));
-    const back2 = out.get(JSON.stringify(rewindCrate(2)));
-    const back1 = out.get(JSON.stringify(rewindCrate(1)));
-    expect(back2?.fired).toEqual(['obj.crate.blocked.0']);
-    expect(back2 && keyOf(back2.next)).toBe(keyOf(abstractOf(s)));
-    expect(back1?.fired).not.toContain('obj.crate.blocked.0');
-    expect(back1?.next.room?.objects.crate).toBe(2);
+    const s = play(cc(), [...ON_QUAY, { a: 'wait', beats: 2 }]);
+    const rewindIn = (x: AdventureState) => moves(cc(), abstractOf(x)).find((m) => JSON.stringify(m.action) === JSON.stringify(REWIND));
+    // From the ground it starts: mid-fall is free. At mid-fall it is refused: the jib is over the hook.
+    expect(rewindIn(s)?.fired).not.toContain('obj.crate.blocked.0');
+    expect(rewindIn(s)?.next.room?.effects).toEqual({ crate: 'rewind' });
+    const mid = play(cc(), [{ a: 'release', obj: 'crate' }], rewound(cc(), s, 1));
+    expect(rewindIn(mid)?.fired).toEqual(['obj.crate.blocked.0']);
+    expect(rewindIn(mid) && keyOf(rewindIn(mid)!.next)).toBe(keyOf(abstractOf(mid)));
+    // Under way, the interpreter stops it as the engine does.
+    const wait = moves(cc(), abstractOf(rewound(cc(), s, 1))).find((m) => m.action.a === 'wait');
+    expect(wait?.fired).toContain('obj.crate.blocked.0');
+    expect(wait?.next.room?.effects).toEqual({});
   });
 });
 

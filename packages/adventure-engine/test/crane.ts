@@ -28,7 +28,7 @@ export const LIFT: TimeRoom = {
       rewindable: true,
       blocked: [{ power: 'rewind', into: ['hook'], when: { obj: 'jib', is: 'over' } }]
     },
-    // Four sub-steps per state: two beats clear, two beats over the hook's place.
+    // Every 4 half beats: two beats clear, two beats over the hook's place.
     { id: 'jib', hs: 'jib', states: ['clear', 'over'], next: { clear: 'over', over: 'clear' }, every: 4 },
     // A loose thing: lying on the crate it goes wherever the crate goes.
     { id: 'load', hs: 'load', states: ['none', 'crate'], next: { none: 'none', crate: 'crate' }, restsOn: { crate: 'crate' } }
@@ -81,8 +81,12 @@ export const cc = (): Compiled => (compiled ??= compile(CRANE));
 export const CRANE_WALKTHROUGH: readonly Action[] = [
   { a: 'take', hs: 'cargo' },
   { a: 'use', hs: 'quay-gate' },
-  // The crate lands at beat 2; placing the cargo at beat 4 leaves the jib clear of the hook for the rewind.
-  { a: 'wait', beats: 3 },
+  // The crate lands at beat 2; rewound at beat 3, it comes to the hook at beat 5, when the jib is clear of it.
+  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 1 },
   { a: 'useItem', item: 'cargo', hs: 'crate' },
-  { a: 'power', power: 'rewind', obj: 'crate', k: 2 }
+  { a: 'power', power: 'rewind', obj: 'crate' },
+  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 1 }
 ];

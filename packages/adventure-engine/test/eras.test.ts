@@ -31,9 +31,9 @@ const compileErrors = (adv: Adventure): string => {
 /** In the past, right after story travel. */
 const PAST = ERAS_WALKTHROUGH.slice(0, 1);
 /** Back in the past hall with the seedling rooted. */
-const PLANTED = ERAS_WALKTHROUGH.slice(0, 4);
+const PLANTED = ERAS_WALKTHROUGH.slice(0, 5);
 /** Back now, before going down. */
-const BACK = ERAS_WALKTHROUGH.slice(0, 5);
+const BACK = ERAS_WALKTHROUGH.slice(0, 6);
 
 describe('eras: story travel (§ 9.1, § 9.6)', () => {
   it('moves to the same location in the target era and reports the new era', () => {
@@ -314,7 +314,7 @@ describe('eras: the independent interpreter agrees with the engine', () => {
     const interp = new Map(moves(c, abs).map((m) => [JSON.stringify(m.action), keyOf(m.next)]));
     const seen = new Set<string>();
     for (const a of available(c, s)) {
-      if (a.a === 'select' || a.a === 'hint') continue;
+      if (a.a === 'select' || a.a === 'hint' || a.a === 'tick' || (a.a === 'wait' && a.beats > 1)) continue;
       const r = step(c, s, a);
       const k = JSON.stringify(a);
       const silentExamine = a.a === 'examine' && interp.get(k) === undefined && r.out.ok && keyOf(abstractOf(r.state)) === keyOf(abs);
@@ -367,7 +367,7 @@ describe('eras: the checker', () => {
     expect(r.warnings).toEqual([]);
     expect(r.metrics.shortestSolution).toBe(ERAS_WALKTHROUGH.length);
     expect(r.metrics.eraTravels).toBe(2);
-    expect(r.metrics.rooms).toEqual({ 'planter/0': 2 });
+    expect(r.metrics.rooms).toEqual({ 'planter/0': 1 });
   });
 
   it('reports no era metric for adventures without eras', () => {
@@ -486,7 +486,7 @@ describe('eras: the checker, exact metrics and reports', () => {
     // Shortest: store, back, clock (now → future); the first moves stay in the era.
     const r = checkAdventure(THREE);
     expect(r.metrics.shortestSolution).toBe(3);
-    expect(r.metrics.endings).toEqual({ found: 6, ahead: 3 });
+    expect(r.metrics.endings).toEqual({ found: 7, ahead: 3 });
     expect(r.metrics.eraTravels).toBe(1);
   });
 
@@ -590,9 +590,9 @@ describe('eras: the independent interpreter, edge cases', () => {
       endings: [{ id: 'found', when: { visited: 'vault-past' } }]
     };
     const c = compile(adv);
-    const s = abstractOf({ ...play(c, ERAS_WALKTHROUGH.slice(0, 5)), scene: 'vault' });
+    const s = abstractOf({ ...play(c, ERAS_WALKTHROUGH.slice(0, 6)), scene: 'vault' });
     expect(moves(c, s).find((m) => m.action.a === 'use' && m.action.hs === 'jump')?.next.scene).toBe('vault-past');
-    expect(step(c, { ...play(c, ERAS_WALKTHROUGH.slice(0, 5)), scene: 'vault' }, { a: 'use', hs: 'jump' }).state.scene).toBe('vault-past');
+    expect(step(c, { ...play(c, ERAS_WALKTHROUGH.slice(0, 6)), scene: 'vault' }, { a: 'use', hs: 'jump' }).state.scene).toBe('vault-past');
   });
 
   it('story travel without a matching place stays put (forged content; the interpreter must not throw)', () => {

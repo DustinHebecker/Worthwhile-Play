@@ -85,6 +85,12 @@ const differs = (a: AState, b: AState, atom: string): boolean => {
   return a.room?.objects[id] !== b.room?.objects[id];
 };
 
+/**
+ * Whether an action waits for busy hands first (time rooms): the room goes on meanwhile, so what the state before says
+ * about its rule, and what changed, prove nothing. The same action is explored from the state after the wait as well.
+ */
+const delayed = (s: AState, a: Action): boolean => (s.room?.busy ?? 0) > 0 && (a.a === 'use' || a.a === 'take' || a.a === 'useItem');
+
 /** The rule list an action on a hotspot runs (see `ruleLists`), or undefined for other actions. */
 const listOf = (hs: Hotspot, a: Action): [string, readonly Rule[] | undefined] | undefined => {
   if (a.a === 'take' || a.a === 'use' || a.a === 'talk') return [a.a, hs.on?.[a.a]];
@@ -114,7 +120,7 @@ export function staleExamine(c: Compiled, x: Exploration, show: (path: readonly 
     const here = byScene.get(s.scene);
     if (!here) return;
     for (const [a, j] of x.edges[i] ?? []) {
-      if (!('hs' in a)) continue;
+      if (!('hs' in a) || delayed(s, a)) continue;
       const found = here.find(([hs]) => hs.id === a.hs);
       const run = found && listOf(found[0], a);
       if (!found || !run) continue;
@@ -152,7 +158,7 @@ interface Source {
 
 /** Whether a move from `s` ran rule `n` of the hotspot's list `label` (see `ruleLists`). */
 const runs = (c: Compiled, hs: Hotspot, label: string, n: number) => (s: AState, a: Action): boolean => {
-  if (!('hs' in a) || a.hs !== hs.id) return false;
+  if (!('hs' in a) || a.hs !== hs.id || delayed(s, a)) return false;
   const run = a.a === 'examine' ? (['examine', hs.on?.examine] as const) : listOf(hs, a);
   if (!run || run[0] !== label) return false;
   return (run[1] ?? []).findIndex((r) => r.when === undefined || test(r.when, s, c)) === n;

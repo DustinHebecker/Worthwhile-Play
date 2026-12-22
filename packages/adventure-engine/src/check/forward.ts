@@ -88,7 +88,7 @@ export function sameModuloLater(a: AState, b: AState, later: Pick<Later, 'flagSe
   const ra = a.room;
   const rb = b.room;
   if (ra === null || rb === null) return ra === rb;
-  if (ra.id !== rb.id || !sameRecord(ra.objects, rb.objects) || !sameRecord(ra.effects, rb.effects)) return false;
+  if (ra.id !== rb.id || ra.busy !== rb.busy || !sameRecord(ra.objects, rb.objects) || !sameRecord(ra.effects, rb.effects)) return false;
   const ha = Object.keys(ra.history);
   return ha.length === Object.keys(rb.history).length && ha.every((k) => {
     const x = ra.history[k] as number[];

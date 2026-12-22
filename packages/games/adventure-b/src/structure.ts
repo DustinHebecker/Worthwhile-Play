@@ -116,12 +116,11 @@ const SHUTTER = ['open', 'lowering', 'low', 'shut'] as const;
 export const LAB: TimeRoom = {
   id: 'lab',
   scene: 'lab',
-  realtime: true,
   objects: [
     { id: 'plate', hs: 'plate', states: ['pressed', 'free'], next: stay(['pressed', 'free']) },
     { id: 'core', hs: 'core', states: ['clamped', 'loose', 'carried'], next: stay(['clamped', 'loose', 'carried']) },
     // Marked for slow only: hold does not reach it (the device says so).
-    { id: 'shutter', hs: 'shutter', states: SHUTTER, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, scalable: true, trigger: { obj: 'plate', is: 'free' } },
+    { id: 'shutter', hs: 'shutter', states: SHUTTER, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, scalable: 'slow', trigger: { obj: 'plate', is: 'free' } },
     { id: 'you', hs: 'doorway', states: ['inside', 'out'], next: stay(['inside', 'out']) }
   ],
   stages: [
@@ -135,7 +134,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 12,
+  contentVersion: 13,
   // One story travel per chapter turn of the planned 13 chapters (owner 2026-12-08), plus a little room (§ 9.1).
   maxEraTravels: 14,
   start: { scene: 'bay', items: ['tuner'] },

@@ -4,9 +4,9 @@ exports[`the checker reports exactly what it reported before its speed-up > cran
 {
   "errors": [],
   "metrics": {
-    "edges": 561,
+    "edges": 371,
     "endings": {
-      "delivered": 5,
+      "delivered": 9,
     },
     "minCapacity": {
       "lift/0": 0,
@@ -17,8 +17,8 @@ exports[`the checker reports exactly what it reported before its speed-up > cran
     "rooms": {
       "lift/0": 5,
     },
-    "shortestSolution": 5,
-    "states": 23,
+    "shortestSolution": 9,
+    "states": 66,
   },
   "warnings": [],
 }
@@ -28,9 +28,9 @@ exports[`the checker reports exactly what it reported before its speed-up > eras
 {
   "errors": [],
   "metrics": {
-    "edges": 274,
+    "edges": 186,
     "endings": {
-      "found": 6,
+      "found": 7,
     },
     "eraTravels": 2,
     "minCapacity": {
@@ -40,10 +40,10 @@ exports[`the checker reports exactly what it reported before its speed-up > eras
       "planter/0": 1,
     },
     "rooms": {
-      "planter/0": 2,
+      "planter/0": 1,
     },
-    "shortestSolution": 6,
-    "states": 24,
+    "shortestSolution": 7,
+    "states": 40,
   },
   "warnings": [],
 }
@@ -52,12 +52,12 @@ exports[`the checker reports exactly what it reported before its speed-up > eras
 exports[`the checker reports exactly what it reported before its speed-up > eras, a later-era fact read in the past (P13) 1`] = `
 {
   "errors": [
-    "forward causality (P13): in 16 state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "past" after: {"a":"use","hs":"console"}",
+    "forward causality (P13): in 32 state(s) of an earlier era, what the player can do depends on facts of a later era; first in era "past" after: {"a":"use","hs":"console"}",
   ],
   "metrics": {
-    "edges": 293,
+    "edges": 221,
     "endings": {
-      "found": 6,
+      "found": 7,
     },
     "eraTravels": 2,
     "minCapacity": {
@@ -67,10 +67,10 @@ exports[`the checker reports exactly what it reported before its speed-up > eras
       "planter/0": 1,
     },
     "rooms": {
-      "planter/0": 2,
+      "planter/0": 1,
     },
-    "shortestSolution": 6,
-    "states": 24,
+    "shortestSolution": 7,
+    "states": 40,
   },
   "warnings": [],
 }
@@ -96,9 +96,9 @@ exports[`the checker reports exactly what it reported before its speed-up > stat
 {
   "errors": [],
   "metrics": {
-    "edges": 19074,
+    "edges": 4408,
     "endings": {
-      "restored": 16,
+      "restored": 20,
     },
     "minCapacity": {
       "duct/0": 1,
@@ -113,13 +113,13 @@ exports[`the checker reports exactly what it reported before its speed-up > stat
       "lab/0": 1,
     },
     "rooms": {
-      "duct/0": 5,
+      "duct/0": 3,
       "garden/0": 3,
       "garden/1": 1,
-      "lab/0": 4,
+      "lab/0": 2,
     },
-    "shortestSolution": 16,
-    "states": 636,
+    "shortestSolution": 20,
+    "states": 540,
   },
   "warnings": [],
 }
@@ -129,9 +129,9 @@ exports[`the checker reports exactly what it reported before its speed-up > stat
 {
   "errors": [],
   "metrics": {
-    "edges": 19074,
+    "edges": 4408,
     "endings": {
-      "restored": 16,
+      "restored": 20,
     },
     "minCapacity": {
       "duct/0": 1,
@@ -146,13 +146,13 @@ exports[`the checker reports exactly what it reported before its speed-up > stat
       "lab/0": 1,
     },
     "rooms": {
-      "duct/0": 5,
+      "duct/0": 3,
       "garden/0": 3,
       "garden/1": 1,
-      "lab/0": 4,
+      "lab/0": 2,
     },
-    "shortestSolution": 16,
-    "states": 636,
+    "shortestSolution": 20,
+    "states": 540,
   },
   "warnings": [],
 }
@@ -162,9 +162,9 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
 {
   "errors": [],
   "metrics": {
-    "edges": 1563,
+    "edges": 703,
     "endings": {
-      "through": 6,
+      "through": 7,
     },
     "minCapacity": {
       "twin/0": 2,
@@ -173,10 +173,10 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
       "twin/0": 1,
     },
     "rooms": {
-      "twin/0": 5,
+      "twin/0": 3,
     },
-    "shortestSolution": 6,
-    "states": 55,
+    "shortestSolution": 7,
+    "states": 103,
   },
   "warnings": [],
 }
@@ -186,16 +186,15 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
 {
   "errors": [
     "ending "through" is unreachable",
-    "dead end: 38 reachable state(s) can no longer reach an ending; shortest way into one: (start)",
+    "dead end: 74 reachable state(s) can no longer reach an ending; shortest way into one: (start)",
     "never shown: "hs.duct.crawl.use.0" (its rule, option or chapter can never fire)",
     "never shown: "ending.through" (its rule, option or chapter can never fire)",
     "never shown: "room.twin.solved.0" (its rule, option or chapter can never fire)",
-    "never shown: "obj.passage.inside" (no beat ever ends with the time object in this state)",
     "never shown: "obj.passage.through" (no beat ever ends with the time object in this state)",
     "time room "twin" stage 0 cannot be solved from its entry state, reached by: {"a":"use","hs":"door"}",
   ],
   "metrics": {
-    "edges": 1059,
+    "edges": 459,
     "endings": {
       "through": -1,
     },
@@ -203,7 +202,7 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
     "minPowers": {},
     "rooms": {},
     "shortestSolution": -1,
-    "states": 38,
+    "states": 74,
   },
   "warnings": [
     "goal "twin" is never done",
@@ -215,9 +214,9 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
 {
   "errors": [],
   "metrics": {
-    "edges": 3053,
+    "edges": 1571,
     "endings": {
-      "through": 6,
+      "through": 7,
     },
     "minCapacity": {
       "twin/0": 2,
@@ -226,10 +225,10 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
       "twin/0": 2,
     },
     "rooms": {
-      "twin/0": 7,
+      "twin/0": 3,
     },
-    "shortestSolution": 6,
-    "states": 103,
+    "shortestSolution": 7,
+    "states": 199,
   },
   "warnings": [],
 }
@@ -239,9 +238,9 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
 {
   "errors": [],
   "metrics": {
-    "edges": 1563,
+    "edges": 703,
     "endings": {
-      "through": 6,
+      "through": 7,
     },
     "minCapacity": {
       "twin/0": 2,
@@ -250,10 +249,10 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
       "twin/0": 1,
     },
     "rooms": {
-      "twin/0": 5,
+      "twin/0": 3,
     },
-    "shortestSolution": 6,
-    "states": 55,
+    "shortestSolution": 7,
+    "states": 103,
   },
   "warnings": [],
 }
@@ -282,7 +281,7 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
     "time room "twin" stage 0 can still be solved with capacity 1, below its needs.capacity 2 (P16); entered by: {"a":"use","hs":"lever"} → {"a":"use","hs":"door"}",
   ],
   "metrics": {
-    "edges": 3488,
+    "edges": 1492,
     "endings": {
       "through": 6,
     },
@@ -293,10 +292,10 @@ exports[`the checker reports exactly what it reported before its speed-up > twin
       "twin/0": 1,
     },
     "rooms": {
-      "twin/0": 5,
+      "twin/0": 3,
     },
     "shortestSolution": 6,
-    "states": 122,
+    "states": 218,
   },
   "warnings": [],
 }

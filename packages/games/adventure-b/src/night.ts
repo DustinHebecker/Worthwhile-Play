@@ -29,7 +29,7 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   hasten the frost at once (with one effect, no way — P16).
  * - The chief, shown the deduction, the cap and the key (P2: a topic), takes the spare key back for the anchor vault and
  *   opens the rig's service hatch (only because the anchor is tuned to the circle: link `night-anchor`, T7).
- * - **Inside the rig** (`night-rig`, time room, real time, **hold + slow + hasten at once, capacity 3**): the interlock
+ * - **Inside the rig** (`night-rig`, time room, **hold + slow + hasten at once, capacity 3**): the interlock
  *   switch is seen through a frosted sight glass. The glass clears only hastened (four hastened beats); whenever the
  *   inner ring's gap turns away it frosts again (the run's warmth reaches it only through the gap), so the ring must be
  *   held; the coolant vent puffs every third beat and frosts a glass that is not yet clear, so it must be slowed — three
@@ -120,10 +120,10 @@ export const NIGHT_LAB: TimeRoom = {
   // What the checker proves (P15/P16): slow and hasten, both at once.
   needs: { powers: 2, capacity: 2 },
   objects: [
-    // The frost on the bench's glass cover: on its own it would take hours to thaw (rest states). Marked for slow and hasten.
-    { id: 'frost', hs: 'cover', states: FROST, next: { iced: 'thawing', thawing: 'clear', clear: 'clear' }, every: 8, rest: ['iced', 'thawing'], scalable: true },
-    // The run's heat shutter over the doorway, coming down from the moment you step in. Marked for slow and hasten.
-    { id: 'night-shutter', hs: 'shutter', states: SHUTTER, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, scalable: true },
+    // The frost on the bench's glass cover: on its own it would take hours to thaw (rest states). Marked for hasten.
+    { id: 'frost', hs: 'cover', states: FROST, next: { iced: 'thawing', thawing: 'clear', clear: 'clear' }, every: 8, rest: ['iced', 'thawing'], scalable: 'hasten' },
+    // The run's heat shutter over the doorway, coming down from the moment you step in. Marked for slow.
+    { id: 'night-shutter', hs: 'shutter', states: SHUTTER, next: { open: 'lowering', lowering: 'low', low: 'shut', shut: 'shut' }, scalable: 'slow' },
     // The spare key under the cover (not marked).
     { id: 'spare-key', hs: 'key', states: ['covered', 'bared', 'carried'], next: stay(['covered', 'bared', 'carried']) },
     // You (not marked).
@@ -158,14 +158,13 @@ export const NIGHT_RIG: TimeRoom = {
   scene: 'night-rig',
   // What the checker proves (P15/P16): three distinct powers, three effects at once.
   needs: { powers: 3, capacity: 3 },
-  realtime: true,
   objects: [
-    // The sight glass of the interlock housing, frosted by the coolant: it clears only hastened. Marked for slow and hasten.
-    { id: 'glass', hs: 'glass', states: GLASS, next: { frosted: 'misted', misted: 'thin', thin: 'thinner', thinner: 'clear', clear: 'clear' }, every: 8, rest: ['frosted', 'misted', 'thin', 'thinner'], scalable: true },
+    // The sight glass of the interlock housing, frosted by the coolant: it clears only hastened. Marked for hasten.
+    { id: 'glass', hs: 'glass', states: GLASS, next: { frosted: 'misted', misted: 'thin', thin: 'thinner', thinner: 'clear', clear: 'clear' }, every: 8, rest: ['frosted', 'misted', 'thin', 'thinner'], scalable: 'hasten' },
     // The rig's inner ring turns; its gap lines up with the hatch every other beat. Marked for hold only.
     { id: 'inner', hs: 'inner', states: INNER, next: loop(INNER), holdable: true },
-    // The coolant vent breathes every third beat. Marked for slow and hasten.
-    { id: 'vent', hs: 'vent', states: VENT, next: loop(VENT), scalable: true }
+    // The coolant vent breathes every third beat. Marked for slow.
+    { id: 'vent', hs: 'vent', states: VENT, next: loop(VENT), scalable: 'slow' }
   ],
   rules: [
     // A puff of coolant frosts a glass that is not yet clear; so does the cold whenever the gap turns away.

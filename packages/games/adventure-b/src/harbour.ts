@@ -24,11 +24,11 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   gates open, and opening them plus three heaves take four beats, while level lasts three at normal speed. Hasten it
  *   until it rises, release, slow it by the time it comes level. High water presses the gates shut: the harmless
  *   failure (Reset room). Solving raises the capacity to 2 (the story: the shear runs strong around the open lock).
- * - **Harbour wall** (`wall`, time room, real-time, hasten + hold/slow, capacity 2): the brig waits below the wall for
+ * - **Harbour wall** (`wall`, time room, hasten + hold/slow, capacity 2): the brig waits below the wall for
  *   the signal gun, the harbour's sign that the bar is clear; the gunner has lit the fuse. The fog on the bar only moves
- *   while hastened; the fuse burns down before three hastened beats are over. Hasten the fog and slow (or hold) the
+ *   while hastened; the fuse burns down before three hastened beats are over. Hasten the fog and hold (or slow) the
  *   fuse at once. A shot into fog sends the brig back to her anchor (harmless failure; the gunner reloads). The fuse is
- *   marked for hold and slow, not rewind; the fog for slow and hasten. Solving sets the harbour fact `brig-sailed`.
+ *   marked for hold and slow, not rewind; the fog for hasten. Solving sets the harbour fact `brig-sailed`.
  *
  * The chapter ends on the wall (a natural stopping point); then the fold carries the technician forward to the
  * station, changed by what was done here and on the hill (story travel, chapter 4 in `now.ts`).
@@ -139,12 +139,11 @@ export const WALL: TimeRoom = {
   scene: 'wall',
   // What the checker proves (P15/P16): no way round with fewer distinct powers or less capacity.
   needs: { powers: 2, capacity: 2 },
-  realtime: true,
   objects: [
-    // The fog has lain still on the bar since the fold: it moves only while hastened. Marked for slow and hasten.
-    { id: 'fog', hs: 'bar', states: FOG, next: { thick: 'thinning', thinning: 'clearing', clearing: 'clear', clear: 'clear' }, every: 8, rest: ['thick', 'thinning', 'clearing'], scalable: true },
+    // The fog has lain still on the bar since the fold: it moves only while hastened. Marked for hasten.
+    { id: 'fog', hs: 'bar', states: FOG, next: { thick: 'thinning', thinning: 'clearing', clearing: 'clear', clear: 'clear' }, every: 8, rest: ['thick', 'thinning', 'clearing'], scalable: 'hasten' },
     // Lit by the gunner; it fires the gun after two beats at normal speed. Marked for hold and slow (not rewind).
-    { id: 'fuse', hs: 'fuse', states: ['long', 'short', 'fired'], next: { long: 'short', short: 'fired', fired: 'fired' }, holdable: true, scalable: true },
+    { id: 'fuse', hs: 'fuse', states: ['long', 'short', 'fired'], next: { long: 'short', short: 'fired', fired: 'fired' }, holdable: true, scalable: 'slow' },
     // The brig below the wall (not marked: there are people aboard).
     { id: 'ship', hs: 'brig', states: SHIP, next: stay(SHIP) }
   ],

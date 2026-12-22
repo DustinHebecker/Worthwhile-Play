@@ -4,9 +4,9 @@ import { compile, type Action, type Adventure, type Hotspot, type TimeRoom } fro
  * Time-room fixture (design § 9.7, examples 1–3): a station hall with three rooms.
  *
  * - **duct** (hold): a marked fan cycles p0 → p1 → p2 → p3, one phase per beat; only p2 leaves a gap. Crawling in
- *   at p2 and on through takes two actions; if the fan turns meanwhile, it pushes you back (a room rule). Hold
- *   it at p2, crawl twice. Solving returns you to the hall.
- * - **lab** (slow, real-time): stepping off the pressure plate starts the shutter (open → half → shut, one step per beat);
+ *   at p2 and on through takes two actions, a beat apart; if the fan turns meanwhile, it pushes you back (a room rule).
+ *   Hold it at p2, crawl twice. Solving returns you to the hall.
+ * - **lab** (slow): stepping off the pressure plate starts the shutter (open → half → shut, one step per beat);
  *   you need three actions (step off, take the sample, pass). Slowed, it gives you the time. A shut shutter
  *   is a harmless failure. Solving grants hasten and rewind.
  * - **garden** (hasten + rewind), two stages: (0) the cell only charges while hastened (empty → half → charged, one
@@ -35,8 +35,8 @@ export const DUCT: TimeRoom = {
 export const LAB: TimeRoom = {
   id: 'lab',
   scene: 'lab',
-  // The view offers its clock (T2); the engine and the checker see beats only.
-  realtime: true,
+  // A pace of its own while time runs (presentation only).
+  beatMs: 1000,
   objects: [
     { id: 'plate', hs: 'plate', states: ['on', 'off'], next: identity(['on', 'off']) },
     { id: 'sample', hs: 'sample', states: ['there', 'carried'], next: identity(['there', 'carried']) },
@@ -129,7 +129,8 @@ export const SC = compile(STATION);
 /** A shortest solution (checked by the checker test). */
 export const STATION_WALKTHROUGH: readonly Action[] = [
   { a: 'use', hs: 'duct-door' },
-  { a: 'wait', beats: 2 },
+  { a: 'wait', beats: 1 },
+  { a: 'wait', beats: 1 },
   { a: 'power', power: 'hold', obj: 'fan' },
   { a: 'use', hs: 'crawl' },
   { a: 'use', hs: 'crawl' },
@@ -142,6 +143,9 @@ export const STATION_WALKTHROUGH: readonly Action[] = [
   { a: 'use', hs: 'garden-door' },
   { a: 'power', power: 'hasten', obj: 'cell' },
   { a: 'wait', beats: 1 },
-  { a: 'power', power: 'rewind', obj: 'vine', k: 1 },
-  { a: 'power', power: 'hasten', obj: 'vine' }
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'rewind', obj: 'vine' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hasten', obj: 'vine' },
+  { a: 'wait', beats: 1 }
 ];

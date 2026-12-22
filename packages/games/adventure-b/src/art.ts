@@ -1,4 +1,4 @@
-import { svg, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
+import { svg, TICKS, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_ART } from './art-bronze';
 import { BRONZE_LATE_ART } from './art-bronze-late';
 import { FAR_ART } from './art-far';
@@ -72,6 +72,8 @@ export const poly = (pts: readonly (readonly [number, number])[]): string => `M$
 export const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** A point at `deg` degrees clockwise from straight up, `r` away from (cx, cy). */
 export const polar = (cx: number, cy: number, r: number, deg: number): [number, number] => [cx + r * Math.sin(rad(deg)), cy - r * Math.cos(rad(deg))];
+/** Parts drawn pointing up, turned clockwise by `deg`: things that turn while time runs turn round their middle. */
+export const turned = (deg: number, cx: number, cy: number, ...parts: SVGElement[]): SVGGElement => g({ transform: `rotate(${deg} ${cx} ${cy})` }, ...parts);
 /** A ring sector (annular wedge) from angle a0 to a1, clockwise from up. */
 export function sector(cx: number, cy: number, r0: number, r1v: number, a0: number, a1: number): string {
   const [x0, y0] = polar(cx, cy, r1v, a0);
@@ -143,7 +145,7 @@ export function objectState(state: St, room: TimeRoom, obj: string): string {
   const def = room.objects.find((o) => o.id === obj);
   if (!def) return '';
   const run = state.time?.room;
-  if (run && run.id === room.id && Object.hasOwn(run.objects, obj)) return def.states[Math.floor((run.objects[obj] ?? 0) / (def.every ?? 2))] ?? (def.states[0] as string);
+  if (run && run.id === room.id && Object.hasOwn(run.objects, obj)) return def.states[Math.floor((run.objects[obj] ?? 0) / ((def.every ?? 2) * TICKS))] ?? (def.states[0] as string);
   const stage = room.stages[state.time?.stages[room.id] ?? 0];
   return stage?.entry?.[obj] ?? (def.states[0] as string);
 }
@@ -355,7 +357,7 @@ function rotor(cx: number, cy: number, r: number, slots: number, gapDeg: number,
   let blades = '';
   let edges = '';
   for (let i = 1; i < slots; i++) {
-    const a = gapDeg + i * step;
+    const a = i * step;
     blades += sector(cx, cy, r * 0.2, r * 0.94, a - step / 2 + 5, a + step / 2 - 5);
     const [x0, y0] = polar(cx, cy, r * 0.24, a - step / 2 + 7);
     const [x1, y1] = polar(cx, cy, r * 0.9, a - step / 2 + 7);
@@ -365,9 +367,14 @@ function rotor(cx: number, cy: number, r: number, slots: number, gapDeg: number,
     { class: `advb-rotor advb-rotor-${id}`, 'data-gap': gapDeg, transform: `translate(${cx} ${cy}) scale(${sx} 1) translate(${-cx} ${-cy})` },
     ellipse(cx, cy, r, r, '#06090d'),
     // The gap: light from the far end shows through it.
-    path(sector(cx, cy, r * 0.2, r * 0.94, gapDeg - step / 2 + 5, gapDeg + step / 2 - 5), '#cfeaf3', { opacity: 0.75 }),
-    path(blades, '#4d5d72', { stroke: SEAM, 'stroke-width': 4 }),
-    line(edges, '#a7bbd2', 3, { opacity: 0.7 }),
+    turned(
+      gapDeg,
+      cx,
+      cy,
+      path(sector(cx, cy, r * 0.2, r * 0.94, -step / 2 + 5, step / 2 - 5), '#cfeaf3', { opacity: 0.75 }),
+      path(blades, '#4d5d72', { stroke: SEAM, 'stroke-width': 4 }),
+      line(edges, '#a7bbd2', 3, { opacity: 0.7 })
+    ),
     ellipse(cx, cy, r * 0.22, r * 0.22, STEEL_D, { stroke: SEAM, 'stroke-width': 5 }),
     ellipse(cx, cy, r * 0.08, r * 0.08, '#8090a4'),
     ellipse(cx, cy, r, r, 'none', { stroke: held ? MARK : '#3a475a', 'stroke-width': held ? 14 : 10, 'stroke-dasharray': held ? '34 16' : 'none' })
