@@ -110,4 +110,35 @@ describe('Fix the Machine view', () => {
     expect(root.querySelector('.wp-debug-system')?.getAttribute('dir')).toBe('rtl');
     expect(root.querySelector('.ds-code')?.getAttribute('dir')).toBe('ltr');
   });
+  it('names the registers that differ from the expected values in failing tests', () => {
+    const { root, instance } = setup();
+    const state = instance.serialize();
+    state.tests.forEach((_, k) => {
+      const test = byId(root, `ds-test-${k}`);
+      const mismatch = root.querySelector(`[data-testid="ds-mismatch-${k}"]`);
+      if (test.dataset.pass === 'true') expect(mismatch).toBeNull();
+      else {
+        expect(mismatch?.textContent).toMatch(/Differs from expected: [xyz]/);
+        expect(test.querySelectorAll('.ds-reg.is-marked').length).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  it('shows which variables the last step changed', () => {
+    const { root, instance } = setup();
+    expect(root.querySelector('[data-testid="ds-changes"]')).toBeNull();
+    const n = instance.serialize().rules.length;
+    let sawChange = false;
+    for (let i = 0; i < n; i++) {
+      byId(root, 'ds-step').click();
+      const changes = byId(root, 'ds-changes');
+      const list = changes.dataset.changes ?? '';
+      if (list) {
+        sawChange = true;
+        expect(list).toMatch(/^[xyz]: -?\d+ → -?\d+/);
+        expect(changes.textContent).toContain(`Rule ${i + 1} changed`);
+      } else expect(changes.textContent).toBe(`Rule ${i + 1} changed nothing.`);
+    }
+    expect(sawChange).toBe(true);
+  });
 });

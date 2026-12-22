@@ -48,7 +48,7 @@
 
 /* Test cases */
 .wp-debug-system .ds-tests { display: grid; gap: 0.5rem; }
-.wp-debug-system .ds-test { display: grid; gap: 0.2rem; text-align: start; padding: 0.5rem 0.75rem; }
+.wp-debug-system .ds-test { display: grid; gap: 0.2rem; justify-content: stretch; text-align: start; padding: 0.5rem 0.75rem; }
 .wp-debug-system .ds-test.is-selected { border: 3px solid var(--wp-accent); }
 .wp-debug-system .ds-test-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
 .wp-debug-system .ds-test-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
@@ -61,3 +61,12 @@
   .wp-debug-system .ds-panel { padding: 0.5rem; }
   .wp-debug-system .ds-test-key { min-width: 0; flex-basis: 100%; }
 }
+
+/* Marked registers: mismatches in test cases (≠) and changes in the step view (●). */
+.wp-debug-system .ds-reg.is-marked { font-weight: 700; text-decoration: underline wavy; text-underline-offset: 0.2em; }
+.wp-debug-system .is-fail .ds-reg.is-marked { color: var(--wp-danger); }
+.wp-debug-system .ds-reg-mark { font-weight: 700; }
+.wp-debug-system .ds-mismatch { font-size: 0.9rem; font-weight: 700; color: var(--wp-danger); }
+.wp-debug-system [data-testid='ds-run'] .ds-reg.is-marked { text-decoration: none; padding-inline: 0.25rem; border-radius: 0.25rem; background: var(--wp-surface-2); outline: 2px solid var(--wp-accent); }
+.wp-debug-system .ds-changes { font-size: 0.95rem; }
+.wp-debug-system .ds-changes.has-changes { font-weight: 700; }

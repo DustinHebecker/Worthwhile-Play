@@ -32,9 +32,12 @@ export function createDebugSystem(context: GameContext): GameInstance<DebugState
   const container = h('div', { class: 'wp-debug-system', dir: t.direction, lang: bcp47Tag(t.locale) }, board, live);
 
   const code = (text: string) => h('code', { class: 'ds-code', dir: 'ltr' }, text);
-  const regsView = (regs: Readonly<Regs>, testId?: string) =>
+  /** `marked[i]` highlights register i; `markText` adds a visible text marker (not colour only). */
+  const regsView = (regs: Readonly<Regs>, testId?: string, marked?: readonly boolean[], markText?: string) =>
     h('span', { class: 'ds-regs', dir: 'ltr', 'data-testid': testId, 'data-values': regs.join(',') },
-      ...VARS.map((v, i) => h('span', { class: 'ds-reg' }, h('span', { class: 'ds-var' }, v), ` = ${regs[i]}`))
+      ...VARS.map((v, i) => h('span', { class: `ds-reg${marked?.[i] ? ' is-marked' : ''}` },
+        h('span', { class: 'ds-var' }, v), ` = ${regs[i]}`,
+        marked?.[i] && markText ? h('span', { class: 'ds-reg-mark', 'aria-hidden': 'true' }, ` ${markText}`) : null))
     );
 
   // --- State changes -----------------------------------------------------------------------
@@ -100,7 +103,7 @@ export function createDebugSystem(context: GameContext): GameInstance<DebugState
         t('stats', { steps: state.stepsViewed, wrong: state.wrongPicks })),
       renderMachine(machine, trace.fired, solved),
       solved ? null : renderFixes(),
-      renderRun(trace.states[state.cursor] as Regs, machine.length),
+      renderRun(trace.states[state.cursor] as Regs, state.cursor > 0 ? (trace.states[state.cursor - 1] as Regs) : null, machine.length),
       renderTests(machine),
       h('p', { class: 'ds-legend wp-muted' }, t('legend'))
     );
@@ -178,12 +181,20 @@ export function createDebugSystem(context: GameContext): GameInstance<DebugState
     );
   };
 
-  const renderRun = (regs: Regs, total: number) => {
+  const renderRun = (regs: Regs, before: Regs | null, total: number) => {
     const atEnd = state.cursor >= total;
+    const changed = VARS.map((_, i) => before !== null && before[i] !== regs[i]);
+    const list = VARS.flatMap((v, i) => (changed[i] && before ? [`${v}: ${before[i]} → ${regs[i]}`] : [])).join(', ');
+    const changes = before === null
+      ? null
+      : h('p', { class: `ds-changes${list ? ' has-changes' : ''}`, 'data-testid': 'ds-changes', 'data-changes': list },
+        list ? `${t('run.changed', { n: state.cursor, list: '' }).trimEnd()} ` : t('run.unchanged', { n: state.cursor }),
+        list ? h('span', { class: 'ds-code', dir: 'ltr' }, list) : null);
     return h('section', { class: 'ds-panel', 'data-testid': 'ds-run' },
       h('h3', {}, t('run.heading')),
       h('p', { class: 'ds-small', 'data-testid': 'ds-position', 'data-cursor': state.cursor }, t('run.position', { n: state.test + 1, step: state.cursor, total })),
-      regsView(regs, 'ds-regs'),
+      regsView(regs, 'ds-regs', changed),
+      changes,
       h('div', { class: 'wp-row' },
         h('button', { type: 'button', class: atEnd ? '' : 'primary', 'data-testid': 'ds-step', 'data-focus': 'step', onclick: doStep }, t(atEnd ? 'action.restart' : 'action.step'))
       )
@@ -195,6 +206,7 @@ export function createDebugSystem(context: GameContext): GameInstance<DebugState
     state.tests.forEach((test, k) => {
       const actual = output(machine, test.input);
       const pass = sameRegs(actual, test.expected);
+      const wrong = VARS.map((_, i) => actual[i] !== test.expected[i]);
       const selected = state.test === k;
       list.appendChild(
         h('button', {
@@ -212,7 +224,9 @@ export function createDebugSystem(context: GameContext): GameInstance<DebugState
           ),
           h('span', { class: 'ds-test-row' }, h('span', { class: 'ds-test-key' }, t('test.start')), regsView(test.input)),
           h('span', { class: 'ds-test-row' }, h('span', { class: 'ds-test-key' }, t('test.expected')), regsView(test.expected)),
-          h('span', { class: 'ds-test-row' }, h('span', { class: 'ds-test-key' }, t('test.actual')), regsView(actual))
+          h('span', { class: 'ds-test-row' }, h('span', { class: 'ds-test-key' }, t('test.actual')), regsView(actual, undefined, wrong, '≠')),
+          pass ? null : h('span', { class: 'ds-mismatch', 'data-testid': `ds-mismatch-${k}` },
+            t('test.mismatch', { vars: VARS.filter((_, i) => wrong[i]).join(', ') }))
         )
       );
     });
