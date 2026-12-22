@@ -38,8 +38,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  * backup kept of the night: the hand at the switch, old, with the chief's ring and a worn tuner (`worn-frame`) ⇒ the
  * worn tuner is the chief's own, carried for years (`chief-tuner`); + her older voice on the recorder (`older-voice`) ⇒
  * the second traveller is the chief, many years older (`traveller`). Told to Ilo (P2), Ilo opens the fold at the end of
- * the gallery where her trail ends; stepping into it sets the station fact `trail-done` and ends the chapter (for now the
- * ending `trail-end`; chapter 10, the far-future station, continues from here with a migration).
+ * the gallery where her trail ends; stepping into it sets the station fact `trail-done`, ends the chapter and carries the
+ * technician to the far-future station (chapter 10, `far.ts`).
  *
  * Forward causality (T7): the station now is the latest era, so it may read every earlier fact.
  */
@@ -225,7 +225,7 @@ export const TRAIL_SCENES: readonly Scene[] = [
         shape: S.keel.shimmer,
         // Where her trail ends: a fold that stays shut until Ilo opens it; the description is right before and after.
         timeless: true,
-        on: { examine: [{}], use: [{ when: { flag: 'ilo-knows' }, then: [{ set: 'trail-done', to: 1 }] }, {}] }
+        on: { examine: [{}], use: [{ when: { flag: 'ilo-knows' }, then: [{ set: 'trail-done', to: 1 }, { travelEra: 'far', at: 'far-bay' }] }, {}] }
       },
       { id: 'spur-hatch', shape: S.keel['spur-hatch'], on: { use: [{ when: { room: 'spur' } }, { then: [{ go: 'spur' }] }] } },
       { id: 'hydro-door', shape: S.keel['hydro-door'], on: { use: [{ when: { room: 'hydro' } }, { when: { room: 'spur' }, then: [{ go: 'hydro' }] }, {}] } },

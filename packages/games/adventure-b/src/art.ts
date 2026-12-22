@@ -1,6 +1,7 @@
 import { svg, type AdventureState, type ArtProvider, type Scene, type TimeRoom } from '@wp/adventure-engine';
 import { BRONZE_ART } from './art-bronze';
 import { BRONZE_LATE_ART } from './art-bronze-late';
+import { FAR_ART } from './art-far';
 import { FOUNDING_ART } from './art-founding';
 import { HARBOUR_ART } from './art-harbour';
 import { HARBOUR_LATE_ART } from './art-harbour-late';
@@ -653,7 +654,7 @@ export const stationArt: ArtProvider = {
   render(scene: Scene, state: St): SVGElement {
     // Chapters 2–8 live in art-bronze.ts, art-harbour.ts, art-now.ts, art-night.ts, art-founding.ts and
     // art-harbour-late.ts; chapter 8 in art-bronze-late.ts (looked up here, not at import, so the modules may load in any order).
-    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id] ?? NOW_ART[scene.id] ?? NIGHT_ART[scene.id] ?? FOUNDING_ART[scene.id] ?? HARBOUR_LATE_ART[scene.id] ?? BRONZE_LATE_ART[scene.id] ?? TRAIL_ART[scene.id];
+    const draw = SCENES[scene.id] ?? BRONZE_ART[scene.id] ?? HARBOUR_ART[scene.id] ?? NOW_ART[scene.id] ?? NIGHT_ART[scene.id] ?? FOUNDING_ART[scene.id] ?? HARBOUR_LATE_ART[scene.id] ?? BRONZE_LATE_ART[scene.id] ?? TRAIL_ART[scene.id] ?? FAR_ART[scene.id];
     return draw ? draw(state) : g({});
   }
 };

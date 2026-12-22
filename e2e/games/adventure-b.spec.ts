@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK, chapters } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -840,7 +840,63 @@ test('adventure-b: chapter 9 (the second traveller’s trail) can be played by t
   for (const o of ['older', 'bye']) await id(page, `opt-${o}`).click();
   await tap(page, 'shimmer', 'use');
   await expect(root(page)).toContainText(text('chapter.trail'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['trail-done']]; }).toEqual(['trail-end', 9, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['trail-done']]; }).toEqual([null, 9, 'far-bay', 1]);
+});
+
+test('adventure-b: chapter 10 (the station far in the future) can be played by tapping, with four effects at once and a reload in the heart', async ({ page }) => {
+  await startAt(page, chapters(1, 9));
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.far-bay.name'));
+  await expect(id(page, 'era')).toContainText(text('era.far.name'));
+  await tap(page, 'ring-door', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.far-bay.ring-door.use.2'));
+  await tap(page, 'garden-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.far-garden.name'));
+  // The wild garden (hasten, then hold): four hastened beats bring the vines round to their withering.
+  await device(page, 'vines', 'time-hasten-vines');
+  for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-vines')).toHaveText(text('obj.vines.withered'));
+  await id(page, 'chip-vines').click();
+  await tap(page, 'cell', 'use');
+  await device(page, 'vines', 'time-hold-vines');
+  await tap(page, 'cell', 'use');
+  await tap(page, 'cell', 'take');
+  await expect(id(page, 'outcome')).toContainText(text('room.far-garden.solved.0'));
+  // The fresh cell wakes old Ilo; the ring opens.
+  await select(page, 'battery');
+  await tap(page, 'lens', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.far-bay.lens.item.battery.0'));
+  await tap(page, 'ring-door', 'use');
+  // The broken ring (hold + rewind): hold the panel clear, rewind the chart within reach, hook it, reel it in.
+  for (let i = 0; i < 2; i++) await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-panel')).toHaveText(text('obj.panel.clear'));
+  await device(page, 'panel', 'time-hold-panel');
+  await device(page, 'chart', 'time-rewind-chart-3');
+  await tap(page, 'chart', 'use');
+  await expect(id(page, 'time-state-chart')).toHaveText(text('obj.chart.hooked'));
+  await tap(page, 'chart', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('room.far-ring.solved.0'));
+  // Why she did it, told to her: capacity 4 opens the heart.
+  await connect(page, 'line-kept', 'tide-chart');
+  await tap(page, 'chief', 'talk');
+  for (const o of ['why', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'heart-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.far-heart.name'));
+  // The heart (real time, paused on entry): four effects at once — then close the page in the middle of it.
+  await tap(page, 'path', 'use');
+  await device(page, 'iris', 'time-slow-iris');
+  await device(page, 'coil', 'time-slow-heat');
+  await device(page, 'prism', 'time-hasten-prism');
+  await device(page, 'tide', 'time-hold-flow');
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ iris: 'slow', heat: 'slow', prism: 'hasten', flow: 'hold' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'time-state-flow')).toHaveText(text('obj.flow.slack'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await tap(page, 'path', 'use');
+  for (let i = 0; i < 2; i++) await id(page, 'time-wait-1').click();
+  await expect(root(page)).toContainText(text('chapter.far'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['far-steady']]; }).toEqual(['far-end', 10, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {
