@@ -1214,7 +1214,7 @@ export const messages: GameMessages = {
     'formula.error.args': 'Posição {pos}: número errado de valores para {text}(…). Esperado: {n}.',
     'formula.error.deep': 'Posição {pos}: aninhamento profundo demais.',
     'formula.error.number': 'Posição {pos}: o número {text} é grande demais.',
-    'plot.label': 'Gráfico de pontos dos {n} valores testados: x na horizontal, f(x) para cima. O registo de experiências lista os mesmos pares.'
+    'plot.label': 'Gráfico de pontos dos {n} valores testados: x na horizontal, f(x) para cima. O registro de experimentos lista os mesmos pares.'
   },
   it: {
     title: 'Scatola nera',
