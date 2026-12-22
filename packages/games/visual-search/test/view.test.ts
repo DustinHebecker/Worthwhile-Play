@@ -334,14 +334,17 @@ describe('Visual search view: host start screen (ADR 0017)', () => {
   });
 
   it('keeps the intro\'s instructions as one line during the round: whether the target can be missing, and the keys', () => {
-    for (const [difficulty, presence] of [['feature', 'intro.always'], ['expert', 'intro.sometimes']] as const) {
+    for (const [difficulty, presence, keys] of [['feature', 'intro.always', 'intro.keysAlways'], ['expert', 'intro.sometimes', 'intro.keys']] as const) {
       const ctx = createTestContext(game as GameModule<unknown>, 'en');
       const instance = game.create(ctx.context);
       instances.push(instance);
       instance.newGame({ seed: 3, difficulty, begin: true });
       const reminder = ctx.context.root.querySelector<HTMLElement>('[data-testid="vs-reminder"]')!;
       expect(reminder.closest<HTMLElement>('[hidden]')).toBeNull();
-      expect(reminder.textContent).toBe(`${ctx.context.t(presence)} ${ctx.context.t('intro.keys')}`);
+      expect(reminder.textContent).toBe(`${ctx.context.t(presence)} ${ctx.context.t(keys)}`);
+      // The N key is only mentioned where the "Not there" button exists.
+      const notThere = ctx.context.root.querySelector<HTMLElement>('[data-testid="vs-not-there"]')!;
+      expect(reminder.textContent?.includes('N means')).toBe(!notThere.hidden);
     }
   });
 });
