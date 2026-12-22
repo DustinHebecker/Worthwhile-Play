@@ -78,11 +78,16 @@ export const tr: Catalogue = {
   'btn.close': 'Kapat',
 
   'fight.title': 'Dövüş',
-  'fight.hero': '{name}: {n}',
-  'fight.forecast.win': 'Sen {hero} : {monsters} — kimse araya girmezse kazanırsın.',
-  'fight.forecast.lose': 'Sen {hero} : {monsters} — henüz yetmiyor (canavarlardan fazlası gerek).',
-  'fight.forecast.other.win': '{name} {hero} : {monsters} — {name} kazanır.',
-  'fight.forecast.other.lose': '{name} {hero} : {monsters} — {name} kaybeder.',
+
+  'fight.verdict.win': 'Kimse araya girmezse kazanırsın.',
+
+  'fight.verdict.lose': 'Henüz yetmiyor (canavarlardan fazlası gerek).',
+
+  'fight.verdict.other.win': '{name} kazanır.',
+
+  'fight.verdict.other.lose': '{name} kaybeder.',
+
+  'fight.side.monsters': 'Canavarlar',
   'fight.for': '{name} için',
   'fight.against': 'Canavarlar için',
   'fight.reward': 'Ödül: seviye +{levels}, ganimet kartı: {loot}',
