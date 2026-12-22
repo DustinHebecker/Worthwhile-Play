@@ -1,8 +1,8 @@
 import { defineGame, type SettingSpec, type SettingsEnv, type UserDeckSummary } from '@wp/game-core';
 import { pickText } from '@wp/learning-content';
-import { deckItemIds, isBuiltinReviewDeck, sessionLanguages } from './decks';
+import { isBuiltinReviewDeck } from './decks';
 import { metadata } from './metadata';
-import { availableCounts, BUILTIN_REVIEW_DECKS, DEFAULT_DECK, DIRECTION_CHOICES, isValidReviewState, MODES, recordDeckOf, type Mode, type ReviewState } from './rules';
+import { BUILTIN_REVIEW_DECKS, DEFAULT_DECK, DIRECTION_CHOICES, isValidReviewState, MODES, type ReviewState } from './rules';
 import { createReview, DECK_LABEL, DECK_PREFERENCE, DIRECTION_PREFERENCE } from './view';
 
 export type { ReviewState } from './rules';
@@ -14,23 +14,6 @@ const ownDecks = (env: SettingsEnv): readonly UserDeckSummary[] => {
     return [];
   }
 };
-
-/**
- * Which cards to offer by default: "Worth reviewing" once something of the default deck is due, else "Not seen yet"
- * while the deck still has cards never rated (a new player then starts with cards instead of an empty panel).
- */
-function defaultMode(env: SettingsEnv, deck: string): Mode {
-  try {
-    const learning = env.learning;
-    const ids = deckItemIds(deck, env.userDecks);
-    if (!learning || !ids) return 'review';
-    const { languages } = sessionLanguages(deck, env.contentLanguages, env.t.locale);
-    const counts = availableCounts(ids, learning.list(recordDeckOf({ deckId: deck, languages })), 'mixed', learning.today());
-    return counts.due === 0 && counts.unseen > 0 ? 'new' : 'review';
-  } catch {
-    return 'review';
-  }
-}
 
 /**
  * Start-screen settings (ADR 0017): the deck (built-in decks and the decks imported on this device, so labelled
@@ -52,7 +35,7 @@ export function reviewSettings(env: SettingsEnv): readonly SettingSpec[] {
     { kind: 'choice', id: 'deck', labelKey: 'options.deck', values: decks, valueLabels, default: deck, display: 'select', hintKey: 'options.hint' },
     { kind: 'choice', id: 'direction', labelKey: 'options.direction', values: DIRECTION_CHOICES, valueKey: 'direction', default: direction },
     // Without learning records every session is practice, so there is nothing to choose.
-    ...(env.learning ? [{ kind: 'choice', id: 'mode', labelKey: 'options.mode', values: MODES, valueKey: 'modeChoice', default: defaultMode(env, deck) } as const] : [])
+    ...(env.learning ? [{ kind: 'choice', id: 'mode', labelKey: 'options.mode', values: MODES, valueKey: 'modeChoice', default: 'review' } as const] : [])
   ];
 }
 
