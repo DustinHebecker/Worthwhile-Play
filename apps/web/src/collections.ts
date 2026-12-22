@@ -8,8 +8,8 @@ export interface Collection {
   readonly members: readonly string[];
 }
 
-/** Owner (2026-12-10): the adventure campaigns as one card with a chooser; each keeps its own saved game. */
-export const COLLECTIONS: readonly Collection[] = [{ id: 'adventures', members: ['adventure-a', 'adventure-b'] }];
+/** Owner (2026-12-10): the adventure campaigns as one card with a chooser; each keeps its own saved game (C since 2026-12-22). */
+export const COLLECTIONS: readonly Collection[] = [{ id: 'adventures', members: ['adventure-a', 'adventure-b', 'adventure-c'] }];
 
 export const findCollection = (id: string): Collection | undefined => COLLECTIONS.find((c) => c.id === id);
 export const collectionOf = (gameId: string): Collection | undefined => COLLECTIONS.find((c) => c.members.includes(gameId));

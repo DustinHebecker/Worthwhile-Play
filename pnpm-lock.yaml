@@ -68,6 +68,9 @@ importers:
       '@wp/game-adventure-b':
         specifier: workspace:*
         version: link:../../packages/games/adventure-b
+      '@wp/game-adventure-c':
+        specifier: workspace:*
+        version: link:../../packages/games/adventure-c
       '@wp/game-ambiguity-detector':
         specifier: workspace:*
         version: link:../../packages/games/ambiguity-detector
