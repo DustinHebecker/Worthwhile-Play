@@ -10,6 +10,7 @@ import { FOUNDING_GOALS, FOUNDING_SCENES, HOIST, RAISE, WEDGE } from '../src/fou
 import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from '../src/night';
 import { LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from '../src/now';
+import { FAR_GARDEN, FAR_GOALS, FAR_HEART, FAR_RING, FAR_SCENES } from '../src/far';
 import { HYDRO, RELAY, SPUR, TRAIL_GOALS, TRAIL_SCENES } from '../src/trail';
 import { ADVENTURE_B } from '../src/structure';
 import {
@@ -25,6 +26,12 @@ import {
   CHAPTER_7_WALK,
   CHAPTER_8_WALK,
   CHAPTER_9_WALK,
+  FAR_BAY_WALK,
+  FAR_GARDEN_WALK,
+  FAR_HEART_WALK,
+  FAR_ILO_WALK,
+  FAR_RING_WALK,
+  FAR_WHY_WALK,
   CIRCLE_LATE_WALK,
   HYDRO_WALK,
   KEEL_CRADLE_WALK,
@@ -67,7 +74,8 @@ import {
   WALL_WALK,
   WEDGE_WALK,
   WORKSHOP_WALK,
-  YARD_WALK
+  YARD_WALK,
+  chapters
 } from './walkthrough';
 
 const texts: Record<string, Catalogue> = {};
@@ -75,7 +83,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 1794903850;
+const PINNED_END_HASH = 3706690483;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -182,7 +190,20 @@ const isChapter9Key = (k: string): boolean =>
   TRAIL_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   TRAIL_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   TRAIL_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.cradle.', 'item.node.', 'dlg.ilo-keel.', 'combo.cap.cradle', 'deduce.cap-seat.', 'deduce.chief-tuner.', 'chapter.trail', 'ending.trail-end'].some((p) => k.startsWith(p));
+  ['item.cradle.', 'item.node.', 'dlg.ilo-keel.', 'combo.cap.cradle', 'deduce.cap-seat.', 'deduce.chief-tuner.', 'chapter.trail'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 10 (the far-future station: the old bay and three rooms). */
+const FAR_IDS = {
+  scenes: FAR_SCENES.map((sc) => sc.id),
+  rooms: [FAR_GARDEN, FAR_RING, FAR_HEART],
+  goals: FAR_GOALS.map((g) => g.id),
+  clues: ['tide-chart', 'undoable', 'tide-read']
+};
+const isChapter10Key = (k: string): boolean =>
+  FAR_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  FAR_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  FAR_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  FAR_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.battery.', 'item.chart.', 'dlg.chief-far.', 'dlg.ilo-far.', 'deduce.line-kept.', 'era.far.', 'chapter.far', 'ending.far-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -191,11 +212,11 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–9): content', () => {
-  it('the golden walkthrough plays the nine chapters to the current ending (end state pinned)', () => {
+describe('Adventure B (chapters 1–10): content', () => {
+  it('the golden walkthrough plays the ten chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('trail-end');
-    expect(end.chapter).toBe(9);
+    expect(end.ended).toBe('far-end');
+    expect(end.chapter).toBe(10);
     expect(end.time?.stages).toEqual({
       duct: 1,
       lab: 1,
@@ -222,7 +243,10 @@ describe('Adventure B (chapters 1–9): content', () => {
       'circle-late': 1,
       spur: 1,
       hydro: 1,
-      relay: 1
+      relay: 1,
+      'far-garden': 1,
+      'far-ring': 1,
+      'far-heart': 1
     });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
@@ -362,7 +386,11 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(chapter9.length).toBeGreaterThan(150);
     expect(count(chapter9)).toBeGreaterThan(2400);
     expect(count(chapter9)).toBeLessThan(3200);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k) && !isChapter9Key(k)))).toBeLessThan(2600);
+    const chapter10 = all.filter(isChapter10Key);
+    expect(chapter10.length).toBeGreaterThan(150);
+    expect(count(chapter10)).toBeGreaterThan(2000);
+    expect(count(chapter10)).toBeLessThan(2800);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k) && !isChapter9Key(k) && !isChapter10Key(k)))).toBeLessThan(2600);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -499,7 +527,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(c.scenes.get('quay')?.era).toBe('harbour');
     // One way: no map travel back to the Bronze Age; the room scenes are off the map.
     expect(step(c, turn.state, { a: 'travel', scene: 'hill' }).out.ok).toBe(false);
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now', 'far']);
   });
 
   it('hasten comes from the story: through the spyglass, the circle raised in the Bronze Age unseals it (capacity stays 1)', () => {
@@ -824,7 +852,7 @@ describe('Adventure B (chapters 1–9): content', () => {
 
   it('the station fact: the recorder woken is a fact of the station era; it ends chapter 4', () => {
     expect(ADVENTURE_B.flags['recorder-woken']).toEqual({ max: 1, era: 'now' });
-    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole', 'night-anchor', 'night-witness', 'log-arrived', 'stone-cores', 'ninth-mark', 'brig-returns', 'log-kept', 'stone-stands', 'grove-steady']);
+    expect(ADVENTURE_B.links?.map((l) => l.id)).toEqual(['circle-stands', 'brig-log', 'circle-whole', 'night-anchor', 'night-witness', 'log-arrived', 'stone-cores', 'ninth-mark', 'brig-returns', 'log-kept', 'stone-stands', 'grove-steady', 'far-beans', 'far-log', 'far-ninth', 'far-night']);
     const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK.slice(0, -1)]);
     expect(end).toMatchObject({ ended: null, scene: 'shear', chapter: 3 });
     expect(holds({ link: 'brig-log' }, end, c)).toBe(true);
@@ -978,7 +1006,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(turn.state.log).toEqual(expect.arrayContaining(['room.night-rig.solved.0', 'scene.found-spine.enter.0']));
     expect(turn.state.time?.room ?? null).toBeNull();
     // The founding lies between the harbour and the calibration night; the spine is the spine's location in that era.
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now', 'far']);
     expect(c.scenes.get('found-spine')).toMatchObject({ era: 'founding', location: 'spine' });
     // One way: no map travel back into the night.
     expect(step(c, turn.state, { a: 'travel', scene: 'night-bay' }).out.ok).toBe(false);
@@ -1149,7 +1177,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(turn.state).toMatchObject({ scene: 'late-quay', chapter: 6, ended: null });
     expect(turn.state.log).toEqual(expect.arrayContaining(['room.wedge.solved.0', 'scene.late-quay.enter.0']));
     // The harbour decades later lies between the harbour of chapter 3 and the founding.
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now', 'far']);
     // The chapter-3 places, revisited: the same locations in a later era.
     for (const [late, old] of [['late-quay', 'quay'], ['late-wall', 'wall'], ['late-yard', 'yard'], ['late-lock', 'lock']] as const) {
       expect(c.scenes.get(late)).toMatchObject({ era: 'harbour-late', location: old });
@@ -1340,7 +1368,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(turn.state).toMatchObject({ scene: 'hill-late', chapter: 7, ended: null });
     expect(turn.state.log).toEqual(expect.arrayContaining(['room.late-lock.solved.0', 'scene.hill-late.enter.0']));
     // The hill generations later lies between the Bronze-Age site of chapter 2 and the harbour town.
-    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now']);
+    expect(ADVENTURE_B.eras?.map((e) => e.id)).toEqual(['bronze', 'bronze-late', 'harbour', 'harbour-late', 'founding', 'calibration', 'now', 'far']);
     // The chapter-2 places, revisited: the same locations in a later era.
     for (const [late, old] of [['hill-late', 'hill'], ['quarry-late', 'quarry'], ['river-late', 'river'], ['circle-late', 'circle']] as const) {
       expect(c.scenes.get(late)).toMatchObject({ era: 'bronze-late', location: old });
@@ -1626,7 +1654,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     expect(told.flags['ilo-knows']).toBe(1);
     expect(topics(told)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'older' }]));
     const end = play(KEEL_END_WALK.slice(4), told);
-    expect(end).toMatchObject({ ended: 'trail-end', chapter: 9, scene: 'keel' });
+    expect(end).toMatchObject({ ended: null, chapter: 9, scene: 'far-bay' });
   });
 
   it('every chapter-9 room declares its needs; the relay three at once; all four powers are used; her effects are unmarked objects', () => {
@@ -1645,11 +1673,123 @@ describe('Adventure B (chapters 1–9): content', () => {
     }
   });
 
-  it('the station’s fact: stepping into the fold is a fact of the station now; it ends chapter 9', () => {
+  it('the station’s fact: stepping into the fold is a fact of the station now; it ends chapter 9 (read by nothing later yet)', () => {
     expect(ADVENTURE_B.flags['trail-done']).toEqual({ max: 1, era: 'now' });
-    expect(ADVENTURE_B.chapters.at(-1)).toEqual({ id: 'trail', done: { flag: 'trail-done' } });
-    expect(ADVENTURE_B.endings).toEqual([{ id: 'trail-end', when: { flag: 'trail-done' } }]);
+    expect(ADVENTURE_B.chapters[8]).toEqual({ id: 'trail', done: { flag: 'trail-done' } });
     expect(CHAPTER_9_WALK.length).toBeGreaterThan(20);
+  });
+
+  // ── Chapter 10: the far-future station ──────────────────────────────────────────────────────────
+
+  const atFar = (): AdventureState => play(chapters(1, 9));
+  const inGarden = (): AdventureState => play(FAR_BAY_WALK, atFar());
+  const inFarRing = (): AdventureState => play([...FAR_GARDEN_WALK, ...FAR_ILO_WALK], inGarden());
+  const inHeart = (): AdventureState => play([...FAR_RING_WALK, ...FAR_WHY_WALK], inFarRing());
+
+  it('the chapter turn: stepping into the fold ends chapter 9 and carries the technician far into the future', () => {
+    const turn = step(c, play(chapters(1, 9).slice(0, -1)), CHAPTER_9_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(expect.arrayContaining([{ type: 'chapter', chapter: 'trail' }, { type: 'era', era: 'far' }, { type: 'moved', scene: 'far-bay' }]));
+    expect(turn.state).toMatchObject({ scene: 'far-bay', chapter: 9, ended: null });
+    // The latest era, the chapter-1 bay's place once more; one way.
+    expect(ADVENTURE_B.eras?.at(-1)).toEqual({ id: 'far' });
+    for (const scene of ['keel', 'bay', 'night-bay']) expect(step(c, turn.state, { a: 'travel', scene }).out.ok).toBe(false);
+  });
+
+  it('forward causality (T7): the far future reads the hydroponics, the saved log, the ninth pylon and the night; none of them earlier', () => {
+    const s = atFar();
+    for (const link of ['far-beans', 'far-log', 'far-ninth', 'far-night']) {
+      expect(holds({ link }, s, c), link).toBe(true);
+      expect(holds({ link }, { ...s, scene: 'keel' }, c), link).toBe(false);
+    }
+    const noNight = { ...s, flags: { ...s.flags, 'night-seen': 0 } };
+    expect(step(c, noNight, { a: 'examine', hs: 'rig' }).state.log.at(-1)).not.toBe('hs.far-bay.rig.examine.0');
+  });
+
+  it('the garden first, then the ring (Ilo woken by the fresh cell), then the heart (two tuners in tune)', () => {
+    const s = atFar();
+    expect(step(c, s, { a: 'use', hs: 'ring-door' }).state.log.at(-1)).toBe('hs.far-bay.ring-door.use.2');
+    expect(step(c, s, { a: 'use', hs: 'heart-door' }).state.log.at(-1)).toBe('hs.far-bay.heart-door.use.1');
+    const lens = (x: AdventureState) => step(c, x, { a: 'examine', hs: 'lens' }).state.log.at(-1);
+    const woken = play([...FAR_GARDEN_WALK, FAR_ILO_WALK[0] as Action], inGarden());
+    expect([lens(s), lens(woken)]).toEqual(['hs.far-bay.lens.examine.0', 'hs.far-bay.lens.examine.1']);
+    expect(woken.used).toContain('battery');
+    expect(play(FAR_ILO_WALK.slice(1), woken).scene).toBe('far-ring');
+  });
+
+  it('the wild garden: hastened, the vines pass their withering; they close round your arm; hasten + hold or slow, never one power', () => {
+    const w = inGarden();
+    expect(step(c, w, { a: 'power', power: 'rewind', obj: 'vines', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Unhastened the thicket stays; two hastened beats rush past the withered season.
+    expect(holds({ obj: 'vines', is: 'thicket' }, play([{ a: 'wait', beats: 8 }], w), c)).toBe(true);
+    const rushed = [1, 2, 3, 4].map((n) => play([{ a: 'power', power: 'hasten', obj: 'vines' }, ...(n > 1 ? [{ a: 'wait', beats: n - 1 } as Action] : [])], w));
+    expect(rushed.map((x) => holds({ obj: 'vines', is: 'withered' }, x, c))).toEqual([false, false, false, true]);
+    // Let go without a second power, they sprout while your hand is on the cell.
+    const caught = play([{ a: 'power', power: 'hasten', obj: 'vines' }, { a: 'wait', beats: 3 }, { a: 'release', obj: 'vines' }, { a: 'use', hs: 'cell' }, { a: 'use', hs: 'cell' }], w);
+    expect(holds({ obj: 'reach', is: 'back' }, caught, c)).toBe(true);
+    expect(play(FAR_GARDEN_WALK, w).items).toContain('battery');
+    expect(solvable(w, 3, ['hasten'])).toBe(false);
+    expect(solvable(w, 3, ['hold', 'slow'])).toBe(false);
+    expect(solvable(w, 1, ['hasten', 'hold'])).toBe(true);
+    expect(solvable(w, 1, ['hasten', 'slow'])).toBe(true);
+  });
+
+  it('the broken ring: the chart drifts, the panel is clear one beat in four and knocks the hook loose; hold + rewind, both needed', () => {
+    const r = inFarRing();
+    const lost = play([{ a: 'wait', beats: 6 }], r);
+    expect(holds({ obj: 'chart', is: 'breach' }, lost, c)).toBe(true);
+    expect(lost.log).toContain('room.far-ring.failed.0');
+    // Hooked without the hold: the panel comes round and knocks the hook loose.
+    const loose = play([{ a: 'wait', beats: 2 }, { a: 'power', power: 'rewind', obj: 'chart', k: 2 }, { a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'chart', k: 3 }], r);
+    expect(solvable(loose, 3, ['rewind'])).toBe(false);
+    const done = play(FAR_RING_WALK, r);
+    expect(done).toMatchObject({ scene: 'far-bay' });
+    expect(done.items).toContain('chart');
+    expect(done.clues).toContain('tide-chart');
+    expect(done.log).not.toContain('room.far-ring.failed.0');
+    expect(solvable(r, 3, ['hold'])).toBe(false);
+    expect(solvable(r, 1, ['hold', 'rewind'])).toBe(true);
+  });
+
+  it('why she did it: the interlock would have cut the line + the line still holds ⇒ the harm that can be undone; told to her (P2), capacity 4', () => {
+    const back = play(FAR_RING_WALK, inFarRing());
+    const topics = (x: AdventureState) => available(c, play([{ a: 'talk', hs: 'chief' }], x));
+    expect(topics(back)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'why' }]));
+    const known = play(FAR_WHY_WALK.slice(0, 2), back);
+    expect(known.clues).toContain('undoable');
+    expect(known.flags['capacity']).toBe(3);
+    const told = play(FAR_WHY_WALK.slice(2, 5), known);
+    expect(told.flags['capacity']).toBe(4);
+    expect(topics(told)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'why' }]));
+    expect(ADVENTURE_B.flags['capacity']).toEqual({ max: 4 });
+  });
+
+  it('the heart: hold the tide, slow the iris and the coil, hasten the prism — four at once; it ends chapter 10', () => {
+    const h = inHeart();
+    expect(h.scene).toBe('far-heart');
+    expect([FAR_HEART.realtime, FAR_HEART.needs]).toEqual([true, { powers: 3, capacity: 4 }]);
+    expect(step(c, h, { a: 'power', power: 'hold', obj: 'iris' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // The coil unslowed bursts on its second rise; the iris unslowed shuts with you inside (harmless failures).
+    const hot = play([...FAR_HEART_WALK.map((a): Action => (a.a === 'power' && a.obj === 'heat' ? { a: 'wait', beats: 1 } : a)).slice(0, 6), { a: 'wait', beats: 1 }], h);
+    expect(hot.log).toContain('room.far-heart.failed.0');
+    const four = play(FAR_HEART_WALK.slice(0, 6), h);
+    expect(four.time?.room?.effects).toEqual({ iris: 'slow', heat: 'slow', prism: 'hasten', flow: 'hold' });
+    expect(step(c, { ...four, flags: { ...four.flags, capacity: 3 } }, { a: 'release', obj: 'iris' }).out.ok).toBe(true);
+    const done = play(FAR_HEART_WALK, h);
+    expect(done).toMatchObject({ ended: 'far-end', chapter: 10, scene: 'far-heart' });
+    expect(done.clues).toContain('tide-read');
+    expect(done.flags['far-steady']).toBe(1);
+    // "With three effects, no way" is proven by the checker's P16 over the whole room (content.slow.test.ts).
+  });
+
+  it('every chapter-10 room declares its needs; all four powers are used; the far future’s fact ends the chapter', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(FAR_GARDEN_WALK)).toEqual(new Set(['hasten', 'hold']));
+    expect(powers(FAR_RING_WALK)).toEqual(new Set(['hold', 'rewind']));
+    expect(powers(FAR_HEART_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
+    expect([FAR_GARDEN, FAR_RING].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }]);
+    expect(ADVENTURE_B.flags['far-steady']).toEqual({ max: 1, era: 'far' });
+    expect(ADVENTURE_B.chapters.at(-1)).toEqual({ id: 'far', done: { flag: 'far-steady' } });
+    expect(ADVENTURE_B.endings).toEqual([{ id: 'far-end', when: { flag: 'far-steady' } }]);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {
@@ -1659,7 +1799,7 @@ describe('Adventure B (chapters 1–9): content', () => {
     for (const l of SUPPORTED_LOCALES) {
       const m = metadata.messages[l] ?? {};
       for (const k of ['title', 'tagline', 'rules']) expect(m[k], `${l}.${k}`).toBeTruthy();
-      expect(m['title'], l).toMatch(/1–9/);
+      expect(m['title'], l).toMatch(/1–10/);
     }
   });
 });

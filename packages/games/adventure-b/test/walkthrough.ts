@@ -587,4 +587,97 @@ export const KEEL_END_WALK: readonly Action[] = [
 
 export const CHAPTER_9_WALK: readonly Action[] = [...KEEL_WALK, ...SPUR_WALK, ...KEEL_CRADLE_WALK, ...HYDRO_WALK, ...KEEL_NODE_WALK, ...RELAY_WALK, ...KEEL_END_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK, ...CHAPTER_9_WALK];
+/**
+ * Chapter 10, the calibration bay far in the future (hub): ask the older chief who she is and about the founders'
+ * interlock, ask old Ilo how long and about her; look at the rig and the roots; the ring and the heart are still shut;
+ * into the wild garden.
+ */
+export const FAR_BAY_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'chief' },
+  { a: 'choose', option: 'you' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'line' },
+  { a: 'choose', option: 'bye' },
+  { a: 'talk', hs: 'lens' },
+  { a: 'choose', option: 'years' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'chief' },
+  { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'rig' },
+  { a: 'examine', hs: 'roots' },
+  { a: 'use', hs: 'ring-door' },
+  { a: 'use', hs: 'heart-door' },
+  { a: 'use', hs: 'garden-door' }
+];
+
+/**
+ * The wild garden (hasten, then hold): hasten the vines past their withering until they fall back into it, reach in, hold
+ * them withered, grip and pull the cell out.
+ */
+export const FAR_GARDEN_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'beds' },
+  { a: 'power', power: 'hasten', obj: 'vines' },
+  { a: 'wait', beats: 3 },
+  { a: 'release', obj: 'vines' },
+  { a: 'use', hs: 'cell' },
+  { a: 'power', power: 'hold', obj: 'vines' },
+  { a: 'use', hs: 'cell' },
+  { a: 'take', hs: 'cell' }
+];
+
+/** Back in the bay: the fresh cell wakes old Ilo, which opens the ring. */
+export const FAR_ILO_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'battery', hs: 'lens' },
+  { a: 'use', hs: 'ring-door' }
+];
+
+/** The broken ring (hold + rewind): wait for the panel to clear and hold it, rewind the chart within reach, hook and reel. */
+export const FAR_RING_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'window' },
+  { a: 'wait', beats: 2 },
+  { a: 'power', power: 'hold', obj: 'panel' },
+  { a: 'power', power: 'rewind', obj: 'chart', k: 3 },
+  { a: 'use', hs: 'chart' },
+  { a: 'use', hs: 'chart' }
+];
+
+/** Back in the bay: her chart shown to her; the deduction told to her (P2): capacity 4; into the heart. */
+export const FAR_WHY_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'chart', hs: 'chief' },
+  { a: 'deduce', x: 'line-kept', y: 'tide-chart' },
+  { a: 'talk', hs: 'chief' },
+  { a: 'choose', option: 'why' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'heart-door' }
+];
+
+/** The heart (four effects at once): step onto the path, slow the iris and the heat, hasten the prism, hold the tide at slack, step into the core, and wait. */
+export const FAR_HEART_WALK: readonly Action[] = [
+  { a: 'use', hs: 'path' },
+  { a: 'power', power: 'slow', obj: 'iris' },
+  { a: 'power', power: 'slow', obj: 'heat' },
+  { a: 'power', power: 'hasten', obj: 'prism' },
+  { a: 'power', power: 'hold', obj: 'flow' },
+  { a: 'use', hs: 'path' },
+  { a: 'wait', beats: 2 }
+];
+
+export const CHAPTER_10_WALK: readonly Action[] = [...FAR_BAY_WALK, ...FAR_GARDEN_WALK, ...FAR_ILO_WALK, ...FAR_RING_WALK, ...FAR_WHY_WALK, ...FAR_HEART_WALK];
+
+const CHAPTER_WALKS: readonly (readonly Action[])[] = [
+  CHAPTER_1_WALK,
+  CHAPTER_2_WALK,
+  CHAPTER_3_WALK,
+  CHAPTER_4_WALK,
+  CHAPTER_5_WALK,
+  CHAPTER_6_WALK,
+  CHAPTER_7_WALK,
+  CHAPTER_8_WALK,
+  CHAPTER_9_WALK,
+  CHAPTER_10_WALK
+];
+
+/** The walkthrough of chapters `from` to `to` (both included, counted from 1). */
+export const chapters = (from: number, to: number): readonly Action[] => CHAPTER_WALKS.slice(from - 1, to).flat();
+
+export const WALKTHROUGH: readonly Action[] = chapters(1, CHAPTER_WALKS.length);

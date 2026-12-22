@@ -6,6 +6,7 @@ import { HARBOUR_GOALS, HARBOUR_SCENES, LOCK, MASTER, WALL, YARD } from './harbo
 import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD, SUCCESSOR } from './harbour-late';
 import { CHIEF, ILO_NIGHT, NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from './night';
 import { ILO_NOW, LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from './now';
+import { CHIEF_FAR, FAR_GARDEN, FAR_GOALS, FAR_HEART, FAR_RING, FAR_SCENES, ILO_FAR } from './far';
 import { HYDRO, ILO_KEEL, RELAY, SPUR, TRAIL_GOALS, TRAIL_SCENES } from './trail';
 
 /**
@@ -40,7 +41,7 @@ import { HYDRO, ILO_KEEL, RELAY, SPUR, TRAIL_GOALS, TRAIL_SCENES } from './trail
  * Chapter 2 (the Bronze-Age site) is in `bronze.ts`, chapter 3 (the harbour town, hasten and combinations) in
  * `harbour.ts`, chapter 4 (the station now, changed by what you did) in `now.ts`, chapter 5 (the calibration night, the
  * same places hours before the accident) in `night.ts`, chapter 6 (the founding: the anchor ring under construction, the ninth pylon set with the tuner) in
- * `founding.ts`, chapter 7 (the harbour, decades later: the old brig's log saved, the brig docked) in `harbour-late.ts`, chapter 8 (the hill, generations later: a grove grown to hold it) in `bronze-late.ts`, chapter 9 (back in the station now: the second traveller's trail through the keel gallery) in `trail.ts`; this file joins them into one adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
+ * `founding.ts`, chapter 7 (the harbour, decades later: the old brig's log saved, the brig docked) in `harbour-late.ts`, chapter 8 (the hill, generations later: a grove grown to hold it) in `bronze-late.ts`, chapter 9 (back in the station now: the second traveller's trail through the keel gallery) in `trail.ts`, chapter 10 (the far-future station: the older chief, capacity 4) in `far.ts`; this file joins them into one adventure. Chapter 4 begins back in this file's calibration bay: its rules behind `brig-sailed` and the derived links
  * show the changed station (the bulkhead opens, the log reaches back to the founding charter, Ilo knows a new history).
  *
  * Structure only: every text lives in `content/<locale>.ts` under keys derived from these ids.
@@ -131,7 +132,7 @@ export const LAB: TimeRoom = {
 
 export const ADVENTURE_B: Adventure = {
   id: 'adventure-b',
-  contentVersion: 10,
+  contentVersion: 11,
   // One story travel per chapter turn of the planned 13 chapters (owner 2026-12-08), plus a little room (§ 9.1).
   maxEraTravels: 14,
   start: { scene: 'bay', items: ['tuner'] },
@@ -139,8 +140,8 @@ export const ADVENTURE_B: Adventure = {
     'grille-open': { max: 1 },
     'p-hold': { max: 1 },
     'p-slow': { max: 1 },
-    // Raised by the story (rule T5): 1 in chapter 1, more in later chapters.
-    capacity: { max: 3 },
+    // Raised by the story (rule T5): 1 in chapter 1, more in later chapters (4 from chapter 10).
+    capacity: { max: 4 },
     'core-read': { max: 1 },
     // Chapter 2 (the Bronze-Age site).
     'p-rewind': { max: 1 },
@@ -174,13 +175,17 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 9 (the second traveller's trail): Ilo knows who she is and opens the fold where her trail ends.
     'ilo-knows': { max: 1 },
     // A fact of the station now: you stepped into the fold at the end of her trail.
-    'trail-done': { max: 1, era: 'now' }
+    'trail-done': { max: 1, era: 'now' },
+    // Chapter 10 (the far-future station): old Ilo woken by a fresh cell.
+    'ilo-lit': { max: 1 },
+    // A fact of the far future: the heart's tide steadied and read.
+    'far-steady': { max: 1, era: 'far' }
   },
   // Earliest first; the story visits them as now → Bronze Age → harbour → (chapter 4) now, changed → (chapter 5) the
   // calibration night, hours before chapter 1 → (chapter 6) the founding of the station → (chapter 7) the harbour,
   // decades after the brig first sailed (before the founding) → (chapter 8) the hill, generations after the stone was
   // raised (before the harbour town).
-  eras: [{ id: 'bronze' }, { id: 'bronze-late' }, { id: 'harbour' }, { id: 'harbour-late' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }],
+  eras: [{ id: 'bronze' }, { id: 'bronze-late' }, { id: 'harbour' }, { id: 'harbour-late' }, { id: 'founding' }, { id: 'calibration' }, { id: 'now' }, { id: 'far' }],
   links: [
     // Chapter 4 (station now, changed): the stone raised in the Bronze Age still stands, so the founders copied a whole
     // circle into the station's anchor — the spine is steady, the bulkhead opens, the ninth pylon holds the stone's core.
@@ -208,9 +213,17 @@ export const ADVENTURE_B: Adventure = {
     { id: 'stone-stands', era: 'bronze-late', when: { flag: 'stone-raised' } },
     // The grove's roots hold the hill steady for the founders, who tune the anchor to its circle (read in chapter 9 by the
     // anchor's gauge in the keel gallery).
-    { id: 'grove-steady', era: 'founding', when: { flag: 'grove-grown' } }
+    { id: 'grove-steady', era: 'founding', when: { flag: 'grove-grown' } },
+    // Chapter 10 (the far future): the wild garden grew from the beans the restarted chiller kept alive (chapter 9).
+    { id: 'far-beans', era: 'far', when: { room: 'hydro' } },
+    // Her chart quotes the line of the brig's log you saved (chapter 7).
+    { id: 'far-log', era: 'far', when: { flag: 'log-saved' } },
+    // The ninth pylon, set at the founding, still stands over the heart (chapter 6).
+    { id: 'far-ninth', era: 'far', when: { flag: 'ninth-set' } },
+    // The rig's switch still bears the tuner's mark you saw that night (chapter 5).
+    { id: 'far-night', era: 'far', when: { flag: 'night-seen' } }
   ],
-  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }, { id: 'log' }, { id: 'basket' }, { id: 'acorns' }, { id: 'cradle' }, { id: 'node' }],
+  items: [{ id: 'tuner' }, { id: 'driver' }, { id: 'card' }, { id: 'core' }, { id: 'shard' }, { id: 'packers' }, { id: 'spyglass' }, { id: 'resin' }, { id: 'cap' }, { id: 'spare' }, { id: 'ninth-core' }, { id: 'log' }, { id: 'basket' }, { id: 'acorns' }, { id: 'cradle' }, { id: 'node' }, { id: 'battery' }, { id: 'chart' }],
   clues: [
     { id: 'tuner-sealed' },
     { id: 'duct-way' },
@@ -263,7 +276,11 @@ export const ADVENTURE_B: Adventure = {
     { id: 'worn-frame' },
     { id: 'chief-tuner' },
     { id: 'older-voice' },
-    { id: 'traveller' }
+    { id: 'traveller' },
+    // Chapter 10 (the far-future station).
+    { id: 'tide-chart' },
+    { id: 'undoable' },
+    { id: 'tide-read' }
   ],
   scenes: [
     {
@@ -414,7 +431,8 @@ export const ADVENTURE_B: Adventure = {
     ...FOUNDING_SCENES,
     ...HARBOUR_LATE_SCENES,
     ...BRONZE_LATE_SCENES,
-    ...TRAIL_SCENES
+    ...TRAIL_SCENES,
+    ...FAR_SCENES
   ],
   // Held to the tuner, the cracked stone's shear unseals rewind (the story grants it, rule T5's capacity stays 1).
   combinations: [
@@ -441,7 +459,10 @@ export const ADVENTURE_B: Adventure = {
     // Chapter 9: the cap seated in her cradle for years + the old hand with her ring at the switch ⇒ the worn tuner is hers;
     // + her older voice on the recorder ⇒ the second traveller is the chief, many years older.
     { clues: ['cap-seat', 'worn-frame'], rules: [{ then: [{ learn: 'chief-tuner' }] }] },
-    { clues: ['chief-tuner', 'older-voice'], rules: [{ then: [{ learn: 'traveller' }] }] }
+    { clues: ['chief-tuner', 'older-voice'], rules: [{ then: [{ learn: 'traveller' }] }] },
+    // Chapter 10: fired, the interlock would have cut the line + the line still holds across the ages ⇒ she chose the harm
+    // that can be undone.
+    { clues: ['line-kept', 'tide-chart'], rules: [{ then: [{ learn: 'undoable' }] }] }
   ],
   dialogues: [
     {
@@ -477,7 +498,9 @@ export const ADVENTURE_B: Adventure = {
     ENGINEER,
     SUCCESSOR,
     KEEPER,
-    ILO_KEEL
+    ILO_KEEL,
+    CHIEF_FAR,
+    ILO_FAR
   ],
   goals: [
     { id: 'ask-ilo', active: { not: { knows: 'tuner-sealed' } }, done: { knows: 'tuner-sealed' } },
@@ -494,7 +517,8 @@ export const ADVENTURE_B: Adventure = {
     ...FOUNDING_GOALS,
     ...HARBOUR_LATE_GOALS,
     ...BRONZE_LATE_GOALS,
-    ...TRAIL_GOALS
+    ...TRAIL_GOALS,
+    ...FAR_GOALS
   ],
   chapters: [
     { id: 'station', done: { flag: 'core-read' } },
@@ -505,13 +529,14 @@ export const ADVENTURE_B: Adventure = {
     { id: 'founding', done: { flag: 'ninth-set' } },
     { id: 'harbour-late', done: { flag: 'brig-home' } },
     { id: 'grove', done: { flag: 'grove-grown' } },
-    { id: 'trail', done: { flag: 'trail-done' } }
+    { id: 'trail', done: { flag: 'trail-done' } },
+    { id: 'far', done: { flag: 'far-steady' } }
   ],
-  // For now the adventure ends with chapter 9; chapter 10 (the far-future station) continues from here with a migration.
-  endings: [{ id: 'trail-end', when: { flag: 'trail-done' } }],
+  // For now the adventure ends with chapter 10; chapter 11 (the layers drift apart) continues from here with a migration.
+  endings: [{ id: 'far-end', when: { flag: 'far-steady' } }],
   time: {
     capacity: 'capacity',
     powers: { hold: 'p-hold', slow: 'p-slow', hasten: 'p-hasten', rewind: 'p-rewind' },
-    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE, LATE_WALL, LATE_YARD, LATE_LOCK, QUARRY_LATE, RIVER_LATE, CIRCLE_LATE, SPUR, HYDRO, RELAY]
+    rooms: [DUCT, LAB, QUARRY, RIVER, CIRCLE, YARD, LOCK, WALL, STORES, LIFT, SHEAR, NIGHT_DUCT, NIGHT_LAB, NIGHT_RIG, HOIST, RAISE, WEDGE, LATE_WALL, LATE_YARD, LATE_LOCK, QUARRY_LATE, RIVER_LATE, CIRCLE_LATE, SPUR, HYDRO, RELAY, FAR_GARDEN, FAR_RING, FAR_HEART]
   }
 };
