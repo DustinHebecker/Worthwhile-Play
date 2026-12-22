@@ -5,7 +5,7 @@ import { compile } from '../../packages/adventure-engine/src/compile';
 import { initialState, step } from '../../packages/adventure-engine/src/engine';
 import type { Action, AdventureState } from '../../packages/adventure-engine/src/types';
 import { ADVENTURE_B } from '../../packages/games/adventure-b/src/structure';
-import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK } from '../../packages/games/adventure-b/test/walkthrough';
+import { BAY_WALK, DUCT_WALK, RING_WALK, BAY_NOW_WALK, STORES_WALK, LIFT_WALK, ANCHOR_WALK, SHEAR_WALK, NIGHT_BAY_WALK, NIGHT_DUCT_WALK, NIGHT_RING_WALK, NIGHT_LAB_WALK, NIGHT_CHIEF_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK } from '../../packages/games/adventure-b/test/walkthrough';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -763,11 +763,84 @@ test('adventure-b: chapter 8 (the hill, generations later) can be played by tapp
   await device(page, 'year', 'time-hold-seasons');
   await expect(id(page, 'time-state-seasons')).toHaveText(text('obj.seasons.autumn'));
   await id(page, 'time-wait-1').click();
-  // The grove binds the slope: the chapter screen, and for now the end of the adventure.
+  // The grove binds the slope: the chapter screen; then the fold carries on into the station now.
   await expect(id(page, 'chapter-continue')).toBeVisible();
   await expect(root(page)).toContainText(text('room.circle-late.solved.0'));
   await expect(root(page)).toContainText(text('chapter.grove'));
-  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['grove-grown']]; }).toEqual(['grove-end', 8, 1]);
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.scene, s.flags['grove-grown']]; }).toEqual([null, 8, 'keel', 1]);
+});
+
+test('adventure-b: chapter 9 (the second traveller’s trail) can be played by tapping, around her effects, with a reload in the cargo spur', async ({ page }) => {
+  await startAt(page, [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK]);
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.keel.name'));
+  await expect(id(page, 'era')).toContainText(text('era.now.name'));
+  // The trail of worn diamonds; the shimmer stays shut, the hydroponics door frozen.
+  await tap(page, 'marks', 'examine');
+  await expect(id(page, 'outcome')).toContainText(text('hs.keel.marks.examine.0'));
+  await tap(page, 'shimmer', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.keel.shimmer.use.1'));
+  await tap(page, 'hydro-door', 'use');
+  await expect(id(page, 'outcome')).toContainText(text('hs.keel.hydro-door.use.2'));
+  await tap(page, 'spur-hatch', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.spur.name'));
+  // The cargo spur (hold + rewind): her hold keeps your tuner off the hatch; it fades and the hatch shuts.
+  await device(page, 'hatch', 'time-hold-hatch');
+  await expect(id(page, 'outcome')).toContainText(text('obj.hatch.blocked.0'));
+  for (let i = 0; i < 3; i++) await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-hatch')).toHaveText(text('obj.hatch.shut'));
+  await expect(id(page, 'time-state-echo-hatch')).toHaveText(text('obj.echo-hatch.faded'));
+  await device(page, 'hatch', 'time-rewind-hatch-2');
+  await device(page, 'hatch', 'time-hold-hatch');
+  await expect.poll(async () => (await saved(page)).time?.room?.effects).toEqual({ hatch: 'hold' });
+  const before = (await saved(page)).time?.room;
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.spur.name'));
+  expect((await saved(page)).time?.room).toEqual(before);
+  await expect(id(page, 'chip-hatch')).toBeVisible();
+  await tap(page, 'alcove', 'use');
+  await tap(page, 'alcove', 'use');
+  await tap(page, 'cradle', 'take');
+  await tap(page, 'alcove', 'use');
+  await tap(page, 'alcove', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.keel.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.spur.solved.0'));
+  // The worn cap in the chief's cradle.
+  await id(page, 'item-cap').click();
+  await id(page, 'item-cradle').click();
+  await expect(id(page, 'outcome')).toContainText(text('combo.cap.cradle.0'));
+  // Hydroponics (hold + hasten): hasten the ice while her hold keeps the drain open, then hold the drain.
+  await tap(page, 'hydro-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.hydro.name'));
+  await device(page, 'ice', 'time-hasten-ice');
+  await device(page, 'drain', 'time-hold-drain');
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.keel.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.hydro.solved.0'));
+  await select(page, 'node');
+  await tap(page, 'speaker', 'useItem');
+  await expect(id(page, 'outcome')).toContainText(text('hs.keel.speaker.item.node.0'));
+  await connect(page, 'cap-seat', 'worn-frame');
+  await expect(root(page)).toContainText(text('deduce.cap-seat.worn-frame.0'));
+  // The relay bay (real time, paused on entry): slow the hum, hasten the reel; her echo grips the fold, then hold it.
+  await tap(page, 'relay-door', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.relay.name'));
+  await expect(id(page, 'clock-status')).toHaveCount(1);
+  await device(page, 'relay', 'time-slow-hum');
+  await device(page, 'reel', 'time-hasten-reel');
+  await id(page, 'time-wait-1').click();
+  await expect(id(page, 'time-state-grip-fold')).toHaveText(text('obj.grip-fold.far'));
+  await device(page, 'fold', 'time-hold-fold');
+  await expect(id(page, 'scene-name')).toHaveText(text('scene.keel.name'));
+  await expect(id(page, 'outcome')).toContainText(text('room.relay.solved.0'));
+  // The second deduction, told to Ilo: the fold opens; step into it — the chapter screen.
+  await connect(page, 'chief-tuner', 'older-voice');
+  await expect(root(page)).toContainText(text('deduce.chief-tuner.older-voice.0'));
+  await tap(page, 'speaker', 'talk');
+  for (const o of ['older', 'bye']) await id(page, `opt-${o}`).click();
+  await tap(page, 'shimmer', 'use');
+  await expect(root(page)).toContainText(text('chapter.trail'));
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.chapter, s.flags['trail-done']]; }).toEqual(['trail-end', 9, 1]);
 });
 
 test('adventure-b: the bay and the duct can be played with the keyboard only, through the text view and the time panel', async ({ page }) => {

@@ -509,4 +509,82 @@ export const CIRCLE_LATE_WALK: readonly Action[] = [
 
 export const CHAPTER_8_WALK: readonly Action[] = [...HILL_LATE_WALK, ...QUARRY_LATE_WALK, ...RIVER_LATE_WALK, ...CIRCLE_LATE_WALK];
 
-export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK];
+/**
+ * Chapter 9, the keel gallery (hub): ask Ilo about the gallery, the brig's log and what you saw that night; look at the
+ * trail of worn diamonds, the ninth pylon's two marks, the anchor gauge and the shimmer (still shut); into the cargo spur.
+ */
+export const KEEL_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'speaker' },
+  { a: 'choose', option: 'gallery' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'log' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'night' },
+  { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'marks' },
+  { a: 'examine', hs: 'pylon' },
+  { a: 'examine', hs: 'gauge' },
+  { a: 'examine', hs: 'shimmer' },
+  { a: 'use', hs: 'shimmer' },
+  { a: 'use', hs: 'spur-hatch' }
+];
+
+/**
+ * The cargo spur (hold + rewind): let her hold fade and the hatch shut, rewind it two changes (open, free of her hold),
+ * hold it, go through the doorway, take the cradle and come back out.
+ */
+export const SPUR_WALK: readonly Action[] = [
+  { a: 'wait', beats: 3 },
+  { a: 'power', power: 'rewind', obj: 'hatch', k: 2 },
+  { a: 'power', power: 'hold', obj: 'hatch' },
+  { a: 'use', hs: 'alcove' },
+  { a: 'use', hs: 'alcove' },
+  { a: 'take', hs: 'cradle' },
+  { a: 'use', hs: 'alcove' },
+  { a: 'use', hs: 'alcove' }
+];
+
+/** Back in the gallery: the worn cap into the chief's cradle (its nick fits the catch); show Ilo the cradle; on to the hydroponics. */
+export const KEEL_CRADLE_WALK: readonly Action[] = [
+  { a: 'combine', x: 'cap', y: 'cradle' },
+  { a: 'useItem', item: 'cradle', hs: 'speaker' },
+  { a: 'use', hs: 'hydro-door' }
+];
+
+/** The hydroponics (hold + hasten): hasten the ice while her hold keeps the drain open, then hold the drain yourself. */
+export const HYDRO_WALK: readonly Action[] = [
+  { a: 'power', power: 'hasten', obj: 'ice' },
+  { a: 'power', power: 'hold', obj: 'drain' },
+  { a: 'wait', beats: 1 }
+];
+
+/** Back in the gallery: the node to Ilo (the one frame it kept), the first deduction, on to the relay bay. */
+export const KEEL_NODE_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'node', hs: 'speaker' },
+  { a: 'deduce', x: 'cap-seat', y: 'worn-frame' },
+  { a: 'use', hs: 'relay-door' }
+];
+
+/**
+ * The relay bay (hold + slow + hasten at once): slow the hum and hasten the reel as the fold opens; her echo grips the
+ * fold open for one more beat; then hold it yourself for the third.
+ */
+export const RELAY_WALK: readonly Action[] = [
+  { a: 'power', power: 'slow', obj: 'hum' },
+  { a: 'power', power: 'hasten', obj: 'reel' },
+  { a: 'wait', beats: 1 },
+  { a: 'power', power: 'hold', obj: 'fold' }
+];
+
+/** The second deduction, told to Ilo (P2): Ilo opens the fold where her trail ends; step into it. */
+export const KEEL_END_WALK: readonly Action[] = [
+  { a: 'deduce', x: 'chief-tuner', y: 'older-voice' },
+  { a: 'talk', hs: 'speaker' },
+  { a: 'choose', option: 'older' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'shimmer' }
+];
+
+export const CHAPTER_9_WALK: readonly Action[] = [...KEEL_WALK, ...SPUR_WALK, ...KEEL_CRADLE_WALK, ...HYDRO_WALK, ...KEEL_NODE_WALK, ...RELAY_WALK, ...KEEL_END_WALK];
+
+export const WALKTHROUGH: readonly Action[] = [...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK, ...CHAPTER_9_WALK];

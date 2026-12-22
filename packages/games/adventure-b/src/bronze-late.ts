@@ -35,8 +35,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   its roots bind the slope. But nothing grows in winter: hold the year in a growing season (a season as the condition
  *   another object's growth needs), slow the slope (marked for slow and hasten only: nothing holds a hillside) and hasten
  *   the grove, all three at once. Solving sets the era fact `grove-grown`; the link `grove-steady` carries it on (the
- *   hill stands steady for the founders; read by nothing yet, for chapter 9). The chapter ends there (for now the ending
- *   `grove-end`, pointing to chapter 9, the second traveller's trail).
+ *   hill stands steady for the founders; read in chapter 9 by the anchor's gauge). The chapter ends there: the air over the
+ *   circle folds and carries the technician along a trail of small diamonds into the station now (chapter 9, `trail.ts`).
  *
  * Forward causality (T7): the hill generations later lies before the harbour town, so nothing here reads a fact of the
  * harbour, the harbour decades later, the founding, the calibration night or the station now; it reads `stone-raised`
@@ -192,7 +192,7 @@ export const CIRCLE_LATE: TimeRoom = {
       entry: { seasons: 'summer' },
       goal: { obj: 'slip', is: 'bound' },
       failure: { obj: 'slip', is: 'slid' },
-      solved: [{ take: 'acorns' }, { set: 'grove-grown', to: 1 }]
+      solved: [{ take: 'acorns' }, { set: 'grove-grown', to: 1 }, { travelEra: 'now', at: 'keel' }]
     }
   ]
 };

@@ -10,6 +10,7 @@ import { FOUNDING_GOALS, FOUNDING_SCENES, HOIST, RAISE, WEDGE } from '../src/fou
 import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
 import { NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from '../src/night';
 import { LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from '../src/now';
+import { HYDRO, RELAY, SPUR, TRAIL_GOALS, TRAIL_SCENES } from '../src/trail';
 import { ADVENTURE_B } from '../src/structure';
 import {
   ANCHOR_WALK,
@@ -23,7 +24,15 @@ import {
   CHAPTER_6_WALK,
   CHAPTER_7_WALK,
   CHAPTER_8_WALK,
+  CHAPTER_9_WALK,
   CIRCLE_LATE_WALK,
+  HYDRO_WALK,
+  KEEL_CRADLE_WALK,
+  KEEL_END_WALK,
+  KEEL_NODE_WALK,
+  KEEL_WALK,
+  RELAY_WALK,
+  SPUR_WALK,
   HILL_LATE_WALK,
   QUARRY_LATE_WALK,
   RIVER_LATE_WALK,
@@ -66,7 +75,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 2082319367;
+const PINNED_END_HASH = 1794903850;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -160,7 +169,20 @@ const isChapter8Key = (k: string): boolean =>
   BRONZE_LATE_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   BRONZE_LATE_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   BRONZE_LATE_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.basket.', 'item.acorns.', 'dlg.keeper.', 'deduce.diamond-scratch.', 'era.bronze-late.', 'chapter.grove', 'ending.grove-end'].some((p) => k.startsWith(p));
+  ['item.basket.', 'item.acorns.', 'dlg.keeper.', 'deduce.diamond-scratch.', 'era.bronze-late.', 'chapter.grove'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapter 9 (the second traveller's trail: the keel gallery and three rooms). */
+const TRAIL_IDS = {
+  scenes: TRAIL_SCENES.map((sc) => sc.id),
+  rooms: [SPUR, HYDRO, RELAY],
+  goals: TRAIL_GOALS.map((g) => g.id),
+  clues: ['cap-seat', 'worn-frame', 'chief-tuner', 'older-voice', 'traveller']
+};
+const isChapter9Key = (k: string): boolean =>
+  TRAIL_IDS.scenes.some((id) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+  TRAIL_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+  TRAIL_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
+  TRAIL_IDS.clues.some((id) => k === `clue.${id}`) ||
+  ['item.cradle.', 'item.node.', 'dlg.ilo-keel.', 'combo.cap.cradle', 'deduce.cap-seat.', 'deduce.chief-tuner.', 'chapter.trail', 'ending.trail-end'].some((p) => k.startsWith(p));
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -169,11 +191,11 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–8): content', () => {
-  it('the golden walkthrough plays the eight chapters to the current ending (end state pinned)', () => {
+describe('Adventure B (chapters 1–9): content', () => {
+  it('the golden walkthrough plays the nine chapters to the current ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('grove-end');
-    expect(end.chapter).toBe(8);
+    expect(end.ended).toBe('trail-end');
+    expect(end.chapter).toBe(9);
     expect(end.time?.stages).toEqual({
       duct: 1,
       lab: 1,
@@ -197,7 +219,10 @@ describe('Adventure B (chapters 1–8): content', () => {
       'late-lock': 1,
       'quarry-late': 1,
       'river-late': 1,
-      'circle-late': 1
+      'circle-late': 1,
+      spur: 1,
+      hydro: 1,
+      relay: 1
     });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
@@ -333,7 +358,11 @@ describe('Adventure B (chapters 1–8): content', () => {
     expect(chapter8.length).toBeGreaterThan(150);
     expect(count(chapter8)).toBeGreaterThan(2400);
     expect(count(chapter8)).toBeLessThan(2900);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k)))).toBeLessThan(2600);
+    const chapter9 = all.filter(isChapter9Key);
+    expect(chapter9.length).toBeGreaterThan(150);
+    expect(count(chapter9)).toBeGreaterThan(2400);
+    expect(count(chapter9)).toBeLessThan(3200);
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k) && !isChapter9Key(k)))).toBeLessThan(2600);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -1433,7 +1462,7 @@ describe('Adventure B (chapters 1–8): content', () => {
     expect(holds({ obj: 'grove', is: 'saplings' }, play([{ a: 'wait', beats: 1 }], winter), c)).toBe(true);
     // The intended way: three effects at once, then the grove binds the slope and the chapter ends.
     const done = play(CIRCLE_LATE_WALK.slice(1), k);
-    expect(done).toMatchObject({ ended: 'grove-end', chapter: 8, scene: 'circle-late' });
+    expect(done).toMatchObject({ ended: null, chapter: 8, scene: 'keel' });
     expect(done.flags['grove-grown']).toBe(1);
     expect(done.items).not.toContain('acorns');
     expect(solvable(k, 2)).toBe(false);
@@ -1458,15 +1487,169 @@ describe('Adventure B (chapters 1–8): content', () => {
     expect(CIRCLE_LATE.objects.find((o) => o.id === 'grove')?.trigger).toEqual({ not: { obj: 'seasons', is: 'winter' } });
   });
 
-  it('the hill generations later’s fact: the grove grown is a fact of that era; its link reaches the founding and after (for chapter 9)', () => {
+  it('the hill generations later’s fact: the grove grown is a fact of that era; its link reaches the founding and after (read in chapter 9)', () => {
     expect(ADVENTURE_B.flags['grove-grown']).toEqual({ max: 1, era: 'bronze-late' });
-    const end = play(WALKTHROUGH);
-    expect(end).toMatchObject({ ended: 'grove-end', scene: 'circle-late', chapter: 8 });
-    expect(holds({ link: 'grove-steady' }, end, c)).toBe(false);
+    const end = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK]);
+    expect(end).toMatchObject({ ended: null, scene: 'keel', chapter: 8 });
+    expect(holds({ link: 'grove-steady' }, { ...end, scene: 'circle-late' }, c)).toBe(false);
     expect(holds({ link: 'grove-steady' }, { ...end, scene: 'late-quay' }, c)).toBe(false);
     expect(holds({ link: 'grove-steady' }, { ...end, scene: 'found-spine' }, c)).toBe(true);
     expect(holds({ link: 'grove-steady' }, { ...end, scene: 'bay' }, c)).toBe(true);
     expect(CHAPTER_8_WALK.length).toBeGreaterThan(20);
+  });
+
+
+  // ── Chapter 9: the second traveller's trail ─────────────────────────────────────────────────────
+
+  const atKeel = (): AdventureState => play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK]);
+  const inSpur = (): AdventureState => play(KEEL_WALK, atKeel());
+  const inHydro = (): AdventureState => play([...SPUR_WALK, ...KEEL_CRADLE_WALK], inSpur());
+  const inRelay = (): AdventureState => play([...HYDRO_WALK, ...KEEL_NODE_WALK], inHydro());
+
+  it('the chapter turn: the grove binds the slope, ends chapter 8, and the fold carries the technician into the station now', () => {
+    const before = play([...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK, ...CHAPTER_7_WALK, ...CHAPTER_8_WALK.slice(0, -1)]);
+    const turn = step(c, before, CHAPTER_8_WALK.at(-1) as Action);
+    expect(turn.out.ok && turn.out.events).toEqual(expect.arrayContaining([{ type: 'chapter', chapter: 'grove' }, { type: 'era', era: 'now' }, { type: 'moved', scene: 'keel' }]));
+    expect(turn.state).toMatchObject({ scene: 'keel', chapter: 8, ended: null });
+    expect(turn.state.log).toEqual(expect.arrayContaining(['room.circle-late.solved.0', 'scene.keel.enter.0']));
+    expect(c.scenes.get('keel')).toMatchObject({ era: 'now', region: 'keel' });
+    // One way: no map travel back to the hill, nor to the chapter-4 spine or the chapter-1 bay (other regions).
+    for (const scene of ['hill-late', 'spine', 'bay']) expect(step(c, turn.state, { a: 'travel', scene }).out.ok).toBe(false);
+  });
+
+  it('forward causality (T7): the gallery reads the facts of chapters 5–8 (the ninth mark, the grove, the saved log, the night seen)', () => {
+    const s = atKeel();
+    for (const link of ['ninth-mark', 'grove-steady', 'log-kept', 'night-witness']) expect(holds({ link }, s, c), link).toBe(true);
+    const without = (flag: string): AdventureState => ({ ...s, flags: { ...s.flags, [flag]: 0 } });
+    // Without the fact, the pylon and the gauge say nothing, and Ilo lacks the topic.
+    expect(step(c, s, { a: 'examine', hs: 'pylon' }).state.log.at(-1)).toBe('hs.keel.pylon.examine.0');
+    expect(step(c, without('ninth-set'), { a: 'examine', hs: 'pylon' }).state.log.at(-1)).not.toBe('hs.keel.pylon.examine.0');
+    expect(step(c, without('grove-grown'), { a: 'examine', hs: 'gauge' }).state.log.at(-1)).not.toBe('hs.keel.gauge.examine.0');
+    const topics = (x: AdventureState) => available(c, play([{ a: 'talk', hs: 'speaker' }], x));
+    expect(topics(s)).toEqual(expect.arrayContaining([{ a: 'choose', option: 'log' }, { a: 'choose', option: 'night' }]));
+    expect(topics(without('log-saved'))).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'log' }]));
+    expect(topics(without('night-seen'))).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'night' }]));
+  });
+
+  it('the trail leads in order: the hydroponics after the spur, the relay bay after the hydroponics; the shimmer stays shut', () => {
+    const s = atKeel();
+    expect(step(c, s, { a: 'use', hs: 'hydro-door' }).state.log.at(-1)).toBe('hs.keel.hydro-door.use.2');
+    expect(step(c, s, { a: 'use', hs: 'relay-door' }).state.log.at(-1)).toBe('hs.keel.relay-door.use.2');
+    expect(step(c, s, { a: 'use', hs: 'shimmer' }).state).toMatchObject({ ended: null, scene: 'keel' });
+    expect(step(c, s, { a: 'use', hs: 'shimmer' }).state.log.at(-1)).toBe('hs.keel.shimmer.use.1');
+    expect(inSpur().scene).toBe('spur');
+  });
+
+  it('the cargo spur: her hold keeps your tuner off the hatch (in words, no beat); it is two beats too short; hold + rewind, both needed', () => {
+    const sp = inSpur();
+    const refused = step(c, sp, { a: 'power', power: 'hold', obj: 'hatch' });
+    expect(refused.out.ok).toBe(true);
+    expect(refused.state.log.at(-1)).toBe('obj.hatch.blocked.0');
+    expect(refused.state.time?.room).toEqual(sp.time?.room);
+    // Her effect is not a thing your tuner reaches.
+    expect(SPUR.objects.find((o) => o.id === 'echo-hatch')).toEqual(expect.not.objectContaining({ holdable: true }));
+    expect(step(c, sp, { a: 'power', power: 'rewind', obj: 'echo-hatch', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Going straight in during her hold: the hatch shuts while you are in the alcove (harmless failure).
+    const shutIn = play([{ a: 'use', hs: 'alcove' }, { a: 'use', hs: 'alcove' }, { a: 'take', hs: 'cradle' }, { a: 'wait', beats: 1 }], sp);
+    expect(holds({ obj: 'hatch', is: 'shut' }, shutIn, c)).toBe(true);
+    expect(shutIn.log).toContain('room.spur.failed.0');
+    // A rewound hatch closes again at once: the doorway pushes you back.
+    const pushed = play([{ a: 'wait', beats: 3 }, { a: 'power', power: 'rewind', obj: 'hatch', k: 2 }, { a: 'use', hs: 'alcove' }], sp);
+    expect(holds({ obj: 'fetcher', is: 'outside' }, pushed, c)).toBe(true);
+    const done = play(SPUR_WALK, sp);
+    expect(done.scene).toBe('keel');
+    expect(done.items).toContain('cradle');
+    expect(solvable(sp, 3, ['hold'])).toBe(false);
+    expect(solvable(sp, 3, ['rewind'])).toBe(false);
+    expect(solvable(sp, 1, ['hold', 'rewind'])).toBe(true);
+  });
+
+  it('hydroponics: ice melts only hastened; its water needs the drain open — her hold gives one beat, then hold it yourself (two at once)', () => {
+    const h = inHydro();
+    expect(step(c, h, { a: 'power', power: 'hold', obj: 'drain' }).state.log.at(-1)).toBe('obj.drain.blocked.0');
+    expect(step(c, h, { a: 'power', power: 'hold', obj: 'ice' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // Left alone the ice never melts; hastened without the drain held, its water floods the tray.
+    expect(holds({ obj: 'ice', is: 'frozen' }, play([{ a: 'wait', beats: 6 }], h), c)).toBe(true);
+    const soaked = play([{ a: 'power', power: 'hasten', obj: 'ice' }, { a: 'wait', beats: 1 }], h);
+    expect(holds({ obj: 'ice', is: 'soaked' }, soaked, c)).toBe(true);
+    expect(soaked.log).toContain('room.hydro.failed.0');
+    const done = play(HYDRO_WALK, h);
+    expect(done.scene).toBe('keel');
+    expect(done.items).toContain('node');
+    expect(solvable(h, 1)).toBe(false);
+    expect(solvable(h, 3, ['hasten'])).toBe(false);
+    expect(solvable(h, 3, ['hold'])).toBe(false);
+    expect(solvable(h, 2, ['hold', 'hasten'])).toBe(true);
+  });
+
+  it('the relay bay: hold the fold, slow the hum, hasten the reel — three at once; her echo grips the fold every third beat (exhaustive)', () => {
+    const r = inRelay();
+    expect(r.scene).toBe('relay');
+    expect(RELAY.realtime).toBe(true);
+    expect(step(c, r, { a: 'power', power: 'hold', obj: 'reel' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, r, { a: 'power', power: 'slow', obj: 'fold' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // When her echo grips the fold, your hold is refused in words and the fold stands where it is.
+    const gripped = play([{ a: 'wait', beats: 2 }], r);
+    expect(holds({ obj: 'grip-fold', is: 'grips' }, gripped, c)).toBe(true);
+    expect(step(c, gripped, { a: 'power', power: 'hold', obj: 'fold' }).state.log.at(-1)).toBe('obj.fold.blocked.0');
+    // Without slow, three open beats trip the relay on the second (harmless failure).
+    const tripped = play([{ a: 'power', power: 'hasten', obj: 'reel' }, { a: 'wait', beats: 1 }, { a: 'wait', beats: 1 }, { a: 'power', power: 'hold', obj: 'fold' }], r);
+    expect(holds({ obj: 'hum', is: 'burst' }, tripped, c)).toBe(true);
+    expect(tripped.log).toContain('room.relay.failed.0');
+    const done = play(RELAY_WALK, r);
+    expect(done.scene).toBe('keel');
+    expect(done.clues).toContain('older-voice');
+    expect(solvable(r, 2)).toBe(false);
+    expect(solvable(r, 3, ['hold', 'hasten'])).toBe(false);
+    expect(solvable(r, 3, ['slow', 'hasten'])).toBe(false);
+    // Its own budget: an exhaustive room search, several times slower on a loaded CI runner with coverage.
+  }, 120_000);
+
+  it('the deductions: the cap’s seat + the one frame of the night ⇒ her tuner; + her older voice ⇒ the chief; told to Ilo (P2), the fold opens', () => {
+    const back = play([...SPUR_WALK, KEEL_CRADLE_WALK[0] as Action], inSpur());
+    expect(back.clues).toContain('cap-seat');
+    // The cradle shown to Ilo: a text only.
+    expect(step(c, back, KEEL_CRADLE_WALK[1] as Action).state.clues).toEqual(back.clues);
+    const node = play([...KEEL_CRADLE_WALK.slice(1), ...HYDRO_WALK, KEEL_NODE_WALK[0] as Action], back);
+    expect(node.clues).toContain('worn-frame');
+    expect(node.used).toContain('node');
+    const tuner = play(KEEL_NODE_WALK.slice(1, 2), node);
+    expect(tuner.clues).toContain('chief-tuner');
+    const heard = play([...KEEL_NODE_WALK.slice(2), ...RELAY_WALK], tuner);
+    const topics = (x: AdventureState) => available(c, play([{ a: 'talk', hs: 'speaker' }], x));
+    expect(topics(heard)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'older' }]));
+    const known = play(KEEL_END_WALK.slice(0, 1), heard);
+    expect(known.clues).toContain('traveller');
+    expect(topics(known)).toEqual(expect.arrayContaining([{ a: 'choose', option: 'older' }]));
+    expect(step(c, known, { a: 'use', hs: 'shimmer' }).state.ended).toBeNull();
+    const told = play(KEEL_END_WALK.slice(1, 4), known);
+    expect(told.flags['ilo-knows']).toBe(1);
+    expect(topics(told)).not.toEqual(expect.arrayContaining([{ a: 'choose', option: 'older' }]));
+    const end = play(KEEL_END_WALK.slice(4), told);
+    expect(end).toMatchObject({ ended: 'trail-end', chapter: 9, scene: 'keel' });
+  });
+
+  it('every chapter-9 room declares its needs; the relay three at once; all four powers are used; her effects are unmarked objects', () => {
+    const powers = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+    expect(powers(SPUR_WALK)).toEqual(new Set(['rewind', 'hold']));
+    expect(powers(HYDRO_WALK)).toEqual(new Set(['hasten', 'hold']));
+    expect(powers(RELAY_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
+    expect(powers(CHAPTER_9_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
+    expect([SPUR, HYDRO, RELAY].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2, capacity: 2 }, { powers: 3, capacity: 3 }]);
+    for (const [room, echo, target] of [[SPUR, 'echo-hatch', 'hatch'], [HYDRO, 'echo-drain', 'drain'], [RELAY, 'grip-fold', 'fold']] as const) {
+      const e = room.objects.find((o) => o.id === echo);
+      expect([e?.holdable, e?.scalable, e?.rewindable]).toEqual([undefined, undefined, undefined]);
+      const t = room.objects.find((o) => o.id === target);
+      expect(JSON.stringify(t?.trigger)).toContain(echo);
+      expect(JSON.stringify(t?.blocked)).toContain(echo);
+    }
+  });
+
+  it('the station’s fact: stepping into the fold is a fact of the station now; it ends chapter 9', () => {
+    expect(ADVENTURE_B.flags['trail-done']).toEqual({ max: 1, era: 'now' });
+    expect(ADVENTURE_B.chapters.at(-1)).toEqual({ id: 'trail', done: { flag: 'trail-done' } });
+    expect(ADVENTURE_B.endings).toEqual([{ id: 'trail-end', when: { flag: 'trail-done' } }]);
+    expect(CHAPTER_9_WALK.length).toBeGreaterThan(20);
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {
@@ -1476,7 +1659,7 @@ describe('Adventure B (chapters 1–8): content', () => {
     for (const l of SUPPORTED_LOCALES) {
       const m = metadata.messages[l] ?? {};
       for (const k of ['title', 'tagline', 'rules']) expect(m[k], `${l}.${k}`).toBeTruthy();
-      expect(m['title'], l).toMatch(/1–8/);
+      expect(m['title'], l).toMatch(/1–9/);
     }
   });
 });
