@@ -17,9 +17,9 @@ describe('Adventure A: the chooser label', () => {
     expect(game.progressLabel?.(play(PROLOGUE_WALK), t)).toBe('Chapter 1');
     expect(game.progressLabel?.(play([...PROLOGUE_WALK, ...CHAPTER_1_WALK]), t)).toBe('Chapter 2');
   });
-  it('says finished at a real ending (the adventure is complete)', () => {
+  it('at the provisional end of the second season so far: the last chapter done, more to come (not "Finished")', () => {
     const end = play(WALKTHROUGH);
     expect(end.ended).not.toBeNull();
-    expect(game.progressLabel?.(end, t)).toBe('Finished');
+    expect(game.progressLabel?.(end, t)).toBe('Chapter 17 ✓ · more to come');
   });
 });

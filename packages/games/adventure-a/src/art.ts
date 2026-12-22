@@ -3,6 +3,7 @@ import { SHAPES } from './structure';
 import { ART_LATE_A } from './art-late-a';
 import { ART_LATE_B } from './art-late-b';
 import { ART_LATE_C } from './art-late-c';
+import { ART_NORTH } from './art-north';
 
 /**
  * Code-drawn scenes for Adventure A (owner decision Q1: vector art drawn in code, swappable later).
@@ -8258,7 +8259,8 @@ const SCENES: Readonly<Record<string, (state: Readonly<AdventureState>) => SVGGE
   // Chapters 8–13, drawn in their own modules.
   ...ART_LATE_A,
   ...ART_LATE_B,
-  ...ART_LATE_C
+  ...ART_LATE_C,
+  ...ART_NORTH
 };
 
 export const prologueArt: ArtProvider = {

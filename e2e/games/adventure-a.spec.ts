@@ -398,8 +398,8 @@ test('adventure-a: chapters 8–10 can be played by tapping the picture; actions
   await id(page, 'chapter-continue').click();
 });
 
-test('adventure-a: chapters 11–13 to the ending can be played by tapping the picture; actions open on it', async ({ page }) => {
-  await startAt(page, W.WALKTHROUGH.slice(0, W.WALKTHROUGH.length - W.CHAPTER_11_WALK.length - W.CHAPTER_12_WALK.length - W.CHAPTER_13_WALK.length));
+test('adventure-a: chapters 11–13 to the road north can be played by tapping the picture; actions open on it', async ({ page }) => {
+  await startAt(page, W.WALKTHROUGH.slice(0, W.WALKTHROUGH.length - W.CHAPTER_11_WALK.length - W.CHAPTER_12_WALK.length - W.CHAPTER_13_WALK.length - W.NORTH_WALK.length));
   const { tap, select } = ui(page);
   // Chapter 11: the guardian in two phases; the lens lights the beam; the great weight balances it.
   for (const m of ['strike', 'leap', 'brace', 'strike', 'shine', 'shield', 'kneel', 'shine']) await id(page, `move-${m}`).click();
@@ -420,7 +420,87 @@ test('adventure-a: chapters 11–13 to the ending can be played by tapping the p
   await select('charter');
   await tap('warden', 'useItem');
   await tap('road', 'use');
-  await expect.poll(async () => (await saved(page)).ended).toBe('restored-end');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene]; }).toEqual([null, 'way-hut']);
+});
+
+const beforeNorth = W.WALKTHROUGH.slice(0, W.WALKTHROUGH.length - W.NORTH_WALK.length);
+test('adventure-a: chapters 14–15 (the pass, the winter village) can be played by tapping the picture', async ({ page }) => {
+  await startAt(page, beforeNorth);
+  const { tap, select, connect } = ui(page);
+  // Chapter 14: snowshoes, then from cairn to cairn; a wrong turn leads back to the hut.
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.way-hut.name'] as string);
+  await tap('letter', 'examine');
+  await tap('wall', 'examine');
+  await tap('frames', 'take');
+  await tap('chest', 'take');
+  await select('frames');
+  await id(page, 'item-straps').click();
+  await expect(id(page, 'item-snowshoes')).toBeVisible();
+  await tap('door', 'use');
+  await tap('pine', 'use');
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.way-hut.name'] as string);
+  await tap('door', 'use');
+  for (const way of ['rock', 'pine', 'gap']) await tap(way, 'use');
+  await tap('track', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 15: the finished survey and the guest book; told to the bell keeper; the sled loaded.
+  await tap('inn-door', 'use');
+  await tap('guest-book', 'examine');
+  await tap('out', 'use');
+  await tap('toll-door', 'use');
+  await tap('survey', 'examine');
+  await tap('glass-case', 'take');
+  await tap('out', 'use');
+  await connect('survey-written', 'assessor-early');
+  await tap('bell-door', 'use');
+  await tap('bell-keeper', 'talk');
+  for (const o of ['sham', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('out', 'use');
+  await tap('smith', 'talk');
+  await tap('inn-door', 'use');
+  await tap('candles', 'take');
+  await tap('out', 'use');
+  await select('ice-key');
+  await tap('ice-gate', 'useItem');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene]; }).toEqual([null, 'river-ice']);
+});
+
+test('adventure-a: chapters 16–17 (the ice road, the dam of ice) can be played by tapping, with a reload in the middle of the crossing', async ({ page }) => {
+  await startAt(page, [...beforeNorth, ...W.CHAPTER_14_WALK, ...W.CHAPTER_15_WALK]);
+  const { tap, select, connect } = ui(page);
+  // Chapter 16: seven moves over the ice — the page closed after the fourth, then the wolf.
+  const moves = W.CROSSING_WALK.map((a) => (a as { hs: string }).hs);
+  for (const hs of moves.slice(0, 4)) await tap(hs, 'use');
+  // The fourth move is saved: embers and you back on the near bank, the pitch on the far one.
+  await expect.poll(async () => { const f = (await saved(page)).flags; return ['fire-over', 'pitch-over', 'candles-over', 'self-over'].map((k) => f[k] ?? 0); }).toEqual([0, 1, 0, 0]);
+  const before = await saved(page);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'scene-name')).toHaveText(en['scene.river-ice.name'] as string);
+  expect(await saved(page)).toEqual(before);
+  for (const hs of moves.slice(4)) await tap(hs, 'use');
+  await tap('bank', 'use');
+  await select('fire-pot');
+  await id(page, 'item-pitch').click();
+  await expect(id(page, 'item-torch')).toBeVisible();
+  for (let i = 0; i < 3; i++) for (const m of ['turn-away', 'turn-away', 'step-aside', 'thrust']) await id(page, `move-${m}`).click();
+  await tap('way', 'use');
+  await id(page, 'chapter-continue').click();
+  // Chapter 17: the old marks by candlelight, three stakes from two footings, the door's three signs.
+  await select('candles');
+  await tap('plaque', 'useItem');
+  await tap('ladder', 'use');
+  await select('sighting-glass');
+  await tap('stake-1', 'useItem');
+  await tap('stand', 'use');
+  await tap('stake-2', 'useItem');
+  await tap('stake-3', 'useItem');
+  await tap('field-book', 'examine');
+  await connect('old-marks', 'stakes-now');
+  await tap('down', 'use');
+  for (const sign of ['wave', 'tower', 'key']) await tap(sign, 'use');
+  await tap('door', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('dam-end');
 });
 
 test('adventure-a: a tap on the picture opens the place and brings its actions into view (phones)', async ({ page }) => {

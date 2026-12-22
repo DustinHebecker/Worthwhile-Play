@@ -234,14 +234,97 @@ export const CHAPTER_13_WALK: readonly Action[] = [
   { a: 'use', hs: 'road' }
 ];
 
-/** Chapters 8–13, after the canals. */
+/** Chapter 14, the pass: read letter and wall, make the snowshoes, go from cairn to cairn, down to the village. */
+export const CHAPTER_14_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'letter' },
+  { a: 'examine', hs: 'wall' },
+  { a: 'take', hs: 'frames' },
+  { a: 'take', hs: 'chest' },
+  { a: 'combine', x: 'frames', y: 'straps' },
+  { a: 'use', hs: 'door' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'use', hs: 'rock' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'use', hs: 'pine' },
+  { a: 'examine', hs: 'cairn' },
+  { a: 'examine', hs: 'streamer' },
+  { a: 'use', hs: 'gap' },
+  { a: 'examine', hs: 'dam' },
+  { a: 'use', hs: 'track' }
+];
+/** Chapter 15, the winter village: the finished survey + the guest book, told to the bell keeper; the sled loaded. */
+export const CHAPTER_15_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'board' },
+  { a: 'use', hs: 'inn-door' },
+  { a: 'examine', hs: 'guest-book' },
+  { a: 'use', hs: 'out' },
+  { a: 'use', hs: 'toll-door' },
+  { a: 'talk', hs: 'assessor' },
+  { a: 'choose', option: 'work' },
+  { a: 'choose', option: 'bye' },
+  { a: 'examine', hs: 'survey' },
+  { a: 'take', hs: 'glass-case' },
+  { a: 'use', hs: 'out' },
+  { a: 'deduce', x: 'survey-written', y: 'assessor-early' },
+  { a: 'use', hs: 'bell-door' },
+  { a: 'talk', hs: 'bell-keeper' },
+  { a: 'choose', option: 'bell' },
+  { a: 'choose', option: 'more' },
+  { a: 'choose', option: 'sham' },
+  { a: 'choose', option: 'bye' },
+  { a: 'use', hs: 'out' },
+  { a: 'talk', hs: 'smith' },
+  { a: 'use', hs: 'inn-door' },
+  { a: 'take', hs: 'candles' },
+  { a: 'use', hs: 'out' },
+  { a: 'useItem', item: 'ice-key', hs: 'ice-gate' }
+];
+/** The crossing in seven moves, then the rime wolf. */
+export const CROSSING_WALK: readonly Action[] = [
+  { a: 'use', hs: 'fire-near' },
+  { a: 'use', hs: 'walk' },
+  { a: 'use', hs: 'pitch-near' },
+  { a: 'use', hs: 'fire-far' },
+  { a: 'use', hs: 'candles-near' },
+  { a: 'use', hs: 'walk' },
+  { a: 'use', hs: 'fire-near' }
+];
+export const WOLF_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'wolf' },
+  { a: 'combine', x: 'fire-pot', y: 'pitch' },
+  ...[1, 2, 3].flatMap(() => fight('turn-away', 'turn-away', 'step-aside', 'thrust'))
+];
+export const CHAPTER_16_WALK: readonly Action[] = [{ a: 'useItem', item: 'gaff', hs: 'ice' }, ...CROSSING_WALK, { a: 'use', hs: 'bank' }, ...WOLF_WALK, { a: 'use', hs: 'way' }];
+/** Chapter 17, the dam of ice: the old marks by candlelight, three stakes from two footings, the door's three signs. */
+export const CHAPTER_17_WALK: readonly Action[] = [
+  { a: 'useItem', item: 'candles', hs: 'plaque' },
+  { a: 'examine', hs: 'lintel' },
+  { a: 'use', hs: 'ladder' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-1' },
+  { a: 'use', hs: 'stand' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-2' },
+  { a: 'useItem', item: 'sighting-glass', hs: 'stake-3' },
+  { a: 'examine', hs: 'field-book' },
+  { a: 'examine', hs: 'black-lake' },
+  { a: 'deduce', x: 'old-marks', y: 'stakes-now' },
+  { a: 'use', hs: 'down' },
+  { a: 'use', hs: 'wave' },
+  { a: 'use', hs: 'tower' },
+  { a: 'use', hs: 'key' },
+  { a: 'use', hs: 'door' }
+];
+/** The second season so far. */
+export const NORTH_WALK: readonly Action[] = [...CHAPTER_14_WALK, ...CHAPTER_15_WALK, ...CHAPTER_16_WALK, ...CHAPTER_17_WALK];
+
+/** Chapters 8 to the end, after the canals. */
 export const REST_WALK: readonly Action[] = [
   ...CHAPTER_8_WALK,
   ...CHAPTER_9_WALK,
   ...CHAPTER_10_WALK,
   ...CHAPTER_11_WALK,
   ...CHAPTER_12_WALK,
-  ...CHAPTER_13_WALK
+  ...CHAPTER_13_WALK,
+  ...NORTH_WALK
 ];
 
 export const WALKTHROUGH: readonly Action[] = [
@@ -258,5 +341,6 @@ export const WALKTHROUGH: readonly Action[] = [
   ...CHAPTER_10_WALK,
   ...CHAPTER_11_WALK,
   ...CHAPTER_12_WALK,
-  ...CHAPTER_13_WALK
+  ...CHAPTER_13_WALK,
+  ...NORTH_WALK
 ];
