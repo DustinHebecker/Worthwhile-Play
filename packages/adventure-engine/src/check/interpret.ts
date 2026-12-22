@@ -84,11 +84,22 @@ export const abstractOf = (s: AdventureState): AState => ({
 });
 
 /**
- * The lists of the states the interpreter makes are frozen and never written to: an action that changes a list
- * replaces it, so a copy of a state shares its unchanged lists, and `keyOf` serialises each list once (cached per
- * frozen list) instead of sorting it again for every state that has it.
+ * The lists and the records of flags and solved stages of the states the interpreter makes are frozen and never
+ * written to: an action that changes one replaces it, so a copy of a state shares its unchanged parts, and `keyOf` and
+ * `identities` serialise each part once (cached per frozen part) instead of sorting it again for every state that has
+ * it. Inside a time room nearly every move changes the room only, while flags and stages grow with every chapter.
  */
 const frozen = (xs: readonly string[]): string[] => (Object.isFrozen(xs) ? xs : Object.freeze([...xs])) as string[];
+type Rec = Record<string, number>;
+const frozenRec = (r: Rec): Rec => (Object.isFrozen(r) ? r : Object.freeze({ ...r }));
+/** `r` with `k` set to `v` (or without `k`): the same record if nothing changes. */
+const withKey = (r: Rec, k: string, v: number | undefined): Rec => {
+  if (v === undefined ? !Object.hasOwn(r, k) : Object.hasOwn(r, k) && r[k] === v) return r;
+  const next = { ...r };
+  if (v === undefined) delete next[k];
+  else next[k] = v;
+  return Object.freeze(next);
+};
 const plus = (xs: readonly string[], x: string): string[] => Object.freeze([...xs, x]) as string[];
 
 /** A list as a set, serialised: sorted, as JSON. */
@@ -111,6 +122,19 @@ const listKey = (xs: readonly string[], read?: ReadonlySet<string>): string => {
   return k;
 };
 
+const recJsonCache = new WeakMap<Readonly<Record<string, unknown>>, string>();
+/** A record's own entries as JSON, sorted by key. */
+const recordKey = (rec: Readonly<Record<string, unknown>>): string => {
+  const build = (): string => JSON.stringify(Object.keys(rec).sort().map((k) => [k, rec[k]]));
+  if (!Object.isFrozen(rec)) return build();
+  let k = recJsonCache.get(rec);
+  if (k === undefined) {
+    k = build();
+    recJsonCache.set(rec, k);
+  }
+  return k;
+};
+
 /**
  * The identity of a state for the explorer. Collections are compared as sets: no rule reads the order in
  * which things were picked up, learned or visited (that order only lays out lists), so states that differ
@@ -121,10 +145,68 @@ const listKey = (xs: readonly string[], read?: ReadonlySet<string>): string => {
 export const keyOf = (s: AState, read?: ReadonlySet<string>): string => {
   /** One element of a JSON array (`undefined` is written as null there). */
   const j = (v: unknown): string => JSON.stringify(v) ?? 'null';
-  const entries = (rec: Readonly<Record<string, unknown>>): string => JSON.stringify(Object.keys(rec).sort().map((k) => [k, rec[k]]));
+  const entries = recordKey;
   const r = s.room;
   return `[${j(s.scene)},${entries(s.flags)},${listKey(s.items)},${listKey(s.used)},${listKey(s.clues, read)},${listKey(s.visited)},${listKey(s.goalsDone)},${j(s.dialogue && [s.dialogue.id, s.dialogue.node])},${j(s.chapter)},${j(s.ended)},${entries(s.stages)},${r ? `[${j(r.id)},${entries(r.objects)},${entries(r.effects)},${entries(r.history)}]` : 'null'}]`;
 };
+
+/**
+ * Short identities for a search: two states get the same identity exactly when `keyOf(·, read)` is the same. Each part
+ * of the key is numbered by its serialised value (equal values ⇔ equal numbers), so a search over many states hashes
+ * and keeps a few numbers per state instead of the whole story so far. A numbering belongs to one search.
+ */
+export function identities(c: Compiled, read?: ReadonlySet<string>): (s: AState) => string {
+  const numbers = new Map<string, number>();
+  const number = (json: string): number => {
+    let n = numbers.get(json);
+    if (n === undefined) {
+      n = numbers.size;
+      numbers.set(json, n);
+    }
+    return n;
+  };
+  const cache = new WeakMap<object, number>();
+  /** A frozen part's number is looked up once per part. (Clues have their own store: only the read ones count, so a list has another value there.) */
+  const part = (x: object, json: () => string, store: WeakMap<object, number> = cache): number => {
+    if (!Object.isFrozen(x)) return number(json());
+    let n = store.get(x);
+    if (n === undefined) {
+      n = number(json());
+      store.set(x, n);
+    }
+    return n;
+  };
+  const clueCache = new WeakMap<object, number>();
+  const roomPart = (r: ARoom): string => {
+    const def = roomDef(c, r.id);
+    // Every object of the room has a position; effects and memory are listed per object, in one fixed order.
+    const ids = def ? sortedIds(def) : [];
+    if (ids.length !== Object.keys(r.objects).length || !ids.every((o) => Object.hasOwn(r.objects, o))) return `?${recordKey(r.objects)}${recordKey(r.effects)}${recordKey(r.history)}`;
+    let k = '';
+    let used = 0;
+    let kept = 0;
+    for (const o of ids) {
+      const fx = r.effects[o];
+      const h = r.history[o];
+      k += `,${r.objects[o] as number}`;
+      if (fx !== undefined) {
+        used++;
+        k += fx;
+      }
+      if (h !== undefined) {
+        kept++;
+        k += `(${h.join(' ')})`;
+      }
+    }
+    // Entries of unknown objects (never made by the interpreter) would be lost: fall back to the full key.
+    return used === Object.keys(r.effects).length && kept === Object.keys(r.history).length ? k : `?${recordKey(r.objects)}${recordKey(r.effects)}${recordKey(r.history)}`;
+  };
+  return (s) => {
+    const d = s.dialogue;
+    const r = s.room;
+    return `${number(JSON.stringify([s.scene, d && [d.id, d.node], s.chapter, s.ended, r && r.id]))}.${part(s.flags, () => recordKey(s.flags))}.${part(s.items, () => listKey(s.items))}.${part(s.used, () => listKey(s.used))}.${part(s.clues, () => listKey(s.clues, read), clueCache)}.${part(s.visited, () => listKey(s.visited))}.${part(s.goalsDone, () => listKey(s.goalsDone))}.${part(s.stages, () => recordKey(s.stages))}${r ? roomPart(r) : ''}`;
+  };
+}
 
 /**
  * The clues some rule can tell apart: read by a condition (`knows`), part of a deduction, or answered by a
@@ -242,10 +324,10 @@ export function test(c: Cond, s: AState, cc?: Compiled): boolean {
   }
 }
 
-/** A copy to act on: records copied, lists shared (frozen, see `frozen`). */
+/** A copy to act on: the room copied, everything else shared (frozen, see `frozen`). */
 const clone = (s: AState): AState => ({
   scene: s.scene,
-  flags: { ...s.flags },
+  flags: frozenRec(s.flags),
   items: frozen(s.items),
   used: frozen(s.used),
   clues: frozen(s.clues),
@@ -254,8 +336,14 @@ const clone = (s: AState): AState => ({
   dialogue: s.dialogue ? { ...s.dialogue } : null,
   chapter: s.chapter,
   ended: s.ended,
-  stages: { ...s.stages },
+  stages: frozenRec(s.stages),
   room: s.room && copyRoom(s.room)
+});
+
+/** Whether a goal, chapter or ending reads a time object — then a change of the room alone may fire one. */
+const settleReadsRoom = memo((c: Compiled): boolean => {
+  const reads = (v: unknown): boolean => (Array.isArray(v) ? v.some(reads) : v !== null && typeof v === 'object' && (Object.hasOwn(v, 'obj') || Object.values(v).some(reads)));
+  return reads([c.adv.goals.map((g) => g.done), c.adv.chapters.map((x) => x.done), c.adv.endings.map((e) => e.when), (c.adv.links ?? []).map((l) => l.when)]);
 });
 
 class Run {
@@ -367,7 +455,7 @@ class Run {
     const k = this.s.stages[room.id] ?? 0;
     const stage = room.stages[k];
     if (stage && test(stage.goal, this.s, this.c)) {
-      this.s.stages[room.id] = k + 1;
+      this.s.stages = withKey(this.s.stages, room.id, k + 1);
       this.s.room = null;
       this.fired.push(roomKey(room.id, 'solved', k));
       this.effects(stage.solved ?? [], 0);
@@ -429,8 +517,7 @@ class Run {
     const max = (f: string): number => this.c.flags.get(f) ?? 0;
     const setFlag = (f: string, n: number): void => {
       const v = n < 0 ? 0 : n > max(f) ? max(f) : n;
-      if (v > 0) s.flags[f] = v;
-      else delete s.flags[f];
+      s.flags = withKey(s.flags, f, v > 0 ? v : undefined);
     };
     switch (kind) {
       case 'set':
@@ -539,9 +626,17 @@ class Run {
     }
   }
 
-  /** Goals, chapters, ending — after every successful action. */
-  settle(): void {
+  /**
+   * Goals, chapters, ending — after every successful action. `from`: the state the action started in, if nothing is left
+   * to fire in it (`settled`): an action that changed nothing but its room (which no goal, chapter or ending reads) fires
+   * nothing either.
+   */
+  settle(from: AState | null): void {
     const { c, s } = this;
+    if (
+      from !== null && s.scene === from.scene && s.flags === from.flags && s.stages === from.stages && s.items === from.items &&
+      s.used === from.used && s.clues === from.clues && s.visited === from.visited && s.goalsDone === from.goalsDone && s.chapter === from.chapter && s.ended === from.ended
+    ) return;
     let before = -1;
     while (before !== s.goalsDone.length) {
       before = s.goalsDone.length;
@@ -563,13 +658,21 @@ class Run {
   }
 }
 
+/** `s` if nothing is left to fire in it and a change of its room alone fires nothing (see `Run.settle`), else null. */
+const settled = (c: Compiled, s: AState): AState | null => {
+  if (settleReadsRoom(c)) return null;
+  const run = new Run(c, clone(s));
+  run.settle(null);
+  return run.fired.length === 0 && run.s.goalsDone.length === s.goalsDone.length && run.s.chapter === s.chapter && run.s.ended === s.ended ? s : null;
+};
+
 export function startState(c: Compiled): { state: AState; fired: string[]; overflow: boolean; unsettled: boolean } {
   const flags: Record<string, number> = {};
   for (const [f, n] of Object.entries(c.adv.start.flags ?? {})) if (n > 0) flags[f] = n;
-  const s: AState = { scene: c.adv.start.scene, flags, items: frozen(c.adv.start.items ?? []), used: frozen([]), clues: frozen([]), visited: frozen([]), goalsDone: frozen([]), dialogue: null, chapter: 0, ended: null, stages: {}, room: null };
+  const s: AState = { scene: c.adv.start.scene, flags: frozenRec(flags), items: frozen(c.adv.start.items ?? []), used: frozen([]), clues: frozen([]), visited: frozen([]), goalsDone: frozen([]), dialogue: null, chapter: 0, ended: null, stages: frozenRec({}), room: null };
   const run = new Run(c, s);
   run.enter(c.adv.start.scene, 0);
-  run.settle();
+  run.settle(null);
   return { state: s, fired: run.fired, overflow: run.overflow, unsettled: run.unsettled };
 }
 
@@ -583,13 +686,15 @@ const shown = (c: Compiled, s: AState): string[] =>
 export function moves(c: Compiled, s: AState): Move[] {
   if (s.ended !== null) return [];
   const out: Move[] = [];
+  // Its parts are shared with every copy the moves act on, so `settle` can tell what a move changed.
+  const base = settled(c, s);
   /** `cost`: beats the action lets pass if it succeeds and the room it started in is still running. */
   const attempt = (action: Action, body: (run: Run) => boolean, cost = 0): void => {
     const run = new Run(c, clone(s));
     const wasFailing = run.failing();
     if (!body(run)) return;
     if (cost > 0 && run.s.room !== null && run.runs === 0) run.passBeats(cost, wasFailing);
-    run.settle();
+    run.settle(base);
     out.push({ action, next: run.s, fired: run.fired, overflow: run.overflow, beats: run.beats, unsettled: run.unsettled });
   };
   if (s.dialogue) {
@@ -641,7 +746,7 @@ export function moves(c: Compiled, s: AState): Move[] {
       });
     }
   }
-  if (s.room) roomMoves(c, s, spots, attempt, out);
+  if (s.room) roomMoves(c, s, base, spots, attempt, out);
   if (c.scenes.get(s.scene)?.map !== false) {
     for (const scene of s.visited) {
       const to = c.scenes.get(scene);
@@ -663,19 +768,19 @@ type Attempt = (action: Action, body: (run: Run) => boolean, cost?: number) => v
  * beat either way), so one run is advanced beat by beat and each wait is a copy of it, settled — the same moves as
  * `attempt` gives for each wait from scratch, with a sixth of the beats.
  */
-function waits(c: Compiled, s: AState, out: Move[]): void {
+function waits(c: Compiled, s: AState, base: AState | null, out: Move[]): void {
   const run = new Run(c, clone(s));
   let prev: boolean | null = run.failing();
   for (let n = 1; n <= LONGEST_WAIT; n++) {
     if (prev !== null && run.s.room !== null && run.runs === 0) prev = run.beat(prev, null);
     const w = run.fork();
-    w.settle();
+    w.settle(base);
     out.push({ action: { a: 'wait', beats: n }, next: w.s, fired: w.fired, overflow: w.overflow, beats: w.beats, unsettled: w.unsettled });
   }
 }
 
 /** Powers, releases, waits and reset inside a time room (rules T1–T5, T8). */
-function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: Attempt, out: Move[]): void {
+function roomMoves(c: Compiled, s: AState, base: AState | null, spots: readonly string[], attempt: Attempt, out: Move[]): void {
   const r = s.room as ARoom;
   const room = roomDef(c, r.id) as TimeRoom;
   const time = c.adv.time;
@@ -724,7 +829,7 @@ function roomMoves(c: Compiled, s: AState, spots: readonly string[], attempt: At
       }, b >= 0 ? 0 : 1);
     }
   }
-  waits(c, s, out);
+  waits(c, s, base, out);
   attempt({ a: 'resetRoom' }, (run) => {
     run.begin(room);
     return true;

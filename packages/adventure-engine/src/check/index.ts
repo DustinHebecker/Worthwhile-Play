@@ -9,7 +9,7 @@ import { POWERS, type Action, type Adventure, type Cond, type Effect, type Power
 import { staleExamine, staleScenes } from './examine';
 import { canFinish, explore, openGoals, pathTo, type Exploration } from './explore';
 import { forwardCheck, type ForwardCheck } from './forward';
-import { keyOf, moves, test, type AState, type Move } from './interpret';
+import { identities, moves, test, type AState, type Move } from './interpret';
 
 export { abstractOf, keyOf, moves, readClues, startState, type ARoom, type AState, type Move } from './interpret';
 export { canFinish, explore, pathTo, type Exploration } from './explore';
@@ -482,17 +482,18 @@ function smallestCapacity(x: Exploration, from: number, id: string, stage: numbe
  */
 export function solvesAtCapacity(c: Compiled, x: Exploration, entries: readonly number[], id: string, stage: number, capacity: number, budget: number): number | 'budget' {
   const flag = (c.adv.time as { capacity: string }).capacity;
+  const idOf = identities(c);
   const seen = new Set<string>();
   for (const j of entries) {
-    const s = structuredClone(x.states[j] as AState);
-    s.flags[flag] = capacity;
+    const from = x.states[j] as AState;
+    const s: AState = { ...from, flags: { ...from.flags, [flag]: capacity } };
     const queue = moves(c, s).filter((m) => m.action.a === 'resetRoom').map((m) => m.next);
-    for (const q of queue) seen.add(keyOf(q));
+    for (const q of queue) seen.add(idOf(q));
     while (queue.length > 0) {
       for (const m of moves(c, queue.pop() as AState)) {
         const t = m.next;
         if ((t.stages[id] ?? 0) > stage) return j;
-        const key = keyOf(t);
+        const key = idOf(t);
         if (t.room?.id !== id || seen.has(key)) continue;
         if (seen.size >= budget) return 'budget';
         seen.add(key);

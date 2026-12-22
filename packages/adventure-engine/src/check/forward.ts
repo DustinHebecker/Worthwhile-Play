@@ -22,6 +22,8 @@ interface Later {
   readonly rooms: readonly string[];
   readonly flagSet: ReadonlySet<string>;
   readonly roomSet: ReadonlySet<string>;
+  /** A record of flags or stages → the record without the later-era facts (states share their records). */
+  readonly stripped: WeakMap<Readonly<Record<string, number>>, Record<string, number>>;
 }
 
 export interface ForwardCheck {
@@ -34,14 +36,20 @@ export interface ForwardCheck {
   readonly result: () => { readonly count: number; readonly first: number; readonly compared: number; readonly inOrder: number };
 }
 
-/** A copy of `s` without the later-era facts (shallow: the interpreter and `keyOf` never write into a state). */
-const strip = (s: AState, later: Later): AState => {
-  const flags = { ...s.flags };
-  const stages = { ...s.stages };
-  for (const f of later.flags) delete flags[f];
-  for (const r of later.rooms) delete stages[r];
-  return { ...s, flags, stages };
+/** `rec` without the keys in `keys`: `rec` itself if it has none of them; one shared copy per frozen record. */
+const without = (rec: Record<string, number>, keys: readonly string[], cache: Later['stripped']): Record<string, number> => {
+  if (!keys.some((k) => Object.hasOwn(rec, k))) return rec;
+  const known = cache.get(rec);
+  if (known) return known;
+  const out = { ...rec };
+  for (const k of keys) delete out[k];
+  Object.freeze(out);
+  if (Object.isFrozen(rec)) cache.set(rec, out);
+  return out;
 };
+
+/** A copy of `s` without the later-era facts (shallow: the interpreter and `keyOf` never write into a state). */
+const strip = (s: AState, later: Later): AState => ({ ...s, flags: without(s.flags, later.flags, later.stripped), stages: without(s.stages, later.rooms, later.stripped) });
 
 const holdsLater = (s: AState, later: Later): boolean =>
   later.flags.some((f) => Object.hasOwn(s.flags, f)) || later.rooms.some((r) => Object.hasOwn(s.stages, r));
@@ -68,11 +76,14 @@ const sameRecord = <V>(a: Readonly<Record<string, V>>, b: Readonly<Record<string
  * with `===`, so a difference `keyOf` would not see — none occurs in states — merely sends the caller to the exact
  * comparison.)
  */
-export function sameModuloLater(a: AState, b: AState, later: Pick<Later, 'flagSet' | 'roomSet'>): boolean {
+export function sameModuloLater(a: AState, b: AState, later: Pick<Later, 'flagSet' | 'roomSet'> & Partial<Later>): boolean {
   if (a === b) return true;
   if (a.scene !== b.scene || a.chapter !== b.chapter || a.ended !== b.ended) return false;
   if ((a.dialogue === null) !== (b.dialogue === null) || a.dialogue?.id !== b.dialogue?.id || a.dialogue?.node !== b.dialogue?.node) return false;
-  if (!sameRecord(a.flags, b.flags, later.flagSet) || !sameRecord(a.stages, b.stages, later.roomSet)) return false;
+  // Records that strip to the same shared copy are equal without comparing them.
+  const same = (x: Record<string, number>, y: Record<string, number>, keys: readonly string[] | undefined, set: ReadonlySet<string>): boolean =>
+    x === y || (later.stripped !== undefined && keys !== undefined && without(x, keys, later.stripped) === without(y, keys, later.stripped)) || sameRecord(x, y, set);
+  if (!same(a.flags, b.flags, later.flags, later.flagSet) || !same(a.stages, b.stages, later.rooms, later.roomSet)) return false;
   if (!sameBag(a.items, b.items) || !sameBag(a.used, b.used) || !sameBag(a.clues, b.clues) || !sameBag(a.visited, b.visited) || !sameBag(a.goalsDone, b.goalsDone)) return false;
   const ra = a.room;
   const rb = b.room;
@@ -94,7 +105,7 @@ export function forwardCheck(c: Compiled): ForwardCheck {
     if (!l) {
       const flags = [...c.flagEra].filter(([, e]) => e > era).map(([f]) => f);
       const rooms = [...c.rooms.values()].filter((r) => eraOf(r.def.scene) > era).map((r) => r.def.id);
-      l = { flags, rooms, flagSet: new Set(flags), roomSet: new Set(rooms) };
+      l = { flags, rooms, flagSet: new Set(flags), roomSet: new Set(rooms), stripped: new WeakMap() };
       laters.set(era, l);
     }
     return l;
