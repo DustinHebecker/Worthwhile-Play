@@ -110,7 +110,7 @@
   padding-inline: 0.15em;
   box-sizing: border-box;
   border-radius: 999px;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   line-height: 1.25em;
   text-align: center;
   background: var(--wp-surface-2);
@@ -120,7 +120,13 @@
 .wp-bridges .br-badge:empty { display: none; }
 
 .wp-bridges .br-island:hover .br-disc { background: var(--wp-surface-2); }
-.wp-bridges .br-island[data-state='done'] .br-disc { background: var(--wp-surface-2); color: var(--wp-muted); border-color: var(--wp-muted); }
+/* Complete island: a second, outer ring plus a ✓ badge (shape and text, not only colour); the
+   number stays readable. */
+.wp-bridges .br-island[data-state='done'] .br-disc {
+  background: var(--wp-surface-2);
+  border-color: var(--wp-ok);
+  box-shadow: 0 0 0 2px var(--wp-bg), 0 0 0 4px var(--wp-ok);
+}
 .wp-bridges .br-island[data-state='done'] .br-badge { background: var(--wp-ok); border-color: var(--wp-ok); color: var(--wp-surface); font-weight: 700; }
 /* Too many bridges: dashed outline plus "!" badge. */
 .wp-bridges .br-island[data-state='over'] .br-disc { border-style: dashed; border-color: var(--wp-danger); }
