@@ -35,7 +35,22 @@
   color: var(--wp-text);
 }
 .wp-skyscrapers .sk-clue-top,
-.wp-skyscrapers .sk-clue-bottom { min-height: var(--sk-clue); }
+.wp-skyscrapers .sk-clue-bottom { min-height: var(--sk-clue); gap: 0.2rem; }
+/* Side clues are narrow: the badge goes below the number. */
+.wp-skyscrapers .sk-clue-left,
+.wp-skyscrapers .sk-clue-right { flex-direction: column; line-height: 1.05; }
+.wp-skyscrapers .sk-clue-badge { font-size: 0.95rem; font-weight: 700; line-height: 1; }
+.wp-skyscrapers .sk-clue-badge:empty { display: none; }
+.wp-skyscrapers .sk-clue[data-status='met'] .sk-clue-num { color: var(--wp-muted); }
+.wp-skyscrapers .sk-clue[data-status='met'] .sk-clue-badge { color: var(--wp-ok); }
+/* Violated: "!" badge plus a dashed underline (not colour only). */
+.wp-skyscrapers .sk-clue[data-status='violated'] .sk-clue-num { color: var(--wp-danger); text-decoration: underline dashed; text-underline-offset: 3px; }
+.wp-skyscrapers .sk-clue[data-status='violated'] .sk-clue-badge {
+  color: var(--wp-danger);
+  display: inline-flex; align-items: center; justify-content: center;
+  inline-size: 1rem; block-size: 1rem; border: 1.5px solid currentColor; border-radius: 50%;
+  font-size: 0.7rem; box-sizing: border-box;
+}
 
 /* Cells */
 .wp-skyscrapers .sk-cell {

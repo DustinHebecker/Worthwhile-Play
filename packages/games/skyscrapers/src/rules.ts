@@ -387,6 +387,31 @@ export function repeatedCells(cells: readonly number[], givens: readonly number[
   return [...marked.keys()].filter((i) => marked[i]);
 }
 
+export type ClueStatus = 'none' | 'open' | 'met' | 'violated';
+
+/**
+ * Per side and index: `none` (no clue), `open` (its row/column is not full yet), `met` or
+ * `violated` (the full line shows exactly / not exactly that many buildings from that side).
+ */
+export function clueStatuses(state: Pick<SkyscrapersState, 'size' | 'clues' | 'cells'>): Record<Side, ClueStatus[]> {
+  const n = state.size;
+  const result: Record<Side, ClueStatus[]> = { top: [], bottom: [], left: [], right: [] };
+  const judge = (clue: number, line: number[]): ClueStatus => {
+    if (clue === 0) return 'none';
+    if (line.some((v) => v === 0)) return 'open';
+    return visibleCount(line) === clue ? 'met' : 'violated';
+  };
+  for (let i = 0; i < n; i++) {
+    const row = lineCells(n, i).map((c) => state.cells[c] ?? 0);
+    const col = lineCells(n, n + i).map((c) => state.cells[c] ?? 0);
+    result.left.push(judge(state.clues.left[i] ?? 0, row));
+    result.right.push(judge(state.clues.right[i] ?? 0, [...row].reverse()));
+    result.top.push(judge(state.clues.top[i] ?? 0, col));
+    result.bottom.push(judge(state.clues.bottom[i] ?? 0, [...col].reverse()));
+  }
+  return result;
+}
+
 /** Number of filled cells (givens included). */
 export const filledCount = (cells: readonly number[]): number => cells.filter((v) => v !== 0).length;
 
