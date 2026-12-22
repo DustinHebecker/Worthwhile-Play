@@ -49,20 +49,24 @@ describe('Adventure B: the content checker over the whole adventure (slow)', () 
       'circle-late/0': 5,
       'spur/0': 7,
       'hydro/0': 3,
-      'relay/0': 4
+      'relay/0': 4,
+      'far-garden/0': 8,
+      'far-ring/0': 5,
+      'far-heart/0': 8
     });
-    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 to -9 rooms need two or three).
-    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3, 'hoist/0': 2, 'raise/0': 2, 'wedge/0': 3, 'late-wall/0': 3, 'late-yard/0': 2, 'late-lock/0': 2, 'quarry-late/0': 2, 'river-late/0': 2, 'circle-late/0': 3, 'spur/0': 2, 'hydro/0': 2, 'relay/0': 3 });
-    // Eight story travels (station → Bronze Age → harbour → station → the calibration night → the founding → the harbour
-    // decades later → the hill generations later → the station now, along her trail) on the shortest solution, one per
+    // The fewest distinct powers per room stage (P15 proves the declared needs; chapter-5 to -10 rooms need two or three).
+    expect(r.metrics.minPowers).toMatchObject({ 'night-duct/0': 2, 'night-lab/0': 2, 'night-rig/0': 3, 'hoist/0': 2, 'raise/0': 2, 'wedge/0': 3, 'late-wall/0': 3, 'late-yard/0': 2, 'late-lock/0': 2, 'quarry-late/0': 2, 'river-late/0': 2, 'circle-late/0': 3, 'spur/0': 2, 'hydro/0': 2, 'relay/0': 3, 'far-garden/0': 2, 'far-ring/0': 2, 'far-heart/0': 3 });
+    // Nine story travels (station → Bronze Age → harbour → station → the calibration night → the founding → the harbour
+    // decades later → the hill generations later → the station now, along her trail → the station far in the future) on the shortest solution, one per
     // chapter turn: within the adventure's own limit (`maxEraTravels`, § 9.1).
-    expect(r.metrics.eraTravels).toBe(8);
+    expect(r.metrics.eraTravels).toBe(9);
     expect(r.metrics.eraTravels).toBeLessThanOrEqual(ADVENTURE_B.maxEraTravels ?? 4);
     // Well within the checker's budget (chapters are one way and solved room scenes are off the map).
     // (≈ 15 400 states for chapters 1–7; ≈ 20 500 with chapter 8, mostly the slope's three-effect room and its seasons;
-    // ≈ 31 800 with chapter 9, mostly the relay bay entered from several hub contexts.)
-    expect(r.metrics.states).toBeLessThan(40_000);
-    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 13 s locally for chapters 1–7 since the checker speed-up, T1f, it was ≈ 55 s; ≈ 28 s for chapters 1–8 — the hill generations later is the second-earliest era, so P13 compares nearly all of its states against later facts cleared; ≈ 55 s for chapters 1–9).
+    // ≈ 31 800 with chapter 9, mostly the relay bay entered from several hub contexts; ≈ 54 100 with chapter 10, mostly
+    // the heart and its four effects.)
+    expect(r.metrics.states).toBeLessThan(65_000);
+    // Its own budget, and in the long job (no coverage): the whole adventure's exploration with P13, P15 and P16 grows with every chapter (≈ 13 s locally for chapters 1–7 since the checker speed-up, T1f, it was ≈ 55 s; ≈ 28 s for chapters 1–8 — the hill generations later is the second-earliest era, so P13 compares nearly all of its states against later facts cleared; ≈ 55 s for chapters 1–9; ≈ 23 s for chapters 1–10 since the second speed-up, T1g, ≈ 91 s before it).
     // The budget keeps a wide margin for the slower CI runner and the chapters still to come.
   }, 400_000);
 });

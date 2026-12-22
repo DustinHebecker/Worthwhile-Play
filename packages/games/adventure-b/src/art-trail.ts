@@ -155,8 +155,8 @@ const HATCH_DROP: Readonly<Record<string, number>> = { open: 0, closing: 190, sh
 const FETCH_AT: Readonly<Record<string, readonly [number, number, number]>> = {
   outside: [520, 830, 1],
   'in-door': [930, 812, 0.94],
-  inside: [1000, 760, 0.8],
-  laden: [1000, 760, 0.8],
+  inside: [1230, 800, 0.9],
+  laden: [1230, 800, 0.9],
   'out-door': [930, 812, 0.94],
   out: [520, 830, 1]
 };
@@ -191,10 +191,12 @@ function spur(state: St): SVGGElement {
     line(seg(40, 250, 460, 250) + seg(40, 410, 460, 410) + seg(40, 570, 460, 570), STEEL_D, 10),
     // The alcove behind the hatch: its shelf, and the cradle on it until you lift it off.
     rect(ht.x, ht.y, ht.w, al.y + al.h - ht.y, SEAM),
-    rect(ht.x + 30, ht.y + 30, ht.w - 60, al.y + al.h - ht.y - 30, '#1e2734'),
-    line(seg(ht.x + 40, al.y + 120, ht.x + ht.w - 40, al.y + 120), STEEL_L, 10),
-    rect(cr.x + 10, cr.y + 120, cr.w - 20, 16, STEEL_L),
-    g({ class: 'advb-spur-cradle', 'data-taken': carrying ? 1 : 0 }, carrying ? g({}) : path(cradle(cr.x + cr.w / 2, cr.y + 112, 1), '#7a5a3a', { stroke: SEAM, 'stroke-width': 3 })),
+    rect(ht.x + 30, ht.y + 30, ht.w - 60, al.y + al.h - ht.y - 30, '#141b25'),
+    // The alcove beyond it, seen through its thick port: the shelf is out of reach from the spur.
+    rect(1140, cr.y - 50, 360, al.y + al.h - cr.y + 50, '#1e2734', { stroke: SEAM, 'stroke-width': 14 }),
+    line(seg(1140, al.y + al.h - 6, 1500, al.y + al.h - 6), STEEL_D, 12),
+    rect(cr.x + 70, cr.y + 120, cr.w - 20, 16, STEEL_L),
+    g({ class: 'advb-spur-cradle', 'data-taken': carrying ? 1 : 0 }, carrying ? g({}) : path(cradle(cr.x + cr.w / 2 + 60, cr.y + 112, 1), '#7a5a3a', { stroke: SEAM, 'stroke-width': 3 })),
     // The hatch leaf, coming down over the doorway.
     g(
       { class: 'advb-hatch', 'data-state': hatch },
@@ -212,6 +214,8 @@ function spur(state: St): SVGGElement {
       path(standingYou(fx, fy, fk), '#cfd8e2', { stroke: SEAM, 'stroke-width': 3 }),
       carrying ? path(cradle(fx - 10 * fk, fy - 80 * fk, 0.6 * fk), '#7a5a3a', { stroke: SEAM, 'stroke-width': 2 }) : g({})
     ),
+    // The port's glass, over whoever stands behind it.
+    line(`M1170 ${cr.y + 60}L1250 ${cr.y - 30}M1180 ${cr.y + 130}L1330 ${cr.y - 30}`, '#a9c4d6', 5, { opacity: 0.28 }),
     line(`M${al.x} ${al.y + al.h}H${al.x + al.w}`, RIM, 2.5),
     line('M40 860L150 720', RIM, 2.5, { opacity: 0.85, 'stroke-dasharray': '18 12' })
   );
@@ -253,7 +257,7 @@ function hydro(state: St): SVGGElement {
     grating(700, 800, 380, 101, 'url(#advb-hy-floor)'),
     // Grow racks: shelves with pale leaves.
     line(range(4).map((i) => seg(60, 160 + i * 130, 500, 160 + i * 130)).join(''), STEEL_L, 10),
-    path(range(16).map((i) => ell(90 + (i % 4) * 120, 130 + Math.floor(i / 4) * 130, 40, 22)).join(''), '#8fae7a', { opacity: 0.85 }),
+    path(range(48).map((i) => ell(80 + (i % 12) * 38, 146 - ((i * 7) % 5) * 9 + Math.floor(i / 12) * 130, 11 + ((i * 5) % 3) * 4, 17 - ((i * 3) % 4) * 2)).join(''), '#8fae7a', { opacity: 0.85 }),
     // The frost trap's tray, and the water in it (high when flooded).
     rect(ic.x - 40, trayY - 10, ic.w + 600, 40, STEEL_D, { stroke: SEAM, 'stroke-width': 4 }),
     g(

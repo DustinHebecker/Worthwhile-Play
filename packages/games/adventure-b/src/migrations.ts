@@ -58,6 +58,12 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * in the gallery, as the new chapter exit leaves it (the slope's stage solved and its run cleared, nothing set on
  * arrival), so the save equals a new playthrough at the turn; every other version-9 save is already a valid version-10
  * save.
+ *
+ * 10 → 11 (chapter 10 added, the far-future station): chapter 9 used to end the game when the technician stepped into the
+ * fold at the end of the keel gallery. Now that moment is the chapter turn: the fold carries the technician to the station
+ * far in the future, to its calibration bay (era `far`). A save that ended there continues in that bay, as the new chapter
+ * exit leaves it (nothing set on arrival), so the save equals a new playthrough at the turn; every other version-10 save
+ * is already a valid version-11 save.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -82,5 +88,6 @@ export const MIGRATIONS: ContentMigrations = {
     return list(s['clues']).includes('chief-card') && !flags['p-slow'] ? { ...s, clues: learn(s, 'slow-plan') } : s;
   },
   8: (s) => (s['ended'] === 'harbour-late-end' ? { ...s, ended: null, dialogue: null, scene: 'hill-late', visited: visit(s, 'hill-late') } : s),
-  9: (s) => (s['ended'] === 'grove-end' ? { ...s, ended: null, dialogue: null, scene: 'keel', visited: visit(s, 'keel') } : s)
+  9: (s) => (s['ended'] === 'grove-end' ? { ...s, ended: null, dialogue: null, scene: 'keel', visited: visit(s, 'keel') } : s),
+  10: (s) => (s['ended'] === 'trail-end' ? { ...s, ended: null, dialogue: null, scene: 'far-bay', visited: visit(s, 'far-bay') } : s)
 };

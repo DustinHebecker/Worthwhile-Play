@@ -6,6 +6,7 @@ import { compile, initialState, step, type Action, type AdventureState } from '@
 import { objectState, stationArt } from '../src/art';
 import { CIRCLE, QUARRY, RIVER } from '../src/bronze';
 import { CIRCLE_LATE, QUARRY_LATE, RIVER_LATE } from '../src/bronze-late';
+import { FAR_GARDEN, FAR_HEART, FAR_RING } from '../src/far';
 import { HYDRO, RELAY, SPUR } from '../src/trail';
 import { HOIST, RAISE, WEDGE } from '../src/founding';
 import { LATE_LOCK, LATE_WALL, LATE_YARD } from '../src/harbour-late';
@@ -25,6 +26,12 @@ import {
   CHAPTER_6_WALK,
   CHAPTER_7_WALK,
   CHAPTER_8_WALK,
+  FAR_BAY_WALK,
+  FAR_GARDEN_WALK,
+  FAR_HEART_WALK,
+  FAR_ILO_WALK,
+  FAR_RING_WALK,
+  FAR_WHY_WALK,
   CIRCLE_LATE_WALK,
   HYDRO_WALK,
   KEEL_CRADLE_WALK,
@@ -66,7 +73,8 @@ import {
   WALL_WALK,
   WEDGE_WALK,
   WORKSHOP_WALK,
-  YARD_WALK
+  YARD_WALK,
+  chapters
 } from './walkthrough';
 
 const range = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
@@ -95,7 +103,7 @@ describe('adventure B art', () => {
       for (const id of ids) expect(id).toMatch(/^advb-/);
     }
     expect(new Set(states.map((x) => x.scene))).toEqual(
-      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late', 'keel', 'spur', 'hydro', 'relay'])
+      new Set(['bay', 'duct', 'ring', 'lab', 'hill', 'quarry', 'river', 'circle', 'quay', 'yard', 'lock', 'wall', 'spine', 'stores', 'lift', 'shear', 'night-bay', 'night-duct', 'night-ring', 'night-lab', 'night-rig', 'found-spine', 'workshop', 'hoist', 'raise', 'wedge', 'late-quay', 'late-wall', 'late-yard', 'late-lock', 'hill-late', 'quarry-late', 'river-late', 'circle-late', 'keel', 'spur', 'hydro', 'relay', 'far-bay', 'far-garden', 'far-ring', 'far-heart'])
     );
   });
 
@@ -821,6 +829,57 @@ describe('adventure B art', () => {
       const n = draw(st).querySelectorAll('*').length;
       expect(n, st.scene).toBeGreaterThan(30);
       expect(n, st.scene).toBeLessThanOrEqual(70);
+    }
+  });
+
+  // ── Chapter 10: the far-future station ──
+  const atFar = play(chapters(1, 9));
+  const inGarden = play(FAR_BAY_WALK, atFar);
+  const inFarRing = play([...FAR_GARDEN_WALK, ...FAR_ILO_WALK], inGarden);
+  const inHeart = play([...FAR_RING_WALK, ...FAR_WHY_WALK], inFarRing);
+  const seen = (states: readonly AdventureState[], cls: string) => states.map((st) => draw(st).querySelector(`.${cls}`)?.getAttribute('data-state'));
+  const distinct = (states: readonly AdventureState[], cls: string) => new Set(states.map((st) => draw(st).querySelector(`.${cls}`)?.outerHTML.replace(/ data-state="[^"]*"/, ''))).size;
+
+  it('the old bay: Ilo’s lens and the ring’s panel clear once the cell is in; the hatch opens on the heart’s light with the two tuners in tune', () => {
+    const attr = (st: AdventureState, cls: string, a: string) => draw(st, 'far-bay').querySelector(`.${cls}`)?.getAttribute(a);
+    expect([atFar, inFarRing].map((st) => [attr(st, 'advb-far-ilo', 'data-lit'), attr(st, 'advb-far-ring-door', 'data-lit')])).toEqual([['0', '0'], ['1', '1']]);
+    expect([inFarRing, inHeart].map((st) => attr(st, 'advb-far-heart-door', 'data-open'))).toEqual(['0', '1']);
+  });
+
+  it('the far rooms show every state by shape: vines and arm, chart and panel, tide, coil, iris, prism and you (held things braced)', () => {
+    const wait = (n: number): Action => ({ a: 'wait', beats: n });
+    const vines = [inGarden, ...[1, 2, 4, 5].map((n) => play([{ a: 'power', power: 'hasten', obj: 'vines' }, ...(n > 1 ? [wait(n - 1)] : [])], inGarden))];
+    expect(new Set(seen(vines, 'advb-far-vines')).size).toBe(distinct(vines, 'advb-far-vines'));
+    expect(seen(vines, 'advb-far-vines')).toEqual(expect.arrayContaining(['thicket', 'seeding', 'withered']));
+    const arms = [4, 5, 7].map((n) => play(FAR_GARDEN_WALK.slice(0, n), inGarden));
+    expect(seen(arms, 'advb-far-reach')).toEqual(['back', 'reaching', 'gripping']);
+    expect(distinct(arms, 'advb-far-reach')).toBe(3);
+    expect(draw(arms[2] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    const charts = [inFarRing, ...[2, 4, 6].map((n) => play([wait(n)], inFarRing)), play(FAR_RING_WALK.slice(0, 5), inFarRing)];
+    expect(seen(charts, 'advb-far-chart')).toEqual(['near', 'mid', 'far', 'breach', 'hooked']);
+    expect(distinct(charts, 'advb-far-chart')).toBe(5);
+    const panels = [inFarRing, ...[1, 2, 3].map((n) => play([wait(n)], inFarRing))];
+    expect(seen(panels, 'advb-far-panel')).toEqual(['across', 'turning', 'clear', 'back']);
+    expect(distinct(panels, 'advb-far-panel')).toBe(4);
+    expect(draw(charts[4] as AdventureState).querySelector('.advb-brace')).not.toBeNull();
+    const beats = [inHeart, ...[1, 2, 3, 4, 5].map((n) => play([wait(n)], inHeart))];
+    expect(seen(beats, 'advb-far-iris')).toEqual(['open', 'wide', 'narrowing', 'narrow', 'closing', 'shut']);
+    expect(distinct(beats, 'advb-far-iris')).toBe(6);
+    expect(seen(beats.slice(0, 4), 'advb-far-tide')).toEqual(['slack', 'rising', 'full', 'ebbing']);
+    expect(distinct(beats.slice(0, 4), 'advb-far-tide')).toBe(4);
+    const core = play(FAR_HEART_WALK.slice(0, 6), inHeart);
+    const prisms = [inHeart, core, play([wait(1)], core)];
+    expect(seen(prisms, 'advb-far-prism')).toEqual(['seed', 'budding', 'growing']);
+    expect(distinct(prisms, 'advb-far-prism')).toBe(3);
+    expect(seen([inHeart, play(FAR_HEART_WALK.slice(0, 1), inHeart), core], 'advb-far-walker')).toEqual(['door', 'path', 'core']);
+    const hot = play(FAR_HEART_WALK.map((a): Action => (a.a === 'power' && a.obj === 'heat' ? { a: 'wait', beats: 1 } : a)).slice(0, 6), inHeart);
+    expect(seen([core, hot, play([wait(1)], hot)], 'advb-far-coil')).toEqual(['cool', 'warm', 'burst']);
+    expect(distinct([core, hot, play([wait(1)], hot)], 'advb-far-coil')).toBe(3);
+    expect([objectState(inGarden, FAR_GARDEN, 'vines'), objectState(inFarRing, FAR_RING, 'chart'), objectState(inHeart, FAR_HEART, 'iris')]).toEqual(['thicket', 'near', 'open']);
+    for (const st of [atFar, ...vines, ...arms, ...charts, ...panels, ...beats, ...prisms, hot, { ...inHeart, scene: 'far-bay' }]) {
+      const n = draw(st).querySelectorAll('*').length;
+      expect(n, st.scene).toBeGreaterThan(30);
+      expect(n, st.scene).toBeLessThanOrEqual(75);
     }
   });
 });
