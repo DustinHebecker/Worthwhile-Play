@@ -73,6 +73,20 @@
 .wp-circuit-puzzle .cp-board.is-solved .cp-tile { cursor: default; }
 
 .wp-circuit-puzzle .cp-controls { justify-content: center; }
+/* Lock mode toggle: pressed state shown by a filled lock-corner icon, a heavier border and the
+   button's own pressed styling, not by colour alone. */
+.wp-circuit-puzzle .cp-lock-mode { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; }
+.wp-circuit-puzzle .cp-lock-icon {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, currentColor 0 45%, transparent 45%);
+}
+.wp-circuit-puzzle .cp-lock-mode[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--wp-focus); font-weight: 700; }
+.wp-circuit-puzzle .cp-lock-mode[aria-pressed='true'] .cp-lock-icon { background: currentColor; }
+.wp-circuit-puzzle .cp-board.is-lock-mode .cp-tile { cursor: cell; }
 .wp-circuit-puzzle .cp-help { display: grid; gap: 0.25rem; font-size: 0.85rem; }
 
 @media (prefers-reduced-motion: no-preference) {
