@@ -4,7 +4,7 @@ import { announce, clear, h } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, sceneDescription, step } from '../engine';
-import { clueKey, duelKey, eraKey, goalKey, hintKey, hotspotKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
+import { clueKey, duelKey, endingKey, eraKey, goalKey, hintKey, hotspotKey, intentKey, itemKey, lineKey, moveKey, objStateKey, optionKey, sceneKey, wayKey } from '../text';
 import { current, granted, marked as markedFor, MAX_WAIT, normalizeTime, powerRefusal, stateIndex } from '../time';
 import type { Action, AdventureState, GameEvent, Hotspot, Power, RoomRun, Shape, TimeEffect } from '../types';
 import { shapeElement, svg, VIEW_BOX, type ArtProvider } from './art';
@@ -1000,7 +1000,9 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   /**
    * The fight in this scene, while it lasts (§ 10.4): the foe's remaining strength and the player's, in words
-   * (the dots are decoration), and one button per move — right below the picture, no menu to open.
+   * (the dots are decoration), and one button per move — right below the picture, no menu to open. What the foe is
+   * about to do is always readable: by the outcome of the last turn, or here when that is not (or no longer) on
+   * screen — as the fight begins, after a look around, after a reload.
    */
   function fightPanel(s: AdventureState): HTMLElement | null {
     const d = activeDuel(c, s);
@@ -1008,6 +1010,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
     const max = (f: string): number => c.flags.get(f) ?? 0;
     const wounds = s.flags[d.foe] ?? 0;
     const taken = s.flags[d.self] ?? 0;
+    const intent = d.intents[(s.flags[d.step] ?? 0) % d.intents.length];
+    const announced = intent ? text(intentKey(d.id, intent.id)) : '';
     const left = (f: string, n: number): string => `${'●'.repeat(max(f) - n)}${'○'.repeat(n)}`;
     return h(
       'section',
@@ -1021,6 +1025,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
         h('span', { 'aria-hidden': 'true' }, left(d.self, taken), ' '),
         t('adv.fight.self', { left: max(d.self) - taken, max: max(d.self) })
       ),
+      ...(announced && !lastText.includes(announced) ? [h('p', { class: 'wp-adv__intent', 'data-testid': 'fight-intent' }, announced)] : []),
       h('div', { class: 'wp-adv__menu' }, ...d.moves.map((m) => button(text(moveKey(d.id, m.id)), `move-${m.id}`, () => act({ a: 'fight', move: m.id }))))
     );
   }
@@ -1440,7 +1445,8 @@ export function createAdventureView(context: GameContext, options: AdventureView
       start(s, s.log);
     },
     restore(s) {
-      start(structuredClone(s), []);
+      // A finished adventure opened again says how it ended (its scene has nothing left to do).
+      start(structuredClone(s), s.ended === null ? [] : [endingKey(s.ended)]);
     },
     serialize() {
       if (!state) throw new Error('adventure: no game started');
