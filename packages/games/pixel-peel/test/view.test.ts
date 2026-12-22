@@ -460,6 +460,22 @@ describe('view', () => {
     expect(board.hasAttribute('role')).toBe(false);
   });
 
+  it('short lanes are the default also on a wide screen; a stored "Show whole lanes" choice is kept', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes('min-width'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      const wide = start();
+      expect(wide.q('pp-lanes-toggle').getAttribute('aria-expanded')).toBe('false');
+      expect((wide.q('pp-option-wholeLanes') as HTMLInputElement).checked).toBe(false);
+      wide.instance.dispose();
+      const stored = start({ prefs: { display: { wholeLanes: true } } });
+      expect(stored.q('pp-lanes-toggle').getAttribute('aria-expanded')).toBe('true');
+      expect((stored.q('pp-option-wholeLanes') as HTMLInputElement).checked).toBe(true);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('the display preferences are read back on the next start', () => {
     const { q } = start({ prefs: { display: { animation: true, allSymbols: false, confirm: false, large: true, wholeLanes: true } } });
     expect((q('pp-option-large') as HTMLInputElement).checked).toBe(true);
