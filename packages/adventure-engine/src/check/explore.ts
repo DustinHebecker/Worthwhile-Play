@@ -1,6 +1,6 @@
 import type { Compiled } from '../compile';
 import type { Action } from '../types';
-import { keyOf, moves, openGoals, readClues, startState, type AState, type Move } from './interpret';
+import { identities, moves, openGoals, readClues, startState, type AState, type Move } from './interpret';
 
 export interface Exploration {
   /** Reachable abstract states in breadth-first order (index 0 = start). */
@@ -29,9 +29,9 @@ export interface Exploration {
 export function explore(c: Compiled, budget: number, visit?: (i: number, s: AState, ms: readonly Move[]) => void): Exploration {
   const start = startState(c);
   // Clues no rule reads are left out of the identity: such states behave alike (see `readClues`).
-  const read = readClues(c);
+  const idOf = identities(c, readClues(c));
   const states: AState[] = [start.state];
-  const index = new Map<string, number>([[keyOf(start.state, read), 0]]);
+  const index = new Map<string, number>([[idOf(start.state), 0]]);
   const edges: [Action, number, number][][] = [];
   const parent: ([number, Action] | null)[] = [null];
   const fired = new Set(start.fired);
@@ -43,12 +43,17 @@ export function explore(c: Compiled, budget: number, visit?: (i: number, s: ASta
     const out: [Action, number, number][] = [];
     const ms = moves(c, states[i] as AState);
     visit?.(i, states[i] as AState, ms);
+    let known = states[i]?.clues;
     for (const m of ms) {
-      m.fired.forEach((k) => fired.add(k));
-      m.next.clues.forEach((k) => learned.add(k));
+      for (const k of m.fired) fired.add(k);
+      // Most moves share the clues of the state they start in (its own were noted when it was reached).
+      if (m.next.clues !== known) {
+        known = m.next.clues;
+        for (const k of known) learned.add(k);
+      }
       if (m.overflow && !overflow) overflow = [i, m.action];
       if (m.unsettled && !unsettled) unsettled = [i, m.action];
-      const key = keyOf(m.next, read);
+      const key = idOf(m.next);
       let j = index.get(key);
       if (j === undefined) {
         if (states.length >= budget) {

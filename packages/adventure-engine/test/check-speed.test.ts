@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { initialState } from '../src';
 import { abstractOf, checkAdventure, explore, keyOf, moves, readClues, type AState, type Move } from '../src/check';
 import { forwardCheck, sameModuloLater } from '../src/check/forward';
+import { identities } from '../src/check/interpret';
 import { ec, ERAS } from './eras';
 import { C } from './fixture';
 import { SC, STATION } from './station';
@@ -72,6 +73,88 @@ describe('checker speed: keys', () => {
     for (const m of moves(C(), start)) expect(Object.isFrozen(m.next.visited)).toBe(true);
     expect(referenceKeyOf(start)).toBe(before);
     expect(Object.isFrozen(start.items)).toBe(false);
+  });
+});
+
+describe('checker speed: identities', () => {
+  it('two states have the same identity exactly when they have the same key — shared parts and plain copies alike', () => {
+    for (const c of [C(), SC, ec()]) {
+      for (const read of [undefined, readClues(c)]) {
+        const idOf = identities(c, read);
+        const byKey = new Map<string, string>();
+        const byId = new Map<string, string>();
+        const states = explore(c, 10_000).states;
+        for (const s of states) {
+          // The same state with its lists in another order and its records rebuilt backwards: the same key.
+          const back = <V>(r: Record<string, V>): Record<string, V> => Object.fromEntries(Object.entries(r).reverse());
+          const copy = structuredClone(s);
+          const turned: AState = { ...copy, flags: back(copy.flags), stages: back(copy.stages), items: copy.items.reverse(), visited: copy.visited.reverse(), room: copy.room && { ...copy.room, objects: back(copy.room.objects), effects: back(copy.room.effects), history: back(copy.room.history) } };
+          for (const t of [s, structuredClone(s), turned]) {
+            const [k, id] = [keyOf(t, read), idOf(t)];
+            expect(byKey.get(k) ?? id).toBe(id);
+            expect(byId.get(id) ?? k).toBe(k);
+            byKey.set(k, id);
+            byId.set(id, k);
+          }
+        }
+        expect(byId.size).toBe(byKey.size);
+      }
+    }
+  });
+
+  it('every part of a room counts: position, effect, memory, and entries of objects the room does not have', () => {
+    const s = structuredClone(explore(SC, 10_000).states.find((t) => t.room !== null && Object.keys(t.room.history).length > 0) as AState);
+    const r = s.room as NonNullable<AState['room']>;
+    const [obj] = Object.keys(r.objects) as [string];
+    const [hist] = Object.keys(r.history) as [string];
+    const variant = (change: (x: NonNullable<AState['room']>) => void): AState => {
+      const t = structuredClone(s);
+      change(t.room as NonNullable<AState['room']>);
+      return t;
+    };
+    const variants = [
+      s,
+      variant((x) => (x.objects[obj] = 99)),
+      variant((x) => (x.effects[obj] = 'hold')),
+      variant((x) => (x.effects[obj] = 'slow')),
+      variant((x) => (x.history[hist] = [1, 2])),
+      variant((x) => (x.history[hist] = [12])),
+      variant((x) => delete x.history[hist]),
+      variant((x) => (x.objects['ghost'] = 1)),
+      variant((x) => (x.effects['ghost'] = 'hold')),
+      variant((x) => (x.history['ghost'] = [1])),
+      variant((x) => delete x.objects[obj])
+    ];
+    const idOf = identities(SC);
+    expect(new Set(variants.map((t) => keyOf(t))).size).toBe(variants.length);
+    expect(new Set(variants.map(idOf)).size).toBe(variants.length);
+  });
+});
+
+describe('checker speed: settling', () => {
+  it('a state whose parts are shared gives exactly the moves of a plain copy, which settles every move in full', () => {
+    const plain = (m: Move) => ({ ...m, next: keyOf(m.next) });
+    for (const c of [C(), SC, ec()]) for (const s of explore(c, 10_000).states) expect(moves(c, s).map(plain)).toEqual(moves(c, structuredClone(s)).map(plain));
+  });
+
+  it('a state with something left to fire (a reset copy, say) still fires it on every move', () => {
+    // A goal already reached but not noted: every move notes it, also one that changes the room only.
+    const s = explore(SC, 10_000).states.find((t) => t.room !== null && t.goalsDone.length > 0) as AState;
+    const unnoted: AState = { ...s, goalsDone: Object.freeze([]) as unknown as string[] };
+    const ms = moves(SC, unnoted);
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) expect(m.next.goalsDone.length).toBeGreaterThan(0);
+  });
+
+  it('records are never written to: a move that sets a flag or solves a stage leaves the state it started in alone', () => {
+    for (const s of explore(SC, 10_000).states) {
+      expect([Object.isFrozen(s.flags), Object.isFrozen(s.stages)]).toEqual([true, true]);
+    }
+    const start = abstractOf(initialState(SC, 1));
+    const before = referenceKeyOf(start);
+    moves(SC, start);
+    expect(referenceKeyOf(start)).toBe(before);
+    expect(Object.isFrozen(start.flags)).toBe(false);
   });
 });
 
