@@ -47,6 +47,17 @@ function mount(state?: GdState, locale: 'en' | 'ar' | 'de' = 'en') {
 const edgeId = (task: Task, e: number) => `edge-${nodeLabel(task.edges[e]![0])}-${nodeLabel(task.edges[e]![1])}`;
 
 describe('view', () => {
+  it('draws the keyboard cursor only after a key press, never at load', () => {
+    const { q, instance } = mount();
+    const diagram = q('gd-diagram');
+    expect(diagram.classList.contains('gd-kbd')).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(diagram.classList.contains('gd-kbd')).toBe(true);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(diagram.classList.contains('gd-kbd')).toBe(false);
+    instance.dispose();
+  });
+
   it('draws every point and connection with test ids, labels and the task text', () => {
     const state = stateFirst('path');
     const task = state.tasks[0]!;
