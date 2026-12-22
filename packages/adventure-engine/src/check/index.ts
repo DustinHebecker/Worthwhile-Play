@@ -214,7 +214,8 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
     const seen = new Set<string>([d.nodes[0]?.id ?? '']);
     const queue = [...seen];
     while (queue.length > 0) {
-      const node = d.nodes.find((n) => n.id === queue.pop());
+      const id = queue.pop();
+      const node = d.nodes.find((n) => n.id === id);
       for (const o of node?.options ?? []) {
         if (o.next === null || seen.has(o.next)) continue;
         seen.add(o.next);
