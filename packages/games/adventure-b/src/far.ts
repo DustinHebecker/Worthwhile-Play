@@ -31,8 +31,8 @@ import type { Cond, Dialogue, Goal, Scene, Shape, TimeRoom } from '@wp/adventure
  *   the fold's tide swells and ebbs through the anchor's core. Hold the tide at slack, slow the iris that closes behind
  *   you, slow the coil's heat while you stand in the core, and hasten the reading prism through its three stages — four
  *   effects at once (with three, no way: exhaustive search). The prism shows the line and the beat where the two layers
- *   part (`tide-read`); solving sets the far era's fact `far-steady` and ends the chapter (for now the ending `far-end`;
- *   chapter 11, the layers drifting apart, continues from here with a migration).
+ *   part (`tide-read`); solving sets the far era's fact `far-steady`, ends the chapter, and the fold carries both of them back
+ *   to the station now, each in their own layer (chapter 11, `layers.ts`).
  *
  * Forward causality (T7): the far future is the latest era, so it may read every earlier fact.
  */
@@ -171,7 +171,7 @@ export const FAR_HEART: TimeRoom = {
     {
       goal: { obj: 'prism', is: 'formed' },
       failure: { any: [{ obj: 'heat', is: 'burst' }, { all: [{ obj: 'iris', is: 'shut' }, { not: { obj: 'walker', is: 'door' } }] }] },
-      solved: [{ learn: 'tide-read' }, { set: 'far-steady', to: 1 }]
+      solved: [{ learn: 'tide-read' }, { set: 'far-steady', to: 1 }, { travelEra: 'now', at: 'seam' }]
     }
   ]
 };

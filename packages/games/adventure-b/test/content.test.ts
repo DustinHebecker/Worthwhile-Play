@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
+import { activeGoals, available, compile, holds, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { metadata } from '../src/metadata';
@@ -11,6 +11,9 @@ import { HARBOUR_LATE_GOALS, HARBOUR_LATE_SCENES, LATE_LOCK, LATE_WALL, LATE_YAR
 import { NIGHT_DUCT, NIGHT_GOALS, NIGHT_LAB, NIGHT_RIG, NIGHT_SCENES } from '../src/night';
 import { LIFT, NOW_GOALS, NOW_SCENES, SHEAR, STORES } from '../src/now';
 import { FAR_GARDEN, FAR_GOALS, FAR_HEART, FAR_RING, FAR_SCENES } from '../src/far';
+import { FINALE_GOALS, FINALE_SCENES, LAST_RUN, RETUNE } from '../src/finale';
+import { IN_STEP, JOINT_GOALS, JOINT_SCENES, SPLICE, THREE_RINGS } from '../src/joint';
+import { LAYERS_GOALS, LAYERS_SCENES, TWIN_DOORS, TWIN_LAB, TWIN_TANK } from '../src/layers';
 import { HYDRO, RELAY, SPUR, TRAIL_GOALS, TRAIL_SCENES } from '../src/trail';
 import { ADVENTURE_B } from '../src/structure';
 import {
@@ -26,6 +29,23 @@ import {
   CHAPTER_7_WALK,
   CHAPTER_8_WALK,
   CHAPTER_9_WALK,
+  CHAPTER_11_WALK,
+  CHAPTER_12_WALK,
+  CHAPTER_13_WALK,
+  IN_STEP_WALK,
+  JOINT_WALK,
+  LAST_BAY_WALK,
+  LAST_CHOICE_WALK,
+  LAST_RUN_WALK,
+  RETUNE_WALK,
+  RING_PLAN_WALK,
+  SEAM_PLAN_WALK,
+  SEAM_WALK,
+  SPLICE_WALK,
+  THREE_RINGS_WALK,
+  TWIN_DOORS_WALK,
+  TWIN_LAB_WALK,
+  TWIN_TANK_WALK,
   FAR_BAY_WALK,
   FAR_GARDEN_WALK,
   FAR_HEART_WALK,
@@ -83,7 +103,7 @@ beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
 
-const PINNED_END_HASH = 3706690483;
+const PINNED_END_HASH = 4268059817;
 
 /** Text keys that belong to chapter 2 (its scenes, items, clues, dialogue, goals, rooms and objects). */
 const BRONZE_IDS = {
@@ -203,7 +223,19 @@ const isChapter10Key = (k: string): boolean =>
   FAR_IDS.rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
   FAR_IDS.goals.some((id) => k.startsWith(`goal.${id}.`)) ||
   FAR_IDS.clues.some((id) => k === `clue.${id}`) ||
-  ['item.battery.', 'item.chart.', 'dlg.chief-far.', 'dlg.ilo-far.', 'deduce.line-kept.', 'era.far.', 'chapter.far', 'ending.far-end'].some((p) => k.startsWith(p));
+  ['item.battery.', 'item.chart.', 'dlg.chief-far.', 'dlg.ilo-far.', 'deduce.line-kept.', 'era.far.', 'chapter.far'].some((p) => k.startsWith(p));
+/** Text keys that belong to chapters 11 to 13 (the station twice, the anchor, the finale). */
+const keysOf =
+  (scenes: readonly { readonly id: string }[], rooms: readonly { readonly id: string; readonly objects: readonly { readonly id: string }[] }[], goals: readonly { readonly id: string }[], clues: readonly string[], prefixes: readonly string[]) =>
+  (k: string): boolean =>
+    scenes.some(({ id }) => k.startsWith(`scene.${id}.`) || k.startsWith(`hs.${id}.`)) ||
+    rooms.some((r) => k.startsWith(`room.${r.id}.`) || r.objects.some((o) => k.startsWith(`obj.${o.id}.`))) ||
+    goals.some(({ id }) => k.startsWith(`goal.${id}.`)) ||
+    clues.some((id) => k === `clue.${id}`) ||
+    prefixes.some((p) => k.startsWith(p));
+const isChapter11Key = keysOf(LAYERS_SCENES, [TWIN_LAB, TWIN_TANK, TWIN_DOORS], LAYERS_GOALS, ['drift-clock', 'in-step', 'founders-key'], ['item.coupling.', 'item.seal-key.', 'dlg.chief-seam.', 'deduce.drift-clock.', 'chapter.layers']);
+const isChapter12Key = keysOf(JOINT_SCENES, [IN_STEP, THREE_RINGS, SPLICE], JOINT_GOALS, ['ring-marks', 'her-beat', 'ring-plan', 'one-night'], ['dlg.chief-joint.', 'deduce.her-beat.', 'chapter.joint']);
+const isChapter13Key = keysOf(FINALE_SCENES, [RETUNE, LAST_RUN], FINALE_GOALS, ['fold-setting'], ['dlg.two-chiefs.', 'deduce.founders-key.', 'chapter.last', 'ending.steady-end', 'ending.keeper-end']);
 const c = compile(ADVENTURE_B);
 const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
   actions.reduce((s, a) => {
@@ -212,11 +244,11 @@ const play = (actions: readonly Action[], from: AdventureState = initialState(c,
     return r.state;
   }, from);
 
-describe('Adventure B (chapters 1–10): content', () => {
-  it('the golden walkthrough plays the ten chapters to the current ending (end state pinned)', () => {
+describe('Adventure B (chapters 1–13): content', () => {
+  it('the golden walkthrough plays the thirteen chapters to an ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end.ended).toBe('far-end');
-    expect(end.chapter).toBe(10);
+    expect(end.ended).toBe('steady-end');
+    expect(end.chapter).toBe(13);
     expect(end.time?.stages).toEqual({
       duct: 1,
       lab: 1,
@@ -246,7 +278,15 @@ describe('Adventure B (chapters 1–10): content', () => {
       relay: 1,
       'far-garden': 1,
       'far-ring': 1,
-      'far-heart': 1
+      'far-heart': 1,
+      'twin-lab': 1,
+      'twin-tank': 1,
+      'twin-doors': 1,
+      'in-step': 1,
+      'three-rings': 1,
+      splice: 1,
+      retune: 1,
+      'last-run': 1
     });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_B.goals.map((g) => g.id).sort());
     // Pinned: a change of this number means the content or the engine changed the walkthrough's outcome.
@@ -390,7 +430,13 @@ describe('Adventure B (chapters 1–10): content', () => {
     expect(chapter10.length).toBeGreaterThan(150);
     expect(count(chapter10)).toBeGreaterThan(2000);
     expect(count(chapter10)).toBeLessThan(2800);
-    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k) && !isChapter9Key(k) && !isChapter10Key(k)))).toBeLessThan(2600);
+    for (const isKey of [isChapter11Key, isChapter12Key, isChapter13Key]) {
+      const keys = all.filter(isKey);
+      expect(keys.length).toBeGreaterThan(100);
+      expect(count(keys)).toBeGreaterThan(1500);
+      expect(count(keys)).toBeLessThan(2800);
+    }
+    expect(count(all.filter((k) => !isChapter2Key(k) && !isChapter3Key(k) && !isChapter4Key(k) && !isChapter5Key(k) && !isChapter6Key(k) && !isChapter7Key(k) && !isChapter8Key(k) && !isChapter9Key(k) && !isChapter10Key(k) && !isChapter11Key(k) && !isChapter12Key(k) && !isChapter13Key(k)))).toBeLessThan(2600);
   });
 
   it('has no text that names a direction a mirrored layout would contradict', () => {
@@ -1775,7 +1821,9 @@ describe('Adventure B (chapters 1–10): content', () => {
     expect(four.time?.room?.effects).toEqual({ iris: 'slow', heat: 'slow', prism: 'hasten', flow: 'hold' });
     expect(step(c, { ...four, flags: { ...four.flags, capacity: 3 } }, { a: 'release', obj: 'iris' }).out.ok).toBe(true);
     const done = play(FAR_HEART_WALK, h);
-    expect(done).toMatchObject({ ended: 'far-end', chapter: 10, scene: 'far-heart' });
+    // The chapter turn: the fold carries both back to the station now, which stands twice.
+    expect(done).toMatchObject({ ended: null, chapter: 10, scene: 'seam' });
+    expect(c.scenes.get(done.scene)?.era).toBe('now');
     expect(done.clues).toContain('tide-read');
     expect(done.flags['far-steady']).toBe(1);
     // "With three effects, no way" is proven by the checker's P16 over the whole room (content.slow.test.ts).
@@ -1788,8 +1836,246 @@ describe('Adventure B (chapters 1–10): content', () => {
     expect(powers(FAR_HEART_WALK)).toEqual(new Set(['slow', 'hasten', 'hold']));
     expect([FAR_GARDEN, FAR_RING].map((r) => r.needs)).toEqual([{ powers: 2 }, { powers: 2 }]);
     expect(ADVENTURE_B.flags['far-steady']).toEqual({ max: 1, era: 'far' });
-    expect(ADVENTURE_B.chapters.at(-1)).toEqual({ id: 'far', done: { flag: 'far-steady' } });
-    expect(ADVENTURE_B.endings).toEqual([{ id: 'far-end', when: { flag: 'far-steady' } }]);
+    expect(ADVENTURE_B.chapters[9]).toEqual({ id: 'far', done: { flag: 'far-steady' } });
+  });
+
+  // ── Chapter 11: the station in two layers ───────────────────────────────────────────────────────
+
+  const powersOf = (walk: readonly Action[]) => new Set(walk.flatMap((a) => (a.a === 'power' ? [a.power] : [])));
+  const last = (s: AdventureState, a: Action): string | undefined => step(c, s, a).state.log.at(-1);
+  const is = (s: AdventureState, obj: string, state: string): boolean => holds({ obj, is: state }, s, c);
+  const waits = (n: number): Action[] => (n > 0 ? [{ a: 'wait', beats: n }] : []);
+  const atSeam = (): AdventureState => play(chapters(1, 10));
+  const inTwinLab = (): AdventureState => play(SEAM_WALK, atSeam());
+  const inTwinTank = (): AdventureState => play([...TWIN_LAB_WALK, ...SEAM_PLAN_WALK], inTwinLab());
+  const inTwinDoors = (): AdventureState => play([...TWIN_TANK_WALK, ...TWIN_DOORS_WALK.slice(0, 1)], inTwinTank());
+
+  it('chapter 1 leaves nothing open: what Ilo would have told is noted at the chapter turn even if nobody asked', () => {
+    // The bay's first talk (Ilo's two answers) left out; everything else as in the walkthrough.
+    const silent = [...CHAPTER_1_WALK.slice(0, 1), ...CHAPTER_1_WALK.slice(4)];
+    const before = play(silent.slice(0, -1));
+    expect(before.clues).not.toContain('tuner-sealed');
+    expect(activeGoals(c, before)).toContain('ask-ilo');
+    const turned = play(silent.slice(-1), before);
+    expect(turned.scene).toBe('hill');
+    expect(turned.clues).toEqual(expect.arrayContaining(['tuner-sealed', 'duct-way']));
+    expect(activeGoals(c, turned)).not.toContain('ask-ilo');
+  });
+
+  it('two layers: your copy of a thing follows hers one beat later, in all three rooms (exhaustive over waiting)', () => {
+    const follows = (from: AdventureState, hers: string, mine: string, map: (h: string) => string, beats: number) => {
+      const seen = Array.from({ length: beats + 1 }, (_, n) => play(waits(n), from).time?.room?.objects ?? {});
+      const room = ADVENTURE_B.time?.rooms.find((r) => r.id === from.time?.room?.id);
+      const name = (n: number, obj: string): string => {
+        const def = room?.objects.find((o) => o.id === obj);
+        return def?.states[Math.floor(((seen[n] as Record<string, number>)[obj] ?? 0) / (def.every ?? 2))] as string;
+      };
+      for (let n = 1; n <= beats; n++) expect(name(n, mine), `${mine} at beat ${n}`).toBe(map(name(n - 1, hers)));
+    };
+    follows(inTwinLab(), 'rod-b', 'rod-a', (h) => (h === 'broken' ? 'shards' : 'whole'), 4);
+    follows(inTwinTank(), 'hatch-b', 'hatch-a', (h) => h, 8);
+    follows(inTwinDoors(), 'door-b', 'door-a', (h) => (h === 'open' ? 'ajar' : 'closed'), 8);
+  });
+
+  it('the hub leads in order: the lab, the tank, then the doors, which wait for the plan told to the chief (P2)', () => {
+    const s = atSeam();
+    expect(step(c, s, { a: 'use', hs: 'tank-hatch' }).state.scene).toBe('seam');
+    expect(step(c, s, { a: 'use', hs: 'seam-doors' }).state.scene).toBe('seam');
+    const noPlan = play([...TWIN_LAB_WALK, { a: 'use', hs: 'tank-hatch' }, ...TWIN_TANK_WALK], inTwinLab());
+    expect(noPlan.items).toEqual(expect.arrayContaining(['coupling', 'seal-key']));
+    expect(step(c, noPlan, { a: 'use', hs: 'seam-doors' }).state.scene).toBe('seam');
+    const planned = play([{ a: 'deduce', x: 'drift-clock', y: 'tide-read' }, { a: 'talk', hs: 'chief' }, { a: 'choose', option: 'tie' }, { a: 'choose', option: 'bye' }], noPlan);
+    expect(planned.flags['seam-plan']).toBe(1);
+    expect(step(c, planned, { a: 'use', hs: 'seam-doors' }).state.scene).toBe('twin-doors');
+  });
+
+  it('the shear lab, twice: hers breaks first, yours a beat later; the clamp loosens only hastened, round a whole rod; two powers', () => {
+    const l = inTwinLab();
+    expect([is(play(waits(1), l), 'rod-b', 'broken'), is(play(waits(1), l), 'rod-a', 'whole'), is(play(waits(2), l), 'rod-a', 'shards')]).toEqual([true, true, true]);
+    expect(step(c, l, { a: 'power', power: 'hold', obj: 'rod-a' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    const seized = play([{ a: 'power', power: 'hasten', obj: 'clamp-a' }, ...waits(4)], l);
+    expect(is(seized, 'clamp-a', 'rusted')).toBe(true);
+    expect(play(TWIN_LAB_WALK, l)).toMatchObject({ scene: 'seam' });
+    expect(play(TWIN_LAB_WALK, l).items).toContain('coupling');
+    expect(solvable(l, 4, ['hasten'])).toBe(false);
+    expect(solvable(l, 4, ['hold', 'rewind', 'slow'])).toBe(false);
+    expect(solvable(l, 2, ['hasten', 'hold'])).toBe(true);
+    expect(solvable(l, 2, ['hasten', 'rewind'])).toBe(true);
+  });
+
+  it('the ballast tank, twice: her hatch falls shut as she sinks; two holds at once, never one', () => {
+    const t = inTwinTank();
+    expect(t.scene).toBe('twin-tank');
+    expect(step(c, t, { a: 'power', power: 'hold', obj: 'hatch-a' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    // The ledge without the held water: you slide back onto the raft (harmless).
+    const slid = play([...TWIN_TANK_WALK.slice(0, 5), { a: 'use', hs: 'raft' }, ...waits(1)], t);
+    expect(is(slid, 'rider', 'raft')).toBe(true);
+    const done = play(TWIN_TANK_WALK, t);
+    expect(done.scene).toBe('seam');
+    expect([done.items.includes('seal-key'), done.clues.includes('founders-key')]).toEqual([true, true]);
+    expect(solvable(t, 1)).toBe(false);
+    expect(solvable(t, 2, ['hold'])).toBe(true);
+  });
+
+  it('the doors in the seam: yours stands ajar one beat after hers was open; hold it and slow the edge at once; crossing ends chapter 11', () => {
+    const d = inTwinDoors();
+    expect(d.scene).toBe('twin-doors');
+    expect(step(c, d, { a: 'power', power: 'hold', obj: 'door-b' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    const torn = play([...waits(4), { a: 'power', power: 'hold', obj: 'door-a' }, ...waits(2)], d);
+    expect(torn.log).toContain('room.twin-doors.failed.0');
+    const done = play(TWIN_DOORS_WALK.slice(1), d);
+    expect(done).toMatchObject({ scene: 'joint', chapter: 11, ended: null });
+    expect(done.flags['seam-crossed']).toBe(1);
+    expect(solvable(d, 1)).toBe(false);
+    expect(solvable(d, 4, ['hold'])).toBe(false);
+    expect(solvable(d, 4, ['slow', 'hasten'])).toBe(false);
+    expect(solvable(d, 2, ['hold', 'slow'])).toBe(true);
+  });
+
+  // ── Chapter 12: the anchor, twice ───────────────────────────────────────────────────────────────
+
+  const atJoint = (): AdventureState => play(chapters(1, 11));
+  const inStep = (): AdventureState => play(JOINT_WALK, atJoint());
+  const inRings = (): AdventureState => play([...IN_STEP_WALK, ...RING_PLAN_WALK], inStep());
+  const inSplice = (): AdventureState => play([...THREE_RINGS_WALK, ...SPLICE_WALK.slice(0, 1)], inRings());
+
+  it('the anchor: the coupling rod ties the two halves; the catwalk, the rings (once deduced) and the splice open in turn', () => {
+    const j = atJoint();
+    expect(step(c, j, { a: 'use', hs: 'catwalk' }).state.scene).toBe('joint');
+    expect(last(j, { a: 'examine', hs: 'anchor' })).toBe('hs.joint.anchor.examine.0');
+    const tied = play([{ a: 'useItem', item: 'coupling', hs: 'anchor' }], j);
+    expect(tied.items).not.toContain('coupling');
+    expect(last(tied, { a: 'examine', hs: 'anchor' })).toBe('hs.joint.anchor.examine.1');
+    expect(step(c, tied, { a: 'use', hs: 'catwalk' }).state.scene).toBe('in-step');
+    const walked = play(IN_STEP_WALK, inStep());
+    expect(step(c, walked, { a: 'use', hs: 'ring-stair' }).state.scene).toBe('joint');
+    expect(step(c, play(RING_PLAN_WALK.slice(0, -1), walked), { a: 'use', hs: 'ring-stair' }).state.scene).toBe('three-rings');
+    expect(step(c, walked, { a: 'use', hs: 'splice-way' }).state.scene).toBe('joint');
+  });
+
+  it('the catwalk: she follows one plank behind; whoever is hit, both start over; hold + slow at once', () => {
+    const w = inStep();
+    const walk: Action = { a: 'use', hs: 'walk' };
+    const two = play([walk, walk], w);
+    const place = (s: AdventureState, o: string) => IN_STEP.objects.find((x) => x.id === o)?.states.find((st) => is(s, o, st));
+    // The arm swings over her planks: as soon as she steps on one, both of you are back at the start.
+    expect([place(two, 'you-a'), place(two, 'she-b')]).toEqual(['start', 'start']);
+    const mid = play(IN_STEP_WALK.slice(0, 6), w);
+    expect([place(mid, 'you-a'), place(mid, 'she-b')]).toEqual(['second', 'first']);
+    expect(play(IN_STEP_WALK, w)).toMatchObject({ scene: 'joint' });
+    expect(solvable(w, 1)).toBe(false);
+    expect(solvable(w, 4, ['hold'])).toBe(false);
+    expect(solvable(w, 4, ['slow', 'hasten'])).toBe(false);
+    expect(solvable(w, 2, ['hold', 'slow'])).toBe(true);
+  }, 60_000);
+
+  it('the three rings: what a power costs — one held beat, one rewound change; left alone they never meet', () => {
+    const r = inRings();
+    const met = (s: AdventureState) => ['ring-a', 'ring-b', 'ring-c'].every((o) => is(s, o, 'mark'));
+    for (let n = 0; n <= 8; n++) expect(met(play(waits(n), r))).toBe(false);
+    expect(play(THREE_RINGS_WALK, r)).toMatchObject({ scene: 'joint' });
+    expect(step(c, r, { a: 'power', power: 'rewind', obj: 'ring-b', k: 1 }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(step(c, r, { a: 'power', power: 'hold', obj: 'ring-c' }).out).toEqual({ ok: false, reason: 'not-marked' });
+    expect(solvable(r, 4, ['hold'])).toBe(false);
+    expect(solvable(r, 4, ['rewind'])).toBe(false);
+    expect(solvable(r, 1, ['hold', 'rewind'])).toBe(true);
+  });
+
+  it('the splice: all four powers, four effects at once; no hold grips the strand under the pull; it makes the night one', () => {
+    const s = inSplice();
+    expect([SPLICE.realtime, SPLICE.needs]).toEqual([true, { powers: 4, capacity: 4 }]);
+    expect(last(s, { a: 'power', power: 'hold', obj: 'strand-b' })).toBe('obj.strand-b.blocked.0');
+    const four = play(SPLICE_WALK.slice(1, 7), s);
+    expect(four.time?.room?.effects).toEqual({ spark: 'slow', tie: 'hasten', 'pull-b': 'hold', 'strand-b': 'hold' });
+    // Unslowed, the spark arcs (harmless failure).
+    const arced = play([...SPLICE_WALK.slice(1, 7).map((a): Action => (a.a === 'power' && a.obj === 'spark' ? { a: 'power', power: 'hasten', obj: 'spark' } : a)), ...waits(1)], s);
+    expect(arced.log).toContain('room.splice.failed.0');
+    const done = play(SPLICE_WALK.slice(1), s);
+    expect(done).toMatchObject({ scene: 'last-bay', chapter: 12, ended: null });
+    expect([done.flags['layers-one'], done.clues.includes('one-night')]).toEqual([1, true]);
+    // "With three effects, or without any one power, no way" is proven by the checker (P15/P16, content.slow.test.ts).
+  });
+
+  // ── Chapter 13: the finale ──────────────────────────────────────────────────────────────────────
+
+  const atLastBay = (): AdventureState => play(chapters(1, 12));
+  const inRetune = (): AdventureState => play(LAST_BAY_WALK, atLastBay());
+  const inLastRun = (): AdventureState => play([...RETUNE_WALK, ...LAST_RUN_WALK.slice(0, 2)], inRetune());
+
+  it('the last bay: the interlock’s second setting is deduced and told to both chiefs (P2) before the key turns anything', () => {
+    const b = atLastBay();
+    expect(step(c, b, { a: 'useItem', item: 'seal-key', hs: 'panel' }).state.scene).toBe('last-bay');
+    expect(step(c, b, { a: 'use', hs: 'rig' }).state.scene).toBe('last-bay');
+    expect(step(c, b, { a: 'use', hs: 'door' }).state.ended).toBeNull();
+    expect(available(c, b)).not.toEqual(expect.arrayContaining([{ a: 'use', hs: 'last-fold' }]));
+    const deduced = play([{ a: 'deduce', x: 'interlock-note', y: 'founders-key' }], b);
+    expect(deduced.clues).toContain('fold-setting');
+    expect(step(c, deduced, { a: 'useItem', item: 'seal-key', hs: 'panel' }).state.scene).toBe('last-bay');
+    expect(inRetune().scene).toBe('retune');
+  });
+
+  it('the interlock: the dial turns only hastened and only at six; past it, between the marks, it springs back; hold + hasten at once', () => {
+    const r = inRetune();
+    // Hastened without the hold, the run is past six before the dial stands at "fold".
+    const sprung = play([{ a: 'power', power: 'hasten', obj: 'dial' }, ...waits(2)], r);
+    expect([is(sprung, 'climb', 'eight'), is(sprung, 'dial', 'cut')]).toEqual([true, true]);
+    expect(play(waits(4), r).log).toContain('room.retune.failed.0');
+    const done = play(RETUNE_WALK, r);
+    expect(done.scene).toBe('last-bay');
+    expect(done.items).not.toContain('seal-key');
+    expect(last(done, { a: 'examine', hs: 'panel' })).toBe('hs.last-bay.panel.examine.1');
+    expect(solvable(r, 1)).toBe(false);
+    expect(solvable(r, 4, ['hasten', 'slow'])).toBe(false);
+    expect(solvable(r, 2, ['hold', 'hasten'])).toBe(true);
+  });
+
+  it('the last run: hold the run and the pylon, slow the line, hasten the fold — four at once; the fold is healed forward', () => {
+    const r = inLastRun();
+    expect([LAST_RUN.realtime, LAST_RUN.needs]).toEqual([true, { powers: 3, capacity: 4 }]);
+    expect(play(waits(2), r).log).toContain('room.last-run.failed.0');
+    const four = play(LAST_RUN_WALK.slice(2, -1), r);
+    expect(four.time?.room?.effects).toEqual({ run: 'hold', line: 'slow', lean: 'hold', 'seam-mouth': 'hasten' });
+    const done = play(LAST_RUN_WALK.slice(2), r);
+    expect(done).toMatchObject({ scene: 'last-bay', chapter: 13, ended: null });
+    // The night itself is unchanged (T7): the facts of the calibration night stand as they were.
+    expect([done.flags['healed'], done.flags['night-seen']]).toEqual([1, 1]);
+    expect(solvable(r, 3)).toBe(false);
+    expect(solvable(r, 4, ['hold', 'slow', 'hasten'])).toBe(true);
+  }, 60_000);
+
+  it('two endings, neither of them bad: stay through the door, or go with the older chief through the last small fold', () => {
+    const healed = play(LAST_CHOICE_WALK.slice(0, -1), play(LAST_RUN_WALK.slice(2), inLastRun()));
+    expect(healed.ended).toBeNull();
+    expect(last(healed, { a: 'examine', hs: 'log' })).toBe('hs.last-bay.log.examine.1');
+    expect(play([{ a: 'use', hs: 'door' }], healed).ended).toBe('steady-end');
+    expect(play([{ a: 'use', hs: 'last-fold' }], healed).ended).toBe('keeper-end');
+    for (const s of [play([{ a: 'use', hs: 'door' }], healed), play([{ a: 'use', hs: 'last-fold' }], healed)]) expect(activeGoals(c, s)).toEqual([]);
+    expect(ADVENTURE_B.complete).toBe(true);
+    expect(ADVENTURE_B.endings.map((e) => e.id)).toEqual(['steady-end', 'keeper-end']);
+  });
+
+  it('chapters 11 to 13: every room declares its needs; all four powers are used in chapter 12; their facts are the station’s', () => {
+    expect([TWIN_LAB, TWIN_TANK, TWIN_DOORS, IN_STEP, THREE_RINGS, SPLICE, RETUNE, LAST_RUN].map((r) => r.needs)).toEqual([
+      { powers: 2 },
+      { powers: 1, capacity: 2 },
+      { powers: 2, capacity: 2 },
+      { powers: 2, capacity: 2 },
+      { powers: 2 },
+      { powers: 4, capacity: 4 },
+      { powers: 2, capacity: 2 },
+      { powers: 3, capacity: 4 }
+    ]);
+    expect(powersOf(CHAPTER_11_WALK)).toEqual(new Set(['hold', 'hasten', 'slow']));
+    expect(powersOf(CHAPTER_12_WALK)).toEqual(new Set(['hold', 'slow', 'hasten', 'rewind']));
+    expect(powersOf(CHAPTER_13_WALK)).toEqual(new Set(['hold', 'slow', 'hasten']));
+    for (const f of ['seam-crossed', 'layers-one', 'healed']) expect(ADVENTURE_B.flags[f]).toEqual({ max: 1, era: 'now' });
+    expect(ADVENTURE_B.chapters.slice(10)).toEqual([
+      { id: 'layers', done: { flag: 'seam-crossed' } },
+      { id: 'joint', done: { flag: 'layers-one' } },
+      { id: 'last', done: { flag: 'healed' } }
+    ]);
+    // Forward causality (T7): the later chapters' station scenes read no fact of the far future.
+    expect(JSON.stringify([...LAYERS_SCENES, ...JOINT_SCENES, ...FINALE_SCENES])).not.toContain('far-steady');
   });
 
   it('metadata: id, preview status, state version = content version, catalogue texts in 16 locales', () => {
@@ -1799,7 +2085,8 @@ describe('Adventure B (chapters 1–10): content', () => {
     for (const l of SUPPORTED_LOCALES) {
       const m = metadata.messages[l] ?? {};
       for (const k of ['title', 'tagline', 'rules']) expect(m[k], `${l}.${k}`).toBeTruthy();
-      expect(m['title'], l).toMatch(/1–10/);
+      // Complete: the title names no chapter range any more.
+      expect(m['title'], l).not.toMatch(/\d/);
     }
   });
 });
