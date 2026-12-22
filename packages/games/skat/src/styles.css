@@ -8,9 +8,6 @@
   min-inline-size: 0;
 }
 .wp-skat [hidden] { display: none !important; }
-.wp-skat .sk-bar {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: end; justify-content: space-between;
-}
 .wp-skat .sk-progress { margin: 0; font-weight: 600; }
 .wp-skat .sk-bar-options { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: end; min-inline-size: 0; }
 .wp-skat .sk-field { display: grid; gap: 0.2rem; font-size: 0.9rem; min-inline-size: 0; max-inline-size: 100%; }

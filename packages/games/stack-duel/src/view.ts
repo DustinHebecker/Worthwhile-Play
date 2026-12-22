@@ -11,6 +11,8 @@ import {
   PLATFORM_DEPTH,
   PLATFORM_HALF,
   RECORD_EVERY,
+  hasFallen,
+  outlineOf,
   ROT_STEPS,
   SOLO_GOALS,
   X_LIMIT,
@@ -36,9 +38,19 @@ export const FINE_STEP = 0.05;
 const FRAME_MS = (1000 / 60) * RECORD_EVERY;
 /** Pause on the computer's hovering stone before it is released, so its choice is visible. */
 const HOVER_MS = 450;
-const VIEW_WIDTH = 10;
-const VIEW_BOTTOM = -1.8;
-const MIN_VIEW_TOP = 8.7;
+/**
+ * Framing (view only): the view starts close around the pedestal and the reach of the held stone
+ * (±X_LIMIT plus the longest stone's half length), so a new game is a wide, low picture. As the tower grows,
+ * the board grows taller (its aspect follows the view box, so nothing distorts) until it is about square;
+ * from then on the view zooms out to keep the whole tower in sight.
+ */
+const VIEW_WIDTH = 9;
+const VIEW_BOTTOM = -1.3;
+/** Room above the tower for the held stone (drop gap + the longest stone standing upright + margin). */
+const HEADROOM = 3.8;
+const MIN_VIEW_TOP = HEADROOM;
+/** Tallest board shape (height / width) before the view zooms out instead. */
+const MAX_ASPECT = 1.05;
 
 let instanceCounter = 0;
 
@@ -100,6 +112,38 @@ export function visibleFrames(frames: readonly (readonly number[])[]): number {
   return 1;
 }
 
+/** Highest point of `polygon` on the vertical line at `x`, or -Infinity if the line misses it. */
+function topAt(polygon: readonly (readonly [number, number])[], x: number): number {
+  let top = -Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const [ax, ay] = polygon[i]!;
+    const [bx, by] = polygon[(i + 1) % polygon.length]!;
+    if (x < Math.min(ax, bx) || x > Math.max(ax, bx)) continue;
+    const y = ax === bx ? Math.max(ay, by) : ay + ((x - ax) / (bx - ax)) * (by - ay);
+    if (y > top) top = y;
+  }
+  return top;
+}
+
+/**
+ * Where the held stone's shadow falls (view only, no physics): the stone's width, at the highest surface
+ * below it (the pedestal or a stone of the tower). Null when nothing is below it.
+ */
+export function landingShadow(bodies: readonly Placed[], held: Placed): { x0: number; x1: number; y: number } | null {
+  const xs = outlineOf(held).map(([x]) => x);
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs);
+  const outlines = bodies.filter((b) => !hasFallen(b)).map(outlineOf);
+  const SAMPLES = 12;
+  let y = -Infinity;
+  for (let i = 0; i <= SAMPLES; i++) {
+    const x = x0 + ((x1 - x0) * i) / SAMPLES;
+    if (Math.abs(x) <= PLATFORM_HALF) y = Math.max(y, 0);
+    for (const outline of outlines) y = Math.max(y, topAt(outline, x));
+  }
+  return Number.isFinite(y) ? { x0, x1, y } : null;
+}
+
 interface Animation {
   turn: TurnResult;
   drop: number;
@@ -145,9 +189,10 @@ export function createStackDuel(context: GameContext): GameInstance<StackDuelSta
   const goalLine = svg('line', { class: 'sd-goal', x1: -VIEW_WIDTH, x2: VIEW_WIDTH, 'data-testid': 'goal-line' });
   const goalLabel = svg('text', { class: 'sd-goal-label', 'text-anchor': 'start' });
   const guide = svg('line', { class: 'sd-guide', 'data-testid': 'guide' });
+  const shadow = svg('rect', { class: 'sd-shadow', 'data-testid': 'shadow', rx: 0.06, height: 0.14 });
   const piecesLayer = svg('g');
   const heldLayer = svg('g', { class: 'sd-held', 'data-testid': 'held' });
-  world.append(pedestal, goalLine, guide, piecesLayer, heldLayer);
+  world.append(pedestal, goalLine, guide, piecesLayer, shadow, heldLayer);
   board.append(goalLabel);
 
   const boardBox = h('div', {
@@ -211,10 +256,11 @@ export function createStackDuel(context: GameContext): GameInstance<StackDuelSta
   let viewTop = MIN_VIEW_TOP;
   const setView = (bodies: readonly Placed[]) => {
     const goal = state.mode === 'solo' ? SOLO_GOALS[state.difficulty].height : 0;
-    viewTop = Math.max(MIN_VIEW_TOP, towerHeight(bodies) + 4.2, goal + 2);
+    viewTop = Math.max(MIN_VIEW_TOP, towerHeight(bodies) + HEADROOM, goal + 1);
     const height = viewTop - VIEW_BOTTOM;
-    const width = Math.max(VIEW_WIDTH, height * (VIEW_WIDTH / (MIN_VIEW_TOP - VIEW_BOTTOM)));
+    const width = Math.max(VIEW_WIDTH, height / MAX_ASPECT);
     board.setAttribute('viewBox', `${(-width / 2).toFixed(3)} ${(-viewTop).toFixed(3)} ${width.toFixed(3)} ${height.toFixed(3)}`);
+    board.style.aspectRatio = `${width.toFixed(3)} / ${height.toFixed(3)}`;
     goalLine.toggleAttribute('hidden', goal === 0);
     goalLabel.toggleAttribute('hidden', goal === 0);
     goalLine.setAttribute('y1', String(goal));
@@ -233,10 +279,18 @@ export function createStackDuel(context: GameContext): GameInstance<StackDuelSta
     clear(heldLayer);
     if (kind === undefined) {
       guide.setAttribute('hidden', '');
+      shadow.setAttribute('hidden', '');
       return;
     }
     const pose = spawnPose(bodies, kind, cursor);
     drawPiece(heldLayer, pose);
+    const land = landingShadow(bodies, pose);
+    shadow.toggleAttribute('hidden', land === null);
+    if (land) {
+      shadow.setAttribute('x', land.x0.toFixed(4));
+      shadow.setAttribute('width', (land.x1 - land.x0).toFixed(4));
+      shadow.setAttribute('y', (land.y - 0.07).toFixed(4));
+    }
     guide.removeAttribute('hidden');
     guide.setAttribute('x1', String(pose.x));
     guide.setAttribute('x2', String(pose.x));
@@ -348,6 +402,7 @@ export function createStackDuel(context: GameContext): GameInstance<StackDuelSta
     setControlsEnabled(false);
     clear(heldLayer);
     guide.setAttribute('hidden', '');
+    shadow.setAttribute('hidden', '');
     let groups: SVGGElement[] = [];
     let prepared = -1;
     let length = 0;

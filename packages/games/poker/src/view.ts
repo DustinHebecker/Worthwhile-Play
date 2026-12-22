@@ -307,7 +307,8 @@ export function createPoker(context: GameContext): GameInstance<PokerState> {
       const { min, max } = legal.raise;
       if (amount < min || amount > max) amount = min;
       const isBet = state.currentBet === 0;
-      const confirm = h('button', { type: 'button', class: 'primary', 'data-testid': 'pk-raise' });
+      // Same visual weight as fold/check/call: the table never nudges towards one decision.
+      const confirm = h('button', { type: 'button', 'data-testid': 'pk-raise' });
       const range = h('input', { type: 'range', min, max, step: 1, value: amount, 'aria-label': t('amount.label'), 'data-testid': 'pk-slider' });
       const number = h('input', { type: 'number', min, max, step: 1, value: amount, inputmode: 'numeric', 'aria-label': t('amount.label'), 'aria-describedby': 'pk-amount-range', 'data-testid': 'pk-amount' });
       const sync = (value: number, from?: HTMLInputElement) => {

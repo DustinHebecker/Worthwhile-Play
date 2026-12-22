@@ -378,4 +378,21 @@ describe('texts', () => {
       }
     }
   });
+
+  it('outlines and labels the two figures a refused crossing is about, until the next change', () => {
+    const { q, tap, root, status } = start();
+    // Garden ferry: the gardener leaves alone → goose would stay with dog and seeds.
+    tap('gardener');
+    q('rc-cross').click();
+    expect(status()).toContain('Goose');
+    const marked = [...root.querySelectorAll<HTMLElement>('[data-conflict]')].map((el) => el.dataset.testid);
+    expect(marked).toEqual(expect.arrayContaining(['entity-goose']));
+    expect(marked).toHaveLength(2);
+    expect(q('entity-goose').textContent).toContain('conflict');
+    expect(q('entity-goose').getAttribute('aria-label')).toContain('conflict');
+    // Any change (here: the gardener gets out again) clears the marks with the message.
+    tap('gardener');
+    expect(root.querySelectorAll('[data-conflict]')).toHaveLength(0);
+    expect(q('entity-goose').textContent).not.toContain('conflict');
+  });
 });

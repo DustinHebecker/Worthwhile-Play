@@ -5,12 +5,9 @@
  */
 import type { Translator } from '@wp/game-core';
 import { gridKeyboard, h } from '@wp/ui';
+import { pieceSvg } from './pieces';
 import { FLAG_EP, fileOf, moveFlag, moveFrom, moveTo, parseFen, rankOf, squareName, type Color, type Position } from './rules';
 
-/** Solid glyphs for both colours (shape is identical; colour and outline differ). U+FE0E forces text presentation. */
-export const GLYPH = ['', '♟︎', '♞', '♝', '♜', '♛', '♚'] as const;
-/** Outline glyphs, layered on white pieces so they stay distinguishable without colour (and in forced-colours mode). */
-export const OUTLINE = ['', '♙', '♘', '♗', '♖', '♕', '♔'] as const;
 /** Figurines for the move list (language-independent notation). */
 const FIGURINE: Record<string, string> = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
 
@@ -75,6 +72,15 @@ export function createBoard({ t, label, prefix, onSquare, onFocus, canDrag, onDr
   }
   const disposeKeys = gridKeyboard(element, 8);
 
+  /* The focus frame on a square is for keyboard users only: shown after a key press, hidden again on a
+     pointer press. So the square that gets focus when the game opens never looks selected. */
+  const onAnyKey = (event: KeyboardEvent) => {
+    if (!event.metaKey && !event.ctrlKey && !event.altKey) element.setAttribute('data-keyboard', '');
+  };
+  const onAnyPointer = () => element.removeAttribute('data-keyboard');
+  document.addEventListener('keydown', onAnyKey, true);
+  document.addEventListener('pointerdown', onAnyPointer, true);
+
   /* Mouse drag (optional): press on a piece, release on the target square. Tap/click and keyboard work the same way. */
   let dragFrom = -1;
   const onPointerDown = (event: PointerEvent) => {
@@ -116,24 +122,14 @@ export function createBoard({ t, label, prefix, onSquare, onFocus, canDrag, onDr
       if (el.dataset.piece !== code || el.dataset.orientation !== orientation) {
         el.dataset.piece = code;
         el.dataset.orientation = orientation;
-        const parts: (HTMLElement | false)[] = [];
-        if (piece) {
-          const type = Math.abs(piece);
-          parts.push(
-            h(
-              'span',
-              { class: `ch-piece ${piece > 0 ? 'is-white' : 'is-black'}`, 'aria-hidden': 'true' },
-              h('span', { class: 'ch-fill' }, GLYPH[type]!),
-              piece > 0 && h('span', { class: 'ch-outline' }, OUTLINE[type]!)
-            )
-          );
-        }
+        const parts: Element[] = [];
+        if (piece) parts.push(pieceSvg(Math.abs(piece), piece > 0));
         const row = Math.floor(index / 8);
         const col = index % 8;
         if (row === 7) parts.push(h('span', { class: 'ch-coord ch-file', 'aria-hidden': 'true' }, 'abcdefgh'[fileOf(sq)]!));
         if (col === 0) parts.push(h('span', { class: 'ch-coord ch-rank', 'aria-hidden': 'true' }, String(rankOf(sq) + 1)));
         parts.push(h('span', { class: 'ch-marker', 'aria-hidden': 'true' }));
-        el.replaceChildren(...parts.filter((p): p is HTMLElement => p !== false));
+        el.replaceChildren(...parts);
       }
       const target = targets.get(sq);
       const kind = target ? (piece !== 0 || target.some((m) => moveFlag(m) === FLAG_EP) ? 'capture' : 'move') : '';
@@ -159,6 +155,8 @@ export function createBoard({ t, label, prefix, onSquare, onFocus, canDrag, onDr
     render,
     dispose() {
       disposeKeys();
+      document.removeEventListener('keydown', onAnyKey, true);
+      document.removeEventListener('pointerdown', onAnyPointer, true);
       element.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('pointerup', onPointerUp);
     }
@@ -176,7 +174,7 @@ export function createPromotion(t: Translator, prefix: string, onPick: (type: nu
     h(
       'button',
       { type: 'button', class: 'ch-promo', 'data-testid': `${prefix}promote-${'  nbrq'[type]!}`, 'aria-label': t(`piece.${type}`), onclick: () => onPick(type) },
-      h('span', { class: 'ch-glyph', 'aria-hidden': 'true' }, GLYPH[type]!),
+      h('span', { class: 'ch-glyph', 'aria-hidden': 'true' }, pieceSvg(type, true)),
       h('span', { class: 'ch-promo-label' }, t(`piece.${type}`))
     )
   );
