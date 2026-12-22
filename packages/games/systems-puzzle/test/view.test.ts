@@ -54,6 +54,27 @@ describe('view', () => {
     expect(root.querySelector('pattern')).not.toBeNull();
   });
 
+  it('starts with focus on the goal heading and a compact legend of only the symbols in use', () => {
+    const { root, q } = start();
+    expect(root.querySelector('[data-autofocus]')?.classList.contains('fl-goal-heading')).toBe(true);
+    const kinds = [...q('fl-legend').querySelectorAll<HTMLElement>('[data-kind]')].map((el) => el.dataset.kind);
+    expect(kinds).toEqual(['water', 'goal', 'rate', 'valves', 'open', 'closed']);
+    expect(q('fl-legend').textContent).toContain('litres per tick');
+  });
+
+  it('lists the float switch and slow pipe in the legend when a puzzle uses them', () => {
+    for (const difficulty of ['medium', 'hard']) {
+      for (let seed = 0; seed < 8; seed++) {
+        const { q, instance } = start({ seed, difficulty });
+        const puzzle = getPuzzle(instance.serialize().difficulty, instance.serialize().puzzle);
+        const kinds = [...q('fl-legend').querySelectorAll<HTMLElement>('[data-kind]')].map((el) => el.dataset.kind);
+        expect(kinds.includes('float')).toBe(puzzle.pipes.some((p) => p.float !== undefined));
+        expect(kinds.includes('held')).toBe(puzzle.pipes.some((p) => p.float !== undefined));
+        expect(kinds.includes('slow')).toBe(puzzle.pipes.some((p) => p.delay === 2));
+      }
+    }
+  });
+
   it('toggles valves, steps, and explains overflow in words', () => {
     const { q, level, ctx, status } = start();
     q('valve-1').click();

@@ -113,12 +113,32 @@ export function createSystemsPuzzle(context: GameContext): GameInstance<FlowStat
   const tickStatus = h('p', { class: 'fl-tick', 'data-testid': 'fl-tick' });
   const goalList = h('ul', { class: 'fl-goal-list', 'data-testid': 'fl-goal' });
   const modeText = h('p', { class: 'fl-mode wp-muted' });
-  const goalBox = h('section', { class: 'fl-goal', 'aria-labelledby': `${uid}-goal` }, h('h3', { id: `${uid}-goal` }, t('goal.heading')), goalList, modeText);
+  const goalBox = h('section', { class: 'fl-goal', 'aria-labelledby': `${uid}-goal` }, h('h3', { id: `${uid}-goal`, class: 'fl-goal-heading', tabindex: -1, 'data-autofocus': true }, t('goal.heading')), goalList, modeText);
 
   const drawing = svg('svg', { class: 'fl-svg', role: 'img', 'aria-label': t('scene') });
   const schematic = h('div', { class: 'fl-schematic', dir: 'ltr', 'data-testid': 'fl-schematic' });
   schematic.append(drawing);
-  const legend = h('p', { class: 'fl-legend wp-muted' }, t('legend'));
+  /** Compact symbol legend; rebuilt per puzzle so it only lists what the drawing uses. */
+  const legend = h('ul', { class: 'fl-legend wp-muted', 'data-testid': 'fl-legend' });
+  const legendItem = (symbol: string | HTMLElement, key: string, kind: string) =>
+    h('li', { class: 'fl-legend-item', 'data-kind': kind }, h('span', { class: 'fl-legend-symbol', 'aria-hidden': 'true', dir: 'ltr' }, symbol), t(key));
+  const buildLegend = (puzzle: PuzzleDef) => {
+    const floats = puzzle.pipes.some((pipe) => pipe.float !== undefined);
+    const slow = puzzle.pipes.some((pipe) => pipe.delay === 2);
+    legend.replaceChildren(
+      legendItem(h('span', { class: 'fl-legend-water' }), 'legend.water', 'water'),
+      legendItem('◎', 'legend.goal', 'goal'),
+      legendItem('n/t', 'legend.rate', 'rate'),
+      ...(slow ? [legendItem('⧗', 'legend.slow', 'slow')] : []),
+      ...(floats ? [legendItem('F', 'legend.float', 'float')] : []),
+      h('li', { class: 'fl-legend-group', 'data-kind': 'valves' },
+        h('span', { class: 'fl-legend-valves' }, `${t('legend.valves')}:`),
+        h('ul', { class: 'fl-legend-sub' },
+          legendItem('○', 'legend.open', 'open'),
+          legendItem('⊘', 'legend.closed', 'closed'),
+          ...(floats ? [legendItem('⊼', 'legend.held', 'held')] : [])))
+    );
+  };
 
   const stats = h('p', { class: 'fl-stats', 'data-testid': 'fl-stats' });
   const status = h('p', { class: 'wp-status fl-status', 'data-testid': 'fl-status', 'aria-live': 'off' });
@@ -193,9 +213,14 @@ export function createSystemsPuzzle(context: GameContext): GameInstance<FlowStat
       if (pipe.delay === 2) group.append(svg('line', { x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2, class: 'fl-pipe-outer' }));
       const line = svg('line', { x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2, class: 'fl-pipe-line', 'marker-end': `url(#${uid}-arrow)` });
       const horizontal = Math.abs(g.y2 - g.y1) < 1;
+      // Twin pipes (both directions between two tanks) put their rate label on the outer side, away from the twin.
+      const a = tankCenter(puzzle, pipe.from);
+      const b = tankCenter(puzzle, pipe.to);
+      const twin = puzzle.pipes.some((p) => p.from === pipe.to && p.to === pipe.from);
+      const outward = twin ? Math.sign(horizontal ? g.vy - (a.y + b.y) / 2 : g.vx - (a.x + b.x) / 2) || -1 : horizontal ? -1 : 1;
       const label = horizontal
-        ? svg('text', { x: g.vx, y: g.vy - 36, class: 'fl-pipe-label', 'text-anchor': 'middle' })
-        : svg('text', { x: g.vx + 36, y: g.vy + 5, class: 'fl-pipe-label', 'text-anchor': 'start' });
+        ? svg('text', { x: g.vx, y: outward < 0 ? g.vy - 30 : g.vy + 42, class: 'fl-pipe-label', 'text-anchor': 'middle' })
+        : svg('text', { x: g.vx + outward * 30, y: g.vy + 5, class: 'fl-pipe-label', 'text-anchor': outward < 0 ? 'end' : 'start' });
       group.append(line, label);
       drawing.append(group);
       return { line, label };
@@ -246,6 +271,7 @@ export function createSystemsPuzzle(context: GameContext): GameInstance<FlowStat
       return button;
     });
 
+    buildLegend(puzzle);
     clear(goalList);
     goalList.append(...goalTexts(t, puzzle).map((text) => h('li', {}, text)));
     modeText.textContent = t(state.difficulty === 'easy' ? 'mode.easy' : 'mode.timed');
