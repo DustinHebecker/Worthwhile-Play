@@ -30,6 +30,9 @@ import type { ContentMigrations } from '@wp/adventure-engine';
  * Now it leads north. A save that ended there continues in the waystation below the pass, whichever way the great sluice
  * was left; the tools the road leaves with the keepers are used up, in the road's order, so the save equals a new
  * playthrough at the turn.
+ *
+ * 9 → 10 (chapters 18–21): the door in the dam used to end the game. A save that ended there continues behind it, in the warm
+ * gallery.
  */
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -88,5 +91,6 @@ export const MIGRATIONS: ContentMigrations = {
       scene: 'way-hut',
       visited: visit(s, 'way-hut')
     };
-  }
+  },
+  9: (s) => (s['ended'] === 'dam-end' ? { ...s, ended: null, dialogue: null, scene: 'warm-gallery', visited: visit(s, 'warm-gallery') } : s)
 };

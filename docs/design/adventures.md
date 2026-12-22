@@ -686,10 +686,10 @@ Continues from either ending of chapter 13 with a content migration (the guild's
 | 15 | *The winter village* | testimony; the survey the assessor lays before you is finished, and dated the day after tomorrow (deduction: nobody means to measure anything) | — — **built (A7)** |
 | 16 | *The ice road* | ice that bears or does not: sounding it, and only so much weight at a time | **fight**: the rime wolf, which fears fire — **built (A7)** |
 | 17 | *The dam of ice* | surveying: three stakes sighted from two places, read against the old marks: the dam has moved; its door opens to the order learnt in chapter 8 | — — **built (A7)** |
-| 18 | *The thaw gallery* | a `network` with a warm spring: water as a tool that melts one plug and must not reach the other | — |
-| 19 | *The winding hall* | coupled wheels: every lever turns two of three rings | **puzzle**: the hall's counterweight sweeps the floor in a pattern |
-| 20 | *The names in the ice* | four frozen moments in the wrong order; the candle in each tells the hour (order from evidence); Marit Holm's story | — |
-| 21 | *The hall of the first keepers* | their signs read by comparing carvings with what is known (wave, tower, key ⇒ hand, ear) | **puzzle**: a figure under the ice mirrors each step; it is led onto the thin place by walking away from it |
+| 18 | *The warm gallery* | measuring: a warm spring led into the dam (the guild's pipe and seal); the plug of ice melts under exactly four measures out of troughs of five and three (as built, instead of a second `network`) | — — **built (A8)** |
+| 19 | *The winding hall* | coupled winches: each raises its stone by two notches and lowers the next by one; the stair the stones stand in must rise by two | **puzzle**: the hall's counterweight sweeps from winch to winch; under it nobody can pull — **built (A8)** |
+| 20 | *The names in the ice* | four frozen moments in the wrong order; the candle in each tells the hour (order from evidence); Marit Holm's story | — — **built (A8)** |
+| 21 | *The hall of the first keepers* | two carvings read together give the reason for the bell: the water tells its stories back, and the bell calls the listeners home | **puzzle**: a figure under the ice does the opposite of every step; it is led onto the thin slab by walking away from it — **built (A8)** |
 | 22 | *The singing lake* | the water's voices, and the names among them | **fight**: the Singer, two phases, ears stopped with wax in the first and open in the second |
 | 23 | *The assessor's sled* | evidence: letters, a seal, a second survey; the first valley answers (its text depends on the choice of season one) | — |
 | 24 | *The moot* | a hearing in which the `duel` is made of arguments: each claim is announced, each is answered with the right evidence, never with a blow | **the assessor**, with words |

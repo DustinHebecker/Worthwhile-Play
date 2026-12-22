@@ -20,6 +20,6 @@ describe('Adventure A: the chooser label', () => {
   it('at the provisional end of the second season so far: the last chapter done, more to come (not "Finished")', () => {
     const end = play(WALKTHROUGH);
     expect(end.ended).not.toBeNull();
-    expect(game.progressLabel?.(end, t)).toBe('Chapter 17 ✓ · more to come');
+    expect(game.progressLabel?.(end, t)).toBe('Chapter 21 ✓ · more to come');
   });
 });

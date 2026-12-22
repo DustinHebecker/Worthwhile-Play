@@ -1,6 +1,7 @@
 import type { Adventure, Cond, Effect, Hotspot, Rule, Shape } from '@wp/adventure-engine';
 import { LATE, LATE_SHAPES } from './late';
 import { NORTH } from './north';
+import { DEEP } from './deep';
 
 /**
  * Adventure A (docs/design/adventures.md § 10.1): a lakeside valley below a reservoir that has sunk low for
@@ -316,7 +317,7 @@ function paddle(id: 'fill' | 'empty' | 'weir', shape: Shape): Hotspot {
 /** Prologue to chapter 7; `ADVENTURE_A` below adds chapters 8–13 from `late.ts`. */
 const EARLY: Adventure = {
   id: 'adventure-a',
-  contentVersion: 9,
+  contentVersion: 10,
   // The reading room has stood full since the flood (chapter 2's network starts here).
   start: { scene: 'jetty', flags: { room: 3 } },
   flags: {
@@ -1289,18 +1290,18 @@ const EARLY: Adventure = {
 
 export const ADVENTURE_A: Adventure = {
   ...EARLY,
-  flags: { ...EARLY.flags, ...LATE.flags, ...NORTH.flags },
-  items: [...EARLY.items, ...LATE.items, ...NORTH.items],
-  clues: [...EARLY.clues, ...LATE.clues, ...NORTH.clues],
-  scenes: [...EARLY.scenes, ...LATE.scenes, ...NORTH.scenes],
-  combinations: [...EARLY.combinations, ...LATE.combinations, ...NORTH.combinations],
-  deductions: [...EARLY.deductions, ...LATE.deductions, ...NORTH.deductions],
-  dialogues: [...EARLY.dialogues, ...LATE.dialogues, ...NORTH.dialogues],
-  goals: [...EARLY.goals, ...LATE.goals, ...NORTH.goals],
-  chapters: [...EARLY.chapters, ...LATE.chapters, ...NORTH.chapters],
+  flags: { ...EARLY.flags, ...LATE.flags, ...NORTH.flags, ...DEEP.flags },
+  items: [...EARLY.items, ...LATE.items, ...NORTH.items, ...DEEP.items],
+  clues: [...EARLY.clues, ...LATE.clues, ...NORTH.clues, ...DEEP.clues],
+  scenes: [...EARLY.scenes, ...LATE.scenes, ...NORTH.scenes, ...DEEP.scenes],
+  combinations: [...EARLY.combinations, ...LATE.combinations, ...NORTH.combinations, ...DEEP.combinations],
+  deductions: [...EARLY.deductions, ...LATE.deductions, ...NORTH.deductions, ...DEEP.deductions],
+  dialogues: [...EARLY.dialogues, ...LATE.dialogues, ...NORTH.dialogues, ...DEEP.dialogues],
+  goals: [...EARLY.goals, ...LATE.goals, ...NORTH.goals, ...DEEP.goals],
+  chapters: [...EARLY.chapters, ...LATE.chapters, ...NORTH.chapters, ...DEEP.chapters],
   // The first chapter is the prologue (progress labels: "Prologue", then "Chapter 1" …).
   prologue: true,
   // Not `complete` while the second season is being written: its ending is provisional ("more to come").
-  endings: NORTH.endings,
+  endings: DEEP.endings,
   duels: [...(EARLY.duels ?? []), ...LATE.duels, ...NORTH.duels]
 };

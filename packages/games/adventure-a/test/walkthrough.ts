@@ -313,8 +313,43 @@ export const CHAPTER_17_WALK: readonly Action[] = [
   { a: 'use', hs: 'key' },
   { a: 'use', hs: 'door' }
 ];
-/** The second season so far. */
-export const NORTH_WALK: readonly Action[] = [...CHAPTER_14_WALK, ...CHAPTER_15_WALK, ...CHAPTER_16_WALK, ...CHAPTER_17_WALK];
+const uses = (...hs: string[]): Action[] => hs.map((x) => ({ a: 'use', hs: x }));
+/** Chapter 18, the warm gallery: the guild's pipe and its seal; four measures out of five and three. */
+export const MEASURE_WALK: readonly Action[] = uses('tap-great', 'great-trough', 'drain', 'great-trough', 'tap-great', 'great-trough', 'gate');
+export const CHAPTER_18_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'pipe' },
+  { a: 'take', hs: 'seal' },
+  { a: 'examine', hs: 'chalk' },
+  ...uses('steps'),
+  ...MEASURE_WALK,
+  ...uses('passage')
+];
+/** Chapter 19, the winding hall: the stair of stones raised by two notches, always away from the counterweight. */
+export const WINCH_WALK: readonly Action[] = uses('winch-2', 'winch-1', 'winch-2', 'winch-3', 'winch-3', 'winch-1');
+export const CHAPTER_19_WALK: readonly Action[] = [{ a: 'examine', hs: 'plate' }, ...WINCH_WALK, ...uses('grille')];
+/** Chapter 20, the names in the ice: four moments in the order of the candle; the list through the magnifier; Marit Holm. */
+export const CHAPTER_20_WALK: readonly Action[] = [
+  ...['council', 'boat', 'pass', 'water'].map((hs): Action => ({ a: 'useItem', item: 'candles', hs })),
+  { a: 'useItem', item: 'magnifier', hs: 'water' },
+  { a: 'talk', hs: 'marit' },
+  ...['who', 'more', 'names', 'more', 'pipe', 'bye'].map((option): Action => ({ a: 'choose', option })),
+  ...uses('way')
+];
+/** Chapter 21, the hall of the first keepers: two carvings make a reason; the figure is led onto the thin slab. */
+export const MIRROR_WALK: readonly Action[] = uses('to-wave', 'to-wave', 'to-wall', 'to-key', 'to-key', 'to-wall', 'to-key');
+export const CHAPTER_21_WALK: readonly Action[] = [
+  { a: 'examine', hs: 'panel-tell' },
+  { a: 'examine', hs: 'panel-call' },
+  { a: 'deduce', x: 'sign-tell', y: 'sign-call' },
+  ...uses('floor-stair'),
+  { a: 'examine', hs: 'thin-ice' },
+  ...MIRROR_WALK,
+  ...uses('far-arch')
+];
+/** The second season: its beginning (chapters 14–17), the inside of the dam (18–21), and all of it so far. */
+export const PASS_TO_DAM_WALK: readonly Action[] = [...CHAPTER_14_WALK, ...CHAPTER_15_WALK, ...CHAPTER_16_WALK, ...CHAPTER_17_WALK];
+export const DEEP_WALK: readonly Action[] = [...CHAPTER_18_WALK, ...CHAPTER_19_WALK, ...CHAPTER_20_WALK, ...CHAPTER_21_WALK];
+export const NORTH_WALK: readonly Action[] = [...PASS_TO_DAM_WALK, ...DEEP_WALK];
 
 /** Chapters 8 to the end, after the canals. */
 export const REST_WALK: readonly Action[] = [

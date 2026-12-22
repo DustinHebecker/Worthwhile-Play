@@ -167,7 +167,7 @@ function stake(n: 1 | 2 | 3, stand: 0 | 1): Hotspot {
 const SIGHTED: Cond = all({ flag: 'sight-1' }, { flag: 'sight-2' }, { flag: 'sight-3' });
 
 type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'combinations' | 'deductions' | 'dialogues' | 'goals' | 'chapters'> &
-  Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags']; endings: Adventure['endings'] };
+  Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
 
 const LAKE_CLOSED: Cond = eq('choice', 1);
 
@@ -388,7 +388,7 @@ export const NORTH: Part = {
           shape: S['dam-foot'].door,
           on: {
             examine: [{ when: not({ flag: 'signs', gte: 3 }) }, {}],
-            use: [{ when: all(eq('signs', 3), { knows: 'dam-moving' }), then: [...zero('signs', 'stand', 'sight-1', 'sight-2', 'sight-3'), { set: 'dam-entered', to: 1 }] }, { when: eq('signs', 3) }, {}]
+            use: [{ when: all(eq('signs', 3), { knows: 'dam-moving' }), then: [...zero('signs', 'stand', 'sight-1', 'sight-2', 'sight-3'), { set: 'dam-entered', to: 1 }, { go: 'warm-gallery' }] }, { when: eq('signs', 3) }, {}]
           }
         }
       ]
@@ -474,8 +474,6 @@ export const NORTH: Part = {
     { id: 'ice-road', done: { flag: 'dam-reached' } },
     { id: 'ice-dam', done: { flag: 'dam-entered' } }
   ],
-  // Provisional: the season goes on behind the dam's door (chapter 18) with a migration.
-  endings: [{ id: 'dam-end', when: { flag: 'dam-entered' } }],
   duels: [
     {
       id: 'wolf',

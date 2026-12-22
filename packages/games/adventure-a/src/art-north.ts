@@ -47,17 +47,17 @@ import { NORTH_SHAPES } from './north';
 type S_ = Readonly<AdventureState>;
 type Stop = Parameters<typeof linear>[1][number];
 const S = NORTH_SHAPES;
-const SNOW = '#e4ebf1';
-const SNOW_LIT = '#f8fbfd';
-const SNOW_BLUE = '#a9bccd';
-const SNOW_DEEP = '#7d93a9';
-const ICE = '#a8cddb';
-const ICE_LIT = '#e2f4f8';
-const ICE_DEEP = '#4d7f97';
-const STONE_D = '#3c444f';
-const STONE = '#59626e';
-const STONE_L = '#8b95a1';
-const BLACK_LAKE = '#070b12';
+export const SNOW = '#e4ebf1';
+export const SNOW_LIT = '#f8fbfd';
+export const SNOW_BLUE = '#a9bccd';
+export const SNOW_DEEP = '#7d93a9';
+export const ICE = '#a8cddb';
+export const ICE_LIT = '#e2f4f8';
+export const ICE_DEEP = '#4d7f97';
+export const STONE_D = '#3c444f';
+export const STONE = '#59626e';
+export const STONE_L = '#8b95a1';
+export const BLACK_LAKE = '#070b12';
 const SKY: readonly Stop[] = [[0, '#4d6078'], [0.55, '#8b9db1'], [1, '#d2dbe3']];
 const DUSK_SKY: readonly Stop[] = [[0, '#28344a'], [0.6, '#5a6b85'], [1, '#b3a7a6']];
 const WINDOW: readonly Stop[] = [[0, '#ffd28a', 0.6], [0.4, '#ffbe6c', 0.2], [1, '#ffbe6c', 0]];
@@ -70,24 +70,24 @@ const ridge = (x0: number, x1: number, lo: number, hi: number, base: number, n: 
   return `M${x0} ${base}L${pts.join('L')}L${x1} ${base}Z`;
 };
 /** Drifts: soft waves of snow (one path from edge to edge). */
-const drift = (y: number, amp: number, n: number, seed: number, bottom = 900): string =>
+export const drift = (y: number, amp: number, n: number, seed: number, bottom = 900): string =>
   `M-10 ${bottom}V${y}` + range(n).map((i) => `q${r1(1620 / n / 2)} ${r1((i % 2 === 0 ? -1 : 1) * amp * (0.5 + hash(i, seed)))} ${r1(1620 / n)} 0`).join('') + `V${bottom}Z`;
 /** Snow in the air (one path). */
-const flakes = (count: number, seed: number, y1 = 880): string => range(count).map((i) => ell(hash(i, seed) * 1600, 20 + hash(i, seed + 1) * y1, 1.8 + hash(i, seed + 2) * 2.6, 1.8 + hash(i, seed + 2) * 2.6)).join('');
+export const flakes = (count: number, seed: number, y1 = 880): string => range(count).map((i) => ell(hash(i, seed) * 1600, 20 + hash(i, seed + 1) * y1, 1.8 + hash(i, seed + 2) * 2.6, 1.8 + hash(i, seed + 2) * 2.6)).join('');
 /** Fine wind lines over snow. */
-const windLines = (count: number, y0: number, y1: number, seed: number): string =>
+export const windLines = (count: number, y0: number, y1: number, seed: number): string =>
   range(count).map((i) => { const x = hash(i, seed) * 1500; const y = y0 + hash(i, seed + 1) * (y1 - y0); return `M${r1(x)} ${r1(y)}q${r1(30 + hash(i, seed + 2) * 40)} ${r1(-6 + hash(i, seed + 3) * 12)} ${r1(70 + hash(i, seed + 4) * 90)} 0`; }).join('');
 /** The guild's compass rose. */
-const rose = (cx: number, cy: number, r: number): string => range(8).map((i) => { const a = (i * Math.PI) / 4; const k = i % 2 === 0 ? 1 : 0.55; return `M${r1(cx)} ${r1(cy)}L${r1(cx + Math.sin(a - 0.3) * r * 0.24)} ${r1(cy - Math.cos(a - 0.3) * r * 0.24)}L${r1(cx + Math.sin(a) * r * k)} ${r1(cy - Math.cos(a) * r * k)}L${r1(cx + Math.sin(a + 0.3) * r * 0.24)} ${r1(cy - Math.cos(a + 0.3) * r * 0.24)}Z`; }).join('');
+export const rose = (cx: number, cy: number, r: number): string => range(8).map((i) => { const a = (i * Math.PI) / 4; const k = i % 2 === 0 ? 1 : 0.55; return `M${r1(cx)} ${r1(cy)}L${r1(cx + Math.sin(a - 0.3) * r * 0.24)} ${r1(cy - Math.cos(a - 0.3) * r * 0.24)}L${r1(cx + Math.sin(a) * r * k)} ${r1(cy - Math.cos(a) * r * k)}L${r1(cx + Math.sin(a + 0.3) * r * 0.24)} ${r1(cy - Math.cos(a + 0.3) * r * 0.24)}Z`; }).join('');
 /** The first keepers' three signs, drawn as strokes round (x, y). */
-const keepersSign = (kind: 'wave' | 'tower' | 'key', x: number, y: number, k = 1): string =>
+export const keepersSign = (kind: 'wave' | 'tower' | 'key', x: number, y: number, k = 1): string =>
   kind === 'wave'
     ? [-14, 2, 18].map((dy) => `M${r1(x - 32 * k)} ${r1(y + dy * k)}q${r1(16 * k)} ${r1(-18 * k)} ${r1(32 * k)} 0t${r1(32 * k)} 0`).join('')
     : kind === 'tower'
       ? `M${r1(x - 20 * k)} ${r1(y + 32 * k)}V${r1(y - 18 * k)}H${r1(x - 26 * k)}V${r1(y - 34 * k)}M${r1(x + 20 * k)} ${r1(y + 32 * k)}V${r1(y - 18 * k)}H${r1(x + 26 * k)}V${r1(y - 34 * k)}M${r1(x - 9 * k)} ${r1(y - 34 * k)}V${r1(y - 18 * k)}H${r1(x + 9 * k)}V${r1(y - 34 * k)}M${r1(x - 28 * k)} ${r1(y + 32 * k)}H${r1(x + 28 * k)}`
       : ell(x, y - 18 * k, 14 * k, 14 * k) + `M${r1(x)} ${r1(y - 4 * k)}V${r1(y + 34 * k)}M${r1(x)} ${r1(y + 20 * k)}h${r1(16 * k)}M${r1(x)} ${r1(y + 34 * k)}h${r1(22 * k)}`;
 
-interface Folk {
+export interface Folk {
   readonly coat: string;
   readonly trim: string;
   readonly hair: string;
@@ -96,7 +96,7 @@ interface Folk {
   readonly shawl?: string;
 }
 /** A person of the valley, standing: `h` is the height, `foot` the ground. */
-function folk(x: number, foot: number, h: number, f: Folk, cls: string): SVGGElement {
+export function folk(x: number, foot: number, h: number, f: Folk, cls: string): SVGGElement {
   const k = h / 300;
   const X = (v: number): number => r1(x + v * k);
   const Y = (v: number): number => r1(foot - v * k);
@@ -120,7 +120,7 @@ const BELL_KEEPER: Folk = { coat: '#4c3a48', trim: '#7d5a5a', hair: '#d8d5d0', s
 const INNKEEPER: Folk = { coat: '#6a5640', trim: '#c9b58d', hair: '#8d7a64', apron: '#cfc5b2' };
 const SMITH: Folk = { coat: '#4a4442', trim: '#8a5a3a', hair: '#6d3a24', apron: '#3a2a22' };
 /** You: the apprentice in a long grey hooded coat, seen from behind (no face, no gender). */
-function apprentice(x: number, foot: number, h: number): SVGGElement {
+export function apprentice(x: number, foot: number, h: number): SVGGElement {
   const k = h / 300;
   const X = (v: number): number => r1(x + v * k);
   const Y = (v: number): number => r1(foot - v * k);
@@ -183,11 +183,11 @@ function room(id: string, wall: string, floor: string, seed: number, stone = fal
     rect(0, 722, 1600, 12, '#17110e')
   ];
 }
-const vignette = (id: string): SVGElement => rect(0, 0, 1600, 900, `url(#${id}-vig)`);
+export const vignette = (id: string): SVGElement => rect(0, 0, 1600, 900, `url(#${id}-vig)`);
 /** A pot of embers. */
 const emberPot = (x: number, base: number, k: number): SVGGElement =>
   g({}, ellipse(x, base - 58 * k, 110 * k, 90 * k, 'url(#adva-n-ember)'), path(`M${r1(x - 40 * k)} ${r1(base - 56 * k)}Q${r1(x - 54 * k)} ${r1(base)} ${r1(x - 24 * k)} ${base}H${r1(x + 24 * k)}Q${r1(x + 54 * k)} ${r1(base)} ${r1(x + 40 * k)} ${r1(base - 56 * k)}Z`, '#8a4f36', { stroke: '#3b2018', 'stroke-width': 3 }), ellipse(x, base - 56 * k, 40 * k, 12 * k, '#ff9a3c', { stroke: '#3b2018', 'stroke-width': 3 }), path(ell(x - 14 * k, base - 58 * k, 8 * k, 5 * k) + ell(x + 12 * k, base - 54 * k, 9 * k, 5 * k), '#ffe08a'));
-const EMBER: readonly Stop[] = [[0, '#ffb35c', 0.55], [1, '#ffb35c', 0]];
+export const EMBER: readonly Stop[] = [[0, '#ffb35c', 0.55], [1, '#ffb35c', 0]];
 /** A bundle of pitch sticks; a bundle of candles. */
 const pitchBundle = (x: number, base: number, k: number): SVGGElement => g({}, path(range(5).map((i) => box(x - 50 * k + i * 21 * k, base - (64 + (i % 2) * 8) * k, 15 * k, (64 + (i % 2) * 8) * k)).join(''), '#6b4a2e', { stroke: '#2a1c12', 'stroke-width': 2 }), path(range(5).map((i) => ell(x - 42.5 * k + i * 21 * k, base - (66 + (i % 2) * 8) * k, 11 * k, 13 * k)).join(''), '#16110e'), line(seg(x - 52 * k, base - 24 * k, x + 52 * k, base - 24 * k), '#c0a070', 7 * k));
 const candleBundle = (x: number, base: number, k: number): SVGGElement => g({}, path(range(5).map((i) => box(x - 48 * k + i * 20 * k, base - (58 + (i % 3) * 6) * k, 16 * k, (58 + (i % 3) * 6) * k)).join(''), '#efe0ae', { stroke: '#8d7a45', 'stroke-width': 2 }), line(range(5).map((i) => seg(x - 40 * k + i * 20 * k, base - (58 + (i % 3) * 6) * k, x - 38 * k + i * 20 * k, base - (70 + (i % 3) * 6) * k)).join(''), '#3a3228', 3), line(seg(x - 50 * k, base - 24 * k, x + 50 * k, base - 24 * k), '#8a3a34', 6 * k));
