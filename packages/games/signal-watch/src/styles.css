@@ -77,3 +77,9 @@
 @media (prefers-reduced-motion: reduce) {
   .wp-sw--motion .wp-sw__glyph { animation: none; }
 }
+/* Visible pause: a quiet secondary control, apart from the large Respond button. */
+.wp-sw__pause {
+  min-height: var(--wp-touch);
+  min-width: calc(var(--wp-touch) * 2);
+  margin-block-start: 0.5rem;
+}

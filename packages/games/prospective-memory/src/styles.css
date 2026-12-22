@@ -96,3 +96,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wp-pm--motion .wp-pm__shape { animation: none; }
 }
+/* Key hints only where a keyboard is likely: hidden on touch-only devices (no hover, coarse pointer). */
+@media (hover: none) and (pointer: coarse) {
+  .wp-pm__keys { display: none; }
+}

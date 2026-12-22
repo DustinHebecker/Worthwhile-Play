@@ -57,3 +57,26 @@ test('signal-watch: Space responds and is saved for the current stimulus', async
   await expect.poll(async () => (await savedState(page))?.responses.length ?? 0).toBe(1);
   expect((await savedState(page)).responses[0]?.index).toBe(0);
 });
+
+test('signal-watch: the visible Pause button holds the stream, and the hold survives a reload', async ({ page }) => {
+  await startGame(page, 'signal-watch');
+  const stimulus = page.getByTestId('sw-stimulus');
+  await expect(page.getByTestId('sw-pause')).toBeVisible();
+  await page.getByTestId('sw-pause').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('sw-continue')).toBeFocused();
+  await expect(page.getByTestId('sw-respond')).toBeHidden();
+  await expect(stimulus).toHaveAttribute('data-symbol', '');
+  const heldAt = await stimulus.getAttribute('data-index');
+  await page.waitForTimeout(2_000);
+  await expect(stimulus).toHaveAttribute('data-index', heldAt ?? '0');
+  await expect.poll(async () => (await savedState(page))?.index).toBe(Number(heldAt));
+
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('sw-continue')).toBeVisible();
+  await page.getByTestId('sw-continue').click();
+  await expect(stimulus).toHaveAttribute('data-index', heldAt ?? '0');
+  await expect(stimulus).not.toHaveAttribute('data-symbol', '');
+  await expect(page.getByTestId('sw-pause')).toBeVisible();
+});

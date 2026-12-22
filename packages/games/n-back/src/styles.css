@@ -46,7 +46,8 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border: 2px solid var(--wp-border);
+  /* --wp-line: the grid cells carry meaning (≥3:1 against the background). */
+  border: 2px solid var(--wp-line);
   border-radius: var(--wp-radius);
   background: var(--wp-surface);
   color: var(--wp-text);
@@ -66,7 +67,7 @@
   place-items: center;
   inline-size: min(100%, 10rem);
   aspect-ratio: 1;
-  border: 2px solid var(--wp-border);
+  border: 2px solid var(--wp-line);
   border-radius: var(--wp-radius);
   background: var(--wp-surface);
   color: var(--wp-text);
@@ -78,6 +79,54 @@
 .wp-nb__item {
   min-height: 1.5em;
   color: var(--wp-muted);
+}
+/* Previous item strip (1-back): small and quiet; keeps its height while empty so nothing shifts. */
+.wp-nb__history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  min-block-size: 3rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.75rem;
+  border: 1px dashed var(--wp-line);
+  border-radius: var(--wp-radius);
+  color: var(--wp-muted);
+  font-size: 0.95rem;
+}
+.wp-nb__history.is-empty .wp-nb__history-item { visibility: hidden; }
+.wp-nb__history-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.wp-nb__mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 0.9rem);
+  gap: 2px;
+}
+.wp-nb__mini-cell {
+  display: grid;
+  place-items: center;
+  block-size: 0.9rem;
+  border: 1px solid var(--wp-line);
+  border-radius: 2px;
+  font-size: 0.6rem;
+  line-height: 1;
+  font-variant-emoji: text;
+}
+/* The previous position: filled and with a glyph (not colour alone). */
+.wp-nb__mini-cell.is-on {
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+  border-color: var(--wp-text);
+}
+.wp-nb__mini-shape {
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--wp-text);
+  font-variant-emoji: text;
 }
 .wp-nb__answers {
   display: flex;
@@ -104,6 +153,29 @@
   gap: 0.25rem;
 }
 .wp-nb__stream h3 { margin: 0; font-size: 1.05rem; }
+/* Hits, misses and false alarms side by side. */
+.wp-nb__figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.wp-nb__figure {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.15rem;
+  padding: 0.5rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.wp-nb__figure dt { color: var(--wp-muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.wp-nb__figure dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 
 .wp-nb--motion .wp-nb__stage--enter { animation: wp-nb-in 180ms ease-out; }
 @keyframes wp-nb-in {

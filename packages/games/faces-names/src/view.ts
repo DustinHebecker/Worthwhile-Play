@@ -80,6 +80,15 @@ export function createFacesNames(context: GameContext): GameInstance<FacesNamesS
     return part ? phrase(part) : '';
   };
   const personOf = (s: FacesNamesState, i: number): Person => s.people[i] as Person;
+  /** Arrow of an association chain ("Sarah → Sahara → …"), pointing in reading direction. */
+  const arrow = t.direction === 'rtl' ? '←' : '→';
+  /** A chosen feature starts the association field ("round face → "), so the player can continue the chain. */
+  const noteSeed = (featureLabel: string): string => `${featureLabel} ${arrow} `;
+  /** The note without a dangling arrow; empty when it only repeats the chosen feature. */
+  const noteForHint = (note: string, featureLabel: string): string => {
+    const text = note.trim().replace(/\s*[→←]$/u, '').trim();
+    return text === featureLabel ? '' : text;
+  };
 
   const statusEl = h('p', { class: 'wp-status wp-fn__status', 'data-testid': 'fn-status' });
 
@@ -258,8 +267,8 @@ export function createFacesNames(context: GameContext): GameInstance<FacesNamesS
     clear(hintText);
     hintText.hidden = !shown;
     if (shown) {
-      const note = (s.notes[q.person] ?? '').trim();
       const feature = s.standout[q.person];
+      const note = noteForHint(s.notes[q.person] ?? '', feature ? featureText(personOf(s, q.person).face, feature) : '');
       append(
         hintText,
         feature && h('p', {}, t('hint.standout', { feature: featureText(personOf(s, q.person).face, feature) })),
@@ -286,8 +295,8 @@ export function createFacesNames(context: GameContext): GameInstance<FacesNamesS
     const byPerson = resultsByPerson(s);
     const rows = s.people.map((person, i) => {
       const result = byPerson[i] as ReturnType<typeof resultsByPerson>[number];
-      const note = (s.notes[i] ?? '').trim();
       const feature = s.standout[i];
+      const note = noteForHint(s.notes[i] ?? '', feature ? featureText(person.face, feature) : '');
       return h(
         'li',
         { class: 'wp-fn__row', 'data-testid': `fn-summary-person-${i}` },
@@ -397,8 +406,19 @@ export function createFacesNames(context: GameContext): GameInstance<FacesNamesS
   };
   const onStandout = (feature: Feature) => {
     if (!state) return;
-    const next = toggleStandout(state, feature);
-    if (next === state) return;
+    const before = state;
+    let next = toggleStandout(before, feature);
+    if (next === before) return;
+    // Tapping a feature fills an empty association field with it; switching or clearing the feature
+    // replaces or removes that starter text, but never anything the player typed.
+    const face = personOf(before, before.index).face;
+    const note = before.notes[before.index] ?? '';
+    const previous = before.standout[before.index];
+    const untouched = note.trim() === '' || (!!previous && noteForHint(note, featureText(face, previous)) === '');
+    if (untouched) {
+      const chosen = next.standout[next.index];
+      next = setNote(next, chosen ? noteSeed(featureText(face, chosen)) : '');
+    }
     state = next;
     context.requestSave();
     update();

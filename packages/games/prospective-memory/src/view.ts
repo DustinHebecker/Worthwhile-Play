@@ -90,7 +90,8 @@ export function createProspectiveMemory(context: GameContext): GameInstance<Pros
 
   const introIntentions = h('div', { class: 'wp-pm__box' });
   const introLength = h('p', { class: 'wp-pm__muted', 'data-testid': 'pm-length' });
-  const introKeys = h('p', { class: 'wp-pm__muted', 'data-testid': 'pm-keys' });
+  // Key hints are for keyboards: hidden on touch-only devices by CSS (.wp-pm__keys).
+  const introKeys = h('p', { class: 'wp-pm__muted wp-pm__keys', 'data-testid': 'pm-keys' });
   const startBtn = h(
     'button',
     { type: 'button', class: 'primary', 'data-testid': 'pm-start', 'data-autofocus': true, onclick: () => start() },
@@ -246,6 +247,8 @@ export function createProspectiveMemory(context: GameContext): GameInstance<Pros
     if (running() && held) reminder.append(h('p', { class: 'wp-pm__label' }, t('intro.intentions')), intentionList(s, 'pm-reminder-list'));
     ackEl.textContent = showing ? ack : '';
 
+    // Before the start the intro itself says what to do; the same advice is not repeated as a status line.
+    statusEl.hidden = s.phase === 'ready';
     if (s.phase === 'ready') statusEl.textContent = t('status.ready');
     else if (s.phase === 'finished') statusEl.textContent = t('result.completed');
     else {
