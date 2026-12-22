@@ -230,9 +230,9 @@ export function createFermiLab(context: GameContext): GameInstance<FermiState> {
     const stepper = h(
       'span',
       { class: 'fl-stepper', role: 'group', 'aria-label': t('input.exp'), dir: 'ltr' },
-      h('span', { class: 'fl-times', 'aria-hidden': 'true' }, '× 10'),
+      // "× 10ⁿ" with a real superscript; the buttons beside it change n.
+      h('span', { class: 'fl-times' }, h('span', { 'aria-hidden': 'true' }, '× 10'), h('sup', { class: 'fl-exp-sup' }, expOut)),
       expMinus,
-      expOut,
       expPlus
     );
     const unitEl = h('span', { class: 'fl-field-unit' }, unitLabel(o.unit));
@@ -488,7 +488,9 @@ export function createFermiLab(context: GameContext): GameInstance<FermiState> {
     const given = isGivenRow(task, row);
     const name = ref ? factorName(ref.id) : row.label || row.ref || '';
     const li = h('li', { class: `fl-row${given ? ' is-given' : ''}`, 'data-testid': `fl-row-${i}`, 'data-ref': row.ref ?? '' });
-    li.append(h('div', { class: 'fl-row-head' }, h('span', { class: 'fl-op', 'aria-label': t('row.op') }, powerSymbol(row.power)), h('span', { class: 'fl-row-name' }, name)));
+    // Nothing is multiplied before the first factor: no "×" there (a power or a division still shows).
+    const op = i === 0 ? powerSymbol(row.power).replace(/^×\s*/, '') : powerSymbol(row.power);
+    li.append(h('div', { class: 'fl-row-head' }, op ? h('span', { class: 'fl-op', 'aria-label': t('row.op'), 'data-testid': `fl-op-${i}` }, op) : null, h('span', { class: 'fl-row-name' }, name)));
     if (given && ref) {
       li.append(h('p', { class: 'fl-given' }, '= ', quantity(ref.value, ref.unit, { words: false }), h('span', { class: 'fl-badge' }, t('row.given'))));
     } else {
