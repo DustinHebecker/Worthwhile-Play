@@ -14,9 +14,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function start(options: { seed?: number; difficulty?: string; locale?: SupportedLocale; state?: WordGuessState } = {}) {
+function start(options: { seed?: number; difficulty?: string; locale?: SupportedLocale; state?: WordGuessState; reducedMotion?: boolean } = {}) {
   const ctx: TestContext = createTestContext(game as GameModule<unknown>, options.locale ?? 'en');
-  const instance = game.create(ctx.context) as GameInstance<WordGuessState>;
+  const context = options.reducedMotion === false ? { ...ctx.context, reducedMotion: false } : ctx.context;
+  const instance = game.create(context) as GameInstance<WordGuessState>;
   if (options.state) instance.restore(options.state);
   else instance.newGame({ seed: options.seed ?? 1, ...(options.difficulty ? { difficulty: options.difficulty } : {}) });
   cleanup.push(() => instance.dispose());
@@ -86,6 +87,39 @@ describe('view', () => {
     expect(root.querySelector('.wg-grid .sr-only')!.textContent).toContain('Letter 3 R: in the word, elsewhere');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(q('wg-live')!.textContent).toContain('Guess 1: Letter 1 E: not in the word');
+  });
+
+  it('reveals a submitted guess letter by letter, with the result in the DOM at once', () => {
+    const { q, typeKeys, press } = start({ state: withAnswer('crane'), reducedMotion: false });
+    typeKeys('eerie');
+    press('Enter');
+    const row = q('wg-row-0')!;
+    expect(row.classList.contains('is-revealing')).toBe(true);
+    expect([0, 1, 2, 3, 4].map((c) => q(`wg-tile-0-${c}`)!.style.getPropertyValue('--wg-i'))).toEqual(['0', '1', '2', '3', '4']);
+    expect(q('wg-tile-0-4')!.dataset.mark).toBe('hit');
+    // The next render (typing on) does not replay it.
+    press('c');
+    expect(q('wg-row-0')!.classList.contains('is-revealing')).toBe(false);
+  });
+
+  it('does not animate the reveal under reduced motion', () => {
+    const { q, typeKeys, press } = start({ state: withAnswer('crane') });
+    typeKeys('eerie');
+    press('Enter');
+    expect(q('wg-row-0')!.classList.contains('is-revealing')).toBe(false);
+    expect(q('wg-tile-0-4')!.dataset.mark).toBe('hit');
+  });
+
+  it('shows the grid focus ring only after keyboard navigation', () => {
+    const { root, press } = start();
+    const container = root.querySelector('.wp-word-guess')!;
+    expect(container.classList.contains('wg-keyboard-nav')).toBe(false);
+    press('a');
+    expect(container.classList.contains('wg-keyboard-nav')).toBe(false);
+    press('Tab');
+    expect(container.classList.contains('wg-keyboard-nav')).toBe(true);
+    document.dispatchEvent(new MouseEvent('pointerdown'));
+    expect(container.classList.contains('wg-keyboard-nav')).toBe(false);
   });
 
   it('explains short guesses without using a try', async () => {

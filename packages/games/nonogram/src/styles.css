@@ -57,6 +57,11 @@
 .wp-nonogram .ng-done-mark { display: none; color: var(--wp-ok); font-weight: 700; }
 .wp-nonogram .ng-clue.is-done { color: var(--wp-muted); }
 .wp-nonogram .ng-clue.is-done .ng-done-mark { display: inline; }
+/* Clues of the cursor's row and column: a shaded band plus a bar on the board side and bold digits. */
+.wp-nonogram .ng-clue.is-cursor { background: var(--wp-surface-2); font-weight: 700; border-radius: 4px; }
+.wp-nonogram .ng-row-clue.is-cursor { box-shadow: inset -3px 0 0 var(--wp-accent); }
+.wp-nonogram[dir='rtl'] .ng-row-clue.is-cursor { box-shadow: inset 3px 0 0 var(--wp-accent); }
+.wp-nonogram .ng-col-clue.is-cursor { box-shadow: inset 0 -3px 0 var(--wp-accent); }
 
 /* Cells */
 .wp-nonogram .ng-cell {
@@ -95,7 +100,15 @@
 .wp-nonogram .ng-cell.is-wrong:focus-visible { outline-style: solid; }
 
 .wp-nonogram .ng-board.is-solved .ng-cell { cursor: default; }
+/* Solved: the picture is revealed without grid lines, in the accent colour on the page background
+   (the borders keep their width but turn transparent so the cell fills join seamlessly). */
+.wp-nonogram .ng-board.is-solved .ng-cell { border-color: transparent; }
 .wp-nonogram .ng-board.is-solved .ng-cell:not([data-state='filled']) { background: var(--wp-bg); }
+.wp-nonogram .ng-board.is-solved .ng-cell[data-state='filled'] { background: var(--wp-accent); }
+.wp-nonogram .ng-board.is-solved .ng-clue { opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .wp-nonogram .ng-board.is-solved .ng-cell { transition: background-color 400ms ease-out, border-color 400ms ease-out; }
+}
 
 /* Controls */
 .wp-nonogram .ng-controls { display: grid; gap: 0.6rem; justify-items: center; }

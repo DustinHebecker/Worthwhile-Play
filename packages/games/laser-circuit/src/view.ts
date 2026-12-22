@@ -121,7 +121,7 @@ function axisLine(angle: Angle, cy: number, half: number): SvgAttrs {
 }
 
 /** Picture of an element. Shape and letters carry the meaning; colour only reinforces it. */
-function elementGlyph(element: BoardElement, placed: boolean, got: number, targetOk = false): SVGElement[] {
+export function elementGlyph(element: BoardElement, placed: boolean, got: number, targetOk = false): SVGElement[] {
   switch (element.kind) {
     case 'empty':
       return [];
@@ -180,7 +180,17 @@ function elementGlyph(element: BoardElement, placed: boolean, got: number, targe
       shapes.push(label(colourLetter(element.colour)));
       if (element.level !== undefined) shapes.push(smallText(17, 15, fractionText(intensityOf(element.level)), 'lc-need'));
       if (ok) shapes.push(svg('path', { class: 'lc-check', d: 'M64 80 L72 88 L90 66' }));
-      else if (got !== 0) shapes.push(svg('text', { class: 'lc-got', x: 84, y: 86, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, colourLetter(got)));
+      // Wrong light: a badge (tag shape plus the letter that arrives), not a colour alone.
+      else if (got !== 0) {
+        const text = colourLetter(got);
+        const width = Math.max(34, 14 + 15 * text.length);
+        shapes.push(
+          svg('g', { class: 'lc-got-badge' },
+            svg('rect', { class: 'lc-got-box', x: 98 - width, y: 62, width, height: 36, rx: 7 }),
+            svg('text', { class: 'lc-got', x: 98 - width / 2, y: 81, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, text)
+          )
+        );
+      }
       return shapes;
     }
     case 'sensor':

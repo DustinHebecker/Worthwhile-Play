@@ -74,6 +74,17 @@
 .wp-mastermind .mm-row-n { min-width: 1.6em; text-align: end; color: var(--wp-muted); font-variant-numeric: tabular-nums; }
 .wp-mastermind .mm-code { display: inline-flex; gap: 4px; }
 .wp-mastermind .mm-row .mm-pegs { margin-inline-start: auto; }
+/* Unused attempts: compact rows of dashed slots; the next one has a solid frame. */
+.wp-mastermind .mm-row-empty { padding-block: 0.15rem; background: transparent; border-style: dashed; }
+.wp-mastermind .mm-row-empty .mm-tile { border-width: 1.5px; border-color: var(--wp-line, var(--wp-border)); }
+.wp-mastermind .mm-row-empty.is-next { border-style: solid; border-color: var(--wp-line, var(--wp-border)); }
+/* Phones: keep the unused rows short so the input stays close to the top. */
+@media (max-width: 30rem) {
+  .wp-mastermind .mm-row-empty { padding-block: 0.1rem; }
+  .wp-mastermind .mm-row-empty .mm-tile.mm-small { width: 20px; height: 20px; border-radius: 4px; }
+  .wp-mastermind .mm-row-empty .mm-row-n { font-size: 0.8rem; }
+  .wp-mastermind .mm-history { gap: 0.25rem; }
+}
 
 .wp-mastermind .mm-secret { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-weight: 600; }
 
@@ -89,7 +100,10 @@
 .wp-mastermind .mm-slot.is-cursor::after {
   content: ''; position: absolute; inset-inline: 25%; bottom: -9px; height: 4px; border-radius: 2px; background: var(--wp-accent);
 }
-.wp-mastermind .mm-palette { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.wp-mastermind .mm-palette {
+  display: grid; grid-template-columns: repeat(var(--mm-pal-cols, 3), minmax(0, 1fr)); gap: 0.4rem;
+  inline-size: min(100%, calc(var(--mm-pal-cols, 3) * 6rem)); margin-inline: auto;
+}
 .wp-mastermind .mm-pal { position: relative; padding: 4px; min-height: 52px; }
 .wp-mastermind .mm-pal .mm-tile { background: transparent; }
 .wp-mastermind .mm-key {

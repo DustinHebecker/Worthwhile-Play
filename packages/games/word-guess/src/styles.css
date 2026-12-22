@@ -34,6 +34,20 @@
   font-size: 1.6rem; font-weight: 700; line-height: 1;
 }
 .wp-word-guess .wg-row.is-current .wg-tile { border-style: dashed; }
+/* Focus ring on the grid only after keyboard navigation (Tab), not for the focus set at start. */
+.wp-word-guess .wg-grid:focus-visible { outline: none; }
+.wp-word-guess.wg-keyboard-nav .wg-grid:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 2px; }
+/* A submitted guess turns its letters over one after another (80 ms apart); off under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .wp-word-guess .wg-row.is-revealing .wg-tile {
+    animation: wg-reveal 280ms ease-out both;
+    animation-delay: calc(var(--wg-i, 0) * 80ms);
+  }
+}
+@keyframes wg-reveal {
+  from { transform: rotateX(90deg); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
 .wp-word-guess .wg-tile.wg-typed { border: 2px solid var(--wp-text); border-style: solid; }
 .wp-word-guess .wg-symbol { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; font-size: 0.7rem; line-height: 1; }
 

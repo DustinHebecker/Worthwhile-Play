@@ -12,6 +12,7 @@ import {
   bitCount,
   check,
   clearCell,
+  clueStatuses,
   cluesOf,
   countSolutions,
   createInitialState,
@@ -168,6 +169,45 @@ describe('lines and clues', () => {
         expect(satisfies(rows, clues, zeros(n))).toBe(true);
       }),
       { numRuns: 60 }
+    );
+  });
+});
+
+describe('clue status', () => {
+  const grid = [2, 1, 3, 3, 2, 1, 1, 3, 2];
+  const clues: Clues = { top: [2, 3, 0], bottom: [2, 2, 2], left: [2, 1, 2], right: [1, 3, 0] };
+
+  it('is open until the line is full, then met or violated; no clue is none', () => {
+    const empty = { size: 3, clues, cells: new Array<number>(9).fill(0) };
+    expect(clueStatuses(empty)).toEqual({
+      top: ['open', 'open', 'none'],
+      bottom: ['open', 'open', 'open'],
+      left: ['open', 'open', 'open'],
+      right: ['open', 'open', 'none']
+    });
+    const full = clueStatuses({ size: 3, clues, cells: grid });
+    // Real clues are bottom [2, 1, 2]: column 1 seen from the bottom shows 1, not 2.
+    expect(full).toEqual({
+      top: ['met', 'met', 'none'],
+      bottom: ['met', 'violated', 'met'],
+      left: ['met', 'met', 'met'],
+      right: ['met', 'met', 'none']
+    });
+    // Only the first row filled: its clues are judged, columns stay open.
+    const partial = clueStatuses({ size: 3, clues, cells: [2, 1, 3, 0, 0, 0, 0, 0, 0] });
+    expect(partial.left).toEqual(['met', 'open', 'open']);
+    expect(partial.right).toEqual(['met', 'open', 'none']);
+    expect(partial.top).toEqual(['open', 'open', 'none']);
+  });
+
+  it('marks every clue met on any complete Latin square with its own clues', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 6 }), seedArb, (n, seed) => {
+        const cells = randomLatinSquare(createRng(seed), n);
+        const statuses = clueStatuses({ size: n, clues: cluesOf(cells, n), cells });
+        for (const side of SIDES) expect(statuses[side].every((x) => x === 'met')).toBe(true);
+      }),
+      { numRuns: 40 }
     );
   });
 });

@@ -103,6 +103,30 @@ describe('Circuit view', () => {
     expect(instance.serialize().moves).toBe(3);
   });
 
+  it('lock mode: a tap toggles the lock instead of turning; off again turns', () => {
+    const { root, instance, ctx } = setup(9);
+    const toggle = byId(root, 'cp-lock-mode');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toBe('Lock mode');
+    const m0 = instance.serialize().masks[0] as number;
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    tile(root, 0, 0).click();
+    expect(instance.serialize().locked[0]).toBe(true);
+    expect(instance.serialize().masks[0]).toBe(m0);
+    expect(instance.serialize().moves).toBe(0);
+    expect(ctx.saveRequests()).toBe(1);
+    tile(root, 0, 0).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(instance.serialize().locked[0]).toBe(false);
+    tile(root, 0, 0).click();
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    tile(root, 0, 0).click(); // locked: no turn
+    expect(instance.serialize().masks[0]).toBe(m0);
+    tile(root, 0, 1).click();
+    expect(instance.serialize().moves).toBe(1);
+  });
+
   it('long press turns counter-clockwise without an extra click turn', () => {
     vi.useFakeTimers();
     const { root, instance } = setup(4);

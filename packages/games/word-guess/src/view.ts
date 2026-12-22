@@ -48,6 +48,8 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
   let state = createInitialState(0, undefined, optionsFrom(undefined, t.locale, rememberedLayout));
   let paused = false;
   let message = '';
+  /** Row whose letters are revealed one after another in the next render (view-only, animation only). */
+  let revealRow: number | null = null;
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'wg-live' });
   const board = h('div', { class: 'wg-board' });
@@ -115,6 +117,7 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
     }
     const entry = historyOf(next)[next.guesses.length - 1];
     const status = statusOf(next);
+    revealRow = context.reducedMotion ? null : next.guesses.length - 1;
     let text = entry ? describeGuess(next.guesses.length, entry.word, entry.marks) : '';
     text += ` ${statusText(next)}`;
     if (status !== 'playing') text += ` ${t('end.word', { word: upper(answerOf(next)) })}`;
@@ -142,6 +145,7 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
       board.appendChild(renderKeyboard());
     }
     board.append(renderLegend(), renderOptions());
+    revealRow = null;
     if (previousFocus) {
       const target = board.querySelector<HTMLElement>(`[data-focus="${previousFocus}"]`) ?? board.querySelector<HTMLElement>('[data-focus="grid"]');
       target?.focus();
@@ -173,10 +177,14 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
     for (let r = 0; r < tries; r++) {
       const entry = history[r];
       const isInput = playing && r === history.length;
-      const row = h('div', { class: `wg-row${isInput ? ' is-current' : ''}`, 'data-testid': `wg-row-${r}`, 'aria-hidden': 'true' });
+      const revealing = entry !== undefined && r === revealRow;
+      const row = h('div', { class: `wg-row${isInput ? ' is-current' : ''}${revealing ? ' is-revealing' : ''}`, 'data-testid': `wg-row-${r}`, 'aria-hidden': 'true' });
       for (let c = 0; c < length; c++) {
         const letter = entry ? entry.word.charAt(c) : isInput ? state.input.charAt(c) : '';
-        row.appendChild(tile(letter, entry ? (entry.marks[c] as Mark) : null, `wg-tile-${r}-${c}`));
+        const el = tile(letter, entry ? (entry.marks[c] as Mark) : null, `wg-tile-${r}-${c}`);
+        // The result is in the DOM at once; the stagger is only a CSS animation delay.
+        if (revealing) el.style.setProperty('--wg-i', String(c));
+        row.appendChild(el);
       }
       grid.appendChild(row);
       if (entry) grid.appendChild(h('p', { class: 'sr-only' }, describeGuess(r + 1, entry.word, entry.marks)));
@@ -290,6 +298,15 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
   };
   document.addEventListener('keydown', onKeyDown);
 
+  // The grid's focus ring is for keyboard navigation only: Tab shows it, a pointer hides it again,
+  // so the focus the app sets at start does not look like a selection.
+  const onNavKey = (event: KeyboardEvent) => {
+    if (event.key === 'Tab') container.classList.add('wg-keyboard-nav');
+  };
+  const onPointer = () => container.classList.remove('wg-keyboard-nav');
+  document.addEventListener('keydown', onNavKey, true);
+  document.addEventListener('pointerdown', onPointer, true);
+
   // --- GameInstance --------------------------------------------------------------------------
 
   const mount = () => {
@@ -324,6 +341,8 @@ export function createWordGuess(context: GameContext): GameInstance<WordGuessSta
     },
     dispose() {
       document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onNavKey, true);
+      document.removeEventListener('pointerdown', onPointer, true);
       clear(context.root);
     }
   };
