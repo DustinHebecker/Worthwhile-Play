@@ -184,6 +184,40 @@ describe('Signal Watch view', () => {
     expect(g.instance.serialize()).toMatchObject({ index: 2, responses: mid.responses });
   });
 
+  it('a visible Pause button holds the session like the host pause; state survives a restore', () => {
+    const g = setup({ seed: 8 });
+    expect(g.button('sw-pause').hidden).toBe(true);
+    g.button('sw-start').click();
+    expect(g.button('sw-pause').hidden).toBe(false);
+    expect(g.button('sw-pause').textContent).toBe('Pause');
+    vi.advanceTimersByTime(intervalOf(g.instance.serialize(), 0) + 200);
+    g.button('sw-respond').click();
+    const mid = g.instance.serialize();
+    g.button('sw-pause').click();
+    expect(g.el('sw-status').textContent).toBe('Paused. Continue whenever you are ready. Symbol 2 of 80');
+    expect(g.button('sw-continue').hidden).toBe(false);
+    expect(document.activeElement).toBe(g.button('sw-continue'));
+    expect(g.button('sw-respond').hidden).toBe(true);
+    expect(g.button('sw-pause').hidden).toBe(true);
+    expect(g.stimulus()).toEqual({ symbol: '', index: 1 });
+    vi.advanceTimersByTime(60_000);
+    expect(g.instance.serialize()).toEqual(mid);
+    // Space on the Pause button pauses (it is a button), it never counts as a response.
+    g.button('sw-continue').click();
+    expect(g.stimulus()).toEqual({ symbol: generateSequence(8, 'short')[1]?.symbol, index: 1 });
+    vi.advanceTimersByTime(intervalOf(mid, 1));
+    expect(g.instance.serialize()).toMatchObject({ index: 2, responses: mid.responses });
+    g.button('sw-pause').focus();
+    g.button('sw-pause').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(g.instance.serialize().responses).toEqual(mid.responses);
+    g.button('sw-pause').click();
+    const restored = setup();
+    restored.instance.restore(g.instance.serialize());
+    expect(restored.button('sw-continue').hidden).toBe(false);
+    expect(restored.button('sw-pause').hidden).toBe(true);
+    expect(restored.instance.serialize()).toEqual(g.instance.serialize());
+  });
+
   it('continue is ignored while the host keeps the game paused', () => {
     const g = setup({ seed: 8 });
     g.button('sw-start').click();

@@ -197,7 +197,12 @@ describe('N-back view: self-paced play', () => {
     expect(r.ctx.results).toHaveLength(1);
     expect(r.ctx.results[0]).toMatchObject({ outcome: 'completed', stats: { n: 2, misses: 0, falseAlarms: 0 } });
     expect(r.el('nb-summary').hidden).toBe(false);
-    expect(r.el('nb-summary').textContent).toContain('Matches missed: 0');
+    // Hits, misses and false alarms side by side, each with its label.
+    const figure = (id: string) => r.root.querySelector<HTMLElement>(`[data-testid="nb-figure-${id}"]`);
+    expect(figure('hits')?.textContent).toBe(`Matches caught6 of 6`);
+    expect(figure('misses')?.textContent).toBe('Matches missed0');
+    expect(figure('false-alarms')?.textContent).toBe('“Match” on non-matches0');
+    expect(r.el('nb-summary').textContent).toContain('Non-matches answered “No match”: 14');
     expect(r.el('nb-summary').textContent).toContain('d′');
     expect(r.el('nb-status').textContent).toBe('Block complete.');
     // Nothing starts by itself afterwards, and restoring a finished block does not finish again.
@@ -207,6 +212,29 @@ describe('N-back view: self-paced play', () => {
     again.instance.restore(done);
     expect(again.ctx.results).toHaveLength(0);
     expect(again.el('nb-summary').hidden).toBe(false);
+  });
+
+  it('on 1-back, a small strip shows the previous item to compare with; not on 2-back', () => {
+    const g = setup({ seed: 4, difficulty: 'n1' });
+    const block = generateBlock(4, 'n1');
+    g.click('nb-start');
+    const history = g.el('nb-history');
+    expect(history.hidden).toBe(false);
+    expect(history.classList.contains('is-empty')).toBe(true);
+    g.click('nb-next');
+    expect(history.classList.contains('is-empty')).toBe(false);
+    expect(history.dataset.index).toBe('0');
+    expect(history.textContent).toContain('Previous item, for comparison');
+    expect(history.textContent).toContain(`Item 1: `);
+    const on = [...history.querySelectorAll<HTMLElement>('.wp-nb__mini-cell')].findIndex((c) => c.classList.contains('is-on'));
+    expect(on).toBe(block[0]?.position);
+    // The mini grid never counts as the current item.
+    expect(g.activeCells()).toEqual([block[1]?.position]);
+    g.click(matchMask(block, 1, 1) & 1 ? 'nb-match' : 'nb-no-match');
+    expect(history.dataset.index).toBe('1');
+    const two = setup({ seed: 4, difficulty: 'n2' });
+    two.click('nb-start');
+    expect(two.el('nb-history').hidden).toBe(true);
   });
 
   it('reset returns to the seeded start with the same options', () => {

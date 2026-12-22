@@ -115,9 +115,27 @@ describe('Robot Program view', () => {
     expect(get('lp-status').textContent).toBe('Crash: the robot hit a wall at step 3. Change the program and try again.');
     expect(get('lp-robot').dataset.crashed).toBe('true');
     expect(robotAt(get)).toBe('0,0,up');
+    // The driven path and the crash (into the board edge) stay drawn on the board.
+    expect(get('lp-crash-mark').getAttribute('data-cell')).toBe('edge');
+    expect(get('lp-trail').querySelector('polyline')?.getAttribute('points')).toBe('0.5,1.5 0.5,1.5 0.5,0.5 0.5,0.5');
+    expect(get('cell-1-0').getAttribute('aria-label')).toContain('path driven');
+    expect(get('cell-0-0').getAttribute('aria-label')).toContain('path driven');
+    expect(get('cell-2-0').getAttribute('aria-label')).not.toContain('path driven');
     click('cmd-right');
     expect(get('lp-status').dataset.state).toBe('idle');
     expect(robotAt(get)).toBe('1,0,right');
+    expect(get('lp-trail').childElementCount).toBe(0);
+    expect(get('cell-0-0').getAttribute('aria-label')).not.toContain('path driven');
+  });
+
+  it('marks the wall square the robot ran into', () => {
+    // Easy level 2: ['#G.', '#.#', '..#', '>.#'] — two steps forward hit the wall at row 4, column 3.
+    const { get, click } = start(1, 'easy');
+    click('cmd-forward', 'cmd-forward', 'lp-run');
+    expect(get('lp-status').dataset.state).toBe('crash');
+    expect(get('lp-crash-mark').getAttribute('data-cell')).toBe('3-2');
+    expect(get('cell-3-2').getAttribute('aria-label')).toBe('Row 4, column 3: wall; crash');
+    expect(get('lp-trail').querySelectorAll('.lp-trail-dot')).toHaveLength(2);
   });
 
   it('reports a program that ends early and missing stars', () => {

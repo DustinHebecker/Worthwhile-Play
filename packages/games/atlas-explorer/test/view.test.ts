@@ -80,6 +80,40 @@ describe('Atlas Explorer view', () => {
     vi.useRealTimers();
   });
 
+  it('draws the keyboard cursor only in keyboard use, never on load or after a pointer press', () => {
+    const g = setup('find');
+    const map = g.el<HTMLElement>('ae-map')!;
+    map.focus();
+    expect(g.el('ae-cursor')).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    key(map, 'ArrowLeft');
+    const cursor = g.el('ae-cursor')!;
+    expect(cursor).not.toBeNull();
+    // A viewfinder (corner brackets and a dot), not a glyph like the placed markers.
+    expect(cursor.querySelector('text')).toBeNull();
+    expect(cursor.querySelector('.ae-cursor-dot')).not.toBeNull();
+    expect(map.closest('.ae-mapwrap')!.classList.contains('ae-kbd')).toBe(true);
+    window.dispatchEvent(new Event('pointerdown'));
+    expect(g.el('ae-cursor')).toBeNull();
+    expect(map.closest('.ae-mapwrap')!.classList.contains('ae-kbd')).toBe(false);
+  });
+
+  it('starts a little zoomed in on Easy on a phone-sized map (not on wider maps or harder levels)', () => {
+    const widthOf = (difficulty: string, px: number) => {
+      const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('ae-map') ? px : 0;
+      });
+      try {
+        const g = setup('find', { difficulty });
+        return Number(g.root.querySelector('.ae-svg')!.getAttribute('viewBox')!.split(' ')[2]);
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    expect(widthOf('easy', 380)).toBeLessThan(widthOf('easy', 900) * 0.9);
+    expect(widthOf('medium', 380)).toBeCloseTo(widthOf('medium', 900), 0);
+  });
+
   it('compares: choose, check, explain; the options are real radio inputs', () => {
     const g = setup('compare', { seed: 3 });
     expect(g.phase()).toBe('compare-question');

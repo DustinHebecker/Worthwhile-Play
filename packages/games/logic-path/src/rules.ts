@@ -57,8 +57,8 @@ export const PALETTES: Readonly<Record<Difficulty, readonly PaletteEntry[]>> = {
 /** 0 = up (north), 1 = right (east), 2 = down (south), 3 = left (west). */
 export type Dir = 0 | 1 | 2 | 3;
 export const DIR_NAMES = ['up', 'right', 'down', 'left'] as const;
-const DR = [-1, 0, 1, 0] as const;
-const DC = [0, 1, 0, -1] as const;
+export const DR = [-1, 0, 1, 0] as const;
+export const DC = [0, 1, 0, -1] as const;
 
 export interface Robot {
   row: number;

@@ -167,7 +167,8 @@ export function createPixelPeel(context: GameContext, viewOptions: ViewOptions =
     wholeLanes: typeof pref('wholeLanes') === 'boolean' ? (pref('wholeLanes') as boolean) : null
   };
   const wide = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 48rem)').matches;
-  const wholeLanes = () => display.wholeLanes ?? wide();
+  // Short lanes (the first few shooters) unless the player chose "Show whole lanes"; a stored choice is kept.
+  const wholeLanes = () => display.wholeLanes ?? false;
   /** The stacked layout of a phone held upright (read once per mount and resize). */
   let compact = false;
   const chipsShown = () => (compact ? CHIPS_COMPACT : CHIPS_SHOWN);

@@ -319,4 +319,29 @@ describe('chess view', () => {
     expect(figurine('exd8=Q+')).toBe('exd8=♕+');
     expect(figurine('O-O')).toBe('O-O');
   });
+
+  it('draws pieces as decorative SVG (no font glyphs) and keeps the accessible square names', () => {
+    const { instance, root, sq } = mount();
+    instance.newGame({ seed: 1, difficulty: 'beginner' });
+    const white = sq('e1').querySelector('svg.ch-piece');
+    const black = sq('d8').querySelector('svg.ch-piece');
+    expect(white?.classList.contains('is-white')).toBe(true);
+    expect(black?.classList.contains('is-black')).toBe(true);
+    expect(white?.getAttribute('aria-hidden')).toBe('true');
+    expect(sq('e1').getAttribute('aria-label')).toContain('King');
+    expect(sq('e4').querySelector('svg')).toBeNull();
+    // No chess symbols left on the board: the drawing does not depend on the installed fonts.
+    expect(root.querySelector('[data-testid="board"]')!.textContent).not.toMatch(/[\u2654-\u265F]/);
+  });
+
+  it('shows the keyboard frame only after a key press, not when the board opens', () => {
+    const { instance, root, sq } = mount();
+    instance.newGame({ seed: 1, difficulty: 'beginner' });
+    const board = root.querySelector<HTMLElement>('[data-testid="board"]')!;
+    expect(board.hasAttribute('data-keyboard')).toBe(false);
+    sq('e2').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(board.hasAttribute('data-keyboard')).toBe(true);
+    sq('e2').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(board.hasAttribute('data-keyboard')).toBe(false);
+  });
 });

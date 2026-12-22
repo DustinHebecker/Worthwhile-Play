@@ -4,7 +4,7 @@ import type { GameContext, GameInstance, GameModule } from '@wp/game-core';
 import { SUPPORTED_LOCALES, type SupportedLocale } from '@wp/localization';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
-import { GAP_MS, LEAD_MS, LIT_MS } from '../src/view';
+import { GAP_MS, LEAD_MS, LIT_MS, REPLAY_MS } from '../src/view';
 import { expectedAnswer, ROUNDS, type SequenceState } from '../src/rules';
 
 const instances: GameInstance<SequenceState>[] = [];
@@ -167,6 +167,52 @@ describe('Sequence Memory view', () => {
     expect(g.el('seq-status').textContent).toContain('Next sequence length: 2.');
     expect(g.root.querySelectorAll('[data-state="ok"]')).toHaveLength(1); // the middle tile stays in place
     expect(g.root.querySelectorAll('[data-state="miss"]')).toHaveLength(2);
+  });
+
+  it('after a miss, replays the correct order once with numbers, without blocking Continue', () => {
+    vi.useFakeTimers();
+    const g = setup({ seed: 3, reducedMotion: false });
+    g.button('seq-mode-step').click();
+    watchInStepMode(g);
+    const { sequence } = g.instance.serialize();
+    const saved = g.ctx.saveRequests();
+    answer(g, false);
+    const replayTiles = () => [...g.root.querySelectorAll<HTMLElement>('[data-state="replay"]')].map((e) => [e.dataset.testid, e.textContent]);
+    expect(replayTiles()).toEqual([[`tile-${sequence[0]}`, '1']]);
+    expect(g.tile(sequence[0] as number).hasAttribute('data-current')).toBe(true);
+    // Screen readers get the full result at once; Continue is available throughout.
+    expect(g.tile(sequence[0] as number).getAttribute('aria-label')).toMatch(/step 1/i);
+    expect(g.button('seq-continue').hidden).toBe(false);
+    vi.advanceTimersByTime(REPLAY_MS);
+    expect(replayTiles()).toEqual([[`tile-${sequence[0]}`, '1'], [`tile-${sequence[1]}`, '2']]);
+    vi.advanceTimersByTime(REPLAY_MS * 2);
+    expect(replayTiles()).toEqual([]);
+    expect(g.root.querySelectorAll('[data-state="miss"]')).toHaveLength(2);
+    expect(g.tile(sequence[0] as number).textContent).toBe('1');
+    // The replay is view state only: nothing extra is saved.
+    expect(g.ctx.saveRequests()).toBe(saved + 3);
+  });
+
+  it('Continue during the replay stops it and starts the next round', () => {
+    vi.useFakeTimers();
+    const g = setup({ seed: 3, reducedMotion: false });
+    g.button('seq-mode-step').click();
+    watchInStepMode(g);
+    answer(g, false);
+    g.button('seq-continue').click();
+    expect(g.root.querySelectorAll('[data-state="replay"]')).toHaveLength(0);
+    vi.advanceTimersByTime(REPLAY_MS * 5);
+    expect(g.root.querySelectorAll('[data-state="replay"]')).toHaveLength(0);
+    expect(g.instance.serialize()).toMatchObject({ round: 1, phase: 'showing' });
+  });
+
+  it('with reduced motion there is no replay: the numbered answer is shown at once', () => {
+    const g = setup({ seed: 3 });
+    watchInStepMode(g);
+    const { sequence } = g.instance.serialize();
+    answer(g, false);
+    expect(g.root.querySelectorAll('[data-state="replay"]')).toHaveLength(0);
+    expect(g.tile(sequence[0] as number).textContent).toBe('1');
   });
 
   it('checks the reverse order in the Backwards variant', () => {

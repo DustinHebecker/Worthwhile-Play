@@ -182,14 +182,47 @@ export function createSlidingBlocks(context: GameContext): GameInstance<SlidingB
     for (const { button, orient: axis } of slideButtons) button.disabled = solved || orient !== axis;
   };
 
+  /* ---------- Gliding (view-only, never needed for correctness) ---------- */
+
+  const prefersReducedMotion = () =>
+    context.reducedMotion === true || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const blockRects = () => new Map(blockEls.map((el, id) => [id, el.getBoundingClientRect()] as const));
+  /** Positions to glide from instead of the current ones (set by a drag release). */
+  let glideFrom: Map<number, DOMRect> | null = null;
+
+  /** Runs `change`, then lets every block that moved glide from its old place (FLIP). */
+  const glide = (change: () => void) => {
+    const from = glideFrom;
+    glideFrom = null;
+    const before = prefersReducedMotion() || !container.isConnected ? null : (from ?? blockRects());
+    change();
+    if (!before) return;
+    blockEls.forEach((el, id) => {
+      const a = before.get(id);
+      if (!a) return;
+      const b = el.getBoundingClientRect();
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      el.style.transition = 'none';
+      el.style.transform = `translate(${dx}px, ${dy}px)`;
+      void el.offsetWidth; // commit the start position before the transition back to 0
+      el.style.transition = '';
+      el.style.transform = '';
+    });
+  };
+
   /* ---------- State changes ---------- */
 
   /** Applies a new state; returns false when nothing changed. */
   const commit = (next: SlidingBlocksState, message: () => string): boolean => {
-    if (next === state) return false;
+    if (next === state) {
+      glideFrom = null;
+      return false;
+    }
     const wasSolved = progressOf(state).solved;
     state = next;
-    render();
+    glide(render);
     context.requestSave();
     const progress = progressOf(state);
     if (progress.solved && !wasSolved) {
@@ -361,6 +394,7 @@ export function createSlidingBlocks(context: GameContext): GameInstance<SlidingB
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const { id, moved, offset, cell } = drag;
+    if (moved) glideFrom = blockRects();
     cancelDrag();
     if (!moved) return;
     // The click that follows a drag must not toggle the selection.
@@ -368,7 +402,7 @@ export function createSlidingBlocks(context: GameContext): GameInstance<SlidingB
     selected = id;
     focusId = id;
     const delta = Math.round(offset / cell);
-    if (delta === 0) render();
+    if (delta === 0) glide(render);
     else doMove(id, delta);
   };
 

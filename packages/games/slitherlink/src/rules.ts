@@ -529,16 +529,21 @@ export const isSolved = (state: Board): boolean => isSolution(state.size, state.
 
 export type ClueStatus = 'none' | 'open' | 'done' | 'over';
 
-/** Per cell: no clue, still open, exactly met (✓) or impossible (too many lines or crosses). */
+/**
+ * Per cell: no clue, still open, exactly met (✓) or impossible (too many lines or crosses).
+ * Before the first line is drawn nothing counts as met: a 0 is not "met" by an empty board,
+ * so the progress tally starts at zero. (The win condition, `isSolution`, is independent.)
+ */
 export function clueStatuses(state: Board): ClueStatus[] {
   const { cells } = geometry(state.size);
+  const started = state.edges.some((m) => m === LINE);
   return state.clues.map((k, i) => {
     if (k === NO_CLUE) return 'none';
     const list = cells[i] as number[];
     const l = list.filter((e) => state.edges[e] === LINE).length;
     const x = list.filter((e) => state.edges[e] === CROSS).length;
     if (l > k || 4 - x < k) return 'over';
-    return l === k ? 'done' : 'open';
+    return l === k && started ? 'done' : 'open';
   });
 }
 

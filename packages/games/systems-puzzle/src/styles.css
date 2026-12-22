@@ -92,11 +92,29 @@
 }
 .wp-systems-puzzle .fl-valve[data-open='true'] { background: var(--wp-accent); color: var(--wp-accent-contrast); border-style: solid; }
 .wp-systems-puzzle .fl-valve[data-open='false'] { border-style: dashed; }
-.wp-systems-puzzle .fl-valve[aria-disabled='true'] { cursor: default; opacity: 0.85; }
+/* Focus is an outer ring; valves that can't be switched now look faded and flat, so focus ≠ switchable. */
+.wp-systems-puzzle .fl-valve:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 3px; }
+.wp-systems-puzzle .fl-valve[aria-disabled='false'] { box-shadow: 0 2px 0 var(--fl-line); }
+.wp-systems-puzzle .fl-valve[aria-disabled='true'] { cursor: default; opacity: 0.6; box-shadow: none; }
 .wp-systems-puzzle .fl-valve-num { font-size: 0.8rem; }
 .wp-systems-puzzle .fl-valve-mark { font-size: 1rem; }
 
-.wp-systems-puzzle .fl-legend { font-size: 0.8rem; }
+/* Compact symbol legend: one row of "symbol word" pairs. */
+.wp-systems-puzzle .fl-legend {
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 0.9rem; font-size: 0.85rem;
+}
+.wp-systems-puzzle .fl-legend-item { display: inline-flex; align-items: center; gap: 0.3rem; }
+.wp-systems-puzzle .fl-legend-symbol { font-weight: 700; color: var(--wp-text); unicode-bidi: isolate; }
+.wp-systems-puzzle .fl-legend-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+.wp-systems-puzzle .fl-legend-sub { list-style: none; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
+.wp-systems-puzzle .fl-legend-valves { font-weight: 600; }
+/* The game starts with focus on the goal heading (not on valve 1, which would look selected); no ring on it. */
+.wp-systems-puzzle .fl-goal-heading:focus { outline: none; }
+.wp-systems-puzzle .fl-legend-water {
+  display: inline-block; inline-size: 1rem; block-size: 1rem; border: 2px solid var(--fl-line);
+  background: repeating-linear-gradient(45deg, var(--fl-water) 0 3px, var(--fl-hatch) 3px 5px);
+}
 .wp-systems-puzzle .fl-stats { text-align: center; font-variant-numeric: tabular-nums; }
 .wp-systems-puzzle .fl-status { text-align: center; padding-inline: 0.5rem; }
 .wp-systems-puzzle .fl-status[data-state='blocked'],

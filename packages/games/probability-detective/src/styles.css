@@ -141,3 +141,11 @@
   .wp-probability-detective .pd-seg1 { background: repeating-linear-gradient(45deg, CanvasText 0 2px, Canvas 2px 7px); }
   .wp-probability-detective .pd-seg2 { background: radial-gradient(circle, CanvasText 1.5px, Canvas 2px) 0 0 / 6px 6px; }
 }
+
+/* Easy: the shares as 100 shapes (● first, ■ second, ▲ third), row by row. Decorative twin of the numbers. */
+.wp-probability-detective .pd-dots {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 1px;
+  inline-size: min(100%, 13rem); margin-inline: auto; line-height: 1; text-align: center; font-size: 0.95rem;
+}
+.wp-probability-detective .pd-dot { display: block; padding-block: 1px; }
+.wp-probability-detective .pd-dot.pd-m1 { font-size: 0.85em; }

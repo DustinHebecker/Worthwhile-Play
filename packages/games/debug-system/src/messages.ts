@@ -41,7 +41,10 @@ export const messages: GameMessages = {
     'status.solved': 'Fixed! All test cases pass.',
     stats: 'Steps viewed: {steps} · Wrong attempts: {wrong}',
     'announce.step': 'Rule {n} {result}. Now x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Back to the start values.'
+    'announce.restart': 'Back to the start values.',
+    'test.mismatch': '≠ Differs from expected: {vars}',
+    'run.changed': 'Rule {n} changed: {list}',
+    'run.unchanged': 'Rule {n} changed nothing.'
   },
   de: {
     title: 'Maschine reparieren',
@@ -78,7 +81,10 @@ export const messages: GameMessages = {
     'status.solved': 'Repariert! Alle Testfälle bestehen.',
     stats: 'Angesehene Schritte: {steps} · Falsche Versuche: {wrong}',
     'announce.step': 'Regel {n} {result}. Jetzt x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Zurück zu den Startwerten.'
+    'announce.restart': 'Zurück zu den Startwerten.',
+    'test.mismatch': '≠ Weicht vom Erwarteten ab: {vars}',
+    'run.changed': 'Regel {n} hat geändert: {list}',
+    'run.unchanged': 'Regel {n} hat nichts geändert.'
   },
   nl: {
     title: 'Repareer de machine',
@@ -115,7 +121,10 @@ export const messages: GameMessages = {
     'status.solved': 'Gerepareerd! Alle testgevallen slagen.',
     stats: 'Bekeken stappen: {steps} · Verkeerde pogingen: {wrong}',
     'announce.step': 'Regel {n} {result}. Nu x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Terug naar de startwaarden.'
+    'announce.restart': 'Terug naar de startwaarden.',
+    'test.mismatch': '≠ Wijkt af van verwacht: {vars}',
+    'run.changed': 'Regel {n} veranderde: {list}',
+    'run.unchanged': 'Regel {n} veranderde niets.'
   },
   es: {
     title: 'Repara la máquina',
@@ -152,7 +161,10 @@ export const messages: GameMessages = {
     'status.solved': '¡Reparada! Se superan todos los casos de prueba.',
     stats: 'Pasos vistos: {steps} · Intentos fallidos: {wrong}',
     'announce.step': 'Regla {n}: {result}. Ahora x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'De vuelta a los valores iniciales.'
+    'announce.restart': 'De vuelta a los valores iniciales.',
+    'test.mismatch': '≠ Difiere de lo esperado: {vars}',
+    'run.changed': 'La regla {n} cambió: {list}',
+    'run.unchanged': 'La regla {n} no cambió nada.'
   },
   fr: {
     title: 'Répare la machine',
@@ -189,7 +201,10 @@ export const messages: GameMessages = {
     'status.solved': 'Réparée ! Tous les cas de test réussissent.',
     stats: 'Étapes vues : {steps} · Essais erronés : {wrong}',
     'announce.step': 'Règle {n} : {result}. Maintenant x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Retour aux valeurs de départ.'
+    'announce.restart': 'Retour aux valeurs de départ.',
+    'test.mismatch': '≠ Diffère de l’attendu : {vars}',
+    'run.changed': 'La règle {n} a changé : {list}',
+    'run.unchanged': 'La règle {n} n’a rien changé.'
   },
   ru: {
     title: 'Почини машину',
@@ -226,7 +241,10 @@ export const messages: GameMessages = {
     'status.solved': 'Исправлено! Все тесты пройдены.',
     stats: 'Просмотрено шагов: {steps} · Неверных попыток: {wrong}',
     'announce.step': 'Правило {n}: {result}. Теперь x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Снова начальные значения.'
+    'announce.restart': 'Снова начальные значения.',
+    'test.mismatch': '≠ Отличается от ожидаемого: {vars}',
+    'run.changed': 'Правило {n} изменило: {list}',
+    'run.unchanged': 'Правило {n} ничего не изменило.'
   },
   'zh-Hans': {
     title: '修理机器',
@@ -263,7 +281,10 @@ export const messages: GameMessages = {
     'status.solved': '修好了！所有测试用例都通过了。',
     stats: '查看的步数：{steps} · 错误尝试：{wrong}',
     'announce.step': '规则 {n}：{result}。现在 x = {x}，y = {y}，z = {z}。',
-    'announce.restart': '回到初始值。'
+    'announce.restart': '回到初始值。',
+    'test.mismatch': '≠ 与期望不同：{vars}',
+    'run.changed': '规则 {n} 改变了：{list}',
+    'run.unchanged': '规则 {n} 没有改变任何值。'
   },
   ko: {
     title: '기계 고치기',
@@ -300,7 +321,10 @@ export const messages: GameMessages = {
     'status.solved': '고쳤습니다! 모든 테스트 케이스가 통과합니다.',
     stats: '본 단계: {steps} · 틀린 시도: {wrong}',
     'announce.step': '규칙 {n}: {result}. 이제 x = {x}, y = {y}, z = {z}.',
-    'announce.restart': '시작 값으로 돌아왔습니다.'
+    'announce.restart': '시작 값으로 돌아왔습니다.',
+    'test.mismatch': '≠ 기대값과 다름: {vars}',
+    'run.changed': '규칙 {n}이(가) 바꾼 값: {list}',
+    'run.unchanged': '규칙 {n}은(는) 아무것도 바꾸지 않았습니다.'
   },
   ja: {
     title: '機械を直そう',
@@ -337,7 +361,10 @@ export const messages: GameMessages = {
     'status.solved': '直りました！すべてのテストケースに合格しました。',
     stats: '見たステップ：{steps} · 間違えた回数：{wrong}',
     'announce.step': 'ルール {n}：{result}。現在 x = {x}、y = {y}、z = {z}。',
-    'announce.restart': '開始時の値に戻りました。'
+    'announce.restart': '開始時の値に戻りました。',
+    'test.mismatch': '≠ 期待値と違う：{vars}',
+    'run.changed': 'ルール {n} が変えた値：{list}',
+    'run.unchanged': 'ルール {n} は何も変えませんでした。'
   },
   ar: {
     title: 'أصلح الآلة',
@@ -374,7 +401,10 @@ export const messages: GameMessages = {
     'status.solved': 'تم الإصلاح! نجحت جميع حالات الاختبار.',
     stats: 'الخطوات المعروضة: {steps} · المحاولات الخاطئة: {wrong}',
     'announce.step': 'القاعدة {n}: {result}. الآن x = {x}، y = {y}، z = {z}.',
-    'announce.restart': 'العودة إلى قيم البداية.'
+    'announce.restart': 'العودة إلى قيم البداية.',
+    'test.mismatch': '≠ يختلف عن المتوقع: {vars}',
+    'run.changed': 'غيّرت القاعدة {n}: {list}',
+    'run.unchanged': 'لم تغيّر القاعدة {n} شيئًا.'
   },
   pt: {
     title: 'Conserte a máquina',
@@ -411,7 +441,10 @@ export const messages: GameMessages = {
     'status.solved': 'Consertada! Todos os casos de teste passam.',
     stats: 'Passos vistos: {steps} · Tentativas erradas: {wrong}',
     'announce.step': 'Regra {n}: {result}. Agora x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'De volta aos valores iniciais.'
+    'announce.restart': 'De volta aos valores iniciais.',
+    'test.mismatch': '≠ Difere do esperado: {vars}',
+    'run.changed': 'A regra {n} mudou: {list}',
+    'run.unchanged': 'A regra {n} não mudou nada.'
   },
   it: {
     title: 'Ripara la macchina',
@@ -448,7 +481,10 @@ export const messages: GameMessages = {
     'status.solved': 'Riparata! Tutti i casi di test sono superati.',
     stats: 'Passi visti: {steps} · Tentativi sbagliati: {wrong}',
     'announce.step': 'Regola {n}: {result}. Ora x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Di nuovo ai valori iniziali.'
+    'announce.restart': 'Di nuovo ai valori iniziali.',
+    'test.mismatch': '≠ Diverso dall’atteso: {vars}',
+    'run.changed': 'La regola {n} ha cambiato: {list}',
+    'run.unchanged': 'La regola {n} non ha cambiato nulla.'
   },
   pl: {
     title: 'Napraw maszynę',
@@ -485,7 +521,10 @@ export const messages: GameMessages = {
     'status.solved': 'Naprawione! Wszystkie przypadki testowe są zaliczone.',
     stats: 'Obejrzane kroki: {steps} · Błędne próby: {wrong}',
     'announce.step': 'Reguła {n}: {result}. Teraz x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Powrót do wartości startowych.'
+    'announce.restart': 'Powrót do wartości startowych.',
+    'test.mismatch': '≠ Różni się od oczekiwanego: {vars}',
+    'run.changed': 'Reguła {n} zmieniła: {list}',
+    'run.unchanged': 'Reguła {n} niczego nie zmieniła.'
   },
   tr: {
     title: 'Makineyi onar',
@@ -522,7 +561,10 @@ export const messages: GameMessages = {
     'status.solved': 'Onarıldı! Tüm test durumları geçiyor.',
     stats: 'Görülen adımlar: {steps} · Yanlış denemeler: {wrong}',
     'announce.step': 'Kural {n}: {result}. Şimdi x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Başlangıç değerlerine dönüldü.'
+    'announce.restart': 'Başlangıç değerlerine dönüldü.',
+    'test.mismatch': '≠ Beklenenden farklı: {vars}',
+    'run.changed': 'Kural {n} değiştirdi: {list}',
+    'run.unchanged': 'Kural {n} hiçbir şeyi değiştirmedi.'
   },
   uk: {
     title: 'Полагодь машину',
@@ -559,7 +601,10 @@ export const messages: GameMessages = {
     'status.solved': 'Виправлено! Усі тести пройдено.',
     stats: 'Переглянуто кроків: {steps} · Хибних спроб: {wrong}',
     'announce.step': 'Правило {n}: {result}. Тепер x = {x}, y = {y}, z = {z}.',
-    'announce.restart': 'Знову початкові значення.'
+    'announce.restart': 'Знову початкові значення.',
+    'test.mismatch': '≠ Відрізняється від очікуваного: {vars}',
+    'run.changed': 'Правило {n} змінило: {list}',
+    'run.unchanged': 'Правило {n} нічого не змінило.'
   },
   hi: {
     title: 'मशीन ठीक करो',
@@ -596,6 +641,9 @@ export const messages: GameMessages = {
     'status.solved': 'ठीक हो गया! सभी परीक्षण सफल हैं।',
     stats: 'देखे गए कदम: {steps} · गलत प्रयास: {wrong}',
     'announce.step': 'नियम {n}: {result}। अब x = {x}, y = {y}, z = {z}।',
-    'announce.restart': 'शुरुआती मानों पर वापस।'
+    'announce.restart': 'शुरुआती मानों पर वापस।',
+    'test.mismatch': '≠ अपेक्षित से अलग: {vars}',
+    'run.changed': 'नियम {n} ने बदला: {list}',
+    'run.unchanged': 'नियम {n} ने कुछ नहीं बदला।'
   }
 };

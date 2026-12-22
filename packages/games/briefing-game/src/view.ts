@@ -41,6 +41,8 @@ export function createBriefingGame(context: GameContext): GameInstance<BriefingS
   /** Transient hint (e.g. "sort every card first"), not part of the logical state. */
   let notice = '';
   let reportedFinish = false;
+  /** Whether the live preview of the briefing is open (view only; it starts open). */
+  let previewOpen = true;
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'bg-live' });
   const board = h('div', { class: 'bg-board' });
@@ -122,8 +124,8 @@ export function createBriefingGame(context: GameContext): GameInstance<BriefingS
     const section = h('section', { class: 'bg-step', 'data-testid': 'bg-step', 'data-step': state.step, 'aria-labelledby': 'bg-step-heading' },
       h('h2', { id: 'bg-step-heading', tabindex: -1, 'data-focus': 'step', 'data-autofocus': true }, stepText(state.step))
     );
-    if (state.step === 'sort') section.appendChild(renderSort());
-    else if (state.step === 'decide') append(section, renderSortFeedback(), renderChoices());
+    if (state.step === 'sort') append(section, renderSort(), renderPreview());
+    else if (state.step === 'decide') append(section, renderSortFeedback(), renderChoices(), renderPreview());
     else append(section, renderChoicesFeedback(), renderCompare(), renderReflect(), renderSortFeedback());
     if (notice) section.appendChild(h('p', { class: 'bg-notice', role: 'status', tabindex: -1, 'data-focus': 'notice', 'data-testid': 'bg-notice' }, notice));
     section.appendChild(renderActions());
@@ -263,7 +265,7 @@ export function createBriefingGame(context: GameContext): GameInstance<BriefingS
 
   const renderBriefing = (testId: string, heading: string, cards: Record<Slot, string[]>, decision: DecisionId | null, action: ActionId | null) =>
     h('div', { class: 'bg-briefing', 'data-testid': testId },
-      h('h4', {}, heading),
+      heading ? h('h4', {}, heading) : null,
       ...SECTIONS.map((section) => {
         const lead = section === 'decision' && decision ? text().decisions[decision] : section === 'next' && action ? text().actions[action] : undefined;
         const items = cards[section];
@@ -276,6 +278,18 @@ export function createBriefingGame(context: GameContext): GameInstance<BriefingS
         );
       })
     );
+
+  /** While sorting and deciding: the briefing as it is being assembled, updated with every choice. */
+  const renderPreview = () => {
+    const details = h('details', { class: 'bg-preview', 'data-testid': 'bg-preview', open: previewOpen },
+      h('summary', { 'data-focus': 'preview' }, t('preview.heading')),
+      renderBriefing('bg-preview-briefing', '', assembledBriefing(state), state.decision, state.action)
+    );
+    details.addEventListener('toggle', () => {
+      previewOpen = details.open;
+    });
+    return details;
+  };
 
   const renderCompare = () =>
     h('section', { class: 'bg-panel', 'data-testid': 'bg-compare', 'aria-labelledby': 'bg-compare-heading' },

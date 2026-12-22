@@ -25,7 +25,13 @@
 .wp-ecosystem .eco-muted, .wp-ecosystem .eco-progress, .wp-ecosystem .eco-foot { color: var(--wp-muted); font-size: 0.93rem; }
 .wp-ecosystem .eco-foot { font-size: 0.85rem; }
 .wp-ecosystem bdi { unicode-bidi: isolate; }
-.wp-ecosystem details > summary { min-block-size: var(--wp-touch); display: flex; align-items: center; cursor: pointer; }
+.wp-ecosystem details > summary { min-block-size: var(--wp-touch); display: flex; align-items: center; cursor: pointer; list-style: none; }
+/* Disclosure arrow (same pattern as the app): ▸ closed, turned down when open, mirrored in RTL. */
+.wp-ecosystem details > summary::-webkit-details-marker { display: none; }
+.wp-ecosystem details > summary::before { content: '▸'; display: inline-block; flex: none; margin-inline-end: 0.45rem; transition: transform 0.15s ease; }
+.wp-ecosystem details[open] > summary::before { transform: rotate(90deg); }
+.wp-ecosystem[dir='rtl'] details > summary::before { transform: scaleX(-1); }
+.wp-ecosystem[dir='rtl'] details[open] > summary::before { transform: scaleX(-1) rotate(90deg); }
 .wp-ecosystem .eco-link { background: none; border: none; color: var(--wp-accent); text-decoration: underline; padding-inline: 0.25rem; cursor: pointer; }
 
 /* Layout: scene + charts (inline start, about 3/5) and the notebook panel (inline end, sticky) from 48rem. */
@@ -41,6 +47,12 @@
 .wp-ecosystem .eco-status { font-weight: 700; }
 :root:has(.wp-ecosystem.eco-has-bar) { scroll-padding-block-end: 7.5rem; }
 .wp-ecosystem .eco-sticky:empty { display: none; }
+/* Phone: the task (panel) first, then the scene and charts; the run bar stays sticky at the bottom of both. */
+@media (max-width: 47.99rem) {
+  .wp-ecosystem .eco-aside { display: contents; }
+  .wp-ecosystem .eco-panel { order: -1; }
+  .wp-ecosystem .eco-sticky { order: 1; }
+}
 @media (max-width: 47.99rem) {
   .wp-ecosystem .eco-sticky, .wp-ecosystem .eco-runbar {
     position: sticky; inset-block-end: 0; z-index: 2; padding-block: 0.5rem;
@@ -109,13 +121,18 @@
 .wp-ecosystem .eco-marker { fill: var(--wp-text); }
 .wp-ecosystem .eco-band { fill: var(--eco-band); fill-opacity: 0.25; stroke: var(--eco-band); stroke-width: 2; stroke-dasharray: 4 3; }
 .wp-ecosystem .eco-cursor-live { font-size: 0.9rem; min-block-size: 1.3em; color: var(--wp-muted); }
-.wp-ecosystem .eco-reveal .eco-line-model { animation: eco-draw 0.6s ease-out; }
+/* After a run the curves step in week by week (one step per week shown; CSS only, the final picture is in the DOM
+   at once). --eco-steps is set on the main column in view.ts. */
+.wp-ecosystem .eco-reveal :is(.eco-line-model, .eco-line-shared, .eco-line-pool) {
+  animation: eco-draw min(1.8s, calc(var(--eco-steps, 40) * 30ms)) steps(var(--eco-steps, 40), end);
+}
 @media (max-width: 47.99rem) {
   .wp-ecosystem .eco-axis-text { font-size: 20px; }
 }
 @keyframes eco-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) {
-  .wp-ecosystem .eco-reveal .eco-line-model { animation: none; }
+  .wp-ecosystem .eco-reveal :is(.eco-line-model, .eco-line-shared, .eco-line-pool) { animation: none; }
+  .wp-ecosystem details > summary::before { transition: none; }
   .wp-ecosystem .eco-sp { transition: none; }
 }
 

@@ -67,6 +67,24 @@ export function textWidth(s: string): number {
   return w;
 }
 
+/** Below this plot width, marks are drawn as numbers on the axis and named in the list underneath (§ 12.3). */
+export const NARROW_PX = 520;
+
+let measureCtx: OffscreenCanvasRenderingContext2D | null | undefined;
+/** The rendered width of `s` in `font` where the browser can measure it (OffscreenCanvas), else null. */
+function measured(font: string, s: string): number | null {
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1).getContext('2d') : null;
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (!measureCtx) return null;
+  measureCtx.font = font;
+  return measureCtx.measureText(s).width;
+}
+
 const ROW_H = 16;
 const ROWS = 3;
 const LABEL_TOP = 14;
@@ -163,6 +181,12 @@ export function createAxisView(o: AxisOptions, initialView: AxisView = 'log'): A
   function draw() {
     measure();
     clear(svg);
+    // Real text widths where measurable (the estimate is only a fallback), plus the halo stroke.
+    const family = (typeof getComputedStyle === 'function' ? getComputedStyle(svg).fontFamily : '') || 'sans-serif';
+    const tickWidth = (text: string) => (measured(`400 11.5px ${family}`, text) ?? textWidth(text)) + 3;
+    const markWidth = (text: string) => (measured(`600 12px ${family}`, text) ?? textWidth(text) * 1.1) + 3;
+    const narrow = px < NARROW_PX;
+    element.classList.toggle('tl-narrow', narrow);
     svg.setAttribute('viewBox', `0 0 ${px} ${HEIGHT}`);
     svg.setAttribute('width', String(px));
     svg.setAttribute('aria-label', scene.ariaLabel);
@@ -192,11 +216,16 @@ export function createAxisView(o: AxisOptions, initialView: AxisView = 'log'): A
     // The axis line and ticks.
     svg.appendChild(el('line', { x1: 0, y1: AXIS_Y, x2: px, y2: AXIS_Y, class: 'tl-line' }));
     const label = (tk: Tick) => formatTick(tk.y, tk.ago, tt, locale);
-    for (const tk of chooseTicks(win, view, px, label, textWidth)) {
+    // Labels at the ends are shifted inside the axis; a tick whose (shifted) label would touch the previous one is
+    // left out, so tick labels never collide.
+    let lastRight = -Infinity;
+    for (const tk of chooseTicks(win, view, px, label, tickWidth)) {
       const x = X(tk.y);
-      svg.appendChild(el('line', { x1: x, y1: AXIS_Y - 5, x2: x, y2: AXIS_Y + 5, class: 'tl-tick' }));
-      const w = textWidth(label(tk));
+      const w = tickWidth(label(tk));
       const lx = Math.max(w / 2, Math.min(px - w / 2, x));
+      if (lx - w / 2 < lastRight + 6) continue;
+      lastRight = lx + w / 2;
+      svg.appendChild(el('line', { x1: x, y1: AXIS_Y - 5, x2: x, y2: AXIS_Y + 5, class: 'tl-tick' }));
       svg.appendChild(el('text', { x: lx, y: AXIS_Y + 24, class: 'tl-tick-label', 'text-anchor': 'middle', 'data-y': tk.y }, label(tk)));
     }
     // Marks with labels in up to three rows above the axis; the rest goes to the legend.
@@ -205,22 +234,32 @@ export function createAxisView(o: AxisOptions, initialView: AxisView = 'log'): A
       const x = X(m.y);
       return x >= -0.5 && x <= px + 0.5;
     });
-    const labelled = marks.map((m) => ({ x: X(m.y), width: textWidth(`${m.symbol} ${m.label}`) }));
-    const rows = layoutLabels(labelled, px, ROWS);
+    // Narrow screens: each mark gets a number above it on the axis, and the numbered list underneath names it.
+    // Wide screens: the label itself above the axis when it fits, else in the list.
+    const order = marks.map((_, i) => i).sort((p, q) => X(marks[p]!.y) - X(marks[q]!.y));
+    const numberOf = new Map(order.map((i, k) => [i, k + 1]));
+    const text = (m: AxisMark, i: number) => (narrow ? String(numberOf.get(i)) : `${m.symbol} ${m.label}`);
+    const labelled = marks.map((m, i) => ({ x: X(m.y), width: markWidth(text(m, i)) + (narrow ? 4 : 0) }));
+    const rows = layoutLabels(labelled, px, ROWS).map((row, i) => (labelled[i]!.width > px ? null : row));
+    const listed: [number, HTMLElement][] = [];
     marks.forEach((m, i) => {
       const x = X(m.y);
       const g = el('g', { class: `tl-mark tl-mark-${m.style}`, 'data-testid': `tl-mark-${m.style}` });
       g.appendChild(el('text', { x, y: AXIS_Y + 5, 'text-anchor': 'middle', class: 'tl-mark-symbol' }, m.symbol));
       const row = rows[i];
       if (row !== null && row !== undefined) {
-        const ty = LABEL_TOP + row * ROW_H;
+        // Numbers sit as close to the axis as they can (bottom row first); labels fill from the top.
+        const ty = LABEL_TOP + (narrow ? ROWS - 1 - row : row) * ROW_H;
         const w = labelled[i]!.width;
         const left = Math.max(0, Math.min(px - w, x - w / 2));
         g.appendChild(el('line', { x1: x, y1: ty + 3, x2: x, y2: AXIS_Y - 8, class: 'tl-leader' }));
-        g.appendChild(el('text', { x: left, y: ty, class: 'tl-mark-label' }, `${m.symbol} ${m.label}`));
-      } else legend.appendChild(h('li', {}, `${m.symbol} ${m.label}`));
+        g.appendChild(el('text', { x: left, y: ty, class: `tl-mark-label${narrow ? ' tl-mark-number' : ''}` }, text(m, i)));
+      }
+      if (narrow) listed.push([numberOf.get(i)!, h('li', { class: 'tl-numbered' }, h('span', { class: 'tl-num' }, `${numberOf.get(i)}`), ` ${m.symbol} ${m.label}`)]);
+      else if (row === null || row === undefined) legend.appendChild(h('li', {}, `${m.symbol} ${m.label}`));
       svg.appendChild(g);
     });
+    for (const [, li] of listed.sort((p, q) => p[0] - q[0])) legend.appendChild(li);
     // Marks outside the window are listed too, so nothing is lost when zoomed in.
     for (const m of scene.marks ?? []) if (!marks.includes(m)) legend.appendChild(h('li', { class: 'tl-off' }, `${m.symbol} ${m.label} (${X(m.y) < 0 ? '◀' : '▶'})`));
     legend.hidden = legend.childElementCount === 0;

@@ -39,18 +39,30 @@
 .wp-memory__back { display: none; }
 .wp-memory__front { display: contents; }
 
-/* Hidden: patterned back with a decorative diamond (shape + texture, not colour alone). */
+/* Hidden: a warm, theme-tinted back with a woven pattern and a decorative diamond (shape + texture, not colour
+   alone). The tint is mixed from the theme's warm token (--wp-p2) and the surface, so it suits light and dark. */
 .wp-memory__card[data-state='hidden'] {
-  background: repeating-linear-gradient(45deg, var(--wp-surface-2) 0 6px, var(--wp-surface) 6px 12px);
+  --wp-memory-warm: var(--wp-p2);
+  --wp-memory-tint: color-mix(in srgb, var(--wp-memory-warm) 14%, var(--wp-surface));
+  --wp-memory-weave: color-mix(in srgb, var(--wp-memory-warm) 26%, var(--wp-surface));
+  border-color: color-mix(in srgb, var(--wp-memory-warm) 40%, var(--wp-border));
+  background:
+    repeating-linear-gradient(45deg, var(--wp-memory-weave) 0 2px, transparent 2px 10px),
+    repeating-linear-gradient(-45deg, var(--wp-memory-weave) 0 2px, transparent 2px 10px),
+    var(--wp-memory-tint);
 }
 .wp-memory__card[data-state='hidden'] .wp-memory__back {
   display: block;
   width: 36%;
   aspect-ratio: 1;
   transform: rotate(45deg);
-  border: 2px solid var(--wp-muted);
+  border: 2px solid color-mix(in srgb, var(--wp-memory-warm) 75%, var(--wp-text));
   border-radius: 4px;
   background: var(--wp-surface);
+  box-shadow: inset 0 0 0 4px var(--wp-memory-tint);
+}
+@media (hover: hover) {
+  .wp-memory__card[data-state='hidden']:hover { border-color: var(--wp-memory-warm); }
 }
 
 /* Revealed (first card or pending mismatch): thick solid outline. */
@@ -59,19 +71,27 @@
   border-color: var(--wp-accent);
 }
 
-/* Matched: dashed border plus a check badge. */
+/* Matched (done): faded content, dashed border and a clear check badge (shape + text, not colour alone). */
 .wp-memory__card[data-state='matched'] {
   border-style: dashed;
   border-color: var(--wp-ok);
   background: var(--wp-surface-2);
   cursor: default;
 }
+.wp-memory__card[data-state='matched'] .wp-memory__face { opacity: 0.5; }
 .wp-memory__card[data-state='matched']::after {
   content: '✓';
   position: absolute;
-  inset-block-start: 0.15rem;
-  inset-inline-end: 0.35rem;
-  font-size: 0.85rem;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 2px solid var(--wp-ok);
+  border-radius: 50%;
+  background: var(--wp-surface);
+  font-size: 0.95rem;
   font-weight: 700;
   line-height: 1;
   color: var(--wp-ok);

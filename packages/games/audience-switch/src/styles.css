@@ -16,18 +16,23 @@
 .wp-audience-switch .as-questions summary { cursor: pointer; min-height: var(--wp-touch); display: flex; align-items: center; color: var(--wp-accent); }
 .wp-audience-switch .as-questions ul { margin: 0; padding-inline-start: 1.25rem; }
 
-/* Audience progress chips: status shown by symbol and position, not colour alone. */
-.wp-audience-switch .as-audiences { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+/* Progress indicator, not buttons: plain text in a row. The current step is bold, underlined with a thick bar and
+   marked ▶ (not colour alone); the markup carries aria-current="step". */
+.wp-audience-switch .as-audiences { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.1rem; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; }
 .wp-audience-switch .as-chip {
-  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.75rem;
-  border: 1px solid var(--wp-border); border-radius: 999px; background: var(--wp-surface);
+  display: inline-flex; align-items: baseline; gap: 0.3rem; padding-block: 0.1rem;
+  border-block-end: 3px solid transparent; color: var(--wp-muted); cursor: default;
 }
-.wp-audience-switch .as-chip-current { border-color: var(--wp-accent); border-width: 2px; font-weight: 600; }
+.wp-audience-switch .as-chip-current { border-block-end-color: var(--wp-accent); color: var(--wp-text); font-weight: 700; }
 .wp-audience-switch .as-chip-done { color: var(--wp-muted); }
 .wp-audience-switch .as-chip-mark { font-weight: 700; }
+.wp-audience-switch[dir='rtl'] .as-chip-current .as-chip-mark { display: inline-block; transform: scaleX(-1); }
 
 .wp-audience-switch .as-round { display: grid; gap: 0.75rem; }
-.wp-audience-switch .as-round > h2:focus { outline-offset: 4px; }
+/* The step heading gets focus on every step: room above it when it is scrolled into view, so its focus ring is
+   never cut off at the top of a phone screen, and a ring close to the text. */
+.wp-audience-switch .as-round > h2 { scroll-margin-block: 1.5rem; border-radius: 4px; }
+.wp-audience-switch .as-round > h2:focus { outline-offset: 2px; }
 
 /* Fact and message choices: the whole card is the 44 px+ target. */
 .wp-audience-switch .as-fact,
@@ -79,3 +84,4 @@
 .wp-audience-switch .as-summary { display: grid; gap: 0.75rem; }
 .wp-audience-switch .as-summary-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
 .wp-audience-switch .as-summary-item ul { margin: 0.35rem 0 0; padding-inline-start: 1.1rem; }
+.wp-audience-switch h2[tabindex] { scroll-margin-block: 1.5rem; }

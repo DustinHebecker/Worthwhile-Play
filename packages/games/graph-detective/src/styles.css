@@ -46,7 +46,7 @@
 .wp-graph-detective .gd-edge.is-hint .gd-hint { visibility: visible; stroke: var(--gd-hint); stroke-width: 9; stroke-dasharray: 0.1 14; }
 .wp-graph-detective .gd-edge.is-faded .gd-line { stroke-dasharray: 6 8; opacity: 0.55; }
 .wp-graph-detective .gd-edge .gd-ring { stroke: var(--gd-hint); stroke-width: 30; opacity: 0.45; }
-.wp-graph-detective .gd-edge:focus-visible .gd-ring { visibility: visible; }
+.wp-graph-detective .gd-kbd .gd-edge:focus-visible .gd-ring { visibility: visible; }
 .wp-graph-detective .gd-weight-box { fill: var(--wp-surface); stroke: var(--gd-line); stroke-width: 2; }
 .wp-graph-detective .gd-weight { font: 700 17px var(--wp-font); fill: var(--gd-ink); }
 .wp-graph-detective .gd-edge.is-selected .gd-weight-box { stroke: var(--gd-pick); stroke-width: 3; }
@@ -65,7 +65,7 @@
 .wp-graph-detective .gd-node.is-removed .gd-shape { stroke: var(--gd-hint); stroke-dasharray: 5 5; fill: var(--wp-surface-2); }
 .wp-graph-detective .gd-node.is-removed .gd-label { fill: var(--gd-ink); }
 .wp-graph-detective .gd-node .gd-ring { fill: none; stroke: var(--gd-hint); stroke-width: 4; }
-.wp-graph-detective .gd-node:focus-visible .gd-ring { visibility: visible; }
+.wp-graph-detective .gd-kbd .gd-node:focus-visible .gd-ring { visibility: visible; }
 
 /* Answer buttons for the minimum cut */
 .wp-graph-detective .gd-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
@@ -79,7 +79,13 @@
 .wp-graph-detective .gd-status[data-state='shown'] { border-inline-start: 4px solid var(--wp-ok); padding-inline-start: 0.5rem; }
 .wp-graph-detective .gd-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .wp-graph-detective .gd-summary { font-weight: 600; }
-.wp-graph-detective .gd-details summary { cursor: pointer; min-height: var(--wp-touch, 44px); display: flex; align-items: center; }
+.wp-graph-detective .gd-details summary { cursor: pointer; min-height: var(--wp-touch, 44px); display: flex; align-items: center; gap: 0.45rem; list-style: none; }
+/* display:flex drops the native disclosure triangle: draw it, as the app does for "How to play". */
+.wp-graph-detective .gd-details summary::-webkit-details-marker { display: none; }
+.wp-graph-detective .gd-details summary::before { content: '▸'; color: var(--wp-muted); transition: transform 0.15s; }
+.wp-graph-detective .gd-details summary:dir(rtl)::before { transform: scaleX(-1); }
+.wp-graph-detective .gd-details[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .wp-graph-detective .gd-details summary::before { transition: none; } }
 .wp-graph-detective .gd-list { margin: 0; padding-inline-start: 1.25rem; columns: 2 9rem; }
 .wp-graph-detective .gd-help-block { display: grid; gap: 0.25rem; font-size: 0.85rem; }
 

@@ -163,6 +163,22 @@ describe('Constraint Grid view', () => {
     expect(ctx.saveRequests()).toBe(2);
   });
 
+  it('repeats the clues in a collapsible drawer by the grids that mirrors and toggles crossing out', () => {
+    const { root, instance } = setup(4);
+    const drawer = byId(root, 'cg-drawer') as HTMLDetailsElement;
+    expect(drawer.tagName).toBe('DETAILS');
+    expect(drawer.open).toBe(false);
+    const clues = instance.serialize().clues;
+    expect(drawer.querySelectorAll('[data-testid^="drawer-clue-"]')).toHaveLength(clues.length);
+    expect(byId(root, 'drawer-clue-0').textContent).toBe(byId(root, 'clue-0').textContent);
+    byId(root, 'drawer-clue-0').click();
+    expect(instance.serialize().used[0]).toBe(true);
+    expect(byId(root, 'clue-0').dataset.used).toBe('true');
+    expect(byId(root, 'drawer-clue-0').getAttribute('aria-pressed')).toBe('true');
+    byId(root, 'clue-0').click();
+    expect(byId(root, 'drawer-clue-0').dataset.used).toBe('false');
+  });
+
   it('undo reverts the last change including auto-✗ marks', () => {
     const { root, ctx } = setup(6);
     byId(root, 'cell-0-1-0-0').click();

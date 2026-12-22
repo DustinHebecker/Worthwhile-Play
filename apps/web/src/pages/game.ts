@@ -262,6 +262,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
     const summary = current?.known ? settingsSummary(summarySpecs(), current, gt, t) : '';
     panel.append(h('div', { class: 'wp-row toolbar' }, button,
       summary ? h('span', { class: 'settings-summary', 'data-testid': 'settings-summary', ...own }, summary) : null,
+      // The game number stays available (to replay or report a game) but quiet, at the far end of the toolbar.
       current ? h('span', { class: 'wp-muted seed', 'data-testid': 'seed' }, t('game.seed', { seed: current.seed })) : null));
   };
 

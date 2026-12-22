@@ -123,7 +123,8 @@ export function checksScreen(host: Host, c: CheckCase): HTMLElement[] {
       draft: c.draft,
       paused: host.paused,
       set: (b, focus) => host.commit(setDraft(host.state(), b), focus),
-      share: (i, v, focus) => host.commit(shareDraft(host.state(), i, v), focus)
+      share: (i, v, focus) => host.commit(shareDraft(host.state(), i, v), focus),
+      dots: host.difficulty() === 'easy'
     });
     const radios = h(
       'fieldset',

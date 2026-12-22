@@ -114,8 +114,13 @@ export function createDeepRead(context: GameContext): GameInstance<DeepReadState
     if (paused) return;
     if (!state.textOpen) commit(setTextOpen(state, true));
     const target = board.querySelector<HTMLElement>(`[data-para="${n}"]`);
-    target?.focus();
-    target?.scrollIntoView?.({ block: 'center', behavior: context.reducedMotion ? 'auto' : 'smooth' });
+    if (!target) return;
+    // A brief highlight shows where the jump landed (the element is rebuilt on the next render, which clears it).
+    target.classList.remove('is-flash');
+    void target.offsetWidth;
+    target.classList.add('is-flash');
+    target.focus();
+    target.scrollIntoView?.({ block: 'center', behavior: context.reducedMotion ? 'auto' : 'smooth' });
   };
 
   const setSize = (size: number) => {

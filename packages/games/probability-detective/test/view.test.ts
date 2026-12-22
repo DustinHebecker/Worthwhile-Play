@@ -43,6 +43,23 @@ describe('view', () => {
     expect((game.serialize().cases[0] as ClueCase).answers).toHaveLength(c.clues.length);
   });
 
+  it('shows the estimate as 100 shapes on Easy only', async () => {
+    const { root, game } = await mount();
+    game.newGame({ seed: 5, difficulty: 'easy' });
+    const draft = () => (game.serialize().cases[0] as ClueCase).draft;
+    const dots = () => root.querySelector<HTMLElement>('[data-testid="pd-dots"]')!;
+    expect(dots().children).toHaveLength(100);
+    expect(dots().dataset.counts).toBe(draft().join(','));
+    click(root, 'pd-minus');
+    expect(dots().querySelectorAll('.pd-m0')).toHaveLength(draft()[0]!);
+    expect(dots().querySelectorAll('.pd-m1')).toHaveLength(100 - draft()[0]!);
+    expect(dots().querySelector('.pd-m0')?.textContent).toBe('●');
+    expect(dots().querySelector('.pd-m1')?.textContent).toBe('■');
+    const medium = await mount();
+    medium.game.newGame({ seed: 5, difficulty: 'medium' });
+    expect(medium.root.querySelector('[data-testid="pd-dots"]')).toBeNull();
+  });
+
   it('labels the range and buttons, keeps the draft and saves on change', async () => {
     const { root, game, saves } = await mount();
     game.newGame({ seed: 5, difficulty: 'medium' });

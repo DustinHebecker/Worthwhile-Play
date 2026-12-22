@@ -119,3 +119,27 @@
   .wp-constraint-grid .cg-rowhead,
   .wp-constraint-grid .cg-colhead { font-size: 0.8rem; }
 }
+
+/* Phone clue drawer: a collapsible copy of the clues that stays at the top of the grids while marking. */
+.wp-constraint-grid .cg-drawer {
+  position: sticky; inset-block-start: 0; z-index: 2;
+  border: 1px solid var(--wp-line); border-radius: 8px; background: var(--wp-surface);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+}
+.wp-constraint-grid .cg-drawer summary {
+  cursor: pointer; min-height: var(--wp-touch); display: flex; align-items: center; gap: 0.45rem;
+  padding-inline: 0.75rem; font-weight: 700; list-style: none;
+}
+.wp-constraint-grid .cg-drawer summary::-webkit-details-marker { display: none; }
+.wp-constraint-grid .cg-drawer summary::before { content: '▸'; color: var(--wp-muted); transition: transform 0.15s; }
+.wp-constraint-grid .cg-drawer summary:dir(rtl)::before { transform: scaleX(-1); }
+.wp-constraint-grid .cg-drawer[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .wp-constraint-grid .cg-drawer summary::before { transition: none; } }
+.wp-constraint-grid .cg-drawer-list {
+  margin: 0; padding-block: 0 0.5rem; padding-inline: 2.1rem 0.5rem; display: grid; gap: 0.25rem;
+  max-block-size: 40vh; overflow-y: auto; overscroll-behavior: contain;
+}
+.wp-constraint-grid .cg-clue-compact { padding-block: 0.3rem; font-size: 0.9rem; }
+@media (min-width: 60rem) {
+  .wp-constraint-grid .cg-drawer { display: none; }
+}

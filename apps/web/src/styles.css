@@ -251,7 +251,7 @@ fieldset { border: 1px solid var(--wp-border); border-radius: var(--wp-radius); 
 .setting-hint { margin: 0.25rem 0 0; font-size: 0.9rem; }
 .settings-summary { font-size: 0.9rem; }
 .session-note { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.seed { font-size: 0.85rem; }
+.seed { font-size: 0.75rem; margin-inline-start: auto; }
 /* Deck library (/decks, /decks/<id>, /decks/import) */
 .deck-card .badges { margin-block-start: auto; }
 .deck-facts { padding-inline-start: 1.2rem; }

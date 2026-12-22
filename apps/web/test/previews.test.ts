@@ -126,7 +126,7 @@ describe('game previews on the home page', () => {
     });
 
     it('the photo previews: Relay Command, Lootlings, Tower Defense, Hold the Line, both adventures and the adventures card', () =>
-      expect([...PHOTOS].sort()).toEqual(['adventure-a', 'adventure-b', 'adventures', 'card-quest', 'hold-the-line', 'relay-command', 'tower-defense']));
+      expect([...PHOTOS].sort()).toEqual(['adventure-a', 'adventure-b', 'adventure-c', 'adventures', 'card-quest', 'hold-the-line', 'relay-command', 'tower-defense']));
 
     it.each([...PHOTOS])('%s: a registered game (or a collection card), without a drawing of its own', (id) => {
       expect([...ids, ...COLLECTIONS.map((c) => c.id)]).toContain(id);

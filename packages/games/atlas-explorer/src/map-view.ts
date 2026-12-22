@@ -85,8 +85,10 @@ export interface MapView {
   readonly element: HTMLElement;
   /** Draws the dynamic layers. */
   show(scene: Scene): void;
-  /** Fits the view to a lon/lat box (animated unless reduced motion). */
-  fit(box: Box): void;
+  /** Fits the view to a lon/lat box (animated unless reduced motion); `zoom` > 1 then zooms in that much around its centre. */
+  fit(box: Box, zoom?: number): void;
+  /** The map's width on screen in pixels (0 before layout). */
+  width(): number;
   /** The box the "Fit" button and key 0 return to. */
   setHome(box: Box): void;
   /** Countries (or other units) with a dot near a client point: tiny countries a finger cannot hit (≤ radius px). */
@@ -257,7 +259,7 @@ export function createMapView(o: MapOptions): MapView {
     };
     anim = requestAnimationFrame(stepFrame);
   };
-  const fitBox = (box: Box, animate: boolean) => {
+  const fitBox = (box: Box, animate: boolean, extraZoom = 1) => {
     let x0 = Infinity;
     let x1 = -Infinity;
     let y0 = Infinity;
@@ -272,7 +274,8 @@ export function createMapView(o: MapOptions): MapView {
       }
     const pad = 1.15;
     const w = Math.max((x1 - x0) * pad, (y1 - y0) * pad * aspect, 120);
-    setView((x0 + x1) / 2, (y0 + y1) / 2, Math.max(WORLD_W, WORLD_H * aspect) / w, animate);
+    // The extra zoom counts from what is actually shown (never less than the whole world).
+    setView((x0 + x1) / 2, (y0 + y1) / 2, Math.max(1, Math.max(WORLD_W, WORLD_H * aspect) / w) * extraZoom, animate);
   };
 
   /**
@@ -382,8 +385,24 @@ export function createMapView(o: MapOptions): MapView {
 
   /* ---------- Keyboard cursor ---------- */
 
+  // A viewfinder (four corner brackets and a centre dot), unlike any placed marker (✚ ◆ ● ▲).
   const cursorEl = svg('g', { class: 'ae-cursor', 'data-testid': 'ae-cursor' });
-  cursorEl.innerHTML = '<circle r="9" class="ae-cursor-ring"/><path d="M-16 0H-5M5 0H16M0 -16V-5M0 5V16" class="ae-cursor-line"/>';
+  const corners = 'M-14 -7V-14H-7M7 -14H14V-7M14 7V14H7M-7 14H-14V7';
+  cursorEl.innerHTML = `<path d="${corners}" class="ae-cursor-halo"/><path d="${corners}" class="ae-cursor-line"/><circle r="2.6" class="ae-cursor-dot"/>`;
+  // The cursor (and the map's focus ring) is shown only for keyboard users: the first key press turns it on, a
+  // pointer press turns it off. Programmatic focus at load therefore draws nothing.
+  let keyboardUse = false;
+  const onAnyKey = () => {
+    keyboardUse = true;
+    element.classList.add('ae-kbd');
+  };
+  const onAnyPointer = () => {
+    keyboardUse = false;
+    element.classList.remove('ae-kbd');
+    cursorEl.remove();
+  };
+  window.addEventListener('keydown', onAnyKey, true);
+  window.addEventListener('pointerdown', onAnyPointer, true);
   const placeCursor = () => {
     if (!cursor) return;
     const [x, y] = toSvg(cursor[0], cursor[1]);
@@ -392,6 +411,7 @@ export function createMapView(o: MapOptions): MapView {
     apply();
   };
   wrap.addEventListener('focus', () => {
+    if (!keyboardUse) return;
     if (!cursor) {
       const ll = unproject(cx / S, -cy / S) ?? [0, 0];
       cursor = [ll[0], ll[1]];
@@ -563,7 +583,7 @@ export function createMapView(o: MapOptions): MapView {
       if (m.label) inner.push(textEl(m.label, 0, 22, 'ae-mtext'));
       fixedAt(m.lon, m.lat, `ae-marker ae-m-${m.style}`, inner);
     }
-    if (cursor && document.activeElement === wrap) gFixed.append(cursorEl);
+    if (cursor && keyboardUse && document.activeElement === wrap) gFixed.append(cursorEl);
     wrap.setAttribute('aria-label', `${t('map.label')}. ${scene.ariaLabel}`);
     apply();
   }
@@ -586,10 +606,11 @@ export function createMapView(o: MapOptions): MapView {
   return {
     element,
     show,
-    fit: (box) => {
+    fit: (box, extraZoom = 1) => {
       measure();
-      fitBox(box, true);
+      fitBox(box, true, extraZoom);
     },
+    width: () => wrap.clientWidth,
     setHome: (box) => {
       home = box;
       measure();
@@ -615,6 +636,8 @@ export function createMapView(o: MapOptions): MapView {
     dispose() {
       cancelAnimationFrame(anim);
       resize?.disconnect();
+      window.removeEventListener('keydown', onAnyKey, true);
+      window.removeEventListener('pointerdown', onAnyPointer, true);
     }
   };
 }

@@ -113,7 +113,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'The formula is incomplete: something is missing at the end.',
     'formula.error.args': 'Position {pos}: wrong number of values for {text}(…). Expected: {n}.',
     'formula.error.deep': 'Position {pos}: nested too deeply.',
-    'formula.error.number': 'Position {pos}: the number {text} is too large.'
+    'formula.error.number': 'Position {pos}: the number {text} is too large.',
+    'plot.label': 'Dot plot of the {n} tried values: x across, f(x) upwards. The experiment log lists the same pairs.'
   },
   de: {
     title: 'Blackbox',
@@ -222,7 +223,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'Die Formel ist unvollständig: Am Ende fehlt etwas.',
     'formula.error.args': 'Position {pos}: falsche Anzahl von Werten für {text}(…). Erwartet: {n}.',
     'formula.error.deep': 'Position {pos}: zu tief verschachtelt.',
-    'formula.error.number': 'Position {pos}: Die Zahl {text} ist zu groß.'
+    'formula.error.number': 'Position {pos}: Die Zahl {text} ist zu groß.',
+    'plot.label': 'Punktdiagramm der {n} ausprobierten Werte: x nach rechts, f(x) nach oben. Das Versuchsprotokoll listet dieselben Paare.'
   },
   nl: {
     title: 'Black box',
@@ -331,7 +333,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'De formule is onvolledig: aan het eind ontbreekt iets.',
     'formula.error.args': 'Positie {pos}: verkeerd aantal waarden voor {text}(…). Verwacht: {n}.',
     'formula.error.deep': 'Positie {pos}: te diep genest.',
-    'formula.error.number': 'Positie {pos}: het getal {text} is te groot.'
+    'formula.error.number': 'Positie {pos}: het getal {text} is te groot.',
+    'plot.label': 'Puntendiagram van de {n} geprobeerde waarden: x naar rechts, f(x) omhoog. Het proeflogboek toont dezelfde paren.'
   },
   es: {
     title: 'Caja negra',
@@ -440,7 +443,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'La fórmula está incompleta: falta algo al final.',
     'formula.error.args': 'Posición {pos}: número de valores incorrecto para {text}(…). Esperados: {n}.',
     'formula.error.deep': 'Posición {pos}: demasiado anidado.',
-    'formula.error.number': 'Posición {pos}: el número {text} es demasiado grande.'
+    'formula.error.number': 'Posición {pos}: el número {text} es demasiado grande.',
+    'plot.label': 'Diagrama de puntos de los {n} valores probados: x en horizontal, f(x) hacia arriba. El registro de experimentos muestra los mismos pares.'
   },
   fr: {
     title: 'Boîte noire',
@@ -549,7 +553,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'La formule est incomplète : il manque quelque chose à la fin.',
     'formula.error.args': 'Position {pos} : mauvais nombre de valeurs pour {text}(…). Attendu : {n}.',
     'formula.error.deep': 'Position {pos} : imbrication trop profonde.',
-    'formula.error.number': 'Position {pos} : le nombre {text} est trop grand.'
+    'formula.error.number': 'Position {pos} : le nombre {text} est trop grand.',
+    'plot.label': 'Nuage de points des {n} valeurs essayées : x à l’horizontale, f(x) vers le haut. Le journal des essais liste les mêmes paires.'
   },
   ru: {
     title: 'Чёрный ящик',
@@ -658,7 +663,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'Формула не закончена: в конце чего-то не хватает.',
     'formula.error.args': 'Позиция {pos}: неверное число значений для {text}(…). Ожидается: {n}.',
     'formula.error.deep': 'Позиция {pos}: слишком глубокая вложенность.',
-    'formula.error.number': 'Позиция {pos}: число {text} слишком большое.'
+    'formula.error.number': 'Позиция {pos}: число {text} слишком большое.',
+    'plot.label': 'Точечная диаграмма {n} проверенных значений: x по горизонтали, f(x) вверх. В журнале опытов те же пары.'
   },
   'zh-Hans': {
     title: '黑箱',
@@ -767,7 +773,8 @@ export const messages: GameMessages = {
     'formula.error.end': '公式不完整：结尾缺少内容。',
     'formula.error.args': '第 {pos} 个字符：{text}(…) 的参数个数不对。应为：{n}。',
     'formula.error.deep': '第 {pos} 个字符：嵌套太深。',
-    'formula.error.number': '第 {pos} 个字符：数字 {text} 太大。'
+    'formula.error.number': '第 {pos} 个字符：数字 {text} 太大。',
+    'plot.label': '已试 {n} 个值的点图：x 横向，f(x) 向上。实验记录列出了相同的数对。'
   },
   ko: {
     title: '블랙박스',
@@ -876,7 +883,8 @@ export const messages: GameMessages = {
     'formula.error.end': '수식이 끝나지 않았습니다. 끝부분에 무언가 빠졌습니다.',
     'formula.error.args': '{pos}번째 위치: {text}(…)의 값 개수가 맞지 않습니다. 필요한 개수: {n}.',
     'formula.error.deep': '{pos}번째 위치: 너무 깊이 중첩되었습니다.',
-    'formula.error.number': '{pos}번째 위치: 숫자 {text}가 너무 큽니다.'
+    'formula.error.number': '{pos}번째 위치: 숫자 {text}가 너무 큽니다.',
+    'plot.label': '시도한 값 {n}개의 점 그래프: x는 가로, f(x)는 위쪽. 실험 기록에 같은 쌍이 나와 있습니다.'
   },
   ja: {
     title: 'ブラックボックス',
@@ -985,7 +993,8 @@ export const messages: GameMessages = {
     'formula.error.end': '式が途中で終わっています。最後に何かが足りません。',
     'formula.error.args': '{pos} 文字目：{text}(…) の値の数が違います。必要な数：{n}。',
     'formula.error.deep': '{pos} 文字目：入れ子が深すぎます。',
-    'formula.error.number': '{pos} 文字目：数 {text} が大きすぎます。'
+    'formula.error.number': '{pos} 文字目：数 {text} が大きすぎます。',
+    'plot.label': '試した {n} 個の値の点グラフ：x は横、f(x) は上方向。実験記録に同じ組が載っています。'
   },
   ar: {
     title: 'الصندوق الأسود',
@@ -1094,7 +1103,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'الصيغة غير مكتملة: ينقص شيء في نهايتها.',
     'formula.error.args': 'الموضع {pos}: عدد القيم غير صحيح لـ {text}(…). المطلوب: {n}.',
     'formula.error.deep': 'الموضع {pos}: التداخل عميق جدًا.',
-    'formula.error.number': 'الموضع {pos}: العدد {text} كبير جدًا.'
+    'formula.error.number': 'الموضع {pos}: العدد {text} كبير جدًا.',
+    'plot.label': 'مخطط نقطي للقيم المجرَّبة وعددها {n}: x أفقيًا و f(x) إلى الأعلى. يعرض سجل التجارب الأزواج نفسها.'
   },
   pt: {
     title: 'Caixa-preta',
@@ -1203,7 +1213,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'A fórmula está incompleta: falta algo no final.',
     'formula.error.args': 'Posição {pos}: número errado de valores para {text}(…). Esperado: {n}.',
     'formula.error.deep': 'Posição {pos}: aninhamento profundo demais.',
-    'formula.error.number': 'Posição {pos}: o número {text} é grande demais.'
+    'formula.error.number': 'Posição {pos}: o número {text} é grande demais.',
+    'plot.label': 'Gráfico de pontos dos {n} valores testados: x na horizontal, f(x) para cima. O registro de experimentos lista os mesmos pares.'
   },
   it: {
     title: 'Scatola nera',
@@ -1312,7 +1323,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'La formula è incompleta: manca qualcosa alla fine.',
     'formula.error.args': 'Posizione {pos}: numero di valori sbagliato per {text}(…). Previsti: {n}.',
     'formula.error.deep': 'Posizione {pos}: annidamento troppo profondo.',
-    'formula.error.number': 'Posizione {pos}: il numero {text} è troppo grande.'
+    'formula.error.number': 'Posizione {pos}: il numero {text} è troppo grande.',
+    'plot.label': 'Grafico a punti dei {n} valori provati: x in orizzontale, f(x) verso l’alto. Il registro degli esperimenti elenca le stesse coppie.'
   },
   pl: {
     title: 'Czarna skrzynka',
@@ -1421,7 +1433,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'Wzór jest niepełny: na końcu czegoś brakuje.',
     'formula.error.args': 'Pozycja {pos}: zła liczba wartości dla {text}(…). Oczekiwano: {n}.',
     'formula.error.deep': 'Pozycja {pos}: zbyt głębokie zagnieżdżenie.',
-    'formula.error.number': 'Pozycja {pos}: liczba {text} jest za duża.'
+    'formula.error.number': 'Pozycja {pos}: liczba {text} jest za duża.',
+    'plot.label': 'Wykres punktowy {n} sprawdzonych wartości: x w poziomie, f(x) w górę. Dziennik prób zawiera te same pary.'
   },
   tr: {
     title: 'Kara Kutu',
@@ -1530,7 +1543,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'Formül eksik: sonunda bir şey eksik.',
     'formula.error.args': 'Konum {pos}: {text}(…) için değer sayısı yanlış. Beklenen: {n}.',
     'formula.error.deep': 'Konum {pos}: iç içe geçme çok derin.',
-    'formula.error.number': 'Konum {pos}: {text} sayısı çok büyük.'
+    'formula.error.number': 'Konum {pos}: {text} sayısı çok büyük.',
+    'plot.label': 'Denenen {n} değerin nokta grafiği: x yatay, f(x) yukarı doğru. Deney kaydı aynı çiftleri listeler.'
   },
   uk: {
     title: 'Чорна скринька',
@@ -1639,7 +1653,8 @@ export const messages: GameMessages = {
     'formula.error.end': 'Формула незавершена: наприкінці чогось бракує.',
     'formula.error.args': 'Позиція {pos}: неправильна кількість значень для {text}(…). Очікується: {n}.',
     'formula.error.deep': 'Позиція {pos}: надто глибока вкладеність.',
-    'formula.error.number': 'Позиція {pos}: число {text} завелике.'
+    'formula.error.number': 'Позиція {pos}: число {text} завелике.',
+    'plot.label': 'Точкова діаграма {n} перевірених значень: x по горизонталі, f(x) угору. У журналі дослідів ті самі пари.'
   },
   hi: {
     title: 'ब्लैक बॉक्स',
@@ -1748,6 +1763,7 @@ export const messages: GameMessages = {
     'formula.error.end': 'सूत्र अधूरा है: अंत में कुछ छूट गया है।',
     'formula.error.args': 'स्थान {pos}: {text}(…) के लिए मानों की संख्या गलत है। अपेक्षित: {n}।',
     'formula.error.deep': 'स्थान {pos}: बहुत गहराई तक नेस्ट किया गया है।',
-    'formula.error.number': 'स्थान {pos}: संख्या {text} बहुत बड़ी है।'
+    'formula.error.number': 'स्थान {pos}: संख्या {text} बहुत बड़ी है।',
+    'plot.label': 'आज़माए गए {n} मानों का बिंदु चार्ट: x क्षैतिज, f(x) ऊपर की ओर। प्रयोग लॉग में वही जोड़े दिए हैं।'
   }
 };

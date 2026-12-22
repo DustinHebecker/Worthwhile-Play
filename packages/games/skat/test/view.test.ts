@@ -181,4 +181,28 @@ describe('Skat view', () => {
     }
     instance.dispose();
   });
+
+  it('the newest bid is not shown twice, and the table settings come after the hand', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const { root, instance } = start('en', seed, { begin: true });
+      q(root, 'reveal-skip')?.click();
+      if (!q(root, 'bid-yes')) {
+        instance.dispose();
+        continue;
+      }
+      const items = Array.from(root.querySelectorAll<HTMLLIElement>('[data-testid="bidding-log"] li'));
+      const last = items[items.length - 1]!;
+      // Still a complete record (one entry per bid), but the newest one is only in the status line.
+      expect(items.length).toBe((instance.serialize() as SkatState).deal?.bids.length);
+      expect(last.hidden).toBe(true);
+      expect(q(root, 'status')?.textContent).toContain(last.textContent ?? '');
+      expect(items.slice(0, -1).every((li) => !li.hidden)).toBe(true);
+      const hand = q(root, 'my-hand')!;
+      const options = q(root, 'table-options')!;
+      expect(hand.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      instance.dispose();
+      return;
+    }
+    throw new Error('no seed where the person answers a bid');
+  });
 });

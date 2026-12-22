@@ -20,6 +20,9 @@ import { routeScreen } from './view-route';
 import './styles.css';
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+/** Maps narrower than this (phones) start a little zoomed in on Easy. */
+const PHONE_MAP_PX = 520;
+const PHONE_EASY_ZOOM = 1.25;
 
 export function createAtlasExplorer(context: GameContext): GameInstance<AtlasState> {
   const { root } = context;
@@ -201,7 +204,9 @@ export function createAtlasExplorer(context: GameContext): GameInstance<AtlasSta
       map.show(screen.scene as Scene);
       if (key !== fitKey) {
         fitKey = key;
-        if (screen.fit === null) map.fit(REGION_BOX[state.region]);
+        // On a phone, Easy starts a little zoomed in (the whole world is tiny there); the buttons below zoom out.
+        const phoneEasy = state.difficulty === 'easy' && map.width() > 0 && map.width() < PHONE_MAP_PX;
+        if (screen.fit === null) map.fit(REGION_BOX[state.region], phoneEasy ? PHONE_EASY_ZOOM : 1);
         else if (screen.fit) map.fit(screen.fit);
       }
     }

@@ -38,6 +38,7 @@ import {
   type ProofMode
 } from './rules';
 import { MAX_FORMULA_LENGTH, parseFormula, type FormulaError } from './formula';
+import { dotPlot, type PlotPoint } from './plot';
 import './styles.css';
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -281,6 +282,7 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
       'aria-label': label,
       'data-testid': `bb-input-${index}`,
       'data-focus': `input-${index}`,
+      'data-autofocus': index === 0,
       'data-value': value
     });
     field.addEventListener('input', () => {
@@ -335,6 +337,7 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
               'aria-label': t('input.bit', { name: bitName(i) }),
               'data-testid': `bb-input-${i}`,
               'data-focus': `input-${i}`,
+              'data-autofocus': i === 0,
               'data-value': bit,
               onclick: () => {
                 if (!paused) commit(setDraftValue(state, i, 1 - bit));
@@ -357,6 +360,7 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
           'aria-label': t('input.element', { n: i + 1 }),
           'data-testid': `bb-input-${i}`,
           'data-focus': `input-${i}`,
+          'data-autofocus': i === 0,
           'data-value': value
         });
         field.addEventListener('input', () => {
@@ -411,6 +415,7 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
             'aria-pressed': prediction === v ? 'true' : 'false',
             'data-testid': `bb-predict-${index}-${v}`,
             'data-focus': v === 0 ? `predict-${index}` : `predict-${index}-1`,
+            'data-autofocus': index === 0 && v === 0,
             onclick: () => {
               if (!paused) commit(setPrediction(state, index, v));
             }
@@ -429,6 +434,7 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
       'aria-describedby': isList ? 'bb-list-help' : undefined,
       'data-testid': `bb-predict-${index}`,
       'data-focus': `predict-${index}`,
+      'data-autofocus': index === 0,
       'data-predict': index,
       dir: 'ltr'
     });
@@ -653,6 +659,20 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
     );
   };
 
+  /** Dot plot of the tried (x, f(x)) pairs, for single-number inputs with number outputs; the log table is its text twin. */
+  const renderPlot = () => {
+    const s = spec();
+    if (s.kind !== 'int') return null;
+    const points: PlotPoint[] = [];
+    for (const entry of state.log) {
+      const y = evaluate(ruleOf(state), entry.input);
+      if (typeof y === 'number') points.push({ x: entry.input[0] ?? 0, y });
+    }
+    if (points.length === 0) return null;
+    const latest = highlight >= 0 && highlight < points.length ? highlight : points.length - 1;
+    return h('figure', { class: 'bb-plot-figure' }, dotPlot(points, s.min, s.max, latest, t('plot.label', { n: points.length })));
+  };
+
   const renderLog = () => {
     const section = h('section', { class: 'bb-log', 'aria-labelledby': 'bb-log-heading' }, h('h3', { id: 'bb-log-heading' }, t('log.heading')));
     if (state.log.length === 0) {
@@ -684,6 +704,8 @@ export function createBlackBox(context: GameContext): GameInstance<BlackBoxState
       );
     });
     table.appendChild(body);
+    const plot = renderPlot();
+    if (plot) section.appendChild(plot);
     section.appendChild(h('div', { class: 'bb-scroll' }, table));
     return section;
   };

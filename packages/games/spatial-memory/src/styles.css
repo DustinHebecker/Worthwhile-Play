@@ -59,7 +59,8 @@
   min-width: var(--wp-touch);
   min-height: var(--wp-touch);
   padding: 0;
-  border: 2px solid var(--wp-border);
+  /* --wp-line: the cell rims carry meaning (≥3:1 against the background). */
+  border: 2px solid var(--wp-line);
   border-radius: var(--wp-radius);
   background: var(--wp-surface);
   color: var(--wp-text);
@@ -69,7 +70,7 @@
   touch-action: manipulation;
 }
 .wp-pm__cell[aria-disabled='true'] { cursor: default; }
-.wp-pm__cell[aria-disabled='true']:hover { border-color: var(--wp-border); }
+.wp-pm__cell[aria-disabled='true']:hover { border-color: var(--wp-line); }
 
 /* Part of the pattern while it is shown: filled, very thick border and a ● symbol. */
 .wp-pm__cell[data-state='shown'],
@@ -93,6 +94,18 @@
 .wp-pm__cell[data-state='wrong']:hover {
   border: 3px dotted var(--wp-danger);
   color: var(--wp-danger);
+}
+/* Replay of the correct cells after a miss: numbered cells appear one by one; the newest is filled. */
+.wp-pm__cell[data-state='replay'],
+.wp-pm__cell[data-state='replay']:hover {
+  border: 3px solid var(--wp-text);
+  background: var(--wp-surface-2);
+}
+.wp-pm__cell[data-state='replay'][data-current],
+.wp-pm__cell[data-state='replay'][data-current]:hover {
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+  border-width: 5px;
 }
 .wp-pm__legend {
   margin: 0;

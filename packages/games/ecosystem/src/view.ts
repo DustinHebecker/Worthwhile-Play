@@ -108,11 +108,11 @@ export function createEcosystem(context: GameContext): GameInstance<EcoState> {
     status.textContent = `${t('week', { n: ui.int(m.week) })} · ${t(`habitat.${m.habitat}`)} · ${t(badgeKey(m.habitat, sample))}`;
     status.id = 'eco-status-id';
     main.append(status, renderScene(ui, m.habitat, sample, { numbers: prefs.numbers }));
-    if (m.focus) {
-      const chart = focusChart({ ui, ...m.focus });
-      if (reveal) chart.classList.add('eco-reveal');
-      main.append(chart);
-    }
+    // After a run the curves step in week by week (cosmetic; off with reduced motion, see styles.css).
+    main.classList.toggle('eco-reveal', reveal);
+    if (reveal) main.style.setProperty('--eco-steps', String(Math.max(1, Math.round(m.x1 - m.x0))));
+    else main.style.removeProperty('--eco-steps');
+    if (m.focus) main.append(focusChart({ ui, ...m.focus }));
     for (const el of m.underChart ?? []) main.append(el);
     main.append(prefs.shared ? sharedChart(ui, m.rows, m.x0, m.x1) : smallMultiples(ui, m.rows, m.x0, m.x1), numbersTable(ui, m.rows, m.x0), display());
   }

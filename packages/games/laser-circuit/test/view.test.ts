@@ -7,7 +7,7 @@ import game from '../src/index';
 import { LEVELS, type LevelSource } from '../src/levels';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { createInitialState, getLevel, placePiece, type LaserState } from '../src/rules';
-import { fractionText } from '../src/view';
+import { elementGlyph, fractionText } from '../src/view';
 
 let cleanup: (() => void)[] = [];
 afterEach(() => {
@@ -88,6 +88,24 @@ describe('view', () => {
     expect(cell(3, 2).dataset.lit).toBe('Y');
     expect(lines(3, 2).sort()).toEqual(['lc-beam lc-beam-g', 'lc-beam lc-beam-g', 'lc-beam lc-beam-r', 'lc-beam lc-beam-r']);
     expect(cell(1, 0).querySelectorAll('.lc-beam')).toHaveLength(0);
+  });
+
+  it('shows wrong light at a target as a badge with the arriving letter, a check when right', () => {
+    const svgOf = (els: SVGElement[]) => {
+      const root = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      root.append(...els);
+      return root;
+    };
+    // Red target (mask 1) hit by green light (mask 2).
+    const wrong = svgOf(elementGlyph({ kind: 'target', colour: 1 }, false, 2));
+    const badge = wrong.querySelector('.lc-got-badge');
+    expect(badge?.querySelector('rect.lc-got-box')).not.toBeNull();
+    expect(badge?.querySelector('text.lc-got')?.textContent).toBe('G');
+    expect(wrong.querySelector('.lc-check')).toBeNull();
+    const right = svgOf(elementGlyph({ kind: 'target', colour: 1 }, false, 1, true));
+    expect(right.querySelector('.lc-got-badge')).toBeNull();
+    expect(right.querySelector('.lc-check')).not.toBeNull();
+    expect(svgOf(elementGlyph({ kind: 'target', colour: 1 }, false, 0)).querySelector('.lc-got-badge')).toBeNull();
   });
 
   it('makes a square the first focusable element (the host focuses it on a new game)', () => {

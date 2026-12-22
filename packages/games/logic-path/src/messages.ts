@@ -60,7 +60,9 @@ export const messages: GameMessages = {
     'announce.full': 'Command limit reached.',
     'announce.undone': 'Edit undone.',
     'announce.cleared': 'Program cleared.',
-    'result.completed': 'The robot reached the goal.'
+    'result.completed': 'The robot reached the goal.',
+    'cell.path': 'path driven',
+    'cell.crash': 'crash'
   },
   de: {
     title: 'Roboter-Programm',
@@ -117,7 +119,9 @@ export const messages: GameMessages = {
     'announce.full': 'Befehlsgrenze erreicht.',
     'announce.undone': 'Änderung rückgängig gemacht.',
     'announce.cleared': 'Programm geleert.',
-    'result.completed': 'Der Roboter hat das Ziel erreicht.'
+    'result.completed': 'Der Roboter hat das Ziel erreicht.',
+    'cell.path': 'gefahrener Weg',
+    'cell.crash': 'Zusammenstoß'
   },
   nl: {
     title: 'Robotprogramma',
@@ -174,7 +178,9 @@ export const messages: GameMessages = {
     'announce.full': 'Opdrachtlimiet bereikt.',
     'announce.undone': 'Wijziging ongedaan gemaakt.',
     'announce.cleared': 'Programma gewist.',
-    'result.completed': 'De robot heeft het doel bereikt.'
+    'result.completed': 'De robot heeft het doel bereikt.',
+    'cell.path': 'gereden pad',
+    'cell.crash': 'botsing'
   },
   es: {
     title: 'Programa de robot',
@@ -231,7 +237,9 @@ export const messages: GameMessages = {
     'announce.full': 'Se alcanzó el límite de órdenes.',
     'announce.undone': 'Cambio deshecho.',
     'announce.cleared': 'Programa vaciado.',
-    'result.completed': 'El robot llegó a la meta.'
+    'result.completed': 'El robot llegó a la meta.',
+    'cell.path': 'camino recorrido',
+    'cell.crash': 'choque'
   },
   fr: {
     title: 'Programme robot',
@@ -288,7 +296,9 @@ export const messages: GameMessages = {
     'announce.full': 'Limite de commandes atteinte.',
     'announce.undone': 'Modification annulée.',
     'announce.cleared': 'Programme vidé.',
-    'result.completed': 'Le robot a atteint le but.'
+    'result.completed': 'Le robot a atteint le but.',
+    'cell.path': 'chemin parcouru',
+    'cell.crash': 'collision'
   },
   ru: {
     title: 'Программа для робота',
@@ -345,7 +355,9 @@ export const messages: GameMessages = {
     'announce.full': 'Достигнут лимит команд.',
     'announce.undone': 'Изменение отменено.',
     'announce.cleared': 'Программа очищена.',
-    'result.completed': 'Робот добрался до цели.'
+    'result.completed': 'Робот добрался до цели.',
+    'cell.path': 'пройденный путь',
+    'cell.crash': 'столкновение'
   },
   'zh-Hans': {
     title: '机器人编程',
@@ -402,7 +414,9 @@ export const messages: GameMessages = {
     'announce.full': '已达到指令上限。',
     'announce.undone': '已撤销修改。',
     'announce.cleared': '程序已清空。',
-    'result.completed': '机器人到达了终点。'
+    'result.completed': '机器人到达了终点。',
+    'cell.path': '走过的路线',
+    'cell.crash': '碰撞'
   },
   ko: {
     title: '로봇 프로그램',
@@ -459,7 +473,9 @@ export const messages: GameMessages = {
     'announce.full': '명령 한도에 도달했습니다.',
     'announce.undone': '변경을 취소했습니다.',
     'announce.cleared': '프로그램을 비웠습니다.',
-    'result.completed': '로봇이 목표에 도착했습니다.'
+    'result.completed': '로봇이 목표에 도착했습니다.',
+    'cell.path': '지나온 길',
+    'cell.crash': '충돌'
   },
   ja: {
     title: 'ロボットプログラム',
@@ -516,7 +532,9 @@ export const messages: GameMessages = {
     'announce.full': '命令数の上限に達しました。',
     'announce.undone': '変更を元に戻しました。',
     'announce.cleared': 'プログラムを消去しました。',
-    'result.completed': 'ロボットがゴールに着きました。'
+    'result.completed': 'ロボットがゴールに着きました。',
+    'cell.path': '通った道',
+    'cell.crash': '衝突'
   },
   ar: {
     title: 'برنامج الروبوت',
@@ -573,7 +591,9 @@ export const messages: GameMessages = {
     'announce.full': 'تم بلوغ الحد الأقصى للأوامر.',
     'announce.undone': 'تم التراجع عن التعديل.',
     'announce.cleared': 'تم مسح البرنامج.',
-    'result.completed': 'وصل الروبوت إلى الهدف.'
+    'result.completed': 'وصل الروبوت إلى الهدف.',
+    'cell.path': 'المسار المقطوع',
+    'cell.crash': 'اصطدام'
   },
   pt: {
     title: 'Programa do robô',
@@ -630,7 +650,9 @@ export const messages: GameMessages = {
     'announce.full': 'Limite de comandos atingido.',
     'announce.undone': 'Alteração desfeita.',
     'announce.cleared': 'Programa limpo.',
-    'result.completed': 'O robô chegou à meta.'
+    'result.completed': 'O robô chegou à meta.',
+    'cell.path': 'caminho percorrido',
+    'cell.crash': 'colisão'
   },
   it: {
     title: 'Programma robot',
@@ -687,7 +709,9 @@ export const messages: GameMessages = {
     'announce.full': 'Limite di comandi raggiunto.',
     'announce.undone': 'Modifica annullata.',
     'announce.cleared': 'Programma svuotato.',
-    'result.completed': 'Il robot ha raggiunto il traguardo.'
+    'result.completed': 'Il robot ha raggiunto il traguardo.',
+    'cell.path': 'percorso fatto',
+    'cell.crash': 'urto'
   },
   pl: {
     title: 'Program dla robota',
@@ -744,7 +768,9 @@ export const messages: GameMessages = {
     'announce.full': 'Osiągnięto limit poleceń.',
     'announce.undone': 'Cofnięto zmianę.',
     'announce.cleared': 'Wyczyszczono program.',
-    'result.completed': 'Robot dotarł do celu.'
+    'result.completed': 'Robot dotarł do celu.',
+    'cell.path': 'przejechana trasa',
+    'cell.crash': 'zderzenie'
   },
   tr: {
     title: 'Robot Programı',
@@ -801,7 +827,9 @@ export const messages: GameMessages = {
     'announce.full': 'Komut sınırına ulaşıldı.',
     'announce.undone': 'Değişiklik geri alındı.',
     'announce.cleared': 'Program temizlendi.',
-    'result.completed': 'Robot hedefe ulaştı.'
+    'result.completed': 'Robot hedefe ulaştı.',
+    'cell.path': 'gidilen yol',
+    'cell.crash': 'çarpma'
   },
   uk: {
     title: 'Програма для робота',
@@ -858,7 +886,9 @@ export const messages: GameMessages = {
     'announce.full': 'Досягнуто ліміту команд.',
     'announce.undone': 'Зміну скасовано.',
     'announce.cleared': 'Програму очищено.',
-    'result.completed': 'Робот дістався цілі.'
+    'result.completed': 'Робот дістався цілі.',
+    'cell.path': 'пройдений шлях',
+    'cell.crash': 'зіткнення'
   },
   hi: {
     title: 'रोबोट प्रोग्राम',
@@ -915,6 +945,8 @@ export const messages: GameMessages = {
     'announce.full': 'आदेश-सीमा पूरी हो गई।',
     'announce.undone': 'बदलाव पूर्ववत किया गया।',
     'announce.cleared': 'प्रोग्राम साफ़ किया गया।',
-    'result.completed': 'रोबोट लक्ष्य तक पहुँच गया।'
+    'result.completed': 'रोबोट लक्ष्य तक पहुँच गया।',
+    'cell.path': 'तय किया रास्ता',
+    'cell.crash': 'टक्कर'
   }
 };

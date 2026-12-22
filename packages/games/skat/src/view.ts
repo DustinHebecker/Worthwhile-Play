@@ -120,14 +120,10 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
   const speedSelect = h('select', { 'data-testid': 'option-speed', onchange: () => setSpeed(speedSelect.value) });
   for (const v of SPEEDS) speedSelect.append(h('option', { value: v }, t(`speed.${v}`)));
   const progress = h('p', { class: 'sk-progress', 'data-testid': 'progress' });
-  const bar = h(
-    'div',
-    { class: 'sk-bar' },
-    progress,
-    h('div', { class: 'sk-bar-options' },
-      h('label', { class: 'sk-field sk-field--inline' }, h('span', {}, t('setup.speed')), speedSelect),
-      h('label', { class: 'sk-field sk-field--inline' }, h('span', {}, t('setup.faces')), facesSelect))
-  );
+  // Table settings sit below the hand: the hand and the bidding come first.
+  const tableOptions = h('div', { class: 'sk-bar-options', 'data-testid': 'table-options' },
+    h('label', { class: 'sk-field sk-field--inline' }, h('span', {}, t('setup.speed')), speedSelect),
+    h('label', { class: 'sk-field sk-field--inline' }, h('span', {}, t('setup.faces')), facesSelect));
 
   const setupSection = h('section', { class: 'sk-setup wp-card', 'data-testid': 'setup', 'aria-labelledby': 'sk-setup-title' });
   const tableSection = h('section', { class: 'sk-table', 'aria-label': t('table') });
@@ -139,7 +135,7 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
     ...['help.deal', 'help.bidding', 'help.games', 'help.play', 'help.value', 'help.scoring', 'help.ramsch', 'help.terms'].map((key) => h('p', {}, t(key)))
   );
 
-  const container = h('div', { class: 'wp-skat', dir: t.direction }, bar, setupSection, tableSection, listDetails, helpDetails, live);
+  const container = h('div', { class: 'wp-skat', dir: t.direction }, progress, setupSection, tableSection, tableOptions, listDetails, helpDetails, live);
   root.append(container);
   // Skip the reveal: click/tap anywhere on the table, or Space/Enter there (not the very event that started it).
   const remember = (event: Event) => void (inFlight = event);
@@ -255,35 +251,41 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
   };
 
   // ---------------------------------------------------------------- panels
+  // Decisions (bid or pass, pick up or play hand) are offered with equal weight; primary only for a lone next step.
   const button = (label: string, testid: string, onClick: () => void, primary = false) =>
     h('button', { type: 'button', class: primary ? 'primary' : undefined, 'data-testid': testid, onclick: onClick }, label);
 
-  function biddingLog(d: DealState) {
+  /** `echoed`: the newest bid is already spelled out in the status line above, so it is not shown a second time. */
+  function biddingLog(d: DealState, echoed = false) {
     const status = biddingStatus(d.bids, d.dealer);
     const list = h('ol', { class: 'sk-log', 'aria-label': t('bidding.log'), 'data-testid': 'bidding-log' });
     d.bids.forEach((b, i) => {
       const seat = status?.speakers[i] ?? HUMAN;
       const action: Action = typeof b === 'number' ? { type: 'bid', value: b } : { type: b };
-      list.append(h('li', {}, actionText(seat, action)));
+      const item = h('li', {}, actionText(seat, action));
+      if (echoed && i === d.bids.length - 1) item.hidden = true;
+      list.append(item);
     });
+    if (echoed && d.bids.length <= 1) list.hidden = true;
     return list;
   }
 
   function biddingPanel(d: DealState, panel: HTMLElement) {
     const status = biddingStatus(d.bids, d.dealer);
     if (!status) return;
-    panel.append(biddingLog(d));
+    // "X says 18. Hold it or pass?" in the status line already names the newest bid.
+    panel.append(biddingLog(d, status.next === HUMAN && status.expect === 'answer'));
     if (status.next !== HUMAN) return;
     const actions = h('div', { class: 'sk-actions' });
     if (status.expect === 'bid') {
       const value = nextBid(status.high);
-      if (value !== undefined) actions.append(button(t('bid.say', { value }), 'bid-say', () => act({ type: 'bid', value }), true));
+      if (value !== undefined) actions.append(button(t('bid.say', { value }), 'bid-say', () => act({ type: 'bid', value })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     } else if (status.expect === 'answer') {
-      actions.append(button(t('bid.yes', { value: status.high }), 'bid-yes', () => act({ type: 'yes' }), true));
+      actions.append(button(t('bid.yes', { value: status.high }), 'bid-yes', () => act({ type: 'yes' })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     } else {
-      actions.append(button(t('bid.play'), 'bid-play', () => act({ type: 'bid', value: 18 }), true));
+      actions.append(button(t('bid.play'), 'bid-play', () => act({ type: 'bid', value: 18 })));
       actions.append(button(t('bid.pass'), 'bid-pass', () => act({ type: 'pass' })));
     }
     panel.append(actions);
@@ -488,7 +490,7 @@ export function createSkat(context: GameContext): GameInstance<SkatState> {
     } else if (phase === 'bidding') biddingPanel(d, panel);
     else if (phase === 'skat' && toAct(d) === HUMAN) {
       panel.append(h('div', { class: 'sk-actions' },
-        button(t('skat.pickup'), 'skat-pickup', () => act({ type: 'pickup' }), true),
+        button(t('skat.pickup'), 'skat-pickup', () => act({ type: 'pickup' })),
         button(t('skat.hand'), 'skat-hand', () => act({ type: 'hand' }))));
     } else if (phase === 'discard' && toAct(d) === HUMAN) {
       const confirm = button(t('discard.confirm'), 'discard-confirm', () => {

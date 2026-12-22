@@ -79,13 +79,24 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   let pressStart = { x: 0, y: 0 };
   let pressHandled = false;
+  /** View-only: while on, a tap/click toggles a tile's lock instead of turning it. */
+  let lockMode = false;
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'data-testid': 'cp-live' });
   const status = h('p', { class: 'wp-status cp-status', 'data-testid': 'cp-status' });
   const board = h('div', { class: 'cp-board', role: 'grid', dir: 'ltr', 'data-testid': 'cp-board' });
   const undoButton = h('button', { type: 'button', 'data-testid': 'cp-undo', onclick: () => runUndo() }, t('common.undo'));
-  const controls = h('div', { class: 'wp-row cp-controls' }, undoButton);
-  const help = h('div', { class: 'cp-help wp-muted' }, h('p', {}, t('legend.help')), h('p', {}, t('touch.help')), h('p', {}, t('keys.help')));
+  const lockButton = h('button', {
+    type: 'button',
+    class: 'cp-lock-mode',
+    'aria-pressed': 'false',
+    'aria-describedby': 'cp-lock-help',
+    'data-testid': 'cp-lock-mode',
+    onclick: () => setLockMode(!lockMode)
+  }, h('span', { class: 'cp-lock-icon', 'aria-hidden': 'true' }), t('lock.mode'));
+  const controls = h('div', { class: 'wp-row cp-controls' }, undoButton, lockButton);
+  const help = h('div', { class: 'cp-help wp-muted' },
+    h('p', {}, t('legend.help')), h('p', {}, t('touch.help')), h('p', { id: 'cp-lock-help' }, t('lock.help')), h('p', {}, t('keys.help')));
   const container = h('div', { class: 'wp-circuit-puzzle', dir: t.direction, lang: bcp47Tag(t.locale) }, status, board, controls, help, live);
 
   // --- Labels --------------------------------------------------------------------------------
@@ -131,6 +142,12 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
     if (paused) return;
     focusIndex = index;
     commit(toggleLock(state, index), index);
+  };
+
+  const setLockMode = (on: boolean) => {
+    lockMode = on;
+    lockButton.setAttribute('aria-pressed', String(on));
+    board.classList.toggle('is-lock-mode', on);
   };
 
   const runUndo = () => {
@@ -217,7 +234,8 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
       pressHandled = false;
       return;
     }
-    turn(i, true);
+    if (lockMode) lock(i);
+    else turn(i, true);
   };
 
   const onContextMenu = (event: MouseEvent) => {
@@ -225,13 +243,14 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
     if (i === null) return;
     event.preventDefault();
     if (pressHandled) return;
-    turn(i, false);
+    if (lockMode) lock(i);
+    else turn(i, false);
   };
 
   const onPointerDown = (event: PointerEvent) => {
     pressHandled = false;
     cancelPress();
-    if (event.pointerType === 'mouse') return;
+    if (event.pointerType === 'mouse' || lockMode) return;
     const i = tileIndexOf(event.target);
     if (i === null) return;
     pressStart = { x: event.clientX, y: event.clientY };
@@ -280,6 +299,7 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
   const mount = () => {
     cancelPress();
     pressHandled = false;
+    setLockMode(false);
     build();
     update();
     if (!container.isConnected) context.root.appendChild(container);

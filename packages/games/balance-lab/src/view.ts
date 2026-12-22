@@ -56,7 +56,7 @@ import {
   type Item,
   type RoundState
 } from './rules';
-import { drawGhost, drawScene, type Ghost, type SceneOptions } from './scene-view';
+import { drawGhost, drawHeld, drawScene, type Ghost, type SceneOptions } from './scene-view';
 import { canDrag, dropScene, movePointer, press, release, snapTarget, sourceOf, dragKg, type DragSource, type DropContext, type Gesture } from './drag';
 import { toScene } from './fit';
 import { cubeSpots, freeCubeSpots, setString } from './generate';
@@ -404,7 +404,12 @@ export function createBalance(context: GameContext): GameInstance<BalanceState> 
       return;
     }
     const ghost = ghostOf(ctx, gesture.source, dragTarget);
-    if (ghost) svg.append(drawGhost(ctx.scene, ghost, { kgUnit }));
+    if (ghost) {
+      const layer = drawGhost(ctx.scene, ghost, { kgUnit });
+      const held = drawHeld(ctx.scene, ghost, p.x, p.y, { kgUnit });
+      if (held) layer.append(held);
+      svg.append(layer);
+    }
     if (where) where.textContent = targetText(ctx, gesture.source, dragTarget);
   }
 
@@ -441,7 +446,29 @@ export function createBalance(context: GameContext): GameInstance<BalanceState> 
     selBody = g.source.kind === 'body' && plankFree();
     cursor = g.source.kind === 'body' ? (plankFree() ? cursor : g.source.index) : r.kind === 'drop' ? r.target : cursor;
     if (!edit(scene)) return render();
+    settle(scene, g.source, r.kind === 'drop' ? r.target : null);
     if (whereText) announce(live, whereText);
+  }
+
+  /**
+   * The part just dropped settles onto its place (a short CSS drop, none under reduced motion; cosmetic only):
+   * found in the new picture by its drag handle.
+   */
+  function settle(scene: Scene, source: DragSource, target: number | null) {
+    if (target === null || source.kind === 'body' || context.reducedMotion) return;
+    let handle: string | null = null;
+    if (scene.bench === 'beam') {
+      const i = scene.s.weights.findIndex((w) => w.free && w.hook === target);
+      if (i >= 0) handle = `weight:${i}`;
+    } else if (scene.bench === 'mobile') handle = `hook:${target}`;
+    else {
+      let top = -1;
+      scene.s.cubes.forEach((c, i) => {
+        if (c.free && c.on === 0 && c.x === target) top = i;
+      });
+      if (top >= 0) handle = `cube:${top}`;
+    }
+    if (handle) sceneSvg()?.querySelector(`[data-drag="${handle}"]`)?.classList.add('bl-settle');
   }
 
   function onDragCancel(e: PointerEvent) {
@@ -510,6 +537,13 @@ export function createBalance(context: GameContext): GameInstance<BalanceState> 
     restoreFocus();
     if (e.key.startsWith('Arrow') && whereText) announce(live, whereText);
   }
+
+  // The keyboard cursor (▼ over a hook, a dashed body) and the scene's focus ring are drawn only for keyboard users:
+  // the first key press turns them on, a pointer press turns them off, so nothing looks selected at load.
+  const onAnyKey = () => container.classList.add('bl-kbd');
+  const onAnyPointer = () => container.classList.remove('bl-kbd');
+  doc.defaultView?.addEventListener('keydown', onAnyKey, true);
+  doc.defaultView?.addEventListener('pointerdown', onAnyPointer, true);
 
   container.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -892,6 +926,8 @@ export function createBalance(context: GameContext): GameInstance<BalanceState> 
     },
     dispose() {
       endDrag();
+      doc.defaultView?.removeEventListener('keydown', onAnyKey, true);
+      doc.defaultView?.removeEventListener('pointerdown', onAnyPointer, true);
       container.remove();
     }
   };

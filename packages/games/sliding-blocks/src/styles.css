@@ -115,7 +115,13 @@
 .wp-sliding-blocks .sb-block:not([data-target]) .sb-mark { background: rgb(255 255 255 / 0.55); }
 .wp-sliding-blocks .sb-block:hover { border-color: var(--wp-text); }
 .wp-sliding-blocks .sb-block:focus-visible { outline: 3px solid var(--wp-focus); outline-offset: 1px; }
+/* A move glides the block to its new place (the view sets a start offset, FLIP); never under
+   reduced motion, where the view does not set one either. */
+@media (prefers-reduced-motion: no-preference) {
+  .wp-sliding-blocks .sb-block { transition: transform 140ms ease-out; }
+}
 /* Dragging follows the pointer directly (no transition), so a release snaps without a jump. */
+.wp-sliding-blocks .sb-dragging { transition: none; }
 .wp-sliding-blocks .sb-dragging { z-index: 2; cursor: grabbing; box-shadow: 0 6px 14px rgb(0 0 0 / 0.3); }
 
 /* Selected block: a double outline plus arrow marks at both ends showing its axis. */

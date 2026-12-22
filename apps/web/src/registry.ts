@@ -40,6 +40,8 @@ export const GAMES: readonly GameEntry[] = [
   entry('adventure-a', () => import('@wp/game-adventure-a')),
   // Owner (2026-12-07): Adventure B's chapter 1 public as a preview, right after Adventure A (place 9).
   entry('adventure-b', () => import('@wp/game-adventure-b')),
+  // Owner (2026-12-22, "C als Vorschau zeigen"): Adventure C's first increment public as a preview, after B (place 10).
+  entry('adventure-c', () => import('@wp/game-adventure-c')),
   entry('chess', () => import('@wp/game-chess')),
   entry('minesweeper', () => import('@wp/game-minesweeper')),
   entry('word-guess', () => import('@wp/game-word-guess')),
