@@ -208,6 +208,14 @@ export function quizScreen(host: Host, state: QuizState): HTMLElement[] {
     const show = h('button', { type: 'button', class: 'hm-secondary', 'data-testid': 'hm-show-picture' }, t('action.showPicture'));
     show.addEventListener('click', () => !host.paused() && host.commit(peek(state, soundOff(host) ? 'no-sound' : 'hint'), 'hm-picture'));
     panel.append(h('p', { class: 'hm-muted', 'data-testid': 'hm-picture-after' }, t(soundOff(host) ? 'picture.soundOff' : 'picture.after')), show);
+    // An empty staff holds the picture's place, so the layout does not jump when it appears after Check.
+    if (spec.k !== 'rhythm' && spec.k !== 'pair') {
+      const empty = renderStaff([], { name: '', grand: spec.k === 'cadence', testid: 'hm-staff-empty' });
+      empty.setAttribute('aria-hidden', 'true');
+      empty.removeAttribute('role');
+      empty.removeAttribute('aria-label');
+      panel.append(h('div', { class: 'hm-picture-body hm-placeholder' }, empty));
+    }
   } else if (spec.k !== 'build') {
     if (item.peeked === 'no-sound') panel.append(h('p', { class: 'hm-notice', 'data-testid': 'hm-no-sound' }, t(host.soundAvailable() ? 'sound.offPicture' : 'sound.noSoundPicture')));
     panel.append(itemPicture(env, spec, false));
@@ -221,7 +229,30 @@ export function quizScreen(host: Host, state: QuizState): HTMLElement[] {
   const layout = h('div', { class: 'hm-layout' }, card, panel);
   const out: HTMLElement[] = [header, layout];
   if (build) out.push(build.keys);
-  if (spec.k !== 'build' && showsKeyboard(state, item, item.peeked === 'hint')) {
+  const keysShown = spec.k !== 'build' && showsKeyboard(state, item, item.peeked === 'hint');
+  if (!keysShown && !committed && (spec.k === 'interval' || spec.k === 'chord' || spec.k === 'scale')) {
+    // The keyboard appears after Check: until then an empty, inert one holds its place (no marks, no sound).
+    const first = Math.min(...keyMarks(spec).keys());
+    const blank = renderPiano({
+      env,
+      low: KEYS_LOW,
+      high: KEYS_HIGH,
+      start: host.keysStart(12 * Math.floor(first / 12)),
+      octaves: host.narrow() ? 1 : 2,
+      layout: prefs.keys,
+      onPress: () => undefined
+    });
+    // Blank keys: no note names before Check (by ear, the DOM names no notes).
+    blank.removeAttribute('data-testid');
+    for (const key of blank.querySelectorAll('button')) {
+      key.replaceChildren();
+      key.removeAttribute('aria-label');
+      key.removeAttribute('title');
+      key.tabIndex = -1;
+    }
+    out.push(h('div', { class: 'hm-keys-box hm-placeholder', 'data-testid': 'hm-keys-empty', inert: true, 'aria-hidden': 'true' }, blank));
+  }
+  if (keysShown) {
     const marks = keyMarks(spec);
     const first = Math.min(...marks.keys());
     out.push(
