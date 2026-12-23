@@ -259,6 +259,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R2** (done, see §16): computer opponents, race mode with positions, car–car contact.
 - **R3** (done, see §17): boosters (fixed pads by default, fair random draw as an option), jumps (z axis).
 - **R4**: garage / modifications.
+- **R4** (done, see §18): garden and bathroom, five new surfaces, track choice. Order after R3 (orchestrator,
+  2026-12-23): environments before modifications, languages before leaving the preview.
 - **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
 
@@ -343,3 +345,23 @@ while driving. `restore` never changes the state; a restored race starts paused 
   in time trials, spring over oil, a rocket hit in a race, computer decisions, a full 4-car race with boosters stays
   valid (property), migration v2 → v3 and junk booster fields. e2e (held back until the registration): a pad gives a
   booster, Space uses it, the race resumes exactly.
+
+## 18. R4 as built (2026-12-23): garden and bathroom
+
+- **Surfaces** (`SURFACES`): floor (reference), carpet (slower, a little more grip), grass (speed × 0.8, drag 1.8,
+  grip × 0.85), gravel (grip × 0.65: slides), tiles (grip × 0.72, full speed: fast but slippery), water — a puddle
+  (grip × 0.4, speed × 0.72). The HUD names every surface but the plain floor, with how it drives ("Gravel: slides").
+- **Garden** (open air, 10.5 × 10.2 m): lawn as the base surface, a paved patio along the start straight (fast), a gravel
+  path over the right-hand bends; flower bed and flowers, pots, a tree, watering can, hose reel, fence, ball, bucket;
+  wooden track border. The ground reaches far beyond the area, so the horizon is soft.
+- **Bathroom** (7.0 × 5.9 m, track width 0.9 m): tiles as the base surface, a bath mat over the chicane (grips), two
+  puddles; bathtub, toilet, towels, bottles, rubber ducks.
+- **Track choice** on the start screen (radio: kids' room / garden / bathroom); `settingsOf` returns it (not for saves
+  on the hidden R1 layout).
+- **Computer drivers** scale their corner speed with the ground's grip too. Difficulty values widened (medium
+  0.85 / 0.76, hard 1.00 / 1.05): in traffic, cars of one skill hold each other up, so the in-race spread is about 5 %
+  (solo laps about 10 %); the slow test checks the order on every track.
+- **Tests**: surfaces drive as described; every environment has a twist (a surface other than the floor) and ≥ 6 pads on
+  the road; a straight run-up behind every start line; props off the road and inside the area for all environments;
+  balance ±5 % and difficulty order on every track (slow); view: track choice and surface names; e2e: the bathroom
+  resumes exactly and names its tiles.
