@@ -44,8 +44,9 @@ async function applyUpdate(): Promise<void> {
         installing.removeEventListener('statechange', done);
         resolve();
       };
+      // No time limit: activating before the download ends is exactly the failure this avoids. A failed download
+      // ends as "redundant", which also ends the wait.
       installing.addEventListener('statechange', done);
-      setTimeout(resolve, 2 * 60 * 1000);
     });
   }
   await updateSW?.(true);

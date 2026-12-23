@@ -449,7 +449,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
       if (records) learning = hostLearning(records, await app.learning);
     } catch (error) {
       console.error(error);
-      // Once per ten minutes: clear the offline caches, fetch the current release and reload (a browser may hold a
+      // At most once a minute: clear the offline caches, fetch the current release and reload (a browser may hold a
       // stale or wrong build file after a deploy). Otherwise, or if that already failed, say so.
       if (await recoverFromLoadFailure(browserRecoveryEnv())) return;
       clear(status);

@@ -10,10 +10,11 @@
 /registerSW.js
   Cache-Control: no-cache
 
-# Hashed build files: one hour, not immutable. A missing file comes back as the app's HTML (single-page fallback),
-# and an immutable header would keep that wrong answer in the browser for a year. The service worker keeps them offline.
+# Hashed build files: revalidated (ETag), never kept unchecked. A missing file comes back as the app's HTML
+# (single-page fallback); any lifetime would keep that wrong answer in the browser cache, where clearing the service
+# worker's caches cannot reach it. The service worker serves them offline and fast.
 /static/*
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache
 
 /ai/*
   Content-Type: text/markdown; charset=utf-8

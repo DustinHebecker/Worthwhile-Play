@@ -1,7 +1,7 @@
 /**
  * One automatic recovery when a game's code cannot be loaded (2026-12-23): after a deploy a browser could hold a
  * wrong answer for a build file (the app's HTML instead of the script) in its offline cache. The page then clears the
- * offline caches, unregisters the service worker and reloads — once per ten minutes, so a real
+ * offline caches, unregisters the service worker and reloads — once a minute at most, so a real
  * outage still ends in the plain "could not be loaded" message instead of a reload loop. Only when the site answers
  * (offline, clearing would throw away every game kept for offline play), and the service worker is unregistered
  * before the reload: an old worker with an emptied cache would otherwise answer navigations with nothing (ERR_FAILED).
@@ -17,7 +17,7 @@ export interface RecoveryEnv {
 }
 
 const KEY = 'wp-load-recovery';
-export const RECOVERY_PAUSE_MS = 10 * 60 * 1000;
+export const RECOVERY_PAUSE_MS = 60 * 1000;
 
 /** True when a recovery reload was started (the caller shows "loading" meanwhile), false when it is too soon again. */
 export async function recoverFromLoadFailure(env: RecoveryEnv): Promise<boolean> {

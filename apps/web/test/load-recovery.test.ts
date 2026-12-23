@@ -27,7 +27,7 @@ describe('recoverFromLoadFailure', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('tries only once per ten minutes, so a real outage ends in the message instead of a reload loop', async () => {
+  it('tries at most once a minute, so a real outage ends in the message instead of a reload loop', async () => {
     let t = 1_000_000;
     const { e, reload } = env({ now: () => t });
     expect(await recoverFromLoadFailure(e)).toBe(true);
