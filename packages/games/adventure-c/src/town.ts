@@ -73,6 +73,7 @@ export const TOWN: Part = {
     {
       id: 'old-town',
       region: 'old-town',
+      whole: true,
       timeless: true,
       map: false,
       onEnter: [{}],

@@ -11,11 +11,14 @@ import { HE_STARTS, PLACES } from './town';
  *
  * 2 → 3 (chapters 7–10 added): the provisional end after chapter 6 becomes the first step into the old town, with the
  * follower where he waits for you.
+ *
+ * 3 → 4 (chapters 11–13 added, both endings): the hand on your sleeve after the ball leads to the harbour police.
  */
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const visit = (s: Record<string, unknown>, scene: string): unknown[] => (list(s['visited']).includes(scene) ? list(s['visited']) : [...list(s['visited']), scene]);
 
 export const MIGRATIONS: ContentMigrations = {
   1: (s) => (s['ended'] === 'ticket-end' ? { ...s, ended: null, dialogue: null, scene: 'platform', visited: visit(s, 'platform') } : s),
-  2: (s) => (s['ended'] === 'marked-end' ? { ...s, ended: null, dialogue: null, scene: 'old-town', visited: visit(s, 'old-town'), flags: { ...(isRecord(s['flags']) ? s['flags'] : {}), 'walk-foe': PLACES.indexOf(HE_STARTS) } } : s)
+  2: (s) => (s['ended'] === 'marked-end' ? { ...s, ended: null, dialogue: null, scene: 'old-town', visited: visit(s, 'old-town'), flags: { ...(isRecord(s['flags']) ? s['flags'] : {}), 'walk-foe': PLACES.indexOf(HE_STARTS) } } : s),
+  3: (s) => (s['ended'] === 'ball-end' ? { ...s, ended: null, dialogue: null, scene: 'watch-bench', visited: visit(s, 'watch-bench') } : s)
 };

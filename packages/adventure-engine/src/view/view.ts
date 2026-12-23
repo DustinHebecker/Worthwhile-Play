@@ -604,10 +604,11 @@ export function createAdventureView(context: GameContext, options: AdventureView
       if (glyph) pic.append(glyph);
     }
     const stage = h('div', { class: 'wp-adv__stage' }, pic);
-    // In a time room the picture is as narrow as its places allow (a way on has its own 44 px button, so only the
-    // other places count); elsewhere it keeps the 640 px of § 6, where popovers have room for every verb.
-    if (now) {
-      const ways = waysNow(s);
+    // In a time room, and in a scene that has to be seen as a whole, the picture is as narrow as its places allow (a way
+    // on has its own 44 px button, so only the other places count); elsewhere it keeps the 640 px of § 6, where popovers
+    // have room for every verb.
+    if (now || scene?.whole) {
+      const ways = now ? waysNow(s) : [];
       stage.style.setProperty('inline-size', `max(100%, ${stageMinWidth(spots.filter((x) => !ways.some((w) => w.hs.id === x.id)))}px)`);
     }
     if (now) stage.append(...wayButtons(s, tip === 'way'), ...effectChips(now.run, spots));
