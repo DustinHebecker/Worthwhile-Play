@@ -192,6 +192,20 @@ export function runGameContract<S>(module: GameModule<S>, options: ContractOptio
       instance.dispose();
     });
 
+    it('declares the state format it writes (a version field in the state equals metadata.stateVersion)', () => {
+      // The host migrates a stored save only when its stateVersion is below metadata.stateVersion; a state that says
+      // "v: 3" under a metadata.stateVersion of 2 would make every older save fail as invalid (RC-Racer R3, caught in review).
+      const { instance } = start(seeds[0] ?? 1);
+      const state = instance.serialize() as unknown;
+      if (state !== null && typeof state === 'object' && !Array.isArray(state)) {
+        for (const key of ['v', 'version', 'stateVersion'] as const) {
+          const value = (state as Record<string, unknown>)[key];
+          if (typeof value === 'number') expect(value, `state.${key}`).toBe(module.metadata.stateVersion);
+        }
+      }
+      instance.dispose();
+    });
+
     it('rejects arbitrary untrusted data without throwing', () => {
       for (const junk of [null, undefined, 0, 'x', [], {}, { board: 'nope' }, [[1, 2]]]) {
         expect(module.isValidState(junk)).toBe(false);
