@@ -10,9 +10,14 @@ import { ENVIRONMENTS, type Environment } from './environments';
 import { crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
 import { compileTrack, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
 
+/** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
 export type TrackId = string;
 export const TRACK_IDS: readonly TrackId[] = TRACKS.map((t) => t.id);
+/** Tracks offered for new races (legacy layouts left out). */
+export const RACE_TRACK_IDS: readonly TrackId[] = TRACKS.filter((t) => !t.legacy).map((t) => t.id);
+/** R1 saves used the kids' room track before its start/finish line moved; they keep that layout (`migrateState`). */
+const V1_TRACKS: Readonly<Record<string, TrackId>> = { 'kids-room-1': 'kids-room-1-r1' };
 
 const compiled = new Map<string, CompiledTrack>();
 export function trackById(id: TrackId): CompiledTrack {
@@ -117,7 +122,7 @@ export function gridSlot(track: CompiledTrack, slot: number, cars: number): { x:
 }
 
 export function newRace(options: RaceOptions): RaceState {
-  const trackId = options.track !== undefined && TRACK_IDS.includes(options.track) ? options.track : (TRACK_IDS[0] as TrackId);
+  const trackId = options.track !== undefined && RACE_TRACK_IDS.includes(options.track) ? options.track : (RACE_TRACK_IDS[0] as TrackId);
   const car = options.car !== undefined && CAR_IDS.includes(options.car) ? options.car : (CAR_IDS[0] as CarId);
   const laps = options.laps !== undefined && (LAP_CHOICES as readonly number[]).includes(options.laps) ? options.laps : DEFAULT_LAPS;
   const mode: Mode = isOneOf(options.mode, MODES) ? options.mode : 'race';
@@ -289,8 +294,10 @@ export function isValidState(value: unknown): value is RaceState {
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
     if (fromVersion !== 1 || !isObj(state) || !isObj(state.player)) return undefined;
-    const { player, lapEnds, ...rest } = state;
-    const next = { ...rest, v: STATE_VERSION, mode: 'time', difficulty: 'medium', cars: [{ ...player, lapEnds, lane: 0 }] };
+    const { player, lapEnds, track, ...rest } = state;
+    // Gates are numbered from the start/finish line, so the save keeps the layout it was made on.
+    const layout = typeof track === 'string' ? (V1_TRACKS[track] ?? track) : track;
+    const next = { ...rest, track: layout, v: STATE_VERSION, mode: 'time', difficulty: 'medium', cars: [{ ...player, lapEnds, lane: 0 }] };
     return isValidState(next) ? next : undefined;
   } catch {
     return undefined;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { carSpec } from '../src/cars';
 import { collideCars, DT, moveAll, NO_INPUT, type CarBody } from '../src/physics';
-import { COUNTDOWN_TICKS, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, RACE_TRACK_IDS, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { nearestSample } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
@@ -198,6 +198,49 @@ describe('migrateState', () => {
     expect(m.cars).toHaveLength(1);
     expect(m.cars[0]).toMatchObject({ car: 'racer', x: 4, nextGate: 4, lap: 1, lapEnds: [], lane: 0 });
     expect([m.tick, m.laps, m.autoThrottle, m.phase]).toEqual([400, 3, true, 'running']);
+    // It keeps the R1 layout of the track, whose gates its progress refers to.
+    expect(m.track).toBe('kids-room-1-r1');
+  });
+
+  it('keeps the R1 layout exactly: same geometry, start/finish line where R1 had it, never offered for new races', () => {
+    const r1 = trackById('kids-room-1-r1');
+    const now = trackById('kids-room-1');
+    expect(r1.centre.length).toBe(now.centre.length);
+    // Same ring of samples, rotated by 4 control points × 4 samples.
+    expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
+    expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
+    expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-1']);
+    expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-1');
+  });
+
+  it('counts the next lap of a migrated R1 race at the R1 line (no lap lost or added)', () => {
+    const t = trackById('kids-room-1-r1');
+    const m = migrateState({ ...v1, tick: 1300, lapEnds: [600, 1200], player: { ...v1.player, x: t.start.x, y: t.start.y, vx: 5, lap: 3, nextGate: 0 } }, 1)!;
+    let r = m;
+    for (let i = 0; i < 30 && r.phase === 'running'; i++) r = step(r, NO_INPUT);
+    expect(r.phase).toBe('finished');
+    expect(r.cars[0]!.lapEnds).toHaveLength(3);
+  });
+
+  it('covers every v1 phase: ready, countdown, mid-race, finished, and ended by the time cap', () => {
+    const states = [
+      { ...v1, phase: 'ready', tick: 0, player: { ...v1.player, x: 3.31, nextGate: 0, lap: 0, vx: 0 } },
+      { ...v1, phase: 'countdown', countdown: 90, tick: 0, player: { ...v1.player, x: 3.31, nextGate: 0, lap: 0, vx: 0 } },
+      { ...v1, phase: 'running', tick: 1300, lapEnds: [600, 1200], player: { ...v1.player, lap: 3, nextGate: 7 } },
+      { ...v1, phase: 'finished', tick: 1800, lapEnds: [600, 1200, 1800], player: { ...v1.player, lap: 4, nextGate: 1 } },
+      { ...v1, phase: 'finished', tick: 216000, lapEnds: [600], player: { ...v1.player, lap: 2, nextGate: 3 } }
+    ];
+    for (const old of states) {
+      const m = migrateState(old, 1);
+      expect(m, old.phase).toBeDefined();
+      expect(isValidState(m)).toBe(true);
+      expect([m!.phase, m!.tick, m!.countdown]).toEqual([old.phase, old.tick, old.countdown]);
+      expect(m!.cars[0]!.lapEnds).toEqual(old.lapEnds);
+      expect(m!.cars[0]!.lap).toBe(old.player.lap);
+      // A migrated race continues like a time trial: stepping it keeps it valid.
+      expect(isValidState(step(m!, NO_INPUT))).toBe(true);
+    }
   });
 
   it('rejects other versions and broken saves without throwing', () => {
