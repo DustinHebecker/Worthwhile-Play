@@ -143,6 +143,7 @@ export const TRAIN: Part = {
     {
       id: 'wagon',
       region: 'train',
+      whole: true,
       timeless: true,
       map: false,
       onEnter: [{}],

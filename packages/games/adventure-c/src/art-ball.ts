@@ -18,7 +18,7 @@ const WIDOW: Person = { coat: '#23202a', trim: '#8d8f96', hair: '#d9d7d2' };
 const BARMAN: Person = { coat: '#4a4038', trim: '#f3f0e6', hair: '#2b2320', apron: '#e9e2cc' };
 const BANDMASTER: Person = { coat: '#23252e', trim: '#f3f0e6', hair: '#8b8378' };
 const BOY: Person = { coat: '#8a2f35', trim: '#c9b06a', hair: '#7a4a2a', hat: 'cap' };
-const DANCING_CONSUL: Person = { ...CONSUL, coat: '#23252e' };
+export const DANCING_CONSUL: Person = { ...CONSUL, coat: '#23252e' };
 
 /** The sign of a card: a crown, a feathered cap, an empty frame. */
 const cardSign = (c: Card, x: number, y: number, k = 1): string => {
@@ -32,7 +32,7 @@ const cardSign = (c: Card, x: number, y: number, k = 1): string => {
 const playingCard = (c: Card, x: number, y: number, w: number, h: number, tilt = 0): SVGGElement =>
   g({ class: `advc-card-${c}`, transform: `rotate(${tilt} ${x + w / 2} ${y + h / 2})` }, path(`M${x + 12} ${y}h${w - 24}q12 0 12 12v${h - 24}q0 12 -12 12h${-w + 24}q-12 0 -12 -12v${-h + 24}q0 -12 12 -12Z`, PAPER, { stroke: INK, 'stroke-width': 4 }), line(cardSign(c, x + w / 2, y + h * 0.4, w / 130), c === 'king' ? '#a5402f' : c === 'knave' ? '#4f6a94' : INK, 5), line(`M${x + 24} ${y + h * 0.76}h${w - 48}M${x + 36} ${y + h * 0.84}h${w - 72}`, PAPER_D, 5), line(`M${x} ${y + h - 14}V${y + 12}q0 -12 12 -12h${w - 24}`, RIM, 3));
 /** Two flags of equal height: a sail before the wind, a sail turned away from it. */
-const flags = (x: number, y: number, k = 1): SVGGElement =>
+export const flags = (x: number, y: number, k = 1): SVGGElement =>
   g({}, line(seg(x, y, x, y + 200 * k) + seg(x + 150 * k, y, x + 150 * k, y + 200 * k), OAK_D, 7 * k), path(`M${x + 4} ${y + 8 * k}q${r1(50 * k)} ${r1(-14 * k)} ${r1(104 * k)} 0v${r1(80 * k)}q${r1(-54 * k)} ${r1(-14 * k)} ${r1(-104 * k)} 0Z`, '#cbb684', { stroke: INK, 'stroke-width': 3 }), path(`M${x + 154 * k} ${y + 8 * k}q${r1(50 * k)} ${r1(-14 * k)} ${r1(104 * k)} 0v${r1(80 * k)}q${r1(-54 * k)} ${r1(-14 * k)} ${r1(-104 * k)} 0Z`, '#b99a86', { stroke: INK, 'stroke-width': 3 }), line(`M${r1(x + 34 * k)} ${r1(y + 70 * k)}V${r1(y + 16 * k)}q${r1(40 * k)} ${r1(26 * k)} 0 ${r1(44 * k)}M${r1(x + 224 * k)} ${r1(y + 70 * k)}V${r1(y + 16 * k)}q${r1(-40 * k)} ${r1(26 * k)} 0 ${r1(44 * k)}`, INK, 4 * k));
 
 export function ferryDeck(state: S_): SVGGElement {
