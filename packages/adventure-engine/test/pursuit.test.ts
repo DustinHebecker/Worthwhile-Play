@@ -83,6 +83,23 @@ describe('pursuit: somebody follows by the shortest way', () => {
     expect(checkAdventure(town(PLACES, WAYS, 2, 2, { self: 'e', foe: 'e' })).errors.join()).toMatch(/ending|finish|complet/i);
   });
 
+  it('a step reads and writes both positions: the checker does not call them unset or unread, whatever the rules say', () => {
+    // No start value and no condition names them; only the steps do. A third flag stays unset and unread.
+    const plan = TOWN.scenes[0]!;
+    const quiet: Adventure = {
+      ...TOWN,
+      start: { scene: 'plan' },
+      flags: { ...TOWN.flags, idle: { max: 1 } },
+      scenes: [{ ...plan, hotspots: [{ id: 'walk', shape: box, timeless: true, on: { use: [{ then: [{ pursue: 'town', to: 'd' }] }] } }, { id: 'follower', shape: box, on: { examine: [{}] } }, { id: 'lever', shape: box, on: { use: [{ then: [{ set: 'shut', to: 1 }] }] } }] }]
+    };
+    const r = checkAdventure(quiet);
+    const about = (list: readonly string[]) => list.filter((x) => x.startsWith('flag '));
+    expect([about(r.errors), about(r.warnings)]).toEqual([['flag "idle" is never set'], ['flag "idle" is never read']]);
+    // Without a step nobody moves them, and a step of another plan does not count.
+    const still = checkAdventure({ ...quiet, scenes: [{ ...plan, hotspots: quiet.scenes[0]!.hotspots.filter((h) => h.id !== 'walk') }] });
+    expect(about(still.errors)).toEqual(['flag "self" is never set', 'flag "foe" is never set', 'flag "idle" is never set']);
+  });
+
   it('random plans: engine and checker take the same step; one way at most, nearer or not at all, never closer than he keeps by himself', () => {
     fc.assert(
       fc.property(fc.integer({ min: 3, max: 9 }), fc.array(fc.tuple(fc.nat(8), fc.nat(8)), { maxLength: 9 }), fc.integer({ min: 1, max: 3 }), fc.nat(8), fc.array(fc.nat(8), { maxLength: 14 }), (n, extra, keeps, foe, walk) => {

@@ -96,6 +96,9 @@ describe('P17: what rules change and what conditions read', () => {
     const withWater = compile({ ...room(), flags: { ...room().flags, sl: { max: 1 } }, networks: [{ id: 'w', basins: ['lit', 'left'], sluices: [{ flag: 'sl', from: 'lit', to: 'left' }] }] });
     expect(changedBy(withWater, { flow: 'w' })).toEqual(['flag:lit', 'flag:left']);
     const fight = compile({ ...room(), flags: { ...room().flags, 'hound-wounds': { max: 3 }, fatigue: { max: 3 }, 'hound-step': { max: 2 }, safe: { max: 1 } }, items: [...room().items, { id: 'gaff' }], duels: [{ ...HOUND, scene: 'room' }] });
+    const chase = compile({ ...room(), pursuits: [{ id: 'chase', places: ['a', 'b'], ways: [['a', 'b']], self: 'lit', foe: 'left', keeps: 1, shown: { scene: 'room', hs: 'follower' } }], scenes: room().scenes.map((x) => (x.id === 'room' ? { ...x, hotspots: [...x.hotspots, { id: 'follower', shape: box, on: { examine: [{}] } }] } : x)) });
+    expect(changedBy(chase, { pursue: 'chase', to: 'b' })).toEqual(['flag:lit', 'flag:left']);
+    expect(changedBy(chase, { pursue: 'none', to: 'b' })).toEqual([]);
     expect(changedBy(fight, { duel: 'hound', move: 'brace' })).toEqual(['flag:hound-wounds', 'flag:fatigue', 'flag:hound-step', 'flag:safe']);
   });
 
