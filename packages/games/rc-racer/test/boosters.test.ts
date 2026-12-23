@@ -1,0 +1,330 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { wantsBoost } from '../src/ai';
+import {
+  applyHit,
+  BOOSTERS,
+  driveMods,
+  HIT_KEEP,
+  moveRocket,
+  NO_BOOST,
+  OIL_RADIUS,
+  OIL_TICKS,
+  onOil,
+  PAD_RADIUS,
+  PAD_RESPAWN,
+  padPositions,
+  ROCKET_SPEED,
+  ROCKET_TICKS,
+  rocketHits,
+  SLICK_GRIP,
+  SPIN_TICKS,
+  SPRING_VZ,
+  tickBoost,
+  TURBO_TICKS,
+  TURBO_TOP,
+  useBooster,
+  type CarBoost,
+  type Rocket
+} from '../src/boosters';
+import { carSpec } from '../src/cars';
+import { DEFAULT_SURFACE, drive, DT, NO_INPUT, type CarBody } from '../src/physics';
+import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import type { Segment } from '../src/track';
+
+const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
+const boost = (o: Partial<CarBoost>): CarBoost => ({ ...NO_BOOST, ...o });
+const buggy = carSpec('buggy');
+const toGo = (s: RaceState): RaceState => {
+  let r = startCountdown(s);
+  for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+  return r;
+};
+const withCar = (s: RaceState, i: number, patch: Partial<CarState>): RaceState => ({ ...s, cars: s.cars.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
+
+describe('booster effects', () => {
+  it('turbo raises thrust and top speed for its duration; oil cuts grip', () => {
+    expect(driveMods(NO_BOOST)).toEqual({});
+    expect(driveMods(boost({ turbo: 5 }))).toEqual({ thrust: 7, top: TURBO_TOP });
+    expect(driveMods(boost({ slick: 1 }))).toEqual({ grip: SLICK_GRIP });
+    const normal = body({ vx: buggy.topSpeed });
+    const boosted = body({ vx: buggy.topSpeed });
+    for (let i = 0; i < 60; i++) {
+      drive(normal, buggy, { steer: 0, throttle: 1, brake: 0 }, DEFAULT_SURFACE, DT);
+      drive(boosted, buggy, { steer: 0, throttle: 1, brake: 0 }, DEFAULT_SURFACE, DT, driveMods(boost({ turbo: 60 })));
+    }
+    expect(normal.vx).toBeLessThanOrEqual(buggy.topSpeed + 1e-9);
+    expect(boosted.vx).toBeGreaterThan(buggy.topSpeed * 1.15);
+    expect(boosted.vx).toBeLessThanOrEqual(buggy.topSpeed * TURBO_TOP + 1e-9);
+    const grippy = body({ vy: 2 });
+    const slick = body({ vy: 2 });
+    drive(grippy, buggy, NO_INPUT, DEFAULT_SURFACE, DT);
+    drive(slick, buggy, NO_INPUT, DEFAULT_SURFACE, DT, driveMods(boost({ slick: 10 })));
+    expect(slick.vy).toBeGreaterThan(grippy.vy);
+  });
+
+  it('spring: a jump of about 0.25 m and 0.45 s, landing back on the ground; timers count down to 0', () => {
+    let b = useBooster(body({}), buggy, boost({ held: 'spring' }), 0).boost;
+    expect(b.held).toBeNull();
+    let top = 0;
+    let air = 0;
+    while (b.z > 0 && air < 200) {
+      b = tickBoost(b, DT);
+      top = Math.max(top, b.z);
+      air++;
+    }
+    expect(top).toBeCloseTo((SPRING_VZ * SPRING_VZ) / (2 * 9.81), 1);
+    expect(air).toBeGreaterThan(24);
+    expect(air).toBeLessThan(30);
+    expect([b.z, b.vz]).toEqual([0, 0]);
+    const t = tickBoost(boost({ turbo: 1, slick: 1, spin: 1 }), DT);
+    expect([t.turbo, t.slick, t.spin]).toEqual([0, 0, 0]);
+    expect(tickBoost(t, DT)).toEqual(t);
+  });
+
+  it('use: turbo starts, spring only from the ground, oil lands behind, rocket leaves ahead at speed; nothing while spinning', () => {
+    const car = body({ x: 1, y: 2, h: Math.PI / 2, vy: 3 });
+    expect(useBooster(car, buggy, boost({ held: 'turbo' }), 0).boost.turbo).toBe(TURBO_TICKS);
+    expect(useBooster(car, buggy, boost({ held: 'spring', z: 0.1, vz: 1 }), 0).boost.held).toBe('spring');
+    const oil = useBooster(car, buggy, boost({ held: 'oil' }), 0).oil!;
+    expect(oil.x).toBeCloseTo(1, 9);
+    expect(oil.y).toBeLessThan(2 - buggy.radius - OIL_RADIUS);
+    expect(oil.t).toBe(OIL_TICKS);
+    const rocket = useBooster(car, buggy, boost({ held: 'rocket' }), 2).rocket!;
+    expect(rocket.y).toBeGreaterThan(2 + buggy.radius);
+    expect(rocket.vy).toBeCloseTo(ROCKET_SPEED + 3, 9);
+    expect(rocket.owner).toBe(2);
+    expect(useBooster(car, buggy, boost({ held: 'rocket', spin: 3 }), 0)).toEqual({ boost: boost({ held: 'rocket', spin: 3 }) });
+    expect(useBooster(car, buggy, NO_BOOST, 0)).toEqual({ boost: NO_BOOST });
+  });
+});
+
+describe('rockets', () => {
+  const wallAt = (x: number): Segment => ({ ax: x, ay: -10, bx: x, by: 10 });
+  const rocket = (o: Partial<Rocket>): Rocket => ({ x: 0, y: 0, vx: ROCKET_SPEED, vy: 0, t: ROCKET_TICKS, owner: 0, bounced: false, ...o });
+
+  it('fly straight, bounce off the first wall and break at the second; expire after their time', () => {
+    let r: Rocket | null = rocket({});
+    r = moveRocket(r, [wallAt(5)], DT)!;
+    expect(r.x).toBeCloseTo(ROCKET_SPEED * DT, 9);
+    for (let i = 0; i < 40 && r && !r.bounced; i++) r = moveRocket(r, [wallAt(1)], DT);
+    expect(r!.bounced).toBe(true);
+    expect(r!.vx).toBeLessThan(0);
+    expect(r!.x).toBeLessThan(1);
+    let s: Rocket | null = r;
+    for (let i = 0; i < 40 && s; i++) s = moveRocket(s, [wallAt(1), wallAt(-1)], DT);
+    expect(s).toBeNull();
+    expect(moveRocket(rocket({ t: 1 }), [], DT)).toBeNull();
+  });
+
+  it('never pass through a wall, however fast (property)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 5, max: 60, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), (v, a) => {
+        let r: Rocket | null = rocket({ vx: v * Math.cos(a), vy: v * Math.sin(a) });
+        for (let i = 0; i < 30 && r; i++) {
+          r = moveRocket(r, [wallAt(1)], DT);
+          if (r) expect(r.x).toBeLessThan(1);
+        }
+      })
+    );
+  });
+
+  it('hit a car on the ground in their way, but not their own car at launch, cars in the air or spinning cars', () => {
+    const r = rocket({ x: 1, t: ROCKET_TICKS - 5, owner: 1 });
+    const car = body({ x: 1.1 });
+    expect(rocketHits(r, car, 0.15, NO_BOOST, 0)).toBe(true);
+    expect(rocketHits(r, car, 0.15, NO_BOOST, 1)).toBe(false);
+    expect(rocketHits({ ...r, t: ROCKET_TICKS - 40 }, car, 0.15, NO_BOOST, 1)).toBe(true);
+    expect(rocketHits(r, car, 0.15, boost({ z: 0.1 }), 0)).toBe(false);
+    expect(rocketHits(r, car, 0.15, boost({ spin: 3 }), 0)).toBe(false);
+    expect(rocketHits(r, body({ x: 1.3 }), 0.15, NO_BOOST, 0)).toBe(false);
+  });
+
+  it('a hit spins the car and leaves it 30 % of its speed', () => {
+    const car = body({ vx: 5, vy: 1 });
+    const b = applyHit(car, boost({ turbo: 50 }));
+    expect([car.vx, car.vy]).toEqual([5 * HIT_KEEP, 1 * HIT_KEEP]);
+    expect([b.spin, b.turbo]).toEqual([SPIN_TICKS, 0]);
+    expect(car.w).toBeGreaterThan(5);
+  });
+
+  it('oil catches cars on the ground near its centre only', () => {
+    const o = { x: 0, y: 0, t: 10 };
+    expect(onOil(body({ x: 0.2 }), 0.15, NO_BOOST, o)).toBe(true);
+    expect(onOil(body({ x: 0.4 }), 0.15, NO_BOOST, o)).toBe(false);
+    expect(onOil(body({ x: 0.1 }), 0.15, boost({ z: 0.05 }), o)).toBe(false);
+  });
+});
+
+describe('pads in a race', () => {
+  const track = trackById('kids-room-1');
+
+  it('lie on the road, fully inside the barriers', () => {
+    expect(track.pads.length).toBeGreaterThan(0);
+    padPositions(track, track.pads).forEach((p, k) => {
+      expect(Math.abs(track.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(track.width / 2);
+      expect(Number.isFinite(p[0]) && Number.isFinite(p[1])).toBe(true);
+    });
+    // Each row offers different boosters.
+    const rows = new Map<number, Set<string>>();
+    for (const p of track.pads) rows.set(p.sample, (rows.get(p.sample) ?? new Set()).add(p.kind));
+    for (const kinds of rows.values()) expect(kinds.size).toBe(3);
+  });
+
+  it('give the shown booster to a car that drives over them, then refill after a while', () => {
+    const s = toGo(newRace({ seed: 1, opponents: 1 }));
+    const [px, py] = padPositions(track, track.pads)[0]!;
+    let r = withCar(s, 0, { x: px - 0.05, y: py, h: 0, vx: 2, vy: 0 });
+    r = withCar(r, 1, { x: px - 3, y: py - 0.3 });
+    r = step(r, NO_INPUT);
+    expect(r.cars[0]!.boost.held).toBe(track.pads[0]!.kind);
+    expect(r.pads[0]).toBe(PAD_RESPAWN);
+    // A car that already holds a booster leaves the next pad alone.
+    let t = withCar(r, 0, { x: px, y: py, vx: 0 });
+    t = { ...t, pads: t.pads.map(() => 0) };
+    const again = step(t, NO_INPUT);
+    expect(again.cars[0]!.boost.held).toBe(track.pads[0]!.kind);
+    expect(again.pads[0]).toBe(0);
+    // Refill.
+    let u = r;
+    for (let i = 0; i < PAD_RESPAWN; i++) u = { ...u, pads: u.pads.map((p) => Math.max(0, p - 1)) };
+    expect(u.pads[0]).toBe(0);
+  });
+
+  it('random mode: the drawn booster comes from the seed, with equal odds for every car (about 25 % each)', () => {
+    const counts = new Map<string, number>(BOOSTERS.map((b) => [b, 0]));
+    const [px, py] = padPositions(track, track.pads)[4]!;
+    for (let seed = 0; seed < 400; seed++) {
+      const s = toGo(newRace({ seed, opponents: 1, pickups: 'random' }));
+      // Seat each car on the pad in turn: car index must not matter.
+      const who = seed % 2;
+      let r = withCar(s, who, { x: px, y: py, vx: 0, vy: 0 });
+      r = withCar(r, 1 - who, { x: px - 3, y: py });
+      const after = step(r, NO_INPUT);
+      const held = after.cars[who]!.boost.held!;
+      counts.set(held, counts.get(held)! + 1);
+      // Reproducible.
+      expect(step(r, NO_INPUT).cars[who]!.boost.held).toBe(held);
+    }
+    for (const n of counts.values()) {
+      expect(n).toBeGreaterThan(70);
+      expect(n).toBeLessThan(130);
+    }
+  });
+
+  it('are off in time trials and when switched off', () => {
+    expect(newRace({ seed: 1, mode: 'time', pickups: 'fixed' })).toMatchObject({ pickups: 'off', pads: [] });
+    expect(newRace({ seed: 1, pickups: 'off' })).toMatchObject({ pickups: 'off', pads: [] });
+    expect(newRace({ seed: 1 })).toMatchObject({ pickups: 'fixed' });
+    expect(newRace({ seed: 1 }).pads).toHaveLength(track.pads.length);
+  });
+});
+
+describe('boosters in a race', () => {
+  const track = trackById('kids-room-1');
+  const solo = (patch: Partial<CarState>, extra: Partial<RaceState> = {}) => {
+    const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
+    return { ...withCar(withCar(s, 0, patch), 1, { x: track.start.x - 2.5, y: track.start.y }), ...extra };
+  };
+
+  it('a spring jump carries a car over oil without slipping', () => {
+    const s = solo({ x: 4, y: 1.05, h: 0, vx: 4, vy: 0, boost: boost({ held: 'spring' }) }, { oil: [{ x: 4.6, y: 1.05, t: 100 }] });
+    let r = step(s, { ...NO_INPUT, boost: true });
+    let slipped = false;
+    for (let i = 0; i < 15; i++) {
+      r = step(r, NO_INPUT);
+      if (r.cars[0]!.boost.slick > 0) slipped = true;
+    }
+    expect(r.cars[0]!.x).toBeGreaterThan(4.7);
+    expect(slipped).toBe(false);
+    // Without the jump the same car slips.
+    let g = solo({ x: 4, y: 1.05, h: 0, vx: 4, vy: 0 }, { oil: [{ x: 4.6, y: 1.05, t: 100 }] });
+    for (let i = 0; i < 15; i++) g = step(g, NO_INPUT);
+    expect(g.cars[0]!.boost.slick).toBeGreaterThan(0);
+  });
+
+  it('a fired rocket hits the car ahead, which spins and slows', () => {
+    const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
+    let r = withCar(s, 0, { x: 3.4, y: 1.05, h: 0, vx: 2, vy: 0, boost: boost({ held: 'rocket' }) });
+    r = withCar(r, 1, { x: 5.4, y: 1.05, h: 0, vx: 2, vy: 0 });
+    r = step(r, { ...NO_INPUT, boost: true });
+    expect(r.rockets).toHaveLength(1);
+    let hit = false;
+    for (let i = 0; i < 30 && !hit; i++) {
+      r = step(r, NO_INPUT);
+      hit = r.cars[1]!.boost.spin > 0;
+    }
+    expect(hit).toBe(true);
+    expect(r.rockets).toHaveLength(0);
+    expect(Math.hypot(r.cars[1]!.vx, r.cars[1]!.vy)).toBeLessThan(2);
+    expect(isValidState(r)).toBe(true);
+  });
+
+  it('computer drivers use boosters by simple, visible rules', () => {
+    const car = body({ x: 4, y: 1.05, h: 0 });
+    const view = { held: null, airborne: false, others: [], oil: [] } as const;
+    expect(wantsBoost(car, track, { ...view, held: 'turbo' })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'turbo', airborne: true })).toBe(false);
+    expect(wantsBoost(car, track, view)).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'spring' })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 4.8, y: 1.05 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 3.5, y: 1.05 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 2.5, y: 1.1 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 6, y: 1.05 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 7, y: 1.2 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 5, y: 2 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 11, y: 1.05 }] })).toBe(false);
+    // Turbo waits before a bend (the hairpin after the straight).
+    const late = body({ x: 6.9, y: 1.05, h: 0 });
+    expect(wantsBoost(late, track, { ...view, held: 'turbo' })).toBe(false);
+  });
+
+  it('keeps every state valid through a full race with boosters and four cars (property over seeds)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 1000 }), fc.constantFrom('fixed' as const, 'random' as const), (seed, pickups) => {
+        let r = toGo(newRace({ seed, pickups, difficulty: 'hard' }));
+        for (let i = 0; i < 900; i++) {
+          r = step(r, { steer: Math.sin(i / 40), throttle: 1, brake: 0, boost: i % 120 === 0 });
+          if (i % 150 === 0) expect(isValidState(r)).toBe(true);
+        }
+        expect(isValidState(JSON.parse(JSON.stringify(r)))).toBe(true);
+      }),
+      { numRuns: 8 }
+    );
+  });
+});
+
+describe('migration to version 3', () => {
+  it('gives an R2 race boosters-off fields, so it continues exactly as before', () => {
+    const v3 = newRace({ seed: 5, pickups: 'off' });
+    const { pickups: _p, pads: _d, oil: _o, rockets: _r, rng: _g, ...rest } = v3;
+    const v2 = { ...rest, v: 2, cars: v3.cars.map(({ boost: _b, ...c }) => c) };
+    const m = migrateState(v2, 2)!;
+    expect(isValidState(m)).toBe(true);
+    expect(m).toMatchObject({ pickups: 'off', pads: [], oil: [], rockets: [], rng: 5 });
+    expect(m.cars.every((c) => c.boost.held === null)).toBe(true);
+    expect(migrateState({ ...v2, cars: 'x' }, 2)).toBeUndefined();
+    expect(migrateState(v2, 4)).toBeUndefined();
+  });
+
+  it('rejects broken booster fields', () => {
+    const s = newRace({ seed: 5 });
+    const bad: unknown[] = [
+      { ...s, pickups: 'lottery' },
+      { ...s, mode: 'time', cars: s.cars.slice(0, 1), pickups: 'fixed' },
+      { ...s, pads: [] },
+      { ...s, pads: s.pads.map(() => -1) },
+      { ...s, oil: [{ x: 0, y: 0, t: 0 }] },
+      { ...s, oil: [{ x: 1e9, y: 0, t: 5 }] },
+      { ...s, rockets: [{ x: 3, y: 1, vx: 1, vy: 0, t: 5, owner: 9, bounced: false }] },
+      { ...s, rockets: [{ x: 3, y: 1, vx: 1, vy: 0, t: 5, owner: 0, bounced: 'no' }] },
+      { ...s, rng: -1 },
+      withCar(s, 0, { boost: { ...NO_BOOST, held: 'banana' as never } }),
+      withCar(s, 0, { boost: { ...NO_BOOST, z: -1 } }),
+      withCar(s, 0, { boost: { ...NO_BOOST, turbo: 999 } }),
+      withCar(s, 0, { boost: null as never })
+    ];
+    for (const b of bad) expect(isValidState(b)).toBe(false);
+    expect(isValidState({ ...s, rockets: [{ x: 3, y: 1, vx: 1, vy: 0, t: 5, owner: 0, bounced: true }] })).toBe(true);
+  });
+});
