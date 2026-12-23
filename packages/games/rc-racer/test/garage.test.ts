@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CAR_IDS, carSpec } from '../src/cars';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods } from '../src/garage';
-import { collideCars, NO_INPUT, type CarBody } from '../src/physics';
+import { collideCars, moveAll, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, type RaceState } from '../src/rules';
 import { SURFACES, type SurfaceId } from '../src/track';
 
@@ -78,6 +78,27 @@ describe('contact between cars of different weight', () => {
         expect(ma * a.x + mb * b.x).toBeCloseTo(centre, 9);
       })
     );
+  });
+
+  it('exchanges only the part of the speed along the line between the centres, whatever its direction', () => {
+    // The line between the centres points 3:4; the closing speed is (1, 0) · (0.6, 0.8) − (0, −1) · (0.6, 0.8) = 1.4.
+    const a = body({ vx: 1 });
+    const b = body({ x: 0.12, y: 0.16, vy: -1 });
+    collideCars(a, 0.15, b, 0.15, 1, 3);
+    const j = 1.3 * 1.4;
+    expect([a.vx, a.vy]).toEqual([expect.closeTo(1 - j * 0.75 * 0.6, 12), expect.closeTo(-j * 0.75 * 0.8, 12)]);
+    expect([b.vx, b.vy]).toEqual([expect.closeTo(j * 0.25 * 0.6, 12), expect.closeTo(-1 + j * 0.25 * 0.8, 12)]);
+  });
+
+  it('a car in the air passes over another, whichever of the two it is', () => {
+    for (const ghost of [[true, false], [false, true]]) {
+      const cars = [body({}), body({ x: 0.1 })];
+      moveAll(cars, [0.15, 0.15], [], 1 / 60, ghost);
+      expect(cars.map((c) => c.x)).toEqual([0, 0.1]);
+    }
+    const touching = [body({}), body({ x: 0.1 })];
+    moveAll(touching, [0.15, 0.15], [], 1 / 60, [false, false]);
+    expect(touching[1]!.x - touching[0]!.x).toBeCloseTo(0.3, 12);
   });
 
   it('the lighter car gives way more', () => {

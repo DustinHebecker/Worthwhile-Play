@@ -47,6 +47,14 @@ describe('stored races', () => {
     expect(interpretSave(stored(s, STATE_VERSION), game)).toMatchObject({ status: 'ok', migrated: false, save: { state: s } });
   });
 
+  it('of version 3 keep the boosters held, on the pads and on the track', () => {
+    const race = newRace({ seed: 1, opponents: 1, pickups: 'random' });
+    const cars = race.cars.map((c) => ({ ...c, boost: { ...c.boost, held: 'oil' as const } }));
+    const old = asV3({ ...race, cars, pads: race.pads.map(() => 40), oil: [{ x: 4, y: 1, t: 90 }], rng: 123 });
+    const r = interpretSave(stored(old, 3), game);
+    expect(r.status === 'ok' && r.save.state).toEqual({ ...old, v: STATE_VERSION, mods: STANDARD_MODS });
+  });
+
   it.each([
     ['version 3 race', asV3(running('race')), 3],
     ['version 2 race', asV2(running('race')), 2],
