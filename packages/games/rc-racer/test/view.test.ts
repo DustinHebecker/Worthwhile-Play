@@ -96,7 +96,7 @@ describe('letter keys', () => {
     for (const key of ['ц', 'Ц', 'ص', 'ㅈ', 'Process']) expect(keyOf({ key, code: 'KeyW' })).toBe('w');
     expect(keyOf({ key: 'w', code: 'KeyZ' })).toBe('w');
     expect(keyOf({ key: 'z', code: 'KeyW' })).toBe('z');
-    expect(keyOf({ key: 'P', code: 'KeyP' })).toBe('P');
+    expect(keyOf({ key: 'P', code: 'KeyP' })).toBe('p');
     for (const key of ['ArrowUp', ' ', 'Escape', 'Enter']) expect(keyOf({ key, code: key === ' ' ? 'Space' : key })).toBe(key);
   });
 });

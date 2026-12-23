@@ -4,7 +4,7 @@
  * lap, and every 2 s of driving; a restored race starts paused. Without WebGL the game shows a message (no crash).
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { padPositions, PICKUP_MODES } from './boosters';
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
@@ -55,26 +55,21 @@ const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as Race
 const KEYS: Readonly<Record<string, keyof Held>> = {
   ArrowLeft: 'left',
   a: 'left',
-  A: 'left',
   ArrowRight: 'right',
   d: 'right',
-  D: 'right',
   ArrowUp: 'throttle',
   w: 'throttle',
-  W: 'throttle',
   ArrowDown: 'brake',
-  s: 'brake',
-  S: 'brake'
+  s: 'brake'
 };
 
 /**
- * The key's letter. Layouts without Latin letters (Cyrillic, Arabic, Korean, Hindi …) and active input methods report
- * another `key`; there the letter printed on the physical key counts, so WASD, P and C work with them too.
+ * The key's letter on any keyboard layout (`shortcutKey`), also while an input method (Japanese, Chinese, Korean) takes
+ * the key and the browser reports "Process": driving is no text entry, so the physical key counts there.
  */
 export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
-  if (/^[a-z]$/i.test(e.key)) return e.key;
-  const physical = /^Key([A-Z])$/.exec(e.code);
-  return physical ? (physical[1] as string).toLowerCase() : e.key;
+  const physical = e.key === 'Process' ? /^Key([A-Z])$/.exec(e.code) : null;
+  return physical ? (physical[1] as string).toLowerCase() : shortcutKey(e);
 }
 
 interface Held {
@@ -443,11 +438,11 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       e.preventDefault();
       return;
     }
-    if (keyOf(e) === 'p' || keyOf(e) === 'P' || e.key === 'Escape') {
+    if (keyOf(e) === 'p' || e.key === 'Escape') {
       if (paused) unpause();
       else pauseRace();
       e.preventDefault();
-    } else if (keyOf(e) === 'c' || keyOf(e) === 'C') {
+    } else if (keyOf(e) === 'c') {
       cycleCamera();
       e.preventDefault();
     } else if (e.key === ' ' && state.phase === 'running' && !paused) {
