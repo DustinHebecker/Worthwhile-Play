@@ -96,7 +96,7 @@ const wayIn = (id: 'to-gallery' | 'to-garden' | 'to-ballroom', to: string, befor
 const hook = (c: Cover): Hotspot => ({ id: `hook-${c}`, shape: S.cloakroom[`hook-${c}`], ...(c === 'dancer' ? { visible: got('opera-cloak') } : {}), timeless: true, on: { use: [{ when: wears(c) }, { then: [{ set: 'ball-cover', to: COVERS.indexOf(c) + 1 }] }] } });
 const wayOut = (id: 'out-gallery' | 'out-garden' | 'out-ballroom', shape: Shape): Hotspot => ({ id, shape, timeless: true, on: { use: [{ then: [DOOR, { go: 'cloakroom' }] }] } });
 
-type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'deductions' | 'goals' | 'chapters' | 'endings'> & Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
+type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'deductions' | 'goals' | 'chapters'> & Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
 
 export const BALL: Part = {
   flags: {
@@ -142,7 +142,7 @@ export const BALL: Part = {
         {
           id: 'to-steps',
           shape: S.cloakroom['to-steps'],
-          on: { use: [{ when: not({ knows: 'same-night' }) }, { when: not(wears('dancer')) }, { then: [...NEXT_EVENING, { set: 'ball-done', to: 1 }] }] }
+          on: { use: [{ when: not({ knows: 'same-night' }) }, { when: not(wears('dancer')) }, { then: [...NEXT_EVENING, { set: 'ball-done', to: 1 }, { go: 'watch-bench' }] }] }
         }
       ]
     },
@@ -202,8 +202,6 @@ export const BALL: Part = {
     { id: 'leave-ball', active: { knows: 'same-night' }, done: { flag: 'ball-done' } }
   ],
   chapters: [{ id: 'embassy-ball', done: { flag: 'ball-done' } }],
-  // Provisional: chapter 11 (the interrogation) goes on from here with a migration.
-  endings: [{ id: 'ball-end', when: { flag: 'ball-done' } }],
   duels: [
     {
       id: 'porter-again',

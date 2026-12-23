@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type AdventureState } from '@wp/adventure-engine';
 import { nobodyArt, SCENE_IDS } from '../src/art';
 import { SUSPECTS, VERSIONS } from '../src/copy';
+import { SHEETS, TURNS } from '../src/night';
 import { RINGS } from '../src/papers';
 import { ADVENTURE_C } from '../src/structure';
+import { HALVES, PAPERS_ON_TABLE, SIDES } from '../src/table';
 import { PLACES as TOWN } from '../src/town';
 import { EDGES, PLACES, ROUND, STOPS_FROM_TOP } from '../src/train';
+import { ANSWERS } from '../src/watch';
 import { WALKTHROUGH } from './walkthrough';
 
 describe('Adventure C art', () => {
@@ -141,5 +144,41 @@ describe('Adventure C art', () => {
     for (const id of ['cloakroom', 'gallery', 'winter-garden', 'ballroom']) expect([0, 3].map((n) => there(id, at({ dark: n }), 'dark')), id).toEqual([false, true]);
     expect(new Set([2, 3, 4, 5].map((n) => draw('cloakroom', at({ dark: n })).querySelector('.advc-doors-dark')!.innerHTML)).size).toBe(4);
     expect([0, 1].map((n) => attr('gallery', at({ dark: n }), 'lever', 'data-down'))).toEqual(['0', '1']);
+  });
+
+  it('the harbour watch: the form fills line by line, a used answer is ticked, the coat comes off at the end', () => {
+    expect([0, 1, 2, 3, 4, 5].map((n) => attr('question-room', at({ 'form-line': n }), 'record', 'data-line'))).toEqual(['0', '1', '2', '3', '4', '5']);
+    expect(new Set([0, 1, 2, 3, 4, 5].map((n) => draw('question-room', at({ 'form-line': n })).querySelector('.advc-record')!.innerHTML)).size).toBe(6);
+    for (const a of ANSWERS) expect([0, 1].map((n) => attr('question-room', at({ [`said-${a}`]: n }), `say-${a}`, 'data-said')), a).toEqual(['0', '1']);
+    expect([4, 5].map((n) => [there('question-room', at({ 'form-line': n }), 'say-nobody'), there('question-room', at({ 'form-line': n }), 'coat-off')])).toEqual([[true, false], [false, true]]);
+  });
+
+  it('the office at night: the cat on the pile or by the stove; three letters, four turns of the card, twelve pictures; the messenger when it is time', () => {
+    expect([0, 1].map((n) => attr('night-room', at({ 'cat-moved': n }), 'cat', 'data-at'))).toEqual(['pile', 'stove']);
+    const cards = SHEETS.flatMap((_, a) => TURNS.map((_t, b) => draw('night-room', at({ 'cat-moved': 1, 'grille-laid': 1, 'on-top': a, 'grille-turn': b })).querySelector('.advc-grille')!));
+    expect(cards.map((e) => `${e.getAttribute('data-sheet')} ${e.getAttribute('data-turn')}`)).toEqual(SHEETS.flatMap((a) => TURNS.map((b) => `${a} ${b}`)));
+    expect(new Set(cards.map((e) => e.innerHTML)).size).toBe(12);
+    expect(there('night-room', at({ 'cat-moved': 1, 'grille-laid': 1 }, [], ['borrowed-words']), 'grille')).toBe(false);
+    expect([at({}), at({}, [], ['registrar-reason'])].map((s) => there('night-room', s, 'night-messenger'))).toEqual([false, true]);
+    expect([at({}), at({}, ['grille']), at({}, [], [], ['grille'])].map((s) => there('night-registry', s, 'label-card'))).toEqual([true, false, false]);
+    const says = [0, 1, 2, 3].map((n) => draw('lamp-registry', at({ 'registrar-says': n })).querySelector('.advc-lamp-registrar')!);
+    expect(says.map((e) => e.getAttribute('data-says'))).toEqual(['labels', 'words', 'silence', 'paper']);
+    expect(new Set(says.map((e) => e.innerHTML)).size).toBe(4);
+    expect(attr('lamp-registry', at({ 'owned-up': 1 }), 'lamp-registrar', 'data-says')).toBe('owns');
+  });
+
+  it('the round table: every paper has its own back at every place; eighty lamps once both have a half', () => {
+    for (const p of SIDES) {
+      const papers = PAPERS_ON_TABLE.map((_, n) => draw('round-table', at({ [`lay-${p}`]: n })).querySelector(`.advc-place-${p}`)!);
+      const halves = HALVES.map((_, n) => draw('round-table', at({ 'table-round': 2, [`lay-${p}`]: n })).querySelector(`.advc-place-${p}`)!);
+      expect(papers.map((e) => e.getAttribute('data-paper'))).toEqual([...PAPERS_ON_TABLE]);
+      expect(halves.map((e) => e.getAttribute('data-paper'))).toEqual([...HALVES]);
+      expect(new Set([...papers, ...halves.slice(1)].map((e) => e.innerHTML)).size, p).toBe(6);
+    }
+    expect([0, 1, 2].map((n) => attr('round-table', at({ 'table-round': n, 'lay-middle': 1 }), 'place-middle', 'data-paper'))).toEqual(['love', 'love', 'book']);
+    expect([0, 1, 2, 3].map((n) => attr('round-table', at({ 'table-round': n }), 'strait', 'data-lit'))).toEqual(['0', '0', '0', '1']);
+    expect([2, 3].map((n) => there('round-table', at({ 'table-round': n }), 'bell'))).toEqual([true, false]);
+    // After the ball you are yourself again.
+    expect(attr('last-evening', at({ 'ball-done': 1, 'ball-cover': 1, 'tuner-cover': 1 }), 'you', 'data-as')).toBe('clerk');
   });
 });
