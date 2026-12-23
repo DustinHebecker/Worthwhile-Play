@@ -1,0 +1,146 @@
+/**
+ * Track format (data) and its compilation into geometry the simulation uses: a closed centreline (control points,
+ * Catmull-Rom spline) with a width; walls are the offset polylines, checkpoint gates are segments across the road.
+ * Pure arithmetic only (no trigonometry), so a compiled track is identical on every engine.
+ */
+export type Vec2 = readonly [number, number];
+
+export interface TrackDef {
+  readonly id: string;
+  /** Closed centreline control points (x, y) in metres, driven in this order. */
+  readonly points: readonly Vec2[];
+  /** Road width in metres (wall to wall). */
+  readonly width: number;
+  /** Number of checkpoint gates per lap, evenly spread; gate 0 is the start/finish line. */
+  readonly gates: number;
+  /** Spline samples per control-point span. */
+  readonly samplesPerSpan?: number;
+}
+
+export interface Segment {
+  readonly ax: number;
+  readonly ay: number;
+  readonly bx: number;
+  readonly by: number;
+}
+
+export interface CompiledTrack {
+  readonly id: string;
+  readonly width: number;
+  /** Centreline samples. */
+  readonly centre: readonly Vec2[];
+  /** Unit tangents per sample (driving direction). */
+  readonly tangent: readonly Vec2[];
+  readonly left: readonly Vec2[];
+  readonly right: readonly Vec2[];
+  /** All wall segments (left polyline, then right polyline). */
+  readonly walls: readonly Segment[];
+  /** Gate segments from left to right wall; gate 0 is the start/finish line. */
+  readonly gates: readonly Segment[];
+  /** Centreline sample index of each gate. */
+  readonly gateSample: readonly number[];
+  /** Start position (behind gate 0) and heading as a unit vector. */
+  readonly start: { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number };
+  /** Axis-aligned bounds of the walls. */
+  readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
+}
+
+const catmull = (p0: number, p1: number, p2: number, p3: number, t: number): number => {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+};
+
+const at = <T>(list: readonly T[], i: number): T => list[((i % list.length) + list.length) % list.length] as T;
+
+export function compileTrack(def: TrackDef): CompiledTrack {
+  const per = def.samplesPerSpan ?? 8;
+  const n = def.points.length;
+  const centre: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = at(def.points, i - 1);
+    const p1 = at(def.points, i);
+    const p2 = at(def.points, i + 1);
+    const p3 = at(def.points, i + 2);
+    for (let s = 0; s < per; s++) {
+      const t = s / per;
+      centre.push([catmull(p0[0], p1[0], p2[0], p3[0], t), catmull(p0[1], p1[1], p2[1], p3[1], t)]);
+    }
+  }
+  const m = centre.length;
+  const half = def.width / 2;
+  const tangent: Vec2[] = [];
+  const left: Vec2[] = [];
+  const right: Vec2[] = [];
+  for (let i = 0; i < m; i++) {
+    const a = at(centre, i - 1);
+    const b = at(centre, i + 1);
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const tx = dx / len;
+    const ty = dy / len;
+    tangent.push([tx, ty]);
+    const c = at(centre, i);
+    // Left normal of the driving direction is (-ty, tx).
+    left.push([c[0] - ty * half, c[1] + tx * half]);
+    right.push([c[0] + ty * half, c[1] - tx * half]);
+  }
+  const walls: Segment[] = [];
+  for (const side of [left, right]) {
+    for (let i = 0; i < m; i++) {
+      const a = at(side, i);
+      const b = at(side, i + 1);
+      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
+    }
+  }
+  const gateSample: number[] = [];
+  const gates: Segment[] = [];
+  for (let g = 0; g < def.gates; g++) {
+    const i = Math.floor((g * m) / def.gates);
+    gateSample.push(i);
+    const l = at(left, i);
+    const r = at(right, i);
+    gates.push({ ax: l[0], ay: l[1], bx: r[0], by: r[1] });
+  }
+  const c0 = at(centre, 0);
+  const t0 = at(tangent, 0);
+  const back = Math.min(0.5, half);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of [...left, ...right]) {
+    minX = Math.min(minX, p[0]);
+    minY = Math.min(minY, p[1]);
+    maxX = Math.max(maxX, p[0]);
+    maxY = Math.max(maxY, p[1]);
+  }
+  return {
+    id: def.id,
+    width: def.width,
+    centre,
+    tangent,
+    left,
+    right,
+    walls,
+    gates,
+    gateSample,
+    start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
+    bounds: { minX, minY, maxX, maxY }
+  };
+}
+
+/** Index of the centreline sample nearest to (x, y) (linear scan; tracks have a few hundred samples). */
+export function nearestSample(track: CompiledTrack, x: number, y: number): number {
+  let best = 0;
+  let bestD = Infinity;
+  track.centre.forEach((c, i) => {
+    const d = (c[0] - x) ** 2 + (c[1] - y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
