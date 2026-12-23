@@ -262,7 +262,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
 - **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
 - **R7** (done, see §21): garage with tyres, gearing and weight.
-- **Before leaving the preview**: the other 14 languages, frame rate on real phones.
+- **R8** (done, see §22): all 16 languages; letter keys on every keyboard layout.
+- **Before leaving the preview**: frame rate on real phones; a native reader's look at the translations.
 - **Later, optional**: on-board and driver's-stand cameras; suspension and body colours (§3).
 
 ## 14. Owner answers (2026-12-23)
@@ -445,3 +446,15 @@ unlocked or collected.
 - **Tests**: `garage.test.ts` (trade-offs, momentum and energy as a property, parts in a race, junk values),
   `garage.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
   path; e2e: chosen parts are fitted and survive a reload.
+
+## 22. R8 as built (2026-12-23): all 16 languages
+
+- **Texts**: `src/locales/<locale>.ts`, one file per locale, typed against the English keys (118 each). Placeholders, key
+  names and the numbers in "3 laps" and "2 cars" were compared with the English by script. The translations were written by
+  the agent and **not checked by native speakers**.
+- **Letter keys on every layout** (`keyOf`): on Cyrillic, Arabic, Korean or Hindi layouts and with an active input method,
+  WASD, P and C did nothing, because the browser reports another `key`. There the physical key counts now; on Latin
+  layouts (AZERTY, QWERTZ) still the label. Shortcuts with Ctrl, Cmd or Alt are left to the browser.
+- **Layout check** (Chromium, 412 and 320 px wide, all 16 locales: start screen, race, pause): nothing overflows or is cut
+  off, no console errors. In Arabic the panels mirror; the steering arrows keep pointing where they steer.
+- The game stays a preview (`status: 'preview'`).
