@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   boxesOnGoals,
   canRestart,
@@ -316,7 +316,7 @@ export function createSokoban(context: GameContext): GameInstance<SokobanState> 
     const target = event.target as Element | null;
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) return;
     if (event.ctrlKey || event.metaKey) {
-      if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (shortcutKey(event) === 'z' && !event.shiftKey) {
         event.preventDefault();
         onUndo();
       }
@@ -326,7 +326,7 @@ export function createSokoban(context: GameContext): GameInstance<SokobanState> 
     if (direction) {
       event.preventDefault();
       onMove(direction);
-    } else if (event.key === 'Backspace' || event.key === 'u' || event.key === 'U') {
+    } else if (event.key === 'Backspace' || shortcutKey(event) === 'u') {
       event.preventDefault();
       onUndo();
     }

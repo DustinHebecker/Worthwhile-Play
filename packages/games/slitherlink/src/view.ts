@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   LINE,
   NO_CLUE,
@@ -258,7 +258,7 @@ export function createSlitherlink(context: GameContext): GameInstance<Slitherlin
     const r = Number(el.dataset.r);
     const c = Number(el.dataset.c);
     focus = [r, c];
-    if ((event.ctrlKey || event.metaKey) && (event.key === 'z' || event.key === 'Z')) {
+    if ((event.ctrlKey || event.metaKey) && shortcutKey(event) === 'z') {
       event.preventDefault();
       return runUndo();
     }

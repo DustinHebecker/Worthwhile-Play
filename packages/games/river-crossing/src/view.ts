@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions, type Translator } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   applyCrossing,
   canRestart,
@@ -493,11 +493,11 @@ export function createRiverCrossing(context: GameContext): GameInstance<RiverSta
     if (paused || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target as Element | null;
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) return;
-    const key = event.key.toLowerCase();
-    if (key === 'c' || event.code === 'KeyC') {
+    const key = shortcutKey(event);
+    if (key === 'c') {
       event.preventDefault();
       onCross();
-    } else if (key === 'u' || event.code === 'KeyU') {
+    } else if (key === 'u') {
       event.preventDefault();
       onUndo();
     }

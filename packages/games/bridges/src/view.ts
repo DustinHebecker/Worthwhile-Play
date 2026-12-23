@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   canUndo,
   check,
@@ -302,7 +302,7 @@ export function createBridges(context: GameContext): GameInstance<BridgesState> 
     const i = islandOf(event.target);
     if (i === null) return;
     suppressClick = false;
-    if ((event.ctrlKey || event.metaKey) && (event.key === 'z' || event.key === 'Z')) {
+    if ((event.ctrlKey || event.metaKey) && shortcutKey(event) === 'z') {
       event.preventDefault();
       return runUndo();
     }

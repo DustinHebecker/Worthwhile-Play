@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, gridKeyboard, h } from '@wp/ui';
+import { announce, clear, gridKeyboard, h, shortcutKey } from '@wp/ui';
 import {
   DIRS,
   PIECE_KINDS,
@@ -703,13 +703,13 @@ export function createLaserCircuit(context: GameContext): GameInstance<LaserStat
     const target = event.target as HTMLElement | null;
     if (target instanceof HTMLSelectElement || target instanceof HTMLInputElement) return;
     if (event.ctrlKey || event.metaKey) {
-      if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (shortcutKey(event) === 'z' && !event.shiftKey) {
         event.preventDefault();
         onUndo();
       }
       return;
     }
-    const key = event.key.toLowerCase();
+    const key = shortcutKey(event);
     if (key === 'u') {
       event.preventDefault();
       onUndo();

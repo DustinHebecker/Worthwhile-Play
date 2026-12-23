@@ -70,3 +70,18 @@ export function gridKeyboard(container: HTMLElement, columns: number, selector =
   container.addEventListener('keydown', onKey);
   return () => container.removeEventListener('keydown', onKey);
 }
+
+/**
+ * The letter a keyboard shortcut means, in lower case, on any keyboard layout: the typed letter when it is a Latin one
+ * (so AZERTY or QWERTZ users press the key that shows the letter), else the letter of the physical key (`KeyW` → `w`)
+ * on Cyrillic, Arabic, Korean, Hindi or Greek layouts, where `key` is not Latin. Anything else is returned unchanged.
+ * Only for shortcuts, never for text entry.
+ */
+export function shortcutKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  if (/^[a-z]$/i.test(event.key)) return event.key.toLowerCase();
+  if (event.key.length === 1) {
+    const physical = /^Key([A-Z])$/.exec(event.code);
+    if (physical) return (physical[1] as string).toLowerCase();
+  }
+  return event.key;
+}

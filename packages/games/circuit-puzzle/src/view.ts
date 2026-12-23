@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, gridKeyboard, h } from '@wp/ui';
+import { announce, clear, gridKeyboard, h, shortcutKey } from '@wp/ui';
 import {
   DIRECTIONS,
   E,
@@ -275,7 +275,7 @@ export function createCircuit(context: GameContext): GameInstance<CircuitState> 
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       turn(i, !event.shiftKey);
-    } else if (event.key === 'l' || event.key === 'L') {
+    } else if (shortcutKey(event) === 'l') {
       event.preventDefault();
       lock(i);
     }

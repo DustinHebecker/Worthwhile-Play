@@ -4,7 +4,7 @@
  * to the quiz, summary and free-keyboard screens.
  */
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { audioConstructor, createEngine, type Engine, type EngineState } from './audio/engine';
 import { previewEvents, type NoteEvent } from './audio/schedule';
 import { createEnv, readPrefs, writePref, type Env, type Prefs } from './env';
@@ -269,13 +269,13 @@ export function createHarmony(context: GameContext): GameInstance<HarmonyState> 
     } else if (e.key === 'Enter' && target instanceof HTMLInputElement && target.type === 'radio') {
       e.preventDefault();
       main.querySelector<HTMLButtonElement>('[data-testid="hm-check"]:not([disabled])')?.click();
-    } else if (e.key === 'p' || e.key === 'P') {
+    } else if (shortcutKey(e) === 'p') {
       const btn = main.querySelector<HTMLButtonElement>('[data-testid="hm-play"]');
       if (btn) {
         e.preventDefault();
         btn.click();
       }
-    } else if (e.key === 'n' || e.key === 'N') {
+    } else if (shortcutKey(e) === 'n') {
       const btn = main.querySelector<HTMLButtonElement>('[data-testid="hm-next"], [data-testid="hm-summary-btn"]');
       if (btn) {
         e.preventDefault();

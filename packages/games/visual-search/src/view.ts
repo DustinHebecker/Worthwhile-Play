@@ -1,6 +1,6 @@
 import './styles.css';
 import type { GameContext, GameInstance, NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   allowsNotThere,
   answerTrial,
@@ -345,7 +345,7 @@ export function createVisualSearch(context: GameContext): GameInstance<SearchSta
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'n' || event.key === 'N') {
+    if (shortcutKey(event) === 'n') {
       if (state && round && review === undefined && currentTrial(state, round) && allowsNotThere(state.difficulty)) {
         event.preventDefault();
         pick(NOT_THERE);
