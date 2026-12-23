@@ -9,10 +9,10 @@ describe('compileTrack', () => {
     expect(t.pads).toEqual([]);
     expect(t.surfaces).toEqual([]);
     expect(t.base).toBe('floor');
-    const withPads = compileTrack({ ...square, pads: [{ sample: 3, offset: 0.1, kind: 'oil' }], surfaces: [{ surface: 'gravel', rect: [0, 0, 1, 1] }], base: 'grass' });
+    const withPads = compileTrack({ ...square, pads: [{ sample: 3, offset: 0.1, kind: 'oil' }], surfaces: [{ surface: 'carpet', rect: [0, 0, 1, 1] }], base: 'carpet' });
     expect(withPads.pads).toEqual([{ sample: 3, offset: 0.1, kind: 'oil' }]);
-    expect(withPads.surfaces).toEqual([{ surface: 'gravel', rect: [0, 0, 1, 1] }]);
-    expect(withPads.base).toBe('grass');
+    expect(withPads.surfaces).toEqual([{ surface: 'carpet', rect: [0, 0, 1, 1] }]);
+    expect(withPads.base).toBe('carpet');
   });
 
   it('puts the start half a metre (at most half the width) behind the first sample, facing along the track', () => {
