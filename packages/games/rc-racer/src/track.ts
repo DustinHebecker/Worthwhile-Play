@@ -31,7 +31,7 @@ export interface TrackDef {
 }
 
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */
-export type SurfaceId = 'floor' | 'carpet';
+export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water';
 
 export interface SurfaceSpec {
   /** Multiplies the car's lateral grip. */
@@ -42,10 +42,17 @@ export interface SurfaceSpec {
   readonly speed: number;
 }
 
-/** Smooth floor (parquet, tiles): the reference. Carpet: more rolling resistance and a lower top speed, a little more grip. */
+/**
+ * Surfaces at toy scale. Floor (parquet, paving): the reference. Carpet and bath mat: slower, a little more grip.
+ * Grass: slow and a little slippery. Gravel: slides. Tiles: fast but slippery. Water (a puddle): very slippery and slow.
+ */
 export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   floor: { grip: 1, drag: 0.4, speed: 1 },
-  carpet: { grip: 1.1, drag: 1.4, speed: 0.82 }
+  carpet: { grip: 1.1, drag: 1.4, speed: 0.82 },
+  grass: { grip: 0.85, drag: 1.8, speed: 0.8 },
+  gravel: { grip: 0.65, drag: 1.2, speed: 0.88 },
+  tiles: { grip: 0.72, drag: 0.3, speed: 1 },
+  water: { grip: 0.4, drag: 2.2, speed: 0.72 }
 };
 
 export interface Segment {
