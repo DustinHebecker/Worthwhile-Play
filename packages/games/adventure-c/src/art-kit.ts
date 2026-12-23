@@ -162,26 +162,51 @@ export function person(x: number, foot: number, h: number, p: Person, cls: strin
 }
 /**
  * You, seen from behind (no face, no gender): as yourself bareheaded in a cardigan with sleeve protectors; as the piano
- * tuner in a turned coat, flat cap and felt shoes, a roll of tools under the arm.
+ * tuner in a turned coat, flat cap and felt shoes, a roll of tools under the arm; as a guest of the spa in a bathrobe
+ * with a belt, slippers, a towel wound round the head.
  */
-export function you(x: number, foot: number, h: number, as: 'clerk' | 'tuner'): SVGGElement {
+export function you(x: number, foot: number, h: number, as: Look): SVGGElement {
   const k = h / 300;
   const X = (v: number): number => r1(x + v * k);
   const Y = (v: number): number => r1(foot - v * k);
-  const tuner = as === 'tuner';
-  const coat = tuner ? '#46563f' : '#7c7263';
+  const long = as !== 'clerk';
+  const coat = { clerk: '#7c7263', tuner: '#46563f', guest: '#e6e2d6' }[as];
+  const shoe = { clerk: '#1c1a1b', tuner: '#a9a59b', guest: '#d9c7a0' }[as];
   return g(
     { class: 'advc-you', 'data-as': as },
     ellipse(x, foot + 2, 70 * k, 9 * k, INK, { opacity: 0.35 }),
-    path(`M${X(-25)} ${Y(8)}h${r1(21 * k)}V${Y(90)}h${r1(-21 * k)}ZM${X(4)} ${Y(8)}h${r1(21 * k)}V${Y(90)}h${r1(-21 * k)}Z`, '#2b2d35'),
-    path(`M${X(-31)} ${Y(-2)}h${r1(29 * k)}v${r1(-16 * k)}h${r1(-25 * k)}ZM${X(31)} ${Y(-2)}h${r1(-29 * k)}v${r1(-16 * k)}h${r1(25 * k)}Z`, tuner ? '#a9a59b' : '#1c1a1b'),
-    path(tuner ? `M${X(-50)} ${Y(46)}Q${X(-44)} ${Y(160)} ${X(-34)} ${Y(222)}Q${X(0)} ${Y(240)} ${X(34)} ${Y(222)}Q${X(44)} ${Y(160)} ${X(50)} ${Y(46)}Z` : `M${X(-38)} ${Y(82)}Q${X(-40)} ${Y(170)} ${X(-34)} ${Y(222)}Q${X(0)} ${Y(240)} ${X(34)} ${Y(222)}Q${X(40)} ${Y(170)} ${X(38)} ${Y(82)}Z`, coat, { stroke: INK, 'stroke-width': 2.5 }),
-    line(tuner ? `M${X(0)} ${Y(222)}V${Y(48)}M${X(-24)} ${Y(120)}H${X(24)}` : `M${X(-34)} ${Y(92)}H${X(34)}`, INK, 3, { opacity: 0.5 }),
+    path(`M${X(-25)} ${Y(8)}h${r1(21 * k)}V${Y(90)}h${r1(-21 * k)}ZM${X(4)} ${Y(8)}h${r1(21 * k)}V${Y(90)}h${r1(-21 * k)}Z`, as === 'guest' ? '#c99f80' : '#2b2d35'),
+    path(`M${X(-31)} ${Y(-2)}h${r1(29 * k)}v${r1(-16 * k)}h${r1(-25 * k)}ZM${X(31)} ${Y(-2)}h${r1(-29 * k)}v${r1(-16 * k)}h${r1(25 * k)}Z`, shoe),
+    path(long ? `M${X(-50)} ${Y(46)}Q${X(-44)} ${Y(160)} ${X(-34)} ${Y(222)}Q${X(0)} ${Y(240)} ${X(34)} ${Y(222)}Q${X(44)} ${Y(160)} ${X(50)} ${Y(46)}Z` : `M${X(-38)} ${Y(82)}Q${X(-40)} ${Y(170)} ${X(-34)} ${Y(222)}Q${X(0)} ${Y(240)} ${X(34)} ${Y(222)}Q${X(40)} ${Y(170)} ${X(38)} ${Y(82)}Z`, coat, { stroke: INK, 'stroke-width': 2.5 }),
+    line(as === 'tuner' ? `M${X(0)} ${Y(222)}V${Y(48)}M${X(-24)} ${Y(120)}H${X(24)}` : as === 'guest' ? `M${X(-42)} ${Y(134)}Q${X(0)} ${Y(124)} ${X(42)} ${Y(134)}M${X(6)} ${Y(130)}l${r1(10 * k)} ${r1(46 * k)}M${X(2)} ${Y(130)}l${r1(-8 * k)} ${r1(40 * k)}` : `M${X(-34)} ${Y(92)}H${X(34)}`, INK, as === 'guest' ? 5 : 3, { opacity: 0.5 }),
     line(`M${X(-34)} ${Y(208)}Q${X(-60)} ${Y(162)} ${X(-46)} ${Y(116)}M${X(34)} ${Y(208)}Q${X(60)} ${Y(162)} ${X(46)} ${Y(116)}`, coat, r1(22 * k)),
-    tuner ? path(`M${X(30)} ${Y(150)}h${r1(44 * k)}v${r1(34 * k)}h${r1(-44 * k)}Z`, '#7a5a3c', { stroke: INK, 'stroke-width': 2.5 }) : line(`M${X(-56)} ${Y(158)}Q${X(-55)} ${Y(138)} ${X(-47)} ${Y(118)}M${X(56)} ${Y(158)}Q${X(55)} ${Y(138)} ${X(47)} ${Y(118)}`, INK, r1(24 * k)),
+    as === 'tuner'
+      ? path(`M${X(30)} ${Y(150)}h${r1(44 * k)}v${r1(34 * k)}h${r1(-44 * k)}Z`, '#7a5a3c', { stroke: INK, 'stroke-width': 2.5 })
+      : as === 'clerk'
+        ? line(`M${X(-56)} ${Y(158)}Q${X(-55)} ${Y(138)} ${X(-47)} ${Y(118)}M${X(56)} ${Y(158)}Q${X(55)} ${Y(138)} ${X(47)} ${Y(118)}`, INK, r1(24 * k))
+        : g({}),
     path(ell(X(-45), Y(108), 9 * k, 10 * k) + ell(X(45), Y(108), 9 * k, 10 * k), '#c99f80'),
     path(ell(X(0), Y(258), 25 * k, 31 * k), '#5a4636', { stroke: INK, 'stroke-width': 2 }),
-    tuner ? path(`M${X(-33)} ${Y(264)}Q${X(-32)} ${Y(306)} ${X(0)} ${Y(306)}T${X(33)} ${Y(264)}Q${X(0)} ${Y(276)} ${X(-33)} ${Y(264)}Z`, '#5e5648', { stroke: INK, 'stroke-width': 2.5 }) : g({}),
-    line(`M${X(37)} ${Y(214)}Q${X(48)} ${Y(160)} ${X(tuner ? 48 : 38)} ${Y(tuner ? 54 : 86)}`, RIM, 2.2, { opacity: 0.6 })
+    as === 'tuner'
+      ? path(`M${X(-33)} ${Y(264)}Q${X(-32)} ${Y(306)} ${X(0)} ${Y(306)}T${X(33)} ${Y(264)}Q${X(0)} ${Y(276)} ${X(-33)} ${Y(264)}Z`, '#5e5648', { stroke: INK, 'stroke-width': 2.5 })
+      : as === 'guest'
+        ? path(`M${X(-30)} ${Y(252)}Q${X(-40)} ${Y(312)} ${X(2)} ${Y(320)}T${X(30)} ${Y(252)}Q${X(0)} ${Y(240)} ${X(-30)} ${Y(252)}ZM${X(-26)} ${Y(276)}Q${X(0)} ${Y(262)} ${X(20)} ${Y(306)}`, '#f3f0e6', { stroke: INK, 'stroke-width': 2.5 })
+        : g({}),
+    line(`M${X(37)} ${Y(214)}Q${X(48)} ${Y(160)} ${X(long ? 48 : 38)} ${Y(long ? 54 : 86)}`, RIM, 2.2, { opacity: 0.6 })
   );
 }
+
+// ── The cast that returns in later chapters ────────────────────────────────────────────────────────
+
+export const MESSENGER: Person = { coat: '#4d5663', trim: '#2f3a4c', hair: '#d9d7d2', hat: 'cap', cape: '#5d6b7c' };
+export const REGISTRAR: Person = { coat: '#5a5145', trim: PAPER, hair: '#8b8378', glasses: true, sleeves: INK };
+export const DIRECTOR: Person = { coat: '#4a3f52', trim: '#c9b06a', hair: '#c9c4ba' };
+export const CUTTER: Person = { coat: '#6d4a3a', trim: '#c96a4a', hair: '#7a3b26', apron: '#4f6a94' };
+export const TUNER: Person = { coat: '#5d5a4a', trim: '#8a6b7a', hair: '#e2dfd8', hat: 'scarf' };
+export const PORTER: Person = { coat: '#3c2f4a', trim: '#8a2f35', hair: '#3a2c22', hat: 'tall' };
+
+/** Rain on glass or in the air: short slanting strokes, one path. */
+export const rain = (x: number, y: number, w: number, h: number, n: number, seed: number, len = 26): string => range(n).map((i) => { const a = x + hash(i, seed) * w; const b = y + hash(i, seed + 1) * (h - len); return seg(a, b, a - len * 0.25, b + len); }).join('');
+/** Who you pass for in the picture. */
+export type Look = 'clerk' | 'tuner' | 'guest';
+export const who = (s: S_): Look => (flag(s, 'guest-cover') > 0 ? 'guest' : flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk');

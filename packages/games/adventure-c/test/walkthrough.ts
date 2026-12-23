@@ -49,4 +49,59 @@ export const CHAPTER_2_WALK: readonly Action[] = [
   ...PORTER_WALK,
   ...uses('piano', 'revolving-door')
 ];
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK];
+/** Chapter 3, one round: stay in seven, scissors from five, the peg, back to the lady; the booklet in eight, wait there. */
+export const PEG_WALK: readonly Action[] = [...uses('door-seven', 'door-five', 'folding-seat', 'door-seven'), { a: 'talk', hs: 'lady' }, ...says('peg', 'bye')];
+export const CHAPTER_3_WALK: readonly Action[] = [
+  ...examines('station-clock', 'newspaper-man'),
+  { a: 'talk', hs: 'late-messenger' },
+  ...uses('carriage'),
+  { a: 'talk', hs: 'lady' },
+  ...says('promised', 'more', 'proof', 'bye'),
+  ...examines('folding-seat', 'conductor'),
+  ...PEG_WALK,
+  ...uses('door-eight', 'door-eight', 'van-door')
+];
+/** The gentleman's three moves in his order, each with its own answer; the fourth is his first again. */
+export const STICK_WALK: readonly Action[] = ['open-umbrella', 'hop', 'crook', 'open-umbrella'].map((move) => ({ a: 'fight', move }));
+export const CHAPTER_4_WALK: readonly Action[] = [
+  ...examines('gentleman'),
+  ...STICK_WALK,
+  { a: 'talk', hs: 'gentleman' },
+  ...says('orders', 'more', 'three', 'bye'),
+  ...examines('half-waves', 'half-teeth', 'half-steps'),
+  { a: 'take', hs: 'half-teeth' },
+  { a: 'combine', x: 'first-half', y: 'second-half' },
+  ...examines('lookout', 'open-book'),
+  ...uses('label-spa')
+];
+/** Chapter 5: as the tuner to the pianist in the morning, as a guest for the water in the afternoon, as the tuner again. */
+export const CHAPTER_5_WALK: readonly Action[] = [
+  ...examines('brochure'),
+  ...uses('trunk', 'to-music'),
+  { a: 'talk', hs: 'pianist' },
+  ...examines('metronome'),
+  ...uses('out-music', 'screen', 'couch', 'to-pump'),
+  { a: 'talk', hs: 'attendant' },
+  ...examines('spring-board'),
+  ...uses('spring-three', 'out-pump', 'screen', 'to-music'),
+  { a: 'useItem', item: 'glass', hs: 'spa-piano' },
+  ...uses('out-music'),
+  { a: 'deduce', x: 'paid-in-stamps', y: 'old-form' },
+  ...uses('to-station')
+];
+/** Chapter 6: the slips that prove something: registrar palm house, stamp cutter observatory, director pier. */
+export const TRAY_WALK: readonly Action[] = uses('tray-registrar', 'tray-registrar', 'tray-cutter', 'tray-cutter', 'tray-cutter', 'tray-director');
+export const CHAPTER_6_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'kitchen-messenger' },
+  ...says('leak', 'more', 'sentences', 'bye'),
+  ...examines('choir-bill'),
+  ...uses('to-corridor'),
+  ...['sunday-registrar', 'sunday-cutter', 'sunday-director'].map((hs): Action => ({ a: 'talk', hs })),
+  ...TRAY_WALK,
+  ...uses('to-kitchen'),
+  { a: 'talk', hs: 'kitchen-messenger' },
+  ...says('send', 'read'),
+  ...examines('evening-letter'),
+  ...uses('area-steps')
+];
+export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];

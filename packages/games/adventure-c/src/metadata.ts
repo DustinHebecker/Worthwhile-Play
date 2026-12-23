@@ -7,10 +7,10 @@ export const metadata: GameMetadata = {
   // Equals the content version (defineAdventureGame checks it): a save-breaking content change bumps both.
   stateVersion: ADVENTURE_C.contentVersion,
   skills: ['deduction', 'planning'],
-  typicalMinutes: [15, 60],
+  typicalMinutes: [15, 120],
   inputMethods: ['pointer', 'touch', 'keyboard'],
   capabilities: { offline: true, audio: 'optional', aiOptional: false, webgpu: 'none', network: 'none', pauseable: true },
   messages,
-  // Increment C1: prologue and chapters 1–2, for the owner's play test.
+  // Increments C1 and C2: prologue and chapters 1–6 of 13; the ending is provisional.
   status: 'preview'
 };
