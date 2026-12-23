@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { autopilot, curvatureAt } from '../src/ai';
-import { CAR_IDS, carSpec } from '../src/cars';
+import { carSpec } from '../src/cars';
 import { NO_INPUT, type DriveInput } from '../src/physics';
 import { ENVIRONMENTS } from '../src/environments';
 import { COUNTDOWN_TICKS, environmentOf, isValidState, lapTimes, MAX_TICKS, newRace, startCountdown, step, trackById, TRACKS, type RaceState } from '../src/rules';
@@ -70,7 +70,7 @@ describe('race flow', () => {
   });
 
   it('completes the chosen number of laps with the autopilot and records increasing lap ends (all cars: balance.slow)', () => {
-    const r = drive(toGo(newRace({ seed: 2, car: CAR_IDS[0], laps: 3 })), 60 * 180);
+    const r = drive(toGo(newRace({ seed: 2, car: 'buggy', laps: 3 })), 60 * 180);
     expect(r.phase).toBe('finished');
     expect(r.lapEnds.length).toBe(3);
     expect(lapTimes(r).every((t) => t > 60)).toBe(true);
