@@ -38,6 +38,7 @@
     "packages/games/rc-racer/src/physics.ts",
     "packages/games/rc-racer/src/track.ts",
     "packages/games/rc-racer/src/boosters.ts",
+    "packages/games/rc-racer/src/garage.ts",
     "packages/games/atlas-explorer/src/build/*.ts",
     "packages/games/timeline/src/time.ts",
     "packages/games/timeline/src/score.ts",
