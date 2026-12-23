@@ -5,7 +5,7 @@ import type { GameInstance } from '@wp/game-core';
 import game from '../src/index';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
-import { autoStartsLight, createRcRacer, formatTicks, SAVE_EVERY } from '../src/view';
+import { autoStartsLight, createRcRacer, formatTicks, keyOf, SAVE_EVERY } from '../src/view';
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
@@ -72,6 +72,32 @@ describe('formatTicks', () => {
     expect(formatTicks(90)).toBe('0:01.50');
     expect(formatTicks(60 * 75 + 3)).toBe('1:15.05');
     expect(formatTicks(-5)).toBe('0:00.00');
+  });
+});
+
+describe('letter keys', () => {
+  it('leave browser shortcuts alone', () => {
+    const { instance, q } = mount();
+    instance.newGame({ seed: 1 });
+    const before = q('camera')!.textContent;
+    const press = (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', bubbles: true, cancelable: true, ...init });
+      q('stage')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) expect(press(mod)).toBe(false);
+    expect(q('camera')!.textContent).toBe(before);
+    expect(press({})).toBe(true);
+    expect(q('camera')!.textContent).not.toBe(before);
+  });
+
+  it('work on layouts without Latin letters and with an input method, and follow the label on Latin ones', () => {
+    // Russian, Arabic and Korean W; a Japanese input method; French AZERTY, where the W label sits on another key.
+    for (const key of ['ц', 'Ц', 'ص', 'ㅈ', 'Process']) expect(keyOf({ key, code: 'KeyW' })).toBe('w');
+    expect(keyOf({ key: 'w', code: 'KeyZ' })).toBe('w');
+    expect(keyOf({ key: 'z', code: 'KeyW' })).toBe('z');
+    expect(keyOf({ key: 'P', code: 'KeyP' })).toBe('P');
+    for (const key of ['ArrowUp', ' ', 'Escape', 'Enter']) expect(keyOf({ key, code: key === ' ' ? 'Space' : key })).toBe(key);
   });
 });
 

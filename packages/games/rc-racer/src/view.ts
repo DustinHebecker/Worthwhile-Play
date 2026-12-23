@@ -67,6 +67,16 @@ const KEYS: Readonly<Record<string, keyof Held>> = {
   S: 'brake'
 };
 
+/**
+ * The key's letter. Layouts without Latin letters (Cyrillic, Arabic, Korean, Hindi …) and active input methods report
+ * another `key`; there the letter printed on the physical key counts, so WASD, P and C work with them too.
+ */
+export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  if (/^[a-z]$/i.test(e.key)) return e.key;
+  const physical = /^Key([A-Z])$/.exec(e.code);
+  return physical ? (physical[1] as string).toLowerCase() : e.key;
+}
+
 interface Held {
   left: boolean;
   right: boolean;
@@ -425,17 +435,19 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-    const k = KEYS[e.key];
+    // Browser shortcuts (copy, print …) stay the browser's.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = KEYS[keyOf(e)];
     if (k) {
       held[k] = true;
       e.preventDefault();
       return;
     }
-    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+    if (keyOf(e) === 'p' || keyOf(e) === 'P' || e.key === 'Escape') {
       if (paused) unpause();
       else pauseRace();
       e.preventDefault();
-    } else if (e.key === 'c' || e.key === 'C') {
+    } else if (keyOf(e) === 'c' || keyOf(e) === 'C') {
       cycleCamera();
       e.preventDefault();
     } else if (e.key === ' ' && state.phase === 'running' && !paused) {
@@ -448,7 +460,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
-    const k = KEYS[e.key];
+    const k = KEYS[keyOf(e)];
     if (k) held[k] = false;
   };
   const onBlur = () => clearHeld();
