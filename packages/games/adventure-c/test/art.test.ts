@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { compile, initialState, step, type AdventureState } from '@wp/adventure-engine';
 import { nobodyArt, SCENE_IDS } from '../src/art';
+import { SUSPECTS, VERSIONS } from '../src/copy';
 import { RINGS } from '../src/papers';
 import { ADVENTURE_C } from '../src/structure';
+import { EDGES, PLACES, ROUND, STOPS_FROM_TOP } from '../src/train';
 import { WALKTHROUGH } from './walkthrough';
 
 describe('Adventure C art', () => {
@@ -60,5 +62,46 @@ describe('Adventure C art', () => {
     expect(new Set(asks.map((e) => e.innerHTML)).size).toBe(3);
     expect(attr('hotel-hall', at({ 'porter-passed': 1 }), 'porter', 'data-asks')).toBe('aside');
     expect([at({}), at({ 'porter-passed': 1 }), at({ 'porter-passed': 1 }, ['night-ticket'])].map((s) => there('hotel-hall', s, 'drop'))).toEqual([false, true, false]);
+  });
+
+  it('the sleeping car: the conductor, his cap on the strip and the lamps move with his round; you stand where you are; your peg goes', () => {
+    const cells = ['five', 'six', 'seven', 'eight'];
+    const lit = ROUND.map((_, n) => cells.map((x) => attr('wagon', at({ round: n }), `cell-${x}`, 'data-lit')).join(''));
+    expect(lit).toEqual(['1101', '1101', '0101', '0011', '0001', '0000']);
+    const xs = (cls: string) => ROUND.map((_, n) => draw('wagon', at({ round: n })).querySelector(`.advc-${cls}`)!.outerHTML);
+    for (const cls of ['conductor', 'cap']) expect(new Set(xs(cls)).size, cls).toBe(ROUND.length);
+    expect(new Set(PLACES.map((_, n) => draw('wagon', at({ place: n })).querySelector('.advc-you')!.outerHTML)).size).toBe(PLACES.length);
+    expect(PLACES.map((_, n) => there('wagon', at({ place: n }), 'lady'))).toEqual([true, false, false, false, false]);
+    expect([at({}), at({}, ['peg']), at({}, [], [], ['peg'])].map((s) => attr('wagon', s, 'pegs', 'data-pegs'))).toEqual(['7', '6', '6']);
+  });
+
+  it('the van: three poses of the stick, then he sits; three torn edges, four labels, the joined page only once it is joined', () => {
+    const poses = [0, 1, 2].map((n) => draw('van', at({ 'stick-step': n })).querySelector('.advc-gentleman')!);
+    expect(poses.map((e) => e.getAttribute('data-pose'))).toEqual(['lunge', 'sweep', 'hook']);
+    expect(new Set(poses.map((e) => e.innerHTML)).size).toBe(3);
+    const down = at({ 'stick-down': 1 });
+    expect(attr('van', down, 'gentleman', 'data-pose')).toBe('sits');
+    expect(EDGES.map((e) => [there('van', at({}), `half-${e}`), there('van', down, `half-${e}`), there('van', at({ 'stick-down': 1 }, ['second-half']), `half-${e}`)])).toEqual(EDGES.map(() => [false, true, false]));
+    expect(new Set(EDGES.map((e) => draw('van', down).querySelector(`.advc-half-${e} path`)!.getAttribute('d')!.replace(/^M\S+ \S+/, ''))).size).toBe(3);
+    expect(new Set(STOPS_FROM_TOP.map((x) => draw('van', down).querySelectorAll(`.advc-label-${x} path`)[2]!.getAttribute('d')!.length)).size).toBeGreaterThan(1);
+    expect([down, at({ 'stick-down': 1 }, ['light-book'])].map((s) => there('van', s, 'book'))).toEqual([false, true]);
+    expect([at({}), at({}, [], ['light-signal'])].map((s) => there('van', s, 'seen'))).toEqual([false, true]);
+  });
+
+  it('the spa: you in a coat or a bathrobe, morning or afternoon, the consul where he is at that time, the water in the glass', () => {
+    expect([at({ 'tuner-cover': 1 }), at({ 'tuner-cover': 1, 'guest-cover': 1 })].map((s) => attr('bath-cabin', s, 'you', 'data-as'))).toEqual(['tuner', 'guest']);
+    expect(new Set([0, 1].map((n) => draw('bath-cabin', at({ noon: n })).querySelector('.advc-sun')!.outerHTML)).size).toBe(2);
+    expect([0, 1].map((n) => [there('pump-room', at({ noon: n }), 'consul'), there('music-room', at({ noon: n }), 'consul')])).toEqual([[true, false], [false, true]]);
+    expect([0, 1, 2, 3].map((n) => attr('pump-room', at({ water: n }, ['glass']), 'glass', 'data-water'))).toEqual(['0', '1', '2', '3']);
+    expect([at({}), at({ noon: 1 }), at({ noon: 1 }, ['consul-letter'])].map((s) => there('music-room', s, 'corner'))).toEqual([false, true, false]);
+  });
+
+  it('the corridor: every slip with its own sign in every tray; the kitchen: the letter of the evening once it has come', () => {
+    for (const p of SUSPECTS) {
+      const slips = VERSIONS.map((_, n) => draw('long-corridor', at({ [`tray-${p}`]: n })).querySelector(`.advc-room-${p}`)!);
+      expect(slips.map((e) => e.getAttribute('data-slip'))).toEqual([...VERSIONS]);
+      expect(new Set(slips.map((e) => e.innerHTML)).size, p).toBe(VERSIONS.length);
+    }
+    expect([at({}), at({}, [], ['came-back'])].map((s) => there('tea-kitchen', s, 'evening'))).toEqual([false, true]);
   });
 });
