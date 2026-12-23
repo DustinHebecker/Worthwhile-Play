@@ -1,0 +1,178 @@
+/**
+ * Arcade vehicle model at toy scale (pure, deterministic for a given engine): a planar rigid body with heading,
+ * world velocity and yaw rate. Each step splits velocity into forward and sideways parts, applies engine/brake/drag
+ * to the forward part and bleeds off the sideways part by the car's grip — low grip slides. Steering sets a target
+ * yaw rate that scales with speed. Walls are segments; motion is sub-stepped so a car moves at most a quarter of its
+ * radius between collision checks, which makes tunnelling through a wall impossible at any speed (see tests).
+ */
+import type { CarSpec } from './cars';
+import type { Segment } from './track';
+
+export interface CarBody {
+  x: number;
+  y: number;
+  /** Heading angle, radians (0 = +x, counter-clockwise). */
+  h: number;
+  vx: number;
+  vy: number;
+  /** Yaw rate, rad/s. */
+  w: number;
+}
+
+/** One tick of player (or AI) input. */
+export interface DriveInput {
+  /** −1 (full left) … 1 (full right). */
+  readonly steer: number;
+  /** 0 … 1. */
+  readonly throttle: number;
+  /** 0 … 1; when stopped, braking reverses slowly. */
+  readonly brake: number;
+}
+
+export const NO_INPUT: DriveInput = { steer: 0, throttle: 0, brake: 0 };
+
+/** Surface modifiers (data): grip multiplies lateral grip, drag is rolling resistance while coasting (1/s), speed scales top speed. */
+export interface Surface {
+  readonly grip: number;
+  readonly drag: number;
+  readonly speed: number;
+}
+
+export const DEFAULT_SURFACE: Surface = { grip: 1, drag: 0.4, speed: 1 };
+
+/** Fixed simulation rate. */
+export const HZ = 60;
+export const DT = 1 / HZ;
+/** Fraction of normal velocity kept (reversed) on a wall hit, and fraction of tangential velocity kept. */
+export const RESTITUTION = 0.25;
+export const WALL_FRICTION = 0.85;
+const REVERSE_FRACTION = 0.35;
+
+const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+
+/** Applies driving forces for `dt` seconds (no collision). Mutates `car`. */
+export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, dt: number): void {
+  const steer = clamp(Number.isFinite(input.steer) ? input.steer : 0, -1, 1);
+  const throttle = clamp(Number.isFinite(input.throttle) ? input.throttle : 0, 0, 1);
+  const brake = clamp(Number.isFinite(input.brake) ? input.brake : 0, 0, 1);
+  const fx = Math.cos(car.h);
+  const fy = Math.sin(car.h);
+  let vf = car.vx * fx + car.vy * fy;
+  let vl = -car.vx * fy + car.vy * fx;
+  const top = spec.topSpeed * surface.speed;
+
+  if (throttle > 0 && vf >= -0.05) {
+    vf += spec.accel * throttle * Math.max(0, 1 - vf / top) * dt;
+  } else if (throttle > 0) {
+    // Throttle while rolling backwards brakes first.
+    vf = Math.min(0, vf + spec.brake * throttle * dt);
+  }
+  if (brake > 0) {
+    if (vf > 0.05) vf = Math.max(0, vf - spec.brake * brake * dt);
+    else vf -= spec.accel * brake * Math.max(0, 1 + vf / (top * REVERSE_FRACTION)) * dt;
+  }
+  // Rolling resistance only while coasting, so `topSpeed` is the real top speed under full throttle.
+  if (throttle === 0 && brake === 0) vf -= vf * Math.min(1, surface.drag * dt);
+  else if (vf > top) vf -= (vf - top) * Math.min(1, surface.drag * 4 * dt);
+  vl -= vl * Math.min(1, spec.grip * surface.grip * dt);
+
+  // Steering authority: none at standstill, full at turnSpeed, reduced towards top speed; reversed when backing up.
+  const speed = Math.abs(vf);
+  const authority = Math.min(1, speed / spec.turnSpeed) * (1 - (1 - spec.highSpeedSteer) * clamp(speed / spec.topSpeed, 0, 1));
+  // Positive steer = right = clockwise = negative yaw.
+  const target = -steer * spec.steerRate * authority * (vf < 0 ? -1 : 1);
+  car.w += (target - car.w) * Math.min(1, spec.steerResponse * dt);
+  car.h += car.w * dt;
+  // Keep the angle bounded so long races never lose precision.
+  if (car.h > Math.PI) car.h -= 2 * Math.PI;
+  else if (car.h < -Math.PI) car.h += 2 * Math.PI;
+
+  // Velocity stays in the old frame: the new heading turns the car, grip then pulls velocity onto it next step.
+  car.vx = vf * fx - vl * fy;
+  car.vy = vf * fy + vl * fx;
+}
+
+/**
+ * Pushes the car out of any wall it overlaps and reflects its velocity at that wall. Returns true on contact.
+ * Assumes the car was not overlapping before the last move of at most radius/2 (true by sub-stepping).
+ */
+export function collide(car: CarBody, radius: number, walls: readonly Segment[]): boolean {
+  let hit = false;
+  for (const s of walls) {
+    const ex = s.bx - s.ax;
+    const ey = s.by - s.ay;
+    const len2 = ex * ex + ey * ey;
+    const t = len2 > 0 ? clamp(((car.x - s.ax) * ex + (car.y - s.ay) * ey) / len2, 0, 1) : 0;
+    const px = s.ax + ex * t;
+    const py = s.ay + ey * t;
+    let nx = car.x - px;
+    let ny = car.y - py;
+    const d2 = nx * nx + ny * ny;
+    if (d2 >= radius * radius) continue;
+    const d = Math.sqrt(d2);
+    if (d > 1e-9) {
+      nx /= d;
+      ny /= d;
+    } else {
+      // Exactly on the wall line: push to the segment's left side (never happens with sub-stepping).
+      const l = Math.sqrt(len2) || 1;
+      nx = -ey / l;
+      ny = ex / l;
+    }
+    car.x = px + nx * radius;
+    car.y = py + ny * radius;
+    const vn = car.vx * nx + car.vy * ny;
+    if (vn < 0) {
+      const tx = car.vx - vn * nx;
+      const ty = car.vy - vn * ny;
+      car.vx = tx * WALL_FRICTION - vn * RESTITUTION * nx;
+      car.vy = ty * WALL_FRICTION - vn * RESTITUTION * ny;
+    }
+    hit = true;
+  }
+  return hit;
+}
+
+/** Number of sub-steps so that one sub-step moves at most a quarter of the radius. */
+export function substeps(car: CarBody, radius: number, dt: number): number {
+  const dist = Math.hypot(car.vx, car.vy) * dt;
+  return Math.max(1, Math.ceil(dist / (radius * 0.25)));
+}
+
+/** Integrates position over `dt` with collisions. Mutates `car`; returns true if it touched a wall. */
+export function move(car: CarBody, radius: number, walls: readonly Segment[], dt: number): boolean {
+  const n = substeps(car, radius, dt);
+  const h = dt / n;
+  let hit = false;
+  for (let i = 0; i < n; i++) {
+    car.x += car.vx * h;
+    car.y += car.vy * h;
+    if (collide(car, radius, walls)) hit = true;
+  }
+  return hit;
+}
+
+/** One full physics tick for one car. */
+export function stepBody(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, walls: readonly Segment[], dt = DT): boolean {
+  drive(car, spec, input, surface, dt);
+  return move(car, spec.radius, walls, dt);
+}
+
+/**
+ * Does the motion p→q cross gate segment s (drawn from the left wall to the right wall) in the driving direction?
+ * Points behind a gate lie on the negative side of the gate's direction vector, points ahead on the positive side.
+ */
+export function crossesForward(px: number, py: number, qx: number, qy: number, s: Segment): boolean {
+  const ex = s.bx - s.ax;
+  const ey = s.by - s.ay;
+  const sideP = ex * (py - s.ay) - ey * (px - s.ax);
+  const sideQ = ex * (qy - s.ay) - ey * (qx - s.ax);
+  if (!(sideP < 0 && sideQ >= 0)) return false;
+  const dx = qx - px;
+  const dy = qy - py;
+  const den = dx * ey - dy * ex;
+  if (den === 0) return false;
+  // Parameter along the gate where the motion line meets it.
+  const b = ((s.ax - px) * dy - (s.ay - py) * dx) / den;
+  return b >= 0 && b <= 1;
+}
