@@ -382,7 +382,10 @@ describe('explore', () => {
             const { kind, species, share, cuttings, cond, level } = st.a;
             const a = { week: s.notebook.week, kind, ...(kind === 'add' || kind === 'remove' ? { species } : {}), ...(kind === 'remove' ? { share } : {}), ...(kind === 'mow' ? { cuttings } : {}), ...(kind === 'set' ? { cond, level } : {}) } as Action;
             const t = exploreApply(s, a);
-            expect(t !== s).toBe(actionFits(habitat, a, s.notebook.week));
+            // A change is taken when it fits the habitat and week and the notebook still has room: week 520 ends it
+            // (`full`), 300 changes fill it, and an "add" may not push the total past ADD_LIMIT.
+            const room = s.notebook.week < MAX_WEEK && s.notebook.log.length < MAX_ACTIONS && exploreRefusal(s, a) !== 'limit';
+            expect(t !== s).toBe(actionFits(habitat, a, s.notebook.week) && room);
             s = t;
           }
           valid(s);

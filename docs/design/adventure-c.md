@@ -1,6 +1,6 @@
 # Adventure C — concept: a secret agent nobody has ever seen
 
-Status: **started with increment C1** (2026-12-22): the owner asked for a third adventure "with a secret agent at its core", read the plan and said to begin. No open point of section 9 was answered separately, so C1 follows the recommendations there; each can still be changed after the owner's play test, which is what C1 is for. On 2026-12-23 the owner asked to go on with C at once and to correct later, so **C2 (chapters 3–6) was written before that play test**; with C2 online they asked for chapters 7–10 (**C3**) at once. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
+Status: **started with increment C1** (2026-12-22): the owner asked for a third adventure "with a secret agent at its core", read the plan and said to begin. No open point of section 9 was answered separately, so C1 follows the recommendations there; each can still be changed after the owner's play test, which is what C1 is for. On 2026-12-23 the owner asked to go on with C at once and to correct later, so **C2 (chapters 3–6) was written before that play test**; with C2 online they asked for chapters 7–10 (**C3**) at once, and then for chapters 11–13 (**C4**): **the adventure is written to its end**, and the play test that C1 was made for is still to come. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
 
 Id: `adventure-c`. Working title: ***Agent Nobody* / *Agent Niemand***. A first web search (2026-12-22) found no game or novel of that name; it is not a trademark search. The earlier working title *The Dead Letter Office* was dropped: a game called *Dead Letter Dept.* came out in 2025.
 
@@ -74,9 +74,9 @@ One region per chapter, two or three scenes, about 1.3 k English words each (mea
 | 8 | *The cable station* | two bearings to one hidden transmitter; the third bearing is a lie | the sea fog |
 | 9 | *The card game* | bluffing with open rules: what your opponent must believe you hold | **fight**: the game itself |
 | 10 | *The embassy ball* | all covers at once, one evening, in rooms that see each other | the porter again, with new shoes |
-| 11 | *The interrogation* | you are the one being questioned: answer truthfully and still say nothing | **fight**: questions, each with its own answer (needs § 3's extension) |
-| 12 | *The office at night* | the forger is one of us; the proof lies among the undeliverable letters, where nobody ever looks | — |
-| 13 | *The table* | both delegations, one true letter, and the choice | the forger: a duel of letters |
+| 11 | *The interrogation* | you are the one being questioned: answer truthfully and still say nothing | the form: five questions, no answer twice (as built: a puzzle, not a `duel`) |
+| 12 | *The office at night* | the forger is one of us; the proof lies among the undeliverable letters, where nobody ever looks: a card with five windows (§ 2.3) | **fight**: the registrar, a duel of words |
+| 13 | *The table* | both delegations, one true letter, and the choice | mistrust: nobody at the table may know more than the other |
 
 About 18 k English words and 3½–4 hours of play. That time is an estimate: it scales A's catalogue figure (about seven hours for 26 chapters), which itself has not been measured with real players.
 
@@ -114,6 +114,19 @@ About 18 k English words and 3½–4 hours of play. That time is an estimate: it
 - **State budget**: the whole adventure has 14 011 states now, fewer than C2 had alone (52 101). Three leftovers of earlier chapters were multiplying everything after them: the porter's `nerves`, two lessons of the train that need not be learned there (now learned at the latest when you leave it), and the three answers about Sunday (now needed before the slips go off; the messenger says so). Later regions are off the map, so nobody wanders back.
 - **Numbers**: 26.4 k English words for eleven chapters (2.4 k per chapter), shortest solution 151 actions, golden walkthrough 219.
 
+### As built: C4 (chapters 11–13)
+
+- **Chapter 11, the interrogation** (`watch.ts`, scenes `watch-bench`, `question-room`). The harbour police ask five questions that hang on the wall outside, printed on a form; five true answers lie on the table as things. No answer is taken twice. “Nobody”, the answer that has opened every door since chapter 9, is true for four of the five and is the only one for the last: it has to be saved. Of the 120 orders exactly one fills the form (exhaustive). A wrong answer costs a sheet of paper. The planned `duel` was not used: a cycle of announced moves would have hidden the point, which is planning from the end.
+- **Chapter 12, the office at night** (`night.ts`, scenes `night-room`, `night-registry`, `lamp-registry`). The **grille** promised in § 2.3: a card with five windows, three letters, four ways to lay it, twelve readings; one of them is the offer, word for word. The proof was under the cat all the time, on the pile marked “urgent” (prologue), and the bathrobe of chapter 5 moves her. In every locale the fragments are taken literally, and in their order, from that locale's own letter (tested in all 16), so the puzzle needs no letter arithmetic and no pun. Then P1 with the registrar: three excuses with three proofs, and one silence (`guard`) that only patience gets through.
+- **What the offer was**: not one word of Nobody's reports was invented; the registrar took all of them from letters that never arrived. The offer that is about to start a war was a love letter (“By morning there will be only one shore”). Its steep hand is also on the first page of the file: the founder's, who is the messenger.
+- **Chapter 13, the table** (`table.ts`, scenes `last-evening`, `round-table`). One rule: nobody may know more than the other. Papers are laid face down at two places and in the middle, and turned over at the same time. Three rounds: each side reads the other's answer; one letter for both; the light book torn along its old tear, a half each. All ways to lay the table are compared with an independent model (16 × 2, 16 × 2 and 9 × 2 of them; 1, 1 and 2 work). Then two sentences, each asked about once more, and two endings: `nobody-retires`, `nobody-stays`.
+- **Changed against the plan**: “the forger: a duel of letters” moved from chapter 13 to 12, because the forger is not an enemy; at the table the enemy is mistrust.
+- **Endings**: `ball-end` is gone; a save that stood there goes on in the waiting room of the harbour police (content version 4). All 14 011 reachable version-3 states can be finished (searched once by script, forward from every one of them). `complete` is set.
+- **Payoffs of what was planted**: the registrar's round hand, Sundays, the drawer of stamps, “in rather good style”, the honest gloves, the photograph from behind, the bicycle clip, “I would not know where to ring”, the two readers of one newspaper, the turned loop “with a letter from your office”. Left open on purpose: to whom the love letter was written, and where the dog without a label was meant to go.
+- **Numbers**: 36.7 k English words for fourteen chapters (2.6 k per chapter, the finale 3.5 k: seven scenes, two endings and a great many answers to wrong plans; the budget test was raised from 2 500 to 2 650 words per chapter), 15 077 states, shortest solution 211 actions, golden walkthrough 289.
+- **Seen as a whole on a phone** (engine: `Scene.whole`, additive): scenes in which everything has to be seen at once are drawn as narrow as their places allow, and actions open below the picture, as in time rooms. C3 had enlarged the places of the old town, the sleeping car and the saloon for that, but outside time rooms the engine still drew every picture at least 640 px wide, so on a phone the chase had to be panned. Now ten scenes of C use it (tested in a browser at 412 px).
+- **Not measured**: how long it takes to play, and whether chapters 7, 10 and 12 explain themselves. Only the owner's play test can say that.
+
 ## 5. Fairness and the checker
 
 Everything in 2 and 3 is flags, items and clues, so today's checker covers it: no dead ends, a hint for every goal, all texts reachable. New checks for C:
@@ -150,7 +163,7 @@ No new dependency, no network, no recorded sound.
 | C1 **(built)** | engine extension; prologue and chapters 1–2, all 16 locales | the owner has played it: **the point to stop or turn**, before the rest is written |
 | C2 **(built)** | chapters 3–6 (train, van, spa, marked copy) | gate green, played |
 | C3 **(built)** | chapters 7–10 (watcher, cable station, card game, ball); engine: `Pursuit` | gate green, played |
-| C4 | chapters 11–13, both endings, `complete` | gate green, played |
+| C4 **(built)** | chapters 11–13, both endings, `complete` | gate green, played |
 
 C1 comes with a play test for a reason: covers are the one idea here that could turn out to be tedious (changing back and forth), and that shows only in play. If it does, the fallback is one fixed cover per chapter; story and chapters survive that unchanged.
 

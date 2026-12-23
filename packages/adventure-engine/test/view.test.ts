@@ -353,6 +353,22 @@ describe('popover placement', () => {
   });
 });
 
+describe('a scene that has to be seen as a whole', () => {
+  it('is drawn as narrow as its places allow; every other scene keeps the stylesheet width', async () => {
+    const width = async (whole: boolean) => {
+      const first = WATCHTOWER.scenes[0]!;
+      const spot = { id: 'plan', shape: { x: 100, y: 100, w: 200, h: 400 }, on: { examine: [{}] } };
+      const g = fixtureGame(undefined, { ...WATCHTOWER, scenes: [{ ...first, hotspots: [...first.hotspots.map((h) => ({ ...h, shape: { x: 400, y: 100, w: 400, h: 300 } })), spot], ...(whole ? { whole: true } : {}) }, ...WATCHTOWER.scenes.slice(1)] });
+      await g.preload?.('en');
+      const ctx = createTestContext(g as GameModule<unknown>);
+      g.create(ctx.context).newGame({ seed: 1 });
+      return (ctx.context.root.querySelector('.wp-adv__stage') as HTMLElement).style.getPropertyValue('inline-size');
+    };
+    // The smallest side is 200 of 1600 units: 44 px need a picture of 352 px.
+    expect([await width(false), await width(true)]).toEqual(['', 'max(100%, 352px)']);
+  });
+});
+
 describe('fight status', () => {
   it('shows the foe and the player strength in words while the fight lasts, and hides it once won', async () => {
     const g = fixtureGame(undefined, FIGHT);
