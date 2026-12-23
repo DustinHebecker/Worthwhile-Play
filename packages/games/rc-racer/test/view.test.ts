@@ -100,7 +100,7 @@ describe('view', () => {
     f.frames(60);
     key('keyup', 'ArrowUp');
     const s = instance.serialize();
-    expect(Math.hypot(s.player.vx, s.player.vy)).toBeGreaterThan(2);
+    expect(Math.hypot(s.cars[0]!.vx, s.cars[0]!.vy)).toBeGreaterThan(2);
     expect(s.tick).toBeGreaterThan(55);
     expect(q('hud-time')!.textContent).toMatch(/^Time 0:0\d\.\d\d$/);
   });
@@ -160,20 +160,19 @@ describe('view', () => {
   it('finishes once: results, lap list, finished() with the total time, and no report again on restore', () => {
     const { instance, f, q, ctx } = mount();
     const track = trackById(newRace({ seed: 1 }).track);
-    const base = newRace({ seed: 4, laps: 3 });
+    const base = newRace({ seed: 4, laps: 3, mode: 'time' });
     const nearFinish: RaceState = {
       ...base,
       phase: 'running',
       tick: 1500,
-      lapEnds: [600, 1200],
-      player: { ...base.player, lap: 3, nextGate: 0, vx: track.start.dx * 5, vy: track.start.dy * 5 }
+      cars: [{ ...base.cars[0]!, lap: 3, nextGate: 0, lapEnds: [600, 1200], x: track.start.x, y: track.start.y, vx: track.start.dx * 5, vy: track.start.dy * 5 }]
     };
     instance.restore(nearFinish);
     q('continue-race')!.click();
     f.frames(30);
     const s = instance.serialize();
     expect(s.phase).toBe('finished');
-    expect(s.lapEnds).toHaveLength(3);
+    expect(s.cars[0]!.lapEnds).toHaveLength(3);
     expect(ctx.results).toEqual([{ outcome: 'completed', stats: { timeMs: Math.round((s.tick * 1000) / 60), bestLapMs: Math.round(((s.tick - 1200) * 1000) / 60) } }]);
     expect(s.tick - 1200).toBeLessThan(600);
     expect(q('results')!.textContent).toContain('Finish!');
@@ -181,6 +180,30 @@ describe('view', () => {
     f.frames(30);
     instance.restore(s);
     expect(ctx.results).toHaveLength(1);
+  });
+
+  it('shows the position in a race and the standings at the finish', () => {
+    const { instance, f, q, ctx } = mount();
+    instance.newGame({ seed: 5, settings: { mode: 'race', opponents: 3, laps: 3 } });
+    expect(q('hud-place')!.textContent).toMatch(/^Position [1-4]\/4$/);
+    const s = instance.serialize();
+    const track = trackById(s.track);
+    // Put the player just behind the line on its last lap, the computer cars still on lap 1.
+    const near: RaceState = {
+      ...s,
+      phase: 'running',
+      tick: 1500,
+      cars: [{ ...s.cars[0]!, lap: 3, nextGate: 0, lapEnds: [600, 1200], x: track.start.x, y: track.start.y, vx: track.start.dx * 5, vy: track.start.dy * 5 }, ...s.cars.slice(1).map((c) => ({ ...c, lap: 1, nextGate: 1 }))]
+    };
+    instance.restore(near);
+    q('continue-race')!.click();
+    f.frames(30);
+    expect(instance.serialize().phase).toBe('finished');
+    expect(q('result-place')!.textContent).toBe('Place 1 of 4');
+    expect(q('standings')!.children).toHaveLength(4);
+    expect(q('standings')!.children[0]!.textContent).toMatch(/^You \(Buggy\)/);
+    expect(q('standings')!.textContent).toContain('still on lap 1');
+    expect(ctx.results[0]!.stats).toMatchObject({ place: 1, cars: 4 });
   });
 
   it('cycles the camera with C and the button, remembering it per device', () => {
@@ -202,19 +225,22 @@ describe('view', () => {
     pad.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     f.frames(40);
     pad.dispatchEvent(new Event('pointerup', { bubbles: true }));
-    const v1 = Math.hypot(instance.serialize().player.vx, instance.serialize().player.vy);
+    const v1 = Math.hypot(instance.serialize().cars[0]!.vx, instance.serialize().cars[0]!.vy);
     expect(v1).toBeGreaterThan(1.5);
   });
 
   it('applies start-screen settings and repeats them on reset', () => {
     const { instance } = mount();
-    instance.newGame({ seed: 9, settings: { car: 'truck', laps: 8, autoThrottle: true } });
+    instance.newGame({ seed: 9, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2 } });
     const s = instance.serialize();
-    expect([s.player.car, s.laps, s.autoThrottle]).toEqual(['truck', 8, true]);
+    expect([s.cars[0]!.car, s.laps, s.autoThrottle, s.mode, s.difficulty, s.cars.length]).toEqual(['truck', 8, true, 'race', 'hard', 3]);
     instance.reset();
     expect(instance.serialize()).toEqual(s);
-    instance.newGame({ seed: 9, settings: { car: 'tank', laps: 2 } });
-    expect([instance.serialize().player.car, instance.serialize().laps]).toEqual(['buggy', 5]);
+    instance.newGame({ seed: 9, difficulty: 'mad', settings: { car: 'tank', laps: 2, mode: 'cup', opponents: 7 } });
+    const d = instance.serialize();
+    expect([d.cars[0]!.car, d.laps, d.mode, d.difficulty, d.cars.length]).toEqual(['buggy', 5, 'race', 'medium', 4]);
+    instance.newGame({ seed: 9, settings: { mode: 'time', opponents: 3 } });
+    expect(instance.serialize().cars).toHaveLength(1);
   });
 
   it('shows an honest message when WebGL is unavailable', () => {

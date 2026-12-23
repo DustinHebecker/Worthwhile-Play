@@ -1,6 +1,6 @@
-# RC-Racer — design (R0)
+# RC-Racer — design
 
-Status: R0 merged (#168), R1 in review (#169), 2026-12-23. Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0 (#168) and R1 (#169) merged, public as a preview (owner, 2026-12-23); R2 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -66,9 +66,12 @@ Base cars (all available from the start; colour is never the only distinction �
 
 | Car (working id) | Character | Top speed | Accel | Grip | Steer | Shape cue |
 |---|---|---|---|---|---|---|
-| buggy | all-rounder | 7.0 m/s | 9 | 9 | 3.6 | roll bar, open cockpit |
-| racer | fast, slides | 7.8 | 8.5 | 7.5 | 3.5 | flat body, rear wing |
-| truck | nimble, grips | 6.4 | 10.5 | 11 | 3.8 | big wheels, tall body |
+| buggy | all-rounder | 7.0 m/s | 9 | 9.6 | 3.6 | roll bar, open cockpit |
+| racer | fast, slides | 7.6 | 8.5 | 9.0 | 3.9 | flat body, rear wing |
+| truck | nimble, grips | 6.0 | 9.8 | 10.8 | 3.8 | big wheels, tall body |
+
+(Values since R2: retuned so the reference driver's best laps on the kids' room track are 6.23 / 6.47 / 6.55 s —
+truck / buggy / racer, −3 % … +2 % of the mean; `balance.slow.test.ts` now enforces ±5 %.)
 
 Balance target: lap times of all cars within about ±5 % on every shipped track with the reference driver (a slow test).
 Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 %. Kids' room track (R1): best laps
@@ -133,6 +136,11 @@ Surfaces (data): `{ grip, drag, speed }` multipliers (spike: one default surface
 - Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 3 / 5 / 8 (default 5; a kids'
   room lap takes 6–7 s).
 - A safety cap of 60 minutes ends a race that nobody finishes.
+- **Race mode (R2)**: 1–3 computer cars. Starting grid in two columns behind the line, rows 0.55 m apart; the player
+  starts in the middle of the field (slot ⌊n/2⌋) — neither pole nor last. Standings: finished cars by finishing tick,
+  then the rest by progress (laps × gates + gates this lap + fraction to the next gate). **The race ends when the
+  player crosses the line after the last lap**: places are taken from the standings at that moment, so nobody waits
+  for computer cars. Computer cars that finish earlier roll on calmly (they stop counting laps).
 
 ## 6. Boosters (owner: "Booster im Mario cart style … mit etwas mehr Realismus")
 
@@ -165,9 +173,19 @@ Product rules (orchestrator, 2026-12-23, binding for this design):
 
 Pure pursuit towards a look-ahead point on the centreline plus a speed target from the upcoming curvature
 (`v = √(a_lat / κ)`, a_lat scaled by the car's grip). Deterministic, sees only what a player sees, obeys the same physics
-and inputs. Difficulty (R2): look-ahead, corner-speed fraction, racing line (inside/outside offsets) and reaction to
-boosters — honest and documented; at most a mild, documented catch-up (e.g. trailing AI aims 3 % faster), never extra
-grip or speed beyond its car.
+and inputs. Each computer driver has its own line, a sideways offset of up to ±0.15 m drawn from the race seed, and a
+car model drawn from the seed. Difficulty (R2) changes only pace (fraction of the car's top speed on straights) and
+corner speed (fraction of the grip-limited speed):
+
+| Difficulty (label en/de) | pace | corner speed |
+|---|---|---|
+| easy (Relaxed / Gemütlich) | 0.75 | 0.65 |
+| medium (Steady / Solide) | 0.87 | 0.82 |
+| hard (Quick / Flott) | 0.98 | 1.00 |
+
+Reference driver (balance tests): 0.95 / 0.90. Measured solo best laps (buggy): 7.05 / 6.62 / 6.33 s. **No catch-up**:
+computer cars never get extra grip, speed or luck when they or the player trail. Car-to-car contact is a circle impulse
+with equal masses and restitution 0.3 inside the shared sub-steps (no tunnelling between cars, property-tested).
 
 ## 8. Camera, rendering, perspectives (`src/render3d.ts`)
 
@@ -198,9 +216,11 @@ Portrait screens use a higher camera so the road fills the view.
 
 ## 10. Save and resume
 
-Race state is plain JSON (`RaceState`): version, seed, track, laps, phase, countdown, tick, every car's body
-(position, heading, velocity, yaw rate), gate and lap progress, lap end ticks; later AI state, boosters held, items on
-the track and rng state. Saved on pause, on host pause / hidden page, at every gate and lap, and throttled (≥ 2 s)
+Race state is plain JSON (`RaceState`, version 2 since R2): version, seed, track, laps, mode, difficulty, phase,
+countdown, tick, auto-throttle and `cars` (car 0 = the player): model, body (position, heading, velocity, yaw rate),
+gate and lap progress, lap end ticks, line offset. Computer drivers need no further state (their input is a pure
+function of the race state). Later: boosters held, items on the track, rng state. `migrateState` turns an R1 save
+(version 1, one `player`) into a version-2 time trial. Saved on pause, on host pause / hidden page, at every gate and lap, and throttled (≥ 2 s)
 while driving. `restore` never changes the state; a restored race starts paused with a "ready — continue" overlay.
 `isValidState` checks types, ranges, phase/countdown consistency, track bounds, laps vs. lap ends and never throws.
 
@@ -236,7 +256,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R0** (this): design, ADR draft, spike (one car, test track, renderer, measurements).
 - **R1** (done, see §15): Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras,
   keyboard + touch, pause/save/resume, contract test and e2e, en + de as a preview.
-- **R2**: computer opponents, race mode with positions, car–car contact.
+- **R2** (done, see §16): computer opponents, race mode with positions, car–car contact.
 - **R3**: boosters (after Q2), jumps (z axis).
 - **R4**: garage / modifications.
 - **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
@@ -276,3 +296,20 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **Bundle**: game chunk 572 kB / 144 kB gzip, lazily loaded; the shell does not contain three.js.
 - **Tests**: 60 unit/property/view/contract tests + 1 slow balance test; e2e (desktop + Pixel 7): resume after reload
   while paused mid-race, WebGL renders, auto-throttle drives, hidden page pauses.
+
+## 16. R2 as built (2026-12-23)
+
+- **Start screen**: mode (race / time trial), computer cars 1–3 and their skill (shown only for races), car, laps,
+  auto-throttle; `settingsOf` returns what applies. Default: a race against 3 computer cars, skill "Steady".
+- **Start/finish line moved** 1.6 m into the long straight (the control-point list starts there), so the grid has a
+  straight run-up; the track itself is unchanged.
+- **HUD**: "Position 2/4" as text; lap announcements add the position. **Results**: "Place 2 of 4" and the standings
+  ("You (Buggy) — 0:31.20", "Computer 2 (Racer) — still on lap 3"), plus the lap list; `finished` stats add `place` and
+  `cars`.
+- **Renderer**: every car drawn and interpolated; computer cars in their own colours (purple, teal, orange), told
+  apart by model shape; the camera follows the player.
+- **Tests**: car contact (momentum, restitution, no pass-through head-on at any speed), grid (on the road, no overlaps,
+  player slot), seeded lines and models, standings and progress, the race ends with the player, random-input property
+  over a 4-car race (valid, on the road, no overlaps), migration v1 → v2; slow: computer cars finish on every skill and
+  quicker skills are quicker on average; e2e: a race against three
+  computer cars resumes exactly after a reload.

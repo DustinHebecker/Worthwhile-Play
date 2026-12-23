@@ -29,11 +29,11 @@ export interface CarSpec {
 
 export const CARS = [
   // Balanced all-rounder.
-  { id: 'buggy', topSpeed: 7.0, accel: 9, brake: 14, grip: 9, steerRate: 3.6, turnSpeed: 2.2, highSpeedSteer: 0.6, steerResponse: 14, radius: 0.16, length: 0.36, width: 0.24 },
+  { id: 'buggy', topSpeed: 7.0, accel: 9, brake: 14, grip: 9.6, steerRate: 3.6, turnSpeed: 2.2, highSpeedSteer: 0.6, steerResponse: 14, radius: 0.16, length: 0.36, width: 0.24 },
   // Fast and slidey: highest top speed, least grip.
-  { id: 'racer', topSpeed: 7.8, accel: 8.5, brake: 12, grip: 7.5, steerRate: 3.5, turnSpeed: 2.4, highSpeedSteer: 0.55, steerResponse: 12, radius: 0.15, length: 0.38, width: 0.2 },
+  { id: 'racer', topSpeed: 7.6, accel: 8.5, brake: 12, grip: 9.0, steerRate: 3.9, turnSpeed: 2.4, highSpeedSteer: 0.55, steerResponse: 12, radius: 0.15, length: 0.38, width: 0.2 },
   // Nimble and grippy: quick to accelerate and turn, lowest top speed.
-  { id: 'truck', topSpeed: 6.4, accel: 10.5, brake: 16, grip: 11, steerRate: 3.8, turnSpeed: 2.0, highSpeedSteer: 0.65, steerResponse: 16, radius: 0.18, length: 0.34, width: 0.28 }
+  { id: 'truck', topSpeed: 6.0, accel: 9.8, brake: 16, grip: 10.8, steerRate: 3.8, turnSpeed: 2.0, highSpeedSteer: 0.65, steerResponse: 16, radius: 0.18, length: 0.34, width: 0.28 }
 ] as const satisfies readonly CarSpec[];
 
 export type CarId = (typeof CARS)[number]['id'];

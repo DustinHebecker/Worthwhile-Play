@@ -7,8 +7,8 @@ import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } fro
 import { announce, clear, h } from '@wp/ui';
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
-import { CAMERAS, CAR_COLOURS, createRaceRenderer, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type RaceRenderer } from './render3d';
-import { environmentOf, isValidState, lapTimes, LAP_CHOICES, newRace, startCountdown, step, trackById, type RaceState } from './rules';
+import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
+import { DIFFICULTIES, environmentOf, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
 import { surfaceAt } from './track';
 import './styles.css';
 
@@ -44,6 +44,11 @@ export function autoStartsLight(coarsePointer: boolean): boolean {
 
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/** The options a race was started with (for reset and "Another race"). */
+export function settingsOfState(s: RaceState): RaceOptions {
+  return { seed: s.seed, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1) };
+}
+
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
 
 const KEYS: Readonly<Record<string, keyof Held>> = {
@@ -75,7 +80,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const cancel = deps.cancel ?? ((id) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : clearTimeout(id)));
 
   let state: RaceState = newRace({ seed: 1 });
-  let prev = state.player;
+  const poses = (s: RaceState): Pose[] => s.cars.map((c) => ({ x: c.x, y: c.y, h: c.h }));
+  let prev = poses(state);
   let acc = 0;
   let last = 0;
   let frame = 0;
@@ -99,10 +105,11 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-rcr__live', 'aria-live': 'polite', 'data-testid': 'live' });
   const lapEl = h('span', { 'data-testid': 'hud-lap' });
+  const placeEl = h('span', { 'data-testid': 'hud-place' });
   const timeEl = h('span', { 'data-testid': 'hud-time' });
   const bestEl = h('span', { 'data-testid': 'hud-best' });
   const surfaceEl = h('span', { class: 'wp-rcr__surface', 'data-testid': 'hud-surface' });
-  const hud = h('div', { class: 'wp-rcr__hud' }, lapEl, timeEl, bestEl, surfaceEl);
+  const hud = h('div', { class: 'wp-rcr__hud' }, lapEl, placeEl, timeEl, bestEl, surfaceEl);
   const overlay = h('div', { class: 'wp-rcr__overlay', 'data-testid': 'overlay' });
   const canvasBox = h('div', { class: 'wp-rcr__canvas' });
   const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, overlay);
@@ -146,18 +153,18 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let rendererKey = '';
   let webglFailed = false;
   const ensureRenderer = () => {
-    const key = `${state.track}|${state.player.car}`;
+    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}`;
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
     renderer = null;
     clear(canvasBox);
     rendererKey = key;
     try {
-      renderer = makeRenderer(environmentOf(state.track), trackById(state.track), carSpec(state.player.car), {
+      const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
+      renderer = makeRenderer(environmentOf(state.track), trackById(state.track), looks, {
         reducedMotion: context.reducedMotion,
         quality: quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH,
-        camera,
-        carColour: CAR_COLOURS[state.player.car] ?? 0xffffff
+        camera
       });
       canvasBox.append(renderer.canvas);
       webglFailed = false;
@@ -180,8 +187,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   resizeObserver?.observe(canvasBox);
 
   const draw = () => {
-    const p = state.player;
-    renderer?.render(prev, p, paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy));
+    const p = playerOf(state);
+    renderer?.render(prev, poses(state), paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy));
   };
 
   /* ---------- HUD and overlays ---------- */
@@ -190,13 +197,15 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     return times.length ? Math.min(...times) : null;
   };
   const renderHud = () => {
-    const lap = Math.min(Math.max(state.player.lap, 1), state.laps);
+    const lap = Math.min(Math.max(playerOf(state).lap, 1), state.laps);
     lapEl.textContent = t('hud.lap', { lap, laps: state.laps });
     timeEl.textContent = t('hud.time', { time: formatTicks(state.tick) });
     const best = bestLap();
     bestEl.textContent = best === null ? t('hud.bestNone') : t('hud.best', { time: formatTicks(best) });
     const track = trackById(state.track);
-    const onCarpet = surfaceAt(track, state.player.x, state.player.y) === 'carpet';
+    const onCarpet = surfaceAt(track, playerOf(state).x, playerOf(state).y) === 'carpet';
+    placeEl.hidden = state.mode !== 'race';
+    placeEl.textContent = state.mode === 'race' ? t('hud.place', { place: playerPlace(state), count: state.cars.length }) : '';
     surfaceEl.textContent = onCarpet ? t('hud.carpet') : '';
     surfaceEl.hidden = !onCarpet;
   };
@@ -209,7 +218,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let overlayKey = '';
   const renderOverlay = () => {
     const countdownNumber = state.phase === 'countdown' ? Math.ceil(state.countdown / HZ) : 0;
-    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${state.lapEnds.length}|${webglFailed}`;
+    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}`;
     if (key === overlayKey) return;
     overlayKey = key;
     clear(overlay);
@@ -239,7 +248,20 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       times.forEach((lt, i) =>
         list.append(h('li', {}, t('finished.lap', { lap: i + 1, time: formatTicks(lt) }), lt === best ? h('span', { class: 'wp-rcr__best' }, ` ★ ${t('finished.best')}`) : null))
       );
-      overlay.append(h('div', { class: 'wp-rcr__panel', 'data-testid': 'results' }, h('h2', {}, t('finished.title')), h('p', { class: 'wp-rcr__total' }, t('finished.total', { time: formatTicks(state.tick) })), list));
+      const panel = h('div', { class: 'wp-rcr__panel', 'data-testid': 'results' }, h('h2', {}, t('finished.title')));
+      if (state.mode === 'race') {
+        panel.append(h('p', { class: 'wp-rcr__total', 'data-testid': 'result-place' }, t('finished.place', { place: playerPlace(state), count: state.cars.length })));
+        const table = h('ol', { class: 'wp-rcr__standings', 'data-testid': 'standings' });
+        for (const i of standings(state)) {
+          const c = state.cars[i]!;
+          const who = i === 0 ? t('driver.you') : t('driver.computer', { n: i });
+          const done = hasFinished(state, c) ? formatTicks(c.lapEnds[c.lapEnds.length - 1] ?? 0) : t('finished.racing', { lap: Math.max(1, c.lap) });
+          table.append(h('li', i === 0 ? { class: 'is-you' } : {}, `${who} (${t(`car.${c.car}.name`)}) — ${done}`));
+        }
+        panel.append(table);
+      }
+      panel.append(h('p', { class: 'wp-rcr__total' }, t('finished.total', { time: formatTicks(state.tick) })), list);
+      overlay.append(panel);
       return;
     }
     overlay.hidden = true;
@@ -260,7 +282,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
 
   const advance = () => {
     const before = state;
-    prev = state.player;
+    prev = poses(state);
     state = step(state, input());
     if (before.phase === 'countdown' && state.phase === 'running') {
       announce(live, t('announce.go'));
@@ -268,9 +290,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     }
     if (state.phase !== 'running' && state.phase !== 'finished') return;
     sinceSave++;
-    const gate = state.player.nextGate !== before.player.nextGate;
-    if (state.player.lap !== before.player.lap && state.phase === 'running') {
-      announce(live, state.player.lap === state.laps ? `${t('announce.lap', { lap: state.player.lap, laps: state.laps })} · ${t('announce.finalLap')}` : t('announce.lap', { lap: state.player.lap, laps: state.laps }));
+    const me = playerOf(state);
+    const gate = me.nextGate !== playerOf(before).nextGate;
+    if (me.lap !== playerOf(before).lap && state.phase === 'running') {
+      const parts = [t('announce.lap', { lap: me.lap, laps: state.laps })];
+      if (me.lap === state.laps) parts.push(t('announce.finalLap'));
+      if (state.mode === 'race') parts.push(t('hud.place', { place: playerPlace(state), count: state.cars.length }));
+      announce(live, parts.join(' · '));
     }
     if (state.phase === 'finished' && before.phase !== 'finished') {
       finish();
@@ -285,11 +311,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const finish = () => {
     sinceSave = 0;
     context.requestSave();
-    announce(live, t('announce.finish', { time: formatTicks(state.tick) }));
+    announce(live, state.mode === 'race' ? `${t('announce.finish', { time: formatTicks(state.tick) })} · ${t('finished.place', { place: playerPlace(state), count: state.cars.length })}` : t('announce.finish', { time: formatTicks(state.tick) }));
     if (!reported) {
       reported = true;
       const best = bestLap();
-      context.finished({ outcome: 'completed', stats: { timeMs: Math.round((state.tick * 1000) / HZ), ...(best !== null ? { bestLapMs: Math.round((best * 1000) / HZ) } : {}) } });
+      context.finished({
+        outcome: 'completed',
+        stats: { timeMs: Math.round((state.tick * 1000) / HZ), ...(best !== null ? { bestLapMs: Math.round((best * 1000) / HZ) } : {}), ...(state.mode === 'race' ? { place: playerPlace(state), cars: state.cars.length } : {}) }
+      });
     }
   };
 
@@ -415,7 +444,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const show = (next: RaceState, opts: { paused: boolean; restored: boolean }) => {
     stop();
     state = next;
-    prev = state.player;
+    prev = poses(state);
     acc = 0;
     sinceSave = 0;
     paused = opts.paused;
@@ -428,21 +457,25 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     run();
   };
 
-  const optionsOf = (o: NewGameOptions) => {
+  const optionsOf = (o: NewGameOptions): RaceOptions => {
     const car = o.settings?.car;
     const laps = o.settings?.laps;
+    const mode = o.settings?.mode;
+    const opponents = o.settings?.opponents;
     return {
       seed: o.seed,
-      car: isOneOf(car, CAR_IDS) ? (car as CarId) : undefined,
-      laps: typeof laps === 'number' && (LAP_CHOICES as readonly number[]).includes(laps) ? laps : undefined,
-      autoThrottle: o.settings?.autoThrottle === true
+      autoThrottle: o.settings?.autoThrottle === true,
+      ...(isOneOf(car, CAR_IDS) ? { car: car as CarId } : {}),
+      ...(typeof laps === 'number' && (LAP_CHOICES as readonly number[]).includes(laps) ? { laps } : {}),
+      ...(isOneOf(mode, MODES) ? { mode } : {}),
+      ...(isOneOf(o.difficulty, DIFFICULTIES) ? { difficulty: o.difficulty } : {}),
+      ...(isOneOf(opponents, OPPONENT_CHOICES) ? { opponents } : {})
     };
   };
 
   return {
     newGame(o: NewGameOptions) {
-      const { seed, car, laps, autoThrottle } = optionsOf(o);
-      let next = newRace({ seed, autoThrottle, ...(car ? { car } : {}), ...(laps ? { laps } : {}) });
+      let next = newRace(optionsOf(o));
       // The player just pressed Start on the host's start screen: go straight to the countdown.
       if (o.begin === true) next = startCountdown(next);
       show(next, { paused: false, restored: false });
@@ -461,7 +494,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       renderAll();
     },
     reset() {
-      show(newRace({ seed: state.seed, car: state.player.car, laps: state.laps, autoThrottle: state.autoThrottle }), { paused: false, restored: false });
+      show(newRace(settingsOfState(state)), { paused: false, restored: false });
       context.requestSave();
     },
     dispose() {

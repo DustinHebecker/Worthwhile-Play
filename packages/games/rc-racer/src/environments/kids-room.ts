@@ -6,7 +6,8 @@ import type { Environment } from './types';
  * back past the bookshelf. All original; everything is a primitive built in code.
  *
  * The centreline was built from straights and arcs (radius ≥ 1.25 m, straights between reversing arcs) and resampled
- * every 0.4 m, so the validation tests hold by construction (see docs/design/rc-racer.md §4).
+ * every 0.4 m, so the validation tests hold by construction (see docs/design/rc-racer.md §4). The list starts 1.6 m
+ * into the long straight, so the start/finish line has a straight run-up for the starting grid.
  */
 export const KIDS_ROOM: Environment = {
   id: 'kids-room',
@@ -15,6 +16,68 @@ export const KIDS_ROOM: Environment = {
   tracks: [
     {
       id: 'kids-room-1',
+      width: 1.0,
+      gates: 12,
+      samplesPerSpan: 4,
+      base: 'floor',
+      surfaces: [{ surface: 'carpet', rect: [3.2, 2.7, 6.4, 4.75] }],
+      points: [
+        [3.81, 1.05],
+        [4.21, 1.05],
+        [4.61, 1.05],
+        [5.02, 1.05],
+        [5.42, 1.05],
+        [5.82, 1.05],
+        [6.22, 1.05],
+        [6.62, 1.05],
+        [7.03, 1.05],
+        [7.43, 1.08],
+        [7.8, 1.22],
+        [8.12, 1.47],
+        [8.34, 1.8],
+        [8.45, 2.18],
+        [8.46, 2.59],
+        [8.46, 2.99],
+        [8.44, 3.39],
+        [8.3, 3.76],
+        [8.05, 4.08],
+        [7.71, 4.29],
+        [7.33, 4.39],
+        [6.92, 4.4],
+        [6.53, 4.35],
+        [6.16, 4.18],
+        [5.85, 3.93],
+        [5.53, 3.69],
+        [5.16, 3.53],
+        [4.76, 3.49],
+        [4.36, 3.5],
+        [3.97, 3.59],
+        [3.63, 3.8],
+        [3.32, 4.06],
+        [2.98, 4.27],
+        [2.59, 4.39],
+        [2.19, 4.4],
+        [1.8, 4.34],
+        [1.44, 4.15],
+        [1.15, 3.87],
+        [0.97, 3.52],
+        [0.9, 3.12],
+        [0.9, 2.72],
+        [0.9, 2.32],
+        [0.97, 1.92],
+        [1.16, 1.57],
+        [1.45, 1.29],
+        [1.8, 1.11],
+        [2.2, 1.05],
+        [2.6, 1.05],
+        [3.0, 1.05],
+        [3.41, 1.05]
+      ]
+    },
+    {
+      id: 'kids-room-1-r1',
+      // R1 layout (start/finish line 1.6 m earlier): only for saves made with R1 (migrateState v1 → v2).
+      legacy: true,
       width: 1.0,
       gates: 12,
       samplesPerSpan: 4,
