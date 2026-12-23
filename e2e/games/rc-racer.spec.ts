@@ -168,8 +168,8 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
-      await p.waitForTimeout(800);
+      await raceStarts(p);
+      await raceReaches(p, 0.8);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
