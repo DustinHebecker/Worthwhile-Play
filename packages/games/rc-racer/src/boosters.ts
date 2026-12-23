@@ -130,11 +130,12 @@ export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: numb
       return { boost: base, oil: { x: car.x - fx * back, y: car.y - fy * back, t: OIL_TICKS } };
     }
     case 'rocket': {
-      const ahead = spec.radius + ROCKET_RADIUS + 0.02;
+      // It leaves from the car's centre, never from a point ahead: a car with its nose against a barrier would put that
+      // point behind the wall, and the rocket would leave the track. Its own car is safe during the launch grace.
       const vf = Math.max(0, car.vx * fx + car.vy * fy);
       return {
         boost: base,
-        rocket: { x: car.x + fx * ahead, y: car.y + fy * ahead, vx: fx * (ROCKET_SPEED + vf), vy: fy * (ROCKET_SPEED + vf), t: ROCKET_TICKS, owner, bounced: false }
+        rocket: { x: car.x, y: car.y, vx: fx * (ROCKET_SPEED + vf), vy: fy * (ROCKET_SPEED + vf), t: ROCKET_TICKS, owner, bounced: false }
       };
     }
   }

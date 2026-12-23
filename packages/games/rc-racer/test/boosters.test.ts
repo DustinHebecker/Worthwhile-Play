@@ -91,7 +91,7 @@ describe('booster effects', () => {
     expect(oil.y).toBeLessThan(2 - buggy.radius - OIL_RADIUS);
     expect(oil.t).toBe(OIL_TICKS);
     const rocket = useBooster(car, buggy, boost({ held: 'rocket' }), 2).rocket!;
-    expect(rocket.y).toBeGreaterThan(2 + buggy.radius);
+    expect([rocket.x, rocket.y]).toEqual([1, 2]);
     expect(rocket.vy).toBeCloseTo(ROCKET_SPEED + 3, 9);
     expect(rocket.owner).toBe(2);
     expect(useBooster(car, buggy, boost({ held: 'rocket', spin: 3 }), 0)).toEqual({ boost: boost({ held: 'rocket', spin: 3 }) });
@@ -241,6 +241,32 @@ describe('boosters in a race', () => {
     let g = solo({ x: 4, y: 1.05, h: 0, vx: 4, vy: 0 }, { oil: [{ x: 4.6, y: 1.05, t: 100 }] });
     for (let i = 0; i < 15; i++) g = step(g, NO_INPUT);
     expect(g.cars[0]!.boost.slick).toBeGreaterThan(0);
+  });
+
+  it('a rocket fired with the nose against a barrier stays on the track, at any angle (property)', () => {
+    const b = track.bounds;
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: track.centre.length - 1 }), fc.constantFrom(-1, 1), fc.double({ min: -1.4, max: 1.4, noNaN: true }), (i, side, turn) => {
+        // Touching the left (1) or right (-1) barrier, facing it within ±80°.
+        const c = track.centre[i]!;
+        const t = track.tangent[i]!;
+        const off = side * (track.width / 2 - buggy.radius - 0.001);
+        const h = Math.atan2(t[0] * side, -t[1] * side) + turn;
+        let r = solo({ x: c[0] - t[1] * off, y: c[1] + t[0] * off, h: Math.atan2(Math.sin(h), Math.cos(h)), vx: 0, vy: 0, boost: boost({ held: 'rocket' }) });
+        r = step(r, { ...NO_INPUT, boost: true });
+        for (let k = 0; k < ROCKET_TICKS && r.rockets.length; k++) {
+          for (const o of r.rockets) {
+            const near = Math.min(...track.centre.map((p) => Math.hypot(p[0] - o.x, p[1] - o.y)));
+            expect(near).toBeLessThan(track.width / 2 + 0.02);
+            expect(o.x).toBeGreaterThan(b.minX);
+            expect(o.y).toBeGreaterThan(b.minY);
+          }
+          expect(isValidState(r)).toBe(true);
+          r = step(r, NO_INPUT);
+        }
+      }),
+      { numRuns: 60 }
+    );
   });
 
   it('a fired rocket hits the car ahead, which spins and slows', () => {
