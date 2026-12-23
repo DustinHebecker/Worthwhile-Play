@@ -15,7 +15,10 @@ export default defineConfig(({ mode }) => ({
     __WP_LEGAL__: JSON.stringify(legalConfig(mode)),
     __WP_VERSION__: JSON.stringify(pkg.version)
   },
-  build: { target: 'es2022', sourcemap: true },
+  // Hashed build files live in /static/ (2026-12-23, was /assets/): a missing file there used to come back as the app's
+  // HTML with a one-year immutable cache header (the host's single-page fallback), which then stuck in browsers as a
+  // "script" and broke loading after a deploy. The new folder name leaves any such poisoned entries behind.
+  build: { target: 'es2022', sourcemap: true, assetsDir: 'static' },
   plugins: [
     cataloguePlugin(),
     aiGuidePlugin(),
@@ -47,7 +50,11 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,webmanifest,txt}'],
         // The link-preview image is only fetched by link unfurlers, never by the app.
         globIgnores: ['og-image.png', 'favicon-16.png', 'favicon-48.png'],
-        navigateFallback: '/index.html',
+        // Navigations are answered with "/" (precached per build below), not "/index.html": the host redirects
+        // /index.html to / (308), and Chrome refuses a redirected answer for a navigation (ERR_FAILED on deep links
+        // whenever the precached copy was missing, 2026-12-23).
+        navigateFallback: '/',
+        additionalManifestEntries: [{ url: '/', revision: process.env.GITHUB_SHA ?? `${pkg.version}-${Date.now()}` }],
         // The guides for AIs (/ai/deck-guide.<locale>.md) are files, not app routes.
         navigateFallbackDenylist: [/^\/ai\//],
         cleanupOutdatedCaches: true
