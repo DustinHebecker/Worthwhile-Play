@@ -1,0 +1,18 @@
+{
+  "name": "@wp/game-rc-racer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./metadata": "./src/metadata.ts" },
+  "dependencies": {
+    "@wp/game-core": "workspace:*",
+    "@wp/ui": "workspace:*",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "@wp/localization": "workspace:*",
+    "@wp/persistence": "workspace:*",
+    "@wp/testing": "workspace:*"
+  }
+}
