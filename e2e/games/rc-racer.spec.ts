@@ -177,3 +177,34 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
   );
   expect((await saved(page)).mods).toEqual(parts);
 });
+
+test('rc-racer: on a touch screen the race fills the screen and two thumbs drive it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'touch devices only; the same zones with a mouse are unit-tested');
+  await startGame(page, 'rc-racer', { settings: { mode: 'time', track: 'field-1', car: 'buggy', laps: 3, autoThrottle: false } });
+  const stage = id(page, 'stage');
+  await expect(stage).toHaveClass(/is-full/);
+  const box = (await stage.boundingBox())!;
+  const view = await page.evaluate(() => [innerWidth, innerHeight]);
+  expect([box.x, box.y, Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, ...view]);
+  await expect(id(page, 'help')).toContainText('the car accelerates by itself');
+  await raceStarts(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, points: [number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([x, y], i) => ({ x: box.width * x, y: box.height * y, id: i })) });
+  // No finger down: the car drives off by itself. Then the left thumb steers while the right one brakes.
+  await raceReaches(page, 1);
+  await touch('touchStart', [[0.2, 0.5]]);
+  await expect(id(page, 'zone-left')).toHaveClass(/is-down/);
+  await touch('touchStart', [[0.2, 0.5], [0.8, 0.95]]);
+  await expect(id(page, 'zone-brake')).toHaveClass(/is-down/);
+  await expect(id(page, 'zone-left')).toHaveClass(/is-down/);
+  await touch('touchEnd', []);
+  await expect(id(page, 'zone-brake')).not.toHaveClass(/is-down/);
+  await id(page, 'pause-icon').click();
+  await expect(id(page, 'continue-race')).toBeVisible();
+  const [car] = (await saved(page)).cars as unknown as { x: number; h: number }[];
+  // The start straight of the field runs along +x; a turn to the left is a positive heading.
+  expect(car!.h).toBeGreaterThan(0.05);
+  await id(page, 'exit-fullscreen').click();
+  await expect(stage).not.toHaveClass(/is-full/);
+  await expect(id(page, 'continue-race')).toBeVisible();
+});

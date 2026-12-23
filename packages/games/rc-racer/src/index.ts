@@ -22,7 +22,7 @@ export const RC_SETTINGS: readonly SettingSpec[] = [
   // Garage: every part is there from the start; each hint names what an option gives and what it costs.
   ...SLOTS.map((id): SettingSpec => ({ kind: 'choice', id, labelKey: `setting.${id}`, hintKey: `setting.${id}.hint`, valueKey: id, values: PARTS[id], default: 'standard', display: 'select' })),
   { kind: 'choice', id: 'laps', labelKey: 'setting.laps', valueKey: 'laps', values: LAP_CHOICES, default: DEFAULT_LAPS },
-  { kind: 'toggle', id: 'autoThrottle', labelKey: 'setting.autoThrottle', default: false }
+  { kind: 'toggle', id: 'autoThrottle', labelKey: 'setting.autoThrottle', hintKey: 'setting.autoThrottle.hint', default: false }
 ];
 
 export default defineGame<RaceState>({
