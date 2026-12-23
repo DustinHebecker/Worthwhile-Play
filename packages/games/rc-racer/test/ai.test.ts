@@ -115,6 +115,17 @@ describe('autopilot', () => {
     expect(autopilot(body({ x: 1, vx: 20 }), buggy, square()).brake).toBe(1);
   });
 
+  it('brakes harder for the same corner on a slippery ground (the ground grip scales the corner speed)', () => {
+    const k = curvatureAt(square(), 48);
+    const wet = { ...square(), surfaces: [], base: 'water' } as unknown as CompiledTrack;
+    const dry = { ...square(), surfaces: [], base: 'floor' } as unknown as CompiledTrack;
+    const atCorner = body({ x: 3.8, vx: 3 });
+    const expected = (grip: number) => Math.min(1, Math.max(0, (3 - Math.sqrt((0.8 * buggy.grip * grip * DEFAULT_SKILL.cornerGrip) / k)) / 2));
+    expect(autopilot(atCorner, buggy, dry).brake).toBeCloseTo(expected(1), 9);
+    expect(autopilot(atCorner, buggy, wet).brake).toBeCloseTo(expected(0.4), 9);
+    expect(autopilot(atCorner, buggy, wet).brake).toBeGreaterThan(autopilot(atCorner, buggy, dry).brake);
+  });
+
   it('measures speed along its heading (moving up the second side, heading +y)', () => {
     const input = autopilot(body({ x: 5, y: 1, h: Math.PI / 2, vy: straightTarget + 0.35 }), buggy, square());
     expect(input.brake).toBeCloseTo(0.175, 9);
