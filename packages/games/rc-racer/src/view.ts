@@ -9,7 +9,7 @@ import { padPositions, PICKUP_MODES } from './boosters';
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
-import { DIFFICULTIES, environmentOf, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
+import { DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
 import { surfaceAt } from './track';
 import './styles.css';
 
@@ -47,7 +47,7 @@ const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(p
 
 /** The options a race was started with (for reset and "Another race"). */
 export function settingsOfState(s: RaceState): RaceOptions {
-  return { seed: s.seed, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1), pickups: s.pickups };
+  return { seed: s.seed, track: s.track, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1), pickups: s.pickups };
 }
 
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
@@ -224,7 +224,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const best = bestLap();
     bestEl.textContent = best === null ? t('hud.bestNone') : t('hud.best', { time: formatTicks(best) });
     const track = trackById(state.track);
-    const onCarpet = surfaceAt(track, playerOf(state).x, playerOf(state).y) === 'carpet';
+    const ground = surfaceAt(track, playerOf(state).x, playerOf(state).y);
     const holding = playerOf(state).boost.held;
     boosterEl.textContent = holding ? t('hud.booster', { name: t(`booster.${holding}`) }) : '';
     boosterEl.hidden = !holding;
@@ -233,8 +233,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     boostBtn.classList.toggle('is-ready', Boolean(holding));
     placeEl.hidden = state.mode !== 'race';
     placeEl.textContent = state.mode === 'race' ? t('hud.place', { place: playerPlace(state), count: state.cars.length }) : '';
-    surfaceEl.textContent = onCarpet ? t('hud.carpet') : '';
-    surfaceEl.hidden = !onCarpet;
+    // Any surface but the smooth reference floor is named, with how it drives (text, not only its colour).
+    surfaceEl.textContent = ground === 'floor' ? '' : t(`surface.${ground}`);
+    surfaceEl.hidden = ground === 'floor';
   };
   const renderTools = () => {
     cameraBtn.textContent = t('button.camera', { name: t(`camera.${camera}`) });
@@ -506,7 +507,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       ...(isOneOf(mode, MODES) ? { mode } : {}),
       ...(isOneOf(o.difficulty, DIFFICULTIES) ? { difficulty: o.difficulty } : {}),
       ...(isOneOf(opponents, OPPONENT_CHOICES) ? { opponents } : {}),
-      ...(isOneOf(o.settings?.boosters, PICKUP_MODES) ? { pickups: o.settings.boosters } : {})
+      ...(isOneOf(o.settings?.boosters, PICKUP_MODES) ? { pickups: o.settings.boosters } : {}),
+      ...(isOneOf(o.settings?.track, RACE_TRACK_IDS) ? { track: o.settings.track } : {})
     };
   };
 

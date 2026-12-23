@@ -272,6 +272,19 @@ describe('view', () => {
     expect(instance.serialize().cars).toHaveLength(1);
   });
 
+  it('starts on the chosen track and names the surface under the car', () => {
+    const { instance, q } = mount();
+    instance.newGame({ seed: 2, settings: { track: 'bathroom-1', mode: 'time' } });
+    expect(instance.serialize().track).toBe('bathroom-1');
+    expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
+    instance.newGame({ seed: 2, settings: { track: 'garden-1', mode: 'time' } });
+    // The garden's start straight is the paved patio (the smooth reference floor): nothing to name.
+    expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
+    instance.newGame({ seed: 2, settings: { track: 'kids-room-1-r1', mode: 'time' } });
+    expect(instance.serialize().track).toBe('kids-room-1');
+    expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
+  });
+
   it('shows an honest message when WebGL is unavailable', () => {
     const ctx = createTestContext(game as never);
     const instance = createRcRacer(ctx.context, {

@@ -320,7 +320,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   scene.add(sun, sun.target);
 
   // Ground and room walls. Walls face inwards only (front side), so a camera outside the room sees through them.
-  const ground = new Mesh(new PlaneGeometry(aw, ad), mat(env.colours.ground));
+  // Open air (no walls): the ground reaches well past the area, so the horizon is not a hard edge.
+  const reach = ah > 0 ? 1 : 8;
+  const ground = new Mesh(new PlaneGeometry(aw * reach, ad * reach), mat(env.colours.ground));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(aw / 2, 0, -ad / 2);
   ground.receiveShadow = true;
