@@ -8,7 +8,9 @@ import {
   AmbientLight,
   BoxGeometry,
   BufferGeometry,
+  CircleGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -21,10 +23,12 @@ import {
   PlaneGeometry,
   Scene,
   SphereGeometry,
+  TorusGeometry,
   Vector3,
   WebGLRenderer,
   type Material
 } from 'three';
+import { OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import type { Environment, Prop } from './environments';
 import type { CompiledTrack, Vec2 } from './track';
@@ -47,10 +51,28 @@ export interface Pose {
   readonly h: number;
 }
 
+/** Things on the track that change during a race (boosters). */
+export interface Dynamic {
+  /** Height of each car above the ground (spring jumps), m. */
+  readonly heights?: readonly number[];
+  /** Per pad: is it filled? */
+  readonly padsReady?: readonly boolean[];
+  readonly oil?: readonly { readonly x: number; readonly y: number }[];
+  readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }[];
+}
+
+/** A booster pad to draw: position, direction of travel and what it shows (`null` = a random pad). */
+export interface PadLook {
+  readonly x: number;
+  readonly y: number;
+  readonly h: number;
+  readonly kind: BoosterKind | null;
+}
+
 export interface RaceRenderer {
   readonly canvas: HTMLCanvasElement;
   /** Draws every car between its previous and current pose; the camera follows car 0 (the player). */
-  render(prev: readonly Pose[], cur: readonly Pose[], alpha: number, speed: number): void;
+  render(prev: readonly Pose[], cur: readonly Pose[], alpha: number, speed: number, dynamic?: Dynamic): void;
   resize(width: number, height: number): void;
   setQuality(q: RenderQuality): void;
   setCamera(mode: CameraMode): void;
@@ -216,6 +238,60 @@ export function buildCar(spec: CarSpec, colour: number): Group {
   return car;
 }
 
+/**
+ * A pad's symbol, built from primitives, so the booster is told by its shape (not only its colour): turbo = double
+ * arrow, spring = coil, oil = drop, rocket = rocket, random pad = diamond. Faces +x.
+ */
+export function buildSymbol(kind: BoosterKind | null): Group {
+  const g = new Group();
+  const m = (c: number) => new MeshLambertMaterial({ color: c });
+  if (kind === 'turbo') {
+    const shape = new BufferGeometry();
+    const pts: number[] = [];
+    for (const dx of [-0.05, 0.05]) {
+      // A flat chevron pointing +x.
+      const tip = [dx + 0.07, 0, 0];
+      const l = [dx - 0.04, 0, -0.07];
+      const r = [dx - 0.04, 0, 0.07];
+      const n = [dx, 0, 0];
+      pts.push(...l, ...n, ...tip, ...r, ...tip, ...n);
+    }
+    shape.setAttribute('position', new Float32BufferAttribute(pts, 3));
+    shape.computeVertexNormals();
+    const chev = new Mesh(shape, m(0xf2a516));
+    (chev.material as MeshLambertMaterial).side = DoubleSide;
+    chev.position.y = 0.03;
+    g.add(chev);
+  } else if (kind === 'spring') {
+    for (let i = 0; i < 3; i++) {
+      const ring = new Mesh(new TorusGeometry(0.06, 0.012, 6, 16), m(0x4fa36b));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.03 + i * 0.03;
+      g.add(ring);
+    }
+  } else if (kind === 'oil') {
+    const drop = new Mesh(new SphereGeometry(0.055, 12, 8), m(0x30343c));
+    drop.position.y = 0.07;
+    const tip = new Mesh(new ConeGeometry(0.04, 0.07, 12), m(0x30343c));
+    tip.position.y = 0.14;
+    g.add(drop, tip);
+  } else if (kind === 'rocket') {
+    const bodyMesh = new Mesh(new CylinderGeometry(0.025, 0.025, 0.12, 10), m(0xc0392b));
+    bodyMesh.rotation.z = Math.PI / 2;
+    bodyMesh.position.y = 0.06;
+    const nose = new Mesh(new ConeGeometry(0.025, 0.05, 10), m(0xeeeeee));
+    nose.rotation.z = -Math.PI / 2;
+    nose.position.set(0.085, 0.06, 0);
+    g.add(bodyMesh, nose);
+  } else {
+    const diamond = new Mesh(new BoxGeometry(0.08, 0.08, 0.08), m(0x6c7bd6));
+    diamond.rotation.set(Math.PI / 4, 0, Math.PI / 4);
+    diamond.position.y = 0.09;
+    g.add(diamond);
+  }
+  return g;
+}
+
 /** Camera offsets per view: distance behind the car, height, look-ahead, follow rate (per frame). */
 const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: number; follow: number }>> = {
   chase: { back: 1.25, up: 0.75, ahead: 0.8, follow: 0.15 },
@@ -223,7 +299,7 @@ const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: numbe
   overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 0.2 }
 };
 
-export function createRaceRenderer(env: Environment, track: CompiledTrack, looks: readonly CarLook[], options: RendererOptions): RaceRenderer {
+export function createRaceRenderer(env: Environment, track: CompiledTrack, looks: readonly CarLook[], options: RendererOptions, pads: readonly PadLook[] = []): RaceRenderer {
   const canvas = document.createElement('canvas');
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
@@ -337,6 +413,37 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const carMeshes = looks.map((l) => buildCar(l.spec, l.colour));
   for (const m of carMeshes) scene.add(m);
 
+  // Booster pads: a flat hexagon with the symbol above it; an empty pad shows only the hexagon.
+  const padBase = new CylinderGeometry(PAD_RADIUS, PAD_RADIUS, 0.01, 6);
+  const padMat = mat(0xf7f3e8);
+  const padSymbols = pads.map((p) => {
+    const base = new Mesh(padBase, padMat);
+    base.position.set(p.x, 0.005, -p.y);
+    base.rotation.y = p.h;
+    base.receiveShadow = true;
+    scene.add(base);
+    const symbol = buildSymbol(p.kind);
+    // Larger than life, so the booster can be read from a distance.
+    symbol.scale.setScalar(1.6);
+    symbol.position.set(p.x, 0, -p.y);
+    symbol.rotation.y = p.h;
+    scene.add(symbol);
+    return symbol;
+  });
+  const oilGeo = new CircleGeometry(OIL_RADIUS, 20);
+  const oilMat = mat(0x1d1f24);
+  const oilPool: Mesh[] = [];
+  const rocketPool: Group[] = [];
+  const pooled = <T extends Mesh | Group>(pool: T[], make: () => T, n: number): T[] => {
+    while (pool.length < n) {
+      const o = make();
+      scene.add(o);
+      pool.push(o);
+    }
+    pool.forEach((o, i) => (o.visible = i < n));
+    return pool;
+  };
+
   const camera = new PerspectiveCamera(60, 1, 0.02, 60);
   const camPos = new Vector3();
   const look = new Vector3();
@@ -357,7 +464,27 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
 
   return {
     canvas,
-    render(prevPoses, curPoses, alpha, speed) {
+    render(prevPoses, curPoses, alpha, speed, dynamic = {}) {
+      dynamic.padsReady?.forEach((ready, i) => {
+        const sym = padSymbols[i];
+        if (sym) sym.visible = ready;
+      });
+      const oil = dynamic.oil ?? [];
+      pooled(oilPool, () => {
+        const o = new Mesh(oilGeo, oilMat);
+        o.rotation.x = -Math.PI / 2;
+        return o;
+      }, oil.length).forEach((o, i) => {
+        const p = oil[i];
+        if (p) o.position.set(p.x, 0.004, -p.y);
+      });
+      const rockets = dynamic.rockets ?? [];
+      pooled(rocketPool, () => buildSymbol('rocket'), rockets.length).forEach((o, i) => {
+        const r = rockets[i];
+        if (!r) return;
+        o.position.set(r.x, 0.02, -r.y);
+        o.rotation.y = Math.atan2(r.vy, r.vx);
+      });
       let x = 0;
       let y = 0;
       let h = 0;
@@ -368,7 +495,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const cx = prev.x + (cur.x - prev.x) * alpha;
         const cy = prev.y + (cur.y - prev.y) * alpha;
         const ch = lerpAngle(prev.h, cur.h, alpha);
-        mesh.position.set(cx, 0, -cy);
+        mesh.position.set(cx, dynamic.heights?.[i] ?? 0, -cy);
         mesh.rotation.y = ch;
         if (i === 0) {
           x = cx;

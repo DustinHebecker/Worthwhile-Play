@@ -3,6 +3,8 @@
  * Catmull-Rom spline) with a width; walls are the offset polylines, checkpoint gates are segments across the road.
  * Pure arithmetic only (no trigonometry), so a compiled track is identical on every engine.
  */
+import type { PadDef } from './boosters';
+
 export type Vec2 = readonly [number, number];
 
 export interface TrackDef {
@@ -19,6 +21,8 @@ export interface TrackDef {
   readonly surfaces?: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
   /** Surface outside every patch. Default `floor`. */
   readonly base?: SurfaceId;
+  /** Booster pads (race mode with boosters). */
+  readonly pads?: readonly PadDef[];
   /**
    * Kept only so that saves made with an earlier layout of the same track resume exactly (same gates); never offered
    * for new races.
@@ -69,6 +73,7 @@ export interface CompiledTrack {
   /** Start position (behind gate 0) and heading as a unit vector. */
   readonly start: { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number };
   readonly base: SurfaceId;
+  readonly pads: readonly PadDef[];
   readonly surfaces: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
@@ -156,6 +161,7 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     gates,
     gateSample,
     base: def.base ?? 'floor',
+    pads: def.pads ?? [],
     surfaces: def.surfaces ?? [],
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }

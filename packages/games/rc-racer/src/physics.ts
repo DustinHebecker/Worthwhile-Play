@@ -27,6 +27,8 @@ export interface DriveInput {
   readonly throttle: number;
   /** 0 … 1; when stopped, braking reverses slowly. */
   readonly brake: number;
+  /** Use the held booster this tick. */
+  readonly boost?: boolean;
 }
 
 export const NO_INPUT: DriveInput = { steer: 0, throttle: 0, brake: 0 };
@@ -46,8 +48,15 @@ const REVERSE_FRACTION = 0.35;
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
+/** Temporary changes to how a car drives (boosters): grip factor, extra forward thrust (m/s²) and top-speed factor. */
+export interface DriveMods {
+  readonly grip?: number;
+  readonly thrust?: number;
+  readonly top?: number;
+}
+
 /** Applies driving forces for `dt` seconds (no collision). Mutates `car`. */
-export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, dt: number): void {
+export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, dt: number, mods: DriveMods = {}): void {
   const steer = clamp(Number.isFinite(input.steer) ? input.steer : 0, -1, 1);
   const throttle = clamp(Number.isFinite(input.throttle) ? input.throttle : 0, 0, 1);
   const brake = clamp(Number.isFinite(input.brake) ? input.brake : 0, 0, 1);
@@ -55,7 +64,7 @@ export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: S
   const fy = Math.sin(car.h);
   let vf = car.vx * fx + car.vy * fy;
   let vl = -car.vx * fy + car.vy * fx;
-  const top = spec.topSpeed * surface.speed;
+  const top = spec.topSpeed * surface.speed * (mods.top ?? 1);
 
   if (throttle > 0 && vf >= -0.05) {
     vf += spec.accel * throttle * Math.max(0, 1 - vf / top) * dt;
@@ -67,10 +76,12 @@ export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: S
     if (vf > 0.05) vf = Math.max(0, vf - spec.brake * brake * dt);
     else vf -= spec.accel * brake * Math.max(0, 1 + vf / (top * REVERSE_FRACTION)) * dt;
   }
+  // Booster thrust pushes forward up to the raised top speed, whatever the pedals do.
+  if (mods.thrust && vf < top) vf = Math.min(top, vf + mods.thrust * dt);
   // Rolling resistance only while coasting, so `topSpeed` is the real top speed under full throttle.
   if (throttle === 0 && brake === 0) vf -= vf * Math.min(1, surface.drag * dt);
   else if (vf > top) vf -= (vf - top) * Math.min(1, surface.drag * 4 * dt);
-  vl -= vl * Math.min(1, spec.grip * surface.grip * dt);
+  vl -= vl * Math.min(1, spec.grip * surface.grip * (mods.grip ?? 1) * dt);
 
   // Steering authority: none at standstill, full at turnSpeed, reduced towards top speed; reversed when backing up.
   const speed = Math.abs(vf);
@@ -175,9 +186,9 @@ export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number): boo
 /**
  * Moves several cars together for `dt` with walls and car-to-car contact. All cars share the sub-step count of the
  * fastest, so no car moves more than a quarter of the smallest radius between checks: cars cannot pass through walls
- * or through each other.
+ * or through each other. `ghost[i]` cars (in the air) skip car-to-car contact.
  */
-export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number): void {
+export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number, ghost: readonly boolean[] = []): void {
   const rMin = Math.min(...radii);
   let n = 1;
   for (const c of cars) n = Math.max(n, substeps(c, rMin, dt));
@@ -190,6 +201,8 @@ export function moveAll(cars: readonly CarBody[], radii: readonly number[], wall
     });
     for (let i = 0; i < cars.length; i++) {
       for (let j = i + 1; j < cars.length; j++) {
+        // A car in the air (spring) passes over the others.
+        if (ghost[i] || ghost[j]) continue;
         if (collideCars(cars[i] as CarBody, radii[i] as number, cars[j] as CarBody, radii[j] as number)) {
           // A push may move a car into a wall: resolve walls again for both.
           collide(cars[i] as CarBody, radii[i] as number, walls);
