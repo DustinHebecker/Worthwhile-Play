@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0–R7 merged (#168, #169, #172–#175), public as a preview (owner, 2026-12-23); R8 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0–R8 merged (#168, #169, #172–#175, #177), public as a preview (owner, 2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -452,7 +452,7 @@ unlocked or collected.
 - **Texts**: `src/locales/<locale>.ts`, one file per locale, typed against the English keys (118 each). Placeholders, key
   names and the numbers in "3 laps" and "2 cars" were compared with the English by script. The translations were written by
   the agent and **not checked by native speakers**.
-- **Letter keys on every layout** (`keyOf`): on Cyrillic, Arabic, Korean or Hindi layouts and with an active input method,
+- **Letter keys on every layout** (`keyOf`, on top of the shared `shortcutKey`): on Cyrillic, Arabic, Korean or Hindi layouts and with an active input method,
   WASD, P and C did nothing, because the browser reports another `key`. There the physical key counts now; on Latin
   layouts (AZERTY, QWERTZ) still the label. Shortcuts with Ctrl, Cmd or Alt are left to the browser.
 - **Layout check** (Chromium, 412 and 320 px wide, all 16 locales: start screen, race, pause): nothing overflows or is cut
