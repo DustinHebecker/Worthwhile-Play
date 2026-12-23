@@ -56,6 +56,7 @@
     "@wp/game-river-crossing": "workspace:*",
     "@wp/game-rule-discovery": "workspace:*",
     "@wp/game-poker": "workspace:*",
+    "@wp/game-rc-racer": "workspace:*",
     "@wp/game-sequence-memory": "workspace:*",
     "@wp/game-signal-watch": "workspace:*",
     "@wp/game-skat": "workspace:*",

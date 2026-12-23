@@ -191,6 +191,9 @@ importers:
       '@wp/game-prospective-memory':
         specifier: workspace:*
         version: link:../../packages/games/prospective-memory
+      '@wp/game-rc-racer':
+        specifier: workspace:*
+        version: link:../../packages/games/rc-racer
       '@wp/game-relay-command':
         specifier: workspace:*
         version: link:../../packages/games/relay-command
