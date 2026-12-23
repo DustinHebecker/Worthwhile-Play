@@ -1,6 +1,6 @@
 import './styles.css';
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { opponents } from './ai';
 import { crossings } from './maps';
 import { reviewOf, type Moment } from './review';
@@ -1039,7 +1039,7 @@ export function createNodeConquest(context: GameContext): GameInstance<NcState> 
   /** P (and Space outside buttons) pauses; works from the page body or from inside the game. */
   const onDocumentKey = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || isTextEntry(event.target)) return;
-    const isP = event.key === 'p' || event.key === 'P';
+    const isP = shortcutKey(event) === 'p';
     if (!isP && event.key !== ' ') return;
     const target = event.target as Node | null;
     if (target && target !== document.body && target !== document.documentElement && !container.contains(target)) return;

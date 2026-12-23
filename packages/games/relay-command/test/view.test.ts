@@ -435,6 +435,10 @@ describe('Relay Command view', () => {
     expect(state().draft[0]!.order).toEqual({ type: 'hold' });
     key('Delete');
     expect(state().draft).toEqual([]);
+    // On a Cyrillic layout the H key types "р": the physical key counts (shared shortcutKey).
+    $('rc-map').dispatchEvent(new KeyboardEvent('keydown', { key: 'р', code: 'KeyH', bubbles: true, cancelable: true }));
+    expect(state().draft[0]!.order).toEqual({ type: 'hold' });
+    key('Delete');
   });
 
   it('shows contact, offers set-up for the Mast Truck and explains refused orders', () => {
@@ -1575,7 +1579,8 @@ describe('Relay Command map editor', () => {
     width.value = '10';
     width.dispatchEvent(new Event('change'));
     expect(state().edit!.map.w).toBe(10);
-    click('ed-undo');
+    // Ctrl+Z undoes, also on a Cyrillic layout where the Z key types "я" (shared shortcutKey).
+    $('ed-map').dispatchEvent(new KeyboardEvent('keydown', { key: 'я', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
     expect(state().edit!.map.w).toBe(16);
     expect(state().edit!.map.units).toHaveLength(2);
     expect(($('ed-undo') as HTMLButtonElement).disabled).toBe(true); // one step only
