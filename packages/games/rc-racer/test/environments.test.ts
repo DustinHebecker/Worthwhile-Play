@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { curvatureAt } from '../src/ai';
+import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS } from '../src/environments';
 import { compileTrack, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
@@ -58,6 +60,38 @@ describe('environments', () => {
 });
 
 describe('surfaces', () => {
+  it('drive as described: puddles slipperiest, gravel slides more than grass, tiles are fast but slippery, grass is slow', () => {
+    const grips = Object.entries(SURFACES).sort((a, b) => a[1].grip - b[1].grip).map(([k]) => k);
+    expect(grips[0]).toBe('water');
+    expect(SURFACES.gravel.grip).toBeLessThan(SURFACES.grass.grip);
+    expect(SURFACES.tiles.grip).toBeLessThan(SURFACES.floor.grip);
+    expect(SURFACES.tiles.speed).toBe(SURFACES.floor.speed);
+    expect(SURFACES.grass.speed).toBeLessThan(SURFACES.gravel.speed);
+    expect(Object.values(SURFACES).every((x) => x.speed >= SURFACES.sand.speed)).toBe(true);
+    expect(SURFACES.mud.grip).toBeLessThan(SURFACES.earth.grip);
+    expect(SURFACES.leaves.grip).toBeLessThan(SURFACES.dust.grip);
+    for (const sfc of Object.values(SURFACES)) {
+      expect(sfc.grip).toBeGreaterThan(0);
+      expect(sfc.speed).toBeGreaterThan(0.5);
+      expect(sfc.speed).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('every environment has its own twist: a surface other than the plain floor or a conveyor belt, and booster pads on the road', () => {
+    for (const env of ENVIRONMENTS) {
+      for (const def of env.tracks.filter((t) => !t.legacy)) {
+        const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface)]);
+        kinds.delete('floor');
+        expect(kinds.size + (def.belts ?? []).length, def.id).toBeGreaterThan(0);
+        const t = compileTrack(def);
+        expect(t.pads.length, def.id).toBeGreaterThanOrEqual(6);
+        padPositions(t, t.pads).forEach((_, k) => expect(Math.abs(t.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(def.width / 2));
+        // The start/finish line has a straight run-up for the grid: no bend within 1 m behind it.
+        for (let i = 1; i <= 10; i++) expect(curvatureAt(t, t.centre.length - i), def.id).toBeLessThan(0.2);
+      }
+    }
+  });
+
   it('carpet is slower than floor and grips a little more', () => {
     expect(SURFACES.carpet.speed).toBeLessThan(SURFACES.floor.speed);
     expect(SURFACES.carpet.drag).toBeGreaterThan(SURFACES.floor.drag);

@@ -96,3 +96,53 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
   expect(s.pickups).toBe('fixed');
   expect(s.cars[0]!.boost.held).toBeNull();
 });
+
+test('rc-racer: the bathroom track names its slippery tiles and resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await expect(id(p, 'hud-surface')).toHaveText('Tiles: slippery');
+      await p.waitForTimeout(1200);
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { settings: { track: 'bathroom-1', mode: 'time', car: 'truck', laps: 3, autoThrottle: true } }
+  );
+  const s = (await readSave(page, 'rc-racer')) as { state: { track: string } };
+  expect(s.state.track).toBe('bathroom-1');
+});
+
+test('rc-racer: a building-site race crosses sand and plywood and resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      // The start straight is plywood; behind it the base surface of the site is named.
+      await expect(id(p, 'hud-surface')).toHaveText('Sand: much slower', { timeout: 8000 });
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { difficulty: 'medium', settings: { track: 'building-site-1', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true } }
+  );
+  const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
+  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-1', 4]);
+});
+
+test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      // The first belt lies on the start straight.
+      await expect(id(p, 'hud-surface')).toHaveText('Conveyor belt: carries you along', { timeout: 8000 });
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { difficulty: 'easy', settings: { track: 'factory-1', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
+  );
+  expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-1');
+});

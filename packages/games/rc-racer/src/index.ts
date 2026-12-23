@@ -2,16 +2,17 @@ import { defineGame, type SettingSpec } from '@wp/game-core';
 import { CAR_IDS } from './cars';
 import { metadata } from './metadata';
 import { PICKUP_MODES } from './boosters';
-import { DEFAULT_LAPS, DEFAULT_OPPONENTS, isValidState, LAP_CHOICES, migrateState, MODES, OPPONENT_CHOICES, playerOf, type RaceState } from './rules';
+import { DEFAULT_LAPS, DEFAULT_OPPONENTS, RACE_TRACK_IDS, isValidState, LAP_CHOICES, migrateState, MODES, OPPONENT_CHOICES, playerOf, type RaceState } from './rules';
 import { createRcRacer } from './view';
 
 export type { RaceState } from './rules';
 
 /**
- * Start-screen settings (ADR 0017): mode, opponents, their skill and boosters (race only), car, laps, auto-throttle. Display options
+ * Start-screen settings (ADR 0017): track, mode, opponents, their skill and boosters (race only), car, laps, auto-throttle. Display options
  * (view, graphics) live in the game.
  */
 export const RC_SETTINGS: readonly SettingSpec[] = [
+  { kind: 'choice', id: 'track', labelKey: 'setting.track', valueKey: 'track', values: RACE_TRACK_IDS, default: RACE_TRACK_IDS[0] as string, display: 'radio' },
   { kind: 'choice', id: 'mode', labelKey: 'setting.mode', valueKey: 'mode', values: MODES, default: 'race', display: 'radio' },
   { kind: 'choice', id: 'opponents', labelKey: 'setting.opponents', valueKey: 'opponents', values: OPPONENT_CHOICES, default: DEFAULT_OPPONENTS, when: { mode: ['race'] } },
   { kind: 'difficulty', labelKey: 'setting.difficulty', hintKey: 'setting.difficulty.hint', default: 'medium', when: { mode: ['race'] } },
@@ -25,6 +26,8 @@ export default defineGame<RaceState>({
   metadata,
   settings: RC_SETTINGS,
   settingsOf: (state) => ({
+    // A save on a legacy layout (R1) names no selectable track.
+    ...(RACE_TRACK_IDS.includes(state.track) ? { track: state.track } : {}),
     mode: state.mode,
     ...(state.mode === 'race' ? { opponents: state.cars.length - 1, difficulty: state.difficulty, boosters: state.pickups } : {}),
     car: playerOf(state).car,

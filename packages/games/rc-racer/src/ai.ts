@@ -5,7 +5,7 @@
  */
 import type { CarSpec } from './cars';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, type CompiledTrack } from './track';
+import { nearestSample, surfaceAt, SURFACES, type CompiledTrack } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -64,8 +64,9 @@ export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, ski
   const steer = Math.max(-1, Math.min(1, -err * 2.2));
   let k = 0;
   for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
-  // Allowed lateral acceleration grows with the car's grip (m/s² ≈ 0.8 × grip in this model, measured in tests).
-  const lateral = 0.8 * spec.grip * skill.cornerGrip;
+  // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
+  const ground = track.surfaces ? SURFACES[surfaceAt(track, car.x, car.y)].grip : 1;
+  const lateral = 0.8 * spec.grip * ground * skill.cornerGrip;
   const cornerSpeed = k > 1e-6 ? Math.sqrt(lateral / k) : Infinity;
   const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed);
   const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);

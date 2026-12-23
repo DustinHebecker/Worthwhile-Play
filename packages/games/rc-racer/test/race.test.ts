@@ -143,12 +143,18 @@ describe('standings', () => {
     expect(hasFinished(r, r.cars[1]!)).toBe(true);
     expect(standings(r)).toEqual([2, 1, 0, 3]);
     expect(playerPlace(r)).toBe(3);
-    expect(standings(newRace({ seed: 2 }))).toEqual([0, 1, 2, 3]);
+    // On the grid: front row first (cars 1 and 2), then the player in the second row beside car 3.
+    const grid = newRace({ seed: 2 });
+    expect(standings(grid).slice(0, 2)).toEqual([1, 2]);
+    expect(playerPlace(grid)).toBe(3);
+    expect(standings(newRace({ seed: 2, mode: 'time' }))).toEqual([0]);
   });
 
   it('progress counts gates and grows while a computer car drives on', () => {
     let r = toGo(newRace({ seed: 3 }));
-    expect(progress(r, 1)).toBe(0);
+    // Behind the line: negative, less than a tenth of a lap.
+    expect(progress(r, 1)).toBeLessThan(0);
+    expect(progress(r, 1)).toBeGreaterThan(-0.1);
     let last = -1;
     for (let i = 0; i < 600; i++) {
       r = step(r, NO_INPUT);
@@ -232,7 +238,7 @@ describe('migrateState', () => {
     expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
     expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
     expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
-    expect(RACE_TRACK_IDS).toEqual(['kids-room-1']);
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-1', 'garden-1', 'bathroom-1', 'building-site-1', 'street-1', 'attic-1', 'field-1', 'factory-1']);
     expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-1');
   });
 
