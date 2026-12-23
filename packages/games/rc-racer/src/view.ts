@@ -47,7 +47,7 @@ const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(p
 
 /** The options a race was started with (for reset and "Another race"). */
 export function settingsOfState(s: RaceState): RaceOptions {
-  return { seed: s.seed, track: s.track, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1), pickups: s.pickups };
+  return { seed: s.seed, track: s.track, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1), pickups: s.pickups, mods: s.mods };
 }
 
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
@@ -163,14 +163,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let rendererKey = '';
   let webglFailed = false;
   const ensureRenderer = () => {
-    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}`;
+    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}`;
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
     renderer = null;
     clear(canvasBox);
     rendererKey = key;
     try {
-      const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
+      const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), ...(i === 0 ? { mods: state.mods } : {}), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
       renderer = makeRenderer(environmentOf(state.track), trackById(state.track), looks, {
         reducedMotion: context.reducedMotion,
         quality: quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH,
@@ -502,6 +502,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const opponents = o.settings?.opponents;
     return {
       seed: o.seed,
+      mods: { tyres: o.settings?.tyres, gearing: o.settings?.gearing, weight: o.settings?.weight },
       autoThrottle: o.settings?.autoThrottle === true,
       ...(isOneOf(car, CAR_IDS) ? { car: car as CarId } : {}),
       ...(typeof laps === 'number' && (LAP_CHOICES as readonly number[]).includes(laps) ? { laps } : {}),

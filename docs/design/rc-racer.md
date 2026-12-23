@@ -93,8 +93,7 @@ trade-off explained in words (e.g. tyres: grip vs. speed).
 The effective spec is `base ⊕ mods`, every parameter clamped to a documented range; a property test checks that every
 combination stays drivable (completes a lap with the reference driver) and within ±10 % lap time of the base car.
 Setups are per-device preferences (not game state); the race state stores the effective setup so a save is
-self-contained. Where it lives in the UI: a "Garage" step in the game's own setup (ADR 0015/0017) — to be agreed with
-the orchestrator.
+self-contained. As built (§21): settings on the host's start screen (ADR 0017), three of the parts above.
 
 ## 4. Tracks and environments as data (`src/track.ts`, `src/tracks/`)
 
@@ -258,13 +257,13 @@ while driving. `restore` never changes the state; a restored race starts paused 
   keyboard + touch, pause/save/resume, contract test and e2e, en + de as a preview.
 - **R2** (done, see §16): computer opponents, race mode with positions, car–car contact.
 - **R3** (done, see §17): boosters (fixed pads by default, fair random draw as an option), jumps (z axis).
-- **R4**: garage / modifications.
 - **R4** (done, see §18): garden and bathroom, five new surfaces, track choice. Order after R3 (orchestrator,
   2026-12-23): environments before modifications, languages before leaving the preview.
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
 - **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
-- **R7+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
-  surfaces and twists; on-board and driver's-stand cameras.
+- **R7** (done, see §21): garage with tyres, gearing and weight.
+- **Before leaving the preview**: the other 14 languages, frame rate on real phones.
+- **Later, optional**: on-board and driver's-stand cameras; suspension and body colours (§3).
 
 ## 14. Owner answers (2026-12-23)
 
@@ -417,3 +416,32 @@ attic, field, bathroom, factory).
 - **Tests**: a belt acts exactly inside its rectangle, speeds a car up by at most its own speed, pulls standing cars but
   not flying ones; narrowings and slopes on a slanted road; the field's bales are solid; all suites of §18/§19 run over the
   new tracks too; e2e: the factory names its belt and resumes exactly.
+
+## 21. R7 as built (2026-12-23): garage
+
+Owner: "Autos können modifiziert werden." Three parts with three options each, chosen on the start screen (compact
+selects under the car), for races and time trials. All options are there from the start: nothing is earned, bought,
+unlocked or collected.
+
+| Part | Option | Gives | Costs |
+|---|---|---|---|
+| Tyres | Road | grip × 1.12 on floor, carpet, tiles | grip × 0.88, speed × 0.97 on loose ground |
+| | Off-road | grip × 1.15, speed × 1.05 on loose ground (never above the floor's) | grip × 0.9 on hard ground |
+| Gearing | Short | acceleration × 1.17 | top speed × 0.92 |
+| | Long | top speed × 1.08 | acceleration × 0.89 |
+| Weight | Light | acceleration × 1.06, steering response × 1.04 | grip × 0.92, mass 0.65: gives way in contact |
+| | Heavy | grip × 1.08, mass 1.6: pushes others aside | acceleration × 0.95, steering response × 0.97 |
+
+- **Puddles** are as slippery for all tyres. Contact now conserves momentum for unequal masses (`collideCars`).
+- **Computer cars keep standard parts** (the hint says so), so the opponents a player knows stay the same.
+- **Weight is a game model, not physics**: with real tyres, friction acceleration hardly depends on mass. Without the
+  grip difference, "light" was quicker on every track in the time trial, so it would have been the only sensible choice.
+- **Balance** (reference driver, 3-lap time trial, all 27 combinations × 3 cars × 8 tracks): −4.7 % … +7.3 % of the
+  standard car's time; every changed car loses time on at least one track and every single part wins on at least one.
+  The reference driver is not a person: which parts suit a player best can differ.
+- **Look**: off-road tyres are larger and blocky, road tyres smooth with a bright rim, a light car has a flatter
+  chassis, a heavy one steel ballast on its flanks. Gearing is not visible. The driving radius does not change.
+- **State version 4**: race `mods`. Saves of versions 1–3 continue with standard parts, exactly as they were.
+- **Tests**: `garage.test.ts` (trade-offs, momentum and energy as a property, parts in a race, junk values),
+  `garage.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
+  path; e2e: chosen parts are fitted and survive a reload.

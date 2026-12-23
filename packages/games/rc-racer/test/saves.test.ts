@@ -1,5 +1,6 @@
 import { createSave, interpretSave } from '@wp/persistence';
 import { describe, expect, it } from 'vitest';
+import { STANDARD_MODS } from '../src/garage';
 import game from '../src/index';
 import { NO_INPUT, type DriveInput } from '../src/physics';
 import { COUNTDOWN_TICKS, newRace, startCountdown, STATE_VERSION, step, type RaceState } from '../src/rules';
@@ -13,9 +14,15 @@ function running(mode: 'time' | 'race'): RaceState {
   return s;
 }
 
+/** The same race as version 3 (R3–R6) wrote it: no parts. */
+function asV3(s: RaceState): Omit<RaceState, 'mods' | 'v'> & { v: 3 } {
+  const { mods: _m, ...rest } = s;
+  return { ...rest, v: 3 };
+}
+
 /** The same race as version 2 (R2) wrote it: no booster fields. */
 function asV2(s: RaceState): unknown {
-  const { pickups: _p, pads: _a, oil: _o, rockets: _r, rng: _g, cars, ...rest } = s;
+  const { pickups: _p, pads: _a, oil: _o, rockets: _r, rng: _g, cars, ...rest } = asV3(s);
   return { ...rest, v: 2, cars: cars.map(({ boost: _b, ...car }) => car) };
 }
 
@@ -41,12 +48,13 @@ describe('stored races', () => {
   });
 
   it.each([
+    ['version 3 race', asV3(running('race')), 3],
     ['version 2 race', asV2(running('race')), 2],
     ['version 2 time trial', asV2(running('time')), 2],
     ['version 1 time trial', asV1(running('time')), 1]
   ] as const)('of an older version load and continue: %s', (_, old, version) => {
     const r = interpretSave(stored(old, version), game);
-    expect(r).toMatchObject({ status: 'ok', migrated: true, save: { stateVersion: STATE_VERSION } });
+    expect(r).toMatchObject({ status: 'ok', migrated: true, save: { stateVersion: STATE_VERSION, state: { mods: STANDARD_MODS } } });
     if (r.status !== 'ok') return;
     expect(r.save.state.tick).toBe((old as { tick: number }).tick);
     expect(step(r.save.state, FULL).tick).toBe(r.save.state.tick + 1);

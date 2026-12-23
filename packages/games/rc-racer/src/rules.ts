@@ -32,10 +32,11 @@ import {
   type PickupMode,
   type Rocket
 } from './boosters';
-import { CAR_IDS, carSpec, type CarId } from './cars';
+import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
+import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
-import { compileTrack, groundVelocity, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
+import { compileTrack, groundVelocity, nearestSample, surfaceAt, type CompiledTrack, type TrackDef } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -61,7 +62,7 @@ export function environmentOf(id: TrackId): Environment {
   return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
 }
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
 export const LAP_CHOICES = [3, 5, 8] as const;
@@ -111,6 +112,8 @@ export interface RaceState {
   cars: CarState[];
   /** Auto-throttle assist: the car accelerates by itself; the player steers and brakes (applied to the input). */
   autoThrottle: boolean;
+  /** Parts fitted to the player's car (computer cars run standard parts). */
+  mods: Mods;
   /** How booster pads give boosters (`off` in time trials and when switched off). */
   pickups: PickupMode;
   /** Refill ticks left per pad of the track (0 = ready; empty without boosters). */
@@ -131,6 +134,7 @@ export interface RaceOptions {
   difficulty?: Difficulty;
   opponents?: number;
   pickups?: PickupMode;
+  mods?: Partial<Record<keyof Mods, unknown>>;
 }
 
 /**
@@ -158,6 +162,14 @@ export function gridSlot(track: CompiledTrack, slot: number, cars: number): { x:
   const lat = side * Math.min(0.22, track.width / 2 - 0.25);
   return { x: c[0] - t[1] * lat, y: c[1] + t[0] * lat, h: Math.atan2(t[1], t[0]) };
 }
+
+/** Known parts of a (possibly incomplete or broken) choice; anything else is standard. */
+export function readMods(value: Partial<Record<keyof Mods, unknown>> | undefined): Mods {
+  return Object.fromEntries(SLOTS.map((k) => [k, isOneOf(value?.[k], PARTS[k]) ? value[k] : STANDARD_MODS[k]])) as unknown as Mods;
+}
+
+/** The driving values of car `i`: the player's with the fitted parts, a computer car's as built. */
+export const specOf = (state: Pick<RaceState, 'cars' | 'mods'>, i: number): TunedSpec => tunedSpec((state.cars[i] as CarState).car, i === 0 ? state.mods : STANDARD_MODS);
 
 export function newRace(options: RaceOptions): RaceState {
   const trackId = options.track !== undefined && RACE_TRACK_IDS.includes(options.track) ? options.track : (RACE_TRACK_IDS[0] as TrackId);
@@ -193,6 +205,7 @@ export function newRace(options: RaceOptions): RaceState {
     tick: 0,
     cars,
     autoThrottle: options.autoThrottle === true,
+    mods: readMods(options.mods),
     pickups,
     pads: pickups === 'off' ? [] : track.pads.map(() => 0),
     oil: [],
@@ -232,10 +245,12 @@ export function step(state: RaceState, input: DriveInput): RaceState {
   const dt = 1 / HZ;
   const cars = state.cars.map((c) => ({ ...c, lapEnds: c.lapEnds, boost: { ...c.boost } }));
   const before = cars.map((c) => [c.x, c.y] as const);
+  const specs = cars.map((_, i) => specOf(state, i));
+  const radii = specs.map((s) => s.radius);
   let oil = state.oil.map((o) => ({ ...o }));
   let rockets = state.rockets.map((r) => ({ ...r }));
   cars.forEach((c, i) => {
-    const spec = carSpec(c.car);
+    const spec = specs[i] as TunedSpec;
     const skill = hasFinished(state, c) ? COOL_DOWN : SKILLS[state.difficulty];
     let control = i === 0 ? assisted(state, input) : autopilot(c, spec, track, skill, c.lane);
     if (i > 0 && state.pickups !== 'off') {
@@ -254,17 +269,18 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     c.vx -= gx;
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
-    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
+    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, groundFor(spec, surfaceAt(track, c.x, c.y)), dt, driveMods(c.boost));
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     c.vx += gx;
     c.vy += gy;
   });
   moveAll(
     cars,
-    cars.map((c) => carSpec(c.car).radius),
+    radii,
     track.walls,
     dt,
-    cars.map((c) => airborne(c.boost))
+    cars.map((c) => airborne(c.boost)),
+    specs.map((s) => s.mass)
   );
   for (const c of cars) c.boost = tickBoost(c.boost, dt);
   // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.
@@ -280,7 +296,7 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     pads = pads.map((cool, k) => {
       if (cool > 0) return cool;
       const [px, py] = where[k] as readonly [number, number];
-      const taker = cars.find((c) => !c.boost.held && !airborne(c.boost) && Math.hypot(c.x - px, c.y - py) < PAD_RADIUS + carSpec(c.car).radius * 0.5);
+      const taker = cars.find((c, i) => !c.boost.held && !airborne(c.boost) && Math.hypot(c.x - px, c.y - py) < PAD_RADIUS + (radii[i] as number) * 0.5);
       if (!taker) return 0;
       let kind = track.pads[k]!.kind;
       if (state.pickups === 'random') {
@@ -293,13 +309,15 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     });
   }
   // Oil: crossing a puddle leaves the car with very little grip for a moment.
-  for (const o of oil) for (const c of cars) if (onOil(c, carSpec(c.car).radius, c.boost, o)) c.boost = { ...c.boost, slick: SLICK_TICKS };
+  for (const o of oil) cars.forEach((c, i) => {
+    if (onOil(c, radii[i] as number, c.boost, o)) c.boost = { ...c.boost, slick: SLICK_TICKS };
+  });
   oil = oil.map((o) => ({ ...o, t: o.t - 1 })).filter((o) => o.t > 0);
   // Rockets fly on, bounce once, and hit the first car in their way.
   rockets = rockets.flatMap((r) => {
     const moved = moveRocket(r, track.walls, dt);
     if (!moved) return [];
-    const hit = cars.findIndex((c, i) => rocketHits(moved, c, carSpec(c.car).radius, c.boost, i));
+    const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i));
     if (hit >= 0) {
       const c = cars[hit] as CarState;
       c.boost = applyHit(c, c.boost);
@@ -416,6 +434,8 @@ export function isValidState(value: unknown): value is RaceState {
     const player = cars[0] as { lap: number };
     if ((value.phase === 'finished') !== (player.lap > laps || value.tick >= MAX_TICKS)) return false;
     if (typeof value.autoThrottle !== 'boolean') return false;
+    const mods = value.mods;
+    if (!isObj(mods) || !SLOTS.every((k) => isOneOf(mods[k], PARTS[k]))) return false;
     if (!isOneOf(value.pickups, PICKUP_MODES) || (value.mode === 'time' && value.pickups !== 'off')) return false;
     const pads = value.pads;
     if (!Array.isArray(pads) || pads.length !== (value.pickups === 'off' ? 0 : track.pads.length) || !pads.every((p) => int(p, 0, PAD_RESPAWN))) return false;
@@ -434,24 +454,26 @@ export function isValidState(value: unknown): value is RaceState {
 }
 
 /**
- * Older saves → version 3. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
- * version 2 (R2: no boosters) gains booster fields with boosters off, so it continues exactly as it was.
+ * Older saves → version 4. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
+ * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts.
+ * Each continues exactly as it was.
  */
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
-    if (!isObj(state)) return undefined;
-    let v2: Record<string, unknown>;
+    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3] as const)) return undefined;
+    let s: Record<string, unknown> = state;
     if (fromVersion === 1) {
       if (!isObj(state.player)) return undefined;
       const { player, lapEnds, track, ...rest } = state;
       // Gates are numbered from the start/finish line, so the save keeps the layout it was made on.
       const layout = typeof track === 'string' ? (V1_TRACKS[track] ?? track) : track;
-      v2 = { ...rest, track: layout, mode: 'time', difficulty: 'medium', cars: [{ ...player, lapEnds, lane: 0 }] };
-    } else if (fromVersion === 2) {
-      v2 = state;
-    } else return undefined;
-    const cars = Array.isArray(v2.cars) ? v2.cars.map((c: unknown) => (isObj(c) ? { ...c, boost: { ...NO_BOOST } } : c)) : v2.cars;
-    const next = { ...v2, v: STATE_VERSION, cars, pickups: 'off', pads: [], oil: [], rockets: [], rng: typeof v2.seed === 'number' ? v2.seed : 0 };
+      s = { ...rest, track: layout, mode: 'time', difficulty: 'medium', cars: [{ ...player, lapEnds, lane: 0 }] };
+    }
+    if (fromVersion <= 2) {
+      const cars = Array.isArray(s.cars) ? s.cars.map((c: unknown) => (isObj(c) ? { ...c, boost: { ...NO_BOOST } } : c)) : s.cars;
+      s = { ...s, cars, pickups: 'off', pads: [], oil: [], rockets: [], rng: typeof s.seed === 'number' ? s.seed : 0 };
+    }
+    const next = { ...s, v: STATE_VERSION, mods: { ...STANDARD_MODS } };
     return isValidState(next) ? next : undefined;
   } catch {
     return undefined;
