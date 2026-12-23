@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   SIZE,
   canRestart,
@@ -419,13 +419,13 @@ export function createSlidingBlocks(context: GameContext): GameInstance<SlidingB
   const onKey = (event: KeyboardEvent) => {
     if (paused || event.altKey || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey) {
-      if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (shortcutKey(event) === 'z' && !event.shiftKey) {
         event.preventDefault();
         onUndo();
       }
       return;
     }
-    if (event.key === 'Backspace' || event.key === 'u' || event.key === 'U') {
+    if (event.key === 'Backspace' || shortcutKey(event) === 'u') {
       event.preventDefault();
       onUndo();
     }

@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, gridKeyboard, h } from '@wp/ui';
+import { announce, clear, gridKeyboard, h, shortcutKey } from '@wp/ui';
 import {
   check,
   clearCell,
@@ -289,7 +289,7 @@ export function createSkyscrapers(context: GameContext): GameInstance<Skyscraper
     const digit = /^[0-9]$/.test(event.key) ? Number(event.key) : NaN;
     if (digit >= 1 && digit <= state.size) input(i, digit);
     else if (event.key === 'Backspace' || event.key === 'Delete' || event.key === '0') erase(i);
-    else if (event.key === 'n' || event.key === 'N') togglePencil();
+    else if (shortcutKey(event) === 'n') togglePencil();
     else return;
     event.preventDefault();
   };

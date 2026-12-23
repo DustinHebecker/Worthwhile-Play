@@ -1,5 +1,5 @@
 import { bcp47Tag, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, gridKeyboard, h } from '@wp/ui';
+import { announce, clear, gridKeyboard, h, shortcutKey } from '@wp/ui';
 import {
   FLAGGED,
   REVEALED,
@@ -299,7 +299,7 @@ export function createMineLogic(context: GameContext): GameInstance<MinesState> 
     let run: ((s: MinesState, i: number) => MinesState) | undefined;
     if (event.key === ' ' || event.key === 'Spacebar') run = (s, k) => (s.marks[k] === REVEALED ? chord(s, k) : reveal(s, k));
     else if (event.key === 'Enter') run = tap;
-    else if (event.key === 'f' || event.key === 'F') run = toggleFlag;
+    else if (shortcutKey(event) === 'f') run = toggleFlag;
     if (!run) return;
     event.preventDefault();
     act(i, run);
