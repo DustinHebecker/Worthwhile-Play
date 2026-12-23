@@ -39,6 +39,17 @@ describe('car-to-car contact', () => {
     expect(e.x).toBe(0);
   });
 
+  it('pushes along the line between the centres, wherever the cars are', () => {
+    const a = body({ x: 2, y: 3 });
+    const b = body({ x: 2.1, y: 3.1 });
+    collideCars(a, 0.15, b, 0.15);
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(0.3, 12);
+    // Symmetric push, along the diagonal.
+    expect(a.x + b.x).toBeCloseTo(4.1, 12);
+    expect(a.y + b.y).toBeCloseTo(6.1, 12);
+    expect(b.x - a.x).toBeCloseTo(b.y - a.y, 12);
+  });
+
   it('separates cars standing exactly on top of each other', () => {
     const a = body({});
     const b = body({});

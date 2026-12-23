@@ -135,19 +135,6 @@ export function substeps(car: CarBody, radius: number, dt: number): number {
   return Math.max(1, Math.ceil(dist / (radius * 0.25)));
 }
 
-/** Integrates position over `dt` with collisions. Mutates `car`; returns true if it touched a wall. */
-export function move(car: CarBody, radius: number, walls: readonly Segment[], dt: number): boolean {
-  const n = substeps(car, radius, dt);
-  const h = dt / n;
-  let hit = false;
-  for (let i = 0; i < n; i++) {
-    car.x += car.vx * h;
-    car.y += car.vy * h;
-    if (collide(car, radius, walls)) hit = true;
-  }
-  return hit;
-}
-
 /** Fraction of the closing speed kept (reversed) when two cars bump. */
 export const CAR_RESTITUTION = 0.3;
 
@@ -211,12 +198,6 @@ export function moveAll(cars: readonly CarBody[], radii: readonly number[], wall
       }
     }
   }
-}
-
-/** One full physics tick for one car. */
-export function stepBody(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, walls: readonly Segment[], dt = DT): boolean {
-  drive(car, spec, input, surface, dt);
-  return move(car, spec.radius, walls, dt);
 }
 
 /**
