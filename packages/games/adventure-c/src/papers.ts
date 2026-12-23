@@ -213,7 +213,7 @@ export const PAPERS: Part = {
         { id: 'name-key', damage: 1, on: ['remark'], blocks: ['remark'] },
         { id: 'praise-cap', damage: 0 }
       ],
-      won: [{ set: 'porter-passed', to: 1 }]
+      won: [{ set: 'porter-passed', to: 1 }, { set: 'nerves', to: 0 }]
     }
   ]
 };

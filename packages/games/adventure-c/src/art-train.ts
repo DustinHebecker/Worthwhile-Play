@@ -1,5 +1,5 @@
 import {
-  BRASS, BRASS_D, BRASS_L, FOG, INK, IRON, IRON_L, LAMP, LIGHT, MESSENGER, OAK, OAK_D, OAK_L, PAPER, PAPER_D, RIM, VIG,
+  BRASS, BRASS_D, BRASS_L, FOG, INK, IRON, IRON_L, LADY, LAMP, LIGHT, MESSENGER, OAK, OAK_D, OAK_L, PAPER, PAPER_D, READER, RIM, VIG,
   boards, box, defs, ell, ellipse, flag, g, got, has, hash, knows, line, linear, path, person, r1, radial, rain, range, rect, seg, vignette, who, writing, you,
   type Person, type S_
 } from './art-kit';
@@ -12,8 +12,6 @@ import { PLACES, ROUND, SIGNALS, STOPS_FROM_TOP, TRAIN_SHAPES } from './train';
  */
 
 const CONDUCTOR: Person = { coat: '#2f3f5c', trim: '#1f2b40', hair: '#6b5a48', hat: 'cap' };
-const LADY: Person = { coat: '#5c4a5e', trim: '#8d8f96', hair: '#4b3a36' };
-const READER: Person = { coat: '#7d8288', trim: '#5b6066', hair: '#54483c', hat: 'cap' };
 const GENTLEMAN: Person = { coat: '#3f3a48', trim: '#c9b06a', hair: '#2b2320' };
 const SISTER: Person = { coat: '#7c5a4a', trim: '#d2b48a', hair: '#b9b2a6' };
 
@@ -86,6 +84,9 @@ export function platform(state: S_): SVGGElement {
   );
 }
 
+/** The strip that shows his round, on the wall below the compartments. */
+const STRIP = { x: 640, y: 740, w: 320, h: 120 } as const;
+
 export function wagon(state: S_): SVGGElement {
   const s = TRAIN_SHAPES.wagon;
   const at = flag(state, 'round');
@@ -154,10 +155,10 @@ export function wagon(state: S_): SVGGElement {
       ? g({ class: 'advc-lady' }, path(ell(935, 170, 84, 84), '#3b3440', { stroke: BRASS, 'stroke-width': 7 }), path('M896 246Q886 190 922 178L948 178Q984 190 974 246Q936 260 896 246Z', LADY.coat, { stroke: INK, 'stroke-width': 3 }), path(ell(935, 148, 20, 25), '#dcb597'), path('M908 146Q904 108 935 108T962 146Q952 128 935 128T908 146ZM898 118Q935 84 972 118Q935 104 898 118Z', LADY.hair, { stroke: INK, 'stroke-width': 2 }), path(ell(918, 222, 13, 10) + ell(950, 222, 13, 10), LADY.trim, { stroke: INK, 'stroke-width': 3 }), path(ell(928, 148, 2.4, 3) + ell(942, 148, 2.4, 3), INK), line('M935 254V276', BRASS, 6))
       : g({}),
     // His round as a strip: seat, four doors, lamp, and back; the cap shows where he is.
-    path(box(s.conductor.x, s.conductor.y + 8, s.conductor.w, s.conductor.h - 16), PAPER, { stroke: OAK_D, 'stroke-width': 7 }),
-    line(`M${s.conductor.x + 30} ${s.conductor.y + 72}H${s.conductor.x + 290}q14 0 14 12t-14 12H${s.conductor.x + 30}l10 -8m-10 8l10 7`, '#8a7a58', 4),
-    path(ROUND.map((_, i) => (i === 0 ? box(s.conductor.x + 22, s.conductor.y + 64, 18, 16) : i === 5 ? `M${s.conductor.x + 280} ${s.conductor.y + 62}h20l-4 18h-12Z` : ell(s.conductor.x + 32 + i * 51.6, s.conductor.y + 72, 9, 9))).join(''), OAK_L, { stroke: INK, 'stroke-width': 3 }),
-    path(`M${s.conductor.x + 10 + at * 51.6} ${s.conductor.y + 52}q0 -30 22 -30t24 22l12 8Z`, CONDUCTOR.coat, { stroke: INK, 'stroke-width': 3, class: 'advc-cap' }),
+    path(box(STRIP.x, STRIP.y + 8, STRIP.w, STRIP.h - 16), PAPER, { stroke: OAK_D, 'stroke-width': 7 }),
+    line(`M${STRIP.x + 30} ${STRIP.y + 72}H${STRIP.x + 290}q14 0 14 12t-14 12H${STRIP.x + 30}l10 -8m-10 8l10 7`, '#8a7a58', 4),
+    path(ROUND.map((_, i) => (i === 0 ? box(STRIP.x + 22, STRIP.y + 64, 18, 16) : i === 5 ? `M${STRIP.x + 280} ${STRIP.y + 62}h20l-4 18h-12Z` : ell(STRIP.x + 32 + i * 51.6, STRIP.y + 72, 9, 9))).join(''), OAK_L, { stroke: INK, 'stroke-width': 3 }),
+    path(`M${STRIP.x + 10 + at * 51.6} ${STRIP.y + 52}q0 -30 22 -30t24 22l12 8Z`, CONDUCTOR.coat, { stroke: INK, 'stroke-width': 3, class: 'advc-cap' }),
     vignette('advc-wa', 0.8)
   );
 }

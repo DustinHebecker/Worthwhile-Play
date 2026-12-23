@@ -4,6 +4,8 @@ import {
   box, defs, door, ell, ellipse, flag, g, got, hangLamp, hash, knows, line, linear, masonry, path, person, r1, radial, rain, range, rect, room, seg, table, vignette, who, writing, you,
   CUTTER, DIRECTOR, MESSENGER, PORTER, REGISTRAR, TUNER, type S_
 } from './art-kit';
+import { ballroom, cloakroom, embassySteps, ferryDeck, ferrySaloon, gallery, winterGarden } from './art-ball';
+import { cableStation, iceHouse, kiosk, lighthouseRoom, oldTown, seaChart } from './art-coast';
 import { bathCabin, longCorridor, musicRoom, pumpRoom, teaKitchen } from './art-spa';
 import { platform, van, wagon } from './art-train';
 import { OFFICE_SHAPES } from './office';
@@ -11,7 +13,7 @@ import { PAPERS_SHAPES, RINGS, SAND } from './papers';
 
 /**
  * Code-drawn scenes of Adventure C: here the prologue and chapters 1–2; chapters 3–4 are in `art-train.ts`, 5–6 in
- * `art-spa.ts`. State shows by shape: the letters on the table or in
+ * `art-spa.ts`, 7–8 in `art-coast.ts`, 9–10 in `art-ball.ts`. State shows by shape: the letters on the table or in
  * their pigeonholes, the slips you have read ticked off, the three rings of the press with their signs, the forks on the
  * rail, you as a clerk or as the tuner, the porter in the way or aside. The picture is decoration: the text view says
  * everything.
@@ -431,7 +433,20 @@ const SCENES: Readonly<Record<string, (state: S_) => SVGGElement>> = {
   'pump-room': pumpRoom,
   'music-room': musicRoom,
   'tea-kitchen': teaKitchen,
-  'long-corridor': longCorridor
+  'long-corridor': longCorridor,
+  'old-town': oldTown,
+  kiosk,
+  'cable-station': cableStation,
+  'lighthouse-room': lighthouseRoom,
+  'sea-chart': seaChart,
+  'ice-house': iceHouse,
+  'ferry-deck': ferryDeck,
+  'ferry-saloon': ferrySaloon,
+  'embassy-steps': embassySteps,
+  cloakroom,
+  gallery,
+  'winter-garden': winterGarden,
+  ballroom
 };
 export const SCENE_IDS = Object.keys(SCENES);
 

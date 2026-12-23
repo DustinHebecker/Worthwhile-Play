@@ -5,6 +5,7 @@ import { nobodyArt, SCENE_IDS } from '../src/art';
 import { SUSPECTS, VERSIONS } from '../src/copy';
 import { RINGS } from '../src/papers';
 import { ADVENTURE_C } from '../src/structure';
+import { PLACES as TOWN } from '../src/town';
 import { EDGES, PLACES, ROUND, STOPS_FROM_TOP } from '../src/train';
 import { WALKTHROUGH } from './walkthrough';
 
@@ -103,5 +104,42 @@ describe('Adventure C art', () => {
       expect(new Set(slips.map((e) => e.innerHTML)).size, p).toBe(VERSIONS.length);
     }
     expect([at({}), at({}, [], ['came-back'])].map((s) => there('tea-kitchen', s, 'evening'))).toEqual([false, true]);
+  });
+
+  it('the old town: both of you stand where you are; the keeper leans out only when you are with her', () => {
+    const figures = (cls: string, f: string) => TOWN.map((_, n) => draw('old-town', at({ [f]: n })).querySelector(`.advc-${cls}`)!.outerHTML);
+    expect(new Set(figures('self', 'walk-self')).size).toBe(TOWN.length);
+    expect(new Set(figures('foe', 'walk-foe')).size).toBe(TOWN.length);
+    expect(TOWN.filter((_, n) => there('old-town', at({ 'walk-self': n }), 'keeper'))).toEqual(['hut']);
+  });
+
+  it('the loops: four notches, four pictures, the sound as waves and none on the line; the chart gets the lines one by one', () => {
+    for (const [scene, id] of [['cable-station', 'a'], ['lighthouse-room', 'b']] as const) {
+      const loops = [0, 1, 2, 3].map((n) => draw(scene, at({ [`loop-${id}`]: n })).querySelector(`.advc-loop-${id}`)!);
+      expect(new Set(loops.map((e) => e.innerHTML)).size).toBe(4);
+      expect(loops.map((e) => e.getAttribute('data-loud')).sort()).toEqual(['0', '1', '1', '2']);
+    }
+    const lines = (clues: string[]) => ['station', 'lighthouse', 'lightship'].map((l) => attr('sea-chart', at({}, [], clues), `line-${l}`, 'data-line') ?? null);
+    expect(lines([])).toEqual([null, null, null]);
+    expect(lines(['line-station', 'line-lighthouse', 'lightship-report'])).toEqual(['northeast-southwest', 'north-south', 'northwest-southeast']);
+    expect(lines(['lightship-report', 'one-notch'])[2]).toBe('west-east');
+  });
+
+  it('the saloon: your face, what she believes and how sure she is, the invitation on the table', () => {
+    expect([0, 1].map((n) => attr('ferry-saloon', at({ sighing: n }), 'face', 'data-sigh'))).toEqual(['0', '1']);
+    expect(there('ferry-saloon', at({}), 'belief')).toBe(false);
+    expect(new Set([1, 2, 3].flatMap((m) => [0, 1].map((x) => draw('ferry-saloon', at({ 'sigh-means': m, 'sigh-sure': x })).querySelector('.advc-belief')!.innerHTML))).size).toBe(6);
+    expect([0, 1].map((x) => there('ferry-saloon', at({ 'sigh-means': 1, 'sigh-sure': x }), 'stake'))).toEqual([false, true]);
+    expect(there('ferry-saloon', at({}, ['invitation']), 'card-king')).toBe(false);
+  });
+
+  it('the ball: three covers, three figures; the porter asks in three ways; the dark is dark in every room, and counted in the cloakroom', () => {
+    expect([1, 2, 3].map((n) => attr('cloakroom', at({ 'ball-cover': n }), 'you', 'data-as'))).toEqual(['dancer', 'inspector', 'tuner']);
+    expect([1, 2, 3].map((n) => ['dancer', 'inspector', 'tuner'].map((h) => attr('cloakroom', at({ 'ball-cover': n }), `hook-${h}`, 'data-worn')).join(''))).toEqual(['100', '010', '001']);
+    expect([0, 1, 2].map((n) => attr('embassy-steps', at({ 'porter-asks': n }), 'porter', 'data-asks'))).toEqual(['hand', 'own-shoes', 'question']);
+    expect(attr('embassy-steps', at({ 'ball-open': 1 }), 'porter', 'data-asks')).toBe('aside');
+    for (const id of ['cloakroom', 'gallery', 'winter-garden', 'ballroom']) expect([0, 3].map((n) => there(id, at({ dark: n }), 'dark')), id).toEqual([false, true]);
+    expect(new Set([2, 3, 4, 5].map((n) => draw('cloakroom', at({ dark: n })).querySelector('.advc-doors-dark')!.innerHTML)).size).toBe(4);
+    expect([0, 1].map((n) => attr('gallery', at({ dark: n }), 'lever', 'data-down'))).toEqual(['0', '1']);
   });
 });
