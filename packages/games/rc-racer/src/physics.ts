@@ -6,7 +6,7 @@
  * radius between collision checks, which makes tunnelling through a wall impossible at any speed (see tests).
  */
 import type { CarSpec } from './cars';
-import type { Segment } from './track';
+import { SURFACES, type Segment, type SurfaceSpec } from './track';
 
 export interface CarBody {
   x: number;
@@ -31,14 +31,10 @@ export interface DriveInput {
 
 export const NO_INPUT: DriveInput = { steer: 0, throttle: 0, brake: 0 };
 
-/** Surface modifiers (data): grip multiplies lateral grip, drag is rolling resistance while coasting (1/s), speed scales top speed. */
-export interface Surface {
-  readonly grip: number;
-  readonly drag: number;
-  readonly speed: number;
-}
+/** Surface modifiers (data, see `SURFACES` in track.ts). */
+export type Surface = SurfaceSpec;
 
-export const DEFAULT_SURFACE: Surface = { grip: 1, drag: 0.4, speed: 1 };
+export const DEFAULT_SURFACE: Surface = SURFACES.floor;
 
 /** Fixed simulation rate. */
 export const HZ = 60;
