@@ -13,6 +13,20 @@ interface SavedRace {
   cars: { car: string; x: number; y: number; nextGate: number; lap: number; boost: { held: string | null; turbo: number } }[];
   pickups: string;
 }
+// The race clock moves at most 0.1 s per frame, so with few frames per second (software WebGL on a busy CI machine) a race
+// takes longer than its own time. Wait for what the race shows, never for a stretch of real time.
+const SLOW = { timeout: 45_000 };
+test.describe.configure({ timeout: 120_000 });
+/** The countdown is over and the cars may drive. */
+const raceStarts = (page: Page) => expect(id(page, 'overlay')).toBeHidden(SLOW);
+/** The race clock in the HUD has reached `seconds`. */
+const raceReaches = (page: Page, seconds: number) =>
+  expect
+    .poll(async () => {
+      const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
+      return Number(m) * 60 + Number(s);
+    }, SLOW)
+    .toBeGreaterThanOrEqual(seconds);
 const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { state: SavedRace }).state;
 
 test('rc-racer: a race driven for a few seconds and paused survives a reload exactly, paused', async ({ page }) => {
@@ -22,9 +36,9 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
     async (p) => {
       // Start on the start screen counts down straight away; the stage has the focus, so the keys drive.
       await expect(id(p, 'countdown')).toBeVisible();
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await raceStarts(p);
       await p.keyboard.down('ArrowUp');
-      await p.waitForTimeout(1500);
+      await raceReaches(p, 1.5);
       await p.keyboard.up('ArrowUp');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
@@ -46,9 +60,9 @@ test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidde
   await startGame(page, 'rc-racer', { settings: { mode: 'time', car: 'truck', laps: 3, autoThrottle: true } });
   await expect(id(page, 'no-webgl')).toHaveCount(0);
   await expect(root(page).locator('canvas')).toBeVisible();
-  await expect(id(page, 'overlay')).toBeHidden({ timeout: 6000 });
+  await raceStarts(page);
   // Auto-throttle: the car accelerates without a key.
-  await expect.poll(async () => (await saved(page)).tick, { timeout: 8000 }).toBeGreaterThan(60);
+  await expect.poll(async () => (await saved(page)).tick, SLOW).toBeGreaterThan(60);
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -61,10 +75,10 @@ test('rc-racer: a race against three computer cars shows the position and resume
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await raceStarts(p);
       await expect(id(p, 'hud-place')).toHaveText(/^Position [1-4]\/4$/);
       // The computer cars drive off; after a moment the player pauses.
-      await p.waitForTimeout(2000);
+      await raceReaches(p, 2);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -82,12 +96,12 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await raceStarts(p);
       // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
-      await expect(id(p, 'hud-booster')).toBeVisible({ timeout: 6000 });
+      await expect(id(p, 'hud-booster')).toBeVisible(SLOW);
       await expect(id(p, 'hud-booster')).toHaveText(/^Booster: (Turbo|Rocket|Oil|Spring)$/);
       await p.keyboard.press('Space');
-      await expect(id(p, 'hud-booster')).toBeHidden();
+      await expect(id(p, 'hud-booster')).toBeHidden(SLOW);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -103,9 +117,9 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
-      await expect(id(p, 'hud-surface')).toHaveText('Tiles: slippery');
-      await p.waitForTimeout(1200);
+      await raceStarts(p);
+      await expect(id(p, 'hud-surface')).toHaveText('Tiles: slippery', SLOW);
+      await raceReaches(p, 1.2);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -120,9 +134,9 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await raceStarts(p);
       // The start straight is plywood; behind it the base surface of the site is named.
-      await expect(id(p, 'hud-surface')).toHaveText('Sand: much slower', { timeout: 8000 });
+      await expect(id(p, 'hud-surface')).toHaveText('Sand: much slower', SLOW);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -137,9 +151,9 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
     page,
     'rc-racer',
     async (p) => {
-      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await raceStarts(p);
       // The first belt lies on the start straight.
-      await expect(id(p, 'hud-surface')).toHaveText('Conveyor belt: carries you along', { timeout: 8000 });
+      await expect(id(p, 'hud-surface')).toHaveText('Conveyor belt: carries you along', SLOW);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
