@@ -3,7 +3,8 @@ import fc from 'fast-check';
 import { autopilot, curvatureAt } from '../src/ai';
 import { CAR_IDS, carSpec } from '../src/cars';
 import { NO_INPUT, type DriveInput } from '../src/physics';
-import { COUNTDOWN_TICKS, isValidState, lapTimes, newRace, startCountdown, step, trackById, TRACKS, type RaceState } from '../src/rules';
+import { ENVIRONMENTS } from '../src/environments';
+import { COUNTDOWN_TICKS, environmentOf, isValidState, lapTimes, MAX_TICKS, newRace, startCountdown, step, trackById, TRACKS, type RaceState } from '../src/rules';
 import { compileTrack, nearestSample } from '../src/track';
 
 const toGo = (s: RaceState): RaceState => {
@@ -122,6 +123,28 @@ describe('race flow', () => {
   });
 });
 
+describe('track lookup and limits', () => {
+  it('compiles each track once and falls back to the first track for unknown ids', () => {
+    const id = TRACKS[0]!.id;
+    expect(trackById(id)).toBe(trackById(id));
+    expect(trackById('nope').id).toBe(id);
+    expect(environmentOf(id).tracks.map((t) => t.id)).toContain(id);
+    expect(environmentOf('nope')).toBe(ENVIRONMENTS[0]);
+    expect(newRace({ seed: 1, track: 'nope' }).track).toBe(id);
+    expect(newRace({ seed: 1, track: id }).track).toBe(id);
+  });
+
+  it('ends a race that nobody finishes at the one-hour cap', () => {
+    const go = toGo(newRace({ seed: 1 }));
+    const late = { ...go, tick: MAX_TICKS - 1 };
+    const end = step(late, NO_INPUT);
+    expect(end.phase).toBe('finished');
+    expect(end.tick).toBe(MAX_TICKS);
+    expect(isValidState(end)).toBe(true);
+    expect(step({ ...go, tick: MAX_TICKS - 2 }, NO_INPUT).phase).toBe('running');
+  });
+});
+
 describe('isValidState', () => {
   it('accepts fresh and JSON-round-tripped states', () => {
     const s = newRace({ seed: 5 });
@@ -148,7 +171,17 @@ describe('isValidState', () => {
       { ...s, player: { ...s.player, nextGate: 99 } },
       { ...s, lapEnds: [1] },
       { ...s, phase: 'finished' },
-      { ...s, player: null }
+      { ...s, player: null },
+      { ...s, player: { ...s.player, h: 5 } },
+      { ...s, player: { ...s.player, vx: 101 } },
+      { ...s, player: { ...s.player, vy: -101 } },
+      { ...s, player: { ...s.player, w: 1000 } },
+      { ...s, lapEnds: 'x' },
+      { ...s, tick: 100, lapEnds: [10, 20, 30, 40, 50, 60], player: { ...s.player, lap: 6 } },
+      { ...s, tick: 100, phase: 'running', lapEnds: [10], player: { ...s.player, lap: 1 } },
+      { ...s, tick: 100, phase: 'running', lapEnds: [10, 5], player: { ...s.player, lap: 3 } },
+      { ...s, autoThrottle: 'yes' },
+      { ...s, autoThrottle: undefined }
     ];
     for (const b of bad) expect(isValidState(b)).toBe(false);
   });
