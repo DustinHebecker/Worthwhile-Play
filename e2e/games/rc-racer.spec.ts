@@ -7,7 +7,9 @@ interface SavedRace {
   phase: string;
   tick: number;
   laps: number;
-  player: { car: string; x: number; y: number; nextGate: number; lap: number };
+  mode: string;
+  difficulty: string;
+  cars: { car: string; x: number; y: number; nextGate: number; lap: number }[];
 }
 const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { state: SavedRace }).state;
 
@@ -25,20 +27,21 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { car: 'racer', laps: 3, autoThrottle: false } }
+    { settings: { mode: 'time', car: 'racer', laps: 3, autoThrottle: false } }
   );
   // Restored: paused with the explanation, the same lap counter, and the car where it was.
   await expect(id(page, 'continue-race')).toBeVisible();
   await expect(id(page, 'hud-lap')).toHaveText('Lap 1/3');
   const s = await saved(page);
   expect(s.phase).toBe('running');
-  expect(s.player.car).toBe('racer');
+  expect(s.cars).toHaveLength(1);
+  expect(s.cars[0]!.car).toBe('racer');
   expect(s.tick).toBeGreaterThan(30);
-  expect(s.player.lap).toBe(1);
+  expect(s.cars[0]!.lap).toBe(1);
 });
 
 test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidden', async ({ page }) => {
-  await startGame(page, 'rc-racer', { settings: { car: 'truck', laps: 3, autoThrottle: true } });
+  await startGame(page, 'rc-racer', { settings: { mode: 'time', car: 'truck', laps: 3, autoThrottle: true } });
   await expect(id(page, 'no-webgl')).toHaveCount(0);
   await expect(root(page).locator('canvas')).toBeVisible();
   await expect(id(page, 'overlay')).toBeHidden({ timeout: 6000 });
@@ -49,4 +52,25 @@ test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidde
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await expect(id(page, 'continue-race')).toBeVisible();
+});
+
+test('rc-racer: a race against three computer cars shows the position and resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await expect(id(p, 'hud-place')).toHaveText(/^Position [1-4]\/4$/);
+      // The computer cars drive off; after a moment the player pauses.
+      await p.waitForTimeout(2000);
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { difficulty: 'easy', settings: { mode: 'race', opponents: 3, car: 'buggy', laps: 3, autoThrottle: true } }
+  );
+  const s = await saved(page);
+  expect([s.mode, s.difficulty, s.cars.length]).toEqual(['race', 'easy', 4]);
+  // The computer cars have left the grid.
+  expect(s.cars.slice(1).some((c) => c.lap >= 1)).toBe(true);
+  await expect(id(page, 'hud-place')).toHaveText(/^Position [1-4]\/4$/);
 });
