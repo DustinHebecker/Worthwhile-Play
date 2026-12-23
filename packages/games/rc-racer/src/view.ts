@@ -34,6 +34,16 @@ export function formatTicks(ticks: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
 }
 
+/**
+ * The preset "automatic" starts with: light on touch devices (phones and tablets: a conservative default, because real
+ * phone GPUs were not measured yet), high elsewhere; in both cases slow frames during the first seconds drop to light.
+ */
+export function autoStartsLight(coarsePointer: boolean): boolean {
+  return coarsePointer;
+}
+
+const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
 
 const KEYS: Readonly<Record<string, keyof Held>> = {
@@ -145,7 +155,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     try {
       renderer = makeRenderer(environmentOf(state.track), trackById(state.track), carSpec(state.player.car), {
         reducedMotion: context.reducedMotion,
-        quality: quality === 'low' ? QUALITY_LOW : QUALITY_HIGH,
+        quality: quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH,
         camera,
         carColour: CAR_COLOURS[state.player.car] ?? 0xffffff
       });
@@ -394,7 +404,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   qualityBtn.addEventListener('click', () => {
     quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref;
     context.preferences?.set('quality', quality);
-    renderer?.setQuality(quality === 'low' ? QUALITY_LOW : QUALITY_HIGH);
+    renderer?.setQuality(quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH);
     autoSamples = [];
     autoDecided = quality !== 'auto';
     renderTools();

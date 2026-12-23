@@ -5,7 +5,7 @@ import type { GameInstance } from '@wp/game-core';
 import game from '../src/index';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
-import { createRcRacer, formatTicks, SAVE_EVERY } from '../src/view';
+import { autoStartsLight, createRcRacer, formatTicks, SAVE_EVERY } from '../src/view';
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
@@ -72,6 +72,13 @@ describe('formatTicks', () => {
     expect(formatTicks(90)).toBe('0:01.50');
     expect(formatTicks(60 * 75 + 3)).toBe('1:15.05');
     expect(formatTicks(-5)).toBe('0:00.00');
+  });
+});
+
+describe('graphics preset', () => {
+  it('automatic starts light on touch devices and high with a fine pointer', () => {
+    expect(autoStartsLight(true)).toBe(true);
+    expect(autoStartsLight(false)).toBe(false);
   });
 });
 
