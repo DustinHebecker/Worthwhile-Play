@@ -18,7 +18,8 @@ export interface DriverSkill {
 
 export const DEFAULT_SKILL: DriverSkill = { lookAhead: 5, pace: 0.95, cornerGrip: 0.9 };
 
-const wrapAngle = (a: number): number => {
+/** Wraps an angle into [−π, π]. */
+export const wrapAngle = (a: number): number => {
   let r = a;
   while (r > Math.PI) r -= 2 * Math.PI;
   while (r < -Math.PI) r += 2 * Math.PI;
