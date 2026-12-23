@@ -30,6 +30,7 @@ import {
 } from 'three';
 import { OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
+import { STANDARD_MODS, type Mods } from './garage';
 import type { Environment, Prop } from './environments';
 import type { CompiledTrack, Vec2 } from './track';
 
@@ -91,6 +92,8 @@ export interface RendererOptions {
 export interface CarLook {
   readonly spec: CarSpec;
   readonly colour: number;
+  /** Fitted parts, where they can be seen (standard if absent). */
+  readonly mods?: Mods;
 }
 
 /** The player's body colour by model (shape, not colour, tells the models apart — see `buildCar`). */
@@ -226,16 +229,24 @@ function propMesh(p: Prop, material: Material): Mesh {
   return mesh;
 }
 
-/** Procedural toy car: chassis, then a cabin, wing or roll bar by type, four wheels. Faces +x (heading 0). */
-export function buildCar(spec: CarSpec, colour: number): Group {
+/** How each tyre option looks: slicks with a bright rim, or wide, coarse blocks (drawn only; the driving radius stays). */
+const TYRE_LOOK: Readonly<Record<Mods['tyres'], { readonly scale: number; readonly width: number; readonly sides: number }>> = {
+  standard: { scale: 1, width: 0.04, sides: 12 },
+  road: { scale: 0.96, width: 0.05, sides: 24 },
+  offroad: { scale: 1.16, width: 0.06, sides: 7 }
+};
+
+/** Procedural toy car: chassis, then a cabin, wing or roll bar by type, four wheels, visible parts. Faces +x (heading 0). */
+export function buildCar(spec: CarSpec, colour: number, mods: Mods = STANDARD_MODS): Group {
   const car = new Group();
   const paint = new MeshLambertMaterial({ color: colour });
   const dark = new MeshLambertMaterial({ color: 0x222428 });
   const glass = new MeshLambertMaterial({ color: 0x9cc7e0 });
   const L = spec.length;
   const Wd = spec.width;
-  const wheelR = spec.id === 'truck' ? 0.07 : 0.05;
-  const chassis = new Mesh(new BoxGeometry(L, 0.05, Wd * 0.8), paint);
+  const tyre = TYRE_LOOK[mods.tyres];
+  const wheelR = (spec.id === 'truck' ? 0.07 : 0.05) * tyre.scale;
+  const chassis = new Mesh(new BoxGeometry(L, mods.weight === 'light' ? 0.032 : 0.05, Wd * 0.8), paint);
   chassis.position.y = wheelR + 0.02;
   car.add(chassis);
   const cabin = new Mesh(new BoxGeometry(L * (spec.id === 'racer' ? 0.35 : 0.45), 0.06, Wd * 0.6), spec.id === 'buggy' ? dark : glass);
@@ -251,17 +262,31 @@ export function buildCar(spec: CarSpec, colour: number): Group {
     bar.position.set(-L * 0.25, wheelR + 0.08, 0);
     car.add(bar);
   }
-  const wheelGeo = new CylinderGeometry(wheelR, wheelR, 0.04, 12);
+  if (mods.weight === 'heavy') {
+    // Steel ballast on both flanks.
+    const steel = new MeshLambertMaterial({ color: 0x8d949c });
+    for (const side of [1, -1]) {
+      const bar = new Mesh(new BoxGeometry(L * 0.34, 0.045, Wd * 0.12), steel);
+      bar.position.set(0, wheelR + 0.035, side * Wd * 0.43);
+      car.add(bar);
+    }
+  }
+  const rim = mods.tyres === 'road' ? new MeshLambertMaterial({ color: 0xd9dde2 }) : null;
+  const rubber = mods.tyres === 'offroad' ? new MeshLambertMaterial({ color: 0x222428, flatShading: true }) : dark;
+  const wheelGeo = new CylinderGeometry(wheelR, wheelR, tyre.width, tyre.sides);
+  const rimGeo = rim ? new CylinderGeometry(wheelR * 0.6, wheelR * 0.6, tyre.width + 0.006, 12) : null;
   for (const [dx, dz] of [
     [L * 0.32, Wd * 0.45],
     [L * 0.32, -Wd * 0.45],
     [-L * 0.32, Wd * 0.45],
     [-L * 0.32, -Wd * 0.45]
   ] as const) {
-    const w = new Mesh(wheelGeo, dark);
-    w.rotation.x = Math.PI / 2;
-    w.position.set(dx, wheelR, dz);
-    car.add(w);
+    for (const [geo, mat] of [[wheelGeo, rubber], ...(rim && rimGeo ? [[rimGeo, rim] as const] : [])] as const) {
+      const w = new Mesh(geo, mat);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(dx, wheelR, dz);
+      car.add(w);
+    }
   }
   car.traverse((o) => {
     if (o instanceof Mesh) o.castShadow = true;
@@ -492,7 +517,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     }
   }
 
-  const carMeshes = looks.map((l) => buildCar(l.spec, l.colour));
+  const carMeshes = looks.map((l) => buildCar(l.spec, l.colour, l.mods));
   for (const m of carMeshes) scene.add(m);
 
   // Booster pads: a flat hexagon with the symbol above it; an empty pad shows only the hexagon.

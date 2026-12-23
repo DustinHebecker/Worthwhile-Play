@@ -1,0 +1,166 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { CAR_IDS, carSpec } from '../src/cars';
+import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods } from '../src/garage';
+import { collideCars, moveAll, NO_INPUT, type CarBody } from '../src/physics';
+import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, type RaceState } from '../src/rules';
+import { SURFACES, type SurfaceId } from '../src/track';
+
+const FULL = { ...NO_INPUT, throttle: 1 };
+const with_ = (mods: Partial<Mods>): Mods => ({ ...STANDARD_MODS, ...mods });
+const modsArb = fc.record({ tyres: fc.constantFrom(...PARTS.tyres), gearing: fc.constantFrom(...PARTS.gearing), weight: fc.constantFrom(...PARTS.weight) });
+
+describe('parts', () => {
+  it('standard parts leave every car exactly as built', () => {
+    for (const id of CAR_IDS) {
+      expect(tunedSpec(id)).toMatchObject(carSpec(id));
+      expect(tunedSpec(id).mass).toBe(1);
+      for (const s of Object.keys(SURFACES) as SurfaceId[]) expect(groundFor(tunedSpec(id), s)).toEqual(SURFACES[s]);
+    }
+  });
+
+  it('a plain car feels the ground as it is', () => {
+    expect(groundFor(carSpec('buggy'), 'sand')).toBe(SURFACES.sand);
+  });
+
+  it('every option gives something up for what it gains', () => {
+    for (const id of CAR_IDS) {
+      const base = tunedSpec(id);
+      const spec = (m: Partial<Mods>) => tunedSpec(id, with_(m));
+      const grip = (m: Partial<Mods>, s: SurfaceId) => groundFor(spec(m), s).grip;
+      expect(grip({ tyres: 'road' }, 'floor')).toBeGreaterThan(SURFACES.floor.grip);
+      expect(grip({ tyres: 'road' }, 'grass')).toBeLessThan(SURFACES.grass.grip);
+      expect(grip({ tyres: 'offroad' }, 'floor')).toBeLessThan(SURFACES.floor.grip);
+      expect(grip({ tyres: 'offroad' }, 'grass')).toBeGreaterThan(SURFACES.grass.grip);
+      // A puddle is as slippery for all.
+      for (const tyres of PARTS.tyres) expect(grip({ tyres }, 'water')).toBe(SURFACES.water.grip);
+      expect(spec({ gearing: 'short' }).accel).toBeGreaterThan(base.accel);
+      expect(spec({ gearing: 'short' }).topSpeed).toBeLessThan(base.topSpeed);
+      expect(spec({ gearing: 'long' }).accel).toBeLessThan(base.accel);
+      expect(spec({ gearing: 'long' }).topSpeed).toBeGreaterThan(base.topSpeed);
+      expect(spec({ weight: 'light' }).steerResponse).toBeGreaterThan(base.steerResponse);
+      expect(spec({ weight: 'light' }).grip).toBeLessThan(base.grip);
+      expect(spec({ weight: 'heavy' }).grip).toBeGreaterThan(base.grip);
+      expect(spec({ weight: 'heavy' }).accel).toBeLessThan(base.accel);
+      expect(spec({ weight: 'light' }).mass).toBeLessThan(1);
+      expect(spec({ weight: 'heavy' }).mass).toBeGreaterThan(1);
+    }
+  });
+
+  it('off-road tyres are quicker on loose ground, never beyond the speed on a floor', () => {
+    const off = tunedSpec('buggy', with_({ tyres: 'offroad' }));
+    for (const s of Object.keys(SURFACES) as SurfaceId[]) {
+      expect(groundFor(off, s).speed).toBeGreaterThanOrEqual(SURFACES[s].speed);
+      expect(groundFor(off, s).speed).toBeLessThanOrEqual(1);
+    }
+    expect(groundFor(off, 'mud').speed).toBeGreaterThan(SURFACES.mud.speed);
+  });
+});
+
+describe('contact between cars of different weight', () => {
+  const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
+  const mass = fc.double({ min: 0.5, max: 2, noNaN: true });
+  const speed = fc.double({ min: -8, max: 8, noNaN: true });
+
+  it('conserves momentum, never gains energy and leaves the cars just touching', () => {
+    fc.assert(
+      fc.property(mass, mass, speed, speed, speed, speed, fc.double({ min: 0, max: 6.28, noNaN: true }), (ma, mb, avx, avy, bvx, bvy, dir) => {
+        const a = body({ vx: avx, vy: avy });
+        const b = body({ x: 0.2 * Math.cos(dir), y: 0.2 * Math.sin(dir), vx: bvx, vy: bvy });
+        const energy = () => ma * (a.vx ** 2 + a.vy ** 2) + mb * (b.vx ** 2 + b.vy ** 2);
+        const before = energy();
+        const centre = ma * a.x + mb * b.x;
+        expect(collideCars(a, 0.15, b, 0.15, ma, mb)).toBe(true);
+        expect(ma * a.vx + mb * b.vx).toBeCloseTo(ma * avx + mb * bvx, 9);
+        expect(ma * a.vy + mb * b.vy).toBeCloseTo(ma * avy + mb * bvy, 9);
+        expect(energy()).toBeLessThanOrEqual(before + 1e-9);
+        expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(0.3, 9);
+        expect(ma * a.x + mb * b.x).toBeCloseTo(centre, 9);
+      })
+    );
+  });
+
+  it('exchanges only the part of the speed along the line between the centres, whatever its direction', () => {
+    // The line between the centres points 3:4; the closing speed is (1, 0) · (0.6, 0.8) − (0, −1) · (0.6, 0.8) = 1.4.
+    const a = body({ vx: 1 });
+    const b = body({ x: 0.12, y: 0.16, vy: -1 });
+    collideCars(a, 0.15, b, 0.15, 1, 3);
+    const j = 1.3 * 1.4;
+    expect([a.vx, a.vy]).toEqual([expect.closeTo(1 - j * 0.75 * 0.6, 12), expect.closeTo(-j * 0.75 * 0.8, 12)]);
+    expect([b.vx, b.vy]).toEqual([expect.closeTo(j * 0.25 * 0.6, 12), expect.closeTo(-1 + j * 0.25 * 0.8, 12)]);
+  });
+
+  it('a car in the air passes over another, whichever of the two it is', () => {
+    for (const ghost of [[true, false], [false, true]]) {
+      const cars = [body({}), body({ x: 0.1 })];
+      moveAll(cars, [0.15, 0.15], [], 1 / 60, ghost);
+      expect(cars.map((c) => c.x)).toEqual([0, 0.1]);
+    }
+    const touching = [body({}), body({ x: 0.1 })];
+    moveAll(touching, [0.15, 0.15], [], 1 / 60, [false, false]);
+    expect(touching[1]!.x - touching[0]!.x).toBeCloseTo(0.3, 12);
+  });
+
+  it('the lighter car gives way more', () => {
+    const light = body({ vx: 2 });
+    const heavy = body({ x: 0.2, vx: -2 });
+    collideCars(light, 0.15, heavy, 0.15, 0.65, 1.6);
+    expect(Math.abs(light.vx - 2)).toBeGreaterThan(Math.abs(heavy.vx + 2));
+    expect(-light.x).toBeGreaterThan(heavy.x - 0.2);
+  });
+
+  it('in a race, the fitted weight counts: a car driven into from behind is pushed less when heavy', () => {
+    const shoved = (weight: Mods['weight']) => {
+      let r = startCountdown(newRace({ seed: 1, opponents: 1, pickups: 'off', mods: { weight } }));
+      for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+      const [me, other] = r.cars as [RaceState['cars'][number], RaceState['cars'][number]];
+      const cars = [me, { ...other, x: me.x - 0.25 * Math.cos(me.h), y: me.y - 0.25 * Math.sin(me.h), h: me.h, vx: 4 * Math.cos(me.h), vy: 4 * Math.sin(me.h) }];
+      const n = step({ ...r, cars }, NO_INPUT).cars[0]!;
+      return Math.hypot(n.vx, n.vy);
+    };
+    expect(shoved('heavy')).toBeLessThan(shoved('standard'));
+    expect(shoved('standard')).toBeLessThan(shoved('light'));
+  });
+});
+
+describe('a race with parts', () => {
+  it('fits them to the player only; computer cars run standard parts', () => {
+    const mods = with_({ tyres: 'offroad', gearing: 'short', weight: 'heavy' });
+    const r = newRace({ seed: 3, car: 'truck', opponents: 3, mods });
+    expect(r.mods).toEqual(mods);
+    expect(specOf(r, 0)).toEqual(tunedSpec('truck', mods));
+    for (const i of [1, 2, 3]) expect(specOf(r, i)).toEqual(tunedSpec(r.cars[i]!.car));
+  });
+
+  it('drives with them: short gearing is ahead after a second from standstill', () => {
+    const gone = (gearing: Mods['gearing']) => {
+      let r = startCountdown(newRace({ seed: 1, mode: 'time', mods: { gearing } }));
+      for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+      const x = r.cars[0]!.x;
+      const y = r.cars[0]!.y;
+      for (let i = 0; i < 40; i++) r = step(r, FULL);
+      return Math.hypot(r.cars[0]!.x - x, r.cars[0]!.y - y);
+    };
+    expect(gone('short')).toBeGreaterThan(gone('standard'));
+    expect(gone('standard')).toBeGreaterThan(gone('long'));
+  });
+
+  it('unknown or missing parts become standard', () => {
+    expect(readMods(undefined)).toEqual(STANDARD_MODS);
+    expect(readMods({ tyres: 'spikes', gearing: 7, weight: 'light' })).toEqual(with_({ weight: 'light' }));
+    expect(newRace({ seed: 1 }).mods).toEqual(STANDARD_MODS);
+  });
+
+  it('a state is valid with every combination and with nothing else', () => {
+    fc.assert(
+      fc.property(modsArb, fc.constantFrom(...SLOTS), fc.anything(), (mods, slot, junk) => {
+        const r = newRace({ seed: 1, mods });
+        expect(isValidState(r)).toBe(true);
+        fc.pre(!(PARTS[slot] as readonly unknown[]).includes(junk));
+        expect(isValidState({ ...r, mods: { ...mods, [slot]: junk } })).toBe(false);
+      })
+    );
+    const { mods: _m, ...none } = newRace({ seed: 1 });
+    for (const bad of [none, { ...none, mods: null }, { ...none, mods: [] }, { ...none, mods: 'standard' }]) expect(isValidState(bad)).toBe(false);
+  });
+});

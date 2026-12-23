@@ -1,0 +1,86 @@
+/**
+ * Garage (pure): parts the player can fit to a car. Owner: "Autos können modifiziert werden". Product rules (design §3):
+ * every part is there from the start, nothing is earned or bought, and each option gives something up for what it gains,
+ * so none is simply better (checked over all tracks in `garage.slow.test.ts`). Computer cars always run standard parts.
+ */
+import { carSpec, type CarId, type CarSpec } from './cars';
+import { SURFACES, type SurfaceId, type SurfaceSpec } from './track';
+
+export const PARTS = {
+  tyres: ['standard', 'road', 'offroad'],
+  gearing: ['standard', 'short', 'long'],
+  weight: ['standard', 'light', 'heavy']
+} as const;
+export type Slot = keyof typeof PARTS;
+export const SLOTS = Object.keys(PARTS) as readonly Slot[];
+export type Mods = { readonly [S in Slot]: (typeof PARTS)[S][number] };
+export const STANDARD_MODS: Mods = { tyres: 'standard', gearing: 'standard', weight: 'standard' };
+
+/** What the ground does to tyres: hard and even, loose, or (a puddle) the same for all of them. */
+const GROUND: Readonly<Record<SurfaceId, 'hard' | 'loose' | 'wet'>> = {
+  floor: 'hard',
+  carpet: 'hard',
+  tiles: 'hard',
+  water: 'wet',
+  grass: 'loose',
+  gravel: 'loose',
+  sand: 'loose',
+  leaves: 'loose',
+  dust: 'loose',
+  earth: 'loose',
+  mud: 'loose'
+};
+
+/** A car with its parts: the base values changed, plus how its tyres take each kind of ground and its mass. */
+export interface TunedSpec extends CarSpec {
+  readonly mass: number;
+  readonly tyreGrip: Readonly<Record<'hard' | 'loose' | 'wet', number>>;
+  /** Factor on the top speed on loose ground (never faster than on a floor). */
+  readonly looseSpeed: number;
+}
+
+const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseSpeed'>>> = {
+  standard: { tyreGrip: { hard: 1, loose: 1, wet: 1 }, looseSpeed: 1 },
+  road: { tyreGrip: { hard: 1.12, loose: 0.88, wet: 1 }, looseSpeed: 0.97 },
+  offroad: { tyreGrip: { hard: 0.9, loose: 1.15, wet: 1 }, looseSpeed: 1.05 }
+};
+const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number }>> = {
+  standard: { accel: 1, top: 1 },
+  short: { accel: 1.17, top: 0.92 },
+  long: { accel: 0.89, top: 1.08 }
+};
+const WEIGHT: Readonly<Record<Mods['weight'], { readonly mass: number; readonly grip: number; readonly accel: number; readonly response: number }>> = {
+  standard: { mass: 1, grip: 1, accel: 1, response: 1 },
+  light: { mass: 0.65, grip: 0.92, accel: 1.06, response: 1.04 },
+  heavy: { mass: 1.6, grip: 1.08, accel: 0.95, response: 0.97 }
+};
+
+const cache = new Map<string, TunedSpec>();
+export function tunedSpec(id: CarId, mods: Mods = STANDARD_MODS): TunedSpec {
+  const key = `${id}|${mods.tyres}|${mods.gearing}|${mods.weight}`;
+  let spec = cache.get(key);
+  if (!spec) {
+    const base = carSpec(id);
+    const g = GEARING[mods.gearing];
+    const w = WEIGHT[mods.weight];
+    spec = {
+      ...base,
+      ...TYRES[mods.tyres],
+      grip: base.grip * w.grip,
+      topSpeed: base.topSpeed * g.top,
+      accel: base.accel * g.accel * w.accel,
+      steerResponse: base.steerResponse * w.response,
+      mass: w.mass
+    };
+    cache.set(key, spec);
+  }
+  return spec;
+}
+
+/** The ground as this car's tyres feel it. A plain `CarSpec` (standard tyres) feels the surface as it is. */
+export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId): SurfaceSpec {
+  const s = SURFACES[id];
+  const kind = GROUND[id];
+  if (!spec.tyreGrip || spec.looseSpeed === undefined) return s;
+  return { grip: s.grip * spec.tyreGrip[kind], drag: s.drag, speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };
+}
