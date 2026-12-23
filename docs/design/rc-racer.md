@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0 (#168) and R1 (#169) merged; R2 in review; preview release by the owner (2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0 (#168) and R1 (#169) merged, public as a preview (owner, 2026-12-23); R2 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -311,5 +311,5 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **Tests**: car contact (momentum, restitution, no pass-through head-on at any speed), grid (on the road, no overlaps,
   player slot), seeded lines and models, standings and progress, the race ends with the player, random-input property
   over a 4-car race (valid, on the road, no overlaps), migration v1 → v2; slow: computer cars finish on every skill and
-  quicker skills are quicker on average; e2e (held back until the registration, in the PR comment): a race against three
+  quicker skills are quicker on average; e2e: a race against three
   computer cars resumes exactly after a reload.
