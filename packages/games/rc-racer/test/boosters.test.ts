@@ -18,6 +18,7 @@ import {
   ROCKET_TICKS,
   rocketHits,
   SLICK_GRIP,
+  SPIN_RATE,
   SPIN_TICKS,
   SPRING_VZ,
   tickBoost,
@@ -284,6 +285,38 @@ describe('boosters in a race', () => {
     expect(r.rockets).toHaveLength(0);
     expect(Math.hypot(r.cars[1]!.vx, r.cars[1]!.vy)).toBeLessThan(2);
     expect(isValidState(r)).toBe(true);
+  });
+
+  it('a spinning car turns at the spin rate and answers neither throttle nor steering', () => {
+    const at = { x: 4, y: 1.05, h: 0, vx: 1, vy: 0, boost: boost({ spin: 20 }) };
+    const coast = step(solo(at), NO_INPUT).cars[0]!;
+    const driven = step(solo(at), { ...NO_INPUT, throttle: 1, steer: -1 }).cars[0]!;
+    expect(driven).toEqual(coast);
+    expect(coast.w).toBe(SPIN_RATE);
+  });
+
+  it('a car in the air does not bump the car it passes over', () => {
+    const over = (z: number) => {
+      const s = withCar(solo({ x: 4, y: 1.05, h: 0, vx: 0, vy: 0, boost: boost({ z, vz: 0 }) }), 1, { x: 4.1, y: 1.05, h: 0, vx: 0, vy: 0 });
+      return Math.abs(step(s, NO_INPUT).cars[0]!.x - 4);
+    };
+    expect(over(0.4)).toBe(0);
+    expect(over(0)).toBeGreaterThan(0.05);
+  });
+
+  it('oil dries after its time, and a pad that is refilling gives nothing', () => {
+    let r = solo({ x: 4, y: 1.05 }, { oil: [{ x: 8, y: 1.05, t: 3 }] });
+    const left = [1, 2, 3].map(() => {
+      r = step(r, NO_INPUT);
+      return r.oil.length;
+    });
+    expect(left).toEqual([1, 1, 0]);
+    const race = toGo(newRace({ seed: 3, opponents: 1, pickups: 'fixed' }));
+    const [px, py] = padPositions(track, track.pads)[0]!;
+    const on = (cool: number) => step({ ...withCar(race, 0, { x: px, y: py, vx: 0, vy: 0 }), pads: race.pads.map(() => cool) }, NO_INPUT);
+    expect(on(5).cars[0]!.boost.held).toBeNull();
+    expect(on(5).pads[0]).toBe(4);
+    expect(on(0).cars[0]!.boost.held).toBe(track.pads[0]!.kind);
   });
 
   it('computer drivers judge "ahead", "behind" and "beside" in their own frame, at any heading, with the stated limits', () => {

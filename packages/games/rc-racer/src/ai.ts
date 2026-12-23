@@ -4,8 +4,9 @@
  * player could not see. Difficulty (R2) will scale look-ahead, corner speed and line choice, never cheat on physics.
  */
 import type { CarSpec } from './cars';
+import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, surfaceAt, SURFACES, type CompiledTrack } from './track';
+import { nearestSample, surfaceAt, type CompiledTrack } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -65,7 +66,7 @@ export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, ski
   let k = 0;
   for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
-  const ground = track.surfaces ? SURFACES[surfaceAt(track, car.x, car.y)].grip : 1;
+  const ground = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y)).grip : 1;
   const lateral = 0.8 * spec.grip * ground * skill.cornerGrip;
   const cornerSpeed = k > 1e-6 ? Math.sqrt(lateral / k) : Infinity;
   const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed);

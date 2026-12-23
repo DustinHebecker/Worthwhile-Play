@@ -150,10 +150,10 @@ export function substeps(car: CarBody, radius: number, dt: number): number {
 export const CAR_RESTITUTION = 0.3;
 
 /**
- * Two cars (equal mass) that overlap are pushed apart along the line between their centres and, if they approach,
+ * Two cars that overlap are pushed apart along the line between their centres (the lighter one gives way more) and, if they approach,
  * exchange the normal part of their velocity with restitution. Mutates both; returns true on contact.
  */
-export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number): boolean {
+export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number, ma = 1, mb = 1): boolean {
   let nx = b.x - a.x;
   let ny = b.y - a.y;
   const min = ra + rb;
@@ -167,18 +167,21 @@ export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number): boo
     nx = 1;
     ny = 0;
   }
-  const push = (min - d) / 2;
-  a.x -= nx * push;
-  a.y -= ny * push;
-  b.x += nx * push;
-  b.y += ny * push;
+  // Shares of the pair's motion each car takes: the other one's part of the total mass.
+  const fa = mb / (ma + mb);
+  const fb = ma / (ma + mb);
+  const push = min - d;
+  a.x -= nx * push * fa;
+  a.y -= ny * push * fa;
+  b.x += nx * push * fb;
+  b.y += ny * push * fb;
   const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
   if (closing > 0) {
-    const j = ((1 + CAR_RESTITUTION) * closing) / 2;
-    a.vx -= j * nx;
-    a.vy -= j * ny;
-    b.vx += j * nx;
-    b.vy += j * ny;
+    const j = (1 + CAR_RESTITUTION) * closing;
+    a.vx -= j * fa * nx;
+    a.vy -= j * fa * ny;
+    b.vx += j * fb * nx;
+    b.vy += j * fb * ny;
   }
   return true;
 }
@@ -188,7 +191,7 @@ export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number): boo
  * fastest, so no car moves more than a quarter of the smallest radius between checks: cars cannot pass through walls
  * or through each other. `ghost[i]` cars (in the air) skip car-to-car contact.
  */
-export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number, ghost: readonly boolean[] = []): void {
+export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number, ghost: readonly boolean[] = [], masses: readonly number[] = []): void {
   const rMin = Math.min(...radii);
   let n = 1;
   for (const c of cars) n = Math.max(n, substeps(c, rMin, dt));
@@ -203,7 +206,7 @@ export function moveAll(cars: readonly CarBody[], radii: readonly number[], wall
       for (let j = i + 1; j < cars.length; j++) {
         // A car in the air (spring) passes over the others.
         if (ghost[i] || ghost[j]) continue;
-        if (collideCars(cars[i] as CarBody, radii[i] as number, cars[j] as CarBody, radii[j] as number)) {
+        if (collideCars(cars[i] as CarBody, radii[i] as number, cars[j] as CarBody, radii[j] as number, masses[i], masses[j])) {
           // A push may move a car into a wall: resolve walls again for both.
           collide(cars[i] as CarBody, radii[i] as number, walls);
           collide(cars[j] as CarBody, radii[j] as number, walls);

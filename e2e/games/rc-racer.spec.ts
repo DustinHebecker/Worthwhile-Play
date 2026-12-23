@@ -8,6 +8,7 @@ interface SavedRace {
   tick: number;
   laps: number;
   mode: string;
+  mods: Record<string, string>;
   difficulty: string;
   cars: { car: string; x: number; y: number; nextGate: number; lap: number; boost: { held: string | null; turbo: number } }[];
   pickups: string;
@@ -159,4 +160,20 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
     { difficulty: 'easy', settings: { track: 'factory-1', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
   );
   expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-1');
+});
+
+test('rc-racer: parts chosen in the garage are fitted and survive a reload', async ({ page }) => {
+  const parts = { tyres: 'offroad', gearing: 'short', weight: 'heavy' };
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await raceStarts(p);
+      await raceReaches(p, 0.8);
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { settings: { track: 'garden-1', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true } }
+  );
+  expect((await saved(page)).mods).toEqual(parts);
 });

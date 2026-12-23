@@ -258,6 +258,18 @@ describe('view', () => {
     expect(v1).toBeGreaterThan(1.5);
   });
 
+  it('fits the parts chosen on the start screen, names them in the settings and keeps them on reset', () => {
+    const { instance } = mount();
+    const parts = { tyres: 'offroad', gearing: 'short', weight: 'heavy' };
+    instance.newGame({ seed: 9, settings: { mode: 'time', ...parts } });
+    expect(instance.serialize().mods).toEqual(parts);
+    expect(game.settingsOf!(instance.serialize())).toMatchObject(parts);
+    instance.reset();
+    expect(instance.serialize().mods).toEqual(parts);
+    instance.newGame({ seed: 9, settings: { mode: 'time', tyres: 'spikes', gearing: 3 } });
+    expect(instance.serialize().mods).toEqual({ tyres: 'standard', gearing: 'standard', weight: 'standard' });
+  });
+
   it('applies start-screen settings and repeats them on reset', () => {
     const { instance } = mount();
     instance.newGame({ seed: 9, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2, boosters: 'random' } });
