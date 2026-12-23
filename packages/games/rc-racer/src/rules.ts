@@ -23,6 +23,7 @@ import {
   SLICK_TICKS,
   SPIN_RATE,
   SPIN_TICKS,
+  takeOff,
   tickBoost,
   TURBO_TICKS,
   useBooster,
@@ -263,6 +264,11 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     cars.map((c) => airborne(c.boost))
   );
   for (const c of cars) c.boost = tickBoost(c.boost, dt);
+  // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.
+  cars.forEach((c, i) => {
+    const [px, py] = before[i] as readonly [number, number];
+    for (const r of track.ramps) if (crossesForward(px, py, c.x, c.y, r.edge)) c.boost = takeOff(c.boost, c.vx * r.dir[0] + c.vy * r.dir[1], r.height);
+  });
   // Pads: a car on the ground and without a booster takes one; the pad refills after a while.
   let rngState = state.rng;
   let pads = state.pads.map((p) => Math.max(0, p - 1));
@@ -324,14 +330,16 @@ export function lapTimes(state: RaceState, index = 0): number[] {
 
 /**
  * How far a car has come, in gates (laps × gates + gates this lap + the fraction to the next gate, by centreline
- * samples). Finished cars rank by their finishing tick instead (see `standings`).
+ * samples); negative on the grid behind the line. Finished cars rank by their finishing tick instead (see `standings`).
  */
 export function progress(state: RaceState, index: number): number {
   const track = trackById(state.track);
   const car = state.cars[index];
-  if (!car || car.lap === 0) return 0;
+  if (!car) return 0;
   const g = track.gates.length;
   const m = track.centre.length;
+  // Before the first crossing: the share of a lap still to go to the line, negative, so the grid ranks front to back.
+  if (car.lap === 0) return -((m - nearestSample(track, car.x, car.y)) % m) / m;
   const passed = (car.lap - 1) * g + (car.nextGate === 0 ? g : car.nextGate);
   const from = track.gateSample[(car.nextGate + g - 1) % g] as number;
   const to = track.gateSample[car.nextGate] as number;

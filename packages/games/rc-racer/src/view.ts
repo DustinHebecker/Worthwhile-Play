@@ -10,7 +10,7 @@ import { CAR_IDS, carSpec, type CarId } from './cars';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
-import { surfaceAt } from './track';
+import { groundHeight, surfaceAt } from './track';
 import './styles.css';
 
 export const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -206,7 +206,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets });
+  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets });
   const draw = () => {
     const p = playerOf(state);
     renderer?.render(prev, poses(state), paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy), dynamic());

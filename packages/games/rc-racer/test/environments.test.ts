@@ -67,6 +67,8 @@ describe('surfaces', () => {
     expect(SURFACES.tiles.grip).toBeLessThan(SURFACES.floor.grip);
     expect(SURFACES.tiles.speed).toBe(SURFACES.floor.speed);
     expect(SURFACES.grass.speed).toBeLessThan(SURFACES.gravel.speed);
+    expect(Object.values(SURFACES).every((x) => x.speed >= SURFACES.sand.speed)).toBe(true);
+    expect(SURFACES.leaves.grip).toBeLessThan(SURFACES.dust.grip);
     for (const sfc of Object.values(SURFACES)) {
       expect(sfc.grip).toBeGreaterThan(0);
       expect(sfc.speed).toBeGreaterThan(0.5);

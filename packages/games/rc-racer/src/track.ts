@@ -23,6 +23,10 @@ export interface TrackDef {
   readonly base?: SurfaceId;
   /** Booster pads (race mode with boosters). */
   readonly pads?: readonly PadDef[];
+  /** Narrowings: tapered blocks that reach from a barrier into the road. */
+  readonly narrows?: readonly NarrowDef[];
+  /** Ramps across the whole road; a car that leaves the top edge fast enough takes off. */
+  readonly ramps?: readonly RampDef[];
   /**
    * Kept only so that saves made with an earlier layout of the same track resume exactly (same gates); never offered
    * for new races.
@@ -30,8 +34,23 @@ export interface TrackDef {
   readonly legacy?: boolean;
 }
 
+/** A narrowing at a centreline sample: `side` 1 = left barrier, −1 = right; `depth` into the road, `length` of its inner edge, m. */
+export interface NarrowDef {
+  readonly sample: number;
+  readonly side: 1 | -1;
+  readonly depth: number;
+  readonly length: number;
+}
+
+/** A ramp whose top edge lies at a centreline sample; it rises over `length` to `height`, m. */
+export interface RampDef {
+  readonly sample: number;
+  readonly length: number;
+  readonly height: number;
+}
+
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */
-export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water';
+export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust';
 
 export interface SurfaceSpec {
   /** Multiplies the car's lateral grip. */
@@ -45,6 +64,7 @@ export interface SurfaceSpec {
 /**
  * Surfaces at toy scale. Floor (parquet, paving): the reference. Carpet and bath mat: slower, a little more grip.
  * Grass: slow and a little slippery. Gravel: slides. Tiles: fast but slippery. Water (a puddle): very slippery and slow.
+ * Sand: heavy going, the slowest. Wet leaves: slippery. Dust: a little slippery, hardly slower.
  */
 export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   floor: { grip: 1, drag: 0.4, speed: 1 },
@@ -52,7 +72,10 @@ export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   grass: { grip: 0.85, drag: 1.8, speed: 0.8 },
   gravel: { grip: 0.65, drag: 1.2, speed: 0.88 },
   tiles: { grip: 0.72, drag: 0.3, speed: 1 },
-  water: { grip: 0.4, drag: 2.2, speed: 0.72 }
+  water: { grip: 0.4, drag: 2.2, speed: 0.72 },
+  sand: { grip: 0.8, drag: 2.6, speed: 0.7 },
+  leaves: { grip: 0.55, drag: 1, speed: 0.92 },
+  dust: { grip: 0.75, drag: 0.6, speed: 0.96 }
 };
 
 export interface Segment {
@@ -71,7 +94,7 @@ export interface CompiledTrack {
   readonly tangent: readonly Vec2[];
   readonly left: readonly Vec2[];
   readonly right: readonly Vec2[];
-  /** All wall segments (left polyline, then right polyline). */
+  /** All wall segments (left polyline, right polyline, then the faces of the narrowings). */
   readonly walls: readonly Segment[];
   /** Gate segments from left to right wall; gate 0 is the start/finish line. */
   readonly gates: readonly Segment[];
@@ -82,6 +105,10 @@ export interface CompiledTrack {
   readonly base: SurfaceId;
   readonly pads: readonly PadDef[];
   readonly surfaces: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
+  /** Outline of each narrowing: foot at the barrier, inner edge (two points), foot at the barrier. */
+  readonly narrows: readonly (readonly [Vec2, Vec2, Vec2, Vec2])[];
+  /** Ramps with the segment of their top edge (left → right, like a gate) and the driving direction there. */
+  readonly ramps: readonly (RampDef & { readonly edge: Segment; readonly dir: Vec2 })[];
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
 }
@@ -135,6 +162,26 @@ export function compileTrack(def: TrackDef): CompiledTrack {
       walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
     }
   }
+  // Narrowings taper at 45°, so a car that touches one slides along it instead of stopping dead.
+  const narrows = (def.narrows ?? []).map((o) => {
+    const c = at(centre, o.sample);
+    const [tx, ty] = at(tangent, o.sample);
+    const point = (along: number, off: number): Vec2 => [c[0] + tx * along - ty * off * o.side, c[1] + ty * along + tx * off * o.side];
+    const a = o.length / 2;
+    return [point(-a - o.depth, half), point(-a, half - o.depth), point(a, half - o.depth), point(a + o.depth, half)] as const;
+  });
+  for (const n4 of narrows) {
+    for (let i = 0; i < 3; i++) {
+      const a = n4[i] as Vec2;
+      const b = n4[i + 1] as Vec2;
+      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
+    }
+  }
+  const ramps = (def.ramps ?? []).map((r) => {
+    const l = at(left, r.sample);
+    const e = at(right, r.sample);
+    return { ...r, edge: { ax: l[0], ay: l[1], bx: e[0], by: e[1] }, dir: at(tangent, r.sample) };
+  });
   const gateSample: number[] = [];
   const gates: Segment[] = [];
   for (let g = 0; g < def.gates; g++) {
@@ -170,6 +217,8 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     base: def.base ?? 'floor',
     pads: def.pads ?? [],
     surfaces: def.surfaces ?? [],
+    narrows,
+    ramps,
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }
   };
@@ -196,4 +245,16 @@ export function surfaceAt(track: CompiledTrack, x: number, y: number): SurfaceId
     if (p && x >= p.rect[0] && x <= p.rect[2] && y >= p.rect[1] && y <= p.rect[3]) return p.surface;
   }
   return track.base;
+}
+
+/** Height of the ground at (x, y): on a ramp it rises evenly towards the top edge, elsewhere 0 (drawing only). */
+export function groundHeight(track: CompiledTrack, x: number, y: number): number {
+  for (const r of track.ramps) {
+    const ex = (r.edge.ax + r.edge.bx) / 2;
+    const ey = (r.edge.ay + r.edge.by) / 2;
+    const along = (x - ex) * r.dir[0] + (y - ey) * r.dir[1];
+    const across = Math.abs(-(x - ex) * r.dir[1] + (y - ey) * r.dir[0]);
+    if (along <= 0 && along > -r.length && across <= track.width / 2) return r.height * (1 + along / r.length);
+  }
+  return 0;
 }

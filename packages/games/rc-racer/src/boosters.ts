@@ -88,6 +88,16 @@ export function padPositions(track: CompiledTrack, pads: readonly PadDef[]): Vec
   });
 }
 
+/** Slowest speed over a ramp's top edge at which a car takes off, m/s; its upward speed is a share of that speed. */
+export const RAMP_MIN_SPEED = 1.5;
+export const RAMP_LIFT = 0.26;
+
+/** Leaving a ramp's top edge at `speed`: the car takes off from the edge's height (or just rolls down when slow). */
+export function takeOff(b: CarBoost, speed: number, height: number): CarBoost {
+  if (airborne(b) || speed < RAMP_MIN_SPEED) return b;
+  return { ...b, z: height, vz: Math.min(SPRING_VZ, speed * RAMP_LIFT) };
+}
+
 /** The driving modifiers a car's booster state causes right now. */
 export function driveMods(b: CarBoost): DriveMods {
   return {

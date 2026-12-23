@@ -154,6 +154,29 @@ function barrier(points: readonly Vec2[], centre: readonly Vec2[], height: numbe
   return geometry(pos);
 }
 
+/** A narrowing as a solid block: its four outline points extruded to `height`. */
+function block(outline: readonly Vec2[], height: number): BufferGeometry {
+  const pos: number[] = [];
+  const tri = (...p: Vector3[]) => p.forEach((v) => pos.push(v.x, v.y, v.z));
+  const [a, b, c, d] = outline as [Vec2, Vec2, Vec2, Vec2];
+  // All four sides: from the infield one looks over the low barrier at the back.
+  for (const [p, q] of [[a, b], [b, c], [c, d], [d, a]] as const) tri(W(p), W(q), W(p, height), W(p, height), W(q), W(q, height));
+  tri(W(a, height), W(b, height), W(c, height), W(a, height), W(c, height), W(d, height));
+  return geometry(pos);
+}
+
+/** A ramp: the slope and its two side faces, open at the back below the top edge. */
+function rampWedge(r: CompiledTrack['ramps'][number]): BufferGeometry {
+  const l: Vec2 = [r.edge.ax, r.edge.ay];
+  const e: Vec2 = [r.edge.bx, r.edge.by];
+  const back = (p: Vec2): Vec2 => [p[0] - r.dir[0] * r.length, p[1] - r.dir[1] * r.length];
+  const pos: number[] = [];
+  const tri = (...p: Vector3[]) => p.forEach((v) => pos.push(v.x, v.y, v.z));
+  tri(W(back(l), 0.003), W(back(e), 0.003), W(l, r.height), W(l, r.height), W(back(e), 0.003), W(e, r.height));
+  tri(W(l), W(l, r.height), W(e), W(e), W(l, r.height), W(e, r.height));
+  return geometry(pos);
+}
+
 /** Direction chevrons painted on the road at every gate after the start (shape shows the way, not colour). */
 function chevrons(track: CompiledTrack): BufferGeometry {
   const pos: number[] = [];
@@ -183,7 +206,13 @@ function propMesh(p: Prop, material: Material): Mesh {
     mesh = new Mesh(new SphereGeometry(p.w / 2, 16, 12), material);
     mesh.position.set(p.x, (p.z ?? 0) + p.w / 2, -p.y);
   } else if (p.shape === 'cylinder') {
-    mesh = new Mesh(new CylinderGeometry(p.w / 2, p.w / 2, p.h, 20), material);
+    const g = p.axis ? new CylinderGeometry(p.h / 2, p.h / 2, p.axis === 'x' ? p.w : p.d, 20) : new CylinderGeometry(p.w / 2, p.w / 2, p.h, 20);
+    if (p.axis === 'x') g.rotateZ(Math.PI / 2);
+    if (p.axis === 'y') g.rotateX(Math.PI / 2);
+    mesh = new Mesh(g, material);
+    mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
+  } else if (p.shape === 'cone') {
+    mesh = new Mesh(new ConeGeometry(p.w / 2, p.h, 20), material);
     mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
   } else {
     mesh = new Mesh(new BoxGeometry(p.w, p.h, p.d), material);
@@ -387,6 +416,24 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     m.castShadow = true;
     m.receiveShadow = true;
     scene.add(m);
+  }
+  const blockMat = mat(env.colours.block ?? env.colours.barrier);
+  blockMat.side = DoubleSide;
+  for (const g of [...track.narrows.map((n) => block(n, 0.22)), ...track.ramps.map(rampWedge)]) {
+    const m = new Mesh(g, blockMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+  // A pale band marks where a ramp ends and the car takes off.
+  for (const r of track.ramps) {
+    const from = (p: Vec2, back: number): Vector3 => W([p[0] - r.dir[0] * back, p[1] - r.dir[1] * back], r.height * (1 - back / r.length) + 0.003);
+    const l: Vec2 = [r.edge.ax, r.edge.ay];
+    const e: Vec2 = [r.edge.bx, r.edge.by];
+    const pos = [from(l, 0.09), from(e, 0.09), from(l, 0), from(l, 0), from(e, 0.09), from(e, 0)].flatMap((v) => [v.x, v.y, v.z]);
+    const band = new Mesh(geometry(pos), mat(0xfff4d6));
+    (band.material as MeshLambertMaterial).side = DoubleSide;
+    scene.add(band);
   }
   scene.add(new Mesh(chevrons(track), mat(0xffffff)));
   // Start/finish line: a chequered strip of two rows (shape, not colour, marks it).
