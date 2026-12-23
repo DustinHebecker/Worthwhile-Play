@@ -27,6 +27,8 @@ export interface TrackDef {
   readonly narrows?: readonly NarrowDef[];
   /** Ramps across the whole road; a car that leaves the top edge fast enough takes off. */
   readonly ramps?: readonly RampDef[];
+  /** Conveyor belts: the ground itself moves there. */
+  readonly belts?: readonly BeltDef[];
   /**
    * Kept only so that saves made with an earlier layout of the same track resume exactly (same gates); never offered
    * for new races.
@@ -49,8 +51,14 @@ export interface RampDef {
   readonly height: number;
 }
 
+/** A conveyor belt: a rectangle [x0, y0, x1, y1] whose surface moves with velocity `v`, m/s. */
+export interface BeltDef {
+  readonly rect: readonly [number, number, number, number];
+  readonly v: Vec2;
+}
+
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */
-export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust';
+export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust' | 'earth' | 'mud';
 
 export interface SurfaceSpec {
   /** Multiplies the car's lateral grip. */
@@ -65,6 +73,7 @@ export interface SurfaceSpec {
  * Surfaces at toy scale. Floor (parquet, paving): the reference. Carpet and bath mat: slower, a little more grip.
  * Grass: slow and a little slippery. Gravel: slides. Tiles: fast but slippery. Water (a puddle): very slippery and slow.
  * Sand: heavy going, the slowest. Wet leaves: slippery. Dust: a little slippery, hardly slower.
+ * Earth (a dry field path): nearly as good as a floor. Mud: slippery and slow.
  */
 export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   floor: { grip: 1, drag: 0.4, speed: 1 },
@@ -75,7 +84,9 @@ export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   water: { grip: 0.4, drag: 2.2, speed: 0.72 },
   sand: { grip: 0.8, drag: 2.6, speed: 0.7 },
   leaves: { grip: 0.55, drag: 1, speed: 0.92 },
-  dust: { grip: 0.75, drag: 0.6, speed: 0.96 }
+  dust: { grip: 0.75, drag: 0.6, speed: 0.96 },
+  earth: { grip: 0.9, drag: 0.9, speed: 0.93 },
+  mud: { grip: 0.5, drag: 2.4, speed: 0.74 }
 };
 
 export interface Segment {
@@ -109,6 +120,7 @@ export interface CompiledTrack {
   readonly narrows: readonly (readonly [Vec2, Vec2, Vec2, Vec2])[];
   /** Ramps with the segment of their top edge (left → right, like a gate) and the driving direction there. */
   readonly ramps: readonly (RampDef & { readonly edge: Segment; readonly dir: Vec2 })[];
+  readonly belts: readonly BeltDef[];
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
 }
@@ -219,6 +231,7 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     surfaces: def.surfaces ?? [],
     narrows,
     ramps,
+    belts: def.belts ?? [],
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }
   };
@@ -257,4 +270,10 @@ export function groundHeight(track: CompiledTrack, x: number, y: number): number
     if (along <= 0 && along > -r.length && across <= track.width / 2) return r.height * (1 + along / r.length);
   }
   return 0;
+}
+
+/** Velocity of the ground at (x, y): that of the conveyor belt there, else still. */
+export function groundVelocity(track: CompiledTrack, x: number, y: number): Vec2 {
+  const b = track.belts.find((o) => x >= o.rect[0] && x <= o.rect[2] && y >= o.rect[1] && y <= o.rect[3]);
+  return b ? b.v : [0, 0];
 }

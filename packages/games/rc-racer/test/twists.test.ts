@@ -4,6 +4,7 @@ import { autopilot, curvatureAt } from '../src/ai';
 import { NO_BOOST, RAMP_LIFT, RAMP_MIN_SPEED, SPRING_VZ, takeOff } from '../src/boosters';
 import { CARS, carSpec } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
+import { groundVelocity } from '../src/track';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
 
 const started = (track: string): RaceState => {
@@ -88,7 +89,7 @@ describe('narrowings', () => {
       return s.every((v) => v > 1e-9) || s.every((v) => v < -1e-9);
     };
     fc.assert(
-      fc.property(fc.constantFrom('street-1', 'attic-1'), fc.nat(5), fc.double({ min: -3.1, max: 3.1, noNaN: true }), fc.double({ min: 0, max: 14, noNaN: true }), (id, k, h, v) => {
+      fc.property(fc.constantFrom('street-1', 'attic-1', 'field-1'), fc.nat(5), fc.double({ min: -3.1, max: 3.1, noNaN: true }), fc.double({ min: 0, max: 14, noNaN: true }), (id, k, h, v) => {
         const t = trackById(id);
         const n = t.narrows[k % t.narrows.length]!;
         const sample = t.centre.reduce((best, c, i) => (Math.hypot(c[0] - n[1][0], c[1] - n[1][1]) < Math.hypot(t.centre[best]![0] - n[1][0], t.centre[best]![1] - n[1][1]) ? i : best), 0);
@@ -101,6 +102,41 @@ describe('narrowings', () => {
       }),
       { numRuns: 60 }
     );
+  });
+});
+
+describe('conveyor belts', () => {
+  const t = trackById('factory-1');
+  const [along, across] = [t.belts[0]!, t.belts[1]!];
+  const centreOf = (r: readonly number[]) => ({ x: (r[0]! + r[2]!) / 2, y: (r[1]! + r[3]!) / 2 });
+
+  it('are moving ground exactly inside their rectangle', () => {
+    const c = centreOf(across.rect);
+    expect(groundVelocity(t, c.x, c.y)).toEqual([-1, 0]);
+    expect(groundVelocity(t, across.rect[0], across.rect[1])).toEqual([-1, 0]);
+    expect(groundVelocity(t, across.rect[2], across.rect[3])).toEqual([-1, 0]);
+    for (const [x, y] of [[across.rect[0] - 0.01, c.y], [across.rect[2] + 0.01, c.y], [c.x, across.rect[1] - 0.01], [c.x, across.rect[3] + 0.01]] as const) expect(groundVelocity(t, x, y)).toEqual([0, 0]);
+    expect(groundVelocity(trackById('street-1'), 5, 1.3)).toEqual([0, 0]);
+  });
+
+  it('carry a car in the driving direction faster than it could go alone, by at most the speed of the belt', () => {
+    const top = carSpec('buggy').topSpeed;
+    let r = place(started('factory-1'), { car: 'buggy', x: along.rect[0] + 0.05, y: 1.4, h: 0, vx: top, vy: 0 });
+    for (let i = 0; i < 12; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
+    expect(r.cars[0]!.vx).toBeGreaterThan(top + 0.1);
+    expect(r.cars[0]!.vx).toBeLessThanOrEqual(top + along.v[0]);
+  });
+
+  it('pull a crossing or standing car sideways with their own speed, but not one in the air', () => {
+    const c = centreOf(across.rect);
+    const x = t.centre[Math.round(t.centre.length * 0.29)]![0];
+    let r = place(started('factory-1'), { x, y: c.y, h: Math.PI / 2, vx: 0, vy: 0 });
+    for (let i = 0; i < 20; i++) r = step(r, NO_INPUT);
+    expect(r.cars[0]!.vx).toBeLessThan(-0.8);
+    expect(r.cars[0]!.vx).toBeGreaterThanOrEqual(-1);
+    let air = place(started('factory-1'), { x, y: c.y, h: Math.PI / 2, vx: 0, vy: 0, boost: { ...NO_BOOST, z: 0.2, vz: 1 } });
+    for (let i = 0; i < 5; i++) air = step(air, NO_INPUT);
+    expect(air.cars[0]!.vx).toBe(0);
   });
 });
 

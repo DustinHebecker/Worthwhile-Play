@@ -238,7 +238,7 @@ describe('migrateState', () => {
     expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
     expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
     expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
-    expect(RACE_TRACK_IDS).toEqual(['kids-room-1', 'garden-1', 'bathroom-1', 'building-site-1', 'street-1', 'attic-1']);
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-1', 'garden-1', 'bathroom-1', 'building-site-1', 'street-1', 'attic-1', 'field-1', 'factory-1']);
     expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-1');
   });
 

@@ -35,7 +35,7 @@ import {
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
-import { compileTrack, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
+import { compileTrack, groundVelocity, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -248,13 +248,16 @@ export function step(state: RaceState, input: DriveInput): RaceState {
       if (used.oil) oil = [...oil, used.oil];
       if (used.rocket) rockets = [...rockets, used.rocket];
     }
-    if (c.boost.spin > 0) {
-      // A spinning car cannot be steered or driven; it slides and turns.
-      drive(c, spec, NO_CONTROL, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
-      c.w = SPIN_RATE;
-    } else if (!airborne(c.boost)) {
-      drive(c, spec, control, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
-    }
+    if (airborne(c.boost) && c.boost.spin === 0) return;
+    // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
+    const [gx, gy] = groundVelocity(track, c.x, c.y);
+    c.vx -= gx;
+    c.vy -= gy;
+    // A spinning car cannot be steered or driven; it slides and turns.
+    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
+    if (c.boost.spin > 0) c.w = SPIN_RATE;
+    c.vx += gx;
+    c.vy += gy;
   });
   moveAll(
     cars,

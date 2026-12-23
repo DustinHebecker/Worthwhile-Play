@@ -68,6 +68,7 @@ describe('surfaces', () => {
     expect(SURFACES.tiles.speed).toBe(SURFACES.floor.speed);
     expect(SURFACES.grass.speed).toBeLessThan(SURFACES.gravel.speed);
     expect(Object.values(SURFACES).every((x) => x.speed >= SURFACES.sand.speed)).toBe(true);
+    expect(SURFACES.mud.grip).toBeLessThan(SURFACES.earth.grip);
     expect(SURFACES.leaves.grip).toBeLessThan(SURFACES.dust.grip);
     for (const sfc of Object.values(SURFACES)) {
       expect(sfc.grip).toBeGreaterThan(0);
@@ -76,12 +77,12 @@ describe('surfaces', () => {
     }
   });
 
-  it('every environment has its own twist: a base or patch surface other than the plain floor, and booster pads on the road', () => {
+  it('every environment has its own twist: a surface other than the plain floor or a conveyor belt, and booster pads on the road', () => {
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks.filter((t) => !t.legacy)) {
         const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface)]);
         kinds.delete('floor');
-        expect(kinds.size, def.id).toBeGreaterThan(0);
+        expect(kinds.size + (def.belts ?? []).length, def.id).toBeGreaterThan(0);
         const t = compileTrack(def);
         expect(t.pads.length, def.id).toBeGreaterThanOrEqual(6);
         padPositions(t, t.pads).forEach((_, k) => expect(Math.abs(t.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(def.width / 2));

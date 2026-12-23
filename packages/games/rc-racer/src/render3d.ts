@@ -58,6 +58,8 @@ export interface Dynamic {
   /** Per pad: is it filled? */
   readonly padsReady?: readonly boolean[];
   readonly oil?: readonly { readonly x: number; readonly y: number }[];
+  /** Race clock in seconds: conveyor belts move with it. */
+  readonly time?: number;
   readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }[];
 }
 
@@ -420,6 +422,34 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     m.receiveShadow = true;
     scene.add(m);
   }
+  // Conveyor belts: a dark band with arrows that run in its direction (still with reduced motion; the shape says it all).
+  const belts = track.belts.map((b) => {
+    const [x0, y0, x1, y1] = b.rect;
+    const speed = Math.hypot(b.v[0], b.v[1]);
+    const d: Vec2 = [b.v[0] / speed, b.v[1] / speed];
+    const band = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0), mat(0x3a3f44));
+    band.rotation.x = -Math.PI / 2;
+    band.position.set((x0 + x1) / 2, 0.0025, -(y0 + y1) / 2);
+    band.receiveShadow = true;
+    scene.add(band);
+    const long = Math.abs(d[0]) > 0.5 ? x1 - x0 : y1 - y0;
+    const wide = Math.abs(d[0]) > 0.5 ? y1 - y0 : x1 - x0;
+    const step = 0.4;
+    const s = 0.08;
+    const pos: number[] = [];
+    for (let a = 0; a < Math.floor((long - 2 * s) / step); a++) {
+      for (const side of [-wide / 4, wide / 4]) {
+        const px = (x0 + x1) / 2 + d[0] * (-long / 2 + s + a * step) - d[1] * side;
+        const py = (y0 + y1) / 2 + d[1] * (-long / 2 + s + a * step) + d[0] * side;
+        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, 0.0035, -(py + d[1] * f + d[0] * o));
+      }
+    }
+    const arrowMat = mat(0xf0c030);
+    arrowMat.side = DoubleSide;
+    const arrows = new Mesh(geometry(pos), arrowMat);
+    scene.add(arrows);
+    return { arrows, d, speed, step };
+  });
   const blockMat = mat(env.colours.block ?? env.colours.barrier);
   blockMat.side = DoubleSide;
   for (const g of [...track.narrows.map((n) => block(n, 0.22)), ...track.ramps.map(rampWedge)]) {
@@ -521,6 +551,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const sym = padSymbols[i];
         if (sym) sym.visible = ready;
       });
+      for (const b of options.reducedMotion ? [] : belts) {
+        const run = ((dynamic.time ?? 0) * b.speed) % b.step;
+        b.arrows.position.set(b.d[0] * run, 0, -b.d[1] * run);
+      }
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {
         const o = new Mesh(oilGeo, oilMat);
