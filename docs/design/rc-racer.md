@@ -1,0 +1,218 @@
+# RC-Racer — design (R0)
+
+Status: draft for owner and orchestrator review (2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
+Decision record: `docs/adr/0022-rc-racing.md` (proposal).
+
+## 0. Owner decisions so far (quoted)
+
+- 2026-12-23, idea: "Dieser soll ein 3D Rennspiel erstellen. Idee, kleine ferngesteuerte Autos die in verschiedenen Umgebungen für rennen gefahren werden (Garten, Baustelle, Kinderzimmer, Straße, Dachboden, Feld, Bad, Fabrik, etc.) es sind verschiedene Autos zur Auswahl mit jeweils leicht anderem Fahrverhalten."
+- 2026-12-23: "Grafik selbst erzeugt keine externen Grafiken. Name RC-Racer. Es gibt rennen mit Booster im Mario cart style (schneller, springen, öl, Rakete, etc) mit etwas mehr Realismus als Mario Kart. Autos können modifiziert werden. Verschiedene Perspektiven möglich."
+
+Name check (web search, not a trademark search): no registration found for "RC Racer", but it is the name of a Disney
+roller coaster in Toy Story Land (Paris, Hong Kong) and of the app *Nikko RC Racer*. The term is descriptive; risk is
+confusion rather than infringement. A DPMA/EUIPO search before a wider launch is advisable. Genre references
+(Micro Machines, Re-Volt, Mario Kart) are used only for the general idea: no names, tracks, car designs, item names or
+looks, art, sounds, UI or layouts are copied.
+
+## 1. Concept and scope
+
+Toy-scale remote-controlled cars race through everyday places. Every environment is data (track, surfaces, obstacles,
+landmark props), not code. Several cars with slightly different handling, cars can be modified (tuning parts that trade
+one property against another), boosters on the track in race mode, several camera perspectives. Everything that ships is
+available from the start: no currency, no unlocks, no grind, no rewards outside a race. A race ends with results and
+"Another race" / "Change settings"; nothing auto-starts.
+
+Honest wording: "active leisure; practice of spatial planning and reaction". No claims about brain training.
+
+## 2. Vehicle model (`src/physics.ts`, pure)
+
+Planar rigid body per car: position (x, y) in metres, heading `h`, world velocity (vx, vy), yaw rate `w`. A later
+increment adds a vertical component (`z`, `vz`) for jumps and ramps; the car is airborne while `z > 0` (no steering,
+no grip, gravity 9.81 m/s², landing at z = 0).
+
+Each fixed tick (60 Hz, `DT = 1/60 s`):
+
+1. Split velocity into forward `vf` and sideways `vl` parts (heading frame).
+2. Throttle: `vf += accel · throttle · max(0, 1 − vf/top) · dt` — top speed is reached asymptotically and is the real
+   top speed (rolling resistance applies only while coasting).
+3. Brake: decelerates to zero, then reverses slowly (≤ 35 % of top speed). Throttle while rolling backwards brakes first.
+4. Grip: `vl −= vl · min(1, grip · surfaceGrip · dt)`; low grip slides (drift), high grip follows the nose.
+5. Steering: a target yaw rate `−steer · steerRate · authority`, with authority 0 at standstill (no turning on the spot),
+   full at `turnSpeed`, reduced towards top speed (`highSpeedSteer`), mirrored when reversing. The yaw rate follows the
+   target with `steerResponse` (1/s).
+6. Movement with collisions: sub-steps so one sub-step moves at most ¼ of the car radius; after each sub-step the car
+   circle is pushed out of any wall segment and the normal velocity is reflected (restitution 0.25, tangential friction
+   0.85). Because a car can never move more than ¼ radius between checks, it cannot tunnel through a wall at any speed
+   (property-tested up to 40 m/s, 5× top speed).
+
+Car–car contact (R2): circle–circle push-apart with a symmetric impulse; same sub-steps.
+
+**Determinism.** Fixed timestep, no `Math.random()`, inputs per tick. `Math.cos/sin/atan2` are implementation-defined
+across engines, so a save is exact on the same browser and plausible elsewhere — fine for saves. Ghost/replay sharing
+across devices is not planned; if it ever is, the model would need own polynomial trig or fixed-point.
+
+## 3. Cars and modifications (`src/cars.ts`)
+
+Base cars (all available from the start; colour is never the only distinction — each has its own silhouette):
+
+| Car (working id) | Character | Top speed | Accel | Grip | Steer | Shape cue |
+|---|---|---|---|---|---|---|
+| buggy | all-rounder | 7.0 m/s | 9 | 9 | 3.6 | roll bar, open cockpit |
+| racer | fast, slides | 7.8 | 8.5 | 7.5 | 3.5 | flat body, rear wing |
+| truck | nimble, grips | 6.4 | 10.5 | 11 | 3.8 | big wheels, tall body |
+
+Balance target: lap times of all cars within about ±5 % on every shipped track with the reference driver (a slow test).
+Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 % — to be tuned in R1 on real tracks.
+
+**Modifications (owner: "Autos können modifiziert werden").** Parts are side-grades, not upgrades: each slot offers
+2–3 options that trade one property for another, so no setup is strictly best and nothing needs unlocking.
+
+| Slot | Options (draft) | Effect |
+|---|---|---|
+| Tyres | road / all-terrain / spikes | grip on smooth floors vs. grass, gravel, carpet; small top-speed cost off-road tyres |
+| Motor | torque / balanced / high-rev | accel ↔ top speed |
+| Battery | light / large | weight (accel, jump distance) ↔ booster duration |
+| Suspension | low / high | high-speed stability ↔ bumps, ramps and landings |
+| Body shell | per car, colours and patterns | look only |
+
+The effective spec is `base ⊕ mods`, every parameter clamped to a documented range; a property test checks that every
+combination stays drivable (completes a lap with the reference driver) and within ±10 % lap time of the base car.
+Setups are per-device preferences (not game state); the race state stores the effective setup so a save is
+self-contained. Where it lives in the UI: a "Garage" step in the game's own setup (ADR 0015/0017) — to be agreed with
+the orchestrator.
+
+## 4. Tracks and environments as data (`src/track.ts`, `src/tracks/`)
+
+```ts
+interface TrackDef {
+  id: string;                 // e.g. 'kids-room-1'
+  points: [number, number][]; // closed centreline control points, metres, driving order
+  width: number;              // wall to wall, m
+  gates: number;              // checkpoint gates per lap, gate 0 = start/finish
+  // later: surfaces (ranges of the centreline or polygons: carpet, tiles, grass, gravel, puddle),
+  //        obstacles (static circles/boxes on the road), ramps (z profile along a range), booster pads,
+  //        open sections (no wall: boundary = environment edge), props (render-only landmark list)
+}
+```
+
+`compileTrack` turns it into: centreline samples (Catmull-Rom, pure arithmetic — identical on every engine), tangents,
+left/right wall polylines, wall segments, gate segments and the start pose. Validation tests run over every shipped
+track: no corner tighter than 0.75 × width (offset walls cannot fold), no wall point closer than ½ width to any part of
+the centreline (no other part of the track runs through a wall), the reference driver completes laps with every car.
+
+Environment = track(s) + surface palette + landmark props (procedural low-poly in code: a bed, building blocks, a rug,
+a cushion fort in the kids' room; flower pots, a hose and a watering can in the garden; pallets, a cable drum and a
+wheelbarrow on the building site; …) + one twist (carpet vs. tiles, puddles, gravel, ramps, conveyor belts in the
+factory). Scale is real: a 1:10 RC car is ~0.35 m long, a room is 4–6 m.
+
+Surfaces (data): `{ grip, drag, speed }` multipliers (spike: one default surface).
+
+## 5. Race rules (`src/rules.ts`, pure)
+
+- Phases: `ready` → (player presses start) `countdown` (3 s of simulation ticks, not a timer) → `running` → `finished`.
+- Gates must be passed in order; a gate counts only when the car's motion crosses it in the driving direction
+  (`crossesForward`). Crossing gate 0 with all other gates passed completes a lap. Reversing over the line and back
+  does not count (tested).
+- Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 1 / 3 / 5.
+- A safety cap of 60 minutes ends a race that nobody finishes.
+
+## 6. Boosters (owner: "Booster im Mario cart style … mit etwas mehr Realismus")
+
+Physical, not cartoon: every effect acts through the vehicle model, nothing teleports or shrinks cars.
+
+| Booster (working name) | Effect |
+|---|---|
+| Turbo | 1.5 s of extra thrust up to 130 % top speed; grip unchanged, so corners get harder |
+| Spring | a hop (~0.25 m high): clears oil, small obstacles; no steering in the air, landing straight |
+| Oil | a slick dropped behind: grip × 0.2 for cars crossing it, for about 1 s |
+| Rocket | flies straight ahead along the car's heading, bounces off walls once, hits the first car in its path: that car spins (yaw impulse) and loses most speed; no homing |
+| (later) Bumper | a short push-out shield |
+
+Product rules: no item lottery tied to position (no rubber-banding "luck"), no item reward outside the race. Pickups are
+deterministic from the race seed and visible in advance — see open question Q2. Boosters are off in time trial and can
+be switched off for plain races.
+
+## 7. AI drivers (`src/ai.ts`, pure)
+
+Pure pursuit towards a look-ahead point on the centreline plus a speed target from the upcoming curvature
+(`v = √(a_lat / κ)`, a_lat scaled by the car's grip). Deterministic, sees only what a player sees, obeys the same physics
+and inputs. Difficulty (R2): look-ahead, corner-speed fraction, racing line (inside/outside offsets) and reaction to
+boosters — honest and documented; at most a mild, documented catch-up (e.g. trailing AI aims 3 % faster), never extra
+grip or speed beyond its car.
+
+## 8. Camera, rendering, perspectives (`src/render3d.ts`)
+
+three.js r188 (MIT), WebGL2. Procedural low-poly geometry and flat Lambert materials, no textures, models, fonts or
+HDRIs. Rendering interpolates the car pose between the previous and current tick (`alpha = acc / DT`).
+
+Perspectives (owner: "Verschiedene Perspektiven möglich"), switchable during the race (key `C`, a button), remembered
+per device:
+
+1. **Chase** — behind and above the car (default).
+2. **High chase** — farther and higher; also the reduced-motion default.
+3. **Overhead** — top-down, rotates with the car or north-up (setting); easiest to read on small screens.
+4. **On-board** — bumper camera at toy height, the world looks huge.
+5. **Driver's stand** — a fixed point beside the track, the camera turns to follow the car, like holding a real remote
+   control. Steering stays car-relative (left = car's left); an optional "screen-relative steering" assist can come later.
+
+Reduced motion: no speed-dependent field of view, no camera shake, slower camera follow, high chase as default.
+Portrait screens use a higher camera so the road fills the view.
+
+## 9. Controls and assists
+
+- Keyboard: arrows / WASD (steer, throttle, brake/reverse), Space = booster, C = camera, P / Esc = pause.
+- Touch: steering pad (left/right, ≥ 44 px, thumb zone) on one side, throttle and brake on the other; sides swap in
+  RTL and by setting; booster button. Gamepad optional (later).
+- Assists (settings): auto-throttle (the car accelerates by itself, the player steers and brakes), steering assist
+  (nudges towards the racing line), brake assist (brakes before walls), race speed (75 / 100 %).
+
+## 10. Save and resume
+
+Race state is plain JSON (`RaceState`): version, seed, track, laps, phase, countdown, tick, every car's body
+(position, heading, velocity, yaw rate), gate and lap progress, lap end ticks; later AI state, boosters held, items on
+the track and rng state. Saved on pause, on host pause / hidden page, at every gate and lap, and throttled (≥ 2 s)
+while driving. `restore` never changes the state; a restored race starts paused with a "ready — continue" overlay.
+`isValidState` checks types, ranges, phase/countdown consistency, track bounds, laps vs. lap ends and never throws.
+
+## 11. Performance budget
+
+- Target: 60 fps on a Pixel 7-class phone at quality "auto"; simulation ≤ 1 ms per tick for 6 cars.
+- Quality settings: resolution scale (0.6 / 0.8 / 1.0 of device pixels, DPR capped at 2), shadows on/off, antialias.
+- Rendering pauses when the page is hidden or the game is paused; the simulation never depends on frame rate.
+- **Spike measurement (headless Chromium, SwiftShader software rendering — not a GPU, so absolute numbers are a lower
+  bound):** desktop 1280×720 full quality 19 fps; Pixel 7 emulation full quality (DPR 2, shadows) 11 fps; Pixel 7
+  emulation low quality (0.6 resolution, no shadows) **48 fps with the CPU throttled 4×**. The simulation held 60 ticks/s
+  in every run; CPU time to submit a frame ≈ 0.5–1 ms. Real-GPU measurements on a phone are still needed.
+- Bundle: three.js + spike code ≈ **554 kB minified / 139 kB gzip**, only in the game's lazy chunk. Precached by the PWA
+  like every game (offline).
+
+## 12. Test strategy
+
+- Physics: acceleration to (not beyond) top speed, braking then reversing, no turning at standstill, steering sign
+  forward/reverse, grip ranking, non-finite input ignored, heading bounded; walls: push-out, reflection, sub-step bound
+  (property), no tunnelling at any speed and angle (property), random driving inside a box (property).
+- Rules: countdown flow, laps with the reference driver for every car, gate order (no skipping), determinism (property),
+  validity and staying on the track under random input (property), `isValidState` junk table.
+- Tracks: validation over every shipped track (§4).
+- `runGameContract`, a jsdom view test (DOM, controls, live region; WebGL mocked), e2e with `expectResumeAfterReload`
+  (WebGL via SwiftShader in headless Chromium) plus a check that the restored lap/gate counters match.
+- Slow tests (`*.slow.test.ts`): balance (lap-time spread), modification combinations, AI strength.
+
+## 13. Increments
+
+- **R0** (this): design, ADR draft, spike (one car, test track, renderer, measurements).
+- **R1**: Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras, keyboard + touch,
+  pause/save/resume, contract test and e2e, en + de (preview) or all 16 locales.
+- **R2**: computer opponents, race mode with positions, car–car contact.
+- **R3**: boosters (after Q2), jumps (z axis).
+- **R4**: garage / modifications.
+- **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
+  surfaces and twists; on-board and driver's-stand cameras.
+
+## 14. Open questions for the owner
+
+- Q1: Keep the name "RC-Racer" despite the Disney attraction of the same name?
+- Q2: How booster pickups are decided: fixed visible pads (each pad always gives the same, shown booster — most skill,
+  recommended), or a seeded random pick with equal odds for every position (no catch-up)?
+- Q3: Order after R2: boosters first or modifications first?
+- Q4: First environment for R1: kids' room (proposed)?
