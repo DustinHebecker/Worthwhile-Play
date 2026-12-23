@@ -32,7 +32,7 @@ describe('tracks', () => {
   it('compile with walls at half the width from the centreline and gates across the road', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      expect(t.walls.length).toBe(t.centre.length * 2);
+      expect(t.walls.length).toBe(t.centre.length * 2 + 3 * (def.narrows ?? []).length);
       expect(t.gates.length).toBe(def.gates);
       t.centre.forEach((c, i) => {
         const l = t.left[i] as readonly [number, number];

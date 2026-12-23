@@ -23,6 +23,7 @@ import {
   SLICK_TICKS,
   SPIN_RATE,
   SPIN_TICKS,
+  takeOff,
   tickBoost,
   TURBO_TICKS,
   useBooster,
@@ -34,7 +35,7 @@ import {
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
-import { compileTrack, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
+import { compileTrack, groundVelocity, nearestSample, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -247,13 +248,16 @@ export function step(state: RaceState, input: DriveInput): RaceState {
       if (used.oil) oil = [...oil, used.oil];
       if (used.rocket) rockets = [...rockets, used.rocket];
     }
-    if (c.boost.spin > 0) {
-      // A spinning car cannot be steered or driven; it slides and turns.
-      drive(c, spec, NO_CONTROL, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
-      c.w = SPIN_RATE;
-    } else if (!airborne(c.boost)) {
-      drive(c, spec, control, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
-    }
+    if (airborne(c.boost) && c.boost.spin === 0) return;
+    // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
+    const [gx, gy] = groundVelocity(track, c.x, c.y);
+    c.vx -= gx;
+    c.vy -= gy;
+    // A spinning car cannot be steered or driven; it slides and turns.
+    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, SURFACES[surfaceAt(track, c.x, c.y)], dt, driveMods(c.boost));
+    if (c.boost.spin > 0) c.w = SPIN_RATE;
+    c.vx += gx;
+    c.vy += gy;
   });
   moveAll(
     cars,
@@ -263,6 +267,11 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     cars.map((c) => airborne(c.boost))
   );
   for (const c of cars) c.boost = tickBoost(c.boost, dt);
+  // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.
+  cars.forEach((c, i) => {
+    const [px, py] = before[i] as readonly [number, number];
+    for (const r of track.ramps) if (crossesForward(px, py, c.x, c.y, r.edge)) c.boost = takeOff(c.boost, c.vx * r.dir[0] + c.vy * r.dir[1], r.height);
+  });
   // Pads: a car on the ground and without a booster takes one; the pad refills after a while.
   let rngState = state.rng;
   let pads = state.pads.map((p) => Math.max(0, p - 1));
@@ -324,14 +333,16 @@ export function lapTimes(state: RaceState, index = 0): number[] {
 
 /**
  * How far a car has come, in gates (laps × gates + gates this lap + the fraction to the next gate, by centreline
- * samples). Finished cars rank by their finishing tick instead (see `standings`).
+ * samples); negative on the grid behind the line. Finished cars rank by their finishing tick instead (see `standings`).
  */
 export function progress(state: RaceState, index: number): number {
   const track = trackById(state.track);
   const car = state.cars[index];
-  if (!car || car.lap === 0) return 0;
+  if (!car) return 0;
   const g = track.gates.length;
   const m = track.centre.length;
+  // Before the first crossing: the share of a lap still to go to the line, negative, so the grid ranks front to back.
+  if (car.lap === 0) return -((m - nearestSample(track, car.x, car.y)) % m) / m;
   const passed = (car.lap - 1) * g + (car.nextGate === 0 ? g : car.nextGate);
   const from = track.gateSample[(car.nextGate + g - 1) % g] as number;
   const to = track.gateSample[car.nextGate] as number;

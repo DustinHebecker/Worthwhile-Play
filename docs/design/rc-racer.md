@@ -259,7 +259,11 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R2** (done, see §16): computer opponents, race mode with positions, car–car contact.
 - **R3** (done, see §17): boosters (fixed pads by default, fair random draw as an option), jumps (z axis).
 - **R4**: garage / modifications.
-- **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
+- **R4** (done, see §18): garden and bathroom, five new surfaces, track choice. Order after R3 (orchestrator,
+  2026-12-23): environments before modifications, languages before leaving the preview.
+- **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
+- **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
+- **R7+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
 
 ## 14. Owner answers (2026-12-23)
@@ -345,3 +349,71 @@ while driving. `restore` never changes the state; a restored race starts paused 
   in time trials, spring over oil, a rocket hit in a race, computer decisions, a full 4-car race with boosters stays
   valid (property), migration v2 → v3 and junk booster fields. e2e (held back until the registration): a pad gives a
   booster, Space uses it, the race resumes exactly.
+
+## 18. R4 as built (2026-12-23): garden and bathroom
+
+- **Surfaces** (`SURFACES`): floor (reference), carpet (slower, a little more grip), grass (speed × 0.8, drag 1.8,
+  grip × 0.85), gravel (grip × 0.65: slides), tiles (grip × 0.72, full speed: fast but slippery), water — a puddle
+  (grip × 0.4, speed × 0.72). The HUD names every surface but the plain floor, with how it drives ("Gravel: slides").
+- **Garden** (open air, 10.5 × 10.2 m): lawn as the base surface, a paved patio along the start straight (fast), a gravel
+  path over the right-hand bends; flower bed and flowers, pots, a tree, watering can, hose reel, fence, ball, bucket;
+  wooden track border. The ground reaches far beyond the area, so the horizon is soft.
+- **Bathroom** (7.0 × 5.9 m, track width 0.9 m): tiles as the base surface, a bath mat over the chicane (grips), two
+  puddles; bathtub, toilet, towels, bottles, rubber ducks.
+- **Track choice** on the start screen (radio: kids' room / garden / bathroom); `settingsOf` returns it (not for saves
+  on the hidden R1 layout).
+- **Computer drivers** scale their corner speed with the ground's grip too. Difficulty values widened (medium
+  0.85 / 0.76, hard 1.00 / 1.05): in traffic, cars of one skill hold each other up, so the in-race spread is about 5 %
+  (solo laps about 10 %); the slow test checks the order on every track.
+- **Tests**: surfaces drive as described; every environment has a twist (a surface other than the floor) and ≥ 6 pads on
+  the road; a straight run-up behind every start line; props off the road and inside the area for all environments;
+  balance ±5 % and difficulty order on every track (slow); view: track choice and surface names; e2e: the bathroom
+  resumes exactly and names its tiles.
+
+## 19. R5 as built (2026-12-23): building site, street, attic
+
+Owner: "mach weiter mit den nächsten Umgebungen". Each place adds something beyond its surface.
+
+- **Building site** (open air, 10.4 × 10.2 m, road 1.1 m): sand as the base (speed × 0.7, the slowest surface), plywood on
+  the start straight and around the ramp (fast), gravel in the inner bend; a **ramp** on the long left straight. Pallet
+  with bricks, pipes, cable drum, digger, mixer, cones, a heap of sand.
+- **Street** (open air, 10.8 × 11.2 m, road 1.2 m): asphalt, wet leaves on the far side (grip × 0.55), a puddle, and three
+  **narrowings** made of kerb stones. What stands beside it is full size: a parked car, a house front, a lamp post, bins.
+- **Attic** (7.2 × 8.6 m, road 1.0 m): floorboards, dust in two bends (grip × 0.75), two **beams** that narrow the far
+  straight one after the other. Trunk, boxes, rolled carpet, lamp, picture frame, chair. A first layout with bends of
+  1.15 m radius had every car scraping along the barrier and favoured the truck by 8 %; the shipped one has bends of at
+  least 1.35 m and longer straights (−3 % … +3 %).
+- **Narrowings** (`TrackDef.narrows`): blocks that reach from one barrier into the road, tapered at 45° so a car slides
+  along them; they are ordinary wall faces, so cars and rockets collide with them as with any barrier. They leave the
+  widest car on the outermost computer line room to pass (tested).
+- **Ramps** (`TrackDef.ramps`): across the whole road. A car on the ground that crosses the top edge in the driving
+  direction at 1.5 m/s or more takes off at 26 % of its speed (at most the spring's 2.2 m/s) and flies by the rules of
+  the spring: no steering, over oil and other cars. At least 2.5 m without a bend follow every ramp (tested).
+- **Drawing**: the ground lies 6 mm lower now. On open-air tracks the road, one millimetre above a very large ground, was
+  hidden at some angles (it showed where road and ground differ in colour).
+- **No new state**: a jump uses the height the spring already had, so the save format stays at version 3.
+- **Standings on the grid**: before the first crossing, cars rank by their distance to the line. Until now the display
+  said "Position 1/4" during the countdown although two cars stood in front.
+- **Tests**: outlines and faces of narrowings, ramp edge and slope, take-off and landing, no take-off when slow, backwards
+  or in the air, no car ever inside a narrowing (property), the reference driver laps every track, whole booster races
+  valid at every tick on every track (slow); e2e: a building-site race resumes exactly.
+
+## 20. R6 as built (2026-12-23): field and factory
+
+With these two, every place the owner named in the first message has a track (garden, building site, kids' room, street,
+attic, field, bathroom, factory).
+
+- **Field** (open air, 12.8 × 12.4 m, road 1.2 m): the longest and fastest track. A dry field path (nearly as good as a
+  floor), mud in two places (grip × 0.5, speed × 0.74), two straw-bale narrowings, and a bump on the long left straight
+  that works like the ramp. Maize, scarecrow, tractor, round bales.
+- **Factory** (11.6 × 10.0 m, road 1.1 m): smooth concrete with two **conveyor belts**, one along the start straight
+  (1.5 m/s forwards), one across the right-hand straight (1 m/s to the inside). Press, robot arm, gear wheels, barrels,
+  crates, pipe, switch cabinet.
+- **Conveyor belts** (`TrackDef.belts`: rectangle and velocity) are moving ground: a car on the ground drives relative to
+  the belt, so grip and rolling resistance act against the belt, not the floor. Along it a car gets faster than it could
+  alone (by at most the belt's speed); across it the car is pulled sideways; a car in the air is not. The arrows on the
+  belt show the direction by shape and run with the race clock; with reduced motion they stand still. No new state.
+- **Balance** (best laps of the reference driver, deviation from the mean): field −0.9 % … +1.0 %, factory −0.9 % … +1.9 %.
+- **Tests**: a belt acts exactly inside its rectangle, speeds a car up by at most its own speed, pulls standing cars but
+  not flying ones; narrowings and slopes on a slanted road; the field's bales are solid; all suites of §18/§19 run over the
+  new tracks too; e2e: the factory names its belt and resumes exactly.

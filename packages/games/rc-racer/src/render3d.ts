@@ -58,6 +58,8 @@ export interface Dynamic {
   /** Per pad: is it filled? */
   readonly padsReady?: readonly boolean[];
   readonly oil?: readonly { readonly x: number; readonly y: number }[];
+  /** Race clock in seconds: conveyor belts move with it. */
+  readonly time?: number;
   readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }[];
 }
 
@@ -154,6 +156,29 @@ function barrier(points: readonly Vec2[], centre: readonly Vec2[], height: numbe
   return geometry(pos);
 }
 
+/** A narrowing as a solid block: its four outline points extruded to `height`. */
+function block(outline: readonly Vec2[], height: number): BufferGeometry {
+  const pos: number[] = [];
+  const tri = (...p: Vector3[]) => p.forEach((v) => pos.push(v.x, v.y, v.z));
+  const [a, b, c, d] = outline as [Vec2, Vec2, Vec2, Vec2];
+  // All four sides: from the infield one looks over the low barrier at the back.
+  for (const [p, q] of [[a, b], [b, c], [c, d], [d, a]] as const) tri(W(p), W(q), W(p, height), W(p, height), W(q), W(q, height));
+  tri(W(a, height), W(b, height), W(c, height), W(a, height), W(c, height), W(d, height));
+  return geometry(pos);
+}
+
+/** A ramp: the slope and its two side faces, open at the back below the top edge. */
+function rampWedge(r: CompiledTrack['ramps'][number]): BufferGeometry {
+  const l: Vec2 = [r.edge.ax, r.edge.ay];
+  const e: Vec2 = [r.edge.bx, r.edge.by];
+  const back = (p: Vec2): Vec2 => [p[0] - r.dir[0] * r.length, p[1] - r.dir[1] * r.length];
+  const pos: number[] = [];
+  const tri = (...p: Vector3[]) => p.forEach((v) => pos.push(v.x, v.y, v.z));
+  tri(W(back(l), 0.003), W(back(e), 0.003), W(l, r.height), W(l, r.height), W(back(e), 0.003), W(e, r.height));
+  tri(W(l), W(l, r.height), W(e), W(e), W(l, r.height), W(e, r.height));
+  return geometry(pos);
+}
+
 /** Direction chevrons painted on the road at every gate after the start (shape shows the way, not colour). */
 function chevrons(track: CompiledTrack): BufferGeometry {
   const pos: number[] = [];
@@ -183,7 +208,13 @@ function propMesh(p: Prop, material: Material): Mesh {
     mesh = new Mesh(new SphereGeometry(p.w / 2, 16, 12), material);
     mesh.position.set(p.x, (p.z ?? 0) + p.w / 2, -p.y);
   } else if (p.shape === 'cylinder') {
-    mesh = new Mesh(new CylinderGeometry(p.w / 2, p.w / 2, p.h, 20), material);
+    const g = p.axis ? new CylinderGeometry(p.h / 2, p.h / 2, p.axis === 'x' ? p.w : p.d, 20) : new CylinderGeometry(p.w / 2, p.w / 2, p.h, 20);
+    if (p.axis === 'x') g.rotateZ(Math.PI / 2);
+    if (p.axis === 'y') g.rotateX(Math.PI / 2);
+    mesh = new Mesh(g, material);
+    mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
+  } else if (p.shape === 'cone') {
+    mesh = new Mesh(new ConeGeometry(p.w / 2, p.h, 20), material);
     mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
   } else {
     mesh = new Mesh(new BoxGeometry(p.w, p.h, p.d), material);
@@ -320,9 +351,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   scene.add(sun, sun.target);
 
   // Ground and room walls. Walls face inwards only (front side), so a camera outside the room sees through them.
-  const ground = new Mesh(new PlaneGeometry(aw, ad), mat(env.colours.ground));
+  // Open air (no walls): the ground reaches well past the area, so the horizon is not a hard edge.
+  const reach = ah > 0 ? 1 : 8;
+  const ground = new Mesh(new PlaneGeometry(aw * reach, ad * reach), mat(env.colours.ground));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(aw / 2, 0, -ad / 2);
+  // A little below everything that lies on it, and pushed back in depth: a ground this large and only a millimetre under the
+  // road hid the road at some angles.
+  ground.position.set(aw / 2, -0.006, -ad / 2);
+  Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 });
   ground.receiveShadow = true;
   scene.add(ground);
   if (ah > 0) {
@@ -385,6 +421,52 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     m.castShadow = true;
     m.receiveShadow = true;
     scene.add(m);
+  }
+  // Conveyor belts: a dark band with arrows that run in its direction (still with reduced motion; the shape says it all).
+  const belts = track.belts.map((b) => {
+    const [x0, y0, x1, y1] = b.rect;
+    const speed = Math.hypot(b.v[0], b.v[1]);
+    const d: Vec2 = [b.v[0] / speed, b.v[1] / speed];
+    const band = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0), mat(0x3a3f44));
+    band.rotation.x = -Math.PI / 2;
+    band.position.set((x0 + x1) / 2, 0.0025, -(y0 + y1) / 2);
+    band.receiveShadow = true;
+    scene.add(band);
+    const long = Math.abs(d[0]) > 0.5 ? x1 - x0 : y1 - y0;
+    const wide = Math.abs(d[0]) > 0.5 ? y1 - y0 : x1 - x0;
+    const step = 0.4;
+    const s = 0.08;
+    const pos: number[] = [];
+    for (let a = 0; a < Math.floor((long - 2 * s) / step); a++) {
+      for (const side of [-wide / 4, wide / 4]) {
+        const px = (x0 + x1) / 2 + d[0] * (-long / 2 + s + a * step) - d[1] * side;
+        const py = (y0 + y1) / 2 + d[1] * (-long / 2 + s + a * step) + d[0] * side;
+        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, 0.0035, -(py + d[1] * f + d[0] * o));
+      }
+    }
+    const arrowMat = mat(0xf0c030);
+    arrowMat.side = DoubleSide;
+    const arrows = new Mesh(geometry(pos), arrowMat);
+    scene.add(arrows);
+    return { arrows, d, speed, step };
+  });
+  const blockMat = mat(env.colours.block ?? env.colours.barrier);
+  blockMat.side = DoubleSide;
+  for (const g of [...track.narrows.map((n) => block(n, 0.22)), ...track.ramps.map(rampWedge)]) {
+    const m = new Mesh(g, blockMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+  // A pale band marks where a ramp ends and the car takes off.
+  for (const r of track.ramps) {
+    const from = (p: Vec2, back: number): Vector3 => W([p[0] - r.dir[0] * back, p[1] - r.dir[1] * back], r.height * (1 - back / r.length) + 0.003);
+    const l: Vec2 = [r.edge.ax, r.edge.ay];
+    const e: Vec2 = [r.edge.bx, r.edge.by];
+    const pos = [from(l, 0.09), from(e, 0.09), from(l, 0), from(l, 0), from(e, 0.09), from(e, 0)].flatMap((v) => [v.x, v.y, v.z]);
+    const band = new Mesh(geometry(pos), mat(0xfff4d6));
+    (band.material as MeshLambertMaterial).side = DoubleSide;
+    scene.add(band);
   }
   scene.add(new Mesh(chevrons(track), mat(0xffffff)));
   // Start/finish line: a chequered strip of two rows (shape, not colour, marks it).
@@ -469,6 +551,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const sym = padSymbols[i];
         if (sym) sym.visible = ready;
       });
+      for (const b of options.reducedMotion ? [] : belts) {
+        const run = ((dynamic.time ?? 0) * b.speed) % b.step;
+        b.arrows.position.set(b.d[0] * run, 0, -b.d[1] * run);
+      }
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {
         const o = new Mesh(oilGeo, oilMat);
