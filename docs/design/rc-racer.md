@@ -180,10 +180,10 @@ corner speed (fraction of the grip-limited speed):
 | Difficulty (label en/de) | pace | corner speed |
 |---|---|---|
 | easy (Relaxed / Gemütlich) | 0.75 | 0.65 |
-| medium (Steady / Solide) | 0.87 | 0.82 |
-| hard (Quick / Flott) | 0.98 | 1.00 |
+| medium (Steady / Solide) | 0.85 | 0.76 |
+| hard (Quick / Flott) | 1.00 | 1.05 |
 
-Reference driver (balance tests): 0.95 / 0.90. Measured solo best laps (buggy): 7.05 / 6.62 / 6.33 s. **No catch-up**:
+Reference driver (balance tests): 0.95 / 0.90. Measured solo best laps (buggy): 7.05 / 6.73 / 6.25 s. **No catch-up**:
 computer cars never get extra grip, speed or luck when they or the player trail. Car-to-car contact is a circle impulse
 with equal masses and restitution 0.3 inside the shared sub-steps (no tunnelling between cars, property-tested).
 
@@ -328,7 +328,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **Effects through the vehicle model** (`boosters.ts`): turbo — 1.5 s of +7 m/s² thrust up to 130 % top speed, the
   same grip (corners get harder); spring — upward speed 2.2 m/s (apex ≈ 0.25 m, ≈ 0.45 s in the air), no steering or
   grip in the air, flies over oil and other cars; oil — a 0.22 m puddle dropped behind, lasting 20 s; crossing it
-  leaves 1 s at 20 % grip; rocket — 10 m/s plus the car's speed, straight, bounces off one wall and breaks at the next,
+  leaves 1 s at 20 % grip; rocket — 10 m/s plus the car's speed, straight from the car's centre (so a car with its nose
+  against a barrier never puts it behind the wall), bounces off one wall and breaks at the next,
   1.5 s at most, never hits its own car in the first 20 ticks; a hit car spins for 0.75 s and keeps 30 % of its speed.
   Rockets are sub-stepped (no tunnelling, property-tested).
 - **Computer drivers** (`wantsBoost`): turbo when the next 2 m are nearly straight; spring just before oil; oil when a
