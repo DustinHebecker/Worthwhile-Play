@@ -83,6 +83,9 @@ test('atlas-explorer: tapping the target on the map is "On target"; the review e
   const item = await current<FindItem>(page);
   const [lon, lat] = targetPoint(item);
   await page.getByTestId('ae-map').scrollIntoViewIfNeeded();
+  // On a phone, Easy starts slightly zoomed in, so a target near the edge of the world can lie outside the visible map:
+  // show the whole region first (the "fit" button), as a player would pan or zoom out.
+  await page.getByTestId('ae-fit').click();
   // Under load the page can still settle (layout, scroll) between measuring and clicking: measure again
   // and click again until the marker is placed and saved.
   let p = await clientPoint(page, lon, lat);
