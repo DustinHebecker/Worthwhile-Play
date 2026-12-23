@@ -10,8 +10,11 @@
 /registerSW.js
   Cache-Control: no-cache
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Hashed build files: revalidated (ETag), never kept unchecked. A missing file comes back as the app's HTML
+# (single-page fallback); any lifetime would keep that wrong answer in the browser cache, where clearing the service
+# worker's caches cannot reach it. The service worker serves them offline and fast.
+/static/*
+  Cache-Control: no-cache
 
 /ai/*
   Content-Type: text/markdown; charset=utf-8
