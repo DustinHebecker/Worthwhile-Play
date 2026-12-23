@@ -153,9 +153,12 @@ Product rules (orchestrator, 2026-12-23, binding for this design):
 - No opponent attacks that frustrate through chance. The rocket (asked for by the owner) is deterministic and visible:
   it flies straight from a pad's known position, can be seen and dodged, and obeys the same physics for everyone.
 - Nothing looks like or is named after Mario Kart (no mushrooms, shells, bananas; own names and shapes).
-- **Open point:** the owner chose "Beides als Einstellung" for Q2 (fixed pads, or a seeded random pick with equal odds
-  as an option). The orchestrator considers a random pick inadmissible unless the owner explicitly wants it and the
-  orchestrator agrees. R3 therefore builds fixed pads only; the random option waits for that decision.
+- **Random pickups (owner Q2 "Beides als Einstellung"; orchestrator decision 2026-12-23, 08:10Z, after verifying the
+  owner event):** allowed as an **opt-in race setting** under these conditions — the default stays "fixed visible pads";
+  the draw comes from the race seed (rng state in the race state); equal odds for every position and gap, the same
+  rules for player and computer drivers; the drawn booster is shown and named at once; no roulette animation that
+  builds suspense around the draw; no meta reward (nothing is collected or unlocked). This is game chance like dice or
+  dealing cards, not a variable-ratio reward loop.
 - Boosters are off in time trial and can be switched off for plain races.
 
 ## 7. AI drivers (`src/ai.ts`, pure)
@@ -243,7 +246,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 
 - Q1 name: keep "RC-Racer".
 - Q2 booster pickups: both, as a race setting — fixed visible pads (default; each pad always gives its shown booster) or
-  a seeded random pick with equal odds for every position (no catch-up).
+  a seeded random pick with equal odds for every position (no catch-up); conditions in §6 (orchestrator decision).
 - Q3 order: boosters (R3) before modifications (R4).
 - Q4 first environment: kids' room.
 
