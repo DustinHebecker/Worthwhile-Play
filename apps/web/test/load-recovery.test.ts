@@ -4,25 +4,26 @@ import { recoverFromLoadFailure, RECOVERY_PAUSE_MS, type RecoveryEnv } from '../
 function env(over: Partial<RecoveryEnv> = {}) {
   const store = new Map<string, string>();
   const deleted: string[] = [];
-  const update = vi.fn(async () => undefined);
+  const unregister = vi.fn(async () => true);
   const reload = vi.fn();
   const e: RecoveryEnv = {
     storage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) },
     caches: { keys: async () => ['workbox-precache-v2', 'other'], delete: async (n) => (deleted.push(n), true) },
-    serviceWorker: { getRegistration: async () => ({ update }) as unknown as ServiceWorkerRegistration },
+    serviceWorker: { getRegistration: async () => ({ unregister }) as unknown as ServiceWorkerRegistration },
+    online: async () => true,
     reload,
     now: () => 1_000_000,
     ...over
   };
-  return { e, store, deleted, update, reload };
+  return { e, store, deleted, unregister, reload };
 }
 
 describe('recoverFromLoadFailure', () => {
-  it('clears every offline cache, asks the service worker for the current release and reloads', async () => {
-    const { e, deleted, update, reload } = env();
+  it('clears every offline cache, unregisters the service worker (an old worker with an empty cache would answer nothing) and reloads', async () => {
+    const { e, deleted, unregister, reload } = env();
     expect(await recoverFromLoadFailure(e)).toBe(true);
     expect(deleted).toEqual(['workbox-precache-v2', 'other']);
-    expect(update).toHaveBeenCalledOnce();
+    expect(unregister).toHaveBeenCalledOnce();
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -42,6 +43,17 @@ describe('recoverFromLoadFailure', () => {
     const blocked = env({ storage: { getItem: () => { throw new Error('blocked'); }, setItem: () => undefined } });
     expect(await recoverFromLoadFailure(blocked.e)).toBe(false);
     expect(blocked.reload).not.toHaveBeenCalled();
+  });
+
+  it('does nothing while the site does not answer: offline, the caches hold the games kept for offline play', async () => {
+    for (const online of [async () => false, async () => { throw new Error('network'); }]) {
+      const { e, deleted, unregister, reload, store } = env({ online });
+      expect(await recoverFromLoadFailure(e)).toBe(false);
+      expect(deleted).toEqual([]);
+      expect(unregister).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(store.size).toBe(0);
+    }
   });
 
   it('still reloads when caches or the service worker are missing or fail', async () => {
