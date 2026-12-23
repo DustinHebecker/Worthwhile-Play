@@ -8,6 +8,11 @@ Decision record: `docs/adr/0022-rc-racing.md` (proposal).
 - 2026-12-23, idea: "Dieser soll ein 3D Rennspiel erstellen. Idee, kleine ferngesteuerte Autos die in verschiedenen Umgebungen für rennen gefahren werden (Garten, Baustelle, Kinderzimmer, Straße, Dachboden, Feld, Bad, Fabrik, etc.) es sind verschiedene Autos zur Auswahl mit jeweils leicht anderem Fahrverhalten."
 - 2026-12-23: "Grafik selbst erzeugt keine externen Grafiken. Name RC-Racer. Es gibt rennen mit Booster im Mario cart style (schneller, springen, öl, Rakete, etc) mit etwas mehr Realismus als Mario Kart. Autos können modifiziert werden. Verschiedene Perspektiven möglich."
 
+Transcript events (this session, for verification): idea — the orchestrator's brief; graphics/name/boosters/mods/
+perspectives — `d2154e62-17d3-8faa-8401-cc86518e3daf` (07:04:33Z); R0 answers — `8bcf0567-aa39-4abb-8f42-fbb0ef2504d0`
+(07:11:41Z); "Du musst nicht jede Kleinigkeit nachfragen. Versuche möglichst autonom zu arbeiten" —
+`9df56d6c-88ff-8f60-8f88-83fc5698c29f` (07:12:38Z).
+
 - 2026-12-23, answers to the R0 questions: name "RC-Racer behalten"; booster pickups "Beides als Einstellung" (fixed
   visible pads as the default, seeded random with equal odds selectable); after R2 "Booster zuerst"; first environment
   "Kinderzimmer".
@@ -70,7 +75,9 @@ Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), �
 6.1 / 6.6 / 7.0 s, ±7 %; `balance.slow.test.ts` guards ±12 % until the cars are tuned against computer opponents (R2).
 
 **Modifications (owner: "Autos können modifiziert werden").** Parts are side-grades, not upgrades: each slot offers
-2–3 options that trade one property for another, so no setup is strictly best and nothing needs unlocking.
+2–3 options that trade one property for another, so no setup is strictly best. Product rules (orchestrator): every part
+is available from the start; no currency, no unlocking, no grind, no collecting; each part is a setting with its
+trade-off explained in words (e.g. tyres: grip vs. speed).
 
 | Slot | Options (draft) | Effect |
 |---|---|---|
@@ -139,10 +146,17 @@ Physical, not cartoon: every effect acts through the vehicle model, nothing tele
 | Rocket | flies straight ahead along the car's heading, bounces off walls once, hits the first car in its path: that car spins (yaw impulse) and loses most speed; no homing |
 | (later) Bumper | a short push-out shield |
 
-Product rules: no item lottery tied to position (no rubber-banding "luck"), no item reward outside the race. Pickups are
-deterministic: fixed visible pads by default, or a seeded random pick with equal odds regardless of position (race
-setting, owner Q2). Boosters are off in time trial and can
-be switched off for plain races.
+Product rules (orchestrator, 2026-12-23, binding for this design):
+- **What you see is what you get.** Boosters are visible, fixed pads or pickups with a known, shown effect. No item box
+  with hidden contents, no roulette: that would be a variable-ratio reward, which the product rules exclude.
+- Same rules for the player and the computer drivers; no item reward outside the race; no catch-up luck.
+- No opponent attacks that frustrate through chance. The rocket (asked for by the owner) is deterministic and visible:
+  it flies straight from a pad's known position, can be seen and dodged, and obeys the same physics for everyone.
+- Nothing looks like or is named after Mario Kart (no mushrooms, shells, bananas; own names and shapes).
+- **Open point:** the owner chose "Beides als Einstellung" for Q2 (fixed pads, or a seeded random pick with equal odds
+  as an option). The orchestrator considers a random pick inadmissible unless the owner explicitly wants it and the
+  orchestrator agrees. R3 therefore builds fixed pads only; the random option waits for that decision.
+- Boosters are off in time trial and can be switched off for plain races.
 
 ## 7. AI drivers (`src/ai.ts`, pure)
 
@@ -167,7 +181,8 @@ per device:
 5. **Driver's stand** — a fixed point beside the track, the camera turns to follow the car, like holding a real remote
    control. Steering stays car-relative (left = car's left); an optional "screen-relative steering" assist can come later.
 
-Reduced motion: no speed-dependent field of view, no camera shake, slower camera follow, high chase as default.
+Reduced motion: no speed-dependent field of view, no camera shake, slower camera follow, high chase as default (a calm
+camera is the default with reduced motion — orchestrator rule).
 Portrait screens use a higher camera so the road fills the view.
 
 ## 9. Controls and assists
@@ -189,7 +204,10 @@ while driving. `restore` never changes the state; a restored race starts paused 
 ## 11. Performance budget
 
 - Target: 60 fps on a Pixel 7-class phone at quality "auto"; simulation ≤ 1 ms per tick for 6 cars.
-- Quality settings: resolution scale (0.6 / 0.8 / 1.0 of device pixels, DPR capped at 2), shadows on/off, antialias.
+- Quality settings: resolution scale (0.6 / 1.0 of device pixels, DPR capped at 2), shadows on/off.
+- **Phone default (orchestrator: SwiftShader numbers are not representative):** "automatic" starts with the light preset
+  (0.6 resolution, no shadows) on touch devices and with the high preset elsewhere; slow first seconds drop to light.
+  A measurement on a real phone GPU is still open: this container has no GPU; to be done on the preview deployment.
 - Rendering pauses when the page is hidden or the game is paused; the simulation never depends on frame rate.
 - **Spike measurement (headless Chromium, SwiftShader software rendering — not a GPU, so absolute numbers are a lower
   bound):** desktop 1280×720 full quality 19 fps; Pixel 7 emulation full quality (DPR 2, shadows) 11 fps; Pixel 7
@@ -240,8 +258,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **Start screen** (ADR 0017): car (radio, with a one-line character), laps 3/5/8, auto-throttle. `settingsOf` returns
   all three; "Another race" repeats them. Start on the start screen goes straight to the countdown (`begin`).
 - **In-game display options** (device preferences, not state): view (behind / high / from above; C or the button;
-  reduced motion defaults to high) and graphics (automatic / high / light; automatic drops to light when the first two
-  seconds of driving average under ~45 fps).
+  reduced motion defaults to high) and graphics (automatic / high / light; automatic starts light on touch devices and
+  drops to light elsewhere when the first two seconds of driving average under ~45 fps).
 - **Loop**: rAF with an accumulator, at most 0.1 s per frame (a stalled tab never fast-forwards), stops when paused,
   finished, hidden or without WebGL. Saves: Start, every gate, every 2 s of driving, pause, finish.
 - **Pause**: P / Esc / the button / host pause / hidden page. Resume only by the player (Continue, P, Enter on the stage);
