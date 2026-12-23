@@ -75,18 +75,37 @@
   gap: 0.5rem;
 }
 .wp-rcr__overlay--count > .wp-rcr__keys {
-  order: 2;
+  /* Below the HUD, clear of the cars. */
+  position: absolute;
+  inset-block-start: 3.2rem;
   margin: 0;
-  max-inline-size: 24rem;
+  max-inline-size: min(34rem, 100% - 11rem);
   padding: 0.3rem 0.8rem;
   border-radius: 0.6rem;
   background: var(--wp-surface);
   color: var(--wp-text);
   text-align: center;
 }
+.wp-rcr__turn {
+  display: block;
+  margin-block-start: 0.25rem;
+}
+.is-full .wp-rcr__panel {
+  max-inline-size: 38rem;
+}
+@media (max-height: 480px) {
+  .wp-rcr__panel {
+    padding-block: 0.6rem;
+  }
+}
+@media (orientation: portrait) {
+  .wp-rcr__overlay--count > .wp-rcr__keys {
+    inset-block-start: 6rem;
+  }
+}
 .wp-rcr__panel > .wp-rcr__tools {
   justify-content: center;
-  margin-block: 0.75rem;
+  margin-block: 0.5rem;
 }
 .wp-rcr__panel [data-testid='pause'] {
   display: none;
@@ -161,6 +180,9 @@
   position: absolute;
   display: grid;
   place-items: center;
+  /* The arrows sit where the thumbs rest. */
+  align-items: end;
+  padding-bottom: 0.75rem;
   pointer-events: none;
   color: #fff;
   opacity: 0;

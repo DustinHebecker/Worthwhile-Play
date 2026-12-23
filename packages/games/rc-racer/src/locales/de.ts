@@ -93,6 +93,7 @@ export const de: Catalogue = {
   'ready.start': 'Start',
   'ready.keys': 'Pfeile oder WASD: fahren · Leertaste: Booster · P: Pause · C: Ansicht wechseln',
   'ready.touch': 'Linke Hälfte: links lenken · rechte Hälfte: rechts lenken · unterer Rand: bremsen · Gas gibt das Auto selbst',
+  'ready.turn': 'Halte das Handy quer, dann siehst du mehr von der Strecke.',
   'countdown.go': 'Los!',
   'paused.title': 'Pause',
   'paused.continue': 'Weiter',

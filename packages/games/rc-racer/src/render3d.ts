@@ -348,11 +348,11 @@ export function buildSymbol(kind: BoosterKind | null): Group {
   return g;
 }
 
-/** Camera offsets per view: distance behind the car, height, look-ahead, follow rate (per frame). */
+/** Camera offsets per view: distance behind the car, height, look-ahead, follow rate (1/s: the same at 20 and at 120 frames per second). */
 const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: number; follow: number }>> = {
-  chase: { back: 1.25, up: 0.75, ahead: 0.8, follow: 0.15 },
-  high: { back: 2.0, up: 1.6, ahead: 0.6, follow: 0.1 },
-  overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 0.2 }
+  chase: { back: 1.25, up: 0.75, ahead: 0.8, follow: 9.8 },
+  high: { back: 2.0, up: 1.6, ahead: 0.6, follow: 6.3 },
+  overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 13.4 }
 };
 
 export function createRaceRenderer(env: Environment, track: CompiledTrack, looks: readonly CarLook[], options: RendererOptions, pads: readonly PadLook[] = []): RaceRenderer {
@@ -555,6 +555,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const camPos = new Vector3();
   const look = new Vector3();
   let camInit = false;
+  let drawn = 0;
   let mode: CameraMode = options.camera;
   let portrait = false;
 
@@ -622,7 +623,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       const back = v.back * k * (portrait && tilt ? 1.15 : 1);
       const up = v.up * k * (portrait && tilt ? 2.1 : 1);
       const ahead = v.ahead + (portrait && tilt ? 0.9 : 0);
-      const follow = options.reducedMotion ? v.follow * 0.5 : v.follow;
+      const now = performance.now();
+      const follow = 1 - Math.exp(-(options.reducedMotion ? v.follow * 0.5 : v.follow) * Math.min(0.1, (now - drawn) / 1000));
+      drawn = now;
       const target = new Vector3(x - Math.cos(h) * back, up, -(y - Math.sin(h) * back));
       if (!camInit) {
         camPos.copy(target);

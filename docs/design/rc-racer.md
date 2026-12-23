@@ -458,3 +458,22 @@ unlocked or collected.
 - **Layout check** (Chromium, 412 and 320 px wide, all 16 locales: start screen, race, pause): nothing overflows or is cut
   off, no console errors. In Arabic the panels mirror; the steering arrows keep pointing where they steer.
 - The game stays a preview (`status: 'preview'`).
+
+## 23. R9 as built (2026-12-23): full screen and touch driving
+
+Owner, 2026-12-23: "Die Touchscreen Steuerung ist miserable, kann man nicht widescreen, folbild machen ? … Linke Seite
+Bildschirm links fahren, rechte rechts und unten bremsen. Gas kommt automatisch."
+
+- **The picture is the control** (`src/touch.ts`): left half steers left, right half right, the bottom fifth (at least 56 px)
+  brakes and, held at a standstill, reverses; throttle is automatic. The last finger steers, so changing thumbs never cancels
+  out; one thumb can brake while the other steers. The five round buttons are gone; only the booster has one, above the
+  right thumb. Sides are physical in every language. Marks for the zones show during the countdown and under a finger.
+- **Mouse**: the same zones drive while the button is down. A driving key ends touch driving (tablet with a keyboard).
+- **Steering wheel** (`steerTowards`): 0.16 s to full lock, 0.09 s back, for keys and fingers. Taps are small corrections.
+- **Full screen** (`src/fullscreen.ts`): on touch devices a race fills the screen from the start; the browser's own full
+  screen with landscape lock where it exists, else (iPhone) the stage covers the page and upright phones get a hint to turn.
+  Upright play stays possible. The choice is remembered; button or F toggles it. In full screen the pause panel holds view,
+  graphics and the way out, so the game can be left at any moment.
+- **Camera follows by time, not by frame**: it lagged behind at low frame rates and was stiffer on 120 Hz displays.
+- **Tests**: zones, fingers, wheel (property), view (touch, mouse, keys, full screen), e2e with two real touches on the phone
+  profile. Not tested on a real phone: full screen and lock differ by browser there.

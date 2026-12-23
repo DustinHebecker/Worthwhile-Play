@@ -92,6 +92,7 @@ export const ja: Catalogue = {
   'ready.start': 'スタート',
   'ready.keys': '矢印かWASD：運転 · スペース：アイテム · P：一時停止 · C：視点切り替え',
   'ready.touch': '左半分：左へ · 右半分：右へ · 下の端：ブレーキ · 車は自動で加速',
+  'ready.turn': 'スマートフォンを横向きにすると、コースがもっと見えます。',
   'countdown.go': 'ゴー！',
   'paused.title': '一時停止中',
   'paused.continue': '続ける',

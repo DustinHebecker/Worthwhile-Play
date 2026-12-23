@@ -92,6 +92,7 @@ export const it: Catalogue = {
   'ready.start': 'Via',
   'ready.keys': 'Frecce o WASD: guida · Spazio: potenziamento · P: pausa · C: cambia vista',
   'ready.touch': 'Metà sinistra: sterza a sinistra · metà destra: sterza a destra · bordo inferiore: frena · l’auto accelera da sola',
+  'ready.turn': 'Gira il telefono in orizzontale per vedere più pista.',
   'countdown.go': 'Via!',
   'paused.title': 'In pausa',
   'paused.continue': 'Continua',

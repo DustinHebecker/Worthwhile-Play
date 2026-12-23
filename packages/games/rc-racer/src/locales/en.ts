@@ -92,6 +92,7 @@ export const en = {
   'ready.start': 'Start',
   'ready.keys': 'Arrows or WASD: drive · Space: booster · P: pause · C: change view',
   'ready.touch': 'Left half: steer left · right half: steer right · bottom edge: brake · the car accelerates by itself',
+  'ready.turn': 'Turn the phone sideways to see more of the track.',
   'countdown.go': 'Go!',
   'paused.title': 'Paused',
   'paused.continue': 'Continue',

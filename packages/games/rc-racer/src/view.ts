@@ -302,7 +302,11 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
 
   let overlayKey = '';
-  const help = () => h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'));
+  const help = () => {
+    // Where the browser cannot hold landscape (iPhone), say what turning the phone gives.
+    const upright = touch && stage.clientHeight > stage.clientWidth;
+    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
+  };
   const exitButton = () => {
     const b = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'exit-fullscreen' }, t('button.exitFullscreen'));
     b.addEventListener('click', () => {
@@ -327,7 +331,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       go.addEventListener('click', () => unpause());
       const panel = h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('paused.title')), restored ? h('p', {}, t('paused.restored')) : null, go, help());
       // Full screen hides the page: view, graphics and the way out come into the panel.
-      if (full.active) panel.append(tools, exitButton());
+      if (full.active) panel.append(tools, h('div', { class: 'wp-rcr__tools' }, exitButton()));
       overlay.append(panel);
       return;
     }

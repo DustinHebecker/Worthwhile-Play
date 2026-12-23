@@ -92,6 +92,7 @@ export const pl: Catalogue = {
   'ready.start': 'Start',
   'ready.keys': 'Strzałki lub WASD: jazda · Spacja: dopalacz · P: pauza · C: zmiana widoku',
   'ready.touch': 'Lewa połowa: w lewo · prawa połowa: w prawo · dolna krawędź: hamulec · auto przyspiesza samo',
+  'ready.turn': 'Obróć telefon poziomo, aby widzieć więcej toru.',
   'countdown.go': 'Start!',
   'paused.title': 'Pauza',
   'paused.continue': 'Dalej',

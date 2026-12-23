@@ -92,6 +92,7 @@ export const es: Catalogue = {
   'ready.start': 'Empezar',
   'ready.keys': 'Flechas o WASD: conducir · Espacio: potenciador · P: pausa · C: cambiar vista',
   'ready.touch': 'Mitad izquierda: girar a la izquierda · mitad derecha: girar a la derecha · borde inferior: frenar · el coche acelera solo',
+  'ready.turn': 'Gira el teléfono en horizontal para ver más pista.',
   'countdown.go': '¡Ya!',
   'paused.title': 'En pausa',
   'paused.continue': 'Continuar',
