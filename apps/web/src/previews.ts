@@ -12,7 +12,8 @@
  *
  * Photos (PHOTOS below) are the other exception (owner decisions 2026-10-27: Relay Command "ein echtes Bild, das
  * entsprechend arrangiert ist", Lootlings "könnte ein thumbnail update gebrauchen"; 2026-11-01 Tower Defense "an der
- * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer; 2026-12-22 "update bitte
+ * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer, renewed 2026-12-23 ("das
+ * towerdefense spiel hat noch kein neues bild": framed build pads, the next wave's road, a selected laser with its reach); 2026-12-22 "update bitte
  * auch die vorschaubilder bei bedarf": Hold the Line (both command posts of its illustrated map, the midline between),
  * the adventures' opening scenes, and the shared adventures card, one diagonal slice per adventure; Adventure C added
  * with its preview release the same day; RC-Racer 2026-12-23: the kids' room track from the chase camera): a real screen of the game, rendered
