@@ -77,7 +77,8 @@ jobs:
     # Pinned (all jobs): ubuntu-latest moved to 26.04, for which Playwright 1.56 has no Chromium build.
     # Move on together with a Playwright upgrade.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # 865+ tests incl. RC-Racer's software-rendered 3D (about 20 min in Dec 2026); room for slow runners.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
