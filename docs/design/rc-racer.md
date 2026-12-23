@@ -261,7 +261,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R4**: garage / modifications.
 - **R4** (done, see §18): garden and bathroom, five new surfaces, track choice. Order after R3 (orchestrator,
   2026-12-23): environments before modifications, languages before leaving the preview.
-- **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
+- **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
+- **R6+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
 
 ## 14. Owner answers (2026-12-23)
@@ -365,3 +366,29 @@ while driving. `restore` never changes the state; a restored race starts paused 
   the road; a straight run-up behind every start line; props off the road and inside the area for all environments;
   balance ±5 % and difficulty order on every track (slow); view: track choice and surface names; e2e: the bathroom
   resumes exactly and names its tiles.
+
+## 19. R5 as built (2026-12-23): building site, street, attic
+
+Owner: "mach weiter mit den nächsten Umgebungen". Each place adds something beyond its surface.
+
+- **Building site** (open air, 10.4 × 10.2 m, road 1.1 m): sand as the base (speed × 0.7, the slowest surface), plywood on
+  the start straight and around the ramp (fast), gravel in the inner bend; a **ramp** on the long left straight. Pallet
+  with bricks, pipes, cable drum, digger, mixer, cones, a heap of sand.
+- **Street** (open air, 10.8 × 11.2 m, road 1.2 m): asphalt, wet leaves on the far side (grip × 0.55), a puddle, and three
+  **narrowings** made of kerb stones. What stands beside it is full size: a parked car, a house front, a lamp post, bins.
+- **Attic** (7.2 × 8.6 m, road 1.0 m): floorboards, dust in two bends (grip × 0.75), two **beams** that narrow the far
+  straight one after the other. Trunk, boxes, rolled carpet, lamp, picture frame, chair. A first layout with bends of
+  1.15 m radius had every car scraping along the barrier and favoured the truck by 8 %; the shipped one has bends of at
+  least 1.35 m and longer straights (−3 % … +3 %).
+- **Narrowings** (`TrackDef.narrows`): blocks that reach from one barrier into the road, tapered at 45° so a car slides
+  along them; they are ordinary wall faces, so cars and rockets collide with them as with any barrier. They leave the
+  widest car on the outermost computer line room to pass (tested).
+- **Ramps** (`TrackDef.ramps`): across the whole road. A car on the ground that crosses the top edge in the driving
+  direction at 1.5 m/s or more takes off at 26 % of its speed (at most the spring's 2.2 m/s) and flies by the rules of
+  the spring: no steering, over oil and other cars. At least 2.5 m without a bend follow every ramp (tested).
+- **No new state**: a jump uses the height the spring already had, so the save format stays at version 3.
+- **Standings on the grid**: before the first crossing, cars rank by their distance to the line. Until now the display
+  said "Position 1/4" during the countdown although two cars stood in front.
+- **Tests**: outlines and faces of narrowings, ramp edge and slope, take-off and landing, no take-off when slow, backwards
+  or in the air, no car ever inside a narrowing (property), the reference driver laps every track, whole booster races
+  valid at every tick on every track (slow); e2e: a building-site race resumes exactly.
