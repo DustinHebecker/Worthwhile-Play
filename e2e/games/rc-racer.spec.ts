@@ -130,3 +130,19 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
   expect([s.state.track, s.state.cars.length]).toEqual(['building-site-1', 4]);
 });
+
+test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      // The first belt lies on the start straight.
+      await expect(id(p, 'hud-surface')).toHaveText('Conveyor belt: carries you along', { timeout: 8000 });
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { difficulty: 'easy', settings: { track: 'factory-1', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
+  );
+  expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-1');
+});
