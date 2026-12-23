@@ -44,6 +44,8 @@ export type Effect =
   | { readonly flow: Id }
   /** Plays one turn of a fight with the given move (see `Duel`). */
   | { readonly duel: Id; readonly move: Id }
+  /** You go to a place of a pursuit's plan, and whoever follows you takes one step after you (see `Pursuit`). */
+  | { readonly pursue: Id; readonly to: Id }
   /** Puts a time object of the room in progress into a state (no-op outside its room). Only inside time rooms. */
   | ObjEffect
   /**
@@ -182,6 +184,28 @@ export interface Network {
   /** Flags holding the basins' levels; a basin's capacity is its flag's max. */
   readonly basins: readonly Id[];
   readonly sluices: readonly { readonly flag: Id; readonly from: Id; readonly to: Id }[];
+}
+
+/**
+ * Somebody who follows you across a plan, turn by turn (Adventure C, docs/design/adventure-c.md § 4, chapter 7). Both
+ * positions are ordinary flags (index into `places`), so conditions, saves and the checker need nothing new.
+ * `{ pursue: id, to }` puts you at `to`; then, if more than `keeps` ways lie between you, the follower goes one way
+ * along the shortest route to you (between equally short ones: to the place listed first). No dice, no clock. Whether
+ * a step is allowed (a neighbouring place, not the one the follower stands in) is up to the rules that use the effect.
+ */
+export interface Pursuit {
+  readonly id: Id;
+  readonly places: readonly Id[];
+  /** Which places are neighbours (both directions). Every place can be reached from every other. */
+  readonly ways: readonly (readonly [Id, Id])[];
+  /** Flag: where you are. */
+  readonly self: Id;
+  /** Flag: where the follower is. */
+  readonly foe: Id;
+  /** The follower comes no closer than this many ways. */
+  readonly keeps: number;
+  /** The follower's hotspot. Its `examine` rules say where the follower stands (by the flag `foe`); a step shows that line. */
+  readonly shown: { readonly scene: Id; readonly hs: Id };
 }
 
 /**
@@ -386,6 +410,7 @@ export interface Adventure {
   readonly endings: readonly Ending[];
   readonly networks?: readonly Network[];
   readonly duels?: readonly Duel[];
+  readonly pursuits?: readonly Pursuit[];
   /** Adventure C: the covers, in order of precedence. */
   readonly guises?: readonly Guise[];
   /** Adventure B: time rooms and the device (design § 9). */

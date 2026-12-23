@@ -197,6 +197,7 @@ Puzzles that do not fit flags are typed mechanisms with pure rules, an independe
 |---|---|---|---|
 | `rings` | concentric rings of symbols, rotate one ring (some coupled) | BFS | locks, star charts |
 | `network` | sluices on a directed graph of basins with integer levels | BFS | A: sluice works |
+| `pursuit` | somebody follows by the shortest way on a plan of places, one way per step | BFS | C: the watcher (chapter 7) |
 | `balance` | known and unknown weights on a beam | exhaustive (≤ 8) | weighing deductions |
 | `sequence` | arrange/press k elements under stated rules | constraint enumeration | inscriptions, rites |
 | `beam` | rotate mirrors on a small grid to light targets | BFS | A: beacons / lenses |

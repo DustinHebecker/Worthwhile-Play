@@ -189,12 +189,17 @@ function staticChecks(c: Compiled, opts: CheckOptions, errors: string[], warning
       const d = 'duel' in e ? c.duels.get(e.duel) : undefined;
       return d !== undefined && [d.foe, d.self, d.step].includes(f);
     };
+    // A step of a pursuit reads and writes where you and the follower are.
+    const follows = (e: (typeof es)[number]): boolean => {
+      const p = 'pursue' in e ? c.pursuits.get(e.pursue)?.def : undefined;
+      return p !== undefined && [p.self, p.foe].includes(f);
+    };
     // The fight action plays any duel's turns too, so a duel's own flags count as read and written.
     const duelFlag = [...c.duels.values()].some((d) => [d.foe, d.self, d.step].includes(f));
     // The device reads its capacity and power flags.
     const deviceFlag = adv.time !== undefined && (adv.time.capacity === f || Object.values(adv.time.powers).includes(f));
-    const written = duelFlag || startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e));
-    const read = duelFlag || deviceFlag || readByFlow || es.some(fights) || cs.some((x) => 'flag' in x && x.flag === f);
+    const written = duelFlag || startFlags.has(f) || es.some((e) => ('set' in e && e.set === f) || ('add' in e && e.add === f) || flowsInto(e) || fights(e) || follows(e));
+    const read = duelFlag || deviceFlag || readByFlow || es.some(fights) || es.some(follows) || cs.some((x) => 'flag' in x && x.flag === f);
     if (!written) errors.push(`flag "${f}" is never set`);
     if (!read) warnings.push(`flag "${f}" is never read`);
   }
