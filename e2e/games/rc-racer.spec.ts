@@ -96,3 +96,20 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
   expect(s.pickups).toBe('fixed');
   expect(s.cars[0]!.boost.held).toBeNull();
 });
+
+test('rc-racer: the bathroom track names its slippery tiles and resumes exactly after a reload', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      await expect(id(p, 'hud-surface')).toHaveText('Tiles: slippery');
+      await p.waitForTimeout(1200);
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { settings: { track: 'bathroom-1', mode: 'time', car: 'truck', laps: 3, autoThrottle: true } }
+  );
+  const s = (await readSave(page, 'rc-racer')) as { state: { track: string } };
+  expect(s.state.track).toBe('bathroom-1');
+});
