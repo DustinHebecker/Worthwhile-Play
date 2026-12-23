@@ -8,6 +8,10 @@ Decision record: `docs/adr/0022-rc-racing.md` (proposal).
 - 2026-12-23, idea: "Dieser soll ein 3D Rennspiel erstellen. Idee, kleine ferngesteuerte Autos die in verschiedenen Umgebungen für rennen gefahren werden (Garten, Baustelle, Kinderzimmer, Straße, Dachboden, Feld, Bad, Fabrik, etc.) es sind verschiedene Autos zur Auswahl mit jeweils leicht anderem Fahrverhalten."
 - 2026-12-23: "Grafik selbst erzeugt keine externen Grafiken. Name RC-Racer. Es gibt rennen mit Booster im Mario cart style (schneller, springen, öl, Rakete, etc) mit etwas mehr Realismus als Mario Kart. Autos können modifiziert werden. Verschiedene Perspektiven möglich."
 
+- 2026-12-23, answers to the R0 questions: name "RC-Racer behalten"; booster pickups "Beides als Einstellung" (fixed
+  visible pads as the default, seeded random with equal odds selectable); after R2 "Booster zuerst"; first environment
+  "Kinderzimmer".
+
 Name check (web search, not a trademark search): no registration found for "RC Racer", but it is the name of a Disney
 roller coaster in Toy Story Land (Paris, Hong Kong) and of the app *Nikko RC Racer*. The term is descriptive; risk is
 confusion rather than infringement. A DPMA/EUIPO search before a wider launch is advisable. Genre references
@@ -129,7 +133,8 @@ Physical, not cartoon: every effect acts through the vehicle model, nothing tele
 | (later) Bumper | a short push-out shield |
 
 Product rules: no item lottery tied to position (no rubber-banding "luck"), no item reward outside the race. Pickups are
-deterministic from the race seed and visible in advance — see open question Q2. Boosters are off in time trial and can
+deterministic: fixed visible pads by default, or a seeded random pick with equal odds regardless of position (race
+setting, owner Q2). Boosters are off in time trial and can
 be switched off for plain races.
 
 ## 7. AI drivers (`src/ai.ts`, pure)
@@ -209,10 +214,10 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
 
-## 14. Open questions for the owner
+## 14. Owner answers (2026-12-23)
 
-- Q1: Keep the name "RC-Racer" despite the Disney attraction of the same name?
-- Q2: How booster pickups are decided: fixed visible pads (each pad always gives the same, shown booster — most skill,
-  recommended), or a seeded random pick with equal odds for every position (no catch-up)?
-- Q3: Order after R2: boosters first or modifications first?
-- Q4: First environment for R1: kids' room (proposed)?
+- Q1 name: keep "RC-Racer".
+- Q2 booster pickups: both, as a race setting — fixed visible pads (default; each pad always gives its shown booster) or
+  a seeded random pick with equal odds for every position (no catch-up).
+- Q3 order: boosters (R3) before modifications (R4).
+- Q4 first environment: kids' room.
