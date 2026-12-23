@@ -14,6 +14,7 @@ const type = (field: HTMLInputElement, value: string) => {
 };
 
 runGameContract(game, {
+  stateVersionField: 'v',
   // Guided (the default): half-fill the model; free: type an unsent estimate (save/restore in the middle of a question).
   interact: (root) => {
     const estimate = root.querySelector<HTMLInputElement>('[data-testid="fl-est-input"]');

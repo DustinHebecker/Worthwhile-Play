@@ -5,6 +5,7 @@ import game from '../src/index';
 const click = (root: HTMLElement, selector: string) => root.querySelector<HTMLElement>(selector)?.click();
 
 runGameContract(game, {
+  stateVersionField: 'v',
   // Change something and commit one step in whatever item the contract sampled (save/restore mid-round): a compare
   // item chooses its first option and checks; any other item is skipped ("Skip — just show me"); then "Next".
   interact: (root) => {
