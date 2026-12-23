@@ -26,7 +26,7 @@ import {
   type Order,
   type World
 } from '@wp/strategy-engine';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import {
   cancelJob,
   cancelOrder,
@@ -2895,7 +2895,7 @@ export function createRelayCommand(context: GameContext): GameInstance<RcState> 
       activateCell(cursor.x, cursor.y);
     } else if (event.key === 'Escape') {
       select(null);
-    } else if (event.key === 'h' || event.key === 'H') {
+    } else if (shortcutKey(event) === 'h') {
       onHold();
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       onCancel();
