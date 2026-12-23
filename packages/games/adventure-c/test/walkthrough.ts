@@ -160,7 +160,47 @@ export const CHAPTER_10_WALK: readonly Action[] = [
   { a: 'deduce', x: 'windward-night', y: 'leeward-night' },
   ...uses('hook-dancer', 'to-steps')
 ];
+/** Chapter 11: five true answers, “Nobody” saved for the last question. */
+export const FORM_WALK: readonly Action[] = uses('say-paper', 'say-invited', 'say-dark', 'say-line', 'say-nobody');
+export const CHAPTER_11_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'bench-reader' },
+  ...examines('form-board'),
+  ...uses('question-door'),
+  ...FORM_WALK,
+  { a: 'talk', hs: 'commissioner' },
+  ...says('free', 'ships', 'stop', 'post', 'bye'),
+  ...uses('to-bench', 'watch-exit')
+];
+/** Chapter 12: the cat, the card, the love letter with the anchor upright; the registrar; the founder. */
+export const WINDOWS_WALK: readonly Action[] = [...uses('letter-sheet', 'letter-sheet', 'grille-card', 'grille-card'), ...examines('windows')];
+export const LAMP_WALK: readonly Action[] = ['say-label', 'lay-letter', 'pour-tea', 'lay-answers'].map((move) => ({ a: 'fight', move }));
+export const CHAPTER_12_WALK: readonly Action[] = [
+  ...uses('night-hatch'),
+  ...examines('ministry-letter', 'typewriter', 'first-page'),
+  { a: 'take', hs: 'label-card' },
+  ...uses('to-sorting'),
+  { a: 'useItem', item: 'bathrobe', hs: 'night-stove' },
+  ...examines('night-pile'),
+  { a: 'useItem', item: 'grille', hs: 'night-table' },
+  ...WINDOWS_WALK,
+  { a: 'deduce', x: 'round-hand', y: 'borrowed-words' },
+  ...uses('night-hatch'),
+  ...LAMP_WALK,
+  { a: 'talk', hs: 'lamp-registrar' },
+  ...says('why', 'answered', 'bye'),
+  ...uses('lamp-back'),
+  { a: 'deduce', x: 'first-page', y: 'steep-hand' },
+  { a: 'talk', hs: 'night-messenger' },
+  ...says('you', 'enemy', 'letter', 'now', 'ride'),
+  ...uses('night-steps')
+];
+/** Chapter 13: one waltz for both; each other's answers; one letter for two; half a book each. */
+export const ROUND_WALKS: readonly (readonly Action[])[] = [uses('place-lady', 'place-lady', 'place-consul', 'table-bell'), uses('place-middle', 'table-bell'), uses('place-lady', 'place-consul', 'place-consul', 'table-bell')];
+const TO_THE_TABLE: readonly Action[] = [...examines('ships-window'), ...['last-lady', 'last-consul', 'last-director', 'last-band'].map((hs): Action => ({ a: 'talk', hs }))];
+export const CHAPTER_13_WALK: readonly Action[] = [...TO_THE_TABLE, ...ROUND_WALKS.flat(), { a: 'talk', hs: 'table-lady' }, ...says('stay', 'back', 'retire', 'yes')];
+/** The other ending: the same evening, the other sentence. */
+export const STAYS: readonly Action[] = [...CHAPTER_13_WALK.slice(0, -4), ...says('stay', 'yes')];
 /** Everything up to the end of chapter n (chapter 0 is the prologue). */
-const CHAPTERS = [PROLOGUE_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK, CHAPTER_9_WALK, CHAPTER_10_WALK];
+const CHAPTERS = [PROLOGUE_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK, CHAPTER_9_WALK, CHAPTER_10_WALK, CHAPTER_11_WALK, CHAPTER_12_WALK, CHAPTER_13_WALK];
 export const through = (n: number): readonly Action[] => CHAPTERS.slice(0, n + 1).flat();
-export const WALKTHROUGH: readonly Action[] = through(10);
+export const WALKTHROUGH: readonly Action[] = through(13);

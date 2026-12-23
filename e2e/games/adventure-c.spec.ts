@@ -411,5 +411,106 @@ test('adventure-c: chapter 10 can be played by tapping: seen in the light, then 
   await connect('windward-night', 'leeward-night');
   await tap('hook-dancer', 'use');
   await tap('to-steps', 'use');
-  await expect.poll(async () => (await saved(page)).ended).toBe('ball-end');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene, s.ended]; }).toEqual([11, 'watch-bench', null]);
+});
+
+/** Chooses options of the conversation that is open, one after the other. */
+const say = async (page: Page, ...options: string[]): Promise<void> => {
+  for (const o of options) await id(page, `opt-${o}`).click();
+};
+
+test('adventure-c: chapter 11 can be played by tapping: “Nobody” said too early, a new sheet, a reload in the middle of the form', async ({ page }) => {
+  await startAt(page, W.through(10));
+  const { tap } = ui(page);
+  await expect(id(page, 'guise')).toContainText(en['guise.nobody.name'] as string);
+  await tap('form-board', 'examine');
+  await expect(id(page, 'outcome')).toContainText(en['hs.watch-bench.form-board.examine.0'] as string);
+  await tap('question-door', 'use');
+  // It is true, and it helps with the first question; with the last one it is gone.
+  for (const x of ['nobody', 'invited', 'dark', 'line']) await tap(`say-${x}`, 'use');
+  await tap('say-nobody', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.question-room.say-nobody.use.0'] as string);
+  for (const x of ['paper', 'invited', 'dark']) await tap(`say-${x}`, 'use');
+  await expect.poll(async () => (await saved(page)).flags['form-line']).toBe(3);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await tap('commissioner', 'examine');
+  await expect(id(page, 'outcome')).toContainText(en['hs.question-room.commissioner.examine.3'] as string);
+  for (const x of ['line', 'nobody']) await tap(`say-${x}`, 'use');
+  await expect(id(page, 'spot-say-nobody')).toHaveCount(0);
+  await tap('commissioner', 'talk');
+  await say(page, 'free', 'ships', 'stop', 'post', 'bye');
+  await tap('to-bench', 'use');
+  await tap('watch-exit', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([12, 'night-room']);
+});
+
+test('adventure-c: chapter 12 can be played by tapping: the cat, the card with five windows, the registrar, the founder', async ({ page }) => {
+  await startAt(page, W.through(11));
+  const { tap, select, connect } = ui(page);
+  await tap('night-hatch', 'use');
+  await tap('first-page', 'examine');
+  await tap('label-card', 'take');
+  await tap('to-sorting', 'use');
+  await select('bathrobe');
+  await tap('night-cat', 'useItem');
+  await select('grille');
+  await tap('night-table', 'useItem');
+  await tap('windows', 'examine');
+  await expect(id(page, 'outcome')).toContainText(en['hs.night-room.windows.examine.0'] as string);
+  for (const hs of ['letter-sheet', 'letter-sheet', 'grille-card', 'grille-card']) await tap(hs, 'use');
+  await tap('windows', 'examine');
+  await expect(id(page, 'item-love-letter')).toBeVisible();
+  await connect('round-hand', 'borrowed-words');
+  await tap('night-hatch', 'use');
+  // Pressing him while he says nothing does not help; his silence wants a cup of tea.
+  for (const m of ['say-label', 'lay-letter', 'pour-tea', 'lay-answers']) await id(page, `move-${m}`).click();
+  await expect(id(page, 'fight')).toHaveCount(0);
+  await tap('lamp-registrar', 'talk');
+  await say(page, 'why', 'answered', 'bye');
+  await tap('lamp-back', 'use');
+  await connect('first-page', 'steep-hand');
+  await tap('night-messenger', 'talk');
+  await say(page, 'you', 'enemy', 'letter', 'now', 'ride');
+  await tap('night-steps', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([13, 'last-evening']);
+});
+
+test('adventure-c: chapter 13 can be played by tapping: one waltz for both, three rounds at the table, and the last word', async ({ page }) => {
+  await startAt(page, W.through(12));
+  const { tap } = ui(page);
+  await tap('last-band', 'talk');
+  await expect(id(page, 'outcome')).toContainText(en['hs.last-evening.last-band.talk.0'] as string);
+  for (const who of ['last-lady', 'last-consul', 'last-band']) await tap(who, 'talk');
+  await expect.poll(async () => (await saved(page)).scene).toBe('round-table');
+  // One paper for one of them only: that chair is pushed back.
+  await tap('place-lady', 'use');
+  await tap('table-bell', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.round-table.table-bell.use.5'] as string);
+  for (const hs of ['place-lady', 'place-lady', 'place-consul', 'table-bell']) await tap(hs, 'use');
+  await expect.poll(async () => (await saved(page)).flags['table-round']).toBe(1);
+  for (const hs of ['place-middle', 'table-bell', 'place-lady', 'place-consul', 'place-consul', 'table-bell']) await tap(hs, 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.round-table.table-bell.use.10'] as string);
+  await tap('table-consul', 'talk');
+  await say(page, 'retire', 'back', 'stay', 'yes');
+  await expect.poll(async () => (await saved(page)).ended).toBe('nobody-stays');
+  await expect(root(page)).toContainText(en['ending.nobody-stays'] as string);
+});
+
+test('adventure-c: on a phone the scenes that have to be seen at once fit the screen; a place opens its actions below the picture', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  for (const [walk, spot, action] of [[W.through(6), 'to-fish', 'use'], [[...W.through(12), ...W.CHAPTER_13_WALK.slice(0, 5)], 'place-consul', 'use']] as const) {
+    await startAt(page, walk);
+    const stage = await root(page).locator('.wp-adv__stage').boundingBox();
+    expect(stage && stage.x >= 0 && stage.x + stage.width <= 412).toBe(true);
+    // Every place is on the screen without panning.
+    for (const s of await root(page).locator('[data-testid^="spot-"]').all()) {
+      const b = await s.boundingBox();
+      expect(b && b.x >= -1 && b.x + b.width <= 413 && b.width >= 43 && b.height >= 43, (await s.getAttribute('data-testid')) ?? '').toBe(true);
+    }
+    await id(page, `spot-${spot}`).click();
+    await expect(id(page, 'popover')).toHaveClass(/wp-adv__menu--sheet/);
+    await id(page, 'popover').getByTestId(`act-${action}-${spot}`).click();
+    await expect(id(page, 'popover')).toHaveCount(0);
+  }
 });

@@ -7,7 +7,9 @@ import V1_MID from './fixtures/v1-mid-porter.json';
 import V1_ENDED from './fixtures/v1-ticket-ended.json';
 import V2_MID from './fixtures/v2-mid-trays.json';
 import V2_ENDED from './fixtures/v2-marked-ended.json';
-import { CHAPTER_2_WALK, CHAPTER_6_WALK, through } from './walkthrough';
+import V3_MID from './fixtures/v3-mid-dark.json';
+import V3_ENDED from './fixtures/v3-ball-ended.json';
+import { CHAPTER_10_WALK, CHAPTER_2_WALK, CHAPTER_6_WALK, through } from './walkthrough';
 
 /** Fixtures were written by the released versions: golden walkthrough, once in the middle of something and once to the end. */
 describe('Adventure C: saves of released versions', () => {
@@ -24,36 +26,51 @@ describe('Adventure C: saves of released versions', () => {
       expect(r.out.ok, JSON.stringify(a)).toBe(true);
       return r.state;
     }, from);
-  const LATER = through(10).slice(through(2).length);
+  const LATER = through(13).slice(through(2).length);
 
   it('the provisional end with the ticket in hand becomes the platform; the story goes on from there to the new end', () => {
     expect(V1_ENDED.ended).toBe('ticket-end');
     const m = migrate(V1_ENDED);
-    expect(m).toMatchObject({ content: 3, ended: null, scene: 'platform', chapter: 3 });
+    expect(m).toMatchObject({ content: 4, ended: null, scene: 'platform', chapter: 3 });
     expect(m.items).toEqual(V1_ENDED.items);
     expect(m.visited.filter((x) => x === 'platform')).toHaveLength(1);
-    expect(play(LATER, m).ended).toBe('ball-end');
+    expect(play(LATER, m).ended).toBe('nobody-retires');
   });
 
   it('version 2: the provisional end after chapter 6 becomes the old town, with the follower across the canal', () => {
     expect(V2_ENDED.ended).toBe('marked-end');
     const m = migrate(V2_ENDED, 2);
-    expect(m).toMatchObject({ content: 3, ended: null, scene: 'old-town', chapter: 7 });
+    expect(m).toMatchObject({ content: 4, ended: null, scene: 'old-town', chapter: 7 });
     expect(PLACES[m.flags['walk-foe'] ?? 0]).toBe(HE_STARTS);
     expect(PLACES[m.flags['walk-self'] ?? 0]).toBe('post');
-    expect(play(through(10).slice(through(6).length), m).ended).toBe('ball-end');
+    expect(play(through(13).slice(through(6).length), m).ended).toBe('nobody-retires');
   });
 
   it('version 2: a save with the slips in the trays goes on in the tea kitchen', () => {
     const m = migrate(V2_MID, 2);
     expect(m.scene).toBe('long-corridor');
-    expect(play([...CHAPTER_6_WALK.slice(-6), ...through(10).slice(through(6).length)], m).ended).toBe('ball-end');
+    expect(play([...CHAPTER_6_WALK.slice(-6), ...through(13).slice(through(6).length)], m).ended).toBe('nobody-retires');
+  });
+
+  it('version 3: the hand on your sleeve after the ball leads to the harbour police; the story goes on to its end', () => {
+    expect(V3_ENDED.ended).toBe('ball-end');
+    const m = migrate(V3_ENDED, 3);
+    expect(m).toMatchObject({ content: 4, ended: null, scene: 'watch-bench', chapter: 11 });
+    expect(m.items).toEqual(V3_ENDED.items);
+    expect(play(through(13).slice(through(10).length), m).ended).toBe('nobody-retires');
+  });
+
+  it('version 3: a save in the dark house goes on in the dark house', () => {
+    const m = migrate(V3_MID, 3);
+    expect(m).toMatchObject({ scene: 'gallery', ended: null, flags: V3_MID.flags });
+    const cut = CHAPTER_10_WALK.findIndex((a) => 'hs' in a && a.hs === 'switchboard') + 1;
+    expect(play([...CHAPTER_10_WALK.slice(cut), ...through(13).slice(through(10).length)], m).ended).toBe('nobody-retires');
   });
 
   it('a save in the middle of the porter’s questions goes on with the next one', () => {
     const m = migrate(V1_MID);
     expect(m).toMatchObject({ scene: 'hotel-hall', ended: null });
-    expect(play([...CHAPTER_2_WALK.slice(CHAPTER_2_WALK.findIndex((a) => a.a === 'fight' && a.move === 'lift-foot')), ...LATER], m).ended).toBe('ball-end');
+    expect(play([...CHAPTER_2_WALK.slice(CHAPTER_2_WALK.findIndex((a) => a.a === 'fight' && a.move === 'lift-foot')), ...LATER], m).ended).toBe('nobody-retires');
   });
 
   it('damaged saves are refused, never thrown at the player', () => {

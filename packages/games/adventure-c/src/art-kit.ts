@@ -219,4 +219,4 @@ export const rain = (x: number, y: number, w: number, h: number, n: number, seed
 /** Who you pass for in the picture. */
 export type Look = 'clerk' | 'tuner' | 'guest' | 'inspector' | 'dancer';
 const BALL_LOOKS: readonly (Look | undefined)[] = [undefined, 'dancer', 'inspector', 'tuner'];
-export const who = (s: S_): Look => BALL_LOOKS[flag(s, 'ball-cover')] ?? (flag(s, 'guest-cover') > 0 ? 'guest' : flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk');
+export const who = (s: S_): Look => (flag(s, 'ball-done') > 0 ? 'clerk' : BALL_LOOKS[flag(s, 'ball-cover')] ?? (flag(s, 'guest-cover') > 0 ? 'guest' : flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk'));

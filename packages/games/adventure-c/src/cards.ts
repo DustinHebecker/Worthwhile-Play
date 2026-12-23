@@ -92,6 +92,7 @@ export const CARD_GAME: Part = {
     {
       id: 'ferry-saloon',
       region: 'ferry',
+      whole: true,
       timeless: true,
       map: false,
       onEnter: [{ when: PLAYING }, {}],
