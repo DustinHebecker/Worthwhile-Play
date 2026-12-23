@@ -262,7 +262,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R4** (done, see §18): garden and bathroom, five new surfaces, track choice. Order after R3 (orchestrator,
   2026-12-23): environments before modifications, languages before leaving the preview.
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
-- **R6+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
+- **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
+- **R7+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
 
 ## 14. Owner answers (2026-12-23)
@@ -394,3 +395,23 @@ Owner: "mach weiter mit den nächsten Umgebungen". Each place adds something bey
 - **Tests**: outlines and faces of narrowings, ramp edge and slope, take-off and landing, no take-off when slow, backwards
   or in the air, no car ever inside a narrowing (property), the reference driver laps every track, whole booster races
   valid at every tick on every track (slow); e2e: a building-site race resumes exactly.
+
+## 20. R6 as built (2026-12-23): field and factory
+
+With these two, every place the owner named in the first message has a track (garden, building site, kids' room, street,
+attic, field, bathroom, factory).
+
+- **Field** (open air, 12.8 × 12.4 m, road 1.2 m): the longest and fastest track. A dry field path (nearly as good as a
+  floor), mud in two places (grip × 0.5, speed × 0.74), two straw-bale narrowings, and a bump on the long left straight
+  that works like the ramp. Maize, scarecrow, tractor, round bales.
+- **Factory** (11.6 × 10.0 m, road 1.1 m): smooth concrete with two **conveyor belts**, one along the start straight
+  (1.5 m/s forwards), one across the right-hand straight (1 m/s to the inside). Press, robot arm, gear wheels, barrels,
+  crates, pipe, switch cabinet.
+- **Conveyor belts** (`TrackDef.belts`: rectangle and velocity) are moving ground: a car on the ground drives relative to
+  the belt, so grip and rolling resistance act against the belt, not the floor. Along it a car gets faster than it could
+  alone (by at most the belt's speed); across it the car is pulled sideways; a car in the air is not. The arrows on the
+  belt show the direction by shape and run with the race clock; with reduced motion they stand still. No new state.
+- **Balance** (best laps of the reference driver, deviation from the mean): field −0.9 % … +1.0 %, factory −0.9 % … +1.9 %.
+- **Tests**: a belt acts exactly inside its rectangle, speeds a car up by at most its own speed, pulls standing cars but
+  not flying ones; narrowings and slopes on a slanted road; the field's bales are solid; all suites of §18/§19 run over the
+  new tracks too; e2e: the factory names its belt and resumes exactly.
