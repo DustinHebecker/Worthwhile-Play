@@ -16,6 +16,14 @@ export interface ContractOptions<S> {
   /** Optional host services for every context the suite creates (fresh per context, e.g. learning records). */
   extras?: () => TestContextExtras;
   /**
+   * The top-level state field that holds the save format version, when the game keeps one (e.g. `'v'`). The suite then
+   * checks it equals `metadata.stateVersion`: the host migrates a stored save only when its stateVersion is below
+   * `metadata.stateVersion`, so a state that says "v: 3" under a stateVersion of 2 would make every older save fail as
+   * invalid (RC-Racer R3, caught in review). Leave it out when such a field versions something else (e.g. an engine's
+   * own schema under a content version).
+   */
+  stateVersionField?: string;
+  /**
    * Locales whose translations must be complete. Defaults to `metadata.locales` (a preview game shipping only some
    * locales, ADR 0003 amendment 2026-10-24), else every supported locale. A smaller explicit set is only for games
    * still in development and NOT registered in the app.
@@ -189,6 +197,16 @@ export function runGameContract<S>(module: GameModule<S>, options: ContractOptio
       const state = instance.serialize();
       expect(clone(state)).toEqual(state);
       expect(module.isValidState(clone(state))).toBe(true);
+      instance.dispose();
+    });
+
+    it('declares the state format it writes (its version field, if named, equals metadata.stateVersion)', () => {
+      const field = options.stateVersionField;
+      if (field === undefined) return;
+      const { instance } = start(seeds[0] ?? 1);
+      const state = instance.serialize() as unknown;
+      expect(state !== null && typeof state === 'object' && !Array.isArray(state), 'state is an object').toBe(true);
+      expect((state as Record<string, unknown>)[field], `state.${field}`).toBe(module.metadata.stateVersion);
       instance.dispose();
     });
 
