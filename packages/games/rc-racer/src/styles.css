@@ -1,0 +1,185 @@
+.wp-rcr {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.wp-rcr__stage {
+  position: relative;
+  inline-size: 100%;
+  block-size: min(72vh, 640px);
+  min-block-size: 300px;
+  border-radius: var(--wp-radius);
+  overflow: hidden;
+  background: var(--wp-surface-2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wp-rcr__stage:focus-visible {
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 2px;
+}
+.wp-rcr__canvas {
+  position: absolute;
+  inset: 0;
+}
+.wp-rcr__canvas canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.wp-rcr__nowebgl {
+  margin: 0;
+  padding: 1.5rem;
+  max-inline-size: 40rem;
+}
+.wp-rcr__hud {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcr__hud > span {
+  background: color-mix(in srgb, var(--wp-surface) 88%, transparent);
+  color: var(--wp-text);
+  border: 1px solid var(--wp-border);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  font-weight: 600;
+}
+.wp-rcr__hud > span:empty,
+.wp-rcr__hud > span[hidden] {
+  display: none;
+}
+.wp-rcr__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--wp-bg) 55%, transparent);
+  padding: 1rem;
+}
+.wp-rcr__overlay[hidden] {
+  display: none;
+}
+.wp-rcr__overlay--count {
+  background: transparent;
+  pointer-events: none;
+}
+.wp-rcr__count {
+  font-size: clamp(4rem, 18vmin, 9rem);
+  font-weight: 800;
+  color: var(--wp-text);
+  text-shadow: 0 0 0.3em var(--wp-surface);
+}
+.wp-rcr__panel {
+  background: var(--wp-surface);
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  padding: 1rem 1.25rem;
+  max-inline-size: 26rem;
+  max-block-size: 100%;
+  overflow: auto;
+  text-align: center;
+}
+.wp-rcr__panel h2 {
+  margin-block: 0 0.5rem;
+}
+.wp-rcr__primary {
+  min-block-size: var(--wp-touch);
+  min-inline-size: 10rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+  border: none;
+  border-radius: var(--wp-radius);
+  cursor: pointer;
+}
+.wp-rcr__primary:focus-visible,
+.wp-rcr__tool:focus-visible {
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 2px;
+}
+.wp-rcr__keys {
+  color: var(--wp-muted);
+  font-size: 0.9rem;
+  margin-block-end: 0;
+}
+.wp-rcr__total {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcr__laps {
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  padding-inline-start: 1.5rem;
+}
+.wp-rcr__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.wp-rcr__tool {
+  min-block-size: var(--wp-touch);
+  padding-inline: 0.9rem;
+}
+/* Touch controls: steering on the inline-start side, pedals on the inline-end side (swapped in RTL by the layout). */
+.wp-rcr__controls {
+  position: absolute;
+  inset-inline: 0.5rem;
+  inset-block-end: 0.5rem;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.wp-rcr__cluster {
+  display: flex;
+  gap: 0.6rem;
+  pointer-events: auto;
+}
+.wp-rcr__cluster--steer {
+  /* Left stays left: the steering arrows keep their physical order in every writing direction. */
+  direction: ltr;
+}
+.wp-rcr__cluster--pedals {
+  flex-direction: column-reverse;
+}
+.wp-rcr__pad {
+  inline-size: 64px;
+  block-size: 64px;
+  min-inline-size: var(--wp-touch);
+  min-block-size: var(--wp-touch);
+  border-radius: 50%;
+  border: 2px solid var(--wp-line);
+  background: color-mix(in srgb, var(--wp-surface) 70%, transparent);
+  color: var(--wp-text);
+  font-size: 1.5rem;
+  touch-action: none;
+  cursor: pointer;
+}
+.wp-rcr__pad.is-down {
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wp-rcr__pad {
+    inline-size: 48px;
+    block-size: 48px;
+    font-size: 1.1rem;
+    opacity: 0.75;
+  }
+}
+.wp-rcr__live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

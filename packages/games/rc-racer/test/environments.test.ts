@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { ENVIRONMENTS } from '../src/environments';
+import { compileTrack, surfaceAt, SURFACES } from '../src/track';
+import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
+
+/** Distance from point (px, py) to an axis-aligned rectangle centred at (x, y) with size w × d (0 inside). */
+const rectDistance = (px: number, py: number, x: number, y: number, w: number, d: number): number =>
+  Math.hypot(Math.max(0, Math.abs(px - x) - w / 2), Math.max(0, Math.abs(py - y) - d / 2));
+
+describe('environments', () => {
+  it('have unique ids and unique track ids', () => {
+    expect(new Set(ENVIRONMENTS.map((e) => e.id)).size).toBe(ENVIRONMENTS.length);
+    expect(new Set(TRACK_IDS).size).toBe(TRACK_IDS.length);
+    for (const id of TRACK_IDS) expect(environmentOf(id).tracks.some((t) => t.id === id)).toBe(true);
+  });
+
+  it('keep every track (walls included) inside the area', () => {
+    for (const env of ENVIRONMENTS) {
+      for (const def of env.tracks) {
+        const b = compileTrack(def).bounds;
+        expect(b.minX).toBeGreaterThan(0.1);
+        expect(b.minY).toBeGreaterThan(0.1);
+        expect(b.maxX).toBeLessThan(env.area.w - 0.1);
+        expect(b.maxY).toBeLessThan(env.area.d - 0.1);
+      }
+    }
+  });
+
+  it('keep every prop off the road and its barrier (footprint, rotation ignored with a margin)', () => {
+    for (const env of ENVIRONMENTS) {
+      for (const def of env.tracks) {
+        const t = compileTrack(def);
+        for (const p of env.props) {
+          const margin = p.rot ? Math.max(p.w, p.d) * 0.25 : 0;
+          for (const c of t.centre) expect(rectDistance(c[0], c[1], p.x, p.y, p.w + margin, p.d + margin)).toBeGreaterThan(def.width / 2 + 0.06);
+        }
+      }
+    }
+  });
+
+  it('keep every prop inside the area', () => {
+    for (const env of ENVIRONMENTS) {
+      for (const p of env.props) {
+        expect(p.x - p.w / 2).toBeGreaterThanOrEqual(0);
+        expect(p.y - p.d / 2).toBeGreaterThanOrEqual(0);
+        expect(p.x + p.w / 2).toBeLessThanOrEqual(env.area.w);
+        expect(p.y + p.d / 2).toBeLessThanOrEqual(env.area.d);
+      }
+    }
+  });
+
+  it('give every surface a colour and put carpet on part of the kids-room track', () => {
+    for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of def.surfaces ?? []) expect(env.colours.surfaces[s.surface]).toBeDefined();
+    const t = compileTrack(ENVIRONMENTS[0]!.tracks[0]!);
+    const kinds = new Set(t.centre.map((c) => surfaceAt(t, c[0], c[1])));
+    expect(kinds).toEqual(new Set(['floor', 'carpet']));
+  });
+});
+
+describe('surfaces', () => {
+  it('carpet is slower than floor and grips a little more', () => {
+    expect(SURFACES.carpet.speed).toBeLessThan(SURFACES.floor.speed);
+    expect(SURFACES.carpet.drag).toBeGreaterThan(SURFACES.floor.drag);
+    expect(SURFACES.carpet.grip).toBeGreaterThan(SURFACES.floor.grip);
+  });
+
+  it('surfaceAt picks the last patch containing the point, else the base', () => {
+    const t = compileTrack({ id: 'x', width: 1, gates: 2, points: [[0, 0], [4, 0], [4, 4], [0, 4]], surfaces: [{ surface: 'carpet', rect: [0, 0, 2, 2] }, { surface: 'floor', rect: [1, 1, 2, 2] }] });
+    expect(surfaceAt(t, 0.5, 0.5)).toBe('carpet');
+    expect(surfaceAt(t, 1.5, 1.5)).toBe('floor');
+    expect(surfaceAt(t, 2, 0)).toBe('carpet');
+    expect(surfaceAt(t, 3, 3)).toBe('floor');
+    expect(compileTrack({ id: 'y', width: 1, gates: 2, points: [[0, 0], [4, 0], [4, 4]], base: 'carpet' }).base).toBe('carpet');
+  });
+});
+
+describe('assists', () => {
+  it('auto-throttle accelerates unless the player brakes; off leaves the input alone', () => {
+    const on = newRace({ seed: 1, autoThrottle: true });
+    const off = newRace({ seed: 1 });
+    expect(assisted(on, { steer: 0.5, throttle: 0, brake: 0 })).toEqual({ steer: 0.5, throttle: 1, brake: 0 });
+    expect(assisted(on, { steer: 0, throttle: 0, brake: 1 })).toEqual({ steer: 0, throttle: 0, brake: 1 });
+    expect(assisted(off, { steer: 0, throttle: 0, brake: 0 })).toEqual({ steer: 0, throttle: 0, brake: 0 });
+    expect(off.autoThrottle).toBe(false);
+  });
+});

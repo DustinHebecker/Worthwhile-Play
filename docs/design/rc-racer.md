@@ -1,12 +1,17 @@
 # RC-Racer — design (R0)
 
-Status: draft for owner and orchestrator review (2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
-Decision record: `docs/adr/0022-rc-racing.md` (proposal).
+Status: R0 merged (#168), R1 in review (#169), 2026-12-23. Package `packages/games/rc-racer`, game id `rc-racer`.
+Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
 
 - 2026-12-23, idea: "Dieser soll ein 3D Rennspiel erstellen. Idee, kleine ferngesteuerte Autos die in verschiedenen Umgebungen für rennen gefahren werden (Garten, Baustelle, Kinderzimmer, Straße, Dachboden, Feld, Bad, Fabrik, etc.) es sind verschiedene Autos zur Auswahl mit jeweils leicht anderem Fahrverhalten."
 - 2026-12-23: "Grafik selbst erzeugt keine externen Grafiken. Name RC-Racer. Es gibt rennen mit Booster im Mario cart style (schneller, springen, öl, Rakete, etc) mit etwas mehr Realismus als Mario Kart. Autos können modifiziert werden. Verschiedene Perspektiven möglich."
+
+Transcript events (this session, for verification): idea — the orchestrator's brief; graphics/name/boosters/mods/
+perspectives — `d2154e62-17d3-8faa-8401-cc86518e3daf` (07:04:33Z); R0 answers — `8bcf0567-aa39-4abb-8f42-fbb0ef2504d0`
+(07:11:41Z); "Du musst nicht jede Kleinigkeit nachfragen. Versuche möglichst autonom zu arbeiten" —
+`9df56d6c-88ff-8f60-8f88-83fc5698c29f` (07:12:38Z).
 
 - 2026-12-23, answers to the R0 questions: name "RC-Racer behalten"; booster pickups "Beides als Einstellung" (fixed
   visible pads as the default, seeded random with equal odds selectable); after R2 "Booster zuerst"; first environment
@@ -66,10 +71,13 @@ Base cars (all available from the start; colour is never the only distinction �
 | truck | nimble, grips | 6.4 | 10.5 | 11 | 3.8 | big wheels, tall body |
 
 Balance target: lap times of all cars within about ±5 % on every shipped track with the reference driver (a slow test).
-Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 % — to be tuned in R1 on real tracks.
+Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 %. Kids' room track (R1): best laps
+6.1 / 6.6 / 7.0 s, ±7 %; `balance.slow.test.ts` guards ±12 % until the cars are tuned against computer opponents (R2).
 
 **Modifications (owner: "Autos können modifiziert werden").** Parts are side-grades, not upgrades: each slot offers
-2–3 options that trade one property for another, so no setup is strictly best and nothing needs unlocking.
+2–3 options that trade one property for another, so no setup is strictly best. Product rules (orchestrator): every part
+is available from the start; no currency, no unlocking, no grind, no collecting; each part is a setting with its
+trade-off explained in words (e.g. tyres: grip vs. speed).
 
 | Slot | Options (draft) | Effect |
 |---|---|---|
@@ -104,6 +112,11 @@ left/right wall polylines, wall segments, gate segments and the start pose. Vali
 track: no corner tighter than 0.75 × width (offset walls cannot fold), no wall point closer than ½ width to any part of
 the centreline (no other part of the track runs through a wall), the reference driver completes laps with every car.
 
+**Building a track.** Hand-placed control points rarely pass the validation. Tracks are built from straights and arcs
+(radius ≥ 1.25 m, a short straight between two arcs that bend opposite ways), the two remaining straights solved for
+closure, the result resampled every 0.4 m into control points (a small script, kept outside the repository; the
+coordinates are data in `src/environments/`). This guarantees the validation by construction.
+
 Environment = track(s) + surface palette + landmark props (procedural low-poly in code: a bed, building blocks, a rug,
 a cushion fort in the kids' room; flower pots, a hose and a watering can in the garden; pallets, a cable drum and a
 wheelbarrow on the building site; …) + one twist (carpet vs. tiles, puddles, gravel, ramps, conveyor belts in the
@@ -117,7 +130,8 @@ Surfaces (data): `{ grip, drag, speed }` multipliers (spike: one default surface
 - Gates must be passed in order; a gate counts only when the car's motion crosses it in the driving direction
   (`crossesForward`). Crossing gate 0 with all other gates passed completes a lap. Reversing over the line and back
   does not count (tested).
-- Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 1 / 3 / 5.
+- Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 3 / 5 / 8 (default 5; a kids'
+  room lap takes 6–7 s).
 - A safety cap of 60 minutes ends a race that nobody finishes.
 
 ## 6. Boosters (owner: "Booster im Mario cart style … mit etwas mehr Realismus")
@@ -132,10 +146,20 @@ Physical, not cartoon: every effect acts through the vehicle model, nothing tele
 | Rocket | flies straight ahead along the car's heading, bounces off walls once, hits the first car in its path: that car spins (yaw impulse) and loses most speed; no homing |
 | (later) Bumper | a short push-out shield |
 
-Product rules: no item lottery tied to position (no rubber-banding "luck"), no item reward outside the race. Pickups are
-deterministic: fixed visible pads by default, or a seeded random pick with equal odds regardless of position (race
-setting, owner Q2). Boosters are off in time trial and can
-be switched off for plain races.
+Product rules (orchestrator, 2026-12-23, binding for this design):
+- **What you see is what you get.** Boosters are visible, fixed pads or pickups with a known, shown effect. No item box
+  with hidden contents, no roulette: that would be a variable-ratio reward, which the product rules exclude.
+- Same rules for the player and the computer drivers; no item reward outside the race; no catch-up luck.
+- No opponent attacks that frustrate through chance. The rocket (asked for by the owner) is deterministic and visible:
+  it flies straight from a pad's known position, can be seen and dodged, and obeys the same physics for everyone.
+- Nothing looks like or is named after Mario Kart (no mushrooms, shells, bananas; own names and shapes).
+- **Random pickups (owner Q2 "Beides als Einstellung"; orchestrator decision 2026-12-23, 08:10Z, after verifying the
+  owner event):** allowed as an **opt-in race setting** under these conditions — the default stays "fixed visible pads";
+  the draw comes from the race seed (rng state in the race state); equal odds for every position and gap, the same
+  rules for player and computer drivers; the drawn booster is shown and named at once; no roulette animation that
+  builds suspense around the draw; no meta reward (nothing is collected or unlocked). This is game chance like dice or
+  dealing cards, not a variable-ratio reward loop.
+- Boosters are off in time trial and can be switched off for plain races.
 
 ## 7. AI drivers (`src/ai.ts`, pure)
 
@@ -160,7 +184,8 @@ per device:
 5. **Driver's stand** — a fixed point beside the track, the camera turns to follow the car, like holding a real remote
    control. Steering stays car-relative (left = car's left); an optional "screen-relative steering" assist can come later.
 
-Reduced motion: no speed-dependent field of view, no camera shake, slower camera follow, high chase as default.
+Reduced motion: no speed-dependent field of view, no camera shake, slower camera follow, high chase as default (a calm
+camera is the default with reduced motion — orchestrator rule).
 Portrait screens use a higher camera so the road fills the view.
 
 ## 9. Controls and assists
@@ -182,7 +207,10 @@ while driving. `restore` never changes the state; a restored race starts paused 
 ## 11. Performance budget
 
 - Target: 60 fps on a Pixel 7-class phone at quality "auto"; simulation ≤ 1 ms per tick for 6 cars.
-- Quality settings: resolution scale (0.6 / 0.8 / 1.0 of device pixels, DPR capped at 2), shadows on/off, antialias.
+- Quality settings: resolution scale (0.6 / 1.0 of device pixels, DPR capped at 2), shadows on/off.
+- **Phone default (orchestrator: SwiftShader numbers are not representative):** "automatic" starts with the light preset
+  (0.6 resolution, no shadows) on touch devices and with the high preset elsewhere; slow first seconds drop to light.
+  A measurement on a real phone GPU is still open: this container has no GPU; to be done on the preview deployment.
 - Rendering pauses when the page is hidden or the game is paused; the simulation never depends on frame rate.
 - **Spike measurement (headless Chromium, SwiftShader software rendering — not a GPU, so absolute numbers are a lower
   bound):** desktop 1280×720 full quality 19 fps; Pixel 7 emulation full quality (DPR 2, shadows) 11 fps; Pixel 7
@@ -206,8 +234,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 ## 13. Increments
 
 - **R0** (this): design, ADR draft, spike (one car, test track, renderer, measurements).
-- **R1**: Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras, keyboard + touch,
-  pause/save/resume, contract test and e2e, en + de (preview) or all 16 locales.
+- **R1** (done, see §15): Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras,
+  keyboard + touch, pause/save/resume, contract test and e2e, en + de as a preview.
 - **R2**: computer opponents, race mode with positions, car–car contact.
 - **R3**: boosters (after Q2), jumps (z axis).
 - **R4**: garage / modifications.
@@ -218,6 +246,33 @@ while driving. `restore` never changes the state; a restored race starts paused 
 
 - Q1 name: keep "RC-Racer".
 - Q2 booster pickups: both, as a race setting — fixed visible pads (default; each pad always gives its shown booster) or
-  a seeded random pick with equal odds for every position (no catch-up).
+  a seeded random pick with equal odds for every position (no catch-up); conditions in §6 (orchestrator decision).
 - Q3 order: boosters (R3) before modifications (R4).
 - Q4 first environment: kids' room.
+
+## 15. R1 as built (2026-12-23)
+
+- **Environment as data** (`src/environments/`): area, colours, tracks, props. Kids' room: 9.4 × 6.4 m playroom, parquet,
+  a rug (carpet patch over the chicane), bed, bookshelf, toy box, building blocks, balls, a toy drum. Room walls are
+  single planes facing inwards, so a camera behind the car outside the room is never blocked. Tests: tracks inside the
+  area, every prop off the road and its barrier, props inside the area, surfaces have colours.
+- **Surfaces**: `floor` (reference) and `carpet` (speed × 0.82, drag 1.4/s, grip × 1.1); the HUD says "Carpet: slower"
+  while on it (text, not only the colour of the rug).
+- **Start screen** (ADR 0017): car (radio, with a one-line character), laps 3/5/8, auto-throttle. `settingsOf` returns
+  all three; "Another race" repeats them. Start on the start screen goes straight to the countdown (`begin`).
+- **In-game display options** (device preferences, not state): view (behind / high / from above; C or the button;
+  reduced motion defaults to high) and graphics (automatic / high / light; automatic starts light on touch devices and
+  drops to light elsewhere when the first two seconds of driving average under ~45 fps).
+- **Loop**: rAF with an accumulator, at most 0.1 s per frame (a stalled tab never fast-forwards), stops when paused,
+  finished, hidden or without WebGL. Saves: Start, every gate, every 2 s of driving, pause, finish.
+- **Pause**: P / Esc / the button / host pause / hidden page. Resume only by the player (Continue, P, Enter on the stage);
+  host `resume()` never restarts the race. A restored running race shows "Your race was saved here".
+- **Finish**: results panel with total time and the lap list (best lap marked with ★ and the word "best"), polite
+  announcements for start, every lap, final lap and finish; `finished({ outcome: 'completed', stats: { timeMs, bestLapMs } })`
+  once, not again after restoring a finished race.
+- **Touch**: steering ◀ ▶ on the inline-start side (arrows keep their physical order in RTL), ▲ ▼ on the inline-end side,
+  64 px (48 px with a fine pointer), pointer capture so a thumb sliding off still releases cleanly.
+- **No WebGL**: a translated message instead of the stage; nothing crashes (jsdom contract tests run this path).
+- **Bundle**: game chunk 572 kB / 144 kB gzip, lazily loaded; the shell does not contain three.js.
+- **Tests**: 60 unit/property/view/contract tests + 1 slow balance test; e2e (desktop + Pixel 7): resume after reload
+  while paused mid-race, WebGL renders, auto-throttle drives, hidden page pauses.

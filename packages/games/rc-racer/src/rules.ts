@@ -3,11 +3,11 @@
  * counting. The view drives `step` at 60 Hz and interpolates for rendering; tests drive it directly.
  */
 import { CAR_IDS, carSpec, type CarId } from './cars';
-import { DEFAULT_SURFACE, stepBody, crossesForward, HZ, type CarBody, type DriveInput } from './physics';
-import { compileTrack, type CompiledTrack, type TrackDef } from './track';
-import { TEST_LOOP } from './tracks/test-loop';
+import { ENVIRONMENTS, type Environment } from './environments';
+import { stepBody, crossesForward, HZ, type CarBody, type DriveInput } from './physics';
+import { compileTrack, surfaceAt, SURFACES, type CompiledTrack, type TrackDef } from './track';
 
-export const TRACKS: readonly TrackDef[] = [TEST_LOOP];
+export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
 export type TrackId = string;
 export const TRACK_IDS: readonly TrackId[] = TRACKS.map((t) => t.id);
 
@@ -15,16 +15,22 @@ const compiled = new Map<string, CompiledTrack>();
 export function trackById(id: TrackId): CompiledTrack {
   let track = compiled.get(id);
   if (!track) {
-    track = compileTrack(TRACKS.find((t) => t.id === id) ?? TEST_LOOP);
+    track = compileTrack(TRACKS.find((t) => t.id === id) ?? (TRACKS[0] as TrackDef));
     compiled.set(id, track);
   }
   return track;
 }
 
+/** The environment a track belongs to. */
+export function environmentOf(id: TrackId): Environment {
+  return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
+}
+
 export const STATE_VERSION = 1;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
-export const LAP_CHOICES = [1, 3, 5] as const;
+export const LAP_CHOICES = [3, 5, 8] as const;
+export const DEFAULT_LAPS = 5;
 export const MAX_TICKS = 60 * 60 * HZ;
 
 export type Phase = 'ready' | 'countdown' | 'running' | 'finished';
@@ -50,6 +56,8 @@ export interface RaceState {
   player: CarState;
   /** Tick at which each completed lap ended. */
   lapEnds: number[];
+  /** Auto-throttle assist: the car accelerates by itself; the player steers and brakes (applied to the input). */
+  autoThrottle: boolean;
 }
 
 export interface RaceOptions {
@@ -57,12 +65,13 @@ export interface RaceOptions {
   track?: TrackId;
   car?: CarId;
   laps?: number;
+  autoThrottle?: boolean;
 }
 
 export function newRace(options: RaceOptions): RaceState {
   const trackId = options.track !== undefined && TRACK_IDS.includes(options.track) ? options.track : (TRACK_IDS[0] as TrackId);
   const car = options.car !== undefined && CAR_IDS.includes(options.car) ? options.car : (CAR_IDS[0] as CarId);
-  const laps = options.laps !== undefined && (LAP_CHOICES as readonly number[]).includes(options.laps) ? options.laps : 3;
+  const laps = options.laps !== undefined && (LAP_CHOICES as readonly number[]).includes(options.laps) ? options.laps : DEFAULT_LAPS;
   const track = trackById(trackId);
   return {
     v: STATE_VERSION,
@@ -73,8 +82,15 @@ export function newRace(options: RaceOptions): RaceState {
     countdown: 0,
     tick: 0,
     player: { car, x: track.start.x, y: track.start.y, h: Math.atan2(track.start.dy, track.start.dx), vx: 0, vy: 0, w: 0, nextGate: 0, lap: 0 },
-    lapEnds: []
+    lapEnds: [],
+    autoThrottle: options.autoThrottle === true
   };
+}
+
+/** The input the simulation sees after assists: auto-throttle accelerates unless the player brakes. */
+export function assisted(state: RaceState, input: DriveInput): DriveInput {
+  if (!state.autoThrottle || input.brake > 0) return input;
+  return { ...input, throttle: 1 };
 }
 
 /** Player pressed start: begin the countdown (only from `ready`). */
@@ -95,7 +111,7 @@ export function step(state: RaceState, input: DriveInput): RaceState {
   const car: CarState = { ...state.player };
   const px = car.x;
   const py = car.y;
-  stepBody(car, spec, input, DEFAULT_SURFACE, track.walls);
+  stepBody(car, spec, assisted(state, input), SURFACES[surfaceAt(track, px, py)], track.walls);
   const tick = state.tick + 1;
   let lapEnds = state.lapEnds;
   let phase: Phase = state.phase;
@@ -150,6 +166,7 @@ export function isValidState(value: unknown): value is RaceState {
     // Completed laps follow from laps started.
     if (ends.length !== Math.max(0, p.lap - 1)) return false;
     if ((value.phase === 'finished') !== (p.lap > laps || value.tick >= MAX_TICKS)) return false;
+    if (typeof value.autoThrottle !== 'boolean') return false;
     return true;
   } catch {
     return false;
