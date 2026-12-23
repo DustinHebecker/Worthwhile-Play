@@ -342,6 +342,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **State version 3**: per car `boost` (held, turbo, z, vz, slick, spin); race `pickups`, `pads` (refill ticks),
   `oil`, `rockets`, `rng`. `migrateState` from version 2 adds boosters-off fields (the race continues exactly as it
   was), from version 1 as before (R1 layout).
+  `metadata.stateVersion` must rise with `STATE_VERSION`: the host only migrates when it does (`test/saves.test.ts` loads
+  saves of every version through the host's own `interpretSave`).
 - **Tests**: effects, the jump arc, use rules, rocket flight/bounce/expiry/no tunnelling, hits and immunity, oil,
   pads on the road, pickup and refill, a fair and reproducible random draw (400 seeds, every car index), boosters off
   in time trials, spring over oil, a rocket hit in a race, computer decisions, a full 4-car race with boosters stays
