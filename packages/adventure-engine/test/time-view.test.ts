@@ -301,6 +301,25 @@ describe('waiting and resetting', () => {
     expect(mc.timers).toEqual([]);
   });
 
+  it('N and P are found on any keyboard layout: by the Latin letter typed, else by the physical key', () => {
+    const v = setup();
+    v.at('duct-door', 'use');
+    const press = (key: string, code: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true }));
+    // Cyrillic: the key beside B types т, but it is N.
+    press('т', 'KeyN');
+    expect(v.beat()).toBe(1);
+    // A Latin layout that has another letter there: what is typed counts.
+    press('b', 'KeyN');
+    expect(v.beat()).toBe(1);
+    press('n', 'KeyB');
+    expect(v.beat()).toBe(2);
+    // Arabic P: time runs, and stops again.
+    press('ح', 'KeyP');
+    expect(mc.timers.length).toBeGreaterThan(0);
+    press('ح', 'KeyP');
+    expect(mc.timers).toEqual([]);
+  });
+
   it('the keys N and P do nothing with a modifier, while typing, outside a time room, or while paused', () => {
     const v = setup();
     const press = (init: KeyboardEventInit, target: EventTarget = document) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
