@@ -114,6 +114,11 @@ export interface Scene {
   readonly onEnter?: readonly Rule[];
   /** Whether the map may travel to and from this scene once visited (default true). */
   readonly map?: boolean;
+  /**
+   * Everything in this picture has to be seen at once (a street plan, a table that is laid): on a phone it is drawn as
+   * narrow as its places allow instead of 640 px wide, and a place's actions open below it, as in time rooms.
+   */
+  readonly whole?: true;
   /** Adventures with eras: the era this scene belongs to (required there, forbidden elsewhere). */
   readonly era?: Id;
   /** The place this scene shows; the same location in other eras is another scene (`(location, era) → scene`). */
