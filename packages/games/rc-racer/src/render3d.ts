@@ -49,7 +49,8 @@ export interface Pose {
 
 export interface RaceRenderer {
   readonly canvas: HTMLCanvasElement;
-  render(prev: Pose, cur: Pose, alpha: number, speed: number): void;
+  /** Draws every car between its previous and current pose; the camera follows car 0 (the player). */
+  render(prev: readonly Pose[], cur: readonly Pose[], alpha: number, speed: number): void;
   resize(width: number, height: number): void;
   setQuality(q: RenderQuality): void;
   setCamera(mode: CameraMode): void;
@@ -60,11 +61,18 @@ export interface RendererOptions {
   readonly reducedMotion: boolean;
   readonly quality: RenderQuality;
   readonly camera: CameraMode;
-  readonly carColour: number;
 }
 
-/** Car body colours (shape, not colour, tells the cars apart — see `buildCar`). */
+/** One car to draw: its model and body colour. */
+export interface CarLook {
+  readonly spec: CarSpec;
+  readonly colour: number;
+}
+
+/** The player's body colour by model (shape, not colour, tells the models apart — see `buildCar`). */
 export const CAR_COLOURS: Readonly<Record<string, number>> = { buggy: 0xe8b020, racer: 0xd23c3c, truck: 0x2f7fd1 };
+/** Computer drivers' body colours by grid order (distinct from the player's colours). */
+export const OPPONENT_COLOURS: readonly number[] = [0x7b5ea7, 0x2a9d8f, 0xf08c2e];
 
 const lerpAngle = (a: number, b: number, t: number): number => {
   let d = b - a;
@@ -215,7 +223,7 @@ const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: numbe
   overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 0.2 }
 };
 
-export function createRaceRenderer(env: Environment, track: CompiledTrack, spec: CarSpec, options: RendererOptions): RaceRenderer {
+export function createRaceRenderer(env: Environment, track: CompiledTrack, looks: readonly CarLook[], options: RendererOptions): RaceRenderer {
   const canvas = document.createElement('canvas');
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
@@ -326,8 +334,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, spec:
     }
   }
 
-  const car = buildCar(spec, options.carColour);
-  scene.add(car);
+  const carMeshes = looks.map((l) => buildCar(l.spec, l.colour));
+  for (const m of carMeshes) scene.add(m);
 
   const camera = new PerspectiveCamera(60, 1, 0.02, 60);
   const camPos = new Vector3();
@@ -349,12 +357,25 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, spec:
 
   return {
     canvas,
-    render(prev, cur, alpha, speed) {
-      const x = prev.x + (cur.x - prev.x) * alpha;
-      const y = prev.y + (cur.y - prev.y) * alpha;
-      const h = lerpAngle(prev.h, cur.h, alpha);
-      car.position.set(x, 0, -y);
-      car.rotation.y = h;
+    render(prevPoses, curPoses, alpha, speed) {
+      let x = 0;
+      let y = 0;
+      let h = 0;
+      carMeshes.forEach((mesh, i) => {
+        const prev = prevPoses[i];
+        const cur = curPoses[i];
+        if (!prev || !cur) return;
+        const cx = prev.x + (cur.x - prev.x) * alpha;
+        const cy = prev.y + (cur.y - prev.y) * alpha;
+        const ch = lerpAngle(prev.h, cur.h, alpha);
+        mesh.position.set(cx, 0, -cy);
+        mesh.rotation.y = ch;
+        if (i === 0) {
+          x = cx;
+          y = cy;
+          h = ch;
+        }
+      });
       const v = VIEW[mode];
       const tilt = mode !== 'overhead';
       // Reduced motion: farther, higher and slower to follow. Portrait: much higher and looking farther ahead, so the

@@ -40,10 +40,24 @@ export function curvatureAt(track: CompiledTrack, i: number, span = 3): number {
   return den > 1e-9 ? (2 * cross) / den : 0;
 }
 
-export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL): DriveInput {
+/** Computer drivers per difficulty (honest: only pace, corner speed and line; same physics and cars as the player). */
+export const SKILLS = {
+  easy: { lookAhead: 5, pace: 0.75, cornerGrip: 0.65 },
+  medium: { lookAhead: 5, pace: 0.87, cornerGrip: 0.82 },
+  hard: { lookAhead: 5, pace: 0.98, cornerGrip: 1.0 }
+} as const satisfies Readonly<Record<string, DriverSkill>>;
+
+/**
+ * Driving input towards a look-ahead point on the centreline, shifted sideways by `lane` metres (positive = left of the
+ * driving direction; needs the track's tangents), with a speed target from the upcoming curvature.
+ */
+export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
   const m = track.centre.length;
   const i = nearestSample(track, car.x, car.y);
-  const target = track.centre[(i + skill.lookAhead) % m] as readonly [number, number];
+  const ti = (i + skill.lookAhead) % m;
+  const c = track.centre[ti] as readonly [number, number];
+  const t = lane !== 0 ? (track.tangent[ti] as readonly [number, number]) : ([1, 0] as const);
+  const target = [c[0] - t[1] * lane, c[1] + t[0] * lane] as const;
   const desired = Math.atan2(target[1] - car.y, target[0] - car.x);
   const err = wrapAngle(desired - car.h);
   // Positive steer turns right (clockwise), i.e. towards negative angle error.

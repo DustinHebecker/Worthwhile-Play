@@ -19,6 +19,11 @@ export interface TrackDef {
   readonly surfaces?: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
   /** Surface outside every patch. Default `floor`. */
   readonly base?: SurfaceId;
+  /**
+   * Kept only so that saves made with an earlier layout of the same track resume exactly (same gates); never offered
+   * for new races.
+   */
+  readonly legacy?: boolean;
 }
 
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */

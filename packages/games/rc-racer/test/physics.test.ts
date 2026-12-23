@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CARS, carSpec } from '../src/cars';
-import { collide, crossesForward, DEFAULT_SURFACE, drive, DT, move, NO_INPUT, stepBody, substeps, type CarBody } from '../src/physics';
+import { collide, crossesForward, DEFAULT_SURFACE, drive, DT, moveAll, NO_INPUT, substeps, type CarBody } from '../src/physics';
 import type { Segment } from '../src/track';
 
 const body = (over: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...over });
@@ -126,7 +126,7 @@ describe('walls', () => {
         fc.double({ min: 0.1, max: Math.PI - 0.1, noNaN: true }),
         (x, speed, angle) => {
           const car = body({ x, y: 0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
-          for (let i = 0; i < 60; i++) move(car, buggy.radius, [wall], DT);
+          for (let i = 0; i < 60; i++) moveAll([car], [buggy.radius], [wall], DT);
           expect(car.y).toBeLessThanOrEqual(1 - buggy.radius + 1e-9);
         }
       )
@@ -144,7 +144,8 @@ describe('walls', () => {
         ];
         const car = body({ vx: 8 });
         for (const input of inputs) {
-          stepBody(car, carSpec('racer'), input, DEFAULT_SURFACE, box);
+          drive(car, carSpec('racer'), input, DEFAULT_SURFACE, DT);
+          moveAll([car], [carSpec('racer').radius], box, DT);
           expect(Math.abs(car.x)).toBeLessThan(1);
           expect(Math.abs(car.y)).toBeLessThan(1);
         }

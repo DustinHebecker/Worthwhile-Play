@@ -4,8 +4,14 @@ import { autopilot, curvatureAt } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { NO_INPUT, type DriveInput } from '../src/physics';
 import { ENVIRONMENTS } from '../src/environments';
-import { COUNTDOWN_TICKS, environmentOf, isValidState, lapTimes, MAX_TICKS, newRace, startCountdown, step, trackById, TRACKS, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, environmentOf, isValidState, lapTimes, MAX_TICKS, newRace, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
 import { compileTrack, nearestSample } from '../src/track';
+
+const P = (s: RaceState): CarState => s.cars[0]!;
+/** The state with the player's car changed (other cars kept). */
+const withP = (s: RaceState, patch: Record<string, unknown>): unknown => ({ ...s, cars: [{ ...s.cars[0]!, ...patch }, ...s.cars.slice(1)] });
+/** A time trial (player alone), as R1 had it. */
+const solo = (o: Parameters<typeof newRace>[0]): RaceState => newRace({ mode: 'time', ...o });
 
 const toGo = (s: RaceState): RaceState => {
   let r = startCountdown(s);
@@ -17,7 +23,7 @@ const drive = (s: RaceState, ticks: number, input?: (s: RaceState) => DriveInput
   let r = s;
   for (let i = 0; i < ticks && r.phase !== 'finished'; i++) {
     const track = trackById(r.track);
-    r = step(r, input ? input(r) : autopilot(r.player, carSpec(r.player.car), track));
+    r = step(r, input ? input(r) : autopilot(P(r), carSpec(P(r).car), track));
   }
   return r;
 };
@@ -56,39 +62,39 @@ describe('tracks', () => {
 
 describe('race flow', () => {
   it('starts ready, ignores input until the countdown has run, then starts the clock at 0', () => {
-    const s = newRace({ seed: 1 });
+    const s = solo({ seed: 1 });
     expect(s.phase).toBe('ready');
     expect(step(s, { steer: 0, throttle: 1, brake: 0 })).toBe(s);
     const c = startCountdown(s);
     expect(c.phase).toBe('countdown');
     expect(startCountdown(c)).toBe(c);
     const moved = step(c, { steer: 0, throttle: 1, brake: 0 });
-    expect(moved.player).toEqual(c.player);
+    expect(moved.cars).toEqual(c.cars);
     const go = toGo(s);
     expect(go.phase).toBe('running');
     expect(go.tick).toBe(0);
   });
 
   it('completes the chosen number of laps with the autopilot and records increasing lap ends (all cars: balance.slow)', () => {
-    const r = drive(toGo(newRace({ seed: 2, car: 'buggy', laps: 3 })), 60 * 180);
+    const r = drive(toGo(solo({ seed: 2, car: 'buggy', laps: 3 })), 60 * 180);
     expect(r.phase).toBe('finished');
-    expect(r.lapEnds.length).toBe(3);
+    expect(P(r).lapEnds.length).toBe(3);
     expect(lapTimes(r).every((t) => t > 60)).toBe(true);
-    expect(r.lapEnds[2]).toBe(r.tick);
+    expect(P(r).lapEnds[2]).toBe(r.tick);
     expect(isValidState(r)).toBe(true);
     // Finished races ignore further input.
     expect(step(r, { steer: 1, throttle: 1, brake: 0 })).toBe(r);
   });
 
   it('cannot skip gates: reversing over the line and back does not count a lap', () => {
-    let r = toGo(newRace({ seed: 3, laps: 3 }));
+    let r = toGo(solo({ seed: 3, laps: 3 }));
     r = drive(r, 40, () => ({ steer: 0, throttle: 1, brake: 0 }));
-    expect(r.player.lap).toBe(1);
-    expect(r.player.nextGate).toBe(1);
+    expect(P(r).lap).toBe(1);
+    expect(P(r).nextGate).toBe(1);
     r = drive(r, 240, () => ({ steer: 0, throttle: 0, brake: 1 }));
     r = drive(r, 120, () => ({ steer: 0, throttle: 1, brake: 0 }));
-    expect(r.player.lap).toBe(1);
-    expect(r.lapEnds).toEqual([]);
+    expect(P(r).lap).toBe(1);
+    expect(P(r).lapEnds).toEqual([]);
   });
 
   it('is deterministic: the same inputs give the same state (property)', () => {
@@ -115,8 +121,10 @@ describe('race flow', () => {
         }
         // Still within half a width of the centreline (walls hold).
         const t = trackById(r.track);
-        const c = t.centre[nearestSample(t, r.player.x, r.player.y)] as readonly [number, number];
-        expect(Math.hypot(c[0] - r.player.x, c[1] - r.player.y)).toBeLessThan(t.width / 2);
+        for (const car of r.cars) {
+          const c = t.centre[nearestSample(t, car.x, car.y)] as readonly [number, number];
+          expect(Math.hypot(c[0] - car.x, c[1] - car.y)).toBeLessThan(t.width / 2);
+        }
       }),
       { numRuns: 30 }
     );
@@ -158,28 +166,37 @@ describe('isValidState', () => {
       null,
       42,
       [],
-      { ...s, v: 2 },
+      { ...s, v: 1 },
+      { ...s, v: 3 },
+      { ...s, mode: 'cup' },
+      { ...s, difficulty: 'insane' },
+      { ...s, cars: [] },
+      { ...s, cars: s.cars.slice(0, 1) },
+      { ...s, mode: 'time' },
+      { ...s, cars: 'x' },
+      { ...s, cars: [s.cars[0], { ...s.cars[1]!, lane: 0.5 }, s.cars[2], s.cars[3]] },
+      withP(s, { lane: 0.1 }),
       { ...s, track: 'nope' },
       { ...s, laps: 4 },
       { ...s, phase: 'flying' },
       { ...s, phase: 'countdown', countdown: 0 },
       { ...s, countdown: 5 },
       { ...s, tick: -1 },
-      { ...s, player: { ...s.player, car: 'tank' } },
-      { ...s, player: { ...s.player, x: Number.NaN } },
-      { ...s, player: { ...s.player, x: 1e9 } },
-      { ...s, player: { ...s.player, nextGate: 99 } },
-      { ...s, lapEnds: [1] },
+      withP(s, { car: 'tank' }),
+      withP(s, { x: Number.NaN }),
+      withP(s, { x: 1e9 }),
+      withP(s, { nextGate: 99 }),
+      withP(s, { lapEnds: [1] }),
       { ...s, phase: 'finished' },
-      { ...s, player: null },
-      { ...s, player: { ...s.player, h: 5 } },
-      { ...s, player: { ...s.player, vx: 101 } },
-      { ...s, player: { ...s.player, vy: -101 } },
-      { ...s, player: { ...s.player, w: 1000 } },
-      { ...s, lapEnds: 'x' },
-      { ...s, tick: 100, lapEnds: [10, 20, 30, 40, 50, 60], player: { ...s.player, lap: 6 } },
-      { ...s, tick: 100, phase: 'running', lapEnds: [10], player: { ...s.player, lap: 1 } },
-      { ...s, tick: 100, phase: 'running', lapEnds: [10, 5], player: { ...s.player, lap: 3 } },
+      { ...s, cars: [null, ...s.cars.slice(1)] },
+      withP(s, { h: 5 }),
+      withP(s, { vx: 101 }),
+      withP(s, { vy: -101 }),
+      withP(s, { w: 1000 }),
+      withP(s, { lapEnds: 'x' }),
+      withP({ ...s, tick: 100 }, { lapEnds: [10, 20, 30, 40, 50, 60], lap: 6 }),
+      withP({ ...s, tick: 100, phase: 'running' }, { lapEnds: [10], lap: 1 }),
+      withP({ ...s, tick: 100, phase: 'running' }, { lapEnds: [10, 5], lap: 3 }),
       { ...s, autoThrottle: 'yes' },
       { ...s, autoThrottle: undefined }
     ];
