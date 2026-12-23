@@ -1,6 +1,6 @@
 # Adventure C — concept: a secret agent nobody has ever seen
 
-Status: **started with increment C1** (2026-12-22): the owner asked for a third adventure "with a secret agent at its core", read the plan and said to begin. No open point of section 9 was answered separately, so C1 follows the recommendations there; each can still be changed after the owner's play test, which is what C1 is for. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
+Status: **started with increment C1** (2026-12-22): the owner asked for a third adventure "with a secret agent at its core", read the plan and said to begin. No open point of section 9 was answered separately, so C1 follows the recommendations there; each can still be changed after the owner's play test, which is what C1 is for. On 2026-12-23 the owner asked to go on with C at once and to correct later, so **C2 (chapters 3–6) was written before that play test**. The engine, the rules of fairness, the text rules, the controls and the tests of `docs/design/adventures.md` apply unchanged unless this document says otherwise.
 
 Id: `adventure-c`. Working title: ***Agent Nobody* / *Agent Niemand***. A first web search (2026-12-22) found no game or novel of that name; it is not a trademark search. The earlier working title *The Dead Letter Office* was dropped: a game called *Dead Letter Dept.* came out in 2025.
 
@@ -89,6 +89,18 @@ About 18 k English words and 3½–4 hours of play. That time is an estimate: it
 - **Numbers**: 5.5 k English words (1.85 k per chapter, more than the 1.3 k planned: a new cast has to be introduced), 1 731 states, shortest solution 42 actions, golden walkthrough 65.
 - **Found on the way**: the checker reported dialogue nodes at the end of a longer chain as unreachable (it took a new node from its queue for every comparison); fixed with a test.
 
+### As built: C2 (chapters 3–6)
+
+- **Chapter 3, the night train** (`train.ts`, scenes `platform`, `wagon`). Planning without a clock: every door takes one minute, and the conductor goes one place further on his round (seat, five, six, seven, eight, lamp, then back along the corridor). Whoever is where he goes *next* is taken back to seven. Compartments six and eight are open to you only after he has been there, so the way through is to walk behind him: stay in seven, scissors from five, your peg from his board, back to seven. The lady believes that you are Nobody once the board says you are not on the train. Being caught costs the round and never a thing or a clue (exhaustive test over all reachable positions).
+- **Chapter 4, the luggage van** (scene `van`). Duel P1, umbrella against walking stick: lunge, sweep, hook, each with its own counter (`duel` with `on` and `blocks`). Three torn second halves, only the toothed edge fits. A light signal is looked up across both halves; the second one was torn from a book lying the other way up, so its lines count from the bottom (one of four labels; the plain reading leads to another one, which says why it is wrong). Nobody leaves without having asked who hired the gentleman: chapter 5 needs it, and he stays on the train.
+- **Chapter 5, the spa** (`spa.ts`, scenes `bath-cabin`, `pump-room`, `music-room`). Two covers in one house (§ 2.1, rules 1 and 2). Everybody who has met you remembers one cover (`known-*`); going into a room as somebody else than the people in it know ends the day. The famous third spring makes the whole house forget the day overnight, so a wrong plan costs one night and nothing else. Guests only get a glass, tuners only get to the piano, and the consul is with the one in the morning and with the other in the afternoon.
+- **Chapter 6, the marked copy** (`copy.ts`, scenes `tea-kitchen`, `long-corridor`). Of 27 ways to fill three trays exactly one proves anything: the versions differ, and nobody is told of a place where they can see on Sunday that it is not true. The four menu lines that send the slips off are the same sentence, so the menu gives nothing away; the messenger says what is wrong with a plan that proves nothing.
+- **Ending** `marked-end` is provisional. The ending of C1 (`ticket-end`) is gone; a save that stood there goes on at the platform (content version 2, `migrations.ts`). All 1 731 reachable version-1 states were migrated and can be finished.
+- **Planted, not used yet**: the man with yesterday's newspaper (chapter 7 is his); the dog without a label; the borrowed scissors; the light book itself; whoever pays in unused postage stamps has a drawer full of them; the registrar does not write on Sundays; the choir and its parrots.
+- **For the writers of later chapters (spoilers)**: the sentence that comes back went through the *director's* room. That is true and still misleads: she dictates what goes into Nobody's file, and the registrar takes it down. The result proves a way, not a hand, and the text says so.
+- **Numbers**: 15.6 k English words for seven chapters (2.2 k per chapter; about a fifth of it is feedback to wrong plans, which these four puzzles need more of than C1's), 52 101 states, shortest solution 93 actions, golden walkthrough 145.
+- **Found by the checker**: the gentleman's answer could be missed for good (dead end in chapter 5); fixed by the rule above.
+
 ## 5. Fairness and the checker
 
 Everything in 2 and 3 is flags, items and clues, so today's checker covers it: no dead ends, a hint for every goal, all texts reachable. New checks for C:
@@ -123,7 +135,7 @@ No new dependency, no network, no recorded sound.
 |---|---|---|
 | C0 **(done)** | recommendations of § 9 taken as the working basis, name check of the title, ids | this document says so |
 | C1 **(built)** | engine extension; prologue and chapters 1–2, all 16 locales | the owner has played it: **the point to stop or turn**, before the rest is written |
-| C2 | chapters 3–6 (train, hotel, marked copy) | gate green, played |
+| C2 **(built)** | chapters 3–6 (train, van, spa, marked copy) | gate green, played |
 | C3 | chapters 7–10 | gate green, played |
 | C4 | chapters 11–13, both endings, `complete` | gate green, played |
 
