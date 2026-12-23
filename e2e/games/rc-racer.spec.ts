@@ -19,14 +19,12 @@ const SLOW = { timeout: 45_000 };
 test.describe.configure({ timeout: 120_000 });
 /** The countdown is over and the cars may drive. */
 const raceStarts = (page: Page) => expect(id(page, 'overlay')).toBeHidden(SLOW);
-/** The race clock in the HUD has reached `seconds`. */
-const raceReaches = (page: Page, seconds: number) =>
-  expect
-    .poll(async () => {
-      const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
-      return Number(m) * 60 + Number(s);
-    }, SLOW)
-    .toBeGreaterThanOrEqual(seconds);
+/** The race clock in the HUD, seconds. */
+const raceClock = async (page: Page): Promise<number> => {
+  const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
+  return Number(m) * 60 + Number(s);
+};
+const raceReaches = (page: Page, seconds: number) => expect.poll(() => raceClock(page), SLOW).toBeGreaterThanOrEqual(seconds);
 /** The HUD shows `text` at some moment. Checked on every frame: a car crosses a patch in less time than between two ordinary polls. */
 const hudShows = (page: Page, testId: string, text: string) =>
   page.waitForFunction(([i, want]) => (document.querySelector(`[data-testid="${i}"]`)?.textContent ?? '').includes(want as string), [testId, text], { polling: 'raf', ...SLOW });
@@ -196,8 +194,12 @@ test('rc-racer: on a touch screen the race fills the screen and two thumbs drive
   await raceReaches(page, 1);
   await touch('touchStart', [[0.2, 0.5]]);
   await expect(id(page, 'zone-left')).toHaveClass(/is-down/);
+  await raceReaches(page, (await raceClock(page)) + 0.2);
   await page.keyboard.press('p');
   await expect(id(page, 'continue-race')).toBeVisible();
+  // The pause is written a moment later than it shows: wait for the save of this very tick.
+  const paused = await raceClock(page);
+  await expect.poll(async () => Math.floor(((await saved(page)).tick * 100) / 60) / 100, SLOW).toBeCloseTo(paused, 1);
   const [car] = (await saved(page)).cars as unknown as { h: number; vx: number; vy: number }[];
   // Without automatic throttle it would still stand at exactly 0 (it may have met the barrier by now).
   expect(Math.hypot(car!.vx, car!.vy)).toBeGreaterThan(0);
