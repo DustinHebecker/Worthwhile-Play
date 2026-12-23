@@ -9,7 +9,7 @@ import { padPositions, PICKUP_MODES } from './boosters';
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { createFullScreen } from './fullscreen';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
-import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
+import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
 import { groundHeight, groundVelocity, surfaceAt } from './track';
 import { Fingers, steerTowards, touchZone, type Zone } from './touch';
@@ -27,6 +27,8 @@ export interface RcDeps {
 
 /** Ticks between throttled saves while driving (2 s). */
 export const SAVE_EVERY = 2 * HZ;
+/** Seconds of drawing after which automatic graphics judges the frame rate. */
+export const AUTO_SPAN = 1.5;
 
 /** m:ss.cc from simulation ticks. */
 export function formatTicks(ticks: number): string {
@@ -109,6 +111,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /** Auto quality: frame times of the first seconds of driving decide (once per renderer). */
   let autoSamples: number[] = [];
   let autoDecided = false;
+  /** Last level the automatic tried: −1 none, 0 light, 1 least. */
+  let autoLevel = -1;
 
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-rcr__live', 'aria-live': 'polite', 'data-testid': 'live' });
@@ -218,8 +222,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let renderer: RaceRenderer | null = null;
   let rendererKey = '';
   let webglFailed = false;
+  /** Which of the two levels the player's choice means on this device. */
+  const lightGraphics = () => quality === 'low' || (quality === 'auto' && autoStartsLight(coarse()));
   const ensureRenderer = () => {
-    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}`;
+    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}|${lightGraphics()}`;
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
     renderer = null;
@@ -229,13 +235,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), ...(i === 0 ? { mods: state.mods } : {}), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
       renderer = makeRenderer(environmentOf(state.track), trackById(state.track), looks, {
         reducedMotion: context.reducedMotion,
-        quality: quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH,
+        quality: lightGraphics() ? QUALITY_LOW : QUALITY_HIGH,
         camera
       }, padLooks());
       canvasBox.append(renderer.canvas);
       webglFailed = false;
       autoSamples = [];
       autoDecided = quality !== 'auto';
+      autoLevel = lightGraphics() ? 0 : -1;
       fit();
     } catch {
       webglFailed = true;
@@ -262,7 +269,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets, time: state.tick * DT });
+  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets, time: state.tick * DT, grounds: state.cars.map((c) => surfaceAt(trackById(state.track), c.x, c.y)), turbo: state.cars.map((c) => c.boost.turbo > 0) });
   const draw = () => {
     const p = playerOf(state);
     renderer?.render(prev, poses(state), paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy), dynamic());
@@ -449,13 +456,17 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       advance();
       acc -= DT;
     }
-    if (!autoDecided && state.phase === 'running' && dt > 0) {
+    if (!autoDecided && dt > 0) {
       autoSamples.push(dt);
-      if (autoSamples.length >= 120) {
-        autoDecided = true;
-        const avg = autoSamples.reduce((a, b) => a + b, 0) / autoSamples.length;
-        // Below ~45 fps on average: drop to the light setting for this race.
-        if (avg > 1 / 45) renderer?.setQuality(QUALITY_LOW);
+      const time = autoSamples.reduce((a, b) => a + b, 0);
+      // Judged every 1.5 s, countdown included, so a slow device is relieved before the race starts.
+      if (time >= AUTO_SPAN) {
+        const slow = time / autoSamples.length > 1 / 45;
+        autoSamples = [];
+        autoLevel++;
+        const next = [QUALITY_LOW, QUALITY_LEAST][autoLevel];
+        if (slow && next) renderer?.setQuality(next);
+        else autoDecided = true;
       }
     }
     renderHud();
@@ -565,9 +576,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   qualityBtn.addEventListener('click', () => {
     quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref;
     context.preferences?.set('quality', quality);
-    renderer?.setQuality(quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH);
+    renderer?.setQuality(lightGraphics() ? QUALITY_LOW : QUALITY_HIGH);
+    // Another level of detail needs another scene.
+    ensureRenderer();
     autoSamples = [];
     autoDecided = quality !== 'auto';
+    autoLevel = lightGraphics() ? 0 : -1;
     renderTools();
     draw();
   });

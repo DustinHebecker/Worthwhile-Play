@@ -10,6 +10,9 @@ export const STREET: Environment = {
   id: 'street',
   area: { w: 10.8, d: 11.2, h: 0 },
   colours: { sky: 0xcbd8e2, ground: 0x6d7278, wall: 0x000000, barrier: 0xe6e3da, road: 0x565b62, block: 0xb9b4a8, surfaces: { leaves: 0xb4682d, water: 0x7f9fb3 } },
+  looks: { ground: 'asphalt', road: 'asphalt', barrier: 'gloss', block: 'concrete', stripe: 0xc8382e },
+  scatter: [{ kind: 'leaf', count: 230, colour: 0xc46a28 }],
+  backdrop: 'houses',
   tracks: [
     {
       id: 'street-1',
@@ -99,29 +102,59 @@ export const STREET: Environment = {
     }
   ],
   props: [
-    // Parked car beyond the track: body, cabin and wheels.
-    { shape: 'box', x: 4.6, y: 8.9, z: 0.3, w: 4.0, d: 1.6, h: 0.55, colour: 0x3f6f9f },
-    { shape: 'box', x: 4.4, y: 8.9, z: 0.85, w: 2.1, d: 1.4, h: 0.55, colour: 0x9cc0d6 },
-    { shape: 'cylinder', axis: 'y', x: 3.3, y: 8.15, w: 0.62, d: 0.2, h: 0.62, colour: 0x22252a },
-    { shape: 'cylinder', axis: 'y', x: 5.9, y: 8.15, w: 0.62, d: 0.2, h: 0.62, colour: 0x22252a },
-    // Pavement with a house front: wall, door and windows.
-    { shape: 'box', x: 5.4, y: 10.5, w: 10.8, d: 1.2, h: 0.12, colour: 0xa9a59b },
-    { shape: 'box', x: 5.4, y: 11.1, z: 0.12, w: 10.8, d: 0.16, h: 3.0, colour: 0xc98f6b },
-    { shape: 'box', x: 7.6, y: 11.0, z: 0.12, w: 1.0, d: 0.1, h: 2.1, colour: 0x5b4330 },
-    { shape: 'box', x: 2.0, y: 11.0, z: 1.0, w: 1.3, d: 0.1, h: 1.2, colour: 0xaecbd8 },
-    { shape: 'box', x: 5.0, y: 11.0, z: 1.0, w: 1.3, d: 0.1, h: 1.2, colour: 0xaecbd8 },
-    { shape: 'box', x: 9.7, y: 11.0, z: 1.0, w: 1.3, d: 0.1, h: 1.2, colour: 0xaecbd8 },
-    // Lamp post and bins on the pavement.
-    { shape: 'cylinder', x: 6.6, y: 10.2, z: 0.12, w: 0.12, d: 0.12, h: 3.0, colour: 0x3b4248 },
-    { shape: 'sphere', x: 6.6, y: 10.2, z: 3.0, w: 0.4, d: 0.4, h: 0.4, colour: 0xf6e9b8 },
-    { shape: 'box', x: 9.0, y: 10.4, z: 0.12, w: 0.5, d: 0.5, h: 0.95, colour: 0x3f7a54 },
-    { shape: 'box', x: 9.65, y: 10.4, z: 0.12, w: 0.5, d: 0.5, h: 0.95, colour: 0x3d5f8c },
-    // Traffic island in the infield: a round bed with a tree.
-    { shape: 'cylinder', x: 5.2, y: 3.4, w: 1.8, d: 1.8, h: 0.14, colour: 0x7c9a58 },
-    { shape: 'cylinder', x: 5.2, y: 3.4, z: 0.14, w: 0.26, d: 0.26, h: 1.3, colour: 0x6b4a2b },
-    { shape: 'sphere', x: 5.2, y: 3.4, z: 1.2, w: 1.5, d: 1.5, h: 1.5, colour: 0xc7852f },
+    // Parked car beyond the track: body, cabin, wheels, lights, bumpers.
+    { shape: 'box', x: 4.6, y: 8.9, z: 0.28, w: 4.0, d: 1.6, h: 0.42, colour: 0x3f6f9f, look: 'gloss' },
+    { shape: 'box', x: 4.6, y: 8.9, z: 0.66, w: 3.7, d: 1.5, h: 0.2, colour: 0x3f6f9f, look: 'gloss' },
+    { shape: 'box', x: 4.4, y: 8.9, z: 0.84, w: 2.1, d: 1.36, h: 0.46, colour: 0x24303a, look: 'glass' },
+    { shape: 'box', x: 4.4, y: 8.9, z: 1.28, w: 1.8, d: 1.3, h: 0.08, colour: 0x3f6f9f, look: 'gloss' },
+    { shape: 'box', x: 4.45, y: 8.24, z: 0.84, w: 0.08, d: 0.05, h: 0.46, colour: 0x3f6f9f, look: 'gloss' },
+    { shape: 'box', x: 4.45, y: 9.56, z: 0.84, w: 0.08, d: 0.05, h: 0.46, colour: 0x3f6f9f, look: 'gloss' },
+    { shape: 'wheel', x: 3.3, y: 8.13, w: 0.66, d: 0.2, h: 0.66, colour: 0x22252a },
+    { shape: 'wheel', x: 3.3, y: 9.67, w: 0.66, d: 0.2, h: 0.66, colour: 0x22252a },
+    { shape: 'wheel', x: 5.9, y: 8.13, w: 0.66, d: 0.2, h: 0.66, colour: 0x22252a },
+    { shape: 'wheel', x: 5.9, y: 9.67, w: 0.66, d: 0.2, h: 0.66, colour: 0x22252a },
+    { shape: 'box', x: 6.6, y: 8.35, z: 0.5, w: 0.06, d: 0.26, h: 0.14, colour: 0xfff3c4, look: 'glow' },
+    { shape: 'box', x: 2.6, y: 8.35, z: 0.5, w: 0.06, d: 0.24, h: 0.14, colour: 0xff4a35, look: 'glow' },
+    { shape: 'box', x: 6.6, y: 9.45, z: 0.5, w: 0.06, d: 0.26, h: 0.14, colour: 0xfff3c4, look: 'glow' },
+    { shape: 'box', x: 2.6, y: 9.45, z: 0.5, w: 0.06, d: 0.24, h: 0.14, colour: 0xff4a35, look: 'glow' },
+    { shape: 'box', x: 4.6, y: 8.9, z: 0.24, w: 4.08, d: 1.5, h: 0.1, colour: 0x2b2e33, look: 'rubber' },
+    // Pavement with a house front: wall, plinth, door, windows, steps.
+    { shape: 'box', x: 5.4, y: 10.5, w: 10.8, d: 1.2, h: 0.12, colour: 0xb5b0a4, look: 'paving' },
+    { shape: 'box', x: 5.4, y: 9.88, w: 10.8, d: 0.1, h: 0.14, colour: 0xc9c5ba, look: 'concrete' },
+    { shape: 'box', x: 5.4, y: 11.1, z: 0.12, w: 10.8, d: 0.16, h: 3.0, colour: 0xc98f6b, look: 'brick' },
+    { shape: 'box', x: 5.4, y: 11.02, z: 0.12, w: 10.8, d: 0.1, h: 0.35, colour: 0x8f8a80, look: 'concrete' },
+    { shape: 'box', x: 7.6, y: 11.0, z: 0.2, w: 1.0, d: 0.08, h: 2.1, colour: 0x5b4330, look: 'wood' },
+    { shape: 'box', x: 7.6, y: 10.86, z: 0.12, w: 1.3, d: 0.3, h: 0.1, colour: 0xa9a59b, look: 'concrete' },
+    { shape: 'sphere', x: 7.95, y: 10.94, z: 1.15, w: 0.07, d: 0.07, h: 0.07, colour: 0xd8b24a, look: 'gloss' },
+    { shape: 'window', x: 2.0, y: 10.99, z: 1.0, w: 1.3, d: 0.08, h: 1.2, colour: 0x5f7f94, look: 'gloss' },
+    { shape: 'box', x: 2.0, y: 10.93, z: 0.86, w: 1.4, d: 0.18, h: 0.12, colour: 0x6b4a2b, look: 'wood' },
+    { shape: 'bush', x: 2.0, y: 10.93, z: 0.95, w: 1.3, d: 0.16, h: 0.18, colour: 0xc8455a },
+    { shape: 'window', x: 5.0, y: 10.99, z: 1.0, w: 1.3, d: 0.08, h: 1.2, colour: 0x5f7f94, look: 'gloss' },
+    { shape: 'box', x: 5.0, y: 10.93, z: 0.86, w: 1.4, d: 0.18, h: 0.12, colour: 0x6b4a2b, look: 'wood' },
+    { shape: 'bush', x: 5.0, y: 10.93, z: 0.95, w: 1.3, d: 0.16, h: 0.18, colour: 0xc8455a },
+    { shape: 'window', x: 9.7, y: 10.99, z: 1.0, w: 1.3, d: 0.08, h: 1.2, colour: 0x5f7f94, look: 'gloss' },
+    { shape: 'box', x: 9.7, y: 10.93, z: 0.86, w: 1.4, d: 0.18, h: 0.12, colour: 0x6b4a2b, look: 'wood' },
+    { shape: 'bush', x: 9.7, y: 10.93, z: 0.95, w: 1.3, d: 0.16, h: 0.18, colour: 0xc8455a },
+    // Lamp post, bins, a hydrant and a bench on the pavement.
+    { shape: 'cylinder', x: 6.6, y: 10.2, z: 0.12, w: 0.24, d: 0.24, h: 0.2, colour: 0x2f353a, look: 'metal' },
+    { shape: 'cylinder', x: 6.6, y: 10.2, z: 0.12, w: 0.1, d: 0.1, h: 2.9, colour: 0x3b4248, look: 'metal' },
+    { shape: 'sphere', x: 6.6, y: 10.2, z: 2.95, w: 0.4, d: 0.4, h: 0.4, colour: 0xfff1c0, look: 'glow' },
+    { shape: 'box', x: 9.0, y: 10.4, z: 0.18, w: 0.5, d: 0.5, h: 0.85, colour: 0x3f7a54, look: 'gloss' },
+    { shape: 'box', x: 9.0, y: 10.4, z: 1.02, w: 0.56, d: 0.56, h: 0.09, colour: 0x3f7a54, look: 'gloss' },
+    { shape: 'box', x: 9.65, y: 10.4, z: 0.18, w: 0.5, d: 0.5, h: 0.85, colour: 0x3d5f8c, look: 'gloss' },
+    { shape: 'box', x: 9.65, y: 10.4, z: 1.02, w: 0.56, d: 0.56, h: 0.09, colour: 0x3d5f8c, look: 'gloss' },
+    { shape: 'cylinder', x: 1.1, y: 10.25, z: 0.12, w: 0.2, d: 0.2, h: 0.45, colour: 0xc8382e, look: 'gloss' },
+    { shape: 'sphere', x: 1.1, y: 10.25, z: 0.48, w: 0.22, d: 0.22, h: 0.22, colour: 0xc8382e, look: 'gloss' },
+    { shape: 'box', x: 3.5, y: 10.45, z: 0.5, w: 1.2, d: 0.3, h: 0.05, colour: 0x9a7248, look: 'wood' },
+    { shape: 'box', x: 3.5, y: 10.62, z: 0.65, w: 1.2, d: 0.05, h: 0.35, colour: 0x9a7248, look: 'wood' },
+    { shape: 'box', x: 3.05, y: 10.45, z: 0.12, w: 0.06, d: 0.3, h: 0.4, colour: 0x3b4248, look: 'metal' },
+    { shape: 'box', x: 3.95, y: 10.45, z: 0.12, w: 0.06, d: 0.3, h: 0.4, colour: 0x3b4248, look: 'metal' },
+    // Traffic island in the infield: kerb, lawn, an autumn tree.
+    { shape: 'cylinder', x: 5.2, y: 3.4, w: 1.8, d: 1.8, h: 0.12, colour: 0xc9c5ba, look: 'concrete' },
+    { shape: 'cylinder', x: 5.2, y: 3.4, w: 1.6, d: 1.6, h: 0.14, colour: 0x7c9a58, look: 'grass' },
+    { shape: 'tree', x: 5.2, y: 3.4, z: 0.12, w: 1.7, d: 1.7, h: 2.3, colour: 0xc7852f },
     // Drain cover and a lost ball.
-    { shape: 'cylinder', x: 3.2, y: 2.9, w: 0.6, d: 0.6, h: 0.02, colour: 0x43474c },
-    { shape: 'sphere', x: 7.3, y: 4.4, w: 0.44, d: 0.44, h: 0.44, colour: 0xe04f3f }
+    { shape: 'cylinder', x: 3.2, y: 2.9, w: 0.6, d: 0.6, h: 0.02, colour: 0x43474c, look: 'metal' },
+    { shape: 'sphere', x: 7.3, y: 4.4, w: 0.44, d: 0.44, h: 0.44, colour: 0xe04f3f, look: 'gloss' },
   ]
 };

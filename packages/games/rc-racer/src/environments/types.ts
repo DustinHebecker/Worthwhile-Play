@@ -1,8 +1,12 @@
+import type { Look } from '../gfx/textures';
 import type { SurfaceId, TrackDef } from '../track';
 
-/** A render-only prop (low-poly primitive). Position = centre of its footprint (x, y) in metres; `z` = base height. */
+/** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick'] as const;
+
+/** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
-  readonly shape: 'box' | 'cylinder' | 'sphere' | 'cone';
+  readonly shape: (typeof PROP_SHAPES)[number];
   readonly x: number;
   readonly y: number;
   readonly z?: number;
@@ -11,6 +15,8 @@ export interface Prop {
   readonly d: number;
   readonly h: number;
   readonly colour: number;
+  /** What it is made of (default: smooth plastic). */
+  readonly look?: Look;
   /** A lying cylinder along the x or y axis (wheels, pipes, rolls): its diameter is `h`. */
   readonly axis?: 'x' | 'y';
   /** Rotation about the vertical axis, radians. */
@@ -33,5 +39,20 @@ export interface Environment {
     readonly block?: number;
     readonly surfaces: Readonly<Partial<Record<SurfaceId, number>>>;
   };
+  /** Materials of the big areas; surface patches have a natural default each (`SURFACE_LOOK`). */
+  readonly looks: {
+    readonly ground: Look;
+    readonly road: Look;
+    readonly wall?: Look;
+    readonly barrier: Look;
+    readonly block?: Look;
+    readonly surfaces?: Readonly<Partial<Record<SurfaceId, Look>>>;
+    /** Second colour of the barrier's segments. */
+    readonly stripe: number;
+  };
+  /** Small things strewn over the ground beside the road (drawn only, same places every time). */
+  readonly scatter?: readonly { readonly kind: 'grass' | 'stone' | 'leaf' | 'straw' | 'daisy'; readonly count: number; readonly colour: number }[];
+  /** What stands around an open-air area. */
+  readonly backdrop?: 'trees' | 'houses' | 'fields' | 'site';
   readonly props: readonly Prop[];
 }

@@ -9,13 +9,16 @@ import { autoStartsLight, createRcRacer, formatTicks, keyOf, SAVE_EVERY } from '
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
-  const calls = { renders: 0, cameras: [] as string[], qualities: 0, disposed: 0 };
+  const calls = { renders: 0, cameras: [] as string[], qualities: 0, levels: [] as number[], disposed: 0 };
   const factory = () => {
     const r: RaceRenderer = {
       canvas: document.createElement('canvas'),
       render: () => void calls.renders++,
       resize: () => undefined,
-      setQuality: () => void calls.qualities++,
+      setQuality: (q) => {
+        calls.qualities++;
+        calls.levels.push(q.resolution);
+      },
       setCamera: (m) => void calls.cameras.push(m),
       dispose: () => void calls.disposed++
     };
@@ -105,6 +108,37 @@ describe('graphics preset', () => {
   it('automatic starts light on touch devices and high with a fine pointer', () => {
     expect(autoStartsLight(true)).toBe(true);
     expect(autoStartsLight(false)).toBe(false);
+  });
+});
+
+describe('automatic graphics', () => {
+  const run = (frame: number, coarse: boolean) => {
+    const media = globalThis.matchMedia;
+    globalThis.matchMedia = ((q: string) => ({ matches: coarse && q.includes('coarse') })) as never;
+    try {
+      const ctx = createTestContext(game as never);
+      const r = fakeRenderer();
+      let queue: ((now: number) => void)[] = [];
+      const instance = createRcRacer(ctx.context, { createRenderer: r.factory, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+      mounted.push(instance);
+      instance.newGame({ seed: 1, begin: true });
+      for (let i = 0, now = 1000; i < 12 / frame; i++) {
+        const q = queue;
+        queue = [];
+        now += frame * 1000;
+        for (const fn of q) fn(now);
+      }
+      return r.calls.levels;
+    } finally {
+      globalThis.matchMedia = media;
+    }
+  };
+  it('steps down while frames stay slow and leaves a fast device alone', () => {
+    expect(run(1 / 60, false)).toEqual([]);
+    expect(run(1 / 25, false)).toEqual([0.75, 0.5]);
+    // Touch devices start light: one step is left.
+    expect(run(1 / 25, true)).toEqual([0.5]);
+    expect(run(1 / 60, true)).toEqual([]);
   });
 });
 

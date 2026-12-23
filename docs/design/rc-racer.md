@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0–R8 merged (#168, #169, #172–#175, #177), public as a preview (owner, 2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0–R8 merged (#168, #169, #172–#175, #177), public as a preview (owner, 2026-12-23); R9–R11 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -262,7 +262,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
 - **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
 - **R7** (done, see §21): garage with tyres, gearing and weight.
-- **R9** (see §23): full screen, touch driving. **R10** (see §24): tyres. **R11**: graphics.
+- **R9** (see §23): full screen, touch driving. **R10** (see §24): tyres. **R11** (see §25): graphics.
 - **R8** (done, see §22): all 16 languages; letter keys on every keyboard layout.
 - **Before leaving the preview**: frame rate on real phones; a native reader's look at the translations.
 - **Later, optional**: on-board and driver's-stand cameras; suspension and body colours (§3).
@@ -500,3 +500,26 @@ Owner, 2026-12-23: "Physik dir Reifen Reibung auch verbessern."
   × 1.035, × 0.83, × 0.84. All 27 combinations: −6.0 % … +7.3 %. Tyres decide by ground (±4–5 %); gearing and weight change the
   reference driver's time by about 1 % at most and are a matter of taste and contact.
 - **Saves**: format unchanged (version 4). A race under way goes on with the new handling.
+
+## 25. R11 as built (2026-12-23): graphics
+
+Owner, 2026-12-23: "Die Grafik ist zu simplistisch, es sollte aufwendiger sein." Still everything made in code, no files.
+
+- **Materials** (`gfx/textures.ts`, pure): 24 seamless textures from noise and patterns (parquet, lawn, asphalt, paving, gravel,
+  brick, leaves …) with bumps, laid on in world size. They are factors on the environment's colours.
+- **Shapes** (`gfx/batch.ts`): rounded boxes, turned shapes, clumps, bodies through cross-sections. Everything that stands still
+  becomes one mesh per material, so draw calls stayed at about 80 (light) and 140 (high).
+- **Cars** (`gfx/car.ts`): buggy with roll cage, driver, wing and aerial; coupé with canopy and rear wing; pick-up with light bar
+  and big tyres; start numbers. Wheels roll and steer, bodies lean and dive. Fitted tyres and weight show.
+- **Places**: about 40–110 props each instead of 12–33, grass and leaves on the ground, trees, houses or fields around the
+  open-air tracks, windows and skirting indoors. The road stands out: worn lanes, mown stripes on the lawn, barriers in two
+  colours, a banner over the start line.
+- **Light**: sky or room is also what shiny things mirror; soft shadows follow the player; filmic tone mapping.
+- **Traces** (`gfx/effects.ts`): tyre marks where tyres slide, ruts in soft ground, dust, spray, turbo and rocket flames.
+- **Reduced motion**: no particles, no leaning, symbols and belts stand still.
+- **Two levels**: high; light for touch devices (no bumps or shadows, less scenery, 0.75 of the resolution). Automatic graphics
+  judges every 1.5 s from the countdown on and steps down below 45 frames per second, at last to half the resolution.
+- **Size**: the game's file grew to 212 kB gzip. Triangles per frame: 80–150 thousand (light), 140–410 thousand (high).
+- **Not measured**: frame rate on real phones. The container only has software rendering.
+- **Tests** (`gfx.test.ts`): textures reproducible and seamless, shapes face outwards, cars stand on their wheels, props at their
+  place, budgets for triangles and materials, traces; automatic graphics in `view.test.ts`.
