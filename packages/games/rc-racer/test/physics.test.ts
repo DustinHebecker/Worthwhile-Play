@@ -144,6 +144,34 @@ describe('tyres', () => {
     expect(turned(1)).toBeLessThan(turned(0));
   });
 
+  // Reference drives (x, y, heading, vx, vy, yaw rate at the end). They pin every constant of the model: a change here means the
+  // cars drive differently, so balance and test drivers need another look before these numbers are updated.
+  const MANOEUVRES = {
+    floor: [[0, 1, 0, 30], [1, 1, 0, 20], [-0.5, 0, 0, 15], [1, 0, 1, 10]],
+    gravel: [[0.3, 1, 0, 40], [-1, 0.6, 0, 20], [0, 0, 1, 12]],
+    water: [[0, 1, 0, 50], [1, 0, 0.5, 20], [0, 1, 0, 10]]
+  } as const;
+  it.each([
+    ['buggy', 'floor', [3.4613, -0.7988, -0.0006, 1.8577, -0.6098, -0.5396]],
+    ['buggy', 'gravel', [2.6867, -1.0091, 0.0524, 2.2183, -0.5606, 0.9010]],
+    ['buggy', 'water', [1.9800, -0.0791, -0.2122, 1.6555, -0.3518, -0.0021]],
+    ['racer', 'floor', [2.9733, -0.7384, -0.0300, 1.5657, -0.5809, -0.6669]],
+    ['racer', 'gravel', [1.9919, -0.7102, 0.0365, 1.5177, -0.4138, 0.7829]],
+    ['racer', 'water', [1.2330, -0.0540, -0.2177, 0.7393, -0.1650, -0.0176]],
+    ['truck', 'floor', [3.1863, -0.7668, 0.0134, 1.4613, -0.4622, -0.9255]],
+    ['truck', 'gravel', [2.6059, -1.1468, -0.0160, 1.9233, -0.5362, 0.6672]],
+    ['truck', 'water', [2.2006, -0.0915, -0.2318, 1.8193, -0.4249, 0.0483]]
+  ] as const)('drive as tuned: %s on %s', (id, ground, end) => {
+    const car = body();
+    for (const [steer, throttle, brake, n] of MANOEUVRES[ground])
+      for (let i = 0; i < n; i++) {
+        drive(car, carSpec(id), { steer, throttle, brake }, SURFACES[ground], DT);
+        car.x += car.vx * DT;
+        car.y += car.vy * DT;
+      }
+    [car.x, car.y, car.h, car.vx, car.vy, car.w].forEach((v, k) => expect(v).toBeCloseTo(end[k] as number, 3));
+  });
+
   it('push wide when the bend is too fast: twice the speed needs far more than twice the room', () => {
     const radius = (vx: number) => {
       const c = run(body({ vx }), 'buggy', { steer: 1, throttle: 0.5 }, 'floor', 20);
