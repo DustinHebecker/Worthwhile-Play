@@ -10,8 +10,10 @@
 /registerSW.js
   Cache-Control: no-cache
 
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Hashed build files: one hour, not immutable. A missing file comes back as the app's HTML (single-page fallback),
+# and an immutable header would keep that wrong answer in the browser for a year. The service worker keeps them offline.
+/static/*
+  Cache-Control: public, max-age=3600
 
 /ai/*
   Content-Type: text/markdown; charset=utf-8

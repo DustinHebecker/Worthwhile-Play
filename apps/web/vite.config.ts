@@ -15,7 +15,10 @@ export default defineConfig(({ mode }) => ({
     __WP_LEGAL__: JSON.stringify(legalConfig(mode)),
     __WP_VERSION__: JSON.stringify(pkg.version)
   },
-  build: { target: 'es2022', sourcemap: true },
+  // Hashed build files live in /static/ (2026-12-23, was /assets/): a missing file there used to come back as the app's
+  // HTML with a one-year immutable cache header (the host's single-page fallback), which then stuck in browsers as a
+  // "script" and broke loading after a deploy. The new folder name leaves any such poisoned entries behind.
+  build: { target: 'es2022', sourcemap: true, assetsDir: 'static' },
   plugins: [
     cataloguePlugin(),
     aiGuidePlugin(),

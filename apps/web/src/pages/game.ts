@@ -14,6 +14,7 @@ import { requestUpdate } from '../lib/update';
 import { safeStorage, sessionNoteEnabled } from './settings';
 import { renderSetupForm, settingsSummary } from './setup-form';
 import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
+import { browserRecoveryEnv, recoverFromLoadFailure } from '../lib/load-recovery';
 
 type GameRoute = Extract<Route, { name: 'game' }>;
 
@@ -448,6 +449,9 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
       if (records) learning = hostLearning(records, await app.learning);
     } catch (error) {
       console.error(error);
+      // Once per ten minutes: clear the offline caches, fetch the current release and reload (a browser may hold a
+      // stale or wrong build file after a deploy). Otherwise, or if that already failed, say so.
+      if (await recoverFromLoadFailure(browserRecoveryEnv())) return;
       clear(status);
       status.append(h('p', { role: 'alert' }, t('game.loadError')));
       return;
