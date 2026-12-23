@@ -591,6 +591,27 @@ class Run {
         }
         return;
       }
+      case 'pursue': {
+        // Written independently of the engine: spread out from you over the ways until the follower is met.
+        const { pursue: id, to } = e as { pursue: string; to: string };
+        const p = this.c.adv.pursuits?.find((x) => x.id === id);
+        if (!p) return;
+        const foe = p.places[flagOf(s, p.foe)] as string;
+        const far = new Map([[to, 0]]);
+        for (let d = 0; !far.has(foe); d++)
+          for (const [a, b] of p.ways) {
+            if (far.get(a) === d && !far.has(b)) far.set(b, d + 1);
+            if (far.get(b) === d && !far.has(a)) far.set(a, d + 1);
+          }
+        const gap = far.get(foe) as number;
+        const stands = gap <= p.keeps ? foe : (p.places.find((x) => far.get(x) === gap - 1 && p.ways.some(([a, b]) => (a === foe && b === x) || (b === foe && a === x))) as string);
+        setFlag(p.self, p.places.indexOf(to));
+        setFlag(p.foe, p.places.indexOf(stands));
+        const lines = this.c.adv.scenes.find((x) => x.id === p.shown.scene)?.hotspots.find((h) => h.id === p.shown.hs)?.on?.examine ?? [];
+        const line = lines.findIndex((r) => r.when === undefined || test(r.when, s, this.c));
+        if (line >= 0) this.fired.push(verbKey(p.shown.scene, p.shown.hs, 'examine', line));
+        return;
+      }
       case 'duel': {
         // Written independently of the engine: compute the whole turn first, then write the flags once.
         const { duel: id, move: moveId } = e as { duel: string; move: string };

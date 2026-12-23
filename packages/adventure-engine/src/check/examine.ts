@@ -21,6 +21,10 @@ export function changedBy(c: Compiled, e: Effect): string[] {
   if ('add' in e) return [`flag:${e.add}`];
   if ('obj' in e) return [`obj:${e.obj}`];
   if ('flow' in e) return (c.networks.get(e.flow)?.basins ?? []).map((b) => `flag:${b}`);
+  if ('pursue' in e) {
+    const p = c.pursuits.get(e.pursue)?.def;
+    return p ? [`flag:${p.self}`, `flag:${p.foe}`] : [];
+  }
   if ('duel' in e) {
     const d = c.duels.get(e.duel);
     return d ? [d.foe, d.self, d.step].map((f) => `flag:${f}`).concat((d.won ?? []).flatMap((w) => changedBy(c, w))) : [];

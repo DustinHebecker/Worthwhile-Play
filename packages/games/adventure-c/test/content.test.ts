@@ -1,23 +1,27 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { available, compile, initialState, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
+import { available, compile, initialState, stageMinWidth, step, stateHash, type Action, type AdventureState, type Catalogue } from '@wp/adventure-engine';
 import { checkAdventure } from '@wp/adventure-engine/check';
 import { SUPPORTED_LOCALES } from '@wp/localization';
 import { CONTENT_LOADERS } from '../src/content';
 import { LETTERS } from '../src/office';
+import { COVERS } from '../src/ball';
+import { CARDS, type Card } from '../src/cards';
+import { CHART, COAST_SHAPES, ISLANDS, lineAt, lineOf, oneNotchOn, SENDER, type Line, type Spot } from '../src/coast';
 import { SEES, SUSPECTS, VERSIONS } from '../src/copy';
 import { PERMIT, RINGS, SAND } from '../src/papers';
 import { FORGETTING, PEOPLE } from '../src/spa';
 import { ADVENTURE_C } from '../src/structure';
-import { EDGES, PLACES, SEEN_SIGNAL, SIGNALS, STOPS_FROM_TOP, stopOf } from '../src/train';
-import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, PEG_WALK, PERMIT_WALK, PORTER_WALK, PROLOGUE_WALK, STICK_WALK, TRAY_WALK, WALKTHROUGH } from './walkthrough';
+import { HE_STARTS, HIS_PLACES, PLACES } from '../src/town';
+import { EDGES, PLACES as TRAIN_PLACES, SEEN_SIGNAL, SIGNALS, STOPS_FROM_TOP, stopOf } from '../src/train';
+import { CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CARDS_WALK, CHAPTER_6_WALK, CHASE_WALK, DARK_WALK, PEG_WALK, PERMIT_WALK, PORTER_WALK, PROLOGUE_WALK, SHOES_WALK, STICK_WALK, through, TRAY_WALK, WALKTHROUGH } from './walkthrough';
 
 const texts: Record<string, Catalogue> = {};
 beforeAll(async () => {
   for (const l of SUPPORTED_LOCALES) texts[l] = await CONTENT_LOADERS[l]();
 });
-const PINNED_END_HASH = 414154563;
+const PINNED_END_HASH = 1342817027;
 
-describe('Adventure C (prologue, chapters 1–6): content', () => {
+describe('Adventure C (prologue, chapters 1–10): content', () => {
   const c = compile(ADVENTURE_C);
   const play = (actions: readonly Action[], from: AdventureState = initialState(c, 1)): AdventureState =>
     actions.reduce((s, a) => {
@@ -41,21 +45,21 @@ describe('Adventure C (prologue, chapters 1–6): content', () => {
     const r = checkAdventure(ADVENTURE_C, { texts });
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.metrics.states).toBeLessThan(80_000);
+    expect(r.metrics.states).toBeLessThan(20_000);
     expect(r.metrics.shortestSolution).toBeLessThan(WALKTHROUGH.length);
   }, 120_000);
 
   it('the golden walkthrough reaches the ending (end state pinned)', () => {
     const end = play(WALKTHROUGH);
-    expect(end).toMatchObject({ ended: 'marked-end', chapter: 7 });
+    expect(end).toMatchObject({ ended: 'ball-end', chapter: 11 });
     expect([...end.goalsDone].sort()).toEqual(ADVENTURE_C.goals.map((g) => g.id).sort());
     expect(stateHash(end)).toBe(PINNED_END_HASH);
-    expect(JSON.stringify(end).length).toBeLessThan(24_000);
+    expect(JSON.stringify(end).length).toBeLessThan(36_000);
   });
 
   it('text budget (adventure-c.md § 4), and no direction a mirrored layout would contradict', () => {
     const en = Object.values(texts.en ?? {});
-    expect(en.reduce((n, t) => n + t.split(/\s+/).length, 0)).toBeLessThan(2_300 * ADVENTURE_C.chapters.length);
+    expect(en.reduce((n, t) => n + t.split(/\s+/).length, 0)).toBeLessThan(2_500 * ADVENTURE_C.chapters.length);
     for (const t of en) expect(t).not.toMatch(/\b(left|right)\b/i);
     for (const t of Object.values(texts.de ?? {})) expect(t).not.toMatch(/\b(links|rechts)\b/i);
   });
@@ -151,7 +155,7 @@ describe('Adventure C (prologue, chapters 1–6): content', () => {
         const now = n.flags['round'] ?? 0;
         expect([round, round + 1, 0], `${hs} at ${round}`).toContain(now);
         if (round > 0 && now === 0) {
-          if ((n.flags['place'] ?? 0) === (s.flags['place'] ?? 0) && round === 5 && hs === `door-${PLACES[s.flags['place'] ?? 0]}`) waited++;
+          if ((n.flags['place'] ?? 0) === (s.flags['place'] ?? 0) && round === 5 && hs === `door-${TRAIN_PLACES[s.flags['place'] ?? 0]}`) waited++;
           else {
             caught++;
             expect(n.flags['place'] ?? 0, `${hs} at ${round}`).toBe(0);
@@ -307,5 +311,239 @@ describe('Adventure C (prologue, chapters 1–6): content', () => {
     const en = texts.en as Catalogue;
     expect(en['hs.tea-kitchen.evening-letter.examine.0']).toContain('On Sunday Nobody will be at the pier');
     expect(en['hs.long-corridor.tray-director.examine.1']).toContain('On Sunday Nobody will be at the pier');
+  });
+
+  it('chapter 6: without all three answers about Sunday the slips stay where they are', () => {
+    const s = play([{ a: 'talk', hs: 'kitchen-messenger' }, { a: 'choose', option: 'leak' }, { a: 'choose', option: 'bye' }, go('to-corridor'), { a: 'talk', hs: 'sunday-registrar' }, ...TRAY_WALK, go('to-kitchen'), { a: 'talk', hs: 'kitchen-messenger' }], inKitchen());
+    expect(available(c, s).flatMap((a) => (a.a === 'choose' && a.option.startsWith('send') ? [a.option] : []))).toEqual(['send-unasked']);
+  });
+
+  // ── Chapter 7 ─────────────────────────────────────────────────────────────────────────────────────
+
+  it('chapter 7: the whole plan (exhaustive): no position is lost, he comes only to six places, and the hut alone is not enough', () => {
+    const start = play(through(6));
+    const pos = (s: AdventureState): string => `${PLACES[s.flags['walk-self'] ?? 0]}/${PLACES[s.flags['walk-foe'] ?? 0]}`;
+    expect(pos(start)).toBe(`post/${HE_STARTS}`);
+    const seen = new Map([[pos(start), { s: start, d: 0 }]]);
+    const his = new Set<string>();
+    let turned = 0;
+    let empty = 0;
+    for (const { s, d } of seen.values()) {
+      his.add(PLACES[s.flags['walk-foe'] ?? 0] as string);
+      const talk = step(c, s, { a: 'talk', hs: 'bridge-keeper' });
+      expect(talk.out.ok, pos(s)).toBe(pos(s).startsWith('hut/'));
+      if (talk.out.ok) {
+        if (talk.state.scene === 'kiosk') turned++;
+        else empty++;
+        expect(talk.state.scene === 'kiosk').toBe(pos(s) === 'hut/swing');
+      }
+      for (const p of PLACES) {
+        const n = step(c, s, go(`to-${p}`)).state;
+        // You never end up where he stands, and he never comes closer than two streets by himself.
+        expect(n.flags['walk-self'] ?? 0).not.toBe(n.flags['walk-foe'] ?? 0);
+        if (!seen.has(pos(n))) seen.set(pos(n), { s: n, d: d + 1 });
+      }
+    }
+    expect([seen.size, turned, empty]).toEqual([34, 1, 2]);
+    expect([...his].sort()).toEqual([...HIS_PLACES].sort());
+    // The shortest way is the one in the third hint, and it needs both bridges: he over the stone one, you over the other.
+    expect(seen.get('hut/swing')?.d).toBe(CHASE_WALK.length - 1);
+    expect(play(CHASE_WALK, start).scene).toBe('kiosk');
+  });
+
+  // ── Chapter 8 ─────────────────────────────────────────────────────────────────────────────────────
+
+  it('chapter 8: the chart, computed anew: two true lines meet in one island only, the lightship is one notch out for horn and stranger alike', () => {
+    expect(lineOf('station', SENDER)).toBe('northeast-southwest');
+    expect(lineOf('lighthouse', SENDER)).toBe('north-south');
+    const on = (post: Spot, l: string | undefined) => ISLANDS.filter((i) => lineOf(post, i) === l);
+    const [a, b] = [on('station', 'northeast-southwest'), on('lighthouse', 'north-south')];
+    expect(a.filter((i) => b.includes(i))).toEqual([SENDER]);
+    // What the lightship reports, and what each pair of lines would then mean.
+    const reported = (p: Spot) => oneNotchOn(lineOf('lightship', p) as Line);
+    expect([reported('horn'), reported(SENDER)]).toEqual(['west-east', 'northwest-southeast']);
+    const ship = on('lightship', reported(SENDER));
+    expect([a.filter((i) => ship.includes(i)), b.filter((i) => ship.includes(i))]).toEqual([['chapel'], ['seal-rock']]);
+    // The three posts read true, all lines meet in the ice house.
+    expect(on('lightship', lineOf('lightship', SENDER))).toContain(SENDER);
+    const en = texts.en as Catalogue;
+    const words = (l: string) => l.replace('northeast', 'north-east').replace('northwest', 'north-west').replace('southwest', 'south-west').replace('southeast', 'south-east').replace(/^(north|west|north-east|north-west)-(south|east|south-west|south-east)$/, '$1 to $2');
+    expect(en['clue.lightship-report']).toBe(`The lightship reports. Harbour horn: line ${words('west-east')}. Stranger: line ${words('northwest-southeast')}.`);
+    // Every direction on the chart is what the squares say.
+    const point = (from: Spot, to: Spot): string => {
+      const [dx, dy] = [CHART[to][0] - CHART[from][0], CHART[to][1] - CHART[from][1]];
+      const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+      const turn = ((Math.atan2(dx, dy) * 4) / Math.PI + 8) % 8;
+      const n = Math.round(turn);
+      if (Math.abs(turn - n) < 1e-9) return `to the ${names[n % 8]}`;
+      const [x, y] = [names[Math.floor(turn)] as string, names[Math.ceil(turn) % 8] as string];
+      return `between ${[x, y].sort((p, q) => p.length - q.length).join(' and ')}`;
+    };
+    for (const i of ISLANDS) expect(en[`hs.sea-chart.isle-${i}.examine.0`], i).toBe(`From the cable station it lies ${point('station', i)}, from the lighthouse ${point('lighthouse', i)}, from the lightship ${point('lightship', i)}.`);
+    expect(en['hs.sea-chart.chart-horn.examine.0']).toContain(`From the cable station it lies ${point('station', 'horn')}, from the lighthouse ${point('lighthouse', 'horn')}, from the lightship ${point('lightship', 'horn')}.`);
+    // The islands lie in the picture as on the chart.
+    const mid = (i: string) => { const r = (COAST_SHAPES['sea-chart'] as Record<string, { x: number; y: number; w: number; h: number }>)[i]!; return [r.x + r.w / 2, r.y + r.h / 2]; };
+    for (const i of ISLANDS) for (const j of ISLANDS) if (i !== j) expect([Math.sign(mid(`isle-${i}`)[0]! - mid(`isle-${j}`)[0]!), Math.sign(mid(`isle-${j}`)[1]! - mid(`isle-${i}`)[1]!)], `${i} ${j}`).toEqual([Math.sign(CHART[i][0] - CHART[j][0]), Math.sign(CHART[i][1] - CHART[j][1])]);
+  });
+
+  it('chapter 8: a loop is silent at one notch of four, and says so there; the boat needs both lines, the lie and the cap', () => {
+    const st = play(through(7));
+    const en = texts.en as Catalogue;
+    for (const [id, scene, clue, from] of [['a', 'cable-station', 'line-station', 'station'], ['b', 'lighthouse-room', 'line-lighthouse', 'lighthouse']] as const) {
+      let s = id === 'a' ? st : play([go('to-lighthouse')], st);
+      for (let n = 0; n < 4; n++) {
+        const key = `hs.${scene}.loop-${id}.use.${n}`;
+        const here = lineAt(id, (n + 1) % 4);
+        s = play([go(`loop-${id}`)], s);
+        expect(s.log.at(-1)).toBe(key);
+        expect(/Silence\./.test(en[key] as string), key).toBe(here === lineOf(from, SENDER));
+        expect(s.clues.includes(clue), key).toBe(n >= 2);
+        expect(en[key]).toContain({ 'north-south': 'north to south', 'northeast-southwest': 'north-east to south-west', 'west-east': 'west to east', 'northwest-southeast': 'north-west to south-east' }[here]);
+      }
+    }
+    const walk = through(8).slice(through(7).length);
+    const boat = walk.findIndex((a) => a.a === 'use' && a.hs === 'isle-ice-house');
+    for (let n = 0; n < boat; n++) {
+      const s = play(walk.slice(0, n), st);
+      if (s.scene === 'sea-chart') for (const i of ISLANDS) expect(step(c, s, go(`isle-${i}`)).state.scene, `${n} ${i}`).toBe('sea-chart');
+    }
+    const ready = play(walk.slice(0, boat), st);
+    for (const i of ISLANDS) expect(step(c, ready, go(`isle-${i}`)).state.scene, i).toBe(i === SENDER ? 'ice-house' : 'sea-chart');
+  });
+
+  // ── Chapter 9 ─────────────────────────────────────────────────────────────────────────────────────
+
+  it('chapter 9: the card game against an independent referee (exhaustive over what she can believe)', () => {
+    const table = play([go('saloon-door')], play(through(8)));
+    const beats = (x: Card, y: Card): boolean => ({ king: 'knave', knave: 'nobody', nobody: 'king' })[x] === y;
+    const en = texts.en as Catalogue;
+    const name = { king: 'the King', knave: 'the Knave', nobody: 'Nobody' } as const;
+    const key = (s: AdventureState): string => [s.flags['sighing'] ?? 0, s.flags['sigh-means'] ?? 0, s.flags['sigh-sure'] ?? 0].join();
+    const seen = new Map([[key(table), table]]);
+    let won = 0;
+    for (const s of seen.values()) {
+      const believed = CARDS[(s.flags['sigh-means'] ?? 0) - 1];
+      const sigh = (s.flags['sighing'] ?? 0) > 0;
+      const sure = (s.flags['sigh-sure'] ?? 0) > 0;
+      for (const card of CARDS) {
+        const n = step(c, s, go(`card-${card}`)).state;
+        // With a straight face, or before she has seen a sigh, she plays the King; else what beats the card she expects.
+        const hers: Card = sigh && believed ? (CARDS.find((x) => beats(x, believed)) as Card) : 'king';
+        const line = en[n.log.at(-1) as string] as string;
+        const wins = beats(card, hers);
+        if (sigh && sure && wins) {
+          won++;
+          expect(n.items).toEqual(expect.arrayContaining(['invitation', 'opera-cloak']));
+          expect(line.toLowerCase()).toContain(`lays ${name[hers].toLowerCase()}, against ${name[believed as Card].toLowerCase()}`);
+          continue;
+        }
+        expect(n.items, `${key(s)} ${card}`).toEqual(s.items);
+        expect(line, `${key(s)} ${card}`).toContain(`lay ${name[card]}`);
+        expect(line, `${key(s)} ${card}`).toContain(`lays ${name[hers]}`);
+        expect(/ too\b|A draw/.test(line), line).toBe(card === hers);
+        expect(/One button for her|one button for her|reliable as a clock/.test(line), line).toBe(beats(hers, card));
+        // What she learns: only from a sigh; the same card twice makes her sure.
+        expect([n.flags['sigh-means'] ?? 0, n.flags['sigh-sure'] ?? 0], `${key(s)} ${card}`).toEqual(sigh ? [CARDS.indexOf(card) + 1, believed === card ? 1 : 0] : [s.flags['sigh-means'] ?? 0, s.flags['sigh-sure'] ?? 0]);
+        if (!seen.has(key(n))) seen.set(key(n), n);
+      }
+      const f = step(c, s, go('face')).state;
+      if (!seen.has(key(f))) seen.set(key(f), f);
+    }
+    expect([seen.size, won]).toEqual([14, 3]);
+    expect(play(CARDS_WALK, table).items).toContain('invitation');
+    expect(step(c, play([go('to-deck')], table), go('gangway')).state.scene).toBe('ferry-deck');
+  });
+
+  // ── Chapter 10 ────────────────────────────────────────────────────────────────────────────────────
+
+  it('chapter 10: the porter wants to hear something else than last time', () => {
+    const steps = play(through(9));
+    for (const move of ['show-invitation', 'praise-shoes', 'name-nobody', 'lift-foot-again']) {
+      const s = play(Array.from({ length: 9 }, (): Action => ({ a: 'fight', move })), steps);
+      expect(s.flags['ball-open'] ?? 0, move).toBe(0);
+      expect(s.log).toContain('duel.porter-again.lost');
+      expect(s.items).toEqual(steps.items);
+    }
+    expect(step(c, play(SHOES_WALK.slice(0, 2), steps), go('embassy-door')).state.scene).toBe('embassy-steps');
+    expect(play([...SHOES_WALK, go('embassy-door')], steps).scene).toBe('cloakroom');
+  });
+
+  it('chapter 10: who sees you where, against an independent model (exhaustive): recognition ends the evening and takes nothing', () => {
+    const start = play([...SHOES_WALK, go('embassy-door')], play(through(9)));
+    // Rooms in sight of each other while the lights are on; in the dark only the lady's candle.
+    const SIGHT = { gallery: ['consul'], 'winter-garden': ['lady', 'consul'], ballroom: ['lady', 'consul'] } as const;
+    const DOORS = { 'to-gallery': 'gallery', 'to-garden': 'winter-garden', 'to-ballroom': 'ballroom' } as const;
+    const f = (s: AdventureState, k: string): number => s.flags[k] ?? 0;
+    const key = (s: AdventureState): string => [s.scene, f(s, 'ball-cover'), f(s, 'dark'), f(s, 'ball-lady'), f(s, 'ball-consul'), s.items.includes('letter-windward'), s.items.includes('letter-leeward')].join();
+    const seen = new Map([[key(start), start]]);
+    const add = (s: AdventureState): void => { if (!seen.has(key(s))) seen.set(key(s), s); };
+    let recognised = 0;
+    for (const s of seen.values()) {
+      const cover = f(s, 'ball-cover');
+      if (s.scene === 'cloakroom') {
+        for (const k of COVERS) add(step(c, s, go(`hook-${k}`)).state);
+        for (const [door, room] of Object.entries(DOORS)) {
+          const n = step(c, s, go(door)).state;
+          expect(n.items).toEqual(s.items);
+          if (room === 'gallery' && COVERS[cover - 1] !== 'inspector') {
+            expect([n.scene, f(n, 'dark')], key(s)).toEqual(['cloakroom', f(s, 'dark')]);
+            continue;
+          }
+          const dark = f(s, 'dark') >= 2;
+          const eyes = dark ? (room === 'winter-garden' ? ['lady'] : []) : [...SIGHT[room as keyof typeof SIGHT]];
+          const clash = eyes.some((w) => ![0, cover].includes(f(s, `ball-${w}`)));
+          expect(n.scene, `${key(s)} ${door}`).toBe(clash ? 'cloakroom' : room);
+          if (clash) {
+            recognised++;
+            expect([f(n, 'dark'), f(n, 'ball-lady'), f(n, 'ball-consul')]).toEqual([0, 0, 0]);
+          } else {
+            for (const w of eyes) expect(f(n, `ball-${w}`)).toBe(cover);
+            expect(f(n, 'dark')).toBe(Math.max(0, f(s, 'dark') - 1));
+          }
+          add(n);
+        }
+        const slept = step(c, s, go('home-bed')).state;
+        expect([slept.scene, f(slept, 'dark'), f(slept, 'ball-lady'), f(slept, 'ball-consul'), slept.items]).toEqual(['cloakroom', 0, 0, 0, s.items]);
+        continue;
+      }
+      if (s.scene === 'gallery') add(step(c, s, go('switchboard')).state);
+      if (s.scene === 'winter-garden') {
+        const n = step(c, s, { a: 'talk', hs: 'garden-lady' }).state;
+        expect(n.items.includes('letter-windward')).toBe(s.items.includes('letter-windward') || (f(s, 'dark') > 0 && COVERS[cover - 1] === 'tuner'));
+        add(n);
+      }
+      if (s.scene === 'ballroom') {
+        const n = step(c, s, { a: 'talk', hs: 'ball-consul' }).state;
+        expect(n.items.includes('letter-leeward')).toBe(s.items.includes('letter-leeward') || f(s, 'dark') > 0);
+        add(n);
+      }
+      add(step(c, s, go({ gallery: 'out-gallery', 'winter-garden': 'out-garden', ballroom: 'out-ballroom' }[s.scene] as string)).state);
+    }
+    expect(recognised).toBeGreaterThan(30);
+  });
+
+  it('chapter 10: one evening is enough for both answers, in either order, and not for one door more', () => {
+    const start = play([...SHOES_WALK, go('embassy-door')], play(through(9)));
+    const letters = (s: AdventureState) => s.items.filter((i) => i.startsWith('letter-')).sort();
+    expect(letters(play(DARK_WALK, start))).toEqual(['letter-leeward', 'letter-windward']);
+    const off = play(DARK_WALK.slice(0, 5), start);
+    const other = play([go('to-ballroom'), { a: 'talk', hs: 'ball-consul' }, go('out-ballroom'), go('to-garden'), { a: 'talk', hs: 'garden-lady' }], off);
+    expect(letters(other)).toEqual(['letter-leeward', 'letter-windward']);
+    // A detour uses the dark up: the lights are on again at the third room.
+    const detour = play([go('to-ballroom'), go('out-ballroom'), go('to-garden'), { a: 'talk', hs: 'garden-lady' }, go('out-garden'), go('to-ballroom')], off);
+    expect(detour.flags['dark'] ?? 0).toBe(0);
+    // Out only as the guest who came in, and only with both answers understood.
+    const both = play(DARK_WALK, start);
+    expect(step(c, play([go('hook-dancer')], both), go('to-steps')).state.ended).toBeNull();
+    const read = play([{ a: 'deduce', x: 'windward-night', y: 'leeward-night' }], both);
+    expect(last(read, go('to-steps'))).toBe('hs.cloakroom.to-steps.use.1');
+    expect(play([go('hook-dancer'), go('to-steps')], read).ended).toBe('ball-end');
+    // Both answers name the same night, in the same words.
+    const en = texts.en as Catalogue;
+    expect((en['clue.windward-night'] as string).replace('Windward', 'X')).toBe((en['clue.leeward-night'] as string).replace('Leeward', 'X'));
+  });
+
+  it('scenes in which one has to see everything at once fit a phone’s width without panning', () => {
+    for (const id of ['wagon', 'old-town', 'ferry-saloon']) expect(stageMinWidth(ADVENTURE_C.scenes.find((x) => x.id === id)!.hotspots), id).toBeLessThanOrEqual(372);
   });
 });

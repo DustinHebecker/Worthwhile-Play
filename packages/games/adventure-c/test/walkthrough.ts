@@ -104,4 +104,63 @@ export const CHAPTER_6_WALK: readonly Action[] = [
   ...examines('evening-letter'),
   ...uses('area-steps')
 ];
-export const WALKTHROUGH: readonly Action[] = [...PROLOGUE_WALK, ...CHAPTER_1_WALK, ...CHAPTER_2_WALK, ...CHAPTER_3_WALK, ...CHAPTER_4_WALK, ...CHAPTER_5_WALK, ...CHAPTER_6_WALK];
+/** Chapter 7: lure him round over the stone bridge, turn back, cross; the keeper turns her bridge under him. */
+export const CHASE_WALK: readonly Action[] = [...uses('to-fish', 'to-post', 'to-swing', 'to-tram', 'to-hut'), { a: 'talk', hs: 'bridge-keeper' }];
+export const CHAPTER_7_WALK: readonly Action[] = [
+  ...examines('shop-window', 'watcher'),
+  ...CHASE_WALK,
+  { a: 'talk', hs: 'kiosk-seller' },
+  { a: 'useItem', item: 'yesterdays-paper', hs: 'kiosk-lamp' },
+  ...uses('coast-tram')
+];
+/** Chapter 8: a line from each loop, the lightship's error by the harbour horn, the cap, the ice house. */
+export const CHAPTER_8_WALK: readonly Action[] = [
+  { a: 'talk', hs: 'operator' },
+  ...says('stranger', 'more', 'loop', 'more', 'lightship', 'bye'),
+  ...uses('loop-a', 'loop-a', 'loop-a'),
+  ...examines('telegram'),
+  ...uses('to-lighthouse'),
+  { a: 'talk', hs: 'light-keeper' },
+  ...uses('loop-b', 'loop-b', 'loop-b', 'rope-back', 'to-chart'),
+  ...examines('isle-ice-house', 'chart-posts', 'chart-horn'),
+  { a: 'deduce', x: 'lightship-report', y: 'horn-true' },
+  ...uses('fold-chart'),
+  { a: 'talk', hs: 'operator' },
+  ...says('notch', 'bye'),
+  ...uses('to-chart', 'isle-ice-house'),
+  ...examines('sender', 'strip', 'key-label'),
+  ...uses('ice-door')
+];
+/** Chapter 9: sigh honestly twice, then not. */
+export const CARDS_WALK: readonly Action[] = uses('face', 'card-nobody', 'card-nobody', 'card-king');
+export const CHAPTER_9_WALK: readonly Action[] = [
+  ...examines('ball-poster'),
+  { a: 'talk', hs: 'sailor' },
+  ...uses('saloon-door'),
+  { a: 'talk', hs: 'widow' },
+  { a: 'talk', hs: 'barman' },
+  ...CARDS_WALK,
+  ...uses('to-deck', 'gangway')
+];
+/** Chapter 10: the porter; lights out as the inspector; the lady as the tuner; the consul in the dark; out as a guest. */
+export const SHOES_WALK: readonly Action[] = ['show-invitation', 'praise-shoes', 'name-nobody'].map((move) => ({ a: 'fight', move }));
+export const DARK_WALK: readonly Action[] = [
+  ...uses('hook-inspector', 'to-gallery', 'switchboard', 'out-gallery', 'hook-tuner', 'to-garden'),
+  { a: 'talk', hs: 'garden-lady' },
+  ...uses('out-garden', 'to-ballroom'),
+  { a: 'talk', hs: 'ball-consul' },
+  ...uses('out-ballroom')
+];
+export const CHAPTER_10_WALK: readonly Action[] = [
+  ...examines('new-shoes'),
+  ...SHOES_WALK,
+  ...uses('embassy-door'),
+  ...examines('house-plan'),
+  ...DARK_WALK,
+  { a: 'deduce', x: 'windward-night', y: 'leeward-night' },
+  ...uses('hook-dancer', 'to-steps')
+];
+/** Everything up to the end of chapter n (chapter 0 is the prologue). */
+const CHAPTERS = [PROLOGUE_WALK, CHAPTER_1_WALK, CHAPTER_2_WALK, CHAPTER_3_WALK, CHAPTER_4_WALK, CHAPTER_5_WALK, CHAPTER_6_WALK, CHAPTER_7_WALK, CHAPTER_8_WALK, CHAPTER_9_WALK, CHAPTER_10_WALK];
+export const through = (n: number): readonly Action[] => CHAPTERS.slice(0, n + 1).flat();
+export const WALKTHROUGH: readonly Action[] = through(10);

@@ -1,4 +1,5 @@
 import type { Adventure, Cond, Effect, Hotspot, Shape } from '@wp/adventure-engine';
+import { STEP_OUT } from './town';
 
 /**
  * Adventure C, chapter 6 (`marked-copy`, docs/design/adventure-c.md § 2.2, § 4): three suspects, three versions, one
@@ -47,6 +48,7 @@ const holds = (p: Suspect, v: Version): Cond => eq(`tray-${p}`, VERSIONS.indexOf
 const sees = (p: Suspect): Cond => any(...SEES[p].map((v) => holds(p, v)));
 const same = (a: Suspect, b: Suspect): Cond => any(...(['pier', 'palms', 'stars'] as const).map((v) => all(holds(a, v), holds(b, v))));
 const EMPTY_TRAYS: Effect[] = SUSPECTS.map((p) => ({ set: `tray-${p}`, to: 0 }));
+const ASKED = all(...SUSPECTS.map((p): Cond => ({ knows: `${p}-sunday` })));
 const OPEN: Cond = not({ knows: 'came-back' });
 
 const tray = (p: Suspect): Hotspot => ({
@@ -61,7 +63,7 @@ const tray = (p: Suspect): Hotspot => ({
 });
 const suspect = (p: Suspect): Hotspot => ({ id: `sunday-${p}`, shape: S['long-corridor'][`sunday-${p}`], on: { talk: [{ then: [{ learn: `${p}-sunday` }] }] } });
 
-type Part = Pick<Adventure, 'scenes' | 'clues' | 'dialogues' | 'goals' | 'chapters' | 'endings'> & { flags: Adventure['flags'] };
+type Part = Pick<Adventure, 'scenes' | 'clues' | 'dialogues' | 'goals' | 'chapters'> & { flags: Adventure['flags'] };
 
 export const COPY: Part = {
   flags: { 'tray-registrar': { max: 3 }, 'tray-cutter': { max: 3 }, 'tray-director': { max: 3 }, 'copy-done': { max: 1 } },
@@ -78,7 +80,7 @@ export const COPY: Part = {
         { id: 'choir-bill', shape: S['tea-kitchen']['choir-bill'], on: { examine: [{}] } },
         { id: 'evening-letter', shape: S['tea-kitchen']['evening-letter'], visible: { knows: 'came-back' }, on: { examine: [{ then: [{ learn: 'directors-room' }] }] } },
         { id: 'to-corridor', shape: S['tea-kitchen']['to-corridor'], on: { use: [{ when: OPEN, then: [{ go: 'long-corridor' }] }, {}] } },
-        { id: 'area-steps', shape: S['tea-kitchen']['area-steps'], on: { use: [{ when: { knows: 'directors-room' }, then: [{ set: 'copy-done', to: 1 }] }, {}] } }
+        { id: 'area-steps', shape: S['tea-kitchen']['area-steps'], on: { use: [{ when: { knows: 'directors-room' }, then: [{ set: 'copy-done', to: 1 }, ...STEP_OUT] }, {}] } }
       ]
     },
     {
@@ -98,27 +100,26 @@ export const COPY: Part = {
           options: [
             { id: 'leak', next: 'leak', then: [{ learn: 'three-colours' }] },
             { id: 'sentences', when: { knows: 'three-colours' }, next: 'sentences' },
+            { id: 'send-unasked', when: all({ knows: 'three-colours' }, not(ASKED)), next: 'unasked' },
             // What the trays prove, checked in this order; only the last one sends the three sentences on their way.
-            { id: 'send-missing', when: all({ knows: 'three-colours' }, any(...SUSPECTS.map((p) => eq(`tray-${p}`, 0)))), next: 'missing' },
-            { id: 'send-same', when: all({ knows: 'three-colours' }, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), next: 'same' },
-            { id: 'send-seen', when: all({ knows: 'three-colours' }, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), not(any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), any(...SUSPECTS.map(sees))), next: 'seen' },
-            { id: 'send', when: all({ knows: 'three-colours' }, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), not(any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), not(any(...SUSPECTS.map(sees)))), next: 'evening', then: [...EMPTY_TRAYS, { learn: 'came-back' }] },
+            { id: 'send-missing', when: all({ knows: 'three-colours' }, ASKED, any(...SUSPECTS.map((p) => eq(`tray-${p}`, 0)))), next: 'missing' },
+            { id: 'send-same', when: all({ knows: 'three-colours' }, ASKED, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), next: 'same' },
+            { id: 'send-seen', when: all({ knows: 'three-colours' }, ASKED, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), not(any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), any(...SUSPECTS.map(sees))), next: 'seen' },
+            { id: 'send', when: all({ knows: 'three-colours' }, ASKED, ...SUSPECTS.map((p) => not(eq(`tray-${p}`, 0))), not(any(same('registrar', 'cutter'), same('registrar', 'director'), same('cutter', 'director'))), not(any(...SUSPECTS.map(sees)))), next: 'evening', then: [...EMPTY_TRAYS, { learn: 'came-back' }] },
             { id: 'bye', next: null }
           ]
         },
-        ...['leak', 'sentences', 'missing', 'same', 'seen'].map((id) => ({ id, options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] })),
+        ...['leak', 'sentences', 'unasked', 'missing', 'same', 'seen'].map((id) => ({ id, options: [{ id: 'more', next: 'hello' }, { id: 'bye', next: null }] })),
         { id: 'evening', options: [{ id: 'read', next: null }] }
       ]
     }
   ],
   goals: [
     { id: 'find-method', active: { visited: 'tea-kitchen' }, done: { knows: 'three-colours' } },
-    { id: 'ask-sundays', active: { knows: 'three-colours' }, done: all(...SUSPECTS.map((p): Cond => ({ knows: `${p}-sunday` }))) },
+    { id: 'ask-sundays', active: { knows: 'three-colours' }, done: ASKED },
     { id: 'three-versions', active: { knows: 'three-colours' }, done: { knows: 'came-back' } },
     { id: 'read-answer', active: { knows: 'came-back' }, done: { knows: 'directors-room' } },
     { id: 'go-out', active: { knows: 'directors-room' }, done: { flag: 'copy-done' } }
   ],
-  chapters: [{ id: 'marked-copy', done: { flag: 'copy-done' } }],
-  // Provisional: the story goes on in the streets of the city (chapter 7) with a migration.
-  endings: [{ id: 'marked-end', when: { flag: 'copy-done' } }]
+  chapters: [{ id: 'marked-copy', done: { flag: 'copy-done' } }]
 };

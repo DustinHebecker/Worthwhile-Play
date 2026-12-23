@@ -299,5 +299,117 @@ test('adventure-c: chapter 6 can be played by tapping: a wrong set of slips is r
   await say('send', 'read');
   await tap('evening-letter', 'examine');
   await tap('area-steps', 'use');
-  await expect.poll(async () => (await saved(page)).ended).toBe('marked-end');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene, s.ended]; }).toEqual([7, 'old-town', null]);
+});
+
+test('adventure-c: chapter 7 can be played by tapping: the keeper has nobody on her bridge, a reload in the middle of the chase, then she turns it', async ({ page }) => {
+  await startAt(page, W.through(6));
+  const { tap, select } = ui(page);
+  // He stands across the swing bridge, in the way.
+  await tap('to-swing', 'use');
+  await tap('to-tram', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.old-town.to-tram.use.1'] as string);
+  await tap('to-post', 'use');
+  await tap('to-fish', 'use');
+  // The line after each step says where he is now.
+  await expect(id(page, 'outcome')).toContainText(en['hs.old-town.watcher.examine.3'] as string);
+  await tap('to-post', 'use');
+  await expect.poll(async () => (await saved(page)).flags['walk-foe']).toBe(3);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  for (const hs of ['to-swing', 'to-tram', 'to-hut']) await tap(hs, 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.old-town.watcher.examine.5'] as string);
+  await tap('bridge-keeper', 'talk');
+  await expect.poll(async () => (await saved(page)).scene).toBe('kiosk');
+  await tap('kiosk-seller', 'talk');
+  await select('yesterdays-paper');
+  await tap('kiosk-lamp', 'useItem');
+  await tap('coast-tram', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([8, 'cable-station']);
+});
+
+test('adventure-c: chapter 8 can be played by tapping: two silences, the lie of the lightship, the ice house', async ({ page }) => {
+  await startAt(page, W.through(7));
+  const { tap, connect } = ui(page);
+  for (let i = 0; i < 3; i++) await tap('loop-a', 'use');
+  await tap('telegram', 'examine');
+  await tap('to-lighthouse', 'use');
+  for (let i = 0; i < 3; i++) await tap('loop-b', 'use');
+  await tap('rope-back', 'use');
+  await tap('to-chart', 'use');
+  await tap('isle-ice-house', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.sea-chart.isle-ice-house.use.1'] as string);
+  await tap('chart-horn', 'examine');
+  await connect('lightship-report', 'horn-true');
+  await tap('fold-chart', 'use');
+  await tap('operator', 'talk');
+  for (const o of ['notch', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('to-chart', 'use');
+  await tap('isle-chapel', 'use');
+  await expect.poll(async () => (await saved(page)).scene).toBe('sea-chart');
+  await tap('isle-ice-house', 'use');
+  for (const hs of ['strip', 'key-label']) await tap(hs, 'examine');
+  await tap('ice-door', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([9, 'ferry-deck']);
+});
+
+test('adventure-c: chapter 9 can be played by tapping: two honest sighs, a third that is not', async ({ page }) => {
+  await startAt(page, W.through(8));
+  const { tap } = ui(page);
+  await tap('gangway', 'use');
+  await expect.poll(async () => (await saved(page)).scene).toBe('ferry-deck');
+  await tap('saloon-door', 'use');
+  await tap('card-king', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.ferry-saloon.card-king.use.0'] as string);
+  await tap('face', 'use');
+  await tap('card-knave', 'use');
+  await tap('card-knave', 'use');
+  await tap('widow', 'examine');
+  await expect(id(page, 'outcome')).toContainText(en['hs.ferry-saloon.widow.examine.3'] as string);
+  // She takes the sigh for the Knave and lays the King: Nobody beats the King.
+  await tap('card-nobody', 'use');
+  await expect(id(page, 'item-invitation')).toBeVisible();
+  await tap('to-deck', 'use');
+  await tap('gangway', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([10, 'embassy-steps']);
+  await expect(id(page, 'guise')).toHaveCount(0);
+  await id(page, 'chapter-continue').click();
+  await expect(id(page, 'guise')).toContainText(en['guise.dancer.name'] as string);
+});
+
+test('adventure-c: chapter 10 can be played by tapping: seen in the light, then one dark evening with three covers', async ({ page }) => {
+  await startAt(page, W.through(9));
+  const { tap, connect } = ui(page);
+  for (const a of W.SHOES_WALK) await id(page, `move-${(a as { move: string }).move}`).click();
+  await tap('embassy-door', 'use');
+  // In the light everybody sees the guest; as the tuner you are then recognised.
+  await tap('to-garden', 'use');
+  await tap('garden-lady', 'talk');
+  await expect(id(page, 'outcome')).toContainText(en['hs.winter-garden.garden-lady.talk.1'] as string);
+  await tap('out-garden', 'use');
+  await tap('hook-tuner', 'use');
+  await tap('to-ballroom', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.cloakroom.to-ballroom.use.0'] as string);
+  await tap('hook-inspector', 'use');
+  await expect(id(page, 'guise')).toContainText(en['guise.inspector.name'] as string);
+  await tap('to-gallery', 'use');
+  await tap('switchboard', 'use');
+  await tap('out-gallery', 'use');
+  await tap('hook-tuner', 'use');
+  await expect.poll(async () => (await saved(page)).flags['ball-cover']).toBe(3);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect.poll(async () => (await saved(page)).flags['dark']).toBe(4);
+  await tap('to-garden', 'use');
+  await tap('garden-lady', 'talk');
+  await tap('out-garden', 'use');
+  await tap('to-ballroom', 'use');
+  await tap('ball-consul', 'talk');
+  await tap('out-ballroom', 'use');
+  await expect(id(page, 'item-letter-windward')).toBeVisible();
+  await expect(id(page, 'item-letter-leeward')).toBeVisible();
+  await connect('windward-night', 'leeward-night');
+  await tap('hook-dancer', 'use');
+  await tap('to-steps', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('ball-end');
 });
