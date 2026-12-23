@@ -1,0 +1,233 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestContext } from '@wp/testing';
+import type { GameInstance } from '@wp/game-core';
+import game from '../src/index';
+import { newRace, trackById, type RaceState } from '../src/rules';
+import type { RaceRenderer } from '../src/render3d';
+import { createRcRacer, formatTicks, SAVE_EVERY } from '../src/view';
+
+/** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
+function fakeRenderer() {
+  const calls = { renders: 0, cameras: [] as string[], qualities: 0, disposed: 0 };
+  const factory = () => {
+    const r: RaceRenderer = {
+      canvas: document.createElement('canvas'),
+      render: () => void calls.renders++,
+      resize: () => undefined,
+      setQuality: () => void calls.qualities++,
+      setCamera: (m) => void calls.cameras.push(m),
+      dispose: () => void calls.disposed++
+    };
+    return r;
+  };
+  return { calls, factory };
+}
+
+/** A manual frame scheduler: `frames(n)` runs n frames of 1/60 s. */
+function manualFrames() {
+  let queue: ((now: number) => void)[] = [];
+  let now = 1000;
+  return {
+    schedule: (fn: (now: number) => void) => {
+      queue.push(fn);
+      return queue.length;
+    },
+    cancel: () => {
+      queue = [];
+    },
+    frames(n: number) {
+      for (let i = 0; i < n; i++) {
+        const q = queue;
+        queue = [];
+        now += 1000 / 60;
+        for (const fn of q) fn(now);
+      }
+    },
+    pending: () => queue.length
+  };
+}
+
+const mounted: GameInstance<RaceState>[] = [];
+afterEach(() => {
+  for (const m of mounted.splice(0)) m.dispose();
+});
+
+function mount() {
+  const ctx = createTestContext(game as never);
+  const r = fakeRenderer();
+  const f = manualFrames();
+  const instance = createRcRacer(ctx.context, { createRenderer: r.factory, schedule: f.schedule, cancel: f.cancel });
+  mounted.push(instance);
+  const root = ctx.context.root;
+  const q = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`[data-testid="${id}"]`);
+  const key = (type: 'keydown' | 'keyup', k: string) => q('stage')!.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+  return { ctx, r, f, instance, root, q, key };
+}
+
+describe('formatTicks', () => {
+  it('formats ticks as m:ss.cc', () => {
+    expect(formatTicks(0)).toBe('0:00.00');
+    expect(formatTicks(60)).toBe('0:01.00');
+    expect(formatTicks(90)).toBe('0:01.50');
+    expect(formatTicks(60 * 75 + 3)).toBe('1:15.05');
+    expect(formatTicks(-5)).toBe('0:00.00');
+  });
+});
+
+describe('view', () => {
+  it('shows the ready panel, then counts down from Start and drives with the arrow keys', () => {
+    const { instance, q, f, key, ctx } = mount();
+    instance.newGame({ seed: 1 });
+    expect(q('start')).not.toBeNull();
+    expect(q('hud-lap')!.textContent).toBe('Lap 1/5');
+    q('start')!.click();
+    expect(instance.serialize().phase).toBe('countdown');
+    expect(q('countdown')!.textContent).toBe('3');
+    const savesBefore = ctx.saveRequests();
+    expect(savesBefore).toBeGreaterThan(0);
+    f.frames(3 * 60 + 2);
+    expect(instance.serialize().phase).toBe('running');
+    expect(q<HTMLElement>('overlay')!.hidden).toBe(true);
+    key('keydown', 'ArrowUp');
+    f.frames(60);
+    key('keyup', 'ArrowUp');
+    const s = instance.serialize();
+    expect(Math.hypot(s.player.vx, s.player.vy)).toBeGreaterThan(2);
+    expect(s.tick).toBeGreaterThan(55);
+    expect(q('hud-time')!.textContent).toMatch(/^Time 0:0\d\.\d\d$/);
+  });
+
+  it('saves at gates and at least every two seconds of driving', () => {
+    const { instance, f, key, ctx } = mount();
+    instance.newGame({ seed: 1, begin: true });
+    f.frames(3 * 60 + 2);
+    const before = ctx.saveRequests();
+    key('keydown', 'ArrowUp');
+    f.frames(SAVE_EVERY + 2);
+    expect(ctx.saveRequests()).toBeGreaterThan(before);
+  });
+
+  it('pauses with P (state unchanged, loop stopped), continues with the button', () => {
+    const { instance, f, key, q } = mount();
+    instance.newGame({ seed: 2, begin: true });
+    f.frames(3 * 60 + 10);
+    key('keydown', 'p');
+    const paused = instance.serialize();
+    expect(q('continue-race')).not.toBeNull();
+    f.frames(30);
+    expect(instance.serialize()).toEqual(paused);
+    expect(f.pending()).toBe(0);
+    q('continue-race')!.click();
+    f.frames(10);
+    expect(instance.serialize().tick).toBeGreaterThan(paused.tick);
+  });
+
+  it('host pause stops the race and resume does not restart it by itself', () => {
+    const { instance, f, q } = mount();
+    instance.newGame({ seed: 2, begin: true });
+    f.frames(200);
+    instance.pause();
+    const s = instance.serialize();
+    instance.resume();
+    f.frames(30);
+    expect(instance.serialize()).toEqual(s);
+    expect(q('continue-race')).not.toBeNull();
+  });
+
+  it('restores a running race paused, with an explanation, and does not change the state', () => {
+    const { instance, f, q, root } = mount();
+    instance.newGame({ seed: 3, begin: true });
+    f.frames(300);
+    const saved = instance.serialize();
+    const second = mount();
+    second.instance.restore(saved);
+    second.f.frames(30);
+    expect(second.instance.serialize()).toEqual(saved);
+    expect(second.q('continue-race')).not.toBeNull();
+    expect(second.root.textContent).toContain('Your race was saved here');
+    expect(root).not.toBe(second.root);
+    expect(q('stage')).not.toBeNull();
+  });
+
+  it('finishes once: results, lap list, finished() with the total time, and no report again on restore', () => {
+    const { instance, f, q, ctx } = mount();
+    const track = trackById(newRace({ seed: 1 }).track);
+    const base = newRace({ seed: 4, laps: 3 });
+    const nearFinish: RaceState = {
+      ...base,
+      phase: 'running',
+      tick: 1500,
+      lapEnds: [600, 1200],
+      player: { ...base.player, lap: 3, nextGate: 0, vx: track.start.dx * 5, vy: track.start.dy * 5 }
+    };
+    instance.restore(nearFinish);
+    q('continue-race')!.click();
+    f.frames(30);
+    const s = instance.serialize();
+    expect(s.phase).toBe('finished');
+    expect(s.lapEnds).toHaveLength(3);
+    expect(ctx.results).toEqual([{ outcome: 'completed', stats: { timeMs: Math.round((s.tick * 1000) / 60), bestLapMs: Math.round(((s.tick - 1200) * 1000) / 60) } }]);
+    expect(s.tick - 1200).toBeLessThan(600);
+    expect(q('results')!.textContent).toContain('Finish!');
+    expect(q('lap-list')!.children).toHaveLength(3);
+    f.frames(30);
+    instance.restore(s);
+    expect(ctx.results).toHaveLength(1);
+  });
+
+  it('cycles the camera with C and the button, remembering it per device', () => {
+    const { instance, key, q, r, ctx } = mount();
+    instance.newGame({ seed: 1 });
+    expect(q('camera')!.textContent).toBe('View: high');
+    key('keydown', 'c');
+    expect(q('camera')!.textContent).toBe('View: from above');
+    q('camera')!.click();
+    expect(r.calls.cameras).toEqual(['overhead', 'chase']);
+    expect(ctx.preferences.get('camera')).toBe('chase');
+  });
+
+  it('touch pads drive the car while held', () => {
+    const { instance, f, q } = mount();
+    instance.newGame({ seed: 1, begin: true });
+    f.frames(3 * 60 + 2);
+    const pad = q('pad-throttle')!;
+    pad.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    f.frames(40);
+    pad.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    const v1 = Math.hypot(instance.serialize().player.vx, instance.serialize().player.vy);
+    expect(v1).toBeGreaterThan(1.5);
+  });
+
+  it('applies start-screen settings and repeats them on reset', () => {
+    const { instance } = mount();
+    instance.newGame({ seed: 9, settings: { car: 'truck', laps: 8, autoThrottle: true } });
+    const s = instance.serialize();
+    expect([s.player.car, s.laps, s.autoThrottle]).toEqual(['truck', 8, true]);
+    instance.reset();
+    expect(instance.serialize()).toEqual(s);
+    instance.newGame({ seed: 9, settings: { car: 'tank', laps: 2 } });
+    expect([instance.serialize().player.car, instance.serialize().laps]).toEqual(['buggy', 5]);
+  });
+
+  it('shows an honest message when WebGL is unavailable', () => {
+    const ctx = createTestContext(game as never);
+    const instance = createRcRacer(ctx.context, {
+      createRenderer: () => {
+        throw new Error('no webgl');
+      }
+    });
+    mounted.push(instance);
+    instance.newGame({ seed: 1 });
+    expect(ctx.context.root.querySelector('[data-testid="no-webgl"]')!.textContent).toContain('WebGL');
+  });
+
+  it('disposes the renderer and the DOM', () => {
+    const { instance, r, root } = mount();
+    instance.newGame({ seed: 1 });
+    instance.dispose();
+    mounted.pop();
+    expect(r.calls.disposed).toBe(1);
+    expect(root.childElementCount).toBe(0);
+  });
+});
