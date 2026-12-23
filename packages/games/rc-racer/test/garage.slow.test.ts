@@ -19,14 +19,23 @@ function raceTicks(track: string, car: CarId, mods: Mods): number {
 const ALL: Mods[] = PARTS.tyres.flatMap((tyres) => PARTS.gearing.flatMap((gearing) => PARTS.weight.map((weight) => ({ tyres, gearing, weight }))));
 
 describe('garage balance (reference driver, every car on every track)', () => {
-  it.each(CAR_IDS)('%s: every combination finishes within ±10 % of the standard car, and no choice is best everywhere', (car) => {
+  it.each(CAR_IDS)('%s: every combination stays close, none is quicker everywhere, tyres suit the ground, gearing and weight are a matter of taste', (car) => {
     const base = RACE_TRACK_IDS.map((t) => raceTicks(t, car, STANDARD_MODS));
     const delta = new Map(ALL.map((m) => [m, RACE_TRACK_IDS.map((t, i) => raceTicks(t, car, m) / (base[i] as number) - 1)] as const));
-    for (const [m, d] of delta) for (const x of d) expect(Math.abs(x), JSON.stringify(m)).toBeLessThan(0.1);
-    const changed = [...delta].filter(([m]) => SLOTS.some((s) => m[s] !== 'standard'));
-    // Every changed car loses time somewhere …
-    for (const [m, d] of changed) expect(Math.max(...d), JSON.stringify(m)).toBeGreaterThan(0);
-    // … and every single part wins time somewhere.
-    for (const [m, d] of changed.filter(([m]) => SLOTS.filter((s) => m[s] !== 'standard').length === 1)) expect(Math.min(...d), JSON.stringify(m)).toBeLessThan(0);
+    const changed = (m: Mods) => SLOTS.filter((s) => m[s] !== 'standard');
+    const mean = (d: readonly number[]) => d.reduce((a, b) => a + b, 0) / d.length;
+    for (const [m, d] of delta) {
+      const name = `${car} ${JSON.stringify(m)}`;
+      for (const x of d) expect(Math.abs(x), name).toBeLessThan(0.1);
+      if (!changed(m).length) continue;
+      // No choice is quicker on every track, and none is a real advantage over all of them.
+      expect(Math.max(...d), name).toBeGreaterThanOrEqual(0);
+      expect(mean(d), name).toBeGreaterThan(-0.015);
+      if (changed(m).length > 1) continue;
+      if (changed(m)[0] === 'tyres') {
+        expect(Math.min(...d), name).toBeLessThan(-0.02);
+        expect(Math.max(...d), name).toBeGreaterThan(0.02);
+      } else expect(Math.abs(mean(d)), name).toBeLessThan(0.007);
+    }
   }, 120_000);
 });

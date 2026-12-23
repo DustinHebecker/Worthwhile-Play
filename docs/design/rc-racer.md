@@ -262,6 +262,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
 - **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
 - **R7** (done, see §21): garage with tyres, gearing and weight.
+- **R9** (see §23): full screen, touch driving. **R10** (see §24): tyres. **R11**: graphics.
 - **R8** (done, see §22): all 16 languages; letter keys on every keyboard layout.
 - **Before leaving the preview**: frame rate on real phones; a native reader's look at the translations.
 - **Later, optional**: on-board and driver's-stand cameras; suspension and body colours (§3).
@@ -477,3 +478,25 @@ Bildschirm links fahren, rechte rechts und unten bremsen. Gas kommt automatisch.
 - **Camera follows by time, not by frame**: it lagged behind at low frame rates and was stiffer on 120 Hz displays.
 - **Tests**: zones, fingers, wheel (property), view (touch, mouse, keys, full screen), e2e with two real touches on the phone
   profile. Not tested on a real phone: full screen and lock differ by browser there.
+
+## 24. R10 as built (2026-12-23): tyres
+
+Owner, 2026-12-23: "Physik dir Reifen Reibung auch verbessern."
+
+- **Before**: sideways speed was faded out by a rate. Braking took 0.37 s from 5 m/s on parquet and in a puddle alike.
+- **Now** (`drive`): two axles. Tyres push sideways by their slip angle, most at 0.16 rad, 82 % of that when sliding
+  (`tyreCurve`). Engine, brakes and cornering share one grip per axle (friction ellipse); accelerating and braking shift
+  weight. Four force steps per tick. From 5 m/s a buggy now stops in 0.47 s on a floor, 0.55 s on grass, 1.15 s in water.
+- **Cars**: `grip` is now m/s². Buggy: mostly rear drive. Racer: rear drive, slides most. Truck: four-wheel drive.
+- **Aids**: less steering angle at speed, front wheels turn into a slide, a slip clutch leaves grip for the bend. No car spins
+  round under full power on any surface (tested).
+- **Barriers**: friction by pressure (Coulomb). Before, a car touching a barrier lost 15 % of its speed every tick and all but
+  stuck to it. A nose that hits a barrier is turned along the track, so a bump never leaves a car facing the wrong way.
+- **Automatic throttle minds the bend** (`autoPedals`, touch and the setting): it lifts with the wheel turned and drags the
+  brakes a little when far too fast. It does not replace the brake: braking well is about 10 % quicker.
+- **Two-thumb test driver**: only left, right or nothing, 0.2 s late, never brakes. It brings every car round every track.
+- **Retuned**: cars within ±2.5 % of each other per track; hard computer drivers use 0.96 of the corner grip. Parts (replaces the
+  numbers in §21): short × 1.12 / 0.95, long × 0.9 / 1.08; light grip × 0.985, acceleration × 1.08, response × 1.18; heavy
+  × 1.035, × 0.83, × 0.84. All 27 combinations: −6.0 % … +7.3 %. Tyres decide by ground (±4–5 %); gearing and weight change the
+  reference driver's time by about 1 % at most and are a matter of taste and contact.
+- **Saves**: format unchanged (version 4). A race under way goes on with the new handling.

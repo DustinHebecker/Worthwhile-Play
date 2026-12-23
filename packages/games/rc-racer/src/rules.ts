@@ -35,8 +35,8 @@ import {
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
-import { crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
-import { compileTrack, groundVelocity, nearestSample, surfaceAt, type CompiledTrack, type TrackDef } from './track';
+import { autoPedals, crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
+import { compileTrack, groundVelocity, nearestSample, surfaceAt, type CompiledTrack, type TrackDef, type Vec2 } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -217,10 +217,12 @@ export function newRace(options: RaceOptions): RaceState {
 /** The player's car. */
 export const playerOf = (state: RaceState): CarState => state.cars[0] as CarState;
 
-/** The input the simulation sees after assists: auto-throttle accelerates unless the player brakes. */
+/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes. */
 export function assisted(state: RaceState, input: DriveInput): DriveInput {
-  if (!state.autoThrottle || input.brake > 0) return input;
-  return { ...input, throttle: 1 };
+  if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
+  const car = playerOf(state);
+  const spec = specOf(state, 0);
+  return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(trackById(state.track), car.x, car.y)), input.steer) };
 }
 
 /** Player pressed start: begin the countdown (only from `ready`). */
@@ -280,7 +282,8 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     track.walls,
     dt,
     cars.map((c) => airborne(c.boost)),
-    specs.map((s) => s.mass)
+    specs.map((s) => s.mass),
+    cars.map((c) => track.tangent[nearestSample(track, c.x, c.y)] as Vec2)
   );
   for (const c of cars) c.boost = tickBoost(c.boost, dt);
   // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.

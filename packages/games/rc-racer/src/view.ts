@@ -387,9 +387,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const wanted = fingers.steer || (held.right ? 1 : 0) - (held.left ? 1 : 0);
     wheel = steerTowards(wheel, wanted, DT);
     const brake = held.brake || fingers.brake;
-    // A mouse on the picture drives while its button is down; by touch the car always wants to go.
-    const go = held.throttle || touch || fingers.any;
-    return { steer: wheel, throttle: go && !brake ? 1 : 0, brake: brake ? 1 : 0, boost: boostPending };
+    // By touch the car minds the throttle itself; a mouse on the picture drives like that while its button is down.
+    const auto = !held.throttle && (touch || fingers.any);
+    return { steer: wheel, throttle: held.throttle && !brake ? 1 : 0, brake: brake ? 1 : 0, boost: boostPending, ...(auto && !brake ? { auto } : {}) };
   };
 
   const advance = () => {

@@ -10,15 +10,15 @@ export interface CarSpec {
   readonly accel: number;
   /** Braking deceleration, m/s². */
   readonly brake: number;
-  /** Lateral grip, 1/s: how fast sideways velocity is bled off. Low values slide (drift). */
+  /** What the tyres can hold on a floor, m/s²: braking, accelerating and cornering share it (friction circle). */
   readonly grip: number;
-  /** Maximum yaw rate at full steer, rad/s (reached at `turnSpeed`, reduced at top speed by `highSpeedSteer`). */
-  readonly steerRate: number;
-  /** Speed (m/s) at which full steering authority is reached. Below it steering scales down (no turning on the spot). */
-  readonly turnSpeed: number;
-  /** Fraction of steering authority kept at top speed (0..1). */
-  readonly highSpeedSteer: number;
-  /** How fast the yaw rate follows the steering input, 1/s (responsiveness). */
+  /** Share of the grip the rear axle has beyond the front (> 1 = forgiving, < 1 = the tail steps out easily). */
+  readonly rearGrip: number;
+  /** Part of the engine's force on the rear wheels (1 = rear drive, 0.5 = all four alike). */
+  readonly rearDrive: number;
+  /** Largest steering angle of the front wheels, rad (less at speed, see `drive`). */
+  readonly steerMax: number;
+  /** How readily the car changes direction (1 = the buggy; higher = less yaw inertia). */
   readonly steerResponse: number;
   /** Collision radius, m. */
   readonly radius: number;
@@ -28,12 +28,12 @@ export interface CarSpec {
 }
 
 export const CARS = [
-  // Balanced all-rounder.
-  { id: 'buggy', topSpeed: 7.0, accel: 9, brake: 14, grip: 9.6, steerRate: 3.6, turnSpeed: 2.2, highSpeedSteer: 0.6, steerResponse: 14, radius: 0.16, length: 0.36, width: 0.24 },
-  // Fast and slidey: highest top speed, least grip.
-  { id: 'racer', topSpeed: 7.6, accel: 8.5, brake: 12, grip: 9.0, steerRate: 3.9, turnSpeed: 2.4, highSpeedSteer: 0.55, steerResponse: 12, radius: 0.15, length: 0.38, width: 0.2 },
-  // Nimble and grippy: quick to accelerate and turn, lowest top speed.
-  { id: 'truck', topSpeed: 6.0, accel: 9.8, brake: 16, grip: 10.8, steerRate: 3.8, turnSpeed: 2.0, highSpeedSteer: 0.65, steerResponse: 16, radius: 0.18, length: 0.34, width: 0.28 }
+  // Balanced all-rounder: mostly rear drive, a little slide on demand.
+  { id: 'buggy', topSpeed: 7.0, accel: 9, brake: 12, grip: 10.6, rearGrip: 1.1, rearDrive: 0.65, steerMax: 0.5, steerResponse: 1, radius: 0.16, length: 0.36, width: 0.24 },
+  // Fast rear-drive slider: highest top speed, least grip, the tail follows the throttle.
+  { id: 'racer', topSpeed: 7.6, accel: 8.5, brake: 11, grip: 10.2, rearGrip: 1.16, rearDrive: 1, steerMax: 0.48, steerResponse: 1, radius: 0.15, length: 0.38, width: 0.2 },
+  // Four-wheel drive with fat tyres: grips and pulls out of corners, lowest top speed.
+  { id: 'truck', topSpeed: 6.0, accel: 9.8, brake: 13, grip: 11.6, rearGrip: 1.14, rearDrive: 0.5, steerMax: 0.54, steerResponse: 1.1, radius: 0.18, length: 0.34, width: 0.28 }
 ] as const satisfies readonly CarSpec[];
 
 export type CarId = (typeof CARS)[number]['id'];
