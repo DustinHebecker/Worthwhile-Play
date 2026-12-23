@@ -1,7 +1,8 @@
 /**
- * three.js renderer (view side only; imported from the game's lazy chunk, never from metadata). Draws the compiled
- * track, procedural low-poly cars and a chase camera; interpolates between the previous and current simulation
- * tick. All geometry is generated in code — no models, textures, fonts or HDRIs.
+ * three.js renderer (view side only; imported from the game's lazy chunk, never from metadata). Draws an environment
+ * from data (room, floor patches, props), the compiled track, procedural low-poly cars and a camera in one of several
+ * views; interpolates between the previous and the current simulation tick. All geometry is generated in code — no
+ * models, textures, fonts or HDRIs.
  */
 import {
   AmbientLight,
@@ -19,17 +20,26 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
+  SphereGeometry,
   Vector3,
-  WebGLRenderer
+  WebGLRenderer,
+  type Material
 } from 'three';
 import type { CarSpec } from './cars';
+import type { Environment, Prop } from './environments';
 import type { CompiledTrack, Vec2 } from './track';
+
+export const CAMERAS = ['chase', 'high', 'overhead'] as const;
+export type CameraMode = (typeof CAMERAS)[number];
 
 export interface RenderQuality {
   /** Fraction of the device pixel ratio used (capped at 2 in total). */
   readonly resolution: number;
   readonly shadows: boolean;
 }
+
+export const QUALITY_HIGH: RenderQuality = { resolution: 1, shadows: true };
+export const QUALITY_LOW: RenderQuality = { resolution: 0.6, shadows: false };
 
 export interface Pose {
   readonly x: number;
@@ -42,8 +52,19 @@ export interface RaceRenderer {
   render(prev: Pose, cur: Pose, alpha: number, speed: number): void;
   resize(width: number, height: number): void;
   setQuality(q: RenderQuality): void;
+  setCamera(mode: CameraMode): void;
   dispose(): void;
 }
+
+export interface RendererOptions {
+  readonly reducedMotion: boolean;
+  readonly quality: RenderQuality;
+  readonly camera: CameraMode;
+  readonly carColour: number;
+}
+
+/** Car body colours (shape, not colour, tells the cars apart — see `buildCar`). */
+export const CAR_COLOURS: Readonly<Record<string, number>> = { buggy: 0xe8b020, racer: 0xd23c3c, truck: 0x2f7fd1 };
 
 const lerpAngle = (a: number, b: number, t: number): number => {
   let d = b - a;
@@ -55,7 +76,15 @@ const lerpAngle = (a: number, b: number, t: number): number => {
 /** World mapping: simulation (x, y) → three (x, −z), y up. */
 const W = (p: Vec2, h = 0): Vector3 => new Vector3(p[0], h, -p[1]);
 
-function ribbon(a: readonly Vec2[], b: readonly Vec2[], ha: number, hb: number): BufferGeometry {
+function geometry(pos: number[]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The road surface between the two wall polylines. */
+function ribbon(a: readonly Vec2[], b: readonly Vec2[], height: number): BufferGeometry {
   const pos: number[] = [];
   const n = a.length;
   for (let i = 0; i < n; i++) {
@@ -64,19 +93,13 @@ function ribbon(a: readonly Vec2[], b: readonly Vec2[], ha: number, hb: number):
     const a1 = a[j] as Vec2;
     const b0 = b[i] as Vec2;
     const b1 = b[j] as Vec2;
-    pos.push(a0[0], ha, -a0[1], b0[0], hb, -b0[1], a1[0], ha, -a1[1]);
-    pos.push(a1[0], ha, -a1[1], b0[0], hb, -b0[1], b1[0], hb, -b1[1]);
+    pos.push(a0[0], height, -a0[1], b0[0], height, -b0[1], a1[0], height, -a1[1]);
+    pos.push(a1[0], height, -a1[1], b0[0], height, -b0[1], b1[0], height, -b1[1]);
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
+  return geometry(pos);
 }
 
-/**
- * A low barrier along a closed wall polyline as ONE mesh (inner face, top, outer face): one draw call per side.
- * `outward` points away from the road at each point.
- */
+/** A low barrier along a closed wall polyline as ONE mesh (inner face, top, outer face): one draw call per side. */
 function barrier(points: readonly Vec2[], centre: readonly Vec2[], height: number, thickness: number): BufferGeometry {
   const outer = points.map((p, i) => {
     const c = centre[i] as Vec2;
@@ -98,13 +121,51 @@ function barrier(points: readonly Vec2[], centre: readonly Vec2[], height: numbe
     quad(W(p0, height), W(p1, height), W(o0, height), W(o1, height));
     quad(W(o0, height), W(o1, height), W(o0, 0), W(o1, 0));
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
+  return geometry(pos);
 }
 
-/** Procedural toy car: chassis, cabin or spoiler by type, four wheels. Faces +x (heading 0). */
+/** Direction chevrons painted on the road at every gate after the start (shape shows the way, not colour). */
+function chevrons(track: CompiledTrack): BufferGeometry {
+  const pos: number[] = [];
+  const size = Math.min(0.12, track.width * 0.12);
+  track.gateSample.forEach((i, g) => {
+    if (g === 0) return;
+    const c = track.centre[i] as Vec2;
+    const t = track.tangent[i] as Vec2;
+    const nx = -t[1];
+    const ny = t[0];
+    for (const shift of [-0.12, 0.12]) {
+      const bx = c[0] + t[0] * shift;
+      const by = c[1] + t[1] * shift;
+      const tip: Vec2 = [bx + t[0] * size, by + t[1] * size];
+      const l: Vec2 = [bx + nx * size, by + ny * size];
+      const r: Vec2 = [bx - nx * size, by - ny * size];
+      const notch: Vec2 = [bx + t[0] * size * 0.45, by + t[1] * size * 0.45];
+      for (const tri of [[l, notch, tip], [r, tip, notch]] as const) for (const p of tri) pos.push(p[0], 0.003, -p[1]);
+    }
+  });
+  return geometry(pos);
+}
+
+function propMesh(p: Prop, material: Material): Mesh {
+  let mesh: Mesh;
+  if (p.shape === 'sphere') {
+    mesh = new Mesh(new SphereGeometry(p.w / 2, 16, 12), material);
+    mesh.position.set(p.x, (p.z ?? 0) + p.w / 2, -p.y);
+  } else if (p.shape === 'cylinder') {
+    mesh = new Mesh(new CylinderGeometry(p.w / 2, p.w / 2, p.h, 20), material);
+    mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
+  } else {
+    mesh = new Mesh(new BoxGeometry(p.w, p.h, p.d), material);
+    mesh.position.set(p.x, (p.z ?? 0) + p.h / 2, -p.y);
+  }
+  mesh.rotation.y = p.rot ?? 0;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Procedural toy car: chassis, then a cabin, wing or roll bar by type, four wheels. Faces +x (heading 0). */
 export function buildCar(spec: CarSpec, colour: number): Group {
   const car = new Group();
   const paint = new MeshLambertMaterial({ color: colour });
@@ -147,68 +208,120 @@ export function buildCar(spec: CarSpec, colour: number): Group {
   return car;
 }
 
-export interface RendererOptions {
-  readonly reducedMotion: boolean;
-  readonly quality: RenderQuality;
-  readonly carColour: number;
-}
+/** Camera offsets per view: distance behind the car, height, look-ahead, follow rate (per frame). */
+const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: number; follow: number }>> = {
+  chase: { back: 1.25, up: 0.75, ahead: 0.8, follow: 0.15 },
+  high: { back: 2.0, up: 1.6, ahead: 0.6, follow: 0.1 },
+  overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 0.2 }
+};
 
-export function createRaceRenderer(track: CompiledTrack, spec: CarSpec, options: RendererOptions): RaceRenderer {
+export function createRaceRenderer(env: Environment, track: CompiledTrack, spec: CarSpec, options: RendererOptions): RaceRenderer {
   const canvas = document.createElement('canvas');
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
-  scene.background = new Color(0xe9e4da);
+  scene.background = new Color(env.colours.sky);
+  const mat = (color: number) => new MeshLambertMaterial({ color });
 
-  scene.add(new HemisphereLight(0xffffff, 0xb0a89a, 1.4));
-  scene.add(new AmbientLight(0xffffff, 0.3));
-  const sun = new DirectionalLight(0xffffff, 1.6);
-  const cx = (track.bounds.minX + track.bounds.maxX) / 2;
-  const cy = (track.bounds.minY + track.bounds.maxY) / 2;
-  const span = Math.max(track.bounds.maxX - track.bounds.minX, track.bounds.maxY - track.bounds.minY);
-  sun.position.set(cx + 3, 6, -cy + 2);
-  sun.target.position.set(cx, 0, -cy);
+  scene.add(new HemisphereLight(0xffffff, 0xb0a89a, 1.3));
+  scene.add(new AmbientLight(0xffffff, 0.35));
+  const { w: aw, d: ad, h: ah } = env.area;
+  const sun = new DirectionalLight(0xfff6e8, 1.5);
+  sun.position.set(aw * 0.35, 6, -ad * 0.25);
+  sun.target.position.set(aw / 2, 0, -ad / 2);
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
-  const sc = sun.shadow.camera;
-  sc.left = -span;
-  sc.right = span;
-  sc.top = span;
-  sc.bottom = -span;
+  const span = Math.max(aw, ad) * 0.7;
+  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 20 });
   scene.add(sun, sun.target);
 
-  // Floor (a wooden room floor for the spike), road and walls.
-  const floor = new Mesh(new PlaneGeometry(span * 4, span * 4), new MeshLambertMaterial({ color: 0xc9a77c }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(cx, -0.002, -cy);
-  floor.receiveShadow = true;
-  scene.add(floor);
-  const road = new Mesh(ribbon(track.left, track.right, 0, 0), new MeshLambertMaterial({ color: 0x5b6170 }));
+  // Ground and room walls. Walls face inwards only (front side), so a camera outside the room sees through them.
+  const ground = new Mesh(new PlaneGeometry(aw, ad), mat(env.colours.ground));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(aw / 2, 0, -ad / 2);
+  ground.receiveShadow = true;
+  scene.add(ground);
+  if (ah > 0) {
+    const wallMat = mat(env.colours.wall);
+    for (const [x, z, len, rot] of [
+      [aw / 2, 0, aw, Math.PI],
+      [aw / 2, -ad, aw, 0],
+      [0, -ad / 2, ad, Math.PI / 2],
+      [aw, -ad / 2, ad, -Math.PI / 2]
+    ] as const) {
+      const wall = new Mesh(new PlaneGeometry(len, ah), wallMat);
+      wall.position.set(x, ah / 2, z);
+      wall.rotation.y = rot;
+      wall.receiveShadow = true;
+      scene.add(wall);
+    }
+  }
+  // Surface patches (e.g. a rug) just above the floor, under the road edges they cross.
+  for (const s of track.surfaces) {
+    const colour = env.colours.surfaces[s.surface];
+    if (colour === undefined) continue;
+    const [x0, y0, x1, y1] = s.rect;
+    const patch = new Mesh(new PlaneGeometry(x1 - x0, y1 - y0), mat(colour));
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set((x0 + x1) / 2, 0.002, -(y0 + y1) / 2);
+    patch.receiveShadow = true;
+    scene.add(patch);
+  }
+  for (const p of env.props) scene.add(propMesh(p, mat(p.colour)));
+
+  const road = new Mesh(ribbon(track.left, track.right, 0.001), mat(env.colours.road));
   road.receiveShadow = true;
   scene.add(road);
-  const wallMat = new MeshLambertMaterial({ color: 0xf2f2f2 });
-  wallMat.side = DoubleSide;
+  // Where the road crosses a surface patch it takes the patch's look (drawn over the road, per centreline segment).
+  for (const s of track.surfaces) {
+    const colour = env.colours.surfaces[s.surface];
+    if (colour === undefined) continue;
+    const inside = (p: Vec2) => p[0] >= s.rect[0] && p[0] <= s.rect[2] && p[1] >= s.rect[1] && p[1] <= s.rect[3];
+    const pos: number[] = [];
+    const n = track.centre.length;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      if (!inside(track.centre[i] as Vec2) || !inside(track.centre[j] as Vec2)) continue;
+      const a0 = track.left[i] as Vec2;
+      const a1 = track.left[j] as Vec2;
+      const b0 = track.right[i] as Vec2;
+      const b1 = track.right[j] as Vec2;
+      pos.push(a0[0], 0.0015, -a0[1], b0[0], 0.0015, -b0[1], a1[0], 0.0015, -a1[1], a1[0], 0.0015, -a1[1], b0[0], 0.0015, -b0[1], b1[0], 0.0015, -b1[1]);
+    }
+    if (pos.length) {
+      const m = new Mesh(geometry(pos), mat(colour));
+      m.receiveShadow = true;
+      scene.add(m);
+    }
+  }
+  const barrierMat = mat(env.colours.barrier);
+  barrierMat.side = DoubleSide;
   for (const side of [track.left, track.right]) {
-    const m = new Mesh(barrier(side, track.centre, 0.08, 0.04), wallMat);
+    const m = new Mesh(barrier(side, track.centre, 0.08, 0.04), barrierMat);
     m.castShadow = true;
     m.receiveShadow = true;
     scene.add(m);
   }
-  // Start/finish line: a chequered strip (shape, not colour, marks it).
+  scene.add(new Mesh(chevrons(track), mat(0xffffff)));
+  // Start/finish line: a chequered strip of two rows (shape, not colour, marks it).
   const g0 = track.gates[0];
   if (g0) {
     const len = Math.hypot(g0.bx - g0.ax, g0.by - g0.ay);
     const squares = 10;
+    const size = len / squares;
+    const tx = track.tangent[0] as Vec2;
+    const black = mat(0x111111);
+    const white = mat(0xffffff);
+    const sq = new PlaneGeometry(size, size);
     for (let i = 0; i < squares; i++) {
       for (let r = 0; r < 2; r++) {
         const t = (i + 0.5) / squares;
-        const sq = new Mesh(new PlaneGeometry(len / squares, 0.06), new MeshLambertMaterial({ color: (i + r) % 2 ? 0x111111 : 0xffffff }));
-        sq.rotation.x = -Math.PI / 2;
-        sq.rotation.z = Math.atan2(g0.by - g0.ay, g0.bx - g0.ax);
-        const tx = track.tangent[0] as Vec2;
-        const off = (r - 0.5) * 0.06;
-        sq.position.set(g0.ax + (g0.bx - g0.ax) * t + tx[0] * off, 0.001, -(g0.ay + (g0.by - g0.ay) * t + tx[1] * off));
-        scene.add(sq);
+        const m = new Mesh(sq, (i + r) % 2 ? black : white);
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = Math.atan2(g0.by - g0.ay, g0.bx - g0.ax);
+        const off = (r - 0.5) * size;
+        m.position.set(g0.ax + (g0.bx - g0.ax) * t + tx[0] * off, 0.004, -(g0.ay + (g0.by - g0.ay) * t + tx[1] * off));
+        scene.add(m);
       }
     }
   }
@@ -216,22 +329,21 @@ export function createRaceRenderer(track: CompiledTrack, spec: CarSpec, options:
   const car = buildCar(spec, options.carColour);
   scene.add(car);
 
-  const camera = new PerspectiveCamera(60, 1, 0.02, 100);
+  const camera = new PerspectiveCamera(60, 1, 0.02, 60);
   const camPos = new Vector3();
   const look = new Vector3();
   let camInit = false;
-  // Reduced motion: higher, farther and slower-following camera; no speed-dependent field of view.
-  // Portrait screens get a higher, farther camera so the road (not the sky) fills the view.
+  let mode: CameraMode = options.camera;
   let portrait = false;
-  const back = () => (options.reducedMotion ? 1.8 : 1.25) * (portrait ? 1.35 : 1);
-  const up = () => (options.reducedMotion ? 1.3 : 0.75) * (portrait ? 1.6 : 1);
-  const follow = options.reducedMotion ? 0.06 : 0.15;
 
   const setQuality = (q: RenderQuality) => {
     const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
     renderer.setPixelRatio(Math.min(2, dpr) * q.resolution);
     renderer.shadowMap.enabled = q.shadows;
     sun.castShadow = q.shadows;
+    scene.traverse((o) => {
+      if (o instanceof Mesh) (o.material as Material).needsUpdate = true;
+    });
   };
   setQuality(options.quality);
 
@@ -243,20 +355,30 @@ export function createRaceRenderer(track: CompiledTrack, spec: CarSpec, options:
       const h = lerpAngle(prev.h, cur.h, alpha);
       car.position.set(x, 0, -y);
       car.rotation.y = h;
-      const target = new Vector3(x - Math.cos(h) * back(), up(), -(y - Math.sin(h) * back()));
+      const v = VIEW[mode];
+      const tilt = mode !== 'overhead';
+      // Reduced motion: farther, higher and slower to follow. Portrait: much higher and looking farther ahead, so the
+      // narrow picture shows the road rather than the walls.
+      const k = options.reducedMotion && tilt ? 1.35 : 1;
+      const back = v.back * k * (portrait && tilt ? 1.15 : 1);
+      const up = v.up * k * (portrait && tilt ? 2.1 : 1);
+      const ahead = v.ahead + (portrait && tilt ? 0.9 : 0);
+      const follow = options.reducedMotion ? v.follow * 0.5 : v.follow;
+      const target = new Vector3(x - Math.cos(h) * back, up, -(y - Math.sin(h) * back));
       if (!camInit) {
         camPos.copy(target);
         camInit = true;
       } else camPos.lerp(target, follow);
-      look.set(x + Math.cos(h) * 0.8, 0, -(y + Math.sin(h) * 0.8));
+      look.set(x + Math.cos(h) * ahead, 0, -(y + Math.sin(h) * ahead));
       camera.position.copy(camPos);
+      // Overhead: the screen's "up" is the car's heading, so steering left still turns left on screen.
+      if (mode === 'overhead') camera.up.set(Math.cos(h), 0, -Math.sin(h));
+      else camera.up.set(0, 1, 0);
       camera.lookAt(look);
-      if (!options.reducedMotion) {
-        const fov = 60 + Math.min(8, speed);
-        if (Math.abs(camera.fov - fov) > 0.05) {
-          camera.fov = fov;
-          camera.updateProjectionMatrix();
-        }
+      const fov = 60 + (options.reducedMotion || mode === 'overhead' ? 0 : Math.min(8, speed));
+      if (Math.abs(camera.fov - fov) > 0.05) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
       }
       renderer.render(scene, camera);
     },
@@ -267,15 +389,26 @@ export function createRaceRenderer(track: CompiledTrack, spec: CarSpec, options:
       camera.updateProjectionMatrix();
     },
     setQuality,
+    setCamera(next) {
+      mode = next;
+      camInit = false;
+    },
     dispose() {
+      const seen = new Set<unknown>();
       scene.traverse((o) => {
-        if (o instanceof Mesh) {
+        if (!(o instanceof Mesh)) return;
+        if (!seen.has(o.geometry)) {
+          seen.add(o.geometry);
           o.geometry.dispose();
-          const m = o.material as MeshLambertMaterial | MeshLambertMaterial[];
-          for (const mat of Array.isArray(m) ? m : [m]) mat.dispose();
+        }
+        const m = o.material as Material;
+        if (!seen.has(m)) {
+          seen.add(m);
+          m.dispose();
         }
       });
       renderer.dispose();
+      renderer.forceContextLoss();
     }
   };
 }
