@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0–R2 merged (#168, #169, #172), public as a preview (owner, 2026-12-23); R3 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0–R6 merged (#168, #169, #172, #173, #174), public as a preview (owner, 2026-12-23); R7 (#175) and R8 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
