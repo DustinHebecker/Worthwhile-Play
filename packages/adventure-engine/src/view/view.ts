@@ -1,6 +1,6 @@
 import './styles.css';
 import type { GameContext, GameInstance, NewGameOptions } from '@wp/game-core';
-import { announce, clear, h } from '@wp/ui';
+import { announce, clear, h, shortcutKey } from '@wp/ui';
 import type { Compiled, CompiledObject, CompiledRoom } from '../compile';
 import { holds, own } from '../cond';
 import { activeDuel, activeGoals, available, HINT_TIERS, initialState, sceneDescription, step } from '../engine';
@@ -1599,7 +1599,7 @@ export function createAdventureView(context: GameContext, options: AdventureView
 
   /** P lets time run or pauses it, N moves it on by one beat, wherever the focus is — except while typing or choosing. */
   const onShortcut = (event: KeyboardEvent): void => {
-    const key = event.key.toLowerCase();
+    const key = shortcutKey(event);
     if ((key !== 'n' && key !== 'p') || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || !root.isConnected) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, select, textarea, [contenteditable="true"]')) return;
