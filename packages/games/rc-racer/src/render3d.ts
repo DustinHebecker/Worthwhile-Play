@@ -353,7 +353,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const reach = ah > 0 ? 1 : 8;
   const ground = new Mesh(new PlaneGeometry(aw * reach, ad * reach), mat(env.colours.ground));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(aw / 2, 0, -ad / 2);
+  // A little below everything that lies on it, and pushed back in depth: a ground this large and only a millimetre under the
+  // road hid the road at some angles.
+  ground.position.set(aw / 2, -0.006, -ad / 2);
+  Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 });
   ground.receiveShadow = true;
   scene.add(ground);
   if (ah > 0) {

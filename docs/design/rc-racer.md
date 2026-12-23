@@ -386,6 +386,8 @@ Owner: "mach weiter mit den nächsten Umgebungen". Each place adds something bey
 - **Ramps** (`TrackDef.ramps`): across the whole road. A car on the ground that crosses the top edge in the driving
   direction at 1.5 m/s or more takes off at 26 % of its speed (at most the spring's 2.2 m/s) and flies by the rules of
   the spring: no steering, over oil and other cars. At least 2.5 m without a bend follow every ramp (tested).
+- **Drawing**: the ground lies 6 mm lower now. On open-air tracks the road, one millimetre above a very large ground, was
+  hidden at some angles (it showed where road and ground differ in colour).
 - **No new state**: a jump uses the height the spring already had, so the save format stays at version 3.
 - **Standings on the grid**: before the first crossing, cars rank by their distance to the line. Until now the display
   said "Position 1/4" during the countdown although two cars stood in front.
