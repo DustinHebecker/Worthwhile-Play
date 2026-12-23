@@ -1,6 +1,6 @@
 # 0022 — RC-Racer: three.js renderer in the game chunk, own deterministic arcade physics, tracks as data
 
-Status: Proposed (2026-12-23), for orchestrator review. Design: `docs/design/rc-racer.md`.
+Status: Accepted (2026-12-23, orchestrator review of #168; owner decisions in the RC-Racer session 2026-12-23). Design: `docs/design/rc-racer.md`.
 
 ## Context
 The owner asked for a 3D racing game with small remote-controlled cars in everyday environments, several cars with
