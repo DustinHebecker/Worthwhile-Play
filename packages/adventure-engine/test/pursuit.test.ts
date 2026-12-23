@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { compile, initialState, step, type Adventure, type AdventureState, type Hotspot, type Pursuit } from '../src';
 import { abstractOf, checkAdventure, keyOf, moves } from '../src/check';
+import { ERAS } from './eras';
 
 /**
  * Mechanism `pursuit` (docs/design/adventure-c.md § 4, chapter 7): you walk a plan of streets, and somebody follows by the
@@ -106,7 +107,18 @@ describe('pursuit: somebody follows by the shortest way', () => {
         const places = Array.from({ length: n }, (_, i) => `p${i}`);
         const ways: [string, string][] = places.slice(1).map((p, i) => [places[Math.floor(i / 2)] as string, p]);
         for (const [a, b] of extra) if (a < n && b < n && a !== b) ways.push([`p${a}`, `p${b}`]);
-        const c = compile(town(places, ways, keeps, foe % n, { self: 'p0', foe: `p${n - 1}` }));
+        const base = town(places, ways, keeps, foe % n, { self: 'p0', foe: `p${n - 1}` });
+        // Another scene and another pursuit stand first, with a hotspot of the same name; at the last place nothing is said.
+        const plan = base.scenes[0]!;
+        const c = compile({
+          ...base,
+          flags: { ...base.flags, other: { max: 1 }, shadow: { max: 1 } },
+          scenes: [
+            { id: 'lobby', region: 'r', hotspots: [{ id: 'follower', shape: box, on: { examine: [{}] } }] },
+            { ...plan, hotspots: plan.hotspots.map((h) => (h.id === 'follower' ? { ...h, on: { examine: h.on!.examine!.slice(0, -1) } } : h)) }
+          ],
+          pursuits: [{ id: 'decoy', places: ['q', 'r'], ways: [['q', 'r']], self: 'other', foe: 'shadow', keeps: 1, shown: { scene: 'lobby', hs: 'follower' } }, ...base.pursuits!]
+        });
         const p = c.pursuits.get('town')!;
         let s = initialState(c, 1);
         for (const w of walk) {
@@ -115,6 +127,12 @@ describe('pursuit: somebody follows by the shortest way', () => {
           const r = step(c, s, action);
           const m = moves(c, abstractOf(s)).find((x) => JSON.stringify(x.action) === JSON.stringify(action));
           expect(m && keyOf(m.next)).toBe(keyOf(abstractOf(r.state)));
+          // Both say where he stands now, with the same line — or nothing where there is none.
+          const lines = (list: readonly string[]) => list.filter((x) => x.includes('.examine.'));
+          const stands = r.state.flags['foe'] ?? 0;
+          const stepped = r.out.ok && r.out.text[0]?.endsWith('.use.0');
+          expect(lines(r.out.ok ? r.out.text : [])).toEqual(stepped && stands < n - 1 ? [`hs.plan.follower.examine.${stands}`] : []);
+          expect(lines(m!.fired)).toEqual(lines(r.out.ok ? r.out.text : []));
           s = r.state;
           const [f0, f1, y] = [before.flags['foe'] ?? 0, s.flags['foe'] ?? 0, s.flags['self'] ?? 0];
           expect(p.ways[f0]![f1]).toBeLessThanOrEqual(1);
@@ -132,7 +150,7 @@ describe('pursuit: somebody follows by the shortest way', () => {
   it('refuses plans that cannot work', () => {
     const P = TOWN.pursuits![0]!;
     const bad = (p: Partial<Pursuit>, message: string) => expect(() => compile({ ...TOWN, pursuits: [{ ...P, ...p }] }), message).toThrow(message);
-    bad({ places: ['a'] }, 'needs at least two places');
+    bad({ places: ['a'] }, 'pursuit "town" needs at least two places');
     bad({ places: ['a', 'b', 'c', 'd', 'e', 'f', 'a'] }, 'a place is listed twice');
     bad({ self: 'shut' }, 'flag "shut" must have max 6');
     bad({ foe: 'self' }, 'you and the follower need a flag each');
@@ -141,6 +159,7 @@ describe('pursuit: somebody follows by the shortest way', () => {
     bad({ ways: [...WAYS, ['a', 'a']] }, 'bad way a–a');
     bad({ ways: WAYS.slice(0, 5) }, 'not every place can be reached');
     bad({ shown: { scene: 'plan', hs: 'lever' } }, 'needs examine rules that say where the follower stands');
+    expect(() => compile({ ...ERAS, flags: { ...ERAS.flags, 'he-is': { max: 1, era: 'now' }, 'you-are': { max: 1 } }, pursuits: [{ id: 'p', places: ['a', 'b'], ways: [['a', 'b']], self: 'you-are', foe: 'he-is', keeps: 1, shown: { scene: 'plan', hs: 'x' } }] })).toThrow('flag "he-is" belongs to the device, a network or a pursuit and cannot be an era fact');
     const wrong = (then: { pursue: string; to: string }) => ({ ...TOWN, scenes: [{ ...TOWN.scenes[0]!, hotspots: [...TOWN.scenes[0]!.hotspots, { id: 'odd', shape: box, on: { use: [{ then: [then] }] } }] }] });
     expect(() => compile(wrong({ pursue: 'nope', to: 'a' }))).toThrow('unknown pursuit "nope"');
     expect(() => compile(wrong({ pursue: 'town', to: 'q' }))).toThrow('pursuit "town" has no place "q"');
