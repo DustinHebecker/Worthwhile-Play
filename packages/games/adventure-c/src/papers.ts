@@ -77,7 +77,7 @@ const fork = (id: 'short' | 'middle' | 'long'): Hotspot => ({
   on: { use: [{}], take: SAND[id] === SAND.string ? [{ then: [{ give: 'tuning-fork' }] }] : [{}] }
 });
 
-type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'dialogues' | 'goals' | 'chapters' | 'endings'> & Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
+type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'dialogues' | 'goals' | 'chapters'> & Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
 
 export const PAPERS: Part = {
   flags: {
@@ -156,7 +156,7 @@ export const PAPERS: Part = {
           shape: S['hotel-hall'].piano,
           on: { examine: [{ when: notTaken('night-ticket') }, {}], use: [{ when: { not: { flag: 'porter-passed' } } }, { when: notTaken('night-ticket'), then: [{ give: 'night-ticket' }] }, {}] }
         },
-        { id: 'revolving-door', shape: S['hotel-hall']['revolving-door'], on: { use: [{ when: { has: 'night-ticket' }, then: [{ set: 'papers-done', to: 1 }] }, {}] } }
+        { id: 'revolving-door', shape: S['hotel-hall']['revolving-door'], on: { use: [{ when: { has: 'night-ticket' }, then: [{ set: 'papers-done', to: 1 }, { go: 'platform' }] }, {}] } }
       ]
     }
   ],
@@ -197,8 +197,6 @@ export const PAPERS: Part = {
     { id: 'catch-train', active: got('night-ticket'), done: { flag: 'papers-done' } }
   ],
   chapters: [{ id: 'papers', done: { flag: 'papers-done' } }],
-  // Provisional: the story goes on aboard the night train (chapter 3) with a migration.
-  endings: [{ id: 'ticket-end', when: { flag: 'papers-done' } }],
   duels: [
     {
       id: 'porter',

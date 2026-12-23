@@ -199,5 +199,105 @@ test('adventure-c: chapter 2 can be played by tapping: permit, fork, shoes; show
   for (const m of ['lift-foot', 'name-key']) await id(page, `move-${m}`).click();
   await tap('piano', 'use');
   await tap('revolving-door', 'use');
-  await expect.poll(async () => (await saved(page)).ended).toBe('ticket-end');
+  await expect.poll(async () => { const s = await saved(page); return [s.ended, s.scene]; }).toEqual([null, 'platform']);
+});
+
+const TO_TRAIN = [...W.PROLOGUE_WALK, ...W.CHAPTER_1_WALK, ...W.CHAPTER_2_WALK];
+
+test('adventure-c: chapter 3 can be played by tapping: caught once on the round, a reload in the middle of it, then the peg and the van', async ({ page }) => {
+  await startAt(page, TO_TRAIN);
+  const { tap } = ui(page);
+  await tap('late-messenger', 'talk');
+  await tap('carriage', 'use');
+  // Straight to five while he is on his way there: taken back, nothing lost.
+  await tap('door-five', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.wagon.door-five.use.2'] as string);
+  await tap('door-seven', 'use');
+  await tap('door-five', 'use');
+  await expect(id(page, 'item-scissors')).toBeVisible();
+  await expect.poll(async () => (await saved(page)).flags['round']).toBe(2);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect.poll(async () => { const s = await saved(page); return [s.flags['round'], s.flags['place']]; }).toEqual([2, 1]);
+  await tap('folding-seat', 'use');
+  await tap('door-seven', 'use');
+  await tap('lady', 'talk');
+  for (const o of ['peg', 'bye']) await id(page, `opt-${o}`).click();
+  await expect(id(page, 'item-first-half')).toBeVisible();
+  for (const hs of ['door-eight', 'door-eight', 'van-door']) await tap(hs, 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([4, 'van']);
+});
+
+test('adventure-c: chapter 4 can be played by tapping: the stick, the torn half, the light read across both halves', async ({ page }) => {
+  await startAt(page, [...TO_TRAIN, ...W.CHAPTER_3_WALK]);
+  const { tap, select } = ui(page);
+  await expect(id(page, 'fight-intent')).toHaveText(en['duel.stick.intent.lunge'] as string);
+  for (const a of W.STICK_WALK) await id(page, `move-${(a as { move: string }).move}`).click();
+  await expect(id(page, 'outcome')).toContainText(en['duel.stick.won'] as string);
+  await tap('gentleman', 'talk');
+  for (const o of ['orders', 'bye']) await id(page, `opt-${o}`).click();
+  await tap('half-waves', 'take');
+  await expect(id(page, 'item-second-half')).toHaveCount(0);
+  await tap('half-teeth', 'take');
+  await select('first-half');
+  await id(page, 'item-second-half').click();
+  await expect(id(page, 'item-light-book')).toBeVisible();
+  await tap('lookout', 'examine');
+  await tap('open-book', 'examine');
+  await tap('label-ferry', 'use');
+  await expect.poll(async () => (await saved(page)).scene).toBe('van');
+  await tap('label-spa', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([5, 'bath-cabin']);
+});
+
+test('adventure-c: chapter 5 can be played by tapping: recognised once, then two covers in one day and the third spring', async ({ page }) => {
+  await startAt(page, [...TO_TRAIN, ...W.CHAPTER_3_WALK, ...W.CHAPTER_4_WALK]);
+  const { tap, select, connect } = ui(page);
+  await tap('trunk', 'use');
+  await tap('to-music', 'use');
+  await tap('pianist', 'talk');
+  await tap('out-music', 'use');
+  await tap('screen', 'use');
+  await expect(id(page, 'guise')).toContainText(en['guise.guest.name'] as string);
+  // The pianist knows a tuner, not a guest.
+  await tap('to-music', 'use');
+  await expect(id(page, 'outcome')).toContainText(en['hs.bath-cabin.to-music.use.0'] as string);
+  await tap('couch', 'use');
+  await tap('to-pump', 'use');
+  await tap('attendant', 'talk');
+  await tap('spring-three', 'use');
+  await tap('out-pump', 'use');
+  await tap('screen', 'use');
+  await tap('to-music', 'use');
+  await select('glass');
+  await tap('spa-piano', 'useItem');
+  await expect(id(page, 'item-consul-letter')).toBeVisible();
+  await tap('out-music', 'use');
+  await connect('paid-in-stamps', 'old-form');
+  await tap('to-station', 'use');
+  await expect.poll(async () => { const s = await saved(page); return [s.chapter, s.scene]; }).toEqual([6, 'tea-kitchen']);
+  await id(page, 'chapter-continue').click();
+  await expect(id(page, 'guise')).toContainText(en['guise.clerk.name'] as string);
+});
+
+test('adventure-c: chapter 6 can be played by tapping: a wrong set of slips is refused with a reason, the right one comes back', async ({ page }) => {
+  await startAt(page, [...TO_TRAIN, ...W.CHAPTER_3_WALK, ...W.CHAPTER_4_WALK, ...W.CHAPTER_5_WALK]);
+  const { tap } = ui(page);
+  const say = async (...options: string[]) => {
+    await tap('kitchen-messenger', 'talk');
+    for (const o of options) await id(page, `opt-${o}`).click();
+  };
+  await say('leak', 'bye');
+  await tap('to-corridor', 'use');
+  for (const p of ['registrar', 'cutter', 'director']) await tap(`sunday-${p}`, 'talk');
+  for (const p of ['registrar', 'cutter', 'director']) await tap(`tray-${p}`, 'use');
+  await tap('to-kitchen', 'use');
+  await say('send-same', 'bye');
+  await tap('to-corridor', 'use');
+  for (const hs of ['tray-registrar', 'tray-cutter', 'tray-cutter']) await tap(hs, 'use');
+  await tap('to-kitchen', 'use');
+  await say('send', 'read');
+  await tap('evening-letter', 'examine');
+  await tap('area-steps', 'use');
+  await expect.poll(async () => (await saved(page)).ended).toBe('marked-end');
 });

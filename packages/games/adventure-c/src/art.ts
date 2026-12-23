@@ -1,29 +1,21 @@
 import { plainArt, type ArtProvider } from '@wp/adventure-engine';
 import {
   BRASS, BRASS_D, BRASS_L, FOG, INK, IRON, IRON_L, LAMP, LIGHT, OAK, OAK_D, OAK_L, PAPER, PAPER_D, RIM, VIG,
-  box, defs, door, ell, ellipse, flag, g, got, hangLamp, hash, knows, line, linear, masonry, path, person, r1, radial, range, rect, room, seg, table, vignette, writing, you,
-  type Person, type S_
+  box, defs, door, ell, ellipse, flag, g, got, hangLamp, hash, knows, line, linear, masonry, path, person, r1, radial, rain, range, rect, room, seg, table, vignette, who, writing, you,
+  CUTTER, DIRECTOR, MESSENGER, PORTER, REGISTRAR, TUNER, type S_
 } from './art-kit';
+import { bathCabin, longCorridor, musicRoom, pumpRoom, teaKitchen } from './art-spa';
+import { platform, van, wagon } from './art-train';
 import { OFFICE_SHAPES } from './office';
 import { PAPERS_SHAPES, RINGS, SAND } from './papers';
 
 /**
- * Code-drawn scenes of Adventure C, prologue and chapters 1–2. State shows by shape: the letters on the table or in
+ * Code-drawn scenes of Adventure C: here the prologue and chapters 1–2; chapters 3–4 are in `art-train.ts`, 5–6 in
+ * `art-spa.ts`. State shows by shape: the letters on the table or in
  * their pigeonholes, the slips you have read ticked off, the three rings of the press with their signs, the forks on the
  * rail, you as a clerk or as the tuner, the porter in the way or aside. The picture is decoration: the text view says
  * everything.
  */
-
-const MESSENGER: Person = { coat: '#4d5663', trim: '#2f3a4c', hair: '#d9d7d2', hat: 'cap', cape: '#5d6b7c' };
-const REGISTRAR: Person = { coat: '#5a5145', trim: PAPER, hair: '#8b8378', glasses: true, sleeves: INK };
-const DIRECTOR: Person = { coat: '#4a3f52', trim: '#c9b06a', hair: '#c9c4ba' };
-const CUTTER: Person = { coat: '#6d4a3a', trim: '#c96a4a', hair: '#7a3b26', apron: '#4f6a94' };
-const TUNER: Person = { coat: '#5d5a4a', trim: '#8a6b7a', hair: '#e2dfd8', hat: 'scarf' };
-const PORTER: Person = { coat: '#3c2f4a', trim: '#8a2f35', hair: '#3a2c22', hat: 'tall' };
-
-/** Rain on glass or in the air: short slanting strokes, one path. */
-const rain = (x: number, y: number, w: number, h: number, n: number, seed: number, len = 26): string => range(n).map((i) => { const a = x + hash(i, seed) * w; const b = y + hash(i, seed + 1) * (h - len); return seg(a, b, a - len * 0.25, b + len); }).join('');
-const as = (s: S_): 'clerk' | 'tuner' => (flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk');
 
 /** The three rounds: anchor, tree, wheel. */
 const roundSign = (kind: 'harbour' | 'hill' | 'station', x: number, y: number): string =>
@@ -112,7 +104,7 @@ function sortingRoom(state: S_): SVGGElement {
     path(box(h.x + 112, h.y + 60, 62, 84), PAPER, { stroke: INK, 'stroke-width': 2, transform: `rotate(3 ${h.x + 140} ${h.y + 100})` }),
     line(writing(h.x + 120, h.y + 84, 44, 4, 14, 9), '#5a5242', 2.5),
     line(`M${h.x} ${h.y + h.h}V${h.y}H${h.x + h.w}`, RIM, 3),
-    you(250, 892, 400, as(state)),
+    you(250, 892, 400, who(state)),
     vignette('advc-so')
   );
 }
@@ -179,7 +171,7 @@ function registry(state: S_): SVGGElement {
     path(range(8).map((i) => box(1320 + i * 16, 760 - i * 62, 190, 16)).join(''), IRON, { stroke: INK, 'stroke-width': 3 }),
     line(`M1330 700L1452 236M1526 700L1586 420`, IRON_L, 9),
     line(range(8).map((i) => seg(1322 + i * 16, 758 - i * 62, 1508 + i * 16, 758 - i * 62)).join(''), RIM, 2.5),
-    you(130, 896, 400, as(state)),
+    you(130, 896, 400, who(state)),
     vignette('advc-re')
   );
 }
@@ -230,7 +222,7 @@ function directorRoom(state: S_): SVGGElement {
     // The grey letter, once it has been opened.
     knows(state, 'forged-offer') ? g({ class: 'advc-opened' }, path('M584 662l74 -12l10 32l-76 10Z', '#c4c8cc', { stroke: INK, 'stroke-width': 3 }), line('M598 666l46 -8M600 676l50 -8', INK, 2.5)) : g({}),
     door(s.door.x, s.door.y, s.door.w, s.door.h, agreed ? '#7a6a52' : '#5e5142', true),
-    you(1160, 894, 400, as(state)),
+    you(1160, 894, 400, who(state)),
     vignette('advc-di')
   );
 }
@@ -294,7 +286,7 @@ function stampRoom(state: S_): SVGGElement {
     path(box(1222, 588, 34, 8), '#4f6a94'),
     path(box(1274, 588, 34, 8), '#8a2f35'),
     door(s.street.x, s.street.y, s.street.w, s.street.h, '#5e5142', true),
-    you(330, 894, 400, as(state)),
+    you(330, 894, 400, who(state)),
     vignette('advc-st')
   );
 }
@@ -360,7 +352,7 @@ function tunerYard(state: S_): SVGGElement {
     path(ell(s.gate.x + 40, s.gate.y + 440, 11, 11) + ell(s.gate.x + 190, s.gate.y + 440, 11, 11), '#fff1c4'),
     line(arch(s.gate.x, s.gate.y, s.gate.w, s.gate.h), RIM, 3),
     line(rain(340, 0, 940, 740, 46, 88, 30), '#dfe8ee', 2, { opacity: 0.45 }),
-    you(330, 894, 380, as(state)),
+    you(330, 894, 380, who(state)),
     vignette('advc-ty')
   );
 }
@@ -420,7 +412,7 @@ function hotelHall(state: S_): SVGGElement {
       hand === 'glance' ? line(`M${px - 14} 414L${px - 150} 700M${px - 128} 688l-24 18l-4 -30`, RIM, 4, { 'stroke-dasharray': '14 11' }) : g({}),
       hand === 'remark' ? g({}, path(`M${px + 60} 330h96q16 0 16 16v44q0 16 -16 16h-66l-26 24v-24h-4q-16 0 -16 -16v-44q0 -16 16 -16Z`, PAPER, { stroke: INK, 'stroke-width': 3 }), line(`M${px + 84} 388V350l36 -8v36` + ell(px + 77, 388, 8, 6) + ell(px + 113, 380, 8, 6), INK, 4)) : g({})
     ),
-    you(passed ? 790 : 390, 896, 390, as(state)),
+    you(passed ? 790 : 390, 896, 390, who(state)),
     vignette('advc-ho')
   );
 }
@@ -431,7 +423,15 @@ const SCENES: Readonly<Record<string, (state: S_) => SVGGElement>> = {
   'director-room': directorRoom,
   'stamp-room': stampRoom,
   'tuner-yard': tunerYard,
-  'hotel-hall': hotelHall
+  'hotel-hall': hotelHall,
+  platform,
+  wagon,
+  van,
+  'bath-cabin': bathCabin,
+  'pump-room': pumpRoom,
+  'music-room': musicRoom,
+  'tea-kitchen': teaKitchen,
+  'long-corridor': longCorridor
 };
 export const SCENE_IDS = Object.keys(SCENES);
 
