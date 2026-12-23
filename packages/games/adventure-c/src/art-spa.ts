@@ -1,5 +1,5 @@
 import {
-  BRASS, BRASS_D, BRASS_L, CUTTER, DIRECTOR, FOG, INK, IRON, IRON_L, LAMP, LIGHT, MESSENGER, OAK, OAK_D, OAK_L, PAPER, PAPER_D, REGISTRAR, RIM, VIG,
+  BRASS, BRASS_D, BRASS_L, CONSUL, CUTTER, DIRECTOR, FOG, INK, IRON, IRON_L, LAMP, LIGHT, MESSENGER, OAK, OAK_D, OAK_L, PAPER, PAPER_D, REGISTRAR, RIM, VIG,
   box, defs, door, ell, ellipse, flag, g, got, hangLamp, knows, line, linear, path, person, r1, radial, rain, range, rect, room, seg, table, vignette, who, writing, you,
   type Person, type S_
 } from './art-kit';
@@ -14,7 +14,6 @@ import { SPA_SHAPES } from './spa';
  */
 
 const ATTENDANT: Person = { coat: '#7f9aa8', trim: '#f3f0e6', hair: '#8a5a34', hat: 'scarf', apron: '#f3f0e6' };
-const CONSUL: Person = { coat: '#7a3f4c', trim: '#c9b06a', hair: '#e6e3dc' };
 const PIANIST: Person = { coat: '#23252e', trim: '#f3f0e6', hair: '#2b2320' };
 
 const TILE = '#c9d6d6';
@@ -28,9 +27,9 @@ const tiles = (id: string, foot: number, wall = TILE): SVGElement[] => [
   line(range(4).map((i) => seg(0, foot + 22 + i * i * 13 + i * 18, 1600, foot + 22 + i * i * 13 + i * 18)).join('') + range(13).map((i) => seg(800 + (i - 6) * 130, foot, 800 + (i - 6) * 210, 900)).join(''), '#26333a', 2.5, { opacity: 0.5 })
 ];
 /** The consul's moustache, and the writing on his cuff. */
-const moustache = (x: number, y: number): SVGElement => path(`M${x} ${y}q-12 -10 -24 2q12 8 24 2q12 6 24 -2q-12 -12 -24 -2Z`, '#f4f1ea', { stroke: INK, 'stroke-width': 2 });
+export const moustache = (x: number, y: number): SVGElement => path(`M${x} ${y}q-12 -10 -24 2q12 8 24 2q12 6 24 -2q-12 -12 -24 -2Z`, '#f4f1ea', { stroke: INK, 'stroke-width': 2 });
 /** An armchair, seen from the front, to put in front of a standing figure. */
-const armchair = (x: number, y: number, fill: string): SVGGElement =>
+export const armchair = (x: number, y: number, fill: string): SVGGElement =>
   g({}, path(`M${x - 96} ${y}V${y - 140}q0 -24 24 -24t24 24V${y - 60}H${x + 48}V${y - 140}q0 -24 24 -24t24 24V${y}Z`, fill, { stroke: INK, 'stroke-width': 4 }), path(box(x - 86, y, 20, 26) + box(x + 66, y, 20, 26), OAK_D), line(`M${x - 48} ${y - 34}H${x + 48}`, INK, 3, { opacity: 0.5 }));
 
 export function bathCabin(state: S_): SVGGElement {

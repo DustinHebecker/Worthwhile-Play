@@ -163,15 +163,16 @@ export function person(x: number, foot: number, h: number, p: Person, cls: strin
 /**
  * You, seen from behind (no face, no gender): as yourself bareheaded in a cardigan with sleeve protectors; as the piano
  * tuner in a turned coat, flat cap and felt shoes, a roll of tools under the arm; as a guest of the spa in a bathrobe
- * with a belt, slippers, a towel wound round the head.
+ * with a belt, slippers, a towel wound round the head; as the line inspector in a short jacket with a stiff cap and pliers at
+ * the belt; as a guest of the ball in a wide cloak with a high collar.
  */
 export function you(x: number, foot: number, h: number, as: Look): SVGGElement {
   const k = h / 300;
   const X = (v: number): number => r1(x + v * k);
   const Y = (v: number): number => r1(foot - v * k);
-  const long = as !== 'clerk';
-  const coat = { clerk: '#7c7263', tuner: '#46563f', guest: '#e6e2d6' }[as];
-  const shoe = { clerk: '#1c1a1b', tuner: '#a9a59b', guest: '#d9c7a0' }[as];
+  const long = as !== 'clerk' && as !== 'inspector';
+  const coat = { clerk: '#7c7263', tuner: '#46563f', guest: '#e6e2d6', inspector: '#3f5878', dancer: '#5a2f45' }[as];
+  const shoe = { clerk: '#1c1a1b', tuner: '#a9a59b', guest: '#d9c7a0', inspector: '#1c1a1b', dancer: '#14161c' }[as];
   return g(
     { class: 'advc-you', 'data-as': as },
     ellipse(x, foot + 2, 70 * k, 9 * k, INK, { opacity: 0.35 }),
@@ -191,7 +192,11 @@ export function you(x: number, foot: number, h: number, as: Look): SVGGElement {
       ? path(`M${X(-33)} ${Y(264)}Q${X(-32)} ${Y(306)} ${X(0)} ${Y(306)}T${X(33)} ${Y(264)}Q${X(0)} ${Y(276)} ${X(-33)} ${Y(264)}Z`, '#5e5648', { stroke: INK, 'stroke-width': 2.5 })
       : as === 'guest'
         ? path(`M${X(-30)} ${Y(252)}Q${X(-40)} ${Y(312)} ${X(2)} ${Y(320)}T${X(30)} ${Y(252)}Q${X(0)} ${Y(240)} ${X(-30)} ${Y(252)}ZM${X(-26)} ${Y(276)}Q${X(0)} ${Y(262)} ${X(20)} ${Y(306)}`, '#f3f0e6', { stroke: INK, 'stroke-width': 2.5 })
-        : g({}),
+        : as === 'inspector'
+          ? g({}, path(`M${X(-34)} ${Y(262)}L${X(-38)} ${Y(300)}Q${X(0)} ${Y(316)} ${X(38)} ${Y(300)}L${X(34)} ${Y(262)}Q${X(0)} ${Y(274)} ${X(-34)} ${Y(262)}Z`, '#26384f', { stroke: INK, 'stroke-width': 2.5 }), line(`M${X(-34)} ${Y(270)}Q${X(0)} ${Y(282)} ${X(34)} ${Y(270)}`, BRASS_L, 3.5), line(`M${X(42)} ${Y(104)}l${r1(-7 * k)} ${r1(34 * k)}M${X(42)} ${Y(104)}l${r1(9 * k)} ${r1(34 * k)}M${X(42)} ${Y(104)}l${r1(-5 * k)} ${r1(-16 * k)}M${X(42)} ${Y(104)}l${r1(6 * k)} ${r1(-16 * k)}`, IRON_L, 4))
+          : as === 'dancer'
+            ? g({}, path(`M${X(-44)} ${Y(196)}Q${X(-66)} ${Y(90)} ${X(-60)} ${Y(22)}Q${X(0)} ${Y(4)} ${X(60)} ${Y(22)}Q${X(66)} ${Y(90)} ${X(44)} ${Y(196)}Q${X(34)} ${Y(236)} ${X(0)} ${Y(240)}T${X(-44)} ${Y(196)}Z`, coat, { stroke: INK, 'stroke-width': 2.5 }), line(`M${X(-22)} ${Y(214)}Q${X(-34)} ${Y(110)} ${X(-30)} ${Y(20)}M${X(22)} ${Y(214)}Q${X(34)} ${Y(110)} ${X(30)} ${Y(20)}M${X(0)} ${Y(220)}V${Y(14)}`, INK, 2.5, { opacity: 0.5 }), path(`M${X(-34)} ${Y(214)}L${X(-42)} ${Y(258)}Q${X(0)} ${Y(232)} ${X(42)} ${Y(258)}L${X(34)} ${Y(214)}Q${X(0)} ${Y(226)} ${X(-34)} ${Y(214)}Z`, '#d9b04a', { stroke: INK, 'stroke-width': 2.5 }))
+            : g({}),
     line(`M${X(37)} ${Y(214)}Q${X(48)} ${Y(160)} ${X(long ? 48 : 38)} ${Y(long ? 54 : 86)}`, RIM, 2.2, { opacity: 0.6 })
   );
 }
@@ -203,10 +208,15 @@ export const REGISTRAR: Person = { coat: '#5a5145', trim: PAPER, hair: '#8b8378'
 export const DIRECTOR: Person = { coat: '#4a3f52', trim: '#c9b06a', hair: '#c9c4ba' };
 export const CUTTER: Person = { coat: '#6d4a3a', trim: '#c96a4a', hair: '#7a3b26', apron: '#4f6a94' };
 export const TUNER: Person = { coat: '#5d5a4a', trim: '#8a6b7a', hair: '#e2dfd8', hat: 'scarf' };
+/** The lady in grey gloves, the man with the newspaper, the consul of Leeward. */
+export const LADY: Person = { coat: '#5c4a5e', trim: '#8d8f96', hair: '#4b3a36' };
+export const READER: Person = { coat: '#7d8288', trim: '#5b6066', hair: '#54483c', hat: 'cap' };
+export const CONSUL: Person = { coat: '#7a3f4c', trim: '#c9b06a', hair: '#e6e3dc' };
 export const PORTER: Person = { coat: '#3c2f4a', trim: '#8a2f35', hair: '#3a2c22', hat: 'tall' };
 
 /** Rain on glass or in the air: short slanting strokes, one path. */
 export const rain = (x: number, y: number, w: number, h: number, n: number, seed: number, len = 26): string => range(n).map((i) => { const a = x + hash(i, seed) * w; const b = y + hash(i, seed + 1) * (h - len); return seg(a, b, a - len * 0.25, b + len); }).join('');
 /** Who you pass for in the picture. */
-export type Look = 'clerk' | 'tuner' | 'guest';
-export const who = (s: S_): Look => (flag(s, 'guest-cover') > 0 ? 'guest' : flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk');
+export type Look = 'clerk' | 'tuner' | 'guest' | 'inspector' | 'dancer';
+const BALL_LOOKS: readonly (Look | undefined)[] = [undefined, 'dancer', 'inspector', 'tuner'];
+export const who = (s: S_): Look => BALL_LOOKS[flag(s, 'ball-cover')] ?? (flag(s, 'guest-cover') > 0 ? 'guest' : flag(s, 'tuner-cover') > 0 ? 'tuner' : 'clerk');

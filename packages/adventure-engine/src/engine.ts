@@ -65,6 +65,7 @@ function apply(w: Work, effects: readonly Effect[] | undefined, hops = 0): void 
       if (run) setObject(w.c, run, e.obj, e.to);
     } else if ('flow' in e) flow(w, e.flow);
     else if ('duel' in e) duel(w, e.duel, e.move, hops);
+    else if ('pursue' in e) pursue(w, e.pursue, e.to);
     else {
       const node = w.c.dialogues.get(e.dialogue)?.nodes[0];
       if (node) {
@@ -99,6 +100,20 @@ function flow(w: Work, id: string): void {
     setFlag(w, sl.from, level(sl.from) - 1);
     setFlag(w, sl.to, level(sl.to) + 1);
   }
+}
+
+/** You go to a place of the plan; then the follower takes one way along the shortest route, unless near enough already. */
+function pursue(w: Work, id: string, place: string): void {
+  const p = w.c.pursuits.get(id);
+  const to = p?.index.get(place);
+  if (!p || to === undefined) return;
+  setFlag(w, p.def.self, to);
+  const at = own(w.s.flags, p.def.foe);
+  const stands = (p.ways[at]?.[to] ?? 0) > p.def.keeps ? (p.next[at]?.[to] ?? at) : at;
+  setFlag(w, p.def.foe, stands);
+  const { scene, hs } = p.def.shown;
+  const n = firstMatch(w.c, w.c.scenes.get(scene)?.hotspots.find((h) => h.id === hs)?.on?.examine, w.s);
+  if (n >= 0) w.text.push(verbKey(scene, hs, 'examine', n));
 }
 
 /** One turn of a fight: the move meets the foe's current intent; then the next intent is announced (§ 10.4). */

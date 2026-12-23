@@ -195,7 +195,7 @@ describe('eras: content validation', () => {
   });
 
   it('device, fight and network flags cannot be era facts', () => {
-    expectError({ ...ERAS, flags: { ...ERAS.flags, capacity: { max: 1, era: 'now' } } }, 'flag "capacity" belongs to the device or a network and cannot be an era fact');
+    expectError({ ...ERAS, flags: { ...ERAS.flags, capacity: { max: 1, era: 'now' } } }, 'flag "capacity" belongs to the device, a network or a pursuit and cannot be an era fact');
     const fight: Adventure = {
       ...ERAS,
       flags: { ...ERAS.flags, foe: { max: 1, era: 'now' }, self: { max: 2 }, step: { max: 1 } },
@@ -207,7 +207,7 @@ describe('eras: content validation', () => {
       flags: { ...ERAS.flags, a: { max: 1, era: 'now' }, b: { max: 1 }, sl: { max: 1 } },
       networks: [{ id: 'n', basins: ['a', 'b'], sluices: [{ flag: 'sl', from: 'a', to: 'b' }] }]
     };
-    expectError(net, 'flag "a" belongs to the device or a network and cannot be an era fact');
+    expectError(net, 'flag "a" belongs to the device, a network or a pursuit and cannot be an era fact');
   });
 
   it('era facts are set only by content of their era', () => {
@@ -270,7 +270,7 @@ describe('eras: content validation', () => {
       flags: { ...ERAS.flags, a: { max: 1 }, b: { max: 1 }, sl: { max: 1, era: 'now' } },
       networks: [{ id: 'n', basins: ['a', 'b'], sluices: [{ flag: 'sl', from: 'a', to: 'b' }] }]
     };
-    expectError(net, 'flag "sl" belongs to the device or a network and cannot be an era fact');
+    expectError(net, 'flag "sl" belongs to the device, a network or a pursuit and cannot be an era fact');
     const { eras: _e, links: _l, ...noEras } = ERAS;
     // `store` names an era but no location.
     expectError(noEras, 'scene "store": era and location need eras (Adventure.eras)');

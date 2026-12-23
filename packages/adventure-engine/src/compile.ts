@@ -1,5 +1,5 @@
 import {
-  POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type EraLink, type Hotspot, type Duel, type Network, type Rule,
+  POWERS, VERBS, type Adventure, type Combination, type Cond, type Deduction, type Dialogue, type DialogueNode, type Effect, type EraLink, type Hotspot, type Duel, type Network, type Pursuit, type Rule,
   type Scene, type TimeNeeds, type TimeObject, type TimeRoom, type Verb
 } from './types';
 import { TICKS } from './time';
@@ -57,6 +57,7 @@ export interface Compiled {
   readonly endings: ReadonlySet<string>;
   readonly networks: ReadonlyMap<string, Network>;
   readonly duels: ReadonlyMap<string, Duel>;
+  readonly pursuits: ReadonlyMap<string, CompiledPursuit>;
   readonly rooms: ReadonlyMap<string, CompiledRoom>;
   /** Time room by its scene. */
   readonly roomOfScene: ReadonlyMap<string, string>;
@@ -71,6 +72,16 @@ export interface Compiled {
   /** Era index per era flag (a fact of that era's world). */
   readonly flagEra: ReadonlyMap<string, number>;
   readonly links: ReadonlyMap<string, EraLink>;
+}
+
+/** A pursuit with its places by index and, per pair of places, how many ways lie between them and the next place on the shortest route. */
+export interface CompiledPursuit {
+  readonly def: Pursuit;
+  readonly index: ReadonlyMap<string, number>;
+  /** `ways[a][b]`: how many ways from place a to place b. */
+  readonly ways: readonly (readonly number[])[];
+  /** `next[a][b]`: the neighbour of a one way closer to b (a itself for a = b). */
+  readonly next: readonly (readonly number[])[];
 }
 
 /** Index of the era of the current scene (-1 in adventures without eras). */
@@ -142,6 +153,7 @@ export function compile(adv: Adventure): Compiled {
   const networks = unique(adv.networks ?? [], 'network');
   const duels = unique(adv.duels ?? [], 'duel');
   for (const net of networks.values()) checkNetwork(net, flags, fail);
+  const pursuits = new Map([...unique(adv.pursuits ?? [], 'pursuit')].map(([id, p]) => [id, indexPursuit(p, flags, scenes, fail)]));
   const { rooms, roomOfScene, objects } = indexTime(adv, scenes, flags, fail);
 
   /**
@@ -229,6 +241,12 @@ export function compile(adv: Adventure): Compiled {
       const d = duels.get(e.duel);
       if (!d) return fail(`${where}: unknown duel "${e.duel}"`);
       if (!d.moves.some((m) => m.id === e.move)) fail(`${where}: duel "${e.duel}" has no move "${e.move}"`);
+      return;
+    }
+    if ('pursue' in e) {
+      const p = pursuits.get(e.pursue);
+      if (!p) return fail(`${where}: unknown pursuit "${e.pursue}"`);
+      if (!p.index.has(e.to)) fail(`${where}: pursuit "${e.pursue}" has no place "${e.to}"`);
       return;
     }
     fail(`${where}: unknown effect ${JSON.stringify(e)}`);
@@ -391,9 +409,9 @@ export function compile(adv: Adventure): Compiled {
   }
 
   checkLinks(links, eras, flagEra, sceneEra, rooms, cond, fail);
-  // Era facts belong to the world of one era: the device, fights and water networks are the player's or timeless.
-  const timeless = [...(adv.time ? [adv.time.capacity, ...Object.values(adv.time.powers)] : []), ...[...networks.values()].flatMap((n) => [...n.basins, ...n.sluices.map((sl) => sl.flag)])];
-  for (const f of new Set(timeless)) if (f !== undefined && flagEra.has(f)) fail(`flag "${f}" belongs to the device or a network and cannot be an era fact`);
+  // Era facts belong to the world of one era: the device, fights, water networks and pursuits are the player's or timeless.
+  const timeless = [...(adv.time ? [adv.time.capacity, ...Object.values(adv.time.powers)] : []), ...[...networks.values()].flatMap((n) => [...n.basins, ...n.sluices.map((sl) => sl.flag)]), ...[...pursuits.values()].flatMap((p) => [p.def.self, p.def.foe])];
+  for (const f of new Set(timeless)) if (f !== undefined && flagEra.has(f)) fail(`flag "${f}" belongs to the device, a network or a pursuit and cannot be an era fact`);
 
   if (!scenes.has(adv.start.scene)) fail(`start scene "${adv.start.scene}" is unknown`);
   for (const i of adv.start.items ?? []) if (!items.has(i)) fail(`start item "${i}" is unknown`);
@@ -403,7 +421,7 @@ export function compile(adv: Adventure): Compiled {
   }
 
   if (errors.length > 0) throw new Error(`Invalid adventure "${adv.id}":\n- ${errors.join('\n- ')}`);
-  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels, rooms, roomOfScene, objects, eras, sceneEra, sceneAt, flagEra, links };
+  return { adv, scenes, hotspots, items, clues, flags, combinations, deductions, dialogues, nodes, goals, endings, networks, duels, pursuits, rooms, roomOfScene, objects, eras, sceneEra, sceneAt, flagEra, links };
 }
 
 /**
@@ -602,6 +620,44 @@ function checkNetwork(net: Network, flags: ReadonlyMap<string, number>, fail: (m
     return cyclic;
   };
   if ([...basins].some(visit)) fail(`${where}: its sluices form a cycle`);
+}
+
+/** A pursuit's plan: known flags that can hold every place, ways between known places, one connected plan, a hotspot that shows the follower. */
+function indexPursuit(p: Pursuit, flags: ReadonlyMap<string, number>, scenes: ReadonlyMap<string, Scene>, fail: (m: string) => void): CompiledPursuit {
+  const where = `pursuit "${p.id}"`;
+  const n = p.places.length;
+  const index = new Map(p.places.map((x, i) => [x, i]));
+  if (n < 2) fail(`${where} needs at least two places`);
+  if (index.size !== n) fail(`${where}: a place is listed twice`);
+  for (const f of [p.self, p.foe]) if (flags.get(f) !== n - 1) fail(`${where}: flag "${f}" must have max ${n - 1} (one value per place)`);
+  if (p.self === p.foe) fail(`${where}: you and the follower need a flag each`);
+  if (!Number.isInteger(p.keeps) || p.keeps < 1) fail(`${where}: "keeps" must be a whole number from 1`);
+  const near: number[][] = p.places.map(() => []);
+  for (const [a, b] of p.ways) {
+    const i = index.get(a);
+    const j = index.get(b);
+    if (i === undefined || j === undefined || i === j) fail(`${where}: bad way ${a}–${b}`);
+    else {
+      (near[i] as number[]).push(j);
+      (near[j] as number[]).push(i);
+    }
+  }
+  // Breadth-first from every place.
+  const ways = p.places.map((_, from) => {
+    const d = p.places.map(() => -1);
+    d[from] = 0;
+    const queue = [from];
+    for (const at of queue)
+      for (const x of near[at] as number[]) if (d[x] === -1) {
+        d[x] = (d[at] as number) + 1;
+        queue.push(x);
+      }
+    return d;
+  });
+  if (ways[0]?.includes(-1)) fail(`${where}: not every place can be reached`);
+  const next = p.places.map((_, a) => p.places.map((__, b) => (a === b ? a : p.places.findIndex((___, x) => (near[a] as number[]).includes(x) && ways[x]?.[b] === (ways[a]?.[b] as number) - 1))));
+  if (!scenes.get(p.shown.scene)?.hotspots.find((h) => h.id === p.shown.hs)?.on?.examine?.length) fail(`${where}: hotspot ${p.shown.scene}/${p.shown.hs} needs examine rules that say where the follower stands`);
+  return { def: p, index, ways, next };
 }
 
 /**

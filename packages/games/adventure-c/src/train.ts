@@ -26,8 +26,8 @@ export const TRAIN_SHAPES = {
     'door-seven': { x: 790, y: 280, w: 220, h: 420 },
     'door-eight': { x: 1040, y: 280, w: 220, h: 420 },
     'van-door': { x: 1330, y: 300, w: 200, h: 400 },
-    conductor: { x: 640, y: 740, w: 320, h: 120 },
-    lady: { x: 860, y: 100, w: 150, h: 150 }
+    conductor: { x: 640, y: 702, w: 320, h: 190 },
+    lady: { x: 840, y: 80, w: 190, h: 190 }
   },
   van: {
     gentleman: { x: 640, y: 290, w: 220, h: 430 },
@@ -102,11 +102,13 @@ export const stopOf = (signal: (typeof SIGNALS)[number]): Stop => STOPS_FROM_TOP
 const READY = all({ knows: 'light-signal' }, { knows: 'two-halves' });
 /** Who hired the gentleman is needed in chapter 5, and he stays on the train: nobody leaves without having asked him. */
 const ASKED: Cond = { knows: 'paid-in-stamps' };
+/** Whoever has got this far knows the round and the three blows, booklet or not (and later chapters meet one case less). */
+const LESSONS_LEARNED: readonly Effect[] = [{ learn: 'round-order' }, { learn: 'stick-lesson' }];
 const label = (stop: Stop): Hotspot => ({
   id: `label-${stop}`,
   shape: S.van[`label-${stop}`],
   timeless: true,
-  on: { use: [{ when: not(READY) }, ...(stopOf(SEEN_SIGNAL) === stop ? [{ when: not(ASKED) }, { then: [{ set: 'van-done', to: 1 }, { set: 'breath', to: 0 }, { go: 'bath-cabin' }] }] : [{}])] }
+  on: { use: [{ when: not(READY) }, ...(stopOf(SEEN_SIGNAL) === stop ? [{ when: not(ASKED) }, { then: [{ set: 'van-done', to: 1 }, { set: 'breath', to: 0 }, ...LESSONS_LEARNED, { go: 'bath-cabin' }] }] : [{}])] }
 });
 
 type Part = Pick<Adventure, 'scenes' | 'items' | 'clues' | 'combinations' | 'dialogues' | 'goals' | 'chapters'> & Required<Pick<Adventure, 'duels'>> & { flags: Adventure['flags'] };
