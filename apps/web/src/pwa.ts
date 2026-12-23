@@ -28,11 +28,33 @@ let gate: UpdateGate | undefined;
  * interrupted; it is applied automatically on the next navigation away from the game.
  */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * Activates the waiting release, but never while a newer one is still downloading (2026-12-23): both use the same
+ * precache, and the older one's activation deletes the files the newer one has just stored, which later left deep
+ * links failing (ERR_FAILED) or games unable to load after two deploys in a row. Waiting until the download ends makes
+ * the newest release the one that waits and is activated.
+ */
+async function applyUpdate(): Promise<void> {
+  const installing = registration?.installing;
+  if (installing && installing.state === 'installing') {
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        if (installing.state === 'installing') return;
+        installing.removeEventListener('statechange', done);
+        resolve();
+      };
+      installing.addEventListener('statechange', done);
+      setTimeout(resolve, 2 * 60 * 1000);
+    });
+  }
+  await updateSW?.(true);
+}
 const isGamePage = (path = location.pathname) => path.startsWith('/games/');
 
 /** Called by the router after every navigation: apply a waiting update once the user leaves a game. */
 export function applyPendingUpdateIfIdle(): void {
-  if (needRefresh && updateSW && !isGamePage()) void updateSW(true);
+  if (needRefresh && updateSW && !isGamePage()) void applyUpdate();
 }
 
 /**
@@ -42,7 +64,7 @@ export function applyPendingUpdateIfIdle(): void {
  */
 function requestUpdate(reload: boolean): void {
   updateWanted = true;
-  if (needRefresh && updateSW) void updateSW(true);
+  if (needRefresh && updateSW) void applyUpdate();
   else if (registration)
     void registration
       .update()
@@ -61,7 +83,7 @@ export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
     slot.replaceChildren();
     if (needRefresh && updateSW) {
       const button = h('button', { type: 'button', 'data-testid': 'pwa-update' }, t('pwa.update'));
-      button.addEventListener('click', () => void updateSW?.(true));
+      button.addEventListener('click', () => void applyUpdate());
       slot.append(h('span', {}, t('pwa.updateReady'), ' '), button);
     } else if (deferredInstall) {
       const button = h('button', { type: 'button' }, t('pwa.install'));
@@ -93,7 +115,7 @@ export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
     // Back after a long time in the background: apply a waiting update, or look for one now (the hourly
     // check is throttled in background tabs and installed apps).
     onResume: () => {
-      if (needRefresh && updateSW) void updateSW(true);
+      if (needRefresh && updateSW) void applyUpdate();
       else void registration?.update().catch(() => undefined);
     }
   });
@@ -101,7 +123,7 @@ export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
     updateSW = registerSW({
       onNeedRefresh: () => {
         needRefresh = true;
-        if (updateWanted || (gate?.canApplyNow(isGamePage()) ?? !isGamePage())) void updateSW?.(true);
+        if (updateWanted || (gate?.canApplyNow(isGamePage()) ?? !isGamePage())) void applyUpdate();
         else rerender?.();
       },
       onRegisteredSW: (_url, reg) => {
