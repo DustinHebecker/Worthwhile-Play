@@ -15,7 +15,29 @@ export interface TrackDef {
   readonly gates: number;
   /** Spline samples per control-point span. */
   readonly samplesPerSpan?: number;
+  /** Surface patches (axis-aligned rectangles [x0, y0, x1, y1]); later entries win. Elsewhere `base`. */
+  readonly surfaces?: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
+  /** Surface outside every patch. Default `floor`. */
+  readonly base?: SurfaceId;
 }
+
+/** Surface kinds (data). Their driving effect lives in `SURFACES`. */
+export type SurfaceId = 'floor' | 'carpet';
+
+export interface SurfaceSpec {
+  /** Multiplies the car's lateral grip. */
+  readonly grip: number;
+  /** Rolling resistance while coasting, 1/s. */
+  readonly drag: number;
+  /** Multiplies the car's top speed. */
+  readonly speed: number;
+}
+
+/** Smooth floor (parquet, tiles): the reference. Carpet: more rolling resistance and a lower top speed, a little more grip. */
+export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
+  floor: { grip: 1, drag: 0.4, speed: 1 },
+  carpet: { grip: 1.1, drag: 1.4, speed: 0.82 }
+};
 
 export interface Segment {
   readonly ax: number;
@@ -41,6 +63,8 @@ export interface CompiledTrack {
   readonly gateSample: readonly number[];
   /** Start position (behind gate 0) and heading as a unit vector. */
   readonly start: { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number };
+  readonly base: SurfaceId;
+  readonly surfaces: readonly { readonly surface: SurfaceId; readonly rect: readonly [number, number, number, number] }[];
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
 }
@@ -126,6 +150,8 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     walls,
     gates,
     gateSample,
+    base: def.base ?? 'floor',
+    surfaces: def.surfaces ?? [],
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }
   };
@@ -143,4 +169,13 @@ export function nearestSample(track: CompiledTrack, x: number, y: number): numbe
     }
   });
   return best;
+}
+
+/** The surface under (x, y): the last patch containing the point, else the track's base surface. */
+export function surfaceAt(track: CompiledTrack, x: number, y: number): SurfaceId {
+  for (let i = track.surfaces.length - 1; i >= 0; i--) {
+    const p = track.surfaces[i];
+    if (p && x >= p.rect[0] && x <= p.rect[2] && y >= p.rect[1] && y <= p.rect[3]) return p.surface;
+  }
+  return track.base;
 }
