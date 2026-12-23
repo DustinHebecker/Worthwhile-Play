@@ -66,7 +66,8 @@ Base cars (all available from the start; colour is never the only distinction �
 | truck | nimble, grips | 6.4 | 10.5 | 11 | 3.8 | big wheels, tall body |
 
 Balance target: lap times of all cars within about ±5 % on every shipped track with the reference driver (a slow test).
-Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 % — to be tuned in R1 on real tracks.
+Spike measurement on the test loop: 6.7 / 7.3 / 7.8 s (truck / buggy / racer), ±8 %. Kids' room track (R1): best laps
+6.1 / 6.6 / 7.0 s, ±7 %; `balance.slow.test.ts` guards ±12 % until the cars are tuned against computer opponents (R2).
 
 **Modifications (owner: "Autos können modifiziert werden").** Parts are side-grades, not upgrades: each slot offers
 2–3 options that trade one property for another, so no setup is strictly best and nothing needs unlocking.
@@ -104,6 +105,11 @@ left/right wall polylines, wall segments, gate segments and the start pose. Vali
 track: no corner tighter than 0.75 × width (offset walls cannot fold), no wall point closer than ½ width to any part of
 the centreline (no other part of the track runs through a wall), the reference driver completes laps with every car.
 
+**Building a track.** Hand-placed control points rarely pass the validation. Tracks are built from straights and arcs
+(radius ≥ 1.25 m, a short straight between two arcs that bend opposite ways), the two remaining straights solved for
+closure, the result resampled every 0.4 m into control points (a small script, kept outside the repository; the
+coordinates are data in `src/environments/`). This guarantees the validation by construction.
+
 Environment = track(s) + surface palette + landmark props (procedural low-poly in code: a bed, building blocks, a rug,
 a cushion fort in the kids' room; flower pots, a hose and a watering can in the garden; pallets, a cable drum and a
 wheelbarrow on the building site; …) + one twist (carpet vs. tiles, puddles, gravel, ramps, conveyor belts in the
@@ -117,7 +123,8 @@ Surfaces (data): `{ grip, drag, speed }` multipliers (spike: one default surface
 - Gates must be passed in order; a gate counts only when the car's motion crosses it in the driving direction
   (`crossesForward`). Crossing gate 0 with all other gates passed completes a lap. Reversing over the line and back
   does not count (tested).
-- Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 1 / 3 / 5.
+- Modes: time trial (R1), race against computer cars with laps and positions (R2). Laps 3 / 5 / 8 (default 5; a kids'
+  room lap takes 6–7 s).
 - A safety cap of 60 minutes ends a race that nobody finishes.
 
 ## 6. Boosters (owner: "Booster im Mario cart style … mit etwas mehr Realismus")
@@ -206,8 +213,8 @@ while driving. `restore` never changes the state; a restored race starts paused 
 ## 13. Increments
 
 - **R0** (this): design, ADR draft, spike (one car, test track, renderer, measurements).
-- **R1**: Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras, keyboard + touch,
-  pause/save/resume, contract test and e2e, en + de (preview) or all 16 locales.
+- **R1** (done, see §15): Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras,
+  keyboard + touch, pause/save/resume, contract test and e2e, en + de as a preview.
 - **R2**: computer opponents, race mode with positions, car–car contact.
 - **R3**: boosters (after Q2), jumps (z axis).
 - **R4**: garage / modifications.
@@ -221,3 +228,30 @@ while driving. `restore` never changes the state; a restored race starts paused 
   a seeded random pick with equal odds for every position (no catch-up).
 - Q3 order: boosters (R3) before modifications (R4).
 - Q4 first environment: kids' room.
+
+## 15. R1 as built (2026-12-23)
+
+- **Environment as data** (`src/environments/`): area, colours, tracks, props. Kids' room: 9.4 × 6.4 m playroom, parquet,
+  a rug (carpet patch over the chicane), bed, bookshelf, toy box, building blocks, balls, a toy drum. Room walls are
+  single planes facing inwards, so a camera behind the car outside the room is never blocked. Tests: tracks inside the
+  area, every prop off the road and its barrier, props inside the area, surfaces have colours.
+- **Surfaces**: `floor` (reference) and `carpet` (speed × 0.82, drag 1.4/s, grip × 1.1); the HUD says "Carpet: slower"
+  while on it (text, not only the colour of the rug).
+- **Start screen** (ADR 0017): car (radio, with a one-line character), laps 3/5/8, auto-throttle. `settingsOf` returns
+  all three; "Another race" repeats them. Start on the start screen goes straight to the countdown (`begin`).
+- **In-game display options** (device preferences, not state): view (behind / high / from above; C or the button;
+  reduced motion defaults to high) and graphics (automatic / high / light; automatic drops to light when the first two
+  seconds of driving average under ~45 fps).
+- **Loop**: rAF with an accumulator, at most 0.1 s per frame (a stalled tab never fast-forwards), stops when paused,
+  finished, hidden or without WebGL. Saves: Start, every gate, every 2 s of driving, pause, finish.
+- **Pause**: P / Esc / the button / host pause / hidden page. Resume only by the player (Continue, P, Enter on the stage);
+  host `resume()` never restarts the race. A restored running race shows "Your race was saved here".
+- **Finish**: results panel with total time and the lap list (best lap marked with ★ and the word "best"), polite
+  announcements for start, every lap, final lap and finish; `finished({ outcome: 'completed', stats: { timeMs, bestLapMs } })`
+  once, not again after restoring a finished race.
+- **Touch**: steering ◀ ▶ on the inline-start side (arrows keep their physical order in RTL), ▲ ▼ on the inline-end side,
+  64 px (48 px with a fine pointer), pointer capture so a thumb sliding off still releases cleanly.
+- **No WebGL**: a translated message instead of the stage; nothing crashes (jsdom contract tests run this path).
+- **Bundle**: game chunk 572 kB / 144 kB gzip, lazily loaded; the shell does not contain three.js.
+- **Tests**: 60 unit/property/view/contract tests + 1 slow balance test; e2e (desktop + Pixel 7): resume after reload
+  while paused mid-race, WebGL renders, auto-throttle drives, hidden page pauses.
