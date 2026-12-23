@@ -9,7 +9,8 @@ interface SavedRace {
   laps: number;
   mode: string;
   difficulty: string;
-  cars: { car: string; x: number; y: number; nextGate: number; lap: number }[];
+  cars: { car: string; x: number; y: number; nextGate: number; lap: number; boost: { held: string | null; turbo: number } }[];
+  pickups: string;
 }
 const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { state: SavedRace }).state;
 
@@ -73,4 +74,25 @@ test('rc-racer: a race against three computer cars shows the position and resume
   // The computer cars have left the grid.
   expect(s.cars.slice(1).some((c) => c.lap >= 1)).toBe(true);
   await expect(id(page, 'hud-place')).toHaveText(/^Position [1-4]\/4$/);
+});
+
+test('rc-racer: driving over a booster pad shows the booster, Space uses it, and the race resumes exactly', async ({ page }) => {
+  await expectResumeAfterReload(
+    page,
+    'rc-racer',
+    async (p) => {
+      await expect(id(p, 'overlay')).toBeHidden({ timeout: 6000 });
+      // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
+      await expect(id(p, 'hud-booster')).toBeVisible({ timeout: 6000 });
+      await expect(id(p, 'hud-booster')).toHaveText(/^Booster: (Turbo|Rocket|Oil|Spring)$/);
+      await p.keyboard.press('Space');
+      await expect(id(p, 'hud-booster')).toBeHidden();
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+    },
+    { difficulty: 'easy', settings: { mode: 'race', opponents: 1, boosters: 'fixed', car: 'buggy', laps: 3, autoThrottle: true } }
+  );
+  const s = await saved(page);
+  expect(s.pickups).toBe('fixed');
+  expect(s.cars[0]!.boost.held).toBeNull();
 });
