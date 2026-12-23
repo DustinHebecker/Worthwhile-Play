@@ -1,7 +1,7 @@
 # RC-Racer — design (R0)
 
-Status: draft for owner and orchestrator review (2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
-Decision record: `docs/adr/0022-rc-racing.md` (proposal).
+Status: R0 merged (#168), R1 in review (#169), 2026-12-23. Package `packages/games/rc-racer`, game id `rc-racer`.
+Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
 
