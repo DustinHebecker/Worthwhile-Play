@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { autopilot, SKILLS } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { collideCars, DT, moveAll, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, RACE_TRACK_IDS, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
@@ -108,6 +109,16 @@ describe('starting grid', () => {
     }
     expect(lanes.size).toBeGreaterThan(20);
     expect(models).toEqual(new Set(['buggy', 'racer', 'truck']));
+  });
+
+  it('a computer driver aims at its own line: a positive lane steers to the left of the centre line, a negative one to the right', () => {
+    const track = trackById('kids-room-1');
+    const c = track.centre[10]!;
+    const t = track.tangent[10]!;
+    const car = { x: c[0], y: c[1], h: Math.atan2(t[1], t[0]), vx: 0, vy: 0, w: 0 };
+    const centre = autopilot(car, carSpec('buggy'), track, SKILLS.medium, 0).steer;
+    expect(autopilot(car, carSpec('buggy'), track, SKILLS.medium, 0.15).steer).toBeLessThan(centre - 0.1);
+    expect(autopilot(car, carSpec('buggy'), track, SKILLS.medium, -0.15).steer).toBeGreaterThan(centre + 0.1);
   });
 
   it('has no computer cars in a time trial, and 1–3 in a race', () => {

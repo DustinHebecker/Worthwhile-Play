@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { wantsBoost } from '../src/ai';
+import { curvatureAt, wantsBoost } from '../src/ai';
 import {
   applyHit,
   BOOSTERS,
@@ -258,6 +258,45 @@ describe('boosters in a race', () => {
     expect(r.rockets).toHaveLength(0);
     expect(Math.hypot(r.cars[1]!.vx, r.cars[1]!.vy)).toBeLessThan(2);
     expect(isValidState(r)).toBe(true);
+  });
+
+  it('computer drivers judge "ahead", "behind" and "beside" in their own frame, at any heading, with the stated limits', () => {
+    // A car at (4, 2) heading 1.1 rad; objects placed at (ahead, side) metres in its frame (side positive = left).
+    const h = 1.1;
+    const car = body({ x: 4, y: 2, h });
+    const at = (ahead: number, side: number) => ({ x: 4 + Math.cos(h) * ahead - Math.sin(h) * side, y: 2 + Math.sin(h) * ahead + Math.cos(h) * side });
+    const view = { held: null, airborne: false, others: [], oil: [] } as const;
+    const spring = (a: number, sd: number) => wantsBoost(car, track, { ...view, held: 'spring', oil: [at(a, sd)] });
+    expect(spring(1, 0.3)).toBe(true);
+    expect(spring(1, -0.3)).toBe(true);
+    expect(spring(1.3, 0)).toBe(false);
+    expect(spring(1, 0.4)).toBe(false);
+    expect(spring(-0.5, 0)).toBe(false);
+    const oil = (a: number, sd: number) => wantsBoost(car, track, { ...view, held: 'oil', others: [at(a, sd)] });
+    expect(oil(-2, 0.4)).toBe(true);
+    expect(oil(-2, -0.4)).toBe(true);
+    expect(oil(-2.7, 0)).toBe(false);
+    expect(oil(-1, 0.6)).toBe(false);
+    expect(oil(1, 0)).toBe(false);
+    const rocket = (a: number, sd: number) => wantsBoost(car, track, { ...view, held: 'rocket', others: [at(a, sd)] });
+    expect(rocket(5, 0.9)).toBe(true);
+    expect(rocket(5, -0.9)).toBe(true);
+    expect(rocket(5, 1.2)).toBe(false);
+    expect(rocket(6.5, 0)).toBe(false);
+    expect(rocket(0.2, 0)).toBe(false);
+    expect(rocket(-3, 0)).toBe(false);
+  });
+
+  it('turbo only when the next 20 samples (2 m) are nearly straight', () => {
+    const view = { held: 'turbo', airborne: false, others: [], oil: [] } as const;
+    // On the straight with the bend 21 samples away: go; with it 20 away: wait.
+    const c = track.centre;
+    let i = 0;
+    while (i < c.length && curvatureAt(track, i) < 0.35) i++;
+    const far = c[i - 21]!;
+    const near = c[i - 20]!;
+    expect(wantsBoost(body({ x: far[0], y: far[1] }), track, view)).toBe(true);
+    expect(wantsBoost(body({ x: near[0], y: near[1] }), track, view)).toBe(false);
   });
 
   it('computer drivers use boosters by simple, visible rules', () => {
