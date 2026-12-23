@@ -27,7 +27,7 @@ describe('balance (reference driver)', () => {
 describe('computer drivers', () => {
   /** Mean finishing tick of the computer cars in a 3-lap race, the player standing still on the grid. */
   function meanFinish(difficulty: 'easy' | 'medium' | 'hard', seed: number): number {
-    let r = startCountdown(newRace({ seed, laps: 3, difficulty, opponents: 3 }));
+    let r = startCountdown(newRace({ seed, laps: 3, difficulty, opponents: 3, pickups: 'off' }));
     for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
     const done = new Map<number, number>();
     for (let i = 0; i < 60 * 240 && done.size < 3; i++) {

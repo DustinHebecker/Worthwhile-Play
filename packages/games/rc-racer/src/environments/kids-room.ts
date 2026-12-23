@@ -21,6 +21,18 @@ export const KIDS_ROOM: Environment = {
       samplesPerSpan: 4,
       base: 'floor',
       surfaces: [{ surface: 'carpet', rect: [3.2, 2.7, 6.4, 4.75] }],
+      // Three rows of booster pads, three different boosters per row, so the line picks the booster.
+      pads: [
+        { sample: 20, offset: 0.28, kind: 'turbo' },
+        { sample: 20, offset: 0, kind: 'rocket' },
+        { sample: 20, offset: -0.28, kind: 'oil' },
+        { sample: 95, offset: 0.28, kind: 'spring' },
+        { sample: 95, offset: 0, kind: 'turbo' },
+        { sample: 95, offset: -0.28, kind: 'rocket' },
+        { sample: 150, offset: 0.28, kind: 'oil' },
+        { sample: 150, offset: 0, kind: 'spring' },
+        { sample: 150, offset: -0.28, kind: 'turbo' }
+      ],
       points: [
         [3.81, 1.05],
         [4.21, 1.05],

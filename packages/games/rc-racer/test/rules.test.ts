@@ -53,9 +53,9 @@ describe('tracks', () => {
   it('keep every wall point at least half a width from all of the centreline (no other part of the track runs through a wall)', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      for (const p of [...t.left, ...t.right]) {
-        for (const c of t.centre) expect(Math.hypot(p[0] - c[0], p[1] - c[1])).toBeGreaterThan((def.width / 2) * 0.95);
-      }
+      let min = Infinity;
+      for (const p of [...t.left, ...t.right]) for (const c of t.centre) min = Math.min(min, Math.hypot(p[0] - c[0], p[1] - c[1]));
+      expect(min).toBeGreaterThan((def.width / 2) * 0.95);
     }
   });
 });
@@ -167,7 +167,8 @@ describe('isValidState', () => {
       42,
       [],
       { ...s, v: 1 },
-      { ...s, v: 3 },
+      { ...s, v: 2 },
+      { ...s, v: 4 },
       { ...s, mode: 'cup' },
       { ...s, difficulty: 'insane' },
       { ...s, cars: [] },

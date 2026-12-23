@@ -163,6 +163,17 @@
   touch-action: none;
   cursor: pointer;
 }
+.wp-rcr__cluster--right {
+  align-items: flex-end;
+}
+.wp-rcr__pad--boost[hidden] {
+  display: none;
+}
+.wp-rcr__pad--boost.is-ready {
+  border-width: 3px;
+  border-style: double;
+  font-weight: 700;
+}
 .wp-rcr__pad.is-down {
   background: var(--wp-accent);
   color: var(--wp-accent-contrast);

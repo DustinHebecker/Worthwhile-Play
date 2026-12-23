@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0 (#168) and R1 (#169) merged, public as a preview (owner, 2026-12-23); R2 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0–R2 merged (#168, #169, #172), public as a preview (owner, 2026-12-23); R3 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -180,10 +180,10 @@ corner speed (fraction of the grip-limited speed):
 | Difficulty (label en/de) | pace | corner speed |
 |---|---|---|
 | easy (Relaxed / Gemütlich) | 0.75 | 0.65 |
-| medium (Steady / Solide) | 0.87 | 0.82 |
-| hard (Quick / Flott) | 0.98 | 1.00 |
+| medium (Steady / Solide) | 0.85 | 0.76 |
+| hard (Quick / Flott) | 1.00 | 1.05 |
 
-Reference driver (balance tests): 0.95 / 0.90. Measured solo best laps (buggy): 7.05 / 6.62 / 6.33 s. **No catch-up**:
+Reference driver (balance tests): 0.95 / 0.90. Measured solo best laps (buggy): 7.05 / 6.73 / 6.25 s. **No catch-up**:
 computer cars never get extra grip, speed or luck when they or the player trail. Car-to-car contact is a circle impulse
 with equal masses and restitution 0.3 inside the shared sub-steps (no tunnelling between cars, property-tested).
 
@@ -257,7 +257,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R1** (done, see §15): Kids' room environment with one track, time trial, 3 cars, chase/high/overhead cameras,
   keyboard + touch, pause/save/resume, contract test and e2e, en + de as a preview.
 - **R2** (done, see §16): computer opponents, race mode with positions, car–car contact.
-- **R3**: boosters (after Q2), jumps (z axis).
+- **R3** (done, see §17): boosters (fixed pads by default, fair random draw as an option), jumps (z axis).
 - **R4**: garage / modifications.
 - **R5+**: more environments as data (garden, building site, street, attic, field, bathroom, factory …) with their
   surfaces and twists; on-board and driver's-stand cameras.
@@ -313,3 +313,35 @@ while driving. `restore` never changes the state; a restored race starts paused 
   over a 4-car race (valid, on the road, no overlaps), migration v1 → v2; slow: computer cars finish on every skill and
   quicker skills are quicker on average; e2e: a race against three
   computer cars resumes exactly after a reload.
+
+## 17. R3 as built (2026-12-23): boosters
+
+- **Pads as data** (`TrackDef.pads`: centreline sample, sideways offset, booster). Kids' room: three rows of three pads,
+  three different boosters per row, so the line a driver takes picks the booster. A pad is a flat hexagon with the
+  booster's symbol above it, built from primitives and told apart by shape: turbo = double arrow, spring = coil,
+  oil = drop, rocket = rocket; a random pad shows a neutral diamond. A used pad shows only its hexagon and refills
+  after 4 s.
+- **Pickup**: a car on the ground without a booster that drives over a filled pad takes one (one booster at a time).
+  Fixed: the shown booster. Random (opt-in race setting): one of the four with equal odds, drawn from the race's
+  PRNG (state `rng`), named at once in the HUD and the live region; no roulette animation, nothing collected.
+- **Use**: Space or the ✦ button (shown in races with boosters; its label names the held booster).
+- **Effects through the vehicle model** (`boosters.ts`): turbo — 1.5 s of +7 m/s² thrust up to 130 % top speed, the
+  same grip (corners get harder); spring — upward speed 2.2 m/s (apex ≈ 0.25 m, ≈ 0.45 s in the air), no steering or
+  grip in the air, flies over oil and other cars; oil — a 0.22 m puddle dropped behind, lasting 20 s; crossing it
+  leaves 1 s at 20 % grip; rocket — 10 m/s plus the car's speed, straight from the car's centre (so a car with its nose
+  against a barrier never puts it behind the wall), bounces off one wall and breaks at the next,
+  1.5 s at most, never hits its own car in the first 20 ticks; a hit car spins for 0.75 s and keeps 30 % of its speed.
+  Rockets are sub-stepped (no tunnelling, property-tested).
+- **Computer drivers** (`wantsBoost`): turbo when the next 2 m are nearly straight; spring just before oil; oil when a
+  car is within 2.5 m behind; rocket when a car is 0.3–6 m ahead within ±12°. Same pads, same rules.
+- **Race setting** "Boosters": fixed pads (default) / random / off; time trials have none.
+- **State version 3**: per car `boost` (held, turbo, z, vz, slick, spin); race `pickups`, `pads` (refill ticks),
+  `oil`, `rockets`, `rng`. `migrateState` from version 2 adds boosters-off fields (the race continues exactly as it
+  was), from version 1 as before (R1 layout).
+  `metadata.stateVersion` must rise with `STATE_VERSION`: the host only migrates when it does (`test/saves.test.ts` loads
+  saves of every version through the host's own `interpretSave`).
+- **Tests**: effects, the jump arc, use rules, rocket flight/bounce/expiry/no tunnelling, hits and immunity, oil,
+  pads on the road, pickup and refill, a fair and reproducible random draw (400 seeds, every car index), boosters off
+  in time trials, spring over oil, a rocket hit in a race, computer decisions, a full 4-car race with boosters stays
+  valid (property), migration v2 → v3 and junk booster fields. e2e (held back until the registration): a pad gives a
+  booster, Space uses it, the race resumes exactly.

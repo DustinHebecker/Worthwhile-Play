@@ -43,8 +43,8 @@ export function curvatureAt(track: CompiledTrack, i: number, span = 3): number {
 /** Computer drivers per difficulty (honest: only pace, corner speed and line; same physics and cars as the player). */
 export const SKILLS = {
   easy: { lookAhead: 5, pace: 0.75, cornerGrip: 0.65 },
-  medium: { lookAhead: 5, pace: 0.87, cornerGrip: 0.82 },
-  hard: { lookAhead: 5, pace: 0.98, cornerGrip: 1.0 }
+  medium: { lookAhead: 5, pace: 0.85, cornerGrip: 0.76 },
+  hard: { lookAhead: 5, pace: 1.0, cornerGrip: 1.05 }
 } as const satisfies Readonly<Record<string, DriverSkill>>;
 
 /**
@@ -71,4 +71,53 @@ export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, ski
   const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
   if (speed > targetSpeed + 0.3) return { steer, throttle: 0, brake: Math.min(1, (speed - targetSpeed) / 2) };
   return { steer, throttle: speed < targetSpeed ? 1 : 0.3, brake: 0 };
+}
+
+/** What a computer driver can see when deciding whether to use its booster. */
+export interface BoostView {
+  readonly held: 'turbo' | 'spring' | 'oil' | 'rocket' | null;
+  readonly airborne: boolean;
+  /** The other cars (positions only). */
+  readonly others: readonly { readonly x: number; readonly y: number }[];
+  /** Oil puddles on the track. */
+  readonly oil: readonly { readonly x: number; readonly y: number }[];
+}
+
+/**
+ * When a computer driver uses its booster (deterministic, the same rules as for anyone): turbo on a straight; spring
+ * just before oil; oil when a car is close behind; rocket when a car is ahead in a narrow cone.
+ */
+export function wantsBoost(car: CarBody, track: CompiledTrack, view: BoostView): boolean {
+  if (!view.held || view.airborne) return false;
+  const fx = Math.cos(car.h);
+  const fy = Math.sin(car.h);
+  const rel = (p: { x: number; y: number }) => {
+    const dx = p.x - car.x;
+    const dy = p.y - car.y;
+    return { ahead: dx * fx + dy * fy, side: -dx * fy + dy * fx };
+  };
+  switch (view.held) {
+    case 'turbo': {
+      const m = track.centre.length;
+      const i = nearestSample(track, car.x, car.y);
+      let k = 0;
+      for (let j = 1; j <= 20; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
+      return k < 0.35;
+    }
+    case 'spring':
+      return view.oil.some((o) => {
+        const r = rel(o);
+        return r.ahead > 0 && r.ahead < 1.2 && Math.abs(r.side) < 0.35;
+      });
+    case 'oil':
+      return view.others.some((o) => {
+        const r = rel(o);
+        return r.ahead < 0 && r.ahead > -2.5 && Math.abs(r.side) < 0.5;
+      });
+    case 'rocket':
+      return view.others.some((o) => {
+        const r = rel(o);
+        return r.ahead > 0.3 && r.ahead < 6 && Math.abs(r.side) < r.ahead * Math.tan((12 * Math.PI) / 180);
+      });
+  }
 }
