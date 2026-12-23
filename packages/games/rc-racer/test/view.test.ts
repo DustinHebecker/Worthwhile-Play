@@ -206,6 +206,35 @@ describe('view', () => {
     expect(ctx.results[0]!.stats).toMatchObject({ place: 1, cars: 4 });
   });
 
+  it('shows the held booster and uses it with Space or the ✦ button (announced, never in time trials)', async () => {
+    const { instance, f, q, key, root } = mount();
+    instance.newGame({ seed: 6, begin: true, settings: { mode: 'race', opponents: 1, boosters: 'fixed' } });
+    f.frames(3 * 60 + 2);
+    expect(q<HTMLElement>('pad-boost')!.hidden).toBe(false);
+    expect(q<HTMLElement>('hud-booster')!.hidden).toBe(true);
+    const s = instance.serialize();
+    const give = (held: 'turbo' | 'rocket'): RaceState => ({ ...s, cars: s.cars.map((c, i) => (i === 0 ? { ...c, boost: { ...c.boost, held } } : c)) });
+    instance.restore(give('turbo'));
+    q('continue-race')!.click();
+    expect(q('hud-booster')!.textContent).toBe('Booster: Turbo');
+    expect(q('pad-boost')!.getAttribute('aria-label')).toBe('Use booster: Turbo');
+    key('keydown', ' ');
+    f.frames(4);
+    expect(instance.serialize().cars[0]!.boost.held).toBeNull();
+    expect(instance.serialize().cars[0]!.boost.turbo).toBeGreaterThan(80);
+    instance.restore(give('rocket'));
+    q('continue-race')!.click();
+    q('pad-boost')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    f.frames(4);
+    expect(instance.serialize().cars[0]!.boost.held).toBeNull();
+    expect(instance.serialize().rockets.length).toBe(1);
+    // A newly taken booster is announced.
+    await new Promise((r) => setTimeout(r, 40));
+    instance.newGame({ seed: 6, settings: { mode: 'time' } });
+    expect(q<HTMLElement>('pad-boost')!.hidden).toBe(true);
+    expect(root.querySelector('[data-testid="live"]')).not.toBeNull();
+  });
+
   it('cycles the camera with C and the button, remembering it per device', () => {
     const { instance, key, q, r, ctx } = mount();
     instance.newGame({ seed: 1 });
@@ -231,9 +260,9 @@ describe('view', () => {
 
   it('applies start-screen settings and repeats them on reset', () => {
     const { instance } = mount();
-    instance.newGame({ seed: 9, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2 } });
+    instance.newGame({ seed: 9, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2, boosters: 'random' } });
     const s = instance.serialize();
-    expect([s.cars[0]!.car, s.laps, s.autoThrottle, s.mode, s.difficulty, s.cars.length]).toEqual(['truck', 8, true, 'race', 'hard', 3]);
+    expect([s.cars[0]!.car, s.laps, s.autoThrottle, s.mode, s.difficulty, s.cars.length, s.pickups]).toEqual(['truck', 8, true, 'race', 'hard', 3, 'random']);
     instance.reset();
     expect(instance.serialize()).toEqual(s);
     instance.newGame({ seed: 9, difficulty: 'mad', settings: { car: 'tank', laps: 2, mode: 'cup', opponents: 7 } });
