@@ -206,6 +206,11 @@ describe('Orbit Links view', () => {
     expect($('nc-status').textContent).toContain('Paused');
     key(document.body, ' ');
     expect($('nc-pause').textContent).toBe('Pause');
+    // On a Cyrillic layout the P key types "з": the physical key counts (shared shortcutKey).
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'з', code: 'KeyP', bubbles: true, cancelable: true }));
+    expect($('nc-pause').textContent).toBe('Resume');
+    key(document.body, 'P');
+    expect($('nc-pause').textContent).toBe('Pause');
     $('nc-speed').click();
     expect($('nc-speed').textContent).toBe('Speed 2×');
     vi.advanceTimersByTime(1000);

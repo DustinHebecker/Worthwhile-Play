@@ -1,5 +1,5 @@
 import type { Translator } from '@wp/game-core';
-import { clear, h } from '@wp/ui';
+import { clear, h, shortcutKey } from '@wp/ui';
 import { CELL, createTerrainLayer, drawDeposit, drawTerrainSwatch, TERRAIN_NAMES } from './draw';
 import { drawIcon, type View } from '@wp/strategy-art';
 import {
@@ -595,7 +595,7 @@ export function createEditor(o: EditorOptions): { readonly el: HTMLElement; rend
   // Ctrl/Cmd+Z undoes the last change (not while typing a name or a code).
   el.addEventListener('keydown', (event) => {
     const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
-    if (!typing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    if (!typing && (event.ctrlKey || event.metaKey) && shortcutKey(event) === 'z') {
       event.preventDefault();
       onUndo();
     }
