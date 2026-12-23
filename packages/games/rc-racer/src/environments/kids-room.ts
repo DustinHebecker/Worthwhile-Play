@@ -6,7 +6,8 @@ import type { Environment } from './types';
  * back past the bookshelf. All original; everything is a primitive built in code.
  *
  * The centreline was built from straights and arcs (radius ≥ 1.25 m, straights between reversing arcs) and resampled
- * every 0.4 m, so the validation tests hold by construction (see docs/design/rc-racer.md §4).
+ * every 0.4 m, so the validation tests hold by construction (see docs/design/rc-racer.md §4). The list starts 1.6 m
+ * into the long straight, so the start/finish line has a straight run-up for the starting grid.
  */
 export const KIDS_ROOM: Environment = {
   id: 'kids-room',
@@ -21,10 +22,6 @@ export const KIDS_ROOM: Environment = {
       base: 'floor',
       surfaces: [{ surface: 'carpet', rect: [3.2, 2.7, 6.4, 4.75] }],
       points: [
-        [2.2, 1.05],
-        [2.6, 1.05],
-        [3.0, 1.05],
-        [3.41, 1.05],
         [3.81, 1.05],
         [4.21, 1.05],
         [4.61, 1.05],
@@ -70,7 +67,11 @@ export const KIDS_ROOM: Environment = {
         [0.97, 1.92],
         [1.16, 1.57],
         [1.45, 1.29],
-        [1.8, 1.11]
+        [1.8, 1.11],
+        [2.2, 1.05],
+        [2.6, 1.05],
+        [3.0, 1.05],
+        [3.41, 1.05]
       ]
     }
   ],

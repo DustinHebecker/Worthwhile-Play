@@ -148,6 +148,71 @@ export function move(car: CarBody, radius: number, walls: readonly Segment[], dt
   return hit;
 }
 
+/** Fraction of the closing speed kept (reversed) when two cars bump. */
+export const CAR_RESTITUTION = 0.3;
+
+/**
+ * Two cars (equal mass) that overlap are pushed apart along the line between their centres and, if they approach,
+ * exchange the normal part of their velocity with restitution. Mutates both; returns true on contact.
+ */
+export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number): boolean {
+  let nx = b.x - a.x;
+  let ny = b.y - a.y;
+  const min = ra + rb;
+  const d2 = nx * nx + ny * ny;
+  if (d2 >= min * min) return false;
+  const d = Math.sqrt(d2);
+  if (d > 1e-9) {
+    nx /= d;
+    ny /= d;
+  } else {
+    nx = 1;
+    ny = 0;
+  }
+  const push = (min - d) / 2;
+  a.x -= nx * push;
+  a.y -= ny * push;
+  b.x += nx * push;
+  b.y += ny * push;
+  const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+  if (closing > 0) {
+    const j = ((1 + CAR_RESTITUTION) * closing) / 2;
+    a.vx -= j * nx;
+    a.vy -= j * ny;
+    b.vx += j * nx;
+    b.vy += j * ny;
+  }
+  return true;
+}
+
+/**
+ * Moves several cars together for `dt` with walls and car-to-car contact. All cars share the sub-step count of the
+ * fastest, so no car moves more than a quarter of the smallest radius between checks: cars cannot pass through walls
+ * or through each other.
+ */
+export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number): void {
+  const rMin = Math.min(...radii);
+  let n = 1;
+  for (const c of cars) n = Math.max(n, substeps(c, rMin, dt));
+  const h = dt / n;
+  for (let s = 0; s < n; s++) {
+    cars.forEach((c, i) => {
+      c.x += c.vx * h;
+      c.y += c.vy * h;
+      collide(c, radii[i] as number, walls);
+    });
+    for (let i = 0; i < cars.length; i++) {
+      for (let j = i + 1; j < cars.length; j++) {
+        if (collideCars(cars[i] as CarBody, radii[i] as number, cars[j] as CarBody, radii[j] as number)) {
+          // A push may move a car into a wall: resolve walls again for both.
+          collide(cars[i] as CarBody, radii[i] as number, walls);
+          collide(cars[j] as CarBody, radii[j] as number, walls);
+        }
+      }
+    }
+  }
+}
+
 /** One full physics tick for one car. */
 export function stepBody(car: CarBody, spec: CarSpec, input: DriveInput, surface: Surface, walls: readonly Segment[], dt = DT): boolean {
   drive(car, spec, input, surface, dt);
