@@ -31,7 +31,7 @@ describe('game registry', () => {
   it("lists the games in the owner's order: the large games first, then the favourite small games", () => {
     const ids = GAMES.map((g) => g.metadata.id);
     // Owner (2026-10-31): Tower Defense at place 4, the strategy/TD hybrid (Hold the Line) at place 7; the adventures follow the large games (Adventure A, 2026-12-01).
-    expect(ids.slice(0, 19)).toEqual([
+    expect(ids.slice(0, 20)).toEqual([
       'relay-command',
       'card-quest',
       'nonogram',
@@ -42,6 +42,7 @@ describe('game registry', () => {
       'adventure-a',
       'adventure-b',
       'adventure-c',
+      'rc-racer',
       'chess',
       'minesweeper',
       'word-guess',

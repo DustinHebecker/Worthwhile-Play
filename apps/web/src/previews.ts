@@ -12,10 +12,11 @@
  *
  * Photos (PHOTOS below) are the other exception (owner decisions 2026-10-27: Relay Command "ein echtes Bild, das
  * entsprechend arrangiert ist", Lootlings "könnte ein thumbnail update gebrauchen"; 2026-11-01 Tower Defense "an der
- * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer; 2026-12-22 "update bitte
+ * Originalgrafik angelehnt": an arranged scene drawn with the game's own map and unit renderer, renewed 2026-12-23 ("das
+ * towerdefense spiel hat noch kein neues bild": framed build pads, the next wave's road, a selected laser with its reach); 2026-12-22 "update bitte
  * auch die vorschaubilder bei bedarf": Hold the Line (both command posts of its illustrated map, the midline between),
  * the adventures' opening scenes, and the shared adventures card, one diagonal slice per adventure; Adventure C added
- * with its preview release the same day): a real screen of the game, rendered
+ * with its preview release the same day; RC-Racer 2026-12-23: the kids' room track from the chase camera): a real screen of the game, rendered
  * by the game itself and saved as `public/previews/<id>-light.webp` and `<id>-dark.webp` (288×192, 3× the 96×64 card;
  * own work, no third-party art). Both files always exist; they may be identical when the game uses one palette in
  * both themes (Lootlings' card art). The card shows them as a decorative `<picture>` (`alt=""`, `aria-hidden`) whose
@@ -687,7 +688,7 @@ export const MIRRORED: ReadonlySet<string> = new Set(['ambiguity-detector', 'aud
 const FALLBACK = () => C(28, 34, 11, 'a') + R(40, 22, 22, 22, 'o', 3) + tri(74, 36, 11, 'i');
 
 /** Games whose card shows a picture rendered by the game itself instead of a drawing (see the header comment). */
-export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense', 'hold-the-line', 'adventure-a', 'adventure-b', 'adventure-c', 'adventures']);
+export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense', 'hold-the-line', 'adventure-a', 'adventure-b', 'adventure-c', 'adventures', 'rc-racer']);
 
 /** Same-origin URL of a game's preview photo, under the app's base URL (works at any deploy path and offline). */
 export const photoUrl = (id: string, scheme: 'light' | 'dark'): string => `${import.meta.env.BASE_URL}previews/${id}-${scheme}.webp`;
