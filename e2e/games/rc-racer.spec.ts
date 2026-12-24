@@ -101,8 +101,14 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
       // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
       await expect(id(p, 'hud-booster')).toBeVisible(SLOW);
       await expect(id(p, 'hud-booster')).toHaveText(/^Booster: (Turbo|Rocket|Oil|Spring)$/);
+      const held = (await id(p, 'hud-booster').textContent()) ?? '';
       await p.keyboard.press('Space');
-      await expect(id(p, 'hud-booster')).toBeHidden(SLOW);
+      // Used: gone, or already replaced by the next pad of the row (each has another booster). A rocket may have hit the car
+      // just then; the press then counts when it has stopped spinning. Checked on every frame.
+      await p.waitForFunction((was) => {
+        const el = document.querySelector<HTMLElement>('[data-testid="hud-booster"]');
+        return el !== null && (el.hidden || el.textContent !== was);
+      }, held, { polling: 'raf', ...SLOW });
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -110,7 +116,6 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
   );
   const s = await saved(page);
   expect(s.pickups).toBe('fixed');
-  expect(s.cars[0]!.boost.held).toBeNull();
 });
 
 test('rc-racer: the bathroom track names its slippery tiles and resumes exactly after a reload', async ({ page }) => {

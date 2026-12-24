@@ -176,7 +176,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     overlayKey = '';
     renderOverlay();
   };
-  /** Set by Space or the booster button; the next simulation tick uses the held booster. */
+  /** Set by Space or the booster button; the held booster is used in the next simulation tick in which the car can. */
   let boostPending = false;
   const boostBtn = h('button', { type: 'button', class: 'wp-rcr__boost', 'aria-label': t('control.boost'), 'data-testid': 'pad-boost' }, h('span', { 'aria-hidden': 'true' }, '✦'));
   boostBtn.tabIndex = -1;
@@ -403,9 +403,11 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const before = state;
     prev = poses(state);
     state = step(state, input());
-    if (state.phase === 'running') boostPending = false;
     const was = playerOf(before).boost;
     const now = playerOf(state).boost;
+    // A press while the car spins from a hit (or a spring in the air) cannot act yet. It waits for the booster it was meant
+    // for instead of being lost; without a booster there is nothing to wait for.
+    if (state.phase === 'running' && !(was.held && now.held === was.held)) boostPending = false;
     if (now.held && now.held !== was.held) announce(live, t('announce.got', { name: t(`booster.${now.held}`) }));
     if (now.spin > 0 && was.spin === 0) announce(live, t('announce.hit'));
     if (before.phase === 'countdown' && state.phase === 'running') {

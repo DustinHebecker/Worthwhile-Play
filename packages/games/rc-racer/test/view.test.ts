@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestContext } from '@wp/testing';
 import type { GameInstance } from '@wp/game-core';
+import { padPositions } from '../src/boosters';
 import game from '../src/index';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
@@ -316,6 +317,32 @@ describe('view', () => {
       el.dispatchEvent(e);
     };
   };
+
+  it('a booster pressed while the car spins from a hit is used as soon as it can be, once', () => {
+    const { instance, q, f, key } = mount();
+    const ready = newRace({ seed: 1, mode: 'race', opponents: 1 });
+    const hit = (held: 'turbo'): RaceState => ({ ...ready, phase: 'running', tick: 10, cars: ready.cars.map((c, i) => (i ? c : { ...c, boost: { ...c.boost, held, spin: 12 } })) });
+    const boost = () => instance.serialize().cars[0]!.boost;
+    instance.restore(hit('turbo'));
+    q('continue-race')!.click();
+    f.frames(3);
+    key('keydown', ' ');
+    f.frames(4);
+    expect([boost().held, boost().spin > 0, boost().turbo]).toEqual(['turbo', true, 0]);
+    f.frames(10);
+    expect(boost().held).toBeNull();
+    expect(boost().turbo).toBeGreaterThan(0);
+    // Without a booster the press is over at once: one picked up a moment later is not set off by it.
+    const track = trackById(ready.track);
+    const [x, y] = padPositions(track, track.pads)[0]!;
+    instance.restore({ ...ready, phase: 'running', tick: 10, pads: ready.pads.map(() => 6), cars: ready.cars.map((c, i) => (i ? c : { ...c, x, y })) });
+    q('continue-race')!.click();
+    f.frames(2);
+    key('keydown', ' ');
+    expect(boost().held).toBeNull();
+    f.frames(12);
+    expect(boost().held).toBe(track.pads[0]!.kind);
+  });
 
   it('by touch the car drives off by itself, the halves steer, the bottom edge brakes', () => {
     const { instance, q, f } = mount();
