@@ -108,13 +108,19 @@ export function driveMods(b: CarBoost): DriveMods {
 
 export const airborne = (b: CarBoost): boolean => b.z > 0;
 
-/** Advances timers and the vertical motion of one car by one tick. Pure: returns the new state. */
-export function tickBoost(b: CarBoost, dt: number): CarBoost {
+/** The ground falling away by more than this within one tick leaves a car in the air (a table edge, not a slope), m. */
+export const EDGE_DROP = 0.05;
+
+/**
+ * Advances timers and the vertical motion of one car by one tick; `drop` is how much lower the ground under it is than
+ * a tick ago. Pure: returns the new state.
+ */
+export function tickBoost(b: CarBoost, dt: number, drop = 0): CarBoost {
   let z = b.z;
   let vz = b.vz;
-  if (z > 0 || vz > 0) {
+  if (z > 0 || vz > 0 || drop > EDGE_DROP) {
     vz -= GRAVITY * dt;
-    z += vz * dt;
+    z += drop + vz * dt;
     if (z <= 0) {
       z = 0;
       vz = 0;

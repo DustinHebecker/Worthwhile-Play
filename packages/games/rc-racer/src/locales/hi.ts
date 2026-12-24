@@ -80,7 +80,7 @@ export const hi: Catalogue = {
   'surface.mud': 'कीचड़: फिसलन और धीमा',
   'surface.belt': 'कन्वेयर बेल्ट: आपको साथ ले जाती है',
   'setting.track': 'ट्रैक',
-  'track.kids-room-1': 'बच्चों का कमरा',
+  'track.kids-room-2': 'बच्चों का कमरा',
   'track.garden-1': 'बगीचा',
   'track.bathroom-1': 'बाथरूम',
   'track.building-site-1': 'निर्माण स्थल',

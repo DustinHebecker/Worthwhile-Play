@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS } from '../src/environments';
-import { compileTrack, surfaceAt, SURFACES } from '../src/track';
+import { compileTrack, heightAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
 
 /** Distance from point (px, py) to an axis-aligned rectangle centred at (x, y) with size w × d (0 inside). */
@@ -33,8 +33,20 @@ describe('environments', () => {
       for (const def of env.tracks) {
         const t = compileTrack(def);
         for (const p of env.props) {
-          const margin = p.rot ? Math.max(p.w, p.d) * 0.25 : 0;
-          for (const c of t.centre) expect(rectDistance(c[0], c[1], p.x, p.y, p.w + margin, p.d + margin)).toBeGreaterThan(def.width / 2 + 0.06);
+          const margin = (p.rot ? Math.max(p.w, p.d) * 0.25 : 0) + 0.04;
+          t.centre.forEach((c, i) => {
+            if (rectDistance(c[0], c[1], p.x, p.y, p.w, p.d) > def.width) return;
+            const g = t.tangent[i]!;
+            for (let k = -6; k <= 6; k++) {
+              const off = (k / 6) * (def.width / 2 + 0.06);
+              const [x, y] = [c[0] - g[1] * off, c[1] + g[0] * off];
+              if (rectDistance(x, y, p.x, p.y, p.w + margin, p.d + margin) > 0) continue;
+              // Below a raised road (a table and what stands under it) or well above the road is not in the way.
+              const level = heightAt(t, c[0], c[1]);
+              const [low, high] = [p.z ?? 0, (p.z ?? 0) + p.h];
+              expect((level > 0 && high <= level + 0.025) || low >= level + 0.85, `${def.id} ${p.shape} at ${p.x}, ${p.y} on sample ${i}`).toBe(true);
+            }
+          });
         }
       }
     }

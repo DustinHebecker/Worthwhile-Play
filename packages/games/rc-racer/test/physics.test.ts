@@ -323,3 +323,34 @@ describe('crossesForward', () => {
     expect(crossesForward(0, 0, 0.1, 0, gate)).toBe(false);
   });
 });
+
+describe('a nose against a wall', () => {
+  // A wall along the x axis, the car just above it and standing still: only its nose can change.
+  const against = (h: number, flow: number | null, round?: true) => {
+    const car = body({ y: 0.1, h, w: 1 });
+    const wall = { ax: -2, ay: 0, bx: 2, by: 0, ...(round ? { round } : {}) };
+    expect(collide(car, 0.16, [wall], flow === null ? undefined : [Math.cos(flow), Math.sin(flow)])).toBe(true);
+    expect([car.x, car.y]).toEqual([0, 0.16]);
+    return { turned: car.h - h, w: car.w };
+  };
+
+  it.each([
+    // heading, direction of the track (null: none), round thing?, how far the nose turns
+    ['well off the track direction: fully', -0.5, 0, undefined, 0.06 * Math.sin(0.5)],
+    ['the other way round: fully, to the right', -0.5, -1.2, undefined, -0.06 * Math.sin(0.5)],
+    ['almost along the track: in proportion', -1.2, -1.1, undefined, 0.06 * Math.sin(1.2) * Math.sin(0.1) * 5],
+    ['almost along the track, from the other side', -1.2, -1.3, undefined, -0.06 * Math.sin(1.2) * Math.sin(0.1) * 5],
+    ['facing the wrong way: fully, however straight', -1.2, -1.1 + Math.PI, undefined, -0.06 * Math.sin(1.2)],
+    ['without a track: towards the open side', -1.5, null, undefined, 0.06 * Math.sin(1.5) * Math.cos(1.5) * 5],
+    ['on something round: towards the open side, not along the track', -1.5, 0, true as const, 0.06 * Math.sin(1.5) * Math.cos(1.5) * 5],
+    ['on something round, from the other side', -1.8, 0, true as const, 0.06 * Math.sin(1.8) * -1]
+  ])('turns it %s', (_, h, flow, round, turned) => {
+    const r = against(h, flow, round);
+    expect(r.turned).toBeCloseTo(turned, 9);
+    expect(r.w).toBeCloseTo(0.8, 12);
+  });
+
+  it('leaves a car alone that touches the wall sideways or with its tail', () => {
+    for (const h of [0, 0.7]) expect(against(h, 1)).toEqual({ turned: 0, w: 1 });
+  });
+});

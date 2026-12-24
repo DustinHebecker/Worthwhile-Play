@@ -80,7 +80,7 @@ export const ja: Catalogue = {
   'surface.mud': '泥：滑りやすく遅い',
   'surface.belt': 'ベルトコンベア：車を運ぶ',
   'setting.track': 'コース',
-  'track.kids-room-1': '子ども部屋',
+  'track.kids-room-2': '子ども部屋',
   'track.garden-1': '庭',
   'track.bathroom-1': 'お風呂場',
   'track.building-site-1': '工事現場',

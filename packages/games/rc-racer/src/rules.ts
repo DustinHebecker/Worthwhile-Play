@@ -36,7 +36,7 @@ import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { autoPedals, crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
-import { compileTrack, groundVelocity, nearestSample, surfaceAt, type CompiledTrack, type TrackDef, type Vec2 } from './track';
+import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, type CompiledTrack, type TrackDef, type Vec2 } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -159,7 +159,7 @@ export function gridSlot(track: CompiledTrack, slot: number, cars: number): { x:
   const k = (m + (i % m)) % m;
   const c = track.centre[k] as readonly [number, number];
   const t = track.tangent[k] as readonly [number, number];
-  const lat = side * Math.min(0.22, track.width / 2 - 0.25);
+  const lat = side * (track.width >= 1.5 ? track.width * 0.22 : Math.min(0.22, track.width / 2 - 0.25));
   return { x: c[0] - t[1] * lat, y: c[1] + t[0] * lat, h: Math.atan2(t[1], t[0]) };
 }
 
@@ -168,8 +168,18 @@ export function readMods(value: Partial<Record<keyof Mods, unknown>> | undefined
   return Object.fromEntries(SLOTS.map((k) => [k, isOneOf(value?.[k], PARTS[k]) ? value[k] : STANDARD_MODS[k]])) as unknown as Mods;
 }
 
-/** The driving values of car `i`: the player's with the fitted parts, a computer car's as built. */
-export const specOf = (state: Pick<RaceState, 'cars' | 'mods'>, i: number): TunedSpec => tunedSpec((state.cars[i] as CarState).car, i === 0 ? state.mods : STANDARD_MODS);
+/** The driving values of car `i` on this track: the player's with the fitted parts, a computer car's as built. */
+export function specOf(state: Pick<RaceState, 'cars' | 'mods' | 'track'>, i: number): TunedSpec {
+  const spec = tunedSpec((state.cars[i] as CarState).car, i === 0 ? state.mods : STANDARD_MODS);
+  const { pace } = trackById(state.track);
+  return pace === 1 ? spec : { ...spec, topSpeed: spec.topSpeed * pace };
+}
+
+const GRAVITY = 9.81;
+/** Steepest slope whose pull is felt in full; a step pulls no more than this. */
+const MAX_PULL = 0.4;
+/** Ground that rises by more than this share of the way driven is a face, not a slope: a car cannot climb it. */
+const CLIMB = 0.6;
 
 export function newRace(options: RaceOptions): RaceState {
   const trackId = options.track !== undefined && RACE_TRACK_IDS.includes(options.track) ? options.track : (RACE_TRACK_IDS[0] as TrackId);
@@ -273,6 +283,12 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     // A spinning car cannot be steered or driven; it slides and turns.
     drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, groundFor(spec, surfaceAt(track, c.x, c.y)), dt, driveMods(c.boost));
     if (c.boost.spin > 0) c.w = SPIN_RATE;
+    if (track.hilly) {
+      const { rise, dir } = slopeAt(track, c.x, c.y);
+      const pull = GRAVITY * Math.max(-MAX_PULL, Math.min(MAX_PULL, rise)) * dt;
+      c.vx -= dir[0] * pull;
+      c.vy -= dir[1] * pull;
+    }
     c.vx += gx;
     c.vy += gy;
   });
@@ -285,7 +301,20 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     specs.map((s) => s.mass),
     cars.map((c) => track.tangent[nearestSample(track, c.x, c.y)] as Vec2)
   );
-  for (const c of cars) c.boost = tickBoost(c.boost, dt);
+  cars.forEach((c, i) => {
+    let drop = 0;
+    if (track.hilly) {
+      const [px, py] = before[i] as readonly [number, number];
+      const from = heightAt(track, px, py);
+      drop = from - heightAt(track, c.x, c.y);
+      if (-drop - c.boost.z > CLIMB * Math.hypot(c.x - px, c.y - py) + 0.02) {
+        // Up against the face of a step (only from below, so backwards): it stays where it was.
+        Object.assign(c, { x: px, y: py, vx: -0.2 * c.vx, vy: -0.2 * c.vy });
+        drop = 0;
+      }
+    }
+    c.boost = tickBoost(c.boost, dt, drop);
+  });
   // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.
   cars.forEach((c, i) => {
     const [px, py] = before[i] as readonly [number, number];

@@ -30,7 +30,8 @@ function asV2(s: RaceState): unknown {
 function asV1(s: RaceState): unknown {
   const { cars, mode: _m, difficulty: _d, ...rest } = asV2(s) as { cars: Record<string, unknown>[]; mode: unknown; difficulty: unknown };
   const { lapEnds, lane: _l, ...player } = cars[0] as Record<string, unknown>;
-  return { ...rest, v: 1, track: 'kids-room-1', player, lapEnds };
+  // R1 knew only its own kids' room: on its start straight.
+  return { ...rest, v: 1, track: 'kids-room-1', player: { ...player, x: 4, y: 1.05 }, lapEnds };
 }
 
 const stored = (state: unknown, stateVersion: number): unknown => JSON.parse(JSON.stringify({ ...createSave(game, 1, state as RaceState), stateVersion }));
