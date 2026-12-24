@@ -123,6 +123,8 @@ describe('automatic graphics', () => {
       const instance = createRcRacer(ctx.context, { createRenderer: r.factory, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
       mounted.push(instance);
       instance.newGame({ seed: 1, begin: true });
+      // Touch devices wait for a tap in the picture.
+      ctx.context.root.querySelector<HTMLElement>('[data-testid="start"]')?.click();
       for (let i = 0, now = 1000; i < 12 / frame; i++) {
         const q = queue;
         queue = [];
@@ -342,6 +344,41 @@ describe('view', () => {
     expect(boost().held).toBeNull();
     f.frames(12);
     expect(boost().held).toBe(track.pads[0]!.kind);
+  });
+
+  it('by touch the race waits for a tap after the start page, and counts down again when it goes on after a pause', () => {
+    const media = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({ matches: query.includes('coarse') })) as never;
+    try {
+      const { instance, q, f } = mount();
+      instance.newGame({ seed: 1, begin: true, settings: { mode: 'time' } });
+      f.frames(600);
+      expect(instance.serialize().phase).toBe('ready');
+      expect(q('stage')!.classList.contains('is-full')).toBe(true);
+      expect(q('zones')!.classList.contains('is-shown')).toBe(true);
+      expect(q('help')!.textContent).toContain('Left half');
+      q('start')!.click();
+      f.frames(3 * 60 + 60);
+      expect(instance.serialize().phase).toBe('running');
+      q('pause-icon')!.click();
+      const { tick } = instance.serialize();
+      q('continue-race')!.click();
+      f.frames(60);
+      expect(q('countdown')!.textContent).toBe('3');
+      f.frames(100);
+      expect(q('countdown')!.textContent).toBe('1');
+      expect(instance.serialize().tick).toBe(tick);
+      // Pausing again meanwhile is possible and starts the wait afresh.
+      q('pause-icon')!.click();
+      q('continue-race')!.click();
+      f.frames(150);
+      expect(instance.serialize().tick).toBe(tick);
+      f.frames(60);
+      expect(instance.serialize().tick).toBeGreaterThan(tick);
+      expect(q<HTMLElement>('overlay')!.hidden).toBe(true);
+    } finally {
+      globalThis.matchMedia = media;
+    }
   });
 
   it('by touch the car drives off by itself, the halves steer, the bottom edge brakes', () => {
