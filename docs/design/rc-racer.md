@@ -703,18 +703,38 @@ Owner, 2026-12-24, point 12 of twelve: "Ggf. Müssen die Gimmicks auch noch opti
 Owner, 2026-12-24: "Ergänze bitte noch audio".
 
 - **All computed** with Web Audio, like the graphics: no recordings, no library, nothing to license or download.
-- **What is heard**: the player's motor (a buzz that climbs with the speed, gears above it, brighter when it pulls) and the others' by
-  distance and side; wheels by kind of ground; tyres sliding on hard ground; countdown, laps, finish; pick-up and use of each of the
+- **What is heard**: the player's motor (see §33) and the others' by distance and side; wheels by kind of ground; tyres sliding on hard ground; countdown, laps, finish; pick-up and use of each of the
   eight boosters; rocket hit, oil, tape, bumper; walls, cars, landings, falls, being set back, rolling over.
 - **Each place** has a soft ambience: a clock, birds, drops in the bath, a far hammer, passing traffic, old beams, crickets, a press. Bathroom
   and factory echo.
 - **From the states alone** (`sound.ts`, pure): `soundsBetween` compares two ticks, `frameOf` describes what lasts. Rules and saves
   know nothing of sound. `audio.ts` makes it audible.
 - **Never needed**: everything that can be heard can also be seen or read.
-- **Off, quiet, normal (default), loud**: in the settings, on the button under the picture and in the pause; M switches it off and on.
+- **Off, quiet, normal (default), loud**: in the settings, on the button under the picture and in the pause; M silences everything and
+  brings it back.
   Remembered on the device.
 - **Only after a press**: the audio context is made when the player starts or continues a race, never while the sound is off. A pause, a
   hidden page and the menu silence it; it is closed with the game.
-- **Checked** by rendering 24 s races on all eight places in Chromium: about −26 dB RMS while driving, peaks up to −3 dB, no sample
-  clipped; a spectrogram shows the motor following the speed. Nobody has listened to it on real speakers yet.
-- **No music**: not asked for; it would be a setting of its own.
+- **Checked** by rendering 24 s races on all eight places in Chromium: no sample clipped, even loudness.
+
+## 33. R21 as built (2026-12-24): a motor like an RC car's, background music
+
+Owner after listening to a sample, 2026-12-24: "Das Motorengeräusch klingt eher noch einer Drohne als nach einen RC Auto. Bitte
+nachbessern. Eine Option für Hintergrundmusik wäre auch gut."
+
+- **Why it was a drone**: four steady low tones (50–280 Hz) of almost the same pitch, beating against each other.
+- **The motor now**: plastic gear teeth meeting (165 Hz to about 2.5 kHz, rough partials), the brushed motor behind it, and above all the
+  rattle of the gears, noise that follows the pitch. Everything flutters with the wheels and wavers on the uneven way.
+- **Load is heard**: under power the pitch runs ahead of the car and howls, off the throttle only the gears whirr. Standing still it is
+  silent, as electric cars are.
+- **Four gear ratios** far enough apart that no two cars beat; the others are mostly rattle in the distance.
+- **Measured** on the same race in the kids' room: share below 300 Hz 48 % → 7 %, between 1 and 4 kHz 7 % → 60 %, noise about ten times as much
+  (spectral flatness 0.02 → 0.22).
+- **Music** (`music.ts`, pure): composed here, nothing recorded or quoted. Each place has a style (tempo, key, chords, bass, groove); each race
+  draws its own tune from its number. Two bars of groove, then parts of eight bars in the form A A B A – C A –, so it comes back and
+  also leaves room.
+- **Off by default**; quiet, normal, loud in the settings, on a button of its own under the picture and in the pause. It works without the sounds
+  as well. Choosing it in the menu plays five seconds of the chosen place.
+- **Tests**: every bar is reproducible, in key and in range (property); the tune meets the chord on strong beats; music ends with the place and
+  the pause; M silences and restores both.
+- **Not checked**: how it sounds to a person; only levels and spectra were measured.

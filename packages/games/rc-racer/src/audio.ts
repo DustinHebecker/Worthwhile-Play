@@ -2,14 +2,17 @@
  * Makes a race audible with Web Audio: every sound is computed, there are no recordings. The context is created only inside a
  * press of the player and never while the sound is off. Volume, pause and hiding the page silence it at once.
  *
- * Graph: motors, ground and short sounds → (a little echo indoors) → volume → limiter → speakers.
+ * Graph: motors, ground and short sounds → (a little echo indoors) → their volume ↘
+ *        music → its volume                                                        → on/off → limiter → speakers.
  */
 import { createRng } from '@wp/game-core';
+import { barOf, STYLES, type Note, type Style } from './music';
 import type { Sound, SoundFrame, SoundId } from './sound';
 
 export const SOUND_LEVELS = ['off', 'quiet', 'normal', 'loud'] as const;
 export type SoundLevel = (typeof SOUND_LEVELS)[number];
 const VOLUME: Readonly<Record<SoundLevel, number>> = { off: 0, quiet: 0.28, normal: 0.6, loud: 1 };
+const MUSIC_VOLUME: Readonly<Record<SoundLevel, number>> = { off: 0, quiet: 0.13, normal: 0.27, loud: 0.5 };
 
 /** One layer of a short sound: a tone, or noise through a band filter, whose pitch glides from `from` to `to` Hz. */
 export interface Layer {
@@ -149,6 +152,8 @@ export const AMBIENCE: Readonly<Record<string, Ambience>> = {
 const GAP = 0.09;
 /** A soft end takes this long. */
 export const FADE_MS = 900;
+/** Length of a sample of the music. */
+export const SAMPLE_MS = 5000;
 /** Time constant of all gliding values, s. */
 const GLIDE = 0.05;
 
@@ -162,20 +167,31 @@ export interface RaceAudio {
   /** Call inside a press of the player: only then browsers allow sound. */
   wake(): void;
   setLevel(level: SoundLevel): void;
-  setPlace(id: string): void;
+  setMusic(level: SoundLevel): void;
+  /** The place, and the number of the race, which draws the tune. */
+  setPlace(id: string, seed?: number): void;
+  /** A few bars of the place's music, to judge it by. */
+  sample(): void;
   play(sounds: readonly Sound[]): void;
   /** How everything that lasts sounds now; `null` fades it out. */
   update(frame: SoundFrame | null): void;
-  /** Silence until the next `wake` (pause, hidden page, menu); `soft` lets what sounds die away first. */
-  rest(soft?: boolean): void;
+  /** Silence until the next `wake` (pause, hidden page, menu); `soft` lets what sounds die away first, `after` so many milliseconds. */
+  rest(soft?: boolean, after?: number): void;
   dispose(): void;
 }
 
 interface Motor {
-  readonly tone: OscillatorNode;
-  readonly gear: OscillatorNode;
-  readonly gearGain: GainNode;
-  readonly filter: BiquadFilterNode;
+  /** The teeth of the plastic gears meeting: the whine that makes a small electric car. */
+  readonly mesh: OscillatorNode;
+  readonly meshGain: GainNode;
+  /** The motor behind it, an octave and a bit lower and rough. */
+  readonly brush: OscillatorNode;
+  readonly brushGain: GainNode;
+  /** The rattle of the gears: noise that follows the whine. */
+  readonly rattle: BiquadFilterNode;
+  readonly rattleGain: GainNode;
+  /** The flutter of wheels and gears that do not run true. */
+  readonly flutter: OscillatorNode;
   readonly gain: GainNode;
   readonly pan: StereoPannerNode | null;
 }
@@ -184,7 +200,10 @@ interface Graph {
   readonly noise: AudioBuffer;
   /** Everything goes in here. */
   readonly input: GainNode;
+  /** Volume of the sounds, and the switch behind sounds and music. */
   readonly volume: GainNode;
+  readonly musicVolume: GainNode;
+  readonly main: GainNode;
   readonly wet: GainNode;
   readonly motors: Motor[];
   readonly roll: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
@@ -194,12 +213,22 @@ interface Graph {
 }
 
 const MOTORS = 4;
+/** Gear ratios: no two cars on the grid sound alike, and none of them close enough to beat against another. */
+const GEARING = [1, 0.83, 1.17, 0.71] as const;
+/** How much a motor's pitch wavers on its uneven way, cents. */
+const WAVER = 350;
+/** Music is written this far ahead, s: longer than any hiccup of the picture. */
+const AHEAD = 1.2;
 
-export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): RaceAudio {
+export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel, music: SoundLevel = 'off'): RaceAudio {
   let graph: Graph | null = null;
   let broken = false;
   let place: Ambience | undefined;
   let nextNow = 0;
+  let style: Style | undefined;
+  let tune = 0;
+  /** The music under way: its own gain, so that it can end at once, and the next bar with its time. */
+  let playing: { readonly out: GainNode; bar: number; at: number } | null = null;
   const last = new Map<SoundId, number>();
   const rng = createRng(20261224);
 
@@ -228,7 +257,9 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
 
   const build = (ctx: BaseAudioContext): Graph => {
     const input = gain(ctx, 1);
-    const volume = gain(ctx, 0);
+    const volume = gain(ctx, VOLUME[level]);
+    const musicVolume = gain(ctx, MUSIC_VOLUME[music]);
+    const main = gain(ctx, 0);
     // Catches what would be too loud when many things happen at once.
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -8;
@@ -237,7 +268,9 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
     limiter.attack.value = 0.003;
     limiter.release.value = 0.2;
     input.connect(volume);
-    volume.connect(limiter);
+    volume.connect(main);
+    musicVolume.connect(main);
+    main.connect(limiter);
     limiter.connect(ctx.destination);
     // Walls: the sound comes back a few times, duller each time.
     const wet = gain(ctx, 0);
@@ -268,22 +301,48 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
       o.start();
       return o;
     };
+    // Slow, irregular movement: what an uneven way does to every motor, each in its own time.
+    const waver = (rate: number): AudioNode => {
+      const slow = band(ctx, 'lowpass', 11, 0.5);
+      loop(rate).connect(slow);
+      return slow;
+    };
+    // Teeth do not make a pure tone: strong second and third partials, hardly any body.
+    const teeth = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.62, 0.42, 0.12, 0.2, 0.08]));
     const motors = Array.from({ length: MOTORS }, (_, i): Motor => {
-      const tone = osc('sawtooth', 60);
-      const gear = osc('triangle', 200);
-      const gearGain = gain(ctx, 0.3);
-      const filter = band(ctx, 'lowpass', 600, 1.2);
       const g = gain(ctx, 0);
+      // Small and light: nothing of it is low.
+      const thin = band(ctx, 'highpass', 330, 0.6);
       const pan = i === 0 ? null : panner(ctx);
-      tone.connect(filter);
-      gear.connect(gearGain);
-      gearGain.connect(filter);
-      filter.connect(g);
+      thin.connect(g);
+      const mesh = osc('sine', 300);
+      mesh.setPeriodicWave(teeth);
+      const brush = osc('sawtooth', 120);
+      const cents = gain(ctx, WAVER);
+      waver(0.011 + 0.003 * i).connect(cents);
+      cents.connect(mesh.detune);
+      cents.connect(brush.detune);
+      const meshGain = gain(ctx, 0);
+      const brushGain = gain(ctx, 0);
+      const rattleGain = gain(ctx, 0);
+      const rattle = band(ctx, 'bandpass', 900, 1.6);
+      loop(0.83 + 0.07 * i).connect(rattle);
+      // Everything flutters with the wheels.
+      const uneven = gain(ctx, 0.75);
+      const depth = gain(ctx, 0.25);
+      const flutter = osc('triangle', 8);
+      flutter.connect(depth);
+      depth.connect(uneven.gain);
+      mesh.connect(meshGain);
+      brush.connect(brushGain);
+      rattle.connect(rattleGain);
+      for (const n of [meshGain, brushGain, rattleGain]) n.connect(uneven);
+      uneven.connect(thin);
       if (pan) {
         g.connect(pan);
         pan.connect(input);
       } else g.connect(input);
-      return { tone, gear, gearGain, filter, gain: g, pan };
+      return { mesh, meshGain, brush, brushGain, rattle, rattleGain, flutter, gain: g, pan };
     });
     const layer = (rate: number, type: BiquadFilterType, hz: number, q: number) => {
       const filter = band(ctx, type, hz, q);
@@ -300,7 +359,7 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
     const humGain = gain(ctx, 0);
     tone.connect(humGain);
     humGain.connect(input);
-    return { ctx, noise, input, volume, wet, motors, roll, skid: skid.gain, bed, hum: { tone, gain: humGain } };
+    return { ctx, noise, input, volume, musicVolume, main, wet, motors, roll, skid: skid.gain, bed, hum: { tone, gain: humGain } };
   };
 
   const glide = (p: AudioParam, v: number, time = GLIDE) => {
@@ -314,18 +373,18 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
   };
 
   /** A short sound, straight into the graph; its nodes are gone when it has ended. */
-  const strike = (g: Graph, layers: readonly Layer[], level01: number, where: number) => {
+  const strike = (g: Graph, layers: readonly Layer[], level01: number, where: number, to: AudioNode = g.input, when = g.ctx.currentTime + 0.005) => {
     const { ctx } = g;
     const out = gain(ctx, level01);
     const pan = where === 0 ? null : panner(ctx);
     if (pan) {
       pan.pan.value = where;
       out.connect(pan);
-      pan.connect(g.input);
-    } else out.connect(g.input);
+      pan.connect(to);
+    } else out.connect(to);
     let left = layers.length;
     for (const l of layers) {
-      const t = ctx.currentTime + 0.005 + (l.at ?? 0);
+      const t = when + (l.at ?? 0);
       const attack = Math.min(l.attack ?? 0.006, l.time / 2);
       const env = ctx.createGain();
       env.gain.setValueAtTime(0, t);
@@ -367,18 +426,71 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
     }
   };
 
+  /** One note of the band. */
+  const playNote = (g: Graph, out: AudioNode, n: Note, t: number, beat: number) => {
+    const hz = 440 * 2 ** ((n.pitch - 69) / 12);
+    const len = n.len * beat;
+    const one = (layers: readonly Layer[]) => strike(g, layers, n.force, 0, out, t);
+    switch (n.voice) {
+      case 'kick':
+        return one([{ wave: 'sine', from: 150, to: 52, time: 0.15, gain: 0.5, attack: 0.003 }]);
+      case 'snare':
+        return one([{ wave: 'noise', from: 2100, to: 1700, time: 0.12, gain: 0.6, q: 0.7, attack: 0.002 }, { wave: 'triangle', from: 240, to: 180, time: 0.07, gain: 0.2 }]);
+      case 'hat':
+        return one([{ wave: 'noise', from: 6000, to: 6000, time: 0.045, gain: 0.35, q: 0.9, attack: 0.002 }]);
+      case 'bass':
+        return one([{ wave: 'triangle', from: hz, to: hz, time: len + 0.1, gain: 0.26, attack: 0.01 }, { wave: 'triangle', from: 2 * hz, to: 2 * hz, time: len, gain: 0.17 }]);
+      case 'chord':
+        return one([{ wave: 'triangle', from: hz, to: hz, time: len + 0.14, gain: 0.2 }, { wave: 'sine', from: 2 * hz, to: 2 * hz, time: 0.14, gain: 0.1 }]);
+      case 'lead': {
+        const wave = style?.lead ?? 'triangle';
+        // Bright waves are louder to the ear.
+        const soft = wave === 'square' ? 0.17 : wave === 'sawtooth' ? 0.2 : 0.46;
+        return one([{ wave, from: hz, to: hz, time: len + 0.18, gain: soft, attack: 0.012 }, { wave: 'sine', from: 2 * hz, to: 2 * hz, time: 0.16, gain: 0.15 }]);
+      }
+    }
+  };
+  /** Keeps the music written `AHEAD` seconds ahead; begins it, or lets it fade when there is no race. */
+  const compose = (g: Graph, on: boolean, from = 0, ahead = AHEAD) => {
+    if (!style || music === 'off') return endMusic();
+    const now = g.ctx.currentTime;
+    if (!playing) {
+      if (!on) return;
+      const out = gain(g.ctx, 1);
+      out.connect(g.musicVolume);
+      playing = { out, bar: from, at: now + 0.12 };
+    }
+    if (!on) return endMusic(0.25);
+    const beat = 60 / style.bpm;
+    // After a long stop of the picture the piece goes on from here instead of catching up all at once.
+    if (playing.at < now) playing.at = now + 0.05;
+    while (playing.at < now + ahead) {
+      for (const n of barOf(style, tune, playing.bar)) playNote(g, playing.out, n, playing.at + n.at * beat, beat);
+      playing.at += 4 * beat;
+      playing.bar += 1;
+    }
+  };
+  const endMusic = (time = 0.05) => {
+    const b = playing;
+    playing = null;
+    if (!b || !graph) return;
+    glide(b.out.gain, 0, time);
+    setTimeout(() => b.out.disconnect(), time * 6000);
+  };
+  const silent = (): boolean => level === 'off' && music === 'off';
+
   /** Between `wake` and `rest`. */
   let awake = false;
   let early = 0;
   let resting: ReturnType<typeof setTimeout> | undefined;
-  const running = (): Graph | null => (graph && awake && level !== 'off' && graph.ctx.state === 'running' ? graph : null);
+  const running = (): Graph | null => (graph && awake && graph.ctx.state === 'running' ? graph : null);
   /** The context needs a moment to start: the first sounds are handed in already and wait there, but never more than a few. */
   const starting = (): Graph | null => (graph && awake && graph.ctx.state === 'suspended' && early++ < 2 ? graph : null);
 
   const audio: RaceAudio = {
     wake() {
       clearTimeout(resting);
-      if (level === 'off' || broken || !ctor) return;
+      if (silent() || broken || !ctor) return;
       try {
         if (!graph || graph.ctx.state === 'closed') {
           graph = build(new ctor({ latencyHint: 'interactive' }));
@@ -387,7 +499,7 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
         }
         // Inside the press, always (iOS); if the browser still refuses, the next press asks again.
         void (graph.ctx as AudioContext).resume().catch(() => undefined);
-        glide(graph.volume.gain, VOLUME[level], 0.08);
+        glide(graph.main.gain, 1, 0.08);
         awake = true;
         early = 0;
       } catch {
@@ -398,16 +510,30 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
     },
     setLevel(next) {
       level = next;
-      if (level === 'off') audio.rest();
+      if (silent()) audio.rest();
       else if (graph) glide(graph.volume.gain, VOLUME[level], 0.03);
     },
-    setPlace(id) {
+    setMusic(next) {
+      music = next;
+      if (silent()) audio.rest();
+      else if (graph) glide(graph.musicVolume.gain, MUSIC_VOLUME[music], 0.03);
+    },
+    setPlace(id, seed = 1) {
       place = AMBIENCE[id];
+      style = STYLES[id];
+      tune = seed;
       nextNow = 0;
+      endMusic();
       applyPlace();
     },
+    sample() {
+      if (!graph || !awake) return;
+      endMusic();
+      // Past the introduction, and all of it at once: nothing calls again while no race is on.
+      compose(graph, true, 2, SAMPLE_MS / 1000);
+    },
     play(sounds) {
-      if (!sounds.length) return;
+      if (!sounds.length || level === 'off') return;
       const g = running() ?? starting();
       if (!g) return;
       const now = g.ctx.currentTime;
@@ -420,16 +546,24 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
     update(frame) {
       const g = running();
       if (!g) return;
+      compose(g, frame !== null);
       g.motors.forEach((m, i) => {
         const s = frame?.motors[i];
         if (!s) return glide(m.gain.gain, 0);
-        // A small electric motor: a buzz that climbs with the speed, and the whine of its gears above it.
-        const hz = 52 + 215 * s.rev + 9 * i;
-        glide(m.tone.frequency, hz);
-        glide(m.gear.frequency, hz * 3.02);
-        glide(m.gearGain.gain, 0.18 + 0.3 * s.rev);
-        glide(m.filter.frequency, 260 + 900 * s.rev + 700 * s.load);
-        glide(m.gain.gain, s.level * (i ? 0.13 : 0.1) * (0.35 + 0.35 * Math.min(1, s.rev) + 0.3 * s.load));
+        // Under power the motor howls up ahead of the car; off the throttle only the gears whirr along.
+        const turns = 0.1 + s.rev + 0.14 * s.load;
+        const hz = 1650 * turns * (GEARING[i] as number);
+        const pull = s.load ** 1.5;
+        glide(m.mesh.frequency, hz);
+        glide(m.brush.frequency, hz / 2.6);
+        glide(m.rattle.frequency, 500 + 1.4 * hz, 0.03);
+        glide(m.flutter.frequency, 5 + 34 * s.rev);
+        glide(m.meshGain.gain, 0.05 + 0.3 * pull);
+        glide(m.brushGain.gain, 0.02 + 0.3 * pull);
+        glide(m.rattleGain.gain, (0.25 + 0.75 * pull) * Math.min(1, 1.5 * s.rev + 0.2 * s.load));
+        // The others are mostly rattle in the distance, never a choir of tones.
+        // Standing still, an electric car is silent.
+        glide(m.gain.gain, s.level * (i ? 0.22 : 0.32) * Math.min(1, 5 * s.rev + s.load));
         if (m.pan) glide(m.pan.pan, s.pan);
       });
       glide(g.roll.gain.gain, frame ? 0.3 * frame.roll.level : 0);
@@ -444,18 +578,18 @@ export function createRaceAudio(ctor: Ctor | undefined, level: SoundLevel): Race
         nextNow = now + a + rng.next() * (b - a);
       }
     },
-    rest(soft = false) {
+    rest(soft = false, after = 0) {
       clearTimeout(resting);
       if (soft && running()) {
-        audio.update(null);
-        resting = setTimeout(() => audio.rest(), FADE_MS);
+        resting = after > 0 ? setTimeout(() => audio.rest(true), after) : setTimeout(() => audio.rest(), FADE_MS);
+        if (!after) audio.update(null);
         return;
       }
       awake = false;
       const g = graph;
       if (!g || g.ctx.state === 'closed') return;
-      g.volume.gain.cancelScheduledValues(g.ctx.currentTime);
-      g.volume.gain.value = 0;
+      g.main.gain.cancelScheduledValues(g.ctx.currentTime);
+      g.main.gain.value = 0;
       void (g.ctx as AudioContext).suspend().catch(() => undefined);
     },
     dispose() {

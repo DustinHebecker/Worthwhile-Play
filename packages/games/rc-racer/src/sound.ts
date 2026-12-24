@@ -38,7 +38,7 @@ export interface Sound {
 export interface MotorSound {
   /** Turning speed: 0 at a standstill, 1 at the car's top speed. */
   readonly rev: number;
-  /** 0 rolling or braking … 1 pulling hard. */
+  /** 0 standing, rolling or braking … 1 pulling hard; holding its speed takes a little less than half. */
   readonly load: number;
   readonly level: number;
   readonly pan: number;
@@ -145,7 +145,7 @@ export function frameOf(before: RaceState, after: RaceState): SoundFrame {
     const at = i === 0 ? { level: 1, pan: 0 } : heard(me, c.x, c.y);
     // In the air the wheels turn freely.
     const rev = clamp(ahead / spec.topSpeed, 0, 1.4) * (airborne(c.boost) ? 1.15 : 1) + (c.boost.turbo > 0 ? 0.12 : 0);
-    return { rev, load: quiet ? 0 : clamp(0.45 + ((ahead - was) * HZ) / spec.accel, 0, 1), level: quiet ? 0 : at.level * (moving ? 1 : 0.6), pan: at.pan };
+    return { rev, load: quiet || (ahead < 0.05 && was < 0.05) ? 0 : clamp(0.45 + ((ahead - was) * HZ) / spec.accel, 0, 1), level: quiet || !moving ? 0 : at.level, pan: at.pan };
   });
   const track = trackById(after.track);
   const speed = Math.hypot(me.vx, me.vy);

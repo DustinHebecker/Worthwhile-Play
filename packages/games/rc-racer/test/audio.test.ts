@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
-import { audioConstructor, createRaceAudio, FADE_MS, SOUNDS } from '../src/audio';
+import { audioConstructor, createRaceAudio, FADE_MS, SAMPLE_MS, SOUNDS } from '../src/audio';
 import game from '../src/index';
 import type { RaceState } from '../src/rules';
 import type { SoundFrame } from '../src/sound';
@@ -25,6 +25,7 @@ class Node {
   to: Node[] = [];
   gain = new Param();
   frequency = new Param();
+  detune = new Param();
   Q = new Param();
   pan = new Param();
   delayTime = new Param();
@@ -44,6 +45,7 @@ class Node {
   disconnect() {
     this.gone = true;
   }
+  setPeriodicWave = () => undefined;
   start = () => undefined;
   stop = () => undefined;
 }
@@ -73,6 +75,7 @@ class FakeContext {
   createStereoPanner = () => this.add('pan');
   createDelay = () => this.add('delay');
   createDynamicsCompressor = () => this.add('limiter');
+  createPeriodicWave = () => ({});
   createBuffer = (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) });
   private to(state: string, call: string) {
     this.calls.push(call);
@@ -148,8 +151,8 @@ describe('race audio', () => {
     const a = createRaceAudio(Ctor, 'quiet');
     a.wake();
     const ctx = FakeContext.made[0]!;
-    // Input, then volume: built in this order.
-    const volume = ctx.nodes[1]!.gain;
+    // Built in this order: input, volume of the sounds, of the music, the switch behind both.
+    const [, volume, , main] = ctx.nodes.map((n) => n.gain) as [Param, Param, Param, Param];
     const heard = (['quiet', 'normal', 'loud'] as const).map((l) => {
       a.setLevel(l);
       return volume.value;
@@ -157,16 +160,16 @@ describe('race audio', () => {
     expect(heard).toEqual([...heard].sort((x, y) => x - y));
     expect(new Set(heard).size).toBe(3);
     a.setLevel('off');
-    expect([volume.value, ctx.state]).toEqual([0, 'suspended']);
+    expect([main.value, ctx.state]).toEqual([0, 'suspended']);
     a.wake();
     expect(ctx.state).toBe('suspended');
     a.setLevel('normal');
     a.wake();
-    expect([volume.value > 0, ctx.state]).toEqual([true, 'running']);
+    expect([main.value, volume.value > 0, ctx.state]).toEqual([1, true, 'running']);
     a.rest();
     const n = ctx.nodes.length;
     a.play([bump]);
-    expect([volume.value, ctx.state, ctx.nodes.length]).toEqual([0, 'suspended', n]);
+    expect([main.value, ctx.state, ctx.nodes.length]).toEqual([0, 'suspended', n]);
     a.dispose();
     expect(ctx.state).toBe('closed');
     a.wake();
@@ -189,6 +192,56 @@ describe('race audio', () => {
     expect(new Set(sizes).size).toBe(2);
   });
 
+  it('music: only when chosen, written ahead bar by bar, at once over with the place, and audible without the sounds', () => {
+    vi.useFakeTimers();
+    const none = createRaceAudio(Ctor, 'normal');
+    none.setPlace('garden', 3);
+    none.wake();
+    const without = FakeContext.made[0]!;
+    const before = without.nodes.length;
+    none.update(null);
+    expect(without.nodes).toHaveLength(before);
+    none.dispose();
+    const a = createRaceAudio(Ctor, 'off', 'normal');
+    a.setPlace('garden', 3);
+    a.wake();
+    const ctx = FakeContext.made[1]!;
+    const still: SoundFrame = { motors: [], roll: { level: 0, hz: 500 }, skid: 0 };
+    a.play([bump]);
+    const idle = ctx.nodes.length;
+    a.update(still);
+    const one = ctx.nodes.length;
+    expect(one).toBeGreaterThan(idle + 20);
+    a.update(still);
+    expect(ctx.nodes).toHaveLength(one);
+    // A bar of the garden lasts 4 × 60 / 112 s.
+    ctx.currentTime += 2.2;
+    a.update(still);
+    expect(ctx.nodes.length).toBeGreaterThan(one + 20);
+    const out = ctx.nodes.filter((x) => x.kind === 'gain' && x.to.includes(ctx.nodes[2]!));
+    expect(out).toHaveLength(1);
+    a.setPlace('attic', 3);
+    vi.advanceTimersByTime(1000);
+    expect(out[0]!.gone).toBe(true);
+    // Everything off.
+    a.setMusic('off');
+    expect(ctx.state).toBe('suspended');
+    // A sample to judge it by, for a while.
+    a.setMusic('loud');
+    a.wake();
+    const n = ctx.nodes.length;
+    a.sample();
+    a.rest(true, SAMPLE_MS);
+    expect(ctx.nodes.length).toBeGreaterThan(n + 60);
+    vi.advanceTimersByTime(SAMPLE_MS - 10);
+    expect(ctx.state).toBe('running');
+    vi.advanceTimersByTime(FADE_MS + 20);
+    expect(ctx.state).toBe('suspended');
+    a.sample();
+    a.dispose();
+    vi.useRealTimers();
+  });
+
   it('motors, ground and tyres follow the race and fade away without it; the place is heard now and then', () => {
     vi.useFakeTimers();
     const a = createRaceAudio(Ctor, 'normal');
@@ -196,9 +249,20 @@ describe('race audio', () => {
     a.wake();
     const ctx = FakeContext.made[0]!;
     a.update(frame);
-    const moved = ctx.nodes.filter((x) => x.kind === 'gain' && x.gain.targets.at(-1)! > 0).length;
-    // Volume, echo, two motors with their gears, ground, tyres, bed, hum.
-    expect(moved).toBe(10);
+    const moved = () => ctx.nodes.filter((x) => x.kind === 'gain' && x.gain.targets.at(-1)! > 0).length;
+    // The switch, echo, two motors with four gains each, ground, tyres, bed, hum.
+    expect(moved()).toBe(14);
+    // The howl rises with the load, and nothing is heard of a car that stands.
+    const pitch = (load: number, rev = 0.5) => {
+      a.update({ ...frame, motors: [{ rev, load, level: 1, pan: 0 }] });
+      return Math.max(...ctx.nodes.filter((x) => x.kind === 'osc').map((x) => x.frequency.targets.at(-1) ?? 0));
+    };
+    expect(pitch(1)).toBeGreaterThan(pitch(0) * 1.1);
+    expect(pitch(0.4, 1)).toBeGreaterThan(pitch(0.4, 0.5) * 1.5);
+    pitch(0, 0);
+    // Of what goes straight into the mix only ground, tyres, bed and hum are left.
+    expect(ctx.nodes.filter((x) => x.kind === 'gain' && x.to.some((t) => t === ctx.nodes[0]) && x.gain.value > 0).length).toBe(4);
+    a.update(frame);
     const n = ctx.nodes.length;
     ctx.currentTime += 7;
     a.update(frame);
@@ -277,6 +341,13 @@ describe('sound in the game', () => {
     expect([q('sound')!.textContent, ctx.preferences.get('sound'), only().state]).toEqual(['Sound: Off', 'off', 'suspended']);
     key('m');
     expect([q('sound')!.textContent, only().state]).toEqual(['Sound: Loud', 'running']);
+    // Music has a button of its own; M silences and brings back both.
+    q('music')!.click();
+    expect([q('music')!.textContent, ctx.preferences.get('music')]).toEqual(['Music: Quiet', 'quiet']);
+    key('m');
+    expect([q('sound')!.textContent, q('music')!.textContent, only().state]).toEqual(['Sound: Off', 'Music: Off', 'suspended']);
+    key('m');
+    expect([q('sound')!.textContent, q('music')!.textContent, only().state]).toEqual(['Sound: Loud', 'Music: Quiet', 'running']);
     const next = open({ sound: 'off' });
     next.instance.newGame({ seed: 1 });
     next.q('start')!.click();
@@ -287,5 +358,9 @@ describe('sound in the game', () => {
     third.q('menu-options')!.click();
     third.q('choose-sound')!.querySelector<HTMLInputElement>('input[value="quiet"]')!.click();
     expect([third.ctx.preferences.get('sound'), FakeContext.made.length]).toEqual(['quiet', 2]);
+    const n = FakeContext.made[1]!.nodes.length;
+    third.q('choose-music')!.querySelector<HTMLInputElement>('input[value="normal"]')!.click();
+    expect(third.ctx.preferences.get('music')).toBe('normal');
+    expect(FakeContext.made[1]!.nodes.length).toBeGreaterThan(n + 60);
   });
 });

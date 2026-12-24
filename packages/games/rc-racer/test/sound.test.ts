@@ -111,7 +111,13 @@ describe('motors, tyres and ground', () => {
 
   it('a motor turns with the speed, works when the car gets faster and rests when it lies there', () => {
     const top = carSpec('buggy').topSpeed;
-    expect(now(move(0)).motors[0]).toEqual({ rev: 0, load: 0.45, level: 1, pan: 0 });
+    expect(now(move(0)).motors[0]).toEqual({ rev: 0, load: 0, level: 1, pan: 0 });
+    // Driving off it pulls, holding a speed takes a little less than half.
+    expect(now(move(0), move(0.12)).motors[0]!.load).toBeGreaterThan(0.9);
+    expect(now(move(3)).motors[0]!.load).toBeCloseTo(0.45, 6);
+    // On the grid, waiting for the start, no electric motor is heard.
+    const grid = startCountdown(newRace({ seed: 1 }));
+    expect(frameOf(grid, grid).motors.every((m) => m.level === 0)).toBe(true);
     expect(now(move(top)).motors[0]!.rev).toBeCloseTo(1, 6);
     expect(now(move(-top / 2)).motors[0]!.rev).toBeCloseTo(0.5, 6);
     expect(now(move(3), move(3.1)).motors[0]!.load).toBe(1);
