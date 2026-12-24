@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) in review (#193); P2 (race, stunt flying) built on top. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)
@@ -103,7 +103,7 @@ view from behind is farther away and slower, propeller and ripples stand still. 
 
 ## 8. Save format
 
-`FlightState` version 2 (version 1 had no gates and no running clock; `migrateState` goes on with it as a free flight): seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
+`FlightState` version 3 (1: no gates, no running clock; 2: one aircraft, no figures; `migrateState` goes on with both as they were): seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
 (position, velocity, attitude, rates), throttle lever, ground contact, the last free spots, counts. Saved on pause, hidden page, after a
 mishap or landing and every 2 s. A restored flight is identical and paused; continuing counts down three seconds. Exact on the same
 browser engine, plausible elsewhere (`Math.sin` differs), as for RC-Racer.
@@ -152,3 +152,37 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
 - **Gamepad**: right stick flies, left stick moves the lever and the rudder, upper button changes the view; losing it pauses. Tested with
   made-up gamepad data only, not with a real one.
 - **Tests per course**: room along the line, no bend tighter than 9 m, hoops touch nothing solid, flown by every aircraft.
+
+## 14. P2 as built (2026-12-24)
+
+**Race**
+- 1–3 computer pilots, same aircraft type for everybody, same gates as the timed flight, once through. It ends when the player is through the
+  last gate; the others fly on behind the results and the table follows.
+- Computer pilots get the steady help and a player's sticks (`flyTo`), see the same wind and have mishaps by the same rules. Skill changes only
+  the speed they hold (0.84 / 0.93 / 1.02 of the cruising speed); their line lies up to 0.8 m beside the course, drawn from the seed.
+  No catching up by gifts. A missed gate is flown again.
+- Aircraft do not touch each other. At this scale contact would mostly be bad luck.
+- After two mishaps before the same gate an aircraft is set down half-way to it, the player's too, so that nobody gets stuck.
+- The race's place is the only thing kept besides the best time, which counts together with timed flights.
+
+**Stunt flying** (`figures.ts`)
+- Two minutes. Between two moments of calm flight (0.3 s nearly level) the turning is summed up: nose-up angle and roll angle. What comes near
+  to whole or half turns and was upside down is a figure. A bend is none.
+
+| Figure | Points | For it |
+| --- | --- | --- |
+| Loop / outside loop | 10 / 16 | +6 per further one |
+| Roll | 6 | +4 per further one |
+| Half loop up with half roll; half roll and half loop down | 12 | |
+| Inverted flight from 2 s | 4 | +2 per second, 8 at most |
+| Low pass under 2 m from 2 s | 3 | +1 per second, 8 at most |
+| Through or under a bridge | 8 | |
+
+- Kept height (3 m) and direction (23°) give 3 points each. From its third time a figure counts half.
+- The line in the picture, the live region and the results name the figure and every part of its points. Nothing is multiplied, nothing
+  taken away; a mishap ends only the figure under way.
+- With the help "Steady" no figure is possible except low passes and bridges; the menu says so and offers "Helped".
+- **Limits**: a roll to one side and back without a calm moment in between cancels out; stall turns and spins are not known.
+
+**Tests**: figures by numbers and flown by hand, bends and waves give none, points never fall (property); start line, ranking, set-down, race flown
+to the end; all pilots come home with every aircraft at every skill, and quicker skills are quicker (slow test).

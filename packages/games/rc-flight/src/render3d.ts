@@ -44,7 +44,9 @@ export interface Scenery {
   readonly throttle: number;
   readonly seconds: number;
   readonly wind: Vec3;
-  /** Timed flight: index of the next gate. */
+  /** Other aircraft of a race, interpolated like the player's. */
+  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number }[];
+  /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
 /** A point in the picture: −1 … 1 from the middle to the right and to the top; `ahead` false = behind the camera. */
@@ -70,6 +72,8 @@ export interface RendererOptions {
   readonly camera: CameraMode;
 }
 
+/** Computer pilots' colours; the HUD and the results name them by number. */
+export const RIVAL_COLOURS: readonly number[] = [0x7b5ea7, 0x2a9d8f, 0xf2c230];
 /** Where the light comes from. */
 const SUN = new Vector3(0.55, 0.75, 0.4).normalize();
 
@@ -237,6 +241,30 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   spot.renderOrder = 2;
   scene.add(spot);
 
+  /* ---------- The others in a race ---------- */
+  const others: ReturnType<typeof buildPlane>[] = [];
+  const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
+    while (others.length < list.length) {
+      const o = buildPlane(spec, RIVAL_COLOURS[others.length % RIVAL_COLOURS.length]!, material);
+      o.root.traverse((x) => (x.castShadow = true));
+      o.disc.castShadow = false;
+      scene.add(o.root);
+      others.push(o);
+    }
+    others.forEach((o, i) => {
+      const r = list[i];
+      o.root.visible = r !== undefined;
+      if (!r) return;
+      // Set back after a mishap: a jump, not a flight there.
+      const jump = Math.hypot(r.cur.p[0] - r.prev.p[0], r.cur.p[1] - r.prev.p[1]) > 2;
+      const from = jump ? r.cur : r.prev;
+      o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
+      o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
+      o.propeller.rotation.x = calm ? 0.6 : spin + i;
+      o.disc.visible = r.throttle > 0;
+    });
+  };
+
   /* ---------- Camera ---------- */
   const camera = new PerspectiveCamera(62, 1, 0.08, 700);
   const eye = new Vector3();
@@ -293,6 +321,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       plane.propeller.rotation.x = calm ? 0.6 : spin;
       plane.disc.visible = s.throttle > 0;
+      drawOthers(s.others ?? [], alpha);
       const floor = floorAt(place, at.x, -at.z);
       const high = Math.max(0, at.y - floor);
       spot.position.set(at.x, floor + 0.06, at.z);

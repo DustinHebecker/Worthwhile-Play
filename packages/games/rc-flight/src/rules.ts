@@ -1,22 +1,23 @@
 /** A flight as plain JSON and its fixed step (pure). */
-import { isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
+import { createRng, isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
-import { crosses, type Gate } from './course';
-import { add, attitude, axesOf, clamp, headingOf, length, scale, turn, wrapAngle, type Vec3 } from './math';
+import { crosses, LINE_STEPS, type Gate } from './course';
+import { FIGURES, follow, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
+import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
 import { assisted, ASSISTS, DT, fly, HZ, NO_STICKS, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
-import { flyTo } from './pilot';
-import { PLANE_IDS, planeOf, type PlaneId } from './planes';
+import { aimOf, courseLine, flyTo, PACE, SKILLS, type Skill } from './pilot';
+import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 import { normalAt } from './solids';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 export const PLACES = { bridges } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
 
-export const MODES = ['free', 'timed'] as const;
+export const MODES = ['free', 'timed', 'race', 'stunt'] as const;
 export type Mode = (typeof MODES)[number];
 /**
  * ready: in the pilot's hand, waiting for the player. held: thrown after `timer` ticks. flying. tumble: after a crash, for
@@ -31,24 +32,11 @@ export interface Spot {
   readonly p: Vec3;
   readonly h: number;
 }
-export interface FlightState {
-  readonly v: typeof STATE_VERSION;
-  readonly seed: number;
-  readonly place: PlaceId;
-  readonly mode: Mode;
-  readonly plane: PlaneId;
-  readonly assist: Assist;
+/** One aircraft on its way: the player's or a computer pilot's. */
+export interface Flyer {
   readonly phase: Phase;
   readonly timer: number;
-  /** Ticks flown (held and tumbling do not count). */
-  readonly tick: number;
-  /** Ticks since the first throw, mishaps included: the time of a timed flight. */
-  readonly clock: number;
-  /** Clock at each gate flown so far, in order. Empty in free flight. */
-  readonly gates: readonly number[];
   readonly body: Body;
-  /** The throttle lever. */
-  readonly throttle: number;
   readonly ground: boolean;
   /** Ticks since the last throw, and in the air since the wheels last touched. */
   readonly since: number;
@@ -58,9 +46,46 @@ export interface FlightState {
   /** Where the way was free lately, oldest first. */
   readonly spots: readonly Spot[];
   readonly mishaps: number;
-  readonly landings: number;
+  /** Mishaps since the last gate. */
+  readonly stumbles: number;
   readonly lastCrash: Crash | null;
+  /** Clock at each gate flown so far, in order. Empty without a course. */
+  readonly gates: readonly number[];
 }
+/** A computer pilot. */
+export interface Rival extends Flyer {
+  /** How far to the left of the course's line it flies, m. */
+  readonly side: number;
+}
+export interface FlightState extends Flyer {
+  readonly v: typeof STATE_VERSION;
+  readonly seed: number;
+  readonly place: PlaceId;
+  readonly mode: Mode;
+  /** In a race everybody flies the same type. */
+  readonly plane: PlaneId;
+  readonly assist: Assist;
+  /** Ticks flown (held and tumbling do not count). */
+  readonly tick: number;
+  /** Ticks since the first throw, mishaps included. */
+  readonly clock: number;
+  /** The throttle lever. */
+  readonly throttle: number;
+  readonly landings: number;
+  readonly skill: Skill;
+  /** Race: the computer pilots. */
+  readonly rivals: readonly Rival[];
+  /** Stunt flying: what was recognised, and what is going on. */
+  readonly figures: readonly Figure[];
+  readonly trace: Trace;
+}
+
+/** A stunt flight lasts two minutes. */
+export const STUNT_TICKS = 120 * HZ;
+export const RIVAL_COUNTS = [1, 2, 3] as const;
+/** Distance between the aircraft in the hands before a race, m. */
+const APART = 2.6;
+export const hasCourse = (s: Pick<FlightState, 'mode'>): boolean => s.mode === 'timed' || s.mode === 'race';
 
 export const COUNTDOWN = 3 * HZ;
 export const HOLD = HZ;
@@ -73,6 +98,7 @@ const SOON = 8 * HZ;
 export const START_THROTTLE = 0.45;
 
 const standing = (p: Vec3, h: number): Body => ({ p, v: [0, 0, 0], q: attitude(h), w: [0, 0, 0] });
+const waiting = (p: Vec3, h: number): Flyer => ({ phase: 'ready', timer: 0, body: standing(p, h), ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, stumbles: 0, lastCrash: null, gates: [] });
 
 export interface FlightOptions {
   readonly seed: number;
@@ -80,14 +106,36 @@ export interface FlightOptions {
   readonly mode?: Mode;
   readonly plane?: PlaneId;
   readonly assist?: Assist;
+  readonly skill?: Skill;
+  /** Computer pilots in a race. */
+  readonly rivals?: number;
 }
-export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'trainer', assist = 'steady' }: FlightOptions): FlightState {
+export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'trainer', assist = 'steady', skill = 'medium', rivals = 3 }: FlightOptions): FlightState {
   const { p, h } = placeOf(place).start;
-  return { v: STATE_VERSION, seed: seed >>> 0, place, mode, plane, assist, phase: 'ready', timer: 0, tick: 0, clock: 0, gates: [], body: standing(p, h), throttle: START_THROTTLE, ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, landings: 0, lastCrash: null };
+  const rng = createRng(seed >>> 0);
+  // Side by side: the player second from the left.
+  const slots = [1, -1, -2];
+  return {
+    ...waiting(p, h),
+    v: STATE_VERSION,
+    seed: seed >>> 0,
+    place,
+    mode,
+    plane,
+    assist,
+    tick: 0,
+    clock: 0,
+    throttle: START_THROTTLE,
+    landings: 0,
+    skill,
+    rivals: mode === 'race' ? slots.slice(0, rivals).map((k) => ({ ...waiting([p[0] - Math.sin(h) * k * APART, p[1] + Math.cos(h) * k * APART, p[2]], h), side: (rng.next() - 0.5) * 1.6 })) : [],
+    figures: [],
+    trace: NO_TRACE
+  };
 }
 
 /** The player is ready: the aircraft is thrown after `ticks`. */
-export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.phase === 'ready' ? { ...s, phase: 'held', timer: ticks } : s);
+export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.phase === 'ready' ? { ...s, phase: 'held', timer: ticks, rivals: s.rivals.map((r) => ({ ...r, phase: 'held', timer: ticks })) } : s);
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
@@ -118,20 +166,36 @@ function leaves(place: PlaceDef, p: Vec3, returning: boolean): boolean {
   return Math.abs(p[0]) > place.half[0] - m || Math.abs(p[1]) > place.half[1] - m || p[2] > place.ceiling - m / 3;
 }
 
-function setBack(s: FlightState): FlightState {
-  const place = placeOf(s.place);
-  const spot = (s.since < SOON ? undefined : s.spots[0]) ?? place.start;
-  return { ...s, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), throttle: Math.max(s.throttle, START_THROTTLE), ground: false, spots: [], returning: false };
+/** Everybody who flies here at the same time shares this. */
+interface World {
+  readonly place: PlaceDef;
+  readonly spec: PlaneSpec;
+  readonly seed: number;
+  readonly clock: number;
+  readonly course: readonly Gate[];
+}
+const worldOf = (s: FlightState): World => ({ place: placeOf(s.place), spec: planeOf(s.plane), seed: s.seed, clock: s.clock, course: hasCourse(s) ? placeOf(s.place).course : [] });
+
+function setBack<F extends Flyer>(f: F, w: World): F {
+  let spot = (f.since < SOON ? undefined : f.spots[0]) ?? w.place.start;
+  // Twice in trouble before the same gate: go on half-way to it.
+  if (f.stumbles >= 2 && f.gates.length < w.course.length) {
+    const line = courseLine(w.place);
+    const i = f.gates.length * LINE_STEPS + LINE_STEPS / 2;
+    const [p, q] = [line[i]!, line[i + 1]!];
+    spot = { p, h: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+  }
+  return { ...f, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), ground: false, spots: [], returning: false };
 }
 
 /** After a crash: a harmless tumble, then set back. */
-function tumble(s: FlightState): FlightState {
-  if (s.timer <= 1) return setBack(s);
-  const place = placeOf(s.place);
-  let v = add(s.body.v, [0, 0, -9.81], DT);
-  let p = add(s.body.p, v, DT);
+function tumble<F extends Flyer>(f: F, world: World): F {
+  if (f.timer <= 1) return setBack(f, world);
+  const { place } = world;
+  let v = add(f.body.v, [0, 0, -9.81], DT);
+  let p = add(f.body.p, v, DT);
   const floor = floorAt(place, p[0], p[1]) + 0.12;
-  let w = s.body.w;
+  let w = f.body.w;
   if (p[2] < floor) {
     p = [p[0], p[1], floor];
     v = [v[0] * 0.75, v[1] * 0.75, v[2] < -1 ? -v[2] * 0.3 : 0];
@@ -144,13 +208,13 @@ function tumble(s: FlightState): FlightState {
     const into = -(v[0] * n[0] + v[1] * n[1] + v[2] * n[2]);
     if (into > 0) v = add(v, n, into * 1.3);
   }
-  return { ...s, timer: s.timer - 1, body: { p, v, q: turn(s.body.q, w[0], w[1], w[2], DT), w } };
+  return { ...f, timer: f.timer - 1, body: { p, v, q: turn(f.body.q, w[0], w[1], w[2], DT), w } };
 }
 
-function crashed(s: FlightState, body: Body, kind: Crash): FlightState {
+function crashed<F extends Flyer>(f: F, body: Body, kind: Crash): F {
   // Tumbles over the side it hung on; the same crash always looks the same.
   const side = body.w[0] >= 0 ? 1 : -1;
-  return { ...s, phase: 'tumble', timer: TUMBLE, mishaps: s.mishaps + 1, lastCrash: kind, returning: false, ground: false, body: { ...body, v: scale(body.v, -0.25), w: [side * 5, 6, side * 2] } };
+  return { ...f, phase: 'tumble', timer: TUMBLE, mishaps: f.mishaps + 1, stumbles: f.stumbles + 1, lastCrash: kind, returning: false, ground: false, body: { ...body, v: scale(body.v, -0.25), w: [side * 5, 6, side * 2] } };
 }
 
 /** After a throw the assistance climbs for a moment if the way up is free and the player leaves the stick alone. */
@@ -161,67 +225,119 @@ const tossFree = (place: PlaceDef, b: Body): boolean => {
   return wayFree(place, b.p, [Math.cos(h) * 0.95, Math.sin(h) * 0.95, 0.31], 20, 1.6);
 };
 
-function flying(s: FlightState, sticks: Sticks): FlightState {
-  const place = placeOf(s.place);
-  const spec = planeOf(s.plane);
-  const returning = leaves(place, s.body.p, s.returning);
-  const level: Assist = returning ? 'steady' : s.assist;
-  const wind = windAt(place, s.body.p, s.tick * DT, s.seed);
-  const wanted = returning ? wayBack(place, s.body) : sticks;
-  let body = s.body;
-  let ground = s.ground;
-  const rising = s.since < TOSS && wanted.pitch === 0 && tossFree(place, body);
+function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): F {
+  const { place, spec, course } = w;
+  const returning = leaves(place, f.body.p, f.returning);
+  const level: Assist = returning ? 'steady' : assist;
+  const wind = windAt(place, f.body.p, w.clock * DT, w.seed);
+  const wanted = returning ? wayBack(place, f.body) : sticks;
+  let { body, ground } = f;
+  const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body);
   for (let i = 0; i < SUBSTEPS; i++) {
     const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : undefined);
     const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS);
-    if (t.crash) return crashed({ ...s, tick: s.tick + 1, throttle: sticks.throttle }, t.body, t.crash);
+    if (t.crash) return crashed(f, t.body, t.crash);
     body = t.body;
     ground = t.ground;
   }
-  const landed = ground && s.air > 2 * HZ;
-  const { course } = place;
-  const gate = course[s.gates.length];
-  const passed = s.mode === 'timed' && gate !== undefined && crosses(gate, s.body.p, body.p);
-  const next: FlightState = { ...s, ...(passed ? { gates: [...s.gates, s.clock] } : {}), tick: s.tick + 1, since: s.since + 1, body, ground, returning, throttle: sticks.throttle, air: ground ? 0 : s.air + 1, landings: s.landings + (landed ? 1 : 0) };
-  if (passed && next.gates.length === course.length) return { ...next, phase: 'finished' };
-  if (next.tick % SPOT_EVERY !== 0 || ground || returning) return next;
+  const gate = course[f.gates.length];
+  const passed = gate !== undefined && crosses(gate, f.body.p, body.p);
+  const next: F = { ...f, ...(passed ? { gates: [...f.gates, w.clock], stumbles: 0 } : {}), since: f.since + 1, body, ground, returning, air: ground ? 0 : f.air + 1 };
+  if (next.since % SPOT_EVERY !== 0 || ground || returning) return next;
   const h = headingOf(axesOf(body.q));
   const free = clearance(place, body.p) >= 2.5 && wayFree(place, body.p, [Math.cos(h), Math.sin(h), 0], 26, 1.6);
-  return free ? { ...next, spots: [...s.spots, { p: body.p, h }].slice(-SPOTS) } : next;
+  return free ? { ...next, spots: [...f.spots, { p: body.p, h }].slice(-SPOTS) } : next;
+}
+
+/** One tick of one aircraft, whoever flies it. */
+function move<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): F {
+  if (f.phase === 'tumble') return tumble(f, w);
+  if (f.phase === 'flying') return flying(f, sticks, assist, w);
+  if (f.phase !== 'held') return f;
+  if (f.timer > 1) return { ...f, timer: f.timer - 1 };
+  return { ...f, phase: 'flying', timer: 0, since: 0, air: 0, body: { ...f.body, v: scale(axesOf(f.body.q).f, w.spec.cruise) } };
+}
+
+/** Wide circle over the field: where a computer pilot goes after the last gate. */
+function overField(place: PlaceDef, p: Vec3): Vec3 {
+  const [cx, cy, cz] = place.start.p;
+  const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
+  return [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, cz + 12];
+}
+/** Computer pilots take the same sticks as a player and obey the same rules. */
+function moveRivals(s: FlightState, w: World): readonly Rival[] {
+  if (!s.rivals.length) return s.rivals;
+  const spec: PlaneSpec = { ...w.spec, cruise: w.spec.cruise * PACE[s.skill] };
+  return s.rivals.map((r) => move(r, flyTo(spec, r.body, r.gates.length < w.course.length ? aimOf(w.place, r.body, r.gates.length, r.side) : overField(w.place, r.body.p)), 'steady', { ...w, spec }));
 }
 
 export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
+  if (s.phase === 'ready' || s.phase === 'finished') return s;
   const safe: Sticks = { roll: stick(sticks.roll), pitch: stick(sticks.pitch), yaw: stick(sticks.yaw), throttle: Number.isFinite(sticks.throttle) ? clamp(sticks.throttle, 0, 1) : s.throttle };
-  if (s.phase === 'tumble') return tumble({ ...s, clock: s.clock + 1 });
-  if (s.phase === 'flying') return flying({ ...s, clock: s.clock + 1 }, safe);
-  if (s.phase !== 'held') return s;
-  if (s.timer > 1) return { ...s, timer: s.timer - 1, clock: s.mishaps ? s.clock + 1 : 0, throttle: safe.throttle };
-  const { f } = axesOf(s.body.q);
-  return { ...s, phase: 'flying', timer: 0, throttle: safe.throttle, since: 0, air: 0, body: { ...s.body, v: scale(f, planeOf(s.plane).cruise) } };
+  // The clock starts with the first throw and runs on through mishaps.
+  const clock = s.phase === 'held' && s.mishaps === 0 ? 0 : s.clock + 1;
+  const w = { ...worldOf(s), clock };
+  const f = move(s, safe, s.assist, w);
+  const flown = s.phase === 'flying';
+  const back = s.phase === 'tumble' && f.phase === 'held';
+  const next: FlightState = {
+    ...f,
+    clock,
+    tick: s.tick + (flown ? 1 : 0),
+    throttle: back ? Math.max(s.throttle, START_THROTTLE) : s.phase === 'tumble' ? s.throttle : safe.throttle,
+    landings: s.landings + (flown && f.ground && s.air > 2 * HZ ? 1 : 0),
+    rivals: moveRivals(s, w)
+  };
+  if (w.course.length && next.gates.length === w.course.length) return { ...next, phase: 'finished', timer: 0 };
+  return s.mode === 'stunt' ? showing(s, next) : next;
+}
+
+/** Stunt flying: recognise figures; a mishap only ends the figure under way. */
+function showing(before: FlightState, s: FlightState): FlightState {
+  let { figures, trace } = s;
+  if (before.phase !== 'flying' || s.phase !== 'flying') trace = NO_TRACE;
+  else {
+    const place = placeOf(s.place);
+    const r = follow(trace, { from: before.body.p, body: s.body, height: heightOf(s), ground: s.ground, passages: place.passages });
+    trace = r.trace;
+    for (const f of r.done) figures = [...figures, noted(figures, f, s.clock)];
+  }
+  const over = s.clock >= STUNT_TICKS;
+  return { ...s, figures, trace, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
 }
 const stick = (v: number): number => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 /** The next gate of a timed flight, if any. */
-export const nextGate = (s: FlightState): Gate | undefined => (s.mode === 'timed' ? placeOf(s.place).course[s.gates.length] : undefined);
-export const hasFinished = (s: FlightState): boolean => s.mode === 'timed' && s.gates.length === placeOf(s.place).course.length;
+export const nextGate = (s: FlightState): Gate | undefined => (hasCourse(s) ? placeOf(s.place).course[s.gates.length] : undefined);
+export const hasFinished = (s: FlightState): boolean => hasCourse(s) && s.gates.length === placeOf(s.place).course.length;
 /** Time of a finished timed flight, ticks. */
 export const timeOf = (s: FlightState): number => s.gates[s.gates.length - 1] ?? 0;
 
-/** Behind the results the aircraft flies on in a wide circle over the field, by itself. For the picture only. */
-export function circle(s: FlightState): FlightState {
-  const place = placeOf(s.place);
-  const { p } = s.body;
-  const [cx, cy] = place.start.p;
-  const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
-  const aim: Vec3 = [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, place.start.p[2] + 12];
-  const next = step({ ...s, mode: 'free', gates: [], assist: 'steady', phase: s.phase === 'finished' ? 'flying' : s.phase }, flyTo(planeOf(s.plane), s.body, aim));
-  return next;
+/** Everybody's place in a race, first to last: 0 is the player, 1 … the computer pilots. */
+export function ranking(s: FlightState): number[] {
+  const { course } = placeOf(s.place);
+  const all: readonly Flyer[] = [s, ...s.rivals];
+  const left = (f: Flyer): number => {
+    const g = course[f.gates.length];
+    return g ? length(sub(g.p, f.body.p)) : 0;
+  };
+  return all
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => b.f.gates.length - a.f.gates.length || (a.f.gates.length === course.length ? a.f.gates[course.length - 1]! - b.f.gates[course.length - 1]! : left(a.f) - left(b.f)) || a.i - b.i)
+    .map(({ i }) => i);
 }
 
-/** Saves of the first prototype: free flights without a clock. */
+/** Behind the results the aircraft fly on: the player's in a wide circle over the field, by itself. For the picture only. */
+export function circle(s: FlightState): FlightState {
+  const w = { ...worldOf(s), clock: s.clock + 1 };
+  const f = move({ ...s, phase: s.phase === 'finished' ? ('flying' as const) : s.phase }, flyTo(w.spec, s.body, overField(w.place, s.body.p)), 'steady', { ...w, course: [] });
+  return { ...f, clock: w.clock, rivals: moveRivals(s, w) };
+}
+
+/** Saves of version 1 (no clock, no gates) and 2 (one aircraft, no figures) go on as they were. */
 export function migrateState(state: unknown, from: number): FlightState | undefined {
-  if (from !== 1 || !isRecord(state) || state.v !== 1) return undefined;
-  const next = { ...state, v: STATE_VERSION, clock: state.tick, gates: [] };
+  if (!isRecord(state) || state.v !== from || (from !== 1 && from !== 2)) return undefined;
+  const next = { ...(from === 1 ? { clock: state.tick, gates: [] } : {}), ...state, v: STATE_VERSION, stumbles: 0, skill: 'medium', rivals: [], figures: [], trace: NO_TRACE };
   return isValidState(next) ? next : undefined;
 }
 
@@ -233,20 +349,34 @@ const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v
 const isPoint = (v: unknown, place: PlaceDef): v is Vec3 => isVec(v, 1000) && Math.abs((v as number[])[0]!) <= place.half[0] + 60 && Math.abs((v as number[])[1]!) <= place.half[1] + 60 && Math.abs((v as number[])[2]!) <= place.ceiling + 60;
 const TICKS = 1e9;
 
+function isFlyer(v: Record<string, unknown>, place: PlaceDef, clock: number, gates: number): boolean {
+  if (!isOneOf(v.phase, PHASES)) return false;
+  const timed = v.phase === 'held' || v.phase === 'tumble';
+  if (!isInt(v.timer, timed ? 1 : 0, timed ? Math.max(COUNTDOWN, TUMBLE) : 0)) return false;
+  if (![v.since, v.air, v.mishaps, v.stumbles].every((n) => isInt(n, 0, TICKS))) return false;
+  if (!isArrayOf(v.gates, (n): n is number => isInt(n, 1, TICKS)) || v.gates.length > gates || v.gates.some((n, i, all) => n > clock || (i > 0 && n <= all[i - 1]!))) return false;
+  const b = v.body;
+  if (!isRecord(b) || !isPoint(b.p, place) || !isVec(b.v, 200) || !isVec(b.w, 100) || !isVec(b.q, 1.001, 4)) return false;
+  if (Math.abs((b.q as readonly number[]).reduce((sum, c) => sum + c * c, 0) - 1) > 0.001) return false;
+  if (typeof v.ground !== 'boolean' || typeof v.returning !== 'boolean' || (v.lastCrash !== null && !isOneOf(v.lastCrash, CRASHES))) return false;
+  return isArrayOf(v.spots, (s): s is Spot => isRecord(s) && isPoint(s.p, place) && isNum(s.h, 7)) && v.spots.length <= SPOTS;
+}
+const isFigure = (v: unknown): v is Figure =>
+  isRecord(v) && isOneOf(v.kind, FIGURES) && isInt(v.at, 0, TICKS) && Array.isArray(v.points) && v.points.length > 0 && v.points.length <= REASONS.length && v.points.every((p) => Array.isArray(p) && p.length === 2 && isOneOf(p[0], REASONS) && isInt(p[1], -999, 999));
+const isTrace = (v: unknown): v is Trace =>
+  isRecord(v) && [v.up, v.roll, v.z, v.h].every((n) => isNum(n, 1e6)) && typeof v.over === 'boolean' && [v.inverted, v.low, v.calm].every((n) => isInt(n, 0, TICKS));
+
 export function isValidState(value: unknown): value is FlightState {
   if (!isRecord(value) || value.v !== STATE_VERSION || !isUint32(value.seed)) return false;
-  if (!isOneOf(value.place, PLACE_IDS) || !isOneOf(value.mode, MODES) || !isOneOf(value.plane, PLANE_IDS) || !isOneOf(value.assist, ASSISTS) || !isOneOf(value.phase, PHASES)) return false;
+  if (!isOneOf(value.place, PLACE_IDS) || !isOneOf(value.mode, MODES) || !isOneOf(value.plane, PLANE_IDS) || !isOneOf(value.assist, ASSISTS) || !isOneOf(value.skill, SKILLS)) return false;
+  if (![value.tick, value.clock, value.landings].every((n) => isInt(n, 0, TICKS)) || !isNum(value.throttle, 1) || value.throttle < 0) return false;
   const place = placeOf(value.place);
-  const timed = value.phase === 'held' || value.phase === 'tumble';
-  if (!isInt(value.timer, timed ? 1 : 0, timed ? Math.max(COUNTDOWN, TUMBLE) : 0)) return false;
-  if (!isArrayOf(value.gates, (n): n is number => isInt(n, 1, TICKS)) || value.gates.some((n, i, all) => n > (value.clock as number) || (i > 0 && n <= all[i - 1]!))) return false;
-  if (value.gates.length > (value.mode === 'timed' ? place.course.length : 0) || (value.gates.length === place.course.length && value.phase !== 'finished')) return false;
-  if (![value.tick, value.clock, value.since, value.air, value.mishaps, value.landings].every((n) => isInt(n, 0, TICKS))) return false;
-  const b = value.body;
-  if (!isRecord(b) || !isPoint(b.p, place) || !isVec(b.v, 200) || !isVec(b.w, 100) || !isVec(b.q, 1.001, 4)) return false;
-  const q = b.q as readonly number[];
-  if (Math.abs(q.reduce((sum, c) => sum + c * c, 0) - 1) > 0.001) return false;
-  if (!isNum(value.throttle, 1) || value.throttle < 0 || typeof value.ground !== 'boolean' || typeof value.returning !== 'boolean') return false;
-  if (value.lastCrash !== null && !isOneOf(value.lastCrash, CRASHES)) return false;
-  return isArrayOf(value.spots, (s): s is Spot => isRecord(s) && isPoint(s.p, place) && isNum(s.h, 7)) && value.spots.length <= SPOTS;
+  const { mode, rivals, figures } = value;
+  const course = mode === 'timed' || mode === 'race' ? place.course.length : 0;
+  if (!isFlyer(value, place, value.clock as number, course)) return false;
+  if (course > 0 && (value.gates as unknown[]).length === course && value.phase !== 'finished') return false;
+  if (!Array.isArray(rivals) || (mode === 'race' ? !isInt(rivals.length, 1, RIVAL_COUNTS.length) : rivals.length > 0)) return false;
+  if (!rivals.every((r) => isRecord(r) && isNum(r.side, 3) && r.phase !== 'finished' && isFlyer(r, place, value.clock as number, course))) return false;
+  if (!isArrayOf(figures, isFigure) || figures.length > (mode === 'stunt' ? 2000 : 0)) return false;
+  return isTrace(value.trace);
 }

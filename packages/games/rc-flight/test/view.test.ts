@@ -4,7 +4,7 @@ import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
-import { COUNTDOWN, placeOf, type FlightState } from '../src/rules';
+import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
 import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
 import { aloft } from './fly';
 
@@ -77,7 +77,7 @@ describe('start', () => {
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped' });
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3 });
     expect(m.ctx.preferences.get('invert')).toBe(true);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
@@ -212,7 +212,7 @@ describe('timed flight', () => {
   it('is chosen in the menu and shows gate, distance and time', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
-    expect(m.q('menu-best')!.textContent).toBe('');
+    expect(m.q('menu-best')).toBeNull();
     m.q('menu')!.querySelector<HTMLInputElement>('input[value="timed"]')!.click();
     expect(m.q('menu-best')!.textContent).toContain('No time');
     m.q('start')!.click();
@@ -259,6 +259,63 @@ describe('timed flight', () => {
     m.frames(RESUME_SECONDS * 60 + 200);
     expect(m.q('result')!.textContent).toContain(`Your best time here: ${formatClock(first)}`);
     expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/glider': first });
+  });
+});
+
+describe('race and stunt flying', () => {
+  const pick = (m: ReturnType<typeof mount>, value: string) => m.q('menu')!.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click();
+  it('a race is set up in the menu, tells the host its skill, and shows the place', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4, difficulty: 'easy' });
+    expect(m.q('choose-rivals')).toBeNull();
+    pick(m, 'race');
+    pick(m, '2');
+    pick(m, 'hard');
+    expect(m.ctx.difficulties.at(-1)).toBe('hard');
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 30);
+    expect(m.instance.serialize()).toMatchObject({ mode: 'race', skill: 'hard' });
+    expect(m.instance.serialize().rivals).toHaveLength(2);
+    expect(m.q('hud-place')!.textContent).toMatch(/^Place [123]\/3$/);
+  });
+  it('a finished race shows everybody and lets the others come home', () => {
+    const m = mount();
+    const { course } = placeOf('bridges');
+    const g = course[course.length - 1]!;
+    const r = newFlight({ seed: 2, mode: 'race', rivals: 1 });
+    const body = aloft({ p: [g.p[0] - Math.cos(g.h) * 6, g.p[1] - Math.sin(g.h) * 6, g.p[2]], h: g.h }).body;
+    const back = aloft({ p: [g.p[0], g.p[1] + 40, g.p[2] + 3], h: g.h }).body;
+    const gates = course.slice(1).map((_, i) => (i + 1) * 100);
+    m.instance.restore({ ...r, phase: 'flying', since: 900, clock: 3000, gates, body, rivals: [{ ...r.rivals[0]!, phase: 'flying', since: 900, gates, body: back }] });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60 + BANNER_SECONDS * 60);
+    expect(m.q('result-place')!.textContent).toBe('Place 1 of 2');
+    expect(m.q('table')!.textContent).toContain('still flying, gate 13');
+    expect(m.ctx.results[0]!.stats).toMatchObject({ place: 1, pilots: 2 });
+    m.frames(400);
+    expect(m.q('table')!.textContent).not.toContain('still flying');
+  });
+  it('offers more help for stunt flying and explains what was recognised', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    pick(m, 'stunt');
+    m.q('use-helped')!.click();
+    expect(m.q('stunt-help')).toBeNull();
+    expect(m.instance.serialize()).toMatchObject({ mode: 'stunt', assist: 'helped' });
+    const { passages } = placeOf('bridges');
+    const p = passages[1]!.p;
+    m.instance.restore({ ...m.instance.serialize(), ...aloft({ p: [p[0] - 5, p[1], 6], assist: 'helped' }), mode: 'stunt' });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60);
+    expect(m.q('figure')!.textContent).toBe('Through the bridge: 8 points (figure 8)');
+    expect(m.q('hud-points')!.textContent).toBe('8 points');
+    await said();
+    expect(m.q('live')!.textContent).toBe('Through the bridge, 8 points');
+    m.key('keydown', 'p');
+    m.q('end-flight')!.click();
+    expect(m.q('figures')!.children).toHaveLength(1);
+    expect(m.ctx.results[0]!.stats).toMatchObject({ points: 8 });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/stunt': 8 });
   });
 });
 

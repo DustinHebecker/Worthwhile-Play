@@ -12,11 +12,22 @@ describe('stored flights', () => {
     expect(game.metadata.stateVersion).toBe(STATE_VERSION);
     expect(newFlight({ seed: 1 }).v).toBe(STATE_VERSION);
   });
-  it('of the first prototype go on as free flights', () => {
-    const { clock: _c, gates: _g, ...s } = run(thrown(), 3);
-    const old = { ...createSave(game, 1, { ...s, v: 1 } as never), stateVersion: 1 };
-    expect(interpretSave(JSON.parse(JSON.stringify(old)), game)).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...s, v: 2, clock: s.tick, gates: [] } } });
-    expect(interpretSave({ ...JSON.parse(JSON.stringify(old)), state: { v: 1 } }, game).status).toBe('corrupt');
+  /** A flight as version 2 wrote it: one aircraft, no figures. */
+  const asV2 = (s: FlightState): Record<string, unknown> => {
+    const { stumbles: _s, skill: _k, rivals: _r, figures: _f, trace: _t, ...rest } = s;
+    return { ...rest, v: 2 };
+  };
+  const stored = (state: unknown, stateVersion: number): unknown => JSON.parse(JSON.stringify({ ...createSave(game, 1, state as FlightState), stateVersion }));
+  const added = { v: 3, stumbles: 0, skill: 'medium', rivals: [], figures: [] };
+  it('of version 1 (free flight only) go on as free flights', () => {
+    const s = run(thrown(), 3);
+    const { clock: _c, gates: _g, ...rest } = asV2(s);
+    expect(interpretSave(stored({ ...rest, v: 1 }, 1), game)).toMatchObject({ status: 'ok', migrated: true, save: { state: { body: s.body, tick: s.tick, clock: s.tick, gates: [], ...added } } });
+    expect(interpretSave(stored({ v: 1 }, 1), game).status).toBe('corrupt');
+  });
+  it('of version 2 go on with their gates', () => {
+    const s: FlightState = { ...run(thrown(), 3), mode: 'timed', gates: [70, 100] };
+    expect(interpretSave(stored(asV2(s), 2), game)).toMatchObject({ status: 'ok', migrated: true, save: { state: { body: s.body, mode: 'timed', gates: [70, 100], ...added } } });
   });
   it('written by the published prototype (version 1) go on in the same place', () => {
     // Made by the code of #192 through `createSave`, not by hand. Never regenerate it.
