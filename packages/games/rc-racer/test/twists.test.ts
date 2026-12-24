@@ -5,10 +5,11 @@ import { NO_BOOST, RAMP_LIFT, RAMP_MIN_SPEED, SPRING_VZ, takeOff } from '../src/
 import { CARS, carSpec } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
 import { groundVelocity } from '../src/track';
-import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
 
 const started = (track: string): RaceState => {
-  let r = startCountdown(newRace({ seed: 1, track, mode: 'time', laps: 3 }));
+  // The first layouts are no longer offered, but races saved there go on: put the car there by hand.
+  let r = startCountdown({ ...newRace({ seed: 1, track, mode: 'time', laps: 3 }), track });
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
   return r;
 };
@@ -70,7 +71,7 @@ describe('narrowings', () => {
   it('leave every car on every computer line room to pass (inner edge beyond the widest car on the outermost line)', () => {
     const widest = Math.max(...CARS.map((c) => c.radius));
     let seen = 0;
-    for (const id of RACE_TRACK_IDS) {
+    for (const { id } of TRACKS) {
       const t = trackById(id);
       for (const n of t.narrows) {
         seen++;

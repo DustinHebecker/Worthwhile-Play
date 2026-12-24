@@ -475,8 +475,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     }
   }
   const { makeshift } = env;
-  // A makeshift track runs over the bare ground of the place.
-  if (!makeshift) addRoad(flat, track, made_of.road, colours.road);
+  if (!makeshift || makeshift.worn) addRoad(flat, track, made_of.road, colours.road);
   track.surfaces.forEach((s, i) => {
     const colour = colours.surfaces[s.surface];
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);

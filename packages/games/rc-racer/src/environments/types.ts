@@ -2,7 +2,7 @@ import type { Look } from '../gfx/textures';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -48,6 +48,8 @@ export interface Makeshift {
   /** The two posts that hold the string of pennants over the start. */
   readonly post: Omit<Prop, 'x' | 'y'>;
   readonly pennants: readonly number[];
+  /** Is the way worn into the ground (drawn in the road's look)? Otherwise it runs over the bare floor of the place. */
+  readonly worn?: boolean;
   /** Tape or chalk on the ground: arrows and the start line. */
   readonly mark: number;
 }
