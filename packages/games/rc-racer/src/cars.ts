@@ -33,7 +33,7 @@ export const CARS = [
   // Fast rear-drive slider: highest top speed, least grip, the tail follows the throttle.
   { id: 'racer', topSpeed: 7.6, accel: 8.5, brake: 11, grip: 10.2, rearGrip: 1.16, rearDrive: 1, steerMax: 0.48, steerResponse: 1, radius: 0.15, length: 0.38, width: 0.2 },
   // Four-wheel drive with fat tyres: grips and pulls out of corners, lowest top speed.
-  { id: 'truck', topSpeed: 6.2, accel: 9.8, brake: 13, grip: 11.6, rearGrip: 1.14, rearDrive: 0.5, steerMax: 0.54, steerResponse: 1.1, radius: 0.18, length: 0.34, width: 0.28 }
+  { id: 'truck', topSpeed: 6.35, accel: 9.8, brake: 13, grip: 11.6, rearGrip: 1.14, rearDrive: 0.5, steerMax: 0.54, steerResponse: 1.1, radius: 0.18, length: 0.34, width: 0.28 }
 ] as const satisfies readonly CarSpec[];
 
 export type CarId = (typeof CARS)[number]['id'];

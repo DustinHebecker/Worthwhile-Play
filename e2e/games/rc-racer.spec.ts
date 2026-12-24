@@ -141,10 +141,10 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { track: 'bathroom-2', mode: 'time', car: 'truck', laps: 3, autoThrottle: true } }
+    { settings: { track: 'bathroom-3', mode: 'time', car: 'truck', laps: 3, autoThrottle: true } }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string } };
-  expect(s.state.track).toBe('bathroom-2');
+  expect(s.state.track).toBe('bathroom-3');
 });
 
 test('rc-racer: a building-site race crosses sand and plywood and resumes exactly after a reload', async ({ page }) => {
@@ -158,10 +158,10 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'medium', settings: { track: 'building-site-2', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true } }
+    { difficulty: 'medium', settings: { track: 'building-site-3', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true } }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
-  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-2', 4]);
+  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-3', 4]);
 });
 
 test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {
@@ -175,9 +175,9 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'easy', settings: { track: 'factory-2', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
+    { difficulty: 'easy', settings: { track: 'factory-3', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
   );
-  expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-2');
+  expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-3');
 });
 
 test('rc-racer: parts chosen in the garage are fitted and survive a reload', async ({ page }) => {
@@ -191,14 +191,14 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { track: 'garden-2', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true } }
+    { settings: { track: 'garden-3', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true } }
   );
   expect((await saved(page)).mods).toEqual(parts);
 });
 
 test('rc-racer: on a touch screen the race fills the screen and two thumbs drive it', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'touch devices only; the same zones with a mouse are unit-tested');
-  await startGame(page, 'rc-racer', { settings: { mode: 'time', track: 'field-2', car: 'buggy', laps: 3, autoThrottle: false } });
+  await startGame(page, 'rc-racer', { settings: { mode: 'time', track: 'field-3', car: 'buggy', laps: 3, autoThrottle: false } });
   const stage = id(page, 'stage');
   await expect(stage).toHaveClass(/is-full/);
   const box = (await stage.boundingBox())!;

@@ -278,6 +278,9 @@ export function collide(car: CarBody, radius: number, walls: readonly Segment[],
   return hit;
 }
 
+/** Things further apart in height than this pass each other, m. */
+export const LAYER = 0.4;
+
 /** Number of sub-steps so that one sub-step moves at most a quarter of the radius. */
 export function substeps(car: CarBody, radius: number, dt: number): number {
   const dist = Math.hypot(car.vx, car.vy) * dt;
@@ -324,12 +327,31 @@ export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number, ma =
   return true;
 }
 
+/** So far, at most, other cars push a car in one step beyond its own way, m (generous). */
+const PUSHED = 0.6;
+
 /**
  * Moves several cars together for `dt` with walls and car-to-car contact. All cars share the sub-step count of the
  * fastest, so no car moves more than a quarter of the smallest radius between checks: cars cannot pass through walls
  * or through each other. `ghost[i]` cars (in the air) skip car-to-car contact.
  */
-export function moveAll(cars: readonly CarBody[], radii: readonly number[], walls: readonly Segment[], dt: number, ghost: readonly boolean[] = [], masses: readonly number[] = [], flows: readonly Vec2[] = []): void {
+export function moveAll(
+  cars: readonly CarBody[],
+  radii: readonly number[],
+  walls: readonly Segment[] | ((car: number) => readonly Segment[]),
+  dt: number,
+  ghost: readonly boolean[] = [],
+  masses: readonly number[] = [],
+  flows: readonly Vec2[] = [],
+  levels: readonly number[] = []
+): void {
+  // Only walls a car can reach in this step matter: a track has more than a thousand pieces, a dozen are near.
+  const reach = cars.map((c, i) => {
+    const all = typeof walls === 'function' ? walls(i) : walls;
+    const r = (radii[i] as number) + Math.hypot(c.vx, c.vy) * dt + PUSHED;
+    return all.filter((s) => (s.ax < s.bx ? s.ax : s.bx) < c.x + r && (s.ax > s.bx ? s.ax : s.bx) > c.x - r && (s.ay < s.by ? s.ay : s.by) < c.y + r && (s.ay > s.by ? s.ay : s.by) > c.y - r);
+  });
+  const around = (i: number) => reach[i] as readonly Segment[];
   const rMin = Math.min(...radii);
   let n = 1;
   for (const c of cars) n = Math.max(n, substeps(c, rMin, dt));
@@ -338,16 +360,18 @@ export function moveAll(cars: readonly CarBody[], radii: readonly number[], wall
     cars.forEach((c, i) => {
       c.x += c.vx * h;
       c.y += c.vy * h;
-      collide(c, radii[i] as number, walls, flows[i]);
+      collide(c, radii[i] as number, around(i), flows[i]);
     });
     for (let i = 0; i < cars.length; i++) {
       for (let j = i + 1; j < cars.length; j++) {
         // A car in the air (spring) passes over the others.
         if (ghost[i] || ghost[j]) continue;
+        // One road above the other.
+        if (Math.abs((levels[i] ?? 0) - (levels[j] ?? 0)) > LAYER) continue;
         if (collideCars(cars[i] as CarBody, radii[i] as number, cars[j] as CarBody, radii[j] as number, masses[i], masses[j])) {
           // A push may move a car into a wall: resolve walls again for both.
-          collide(cars[i] as CarBody, radii[i] as number, walls, flows[i]);
-          collide(cars[j] as CarBody, radii[j] as number, walls, flows[j]);
+          collide(cars[i] as CarBody, radii[i] as number, around(i), flows[i]);
+          collide(cars[j] as CarBody, radii[j] as number, around(j), flows[j]);
         }
       }
     }

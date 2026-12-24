@@ -33,6 +33,16 @@ export interface TrackDef {
   readonly profile?: readonly (readonly [number, number])[];
   /** Solid things on the road to drive around. */
   readonly obstacles?: readonly ObstacleDef[];
+  /** Stretches without a barrier (from … to in samples; `side` 1 left, −1 right, 0 both): a car can leave the road there. */
+  readonly open?: readonly { readonly from: number; readonly to: number; readonly side: 1 | -1 | 0 }[];
+  /** Stretches without a road: to be jumped over. A car that comes down in one is set back to the run-up. */
+  readonly pits?: readonly Stretch[];
+  /** Banked stretches: how steeply the road rises towards the left (positive) or right (negative) edge, metres per metre. */
+  readonly banks?: readonly (Stretch & { readonly tan: number })[];
+  /** Ground by stretch (wins over the patches); needed where one part of the road runs above another. */
+  readonly floors?: readonly (Stretch & { readonly surface: SurfaceId })[];
+  /** The road crosses over itself: everything looks only at the part of the road a car is on (by its next gate). */
+  readonly layered?: boolean;
   /** Share of the cars' top speed driven here (makeshift tracks are for steering, not for racing flat out). Default 1. */
   readonly pace?: number;
   /**
@@ -55,6 +65,12 @@ export interface RampDef {
   readonly sample: number;
   readonly length: number;
   readonly height: number;
+}
+
+/** Part of the road between two centreline samples (`to` not included; may run over the start line). */
+export interface Stretch {
+  readonly from: number;
+  readonly to: number;
 }
 
 /** Something to drive around: a round footprint beside a centreline sample (`offset` to the left), m. */
@@ -111,7 +127,12 @@ export interface Segment {
   readonly by: number;
   /** Part of something round on the road: a car glances off it instead of being turned along the track. */
   readonly round?: true;
+  /** Centreline sample it belongs to. */
+  readonly at?: number;
 }
+
+/** A run of samples to look at: the first one and how many. */
+export type Window = readonly [number, number];
 
 export interface CompiledTrack {
   readonly id: string;
@@ -141,10 +162,21 @@ export interface CompiledTrack {
   /** Height of the road at each centreline sample, m (all 0 on a flat track). */
   readonly height: readonly number[];
   readonly hilly: boolean;
-  readonly obstacles: readonly { readonly x: number; readonly y: number; readonly radius: number }[];
+  readonly obstacles: readonly { readonly x: number; readonly y: number; readonly radius: number; readonly sample: number }[];
   /** The line computer drivers follow, per sample: the centreline, or on a makeshift track a smooth way round the obstacles. */
   readonly path: readonly Vec2[];
   readonly pace: number;
+  /** Rise towards the left edge per sample, m per m (0 = level across). */
+  readonly tilt: readonly number[];
+  /** Per sample: is the left / right side open, and is there a road at all? */
+  readonly openLeft: readonly boolean[];
+  readonly openRight: readonly boolean[];
+  readonly pit: readonly boolean[];
+  /** Has the track any place where a car can come off it? */
+  readonly risky: boolean;
+  readonly floors: readonly (Stretch & { readonly surface: SurfaceId })[];
+  /** By next gate: the part of a layered track a car can be on, and the walls there. Undefined: look everywhere. */
+  readonly windows?: readonly { readonly samples: Window; readonly walls: readonly Segment[] }[];
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
 }
@@ -164,6 +196,25 @@ const OCTAGON: readonly Vec2[] = [[1, 0], [DIAGONAL, DIAGONAL], [0, 1], [-DIAGON
 /** Room the driving line keeps to barriers and to obstacles, m (half a car, a computer driver's lane and a little air). */
 const LINE_MARGIN = 0.4;
 const OBSTACLE_MARGIN = 0.3;
+
+/** Marks the samples of stretches. */
+const inside = (stretches: readonly Stretch[], m: number): boolean[] => {
+  const out = Array.from({ length: m }, () => false);
+  for (const s of stretches) for (let i = s.from; i < s.to; i++) out[((i % m) + m) % m] = true;
+  return out;
+};
+
+/** Bank per sample, each stretch easing in and out over a metre. */
+const EASE = 10;
+function tilts(banks: TrackDef['banks'], m: number): number[] {
+  const out = Array.from({ length: m }, () => 0);
+  for (const b of banks ?? [])
+    for (let i = b.from; i < b.to; i++) {
+      const t = Math.min(1, (i - b.from + 1) / EASE, (b.to - i) / EASE);
+      out[((i % m) + m) % m] = b.tan * t * t * (3 - 2 * t);
+    }
+  return out;
+}
 
 /** Heights per sample from the profile's corner points (closed: the last one leads on to the first). */
 function heights(profile: TrackDef['profile'], m: number): number[] {
@@ -250,12 +301,17 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     left.push([c[0] - ty * half, c[1] + tx * half]);
     right.push([c[0] + ty * half, c[1] - tx * half]);
   }
+  const openLeft = inside((def.open ?? []).filter((o) => o.side >= 0), m);
+  const openRight = inside((def.open ?? []).filter((o) => o.side <= 0), m);
+  const pit = inside(def.pits ?? [], m);
   const walls: Segment[] = [];
   for (const side of [left, right]) {
+    const gone = side === left ? openLeft : openRight;
     for (let i = 0; i < m; i++) {
+      if (gone[i]) continue;
       const a = at(side, i);
       const b = at(side, i + 1);
-      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1] });
+      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], ...(def.layered ? { at: i } : {}) });
     }
   }
   // Narrowings taper at 45°, so a car that touches one slides along it instead of stopping dead.
@@ -281,12 +337,12 @@ export function compileTrack(def: TrackDef): CompiledTrack {
   const obstacles = (def.obstacles ?? []).map((o) => {
     const c = at(centre, o.sample);
     const [tx, ty] = at(tangent, o.sample);
-    return { x: c[0] - ty * o.offset, y: c[1] + tx * o.offset, radius: o.radius };
+    return { x: c[0] - ty * o.offset, y: c[1] + tx * o.offset, radius: o.radius, sample: o.sample };
   });
   for (const o of obstacles)
     OCTAGON.forEach((p, i) => {
       const q = at(OCTAGON, i + 1);
-      walls.push({ ax: o.x + p[0] * o.radius, ay: o.y + p[1] * o.radius, bx: o.x + q[0] * o.radius, by: o.y + q[1] * o.radius, round: true });
+      walls.push({ ax: o.x + p[0] * o.radius, ay: o.y + p[1] * o.radius, bx: o.x + q[0] * o.radius, by: o.y + q[1] * o.radius, round: true, ...(def.layered ? { at: o.sample } : {}) });
     });
   const gateSample: number[] = [];
   const gates: Segment[] = [];
@@ -297,6 +353,14 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     const r = at(right, i);
     gates.push({ ax: l[0], ay: l[1], bx: r[0], by: r[1] });
   }
+  // Around the stretch before the next gate: three gates back (room to be set back), one gate on.
+  const windows = def.layered
+    ? gateSample.map((_, g) => {
+        const from = at(gateSample, g - 3);
+        const count = (((at(gateSample, g + 1) - from) % m) + m) % m;
+        return { samples: [from, count] as const, walls: walls.filter((w) => w.at === undefined || (((w.at - from) % m) + m) % m < count) };
+      })
+    : undefined;
   const c0 = at(centre, 0);
   const t0 = at(tangent, 0);
   const back = Math.min(0.5, half);
@@ -327,19 +391,45 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     ramps,
     belts: def.belts ?? [],
     height: heights(def.profile, m),
-    hilly: def.profile !== undefined,
+    hilly: def.profile !== undefined || (def.banks?.length ?? 0) > 0,
     obstacles,
-    path: def.legacy || def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? []),
+    path: def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? []),
     pace: def.pace ?? 1,
+    tilt: tilts(def.banks, m),
+    openLeft,
+    openRight,
+    pit,
+    risky: (def.open?.length ?? 0) + (def.pits?.length ?? 0) > 0,
+    floors: def.floors ?? [],
+    ...(windows ? { windows } : {}),
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }
   };
 }
 
-/** Index of the centreline sample nearest to (x, y) (linear scan; tracks have a few hundred samples). */
-export function nearestSample(track: CompiledTrack, x: number, y: number): number {
+/** The part of the track a car can be on, by its next gate (undefined on a track without layers: all of it). */
+export const windowOf = (track: CompiledTrack, nextGate: number): Window | undefined => track.windows?.[nextGate]?.samples;
+
+/** The part of a layered track around a sample, for things that lie or fly there. */
+export const windowAround = (track: CompiledTrack, sample: number | undefined): Window | undefined => (track.windows && sample !== undefined ? [sample - 40, 80] : undefined);
+
+/** Index of the centreline sample nearest to (x, y), in the whole track or a part of it. */
+export function nearestSample(track: CompiledTrack, x: number, y: number, part?: Window): number {
   let best = 0;
   let bestD = Infinity;
+  if (part) {
+    const m = track.centre.length;
+    for (let k = 0; k < part[1]; k++) {
+      const i = (((part[0] + k) % m) + m) % m;
+      const c = track.centre[i] as Vec2;
+      const d = (c[0] - x) ** 2 + (c[1] - y) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
   track.centre.forEach((c, i) => {
     const d = (c[0] - x) ** 2 + (c[1] - y) ** 2;
     if (d < bestD) {
@@ -350,8 +440,14 @@ export function nearestSample(track: CompiledTrack, x: number, y: number): numbe
   return best;
 }
 
-/** The surface under (x, y): the last patch containing the point, else the track's base surface. */
-export function surfaceAt(track: CompiledTrack, x: number, y: number): SurfaceId {
+/** The surface under (x, y): that of the stretch, else the last patch containing the point, else the track's base surface. */
+export function surfaceAt(track: CompiledTrack, x: number, y: number, part?: Window): SurfaceId {
+  if (track.floors?.length) {
+    const i = nearestSample(track, x, y, part);
+    const m = track.centre.length;
+    const f = track.floors.find((s) => (i >= s.from && i < s.to) || i + m < s.to);
+    if (f) return f.surface;
+  }
   for (let i = track.surfaces.length - 1; i >= 0; i--) {
     const p = track.surfaces[i];
     if (p && x >= p.rect[0] && x <= p.rect[2] && y >= p.rect[1] && y <= p.rect[3]) return p.surface;
@@ -360,34 +456,49 @@ export function surfaceAt(track: CompiledTrack, x: number, y: number): SurfaceId
 }
 
 /** Where (x, y) lies along the centreline: between sample `i` and the next one, `f` of the way (0 … 1). */
-function along(track: CompiledTrack, x: number, y: number): { readonly i: number; readonly f: number } {
+function along(track: CompiledTrack, x: number, y: number, part?: Window): { readonly i: number; readonly f: number } {
   const past = (i: number): number => {
     const c = at(track.centre, i);
     const t = at(track.tangent, i);
     return (x - c[0]) * t[0] + (y - c[1]) * t[1];
   };
   const m = track.centre.length;
-  const near = nearestSample(track, x, y);
+  const near = nearestSample(track, x, y, part);
   const i = past(near) < 0 ? (near + m - 1) % m : near;
   const u = Math.max(0, past(i));
   const v = Math.max(0, -past(i + 1));
   return { i, f: u + v > 0 ? u / (u + v) : 0 };
 }
 
-/** Height of the road at (x, y), m: the profile between the two nearest cross-sections (ramps not included). */
-export function heightAt(track: CompiledTrack, x: number, y: number): number {
+/** How far (x, y) lies to the left of the centreline, m, and the sample beside it. */
+export function besideAt(track: CompiledTrack, x: number, y: number, part?: Window): { readonly i: number; readonly off: number } {
+  const i = nearestSample(track, x, y, part);
+  const [c, t] = [track.centre[i] as Vec2, track.tangent[i] as Vec2];
+  return { i, off: -(x - c[0]) * t[1] + (y - c[1]) * t[0] };
+}
+
+/** What a bank adds to the road's height `off` metres left of the centreline: nothing at the lower edge. */
+const bankAt = (tan: number, off: number, half: number): number => (tan === 0 ? 0 : Math.abs(tan) * (half + Math.max(-half, Math.min(half, off)) * Math.sign(tan)));
+
+/** Height of the road at a sample, `off` metres left of the centreline. */
+export const levelAt = (track: CompiledTrack, sample: number, off: number): number => at(track.height, sample) + bankAt(at(track.tilt, sample), off, track.width / 2);
+
+/** Height of the road at (x, y), m: the profile between the two nearest cross-sections (jump ramps not included). */
+export function heightAt(track: CompiledTrack, x: number, y: number, part?: Window): number {
   if (!track.hilly) return 0;
-  const { i, f } = along(track, x, y);
+  const { i, f } = along(track, x, y, part);
   const a = at(track.height, i);
-  return a + (at(track.height, i + 1) - a) * f;
+  const level = a + (at(track.height, i + 1) - a) * f;
+  const tan = at(track.tilt, i) + (at(track.tilt, i + 1) - at(track.tilt, i)) * f;
+  return tan === 0 ? level : level + bankAt(tan, besideAt(track, x, y, part).off, track.width / 2);
 }
 
 /** How steeply the road rises in the driving direction at (x, y) (0.2 = 20 cm per metre), and that direction. */
-export function slopeAt(track: CompiledTrack, x: number, y: number): { readonly rise: number; readonly dir: Vec2 } {
-  if (!track.hilly) return { rise: 0, dir: [0, 0] };
-  const { i } = along(track, x, y);
+export function slopeAt(track: CompiledTrack, x: number, y: number, part?: Window): { readonly rise: number; readonly dir: Vec2; readonly tilt: number } {
+  if (!track.hilly) return { rise: 0, dir: [0, 0], tilt: 0 };
+  const { i } = along(track, x, y, part);
   const [a, b] = [at(track.centre, i), at(track.centre, i + 1)];
-  return { rise: (at(track.height, i + 1) - at(track.height, i)) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), dir: at(track.tangent, i) };
+  return { rise: (at(track.height, i + 1) - at(track.height, i)) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), dir: at(track.tangent, i), tilt: at(track.tilt, i) };
 }
 
 /** Height of a ramp at (x, y): it it rises evenly towards the top edge, elsewhere 0 (drawing only). */

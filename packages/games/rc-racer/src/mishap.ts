@@ -1,0 +1,101 @@
+/**
+ * Coming off the road (pure). Owner, 2026-12-24: "Mir fehlt noch die Möglichkeit umzukippen, aus Versehen die Strecke zu
+ * verlassen oder in einen Abgrund zu stürzen etc. das wäre durchaus okay, man wird dann wieder auf die Strecke gesetzt."
+ * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
+ */
+import type { CarBody } from './physics';
+import { besideAt, heightAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
+
+/** A car that fell lies there for this long, then it stands on the road again. */
+export const OUT_TICKS = 54;
+/** For this long after that, other cars pass through it. */
+export const BACK_TICKS = 75;
+/** Rolling over takes this long. */
+export const TIP_TICKS = 66;
+/** So far beside the road the ground still carries a car, m. */
+export const VERGE = 1;
+/** A road higher than this above the ground around it is something to fall from, m. */
+export const FALL_HEIGHT = 0.15;
+/** So far beyond the last sample of its stretch a car has left it, m. */
+const PAST_END = 0.3;
+/** Run-up a car gets back before a gap, and the way back anywhere else, in samples (0.1 m). */
+const RUN_UP = 60;
+const STEP_BACK = 14;
+/** Speed a car is set down with, m/s: enough not to stand in everybody's way. */
+const BACK_SPEED = 2.5;
+
+/** Beside the road: slow, a little slippery and bumpy, whatever the place. */
+export const BESIDE: SurfaceSpec = { ...SURFACES.grass, speed: 0.55, rough: 0.35 };
+
+export type Place = 'road' | 'beside' | 'lost';
+
+/** Where a car is, and how high the ground under it lies. `lost`: over a gap, below a raised road or too far away. */
+export function whereIs(track: CompiledTrack, x: number, y: number, part?: Window): { readonly place: Place; readonly level: number } {
+  if (!track.risky) return { place: 'road', level: heightAt(track, x, y, part) };
+  const { i, off } = besideAt(track, x, y, part);
+  const over = Math.abs(off) - track.width / 2;
+  if (part) {
+    // Past the end of the stretch that counts (backing up for three gates): there is no road and no barrier for it there.
+    const [c, t] = [track.centre[i] as Vec2, track.tangent[i] as Vec2];
+    if (Math.abs((x - c[0]) * t[0] + (y - c[1]) * t[1]) > PAST_END) return { place: 'lost', level: track.height[i] as number };
+  }
+  if (track.pit[i]) return { place: 'lost', level: 0 };
+  if (over <= 0) return { place: 'road', level: heightAt(track, x, y, part) };
+  const level = track.height[i] as number;
+  const open = (off > 0 ? track.openLeft : track.openRight)[i];
+  // Below a raised road, behind a barrier or far away nobody gets back alone.
+  if (level > FALL_HEIGHT || !open || over > VERGE) return { place: 'lost', level: level > FALL_HEIGHT ? 0 : level };
+  return { place: 'beside', level };
+}
+
+/** Length of road before the next gate on which a car can be set down, in samples (0.1 m). */
+const LEAD = 120;
+/** After this many falls without getting on, a car is set down behind the gap: nobody gets stuck. */
+export const MAX_FALLS = 2;
+
+/**
+ * Sets a lost car back on the road: a little behind the place, before a gap with a run-up, in the driving direction. With
+ * `over` it is set down just beyond the place instead; else never beyond `gate`, the sample of its next gate, which it may
+ * have passed in the air beside the road. Returns the sample it stands at.
+ */
+export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over = false, gate?: number): number {
+  const m = track.centre.length;
+  const wrap = (i: number) => ((i % m) + m) % m;
+  // Only the road that leads to the next gate counts, not another stretch the car happened to land beside.
+  const lead = part ?? (gate === undefined ? undefined : ([gate - LEAD, LEAD + 4] as const));
+  let i = besideAt(track, car.x, car.y, lead).i;
+  let back = STEP_BACK;
+  // Just behind a gap: the jump was too short, so it counts as the gap.
+  for (let k = 0; k <= 6; k++)
+    if (track.pit[wrap(i - k)]) {
+      i = wrap(i - k);
+      break;
+    }
+  if (track.pit[i]) {
+    while (track.pit[i]) i = wrap(i - 1);
+    back = RUN_UP;
+  }
+  if (over) {
+    i = wrap(besideAt(track, car.x, car.y, lead).i + 2);
+    while (track.pit[i]) i = wrap(i + 1);
+    i = wrap(i + 4);
+  } else {
+    i = wrap(i - back);
+    if (gate !== undefined && wrap(i - gate) < m / 4) i = wrap(gate - 4);
+    // Not behind the beginning of its stretch either.
+    if (part && wrap(i - part[0]) >= part[1]) i = wrap(part[0] + 4);
+    while (track.pit[i]) i = wrap(i - 1);
+  }
+  const [c, t] = [track.path[i] as Vec2, track.tangent[i] as Vec2];
+  Object.assign(car, { x: c[0], y: c[1], h: Math.atan2(t[1], t[0]), vx: t[0] * BACK_SPEED, vy: t[1] * BACK_SPEED, w: 0 });
+  return i;
+}
+
+/** Angle between where a car points and where it moves, 0 … π. */
+const slip = (car: CarBody): number => Math.abs(Math.atan2(-car.vx * Math.sin(car.h) + car.vy * Math.cos(car.h), car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h)));
+
+/** Does a landing at this falling speed (m/s, negative) roll the car over? Only hard ones, sideways. */
+export const landsBadly = (car: CarBody, falling: number): boolean => falling < -1.9 && Math.hypot(car.vx, car.vy) > 2 && slip(car) > 0.7 && slip(car) < Math.PI - 0.7;
+
+/** Does a knock that changed the velocity by (dx, dy) roll the car over? Only hard ones from the side. */
+export const knockedOver = (car: CarBody, dx: number, dy: number): boolean => Math.abs(-dx * Math.sin(car.h) + dy * Math.cos(car.h)) > 3.4;

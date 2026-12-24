@@ -14,9 +14,10 @@ import { FIELD_OLD } from './old/field';
 import { GARDEN_OLD } from './old/garden';
 import { KIDS_ROOM_OLD } from './old/kids-room';
 import { STREET_OLD } from './old/street';
+import { SECOND } from './old/second';
 import type { Environment } from './types';
 
-export type { BorderItem, Carrier, Environment, Makeshift, Prop } from './types';
+export type { BorderItem, Carrier, Deck, Environment, Makeshift, Prop } from './types';
 
 /** Shipped environments, in menu order. The old ones carry only layouts of saved races (`legacy`). */
-export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY, KIDS_ROOM_OLD, GARDEN_OLD, BATHROOM_OLD, BUILDING_SITE_OLD, STREET_OLD, ATTIC_OLD, FIELD_OLD, FACTORY_OLD];
+export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY, KIDS_ROOM_OLD, GARDEN_OLD, BATHROOM_OLD, BUILDING_SITE_OLD, STREET_OLD, ATTIC_OLD, FIELD_OLD, FACTORY_OLD, ...SECOND];

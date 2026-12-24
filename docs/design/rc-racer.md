@@ -608,3 +608,47 @@ sehen." "Gesammelte Gimmicks sollten als Bild angezeigt werden, damit man weiß 
 - **Boosters** (`icons.ts`): one drawing each, in the HUD beside the name and on the button.
 - **Tests**: the two-thumb driver uses the new wheel and steers out of turns a little earlier, as a person would. The garage rule
   "no choice is quicker on every track" now means noticeably quicker (more than half a per cent).
+
+## 29. R15 as built (2026-12-24): adventure tracks, falls and roll-overs
+
+Owner, 2026-12-24, points 9 and 11 of twelve: "Die Strecken wirken alle sehr ähnlich, ich würde mir stärkere Anpassungen an das Thema
+der Strecke wünschen. Z.b. auf der Baustelle einen Bagger befahren, ggf. Ist die Schaufel eine Steilkurve und über Rampen wird auf das
+Dach gesprungen. Mir fehlt hier einfach noch mehr Kreativität und abendteuer über einfache Rampen und Hindernisse hinaus." "Mir fehlt
+noch die Möglichkeit umzukippen, aus Versehen die Strecke zu verlassen oder in einen Abgrund zu stürzen etc. das wäre durchaus okay,
+man wird dann wieder auf die Strecke gesetzt."
+
+| Place | The adventure | Where one can fall |
+| --- | --- | --- |
+| Kids' room | wooden railway on a viaduct that crosses the road, desk, leap onto the bed, down a slide as a banked bend | railway, desk edge |
+| Garden | planks through the pond, greenhouse, wheelbarrow tray as a banked bend, leap over the brook, bridge through the tree | planks, brook, tree bridge |
+| Bathroom | ramp of towels up to the rim of the full bath, round the wash basin as a banked bend, tunnel of a paper roll | rim, on both sides |
+| Building site | up onto the digger, down its boom, round the bucket as a banked bend, leap onto the hut roof, pipe, beam over the excavation | boom, roof, beam |
+| Street | through a parked car and later under it, skate bowl, leap over road works | road works |
+| Attic | roof beams high above the floor, leap onto the wardrobe, down over the furniture, carpet | beams, wardrobe |
+| Field | through a tractor, a brook crossed four ways, bowl of straw, hay wagon | brook, wagon |
+| Factory | cat walk over a vat with a gap, sheet-metal coil as a banked bend, press, two belts, loading ramp | cat walk |
+
+- **Tracks from drawings** (`plan.ts`): corners with radii, everything else at places named as points of the plan. The result is plain
+  track data, rounded to millimetres. A radius that does not fit is an error.
+- **Roads that cross** (`layered`): each car looks only at the stretch round its own next gate (`windows`), for walls, height, ground
+  and position. Cars, oil and rockets on different levels do not touch.
+- **Banked bends** (`banks`): the outer edge is raised. The slope pulls inwards, so the bend can be driven faster than a flat one.
+- **Edges and gaps** (`open`, `pits`): without a barrier on one or both sides, or without road. Beside a level open stretch the car
+  rolls on slow ground for a metre before it is lost.
+- **Falls** (`mishap.ts`): fall, 0.9 s out, then the car stands on the road a little behind, with a run-up before a gap, never past the
+  next gate, and rolls off again. Other cars pass through it for 1.25 s. After two falls at the same gate it is set down behind the
+  gap, so nobody gets stuck. Costs about three seconds; nothing is lost otherwise.
+- **Roll-overs**: a hard landing sideways or a hard knock from the side. 1.1 s on the roof, then on the wheels again.
+- **Steps are walls from below**: whoever drives at a deck backwards is turned round as at a barrier. On crossing tracks, backing up
+  for more than three gates counts as lost, too.
+- **Computer drivers** follow the same rules and fall now and then, mostly when pushed.
+- **Behind the finish line** cars keep to the road: on tracks with edges they are driven round by the easy driver.
+- **Retuned**: truck top speed 6.2 → 6.35 m/s; heavy car grip × 1.045, motor × 0.9; short gearing × 1.16 / 0.975;
+  road tyres × 1.13 / 0.87, off-road tyres × 0.89 / 1.15 (hard / loose ground).
+- **Old layouts**: the eight of §26 and §27 are `legacy` in `environments/old/second.ts`, equal to a millimetre; saved races resume
+  there. Save format unchanged (version 4, new fields optional).
+- **Quicker rules**: each car is checked only against walls it can reach in this step; a tick with four cars takes 0.1–0.4 ms
+  in the test container instead of up to 1.5.
+- **Tests**: `mishap.test.ts` with a property over all tracks (whatever the player did, the computer gets the car on within ten
+  seconds); every prop is checked against the road it stands on, passes over or lies beside.
+- **Not checked**: frame rate on real phones; whether the falls are too frequent for beginners. If so, edges can get a low rail on "easy".

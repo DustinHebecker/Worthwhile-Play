@@ -41,18 +41,18 @@ export interface TunedSpec extends CarSpec {
 
 const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseSpeed'>>> = {
   standard: { tyreGrip: { hard: 1, loose: 1, wet: 1 }, looseSpeed: 1 },
-  road: { tyreGrip: { hard: 1.12, loose: 0.88, wet: 1 }, looseSpeed: 0.97 },
-  offroad: { tyreGrip: { hard: 0.9, loose: 1.15, wet: 1 }, looseSpeed: 1.05 }
+  road: { tyreGrip: { hard: 1.13, loose: 0.87, wet: 1 }, looseSpeed: 0.97 },
+  offroad: { tyreGrip: { hard: 0.89, loose: 1.15, wet: 1 }, looseSpeed: 1.05 }
 };
 const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number }>> = {
   standard: { accel: 1, top: 1 },
-  short: { accel: 1.15, top: 0.972 },
+  short: { accel: 1.16, top: 0.975 },
   long: { accel: 0.86, top: 1.028 }
 };
 const WEIGHT: Readonly<Record<Mods['weight'], { readonly mass: number; readonly grip: number; readonly accel: number; readonly response: number }>> = {
   standard: { mass: 1, grip: 1, accel: 1, response: 1 },
   light: { mass: 0.65, grip: 0.985, accel: 1.08, response: 1.18 },
-  heavy: { mass: 1.6, grip: 1.035, accel: 0.83, response: 0.84 }
+  heavy: { mass: 1.6, grip: 1.045, accel: 0.9, response: 0.84 }
 };
 
 const cache = new Map<string, TunedSpec>();

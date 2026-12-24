@@ -54,7 +54,8 @@ import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from './gfx/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from './gfx/textures';
 import { addMakeshift } from './gfx/makeshift';
-import { groundHeight, heightAt, SURFACES, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { whereIs } from './mishap';
+import { groundHeight, heightAt, levelAt, SURFACES, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -76,6 +77,14 @@ export interface Pose {
   readonly x: number;
   readonly y: number;
   readonly h: number;
+  /** Height of its wheels above the floor of the place, m. */
+  readonly z?: number;
+  /** The car's next gate (tells the level on a track that crosses over itself). */
+  readonly g?: number;
+  /** Rolling over: how far, 0 … 1. */
+  readonly tip?: number;
+  /** Lying off the road (the picture lets it rest there). */
+  readonly out?: boolean;
 }
 
 /** Things on the track that change during a race (boosters). */
@@ -84,7 +93,7 @@ export interface Dynamic {
   readonly heights?: readonly number[];
   /** Per pad: is it filled? */
   readonly padsReady?: readonly boolean[];
-  readonly oil?: readonly { readonly x: number; readonly y: number }[];
+  readonly oil?: readonly { readonly x: number; readonly y: number; readonly g?: number }[];
   /** Race clock in seconds: conveyor belts move with it. */
   readonly time?: number;
   /** Results cover one side of a wide picture (or the lower half of a tall one): keep the car in the rest. */
@@ -92,7 +101,7 @@ export interface Dynamic {
   /** What each car drives on and whether it drives its turbo (traces and particles). */
   readonly grounds?: readonly SurfaceId[];
   readonly turbo?: readonly boolean[];
-  readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }[];
+  readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number; readonly g?: number }[];
 }
 
 /** A booster pad to draw: position, direction of travel and what it shows (`null` = a random pad). */
@@ -100,6 +109,8 @@ export interface PadLook {
   readonly x: number;
   readonly y: number;
   readonly h: number;
+  /** Height of the road there, m. */
+  readonly z?: number;
   readonly kind: BoosterKind | null;
 }
 
@@ -167,6 +178,28 @@ function addRoad(b: Batch, track: CompiledTrack, look: Look, colour: number): vo
       // On a lawn the road is mown in stripes; elsewhere tyres have darkened the lanes.
       const tone = lawn ? (Math.floor(i / 8) % 2 ? 1.32 : 1.06) * (edge ? 0.8 : 1) : edge ? 0.82 : k % 2 ? 1 : 0.88;
       b.tris([...a, ...c, ...d, ...d, ...c, ...e], look, colour, () => tone);
+    }
+  }
+}
+
+/** Ground by stretch of road, where the road lies on the ground (on decks the deck shows it). */
+function addFloors(b: Batch, track: CompiledTrack, colours: Environment['colours']['surfaces'], looks: Environment['looks']['surfaces']): void {
+  const m = track.centre.length;
+  for (const f of track.floors) {
+    const colour = colours[f.surface];
+    if (colour === undefined) continue;
+    const loose = LOOSE.has(f.surface);
+    for (let i = f.from; i < f.to; i++) {
+      const [j, k] = [i % m, (i + 1) % m];
+      if (Math.max(track.height[j] as number, track.height[k] as number) > 0.001) continue;
+      // Loose ground ends in an uneven line, laid ground with a clean edge.
+      const reach = (s: number, side: number) => track.width / 2 + (loose ? hash(s, side, 23) * 0.16 - 0.12 + (Math.min(s - f.from, f.to - s) < 4 ? -0.35 * hash(s, side, 29) : 0) : 0.02);
+      const at = (s: number, side: 1 | -1) => {
+        const [c, t] = [track.centre[s % m] as Vec2, track.tangent[s % m] as Vec2];
+        const off = reach(s, side) * side;
+        return [c[0] - t[1] * off, 0.0026, -(c[1] + t[0] * off)] as const;
+      };
+      b.tris([...at(i, 1), ...at(i, -1), ...at(i + 1, 1), ...at(i + 1, 1), ...at(i, -1), ...at(i + 1, -1)], looks?.[f.surface] ?? SURFACE_LOOK[f.surface], colour);
     }
   }
 }
@@ -263,7 +296,7 @@ function addChevrons(b: Batch, track: CompiledTrack, colour: number): void {
   const pos: number[] = [];
   const size = Math.min(0.13, track.width * 0.13);
   track.gateSample.forEach((i, g) => {
-    if (g === 0) return;
+    if (g === 0 || track.pit[i]) return;
     const c = track.centre[i] as Vec2;
     const t = track.tangent[i] as Vec2;
     const [nx, ny] = [-t[1], t[0]];
@@ -273,7 +306,7 @@ function addChevrons(b: Batch, track: CompiledTrack, colour: number): void {
       const l: Vec2 = [bx + nx * size, by + ny * size];
       const r: Vec2 = [bx - nx * size, by - ny * size];
       const notch: Vec2 = [bx + t[0] * size * 0.4, by + t[1] * size * 0.4];
-      for (const tri of [[l, notch, tip], [r, tip, notch]] as const) for (const p of tri) pos.push(p[0], heightAt(track, p[0], p[1]) + (track.hilly ? 0.009 : 0.0045), -p[1]);
+      for (const tri of [[l, notch, tip], [r, tip, notch]] as const) for (const p of tri) pos.push(p[0], levelAt(track, i, -(p[0] - c[0]) * t[1] + (p[1] - c[1]) * t[0]) + (track.hilly ? 0.009 : 0.0045), -p[1]);
     }
   });
   b.tris(pos, 'plain', colour);
@@ -482,6 +515,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const colour = colours.surfaces[s.surface];
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);
   });
+  addFloors(flat, track, colours.surfaces, made_of.surfaces);
   addChevrons(flat, track, makeshift?.mark ?? 0xffffff);
   // What lines a makeshift road, by squares of the place, so that only the ones in view cost anything.
   const blocks: Batch[] = [];
@@ -489,8 +523,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     blocks.push(new Batch());
     return blocks[blocks.length - 1] as Batch;
   };
-  if (makeshift) addMakeshift(solid, { ...env, makeshift }, track, rich, block);
-  else {
+  const glass = makeshift ? addMakeshift(solid, { ...env, makeshift }, track, rich, block) : [];
+  if (!makeshift) {
     addStart(solid, track, made_of.stripe);
     for (const side of [track.left, track.right]) addBarrier(solid, side, track.centre, made_of.barrier, colours.barrier, made_of.stripe);
     for (const r of track.ramps) addRamp(solid, r, made_of.block ?? 'plain', colours.block ?? colours.barrier);
@@ -513,9 +547,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
 
   // What the road runs under: solid, but as clear as glass while it hides the car (its shadow stays).
   const clear = new Map<Material, Material>();
-  const covers = (makeshift?.covers ?? []).map((c) => {
-    const roof = new Batch();
-    addProps(roof, c.props);
+  const roofs = [
+    ...(makeshift?.covers ?? []).map((c) => {
+      const batch = new Batch();
+      addProps(batch, c.props);
+      return { ...c, batch };
+    }),
+    ...glass
+  ];
+  const covers = roofs.map((c) => {
+    const roof = c.batch;
     const group = roof.meshes(material);
     scene.add(group);
     const sheets = group.children.map((o) => {
@@ -535,7 +576,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
     const up = camera.position.y;
-    if (up <= c.clearance) return false;
+    if (up <= c.clearance || level > c.clearance - 0.2) return false;
     const f = (c.clearance - level) / Math.max(0.01, up - level);
     const [px, py] = [x + (camera.position.x - x) * f, y + (-camera.position.z - y) * f];
     return px > c.rect[0] - 0.4 && px < c.rect[2] + 0.4 && py > c.rect[1] - 0.4 && py < c.rect[3] + 0.4;
@@ -582,7 +623,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const holder = new Group();
     holder.add(spot);
     scene.add(model.root, holder);
-    return { ...model, holder, spec: l.spec, roll: 0, pitch: 0, bob: 0, was: 0, wasSpeed: 0, steer: 0, tilt: 0 };
+    return { ...model, holder, spec: l.spec, roll: 0, pitch: 0, bob: 0, was: 0, wasSpeed: 0, steer: 0, tilt: 0, slant: 0, fall: 0 };
   });
 
   const marks = new TyreMarks();
@@ -599,7 +640,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const rimOff = new MeshBasicMaterial({ color: 0x6d7278 });
   owned.push(padBase, padRim, padMat, rimMat, rimOff);
   const padSymbols = pads.map((p) => {
-    const level = heightAt(track, p.x, p.y);
+    const level = p.z ?? 0;
     const base = new Mesh(padBase, padMat);
     base.position.set(p.x, level + 0.006, -p.y);
     base.rotation.y = p.h;
@@ -733,13 +774,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         return o;
       }, oil.length).forEach((o, i) => {
         const p = oil[i];
-        if (p) o.position.set(p.x, heightAt(track, p.x, p.y) + (track.hilly ? 0.01 : 0.005), -p.y);
+        if (p) o.position.set(p.x, heightAt(track, p.x, p.y, p.g === undefined ? undefined : windowOf(track, p.g)) + (track.hilly ? 0.01 : 0.005), -p.y);
       });
       const rockets = dynamic.rockets ?? [];
       pooled(rocketPool, () => buildSymbol('rocket'), rockets.length).forEach((o, i) => {
         const r = rockets[i];
         if (!r) return;
-        const level = heightAt(track, r.x, r.y);
+        const level = heightAt(track, r.x, r.y, r.g === undefined ? undefined : windowOf(track, r.g));
         o.position.set(r.x, level + 0.02, -r.y);
         o.rotation.y = Math.atan2(r.vy, r.vx);
         const v = Math.hypot(r.vx, r.vy) || 1;
@@ -757,18 +798,31 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const cy = prev.y + (cur.y - prev.y) * alpha;
         const ch = lerpAngle(prev.h, cur.h, alpha);
         const height = dynamic.heights?.[i] ?? 0;
-        const level = heightAt(track, cx, cy);
-        car.root.position.set(cx, level + height, -cy);
+        const part = cur.g === undefined ? undefined : windowOf(track, cur.g);
+        const { level } = whereIs(track, cx, cy, part);
+        const lift = prev.z !== undefined && cur.z !== undefined ? prev.z + (cur.z - prev.z) * alpha : level + height;
+        // Rolling over once about its length; a car that fell comes to rest on its side.
+        const tip = cur.tip ?? 0;
+        car.fall += ((cur.out ? 1.9 : 0) - car.fall) * (cur.out ? 1 - Math.exp(-5 * dt) : 1);
+        const over = options.reducedMotion ? 0 : tip * 2 * Math.PI;
+        car.root.position.set(cx, lift + (Math.sin(Math.PI * tip) + Math.sin(car.fall) * 0.5) * car.spec.width * 0.7, -cy);
         // On a slope the car lies on it, nose up or down.
         const axles = car.spec.length * 0.35;
         const under = (s: number) => {
           const [px, py] = [cx + Math.cos(ch) * s, cy + Math.sin(ch) * s];
-          return heightAt(track, px, py) + groundHeight(track, px, py);
+          return whereIs(track, px, py, part).level + groundHeight(track, px, py);
+        };
+        const beside = (s: number) => {
+          const [px, py] = [cx - Math.sin(ch) * s, cy + Math.cos(ch) * s];
+          return whereIs(track, px, py, part).level;
         };
         const flying = height > groundHeight(track, cx, cy) + 0.02;
         const lean = flying ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(under(axles) - under(-axles), 2 * axles)));
         car.tilt += (lean - car.tilt) * (1 - Math.exp(-14 * dt));
-        car.root.rotation.set(0, ch, car.tilt);
+        const wide = car.spec.width * 0.4;
+        const slant = flying || !track.hilly ? 0 : Math.max(-0.8, Math.min(0.8, Math.atan2(beside(wide) - beside(-wide), 2 * wide)));
+        car.slant += (slant - car.slant) * (1 - Math.exp(-14 * dt));
+        car.root.rotation.set(car.slant + over + car.fall, ch, car.tilt, 'YZX');
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
         const hop = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5;
         animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
