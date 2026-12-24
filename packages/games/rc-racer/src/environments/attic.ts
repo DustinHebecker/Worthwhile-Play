@@ -47,7 +47,7 @@ export const ATTIC: Environment = {
       pits: [[[11.1, 10.6], [10.1, 10.6]]],
       floors: [[[7.4, 10.6], [8.6, 6.6], 'carpet'], [[2.6, 14.4], [3.4, 14.4], 'dust']],
       obstacles: [[[1.7, 10], -0.12, 0.28]],
-      pads: [[[1.7, 7.4], 'turbo', 'spring', 'oil'], [[11, 14.4], 'rocket', 'oil', 'turbo'], [[13.2, 6.6], 'spring', 'turbo', 'rocket'], [[7.8, 1.7], 'oil', 'rocket', 'spring']]
+      pads: [[[1.7, 7.4], 'turbo', 'spring', 'oil'], [[11, 14.4], 'rocket', 'spikes', 'turbo'], [[13.2, 6.6], 'tape', 'turbo', 'rocket'], [[7.8, 1.7], 'oil', 'fan', 'bumper']]
     })
   ],
   makeshift: {

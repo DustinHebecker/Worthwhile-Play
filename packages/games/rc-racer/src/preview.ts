@@ -1,0 +1,145 @@
+/**
+ * The picture of a place for the track choice: a small model seen from the front and above, drawn as SVG from the same data
+ * the race uses (course, heights, decks, props). No image files; a new place gets its picture by itself.
+ */
+import type { Deck, Prop } from './environments/types';
+import { svg } from './icons';
+import { sampleOf } from './plan';
+import { environmentOf, trackById, type TrackId } from './rules';
+import { levelAt, type Vec2 } from './track';
+
+type V3 = readonly [number, number, number];
+
+/** How much of the depth and of the height is seen from above the front edge. */
+const DEPTH = 0.62;
+const RISE = 0.85;
+const WALL = 2.6;
+
+const n = (v: number) => Math.round(v * 100) / 100;
+const on = ([x, y, z]: V3): Vec2 => [x, -y * DEPTH - z * RISE];
+const poly = (...p: readonly V3[]) => `${p.map((q, i) => `${i ? 'L' : 'M'}${on(q).map(n).join(' ')}`).join('')}Z`;
+
+/** A colour made darker (f < 1) or lighter (f > 1). */
+export function tone(colour: number, f: number): string {
+  const c = [16, 8, 0].map((s) => Math.max(0, Math.min(255, Math.round(((colour >> s) & 255) * f))));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+interface Part {
+  /** Painted from the smallest to the largest: far things first, and what lies higher after what lies below it. */
+  readonly near: number;
+  readonly el: () => SVGElement;
+}
+const path = (d: string, colour: string) => svg('path', { d, fill: colour });
+
+const TRUNK = 0x6b4a2f;
+
+/** One prop as a simple body with a light top and a darker front. */
+function body(p: Prop): Part[] {
+  const z = p.z ?? 0;
+  const lying = p.axis !== undefined;
+  // Turned things stand on their turned footprint, drawn upright.
+  const c = Math.abs(Math.cos(p.rot ?? 0));
+  const s = Math.abs(Math.sin(p.rot ?? 0));
+  const w = (p.w * c + p.d * s) / 2;
+  const d = (p.w * s + p.d * c) / 2;
+  const near = -(p.y - d) + z * 0.4;
+  const [cx, cy] = on([p.x, p.y, z]);
+  const top = p.h * RISE;
+  const round = (f: number): SVGElement[] => [svg('ellipse', { cx: n(cx), cy: n(cy - top / 2), rx: n(w), ry: n(Math.max(w * 0.9, top / 2)), fill: tone(p.colour, f) })];
+  const draw = (): SVGElement[] => {
+    if (p.shape === 'sphere' || p.shape === 'gear' || p.shape === 'duck' || p.shape === 'pumpkin' || p.shape === 'teddy') return round(1);
+    if (p.shape === 'tree' || p.shape === 'flower' || p.shape === 'maize')
+      return [
+        path(poly([p.x - w * 0.12, p.y, z], [p.x + w * 0.12, p.y, z], [p.x + w * 0.1, p.y, z + p.h * 0.6], [p.x - w * 0.1, p.y, z + p.h * 0.6]), tone(p.shape === 'tree' ? TRUNK : 0x5a8f3c, 1)),
+        svg('circle', { cx: n(cx), cy: n(cy - top * 0.72), r: n(Math.min(w, top * 0.34)), fill: tone(p.colour, 1) })
+      ];
+    if (p.shape === 'heap' || p.shape === 'bush' || p.shape === 'sack') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}Q${n(cx)} ${n(cy - top * 2)} ${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + d * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
+    if (p.shape === 'cone' || p.shape === 'pylon') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}L${n(cx)} ${n(cy - top)}L${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + w * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
+    if ((p.shape === 'cylinder' || p.shape === 'barrel' || p.shape === 'bottle' || p.shape === 'pot' || p.shape === 'roll') && !lying) {
+      const ry = n(w * DEPTH);
+      return [
+        svg('path', { d: `M${n(cx - w)} ${n(cy - top)}V${n(cy)}A${n(w)} ${ry} 0 0 0 ${n(cx + w)} ${n(cy)}V${n(cy - top)}Z`, fill: tone(p.colour, 0.72) }),
+        svg('ellipse', { cx: n(cx), cy: n(cy - top), rx: n(w), ry, fill: tone(p.colour, 1.06) })
+      ];
+    }
+    const [x0, x1, y0, y1, z1] = [p.x - w, p.x + w, p.y - d, p.y + d, z + p.h];
+    return [path(poly([x0, y0, z], [x1, y0, z], [x1, y0, z1], [x0, y0, z1]), tone(p.colour, 0.72)), path(poly([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]), tone(p.colour, 1.04))];
+  };
+  return [{ near, el: () => svg('g', {}, ...draw()) }];
+}
+
+/** Samples drawn as one piece of road. */
+const PIECE = 4;
+
+export function drawPreview(id: TrackId): SVGSVGElement {
+  const track = trackById(id);
+  const place = environmentOf(id);
+  const def = place.tracks.find((t) => t.id === id);
+  const { area, colours, makeshift } = place;
+  const m = track.centre.length;
+  const half = track.width / 2;
+  const decks = (makeshift?.decks ?? []).map((d) => {
+    const from = sampleOf(def?.points ?? [], d.from);
+    const to = sampleOf(def?.points ?? [], d.to);
+    return { deck: d, from, to: to > from ? to : to + m };
+  });
+  const deckAt = (i: number): Deck | undefined => decks.find((d) => (i >= d.from && i < d.to) || i + m < d.to)?.deck;
+  const point = (i: number, off: number): V3 => {
+    const k = ((i % m) + m) % m;
+    const [c, t] = [track.centre[k] as Vec2, track.tangent[k] as Vec2];
+    return [c[0] - t[1] * off, c[1] + t[0] * off, levelAt(track, k, off)];
+  };
+  const parts: Part[] = [];
+  const edges = makeshift?.border[0]?.colours[0] ?? colours.barrier;
+  for (let i = 0; i < m; i += PIECE) {
+    const mid = i + PIECE / 2;
+    if (track.pit[mid % m]) continue;
+    const deck = deckAt(mid);
+    const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -half), point(i + PIECE, half)];
+    const high = Math.max(a[2], b[2], c[2], d[2]);
+    const y = Math.min(a[1], b[1], c[1], d[1]);
+    const colour = deck?.colour ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? colours.road;
+    parts.push({
+      near: -y + high * 0.4 - 0.4,
+      el: () => {
+        const g = svg('g', {});
+        if (high > 0.08) {
+          // What carries it: a dark side below the edge that faces the viewer.
+          const thick = (q: V3): V3 => [q[0], q[1], Math.max(0, q[2] - (deck?.under === 'solid' || deck?.under === 'books' ? 9 : 0.16))];
+          for (const [p, q] of [[a, d], [b, c], [a, b], [d, c]] as const) if (Math.min(p[1], q[1]) <= y + 0.25) g.append(path(poly(p, q, thick(q), thick(p)), tone(colour, 0.6)));
+          if (deck?.under === 'posts' && (i / PIECE) % 4 === 0) for (const q of [a, b]) g.append(path(poly([q[0] - 0.07, q[1], 0], [q[0] + 0.07, q[1], 0], [q[0] + 0.07, q[1], q[2]], [q[0] - 0.07, q[1], q[2]]), tone(deck.post ?? colour, 0.75)));
+        }
+        g.append(svg('path', { d: poly(a, b, c, d), fill: tone(colour, 1), stroke: tone(colour, 1), 'stroke-width': 0.05 }));
+        const light = (i / PIECE) % 2 ? 1 : 0.62;
+        for (const [side, p, q] of [[track.openLeft, a, d], [track.openRight, b, c]] as const)
+          if (!side[mid % m]) g.append(svg('path', { d: `M${on(p).map(n).join(' ')}L${on(q).map(n).join(' ')}`, stroke: (i / PIECE) % 3 ? tone(edges, light) : '#f4f1e6', 'stroke-width': 0.26 }));
+        return g;
+      }
+    });
+  }
+  const placed = (makeshift?.obstacles ?? []).flatMap((group, k) => {
+    const o = track.obstacles[k];
+    return o ? group.map((p) => ({ ...p, x: p.x + o.x, y: p.y + o.y })) : [];
+  });
+  const covers = (makeshift?.covers ?? []).flatMap((c) => c.props);
+  // Lamps and beams high above the road would hide it.
+  for (const p of [...place.props, ...placed, ...covers]) if ((p.z ?? 0) < 2 && p.shape !== 'window') parts.push(...body(p));
+  parts.sort((p, q) => p.near - q.near);
+
+  const { gates } = track;
+  const g0 = gates[0];
+  const back = area.h > 0 ? WALL : 1.6;
+  const top = on([0, area.d, back])[1];
+  // One shape for all pictures; what is missing in width is more of the ground beside the place.
+  const width = Math.max(area.w + 0.6, (-top * 16) / 9);
+  const left = (area.w - width) / 2;
+  return svg(
+    'svg',
+    { viewBox: `${n(left)} ${n(top)} ${n(width)} ${n(-top)}`, preserveAspectRatio: 'xMidYMid slice', class: 'wp-rcr__preview', 'aria-hidden': 'true', focusable: 'false', 'data-preview': id },
+    svg('rect', { x: n(left), y: n(top), width: n(width), height: n(-top), fill: tone(area.h > 0 ? colours.wall : colours.sky, 1) }),
+    path(poly([left, 0, 0], [left + width, 0, 0], [left + width, area.d, 0], [left, area.d, 0]), tone(colours.ground, 1)),
+    ...parts.map((p) => p.el()),
+    ...(g0 ? [svg('path', { d: `M${on([g0.ax, g0.ay, track.height[0] ?? 0]).map(n).join(' ')}L${on([g0.bx, g0.by, track.height[0] ?? 0]).map(n).join(' ')}`, stroke: '#fff', 'stroke-width': 0.4, 'stroke-dasharray': '0.3 0.15' })] : [])
+  );
+}

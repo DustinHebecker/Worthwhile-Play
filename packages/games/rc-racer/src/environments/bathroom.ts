@@ -39,7 +39,7 @@ export const BATHROOM: Environment = {
       banks: [[[13.9, 7.5], [13.9, 4.6], 0.5]],
       floors: [[[18.9, 3.9], [18.9, 8.9], 'carpet'], [[11.2, 7.5], [13.7, 7.5], 'carpet'], [[14.9, 1.7], [16.6, 1.7], 'water'], [[5.2, 4.6], [3.6, 4.6], 'water']],
       obstacles: [[[12, 1.7], 0.1, 0.27]],
-      pads: [[[8, 1.7], 'turbo', 'spring', 'rocket'], [[12, 12.9], 'oil', 'turbo', 'spring'], [[7, 7.5], 'rocket', 'oil', 'turbo'], [[12.4, 4.6], 'spring', 'rocket', 'oil']]
+      pads: [[[8, 1.7], 'turbo', 'spring', 'rocket'], [[12, 12.9], 'spikes', 'turbo', 'spring'], [[7, 7.5], 'rocket', 'tape', 'turbo'], [[12.4, 4.6], 'bumper', 'fan', 'oil']]
     })
   ],
   makeshift: {

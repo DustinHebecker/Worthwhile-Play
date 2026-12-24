@@ -82,7 +82,7 @@ describe('formatTicks', () => {
 describe('letter keys', () => {
   it('leave browser shortcuts alone', () => {
     const { instance, q } = mount();
-    instance.newGame({ seed: 1 });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     const before = q('camera')!.textContent;
     const press = (init: KeyboardEventInit) => {
       const e = new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', bubbles: true, cancelable: true, ...init });
@@ -122,7 +122,7 @@ describe('automatic graphics', () => {
       let queue: ((now: number) => void)[] = [];
       const instance = createRcRacer(ctx.context, { createRenderer: r.factory, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
       mounted.push(instance);
-      instance.newGame({ seed: 1, begin: true });
+      instance.newGame({ seed: 1, begin: true, settings: {} });
       // Touch devices wait for a tap in the picture.
       ctx.context.root.querySelector<HTMLElement>('[data-testid="start"]')?.click();
       for (let i = 0, now = 1000; i < 12 / frame; i++) {
@@ -146,12 +146,13 @@ describe('automatic graphics', () => {
 });
 
 describe('view', () => {
-  it('shows the ready panel, then counts down from Start and drives with the arrow keys', () => {
+  it('opens with the menu, counts down from Start and drives with the arrow keys', () => {
     const { instance, q, f, key, ctx } = mount();
     instance.newGame({ seed: 1 });
-    expect(q('start')).not.toBeNull();
-    expect(q('hud-lap')!.textContent).toBe('Lap 1/5');
+    expect([q<HTMLElement>('menu')!.hidden, q<HTMLElement>('stage')!.hidden]).toEqual([false, true]);
     q('start')!.click();
+    expect([q<HTMLElement>('menu')!.hidden, q<HTMLElement>('stage')!.hidden]).toEqual([true, false]);
+    expect(q('hud-lap')!.textContent).toBe('Lap 1/5');
     expect(instance.serialize().phase).toBe('countdown');
     expect(q('countdown')!.textContent).toBe('3');
     const savesBefore = ctx.saveRequests();
@@ -170,7 +171,7 @@ describe('view', () => {
 
   it('saves at gates and at least every two seconds of driving', () => {
     const { instance, f, key, ctx } = mount();
-    instance.newGame({ seed: 1, begin: true });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     f.frames(3 * 60 + 2);
     const before = ctx.saveRequests();
     key('keydown', 'ArrowUp');
@@ -180,7 +181,7 @@ describe('view', () => {
 
   it('pauses with P (state unchanged, loop stopped), continues with the button', () => {
     const { instance, f, key, q } = mount();
-    instance.newGame({ seed: 2, begin: true });
+    instance.newGame({ seed: 2, begin: true, settings: {} });
     f.frames(3 * 60 + 10);
     key('keydown', 'p');
     const paused = instance.serialize();
@@ -195,7 +196,7 @@ describe('view', () => {
 
   it('host pause stops the race and resume does not restart it by itself', () => {
     const { instance, f, q } = mount();
-    instance.newGame({ seed: 2, begin: true });
+    instance.newGame({ seed: 2, begin: true, settings: {} });
     f.frames(200);
     instance.pause();
     const s = instance.serialize();
@@ -207,7 +208,7 @@ describe('view', () => {
 
   it('restores a running race paused, with an explanation, and does not change the state', () => {
     const { instance, f, q, root } = mount();
-    instance.newGame({ seed: 3, begin: true });
+    instance.newGame({ seed: 3, begin: true, settings: {} });
     f.frames(300);
     const saved = instance.serialize();
     const second = mount();
@@ -255,7 +256,7 @@ describe('view', () => {
 
   it('shows the position in a race and the standings at the finish', () => {
     const { instance, f, q, ctx } = mount();
-    instance.newGame({ seed: 5, settings: { mode: 'race', opponents: 3, laps: 3 } });
+    instance.newGame({ seed: 5, begin: true, settings: { mode: 'race', opponents: 3, laps: 3 } });
     expect(q('hud-place')!.textContent).toMatch(/^Position [1-4]\/4$/);
     const s = instance.serialize();
     const track = trackById(s.track);
@@ -263,6 +264,7 @@ describe('view', () => {
     const near: RaceState = {
       ...s,
       phase: 'running',
+      countdown: 0,
       tick: 1500,
       cars: [{ ...s.cars[0]!, lap: 3, nextGate: 0, lapEnds: [600, 1200], x: track.start.x, y: track.start.y, vx: track.start.dx * 5, vy: track.start.dy * 5 }, ...s.cars.slice(1).map((c) => ({ ...c, lap: 1, nextGate: 1 }))]
     };
@@ -302,14 +304,14 @@ describe('view', () => {
     expect(instance.serialize().rockets.length).toBe(1);
     // A newly taken booster is announced.
     await new Promise((r) => setTimeout(r, 40));
-    instance.newGame({ seed: 6, settings: { mode: 'time' } });
+    instance.newGame({ seed: 6, begin: true, settings: { mode: 'time' } });
     expect(q<HTMLElement>('pad-boost')!.hidden).toBe(true);
     expect(root.querySelector('[data-testid="live"]')).not.toBeNull();
   });
 
   it('cycles the camera with C and the button, remembering it per device', () => {
     const { instance, key, q, r, ctx } = mount();
-    instance.newGame({ seed: 1 });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     expect(q('camera')!.textContent).toBe('View: high');
     key('keydown', 'c');
     expect(q('camera')!.textContent).toBe('View: from above');
@@ -447,7 +449,7 @@ describe('view', () => {
 
   it('full screen: the button and F fill the screen and leave it; the choice is remembered', () => {
     const { instance, q, key, ctx } = mount();
-    instance.newGame({ seed: 1 });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     const isFull = () => q('stage')!.classList.contains('is-full');
     expect(isFull()).toBe(false);
     q('fullscreen')!.click();
@@ -461,7 +463,7 @@ describe('view', () => {
 
   it('in full screen the pause panel holds view, graphics and the way out, and they return below the picture', () => {
     const { instance, q, f, root } = mount();
-    instance.newGame({ seed: 1, begin: true });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     f.frames(20);
     q('fullscreen')!.click();
     q('pause-icon')!.click();
@@ -474,41 +476,41 @@ describe('view', () => {
     expect(q('continue-race')).not.toBeNull();
   });
 
-  it('fits the parts chosen on the start screen, names them in the settings and keeps them on reset', () => {
+  it('fits the parts chosen and keeps them on reset', () => {
     const { instance } = mount();
     const parts = { tyres: 'offroad', gearing: 'short', weight: 'heavy' };
-    instance.newGame({ seed: 9, settings: { mode: 'time', ...parts } });
+    instance.newGame({ seed: 9, begin: true, settings: { mode: 'time', ...parts } });
     expect(instance.serialize().mods).toEqual(parts);
-    expect(game.settingsOf!(instance.serialize())).toMatchObject(parts);
     instance.reset();
     expect(instance.serialize().mods).toEqual(parts);
-    instance.newGame({ seed: 9, settings: { mode: 'time', tyres: 'spikes', gearing: 3 } });
+    instance.newGame({ seed: 9, begin: true, settings: { mode: 'time', tyres: 'spikes', gearing: 3 } });
     expect(instance.serialize().mods).toEqual({ tyres: 'standard', gearing: 'standard', weight: 'standard' });
   });
 
-  it('applies start-screen settings and repeats them on reset', () => {
+  it('applies choices passed along with a start and repeats them on reset', () => {
     const { instance } = mount();
-    instance.newGame({ seed: 9, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2, boosters: 'random' } });
+    instance.newGame({ seed: 9, begin: true, difficulty: 'hard', settings: { car: 'truck', laps: 8, autoThrottle: true, mode: 'race', opponents: 2, boosters: 'random' } });
     const s = instance.serialize();
     expect([s.cars[0]!.car, s.laps, s.autoThrottle, s.mode, s.difficulty, s.cars.length, s.pickups]).toEqual(['truck', 8, true, 'race', 'hard', 3, 'random']);
     instance.reset();
-    expect(instance.serialize()).toEqual(s);
-    instance.newGame({ seed: 9, difficulty: 'mad', settings: { car: 'tank', laps: 2, mode: 'cup', opponents: 7 } });
+    expect(instance.serialize()).toEqual({ ...s, phase: 'ready', countdown: 0 });
+    expect(game.settingsOf!(s)).toEqual({ difficulty: 'hard' });
+    instance.newGame({ seed: 9, begin: true, difficulty: 'mad', settings: { car: 'tank', laps: 2, mode: 'cup', opponents: 7 } });
     const d = instance.serialize();
     expect([d.cars[0]!.car, d.laps, d.mode, d.difficulty, d.cars.length]).toEqual(['buggy', 5, 'race', 'medium', 4]);
-    instance.newGame({ seed: 9, settings: { mode: 'time', opponents: 3 } });
+    instance.newGame({ seed: 9, begin: true, settings: { mode: 'time', opponents: 3 } });
     expect(instance.serialize().cars).toHaveLength(1);
   });
 
   it('starts on the chosen track and names the surface under the car', () => {
     const { instance, q } = mount();
-    instance.newGame({ seed: 2, settings: { track: 'bathroom-3', mode: 'time' } });
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-3', mode: 'time' } });
     expect(instance.serialize().track).toBe('bathroom-3');
     expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
-    instance.newGame({ seed: 2, settings: { track: 'garden-3', mode: 'time' } });
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-3', mode: 'time' } });
     // The garden's start straight is the paved patio (the smooth reference floor): nothing to name.
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
-    instance.newGame({ seed: 2, settings: { track: 'kids-room-1-r1', mode: 'time' } });
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-1-r1', mode: 'time' } });
     expect(instance.serialize().track).toBe('kids-room-3');
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
   });
@@ -521,13 +523,13 @@ describe('view', () => {
       }
     });
     mounted.push(instance);
-    instance.newGame({ seed: 1 });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     expect(ctx.context.root.querySelector('[data-testid="no-webgl"]')!.textContent).toContain('WebGL');
   });
 
   it('disposes the renderer and the DOM', () => {
     const { instance, r, root } = mount();
-    instance.newGame({ seed: 1 });
+    instance.newGame({ seed: 1, begin: true, settings: {} });
     instance.dispose();
     mounted.pop();
     expect(r.calls.disposed).toBe(1);
@@ -541,21 +543,34 @@ describe('pictures in the HUD', () => {
     for (const kind of BOOSTERS) {
       const { instance, q } = mount();
       const s = newRace({ seed: 1, opponents: 1 });
-      instance.restore({ ...s, cars: s.cars.map((c) => ({ ...c, boost: { ...c.boost, held: kind } })) });
+      instance.restore({ ...s, phase: 'running', cars: s.cars.map((c) => ({ ...c, boost: { ...c.boost, held: kind } })) });
       for (const id of ['hud-booster', 'pad-boost']) expect(q(id)!.querySelector('svg')!.dataset.booster, id).toBe(kind);
       expect(q('hud-booster')!.textContent).toMatch(/^Booster: \w+$/);
       drawings.add(q('pad-boost')!.innerHTML.replace(/data-booster="\w+"/, ''));
-      instance.restore(s);
+      instance.restore({ ...s, phase: 'running' });
       expect(q('pad-boost')!.querySelector('svg')).toBeNull();
       expect(q<HTMLElement>('hud-booster')!.hidden).toBe(true);
     }
     expect(drawings.size).toBe(BOOSTERS.length);
   });
 
+  it('what acts on the car right now is named, whoever caused it', () => {
+    const { instance, q } = mount();
+    const s = newRace({ seed: 1, opponents: 1 });
+    const show = (o: object) => instance.restore({ ...s, phase: 'running', cars: s.cars.map((c, i) => (i ? c : { ...c, boost: { ...c.boost, ...o } })) });
+    show({ turbo: 5, bumper: 9 });
+    expect(q('hud-effects')!.textContent).toBe('TurboBumper');
+    expect(q('hud-effects')!.querySelectorAll('svg')).toHaveLength(2);
+    show({ slick: 5, stuck: 2, spikes: 3 });
+    expect(q('hud-effects')!.textContent).toBe('SpikesOilTape');
+    show({});
+    expect(q<HTMLElement>('hud-effects')!.hidden).toBe(true);
+  });
+
   it('the map shows the course and every car where it is, the player as an arrow in its direction', () => {
     const { instance, q } = mount();
     const s = newRace({ seed: 1, opponents: 3 });
-    instance.restore({ ...s, cars: s.cars.map((c, i) => ({ ...c, x: 5 + i, y: 1.4, h: Math.PI / 2 })) });
+    instance.restore({ ...s, phase: 'running', cars: s.cars.map((c, i) => ({ ...c, x: 5 + i, y: 1.4, h: Math.PI / 2 })) });
     const map = q('minimap')! as unknown as SVGSVGElement;
     const groups = [...map.querySelectorAll('g')];
     expect(groups).toHaveLength(4);
@@ -569,7 +584,7 @@ describe('pictures in the HUD', () => {
     expect(y).toBeLessThan(-bounds.maxY);
     expect(y + d).toBeGreaterThan(-bounds.minY);
     // Another track, another map.
-    instance.newGame({ seed: 1, settings: { track: 'garden-3', mode: 'time' } });
+    instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-3', mode: 'time' } });
     expect(q('minimap')!.querySelectorAll('g')).toHaveLength(1);
   });
 });

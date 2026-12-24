@@ -18,5 +18,6 @@ export const metadata: GameMetadata = {
   messages,
   // Computer drivers' skill in races (easy → hard): pace, corner speed and line only, never extra grip or speed.
   difficulties: ['easy', 'medium', 'hard'],
+  setupInGame: true,
   status: 'preview'
 };
