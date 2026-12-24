@@ -18,7 +18,8 @@ const takeOff = async (page: Page) => {
   await id(page, 'start').click();
   await expect(id(page, 'throw').or(id(page, 'countdown'))).toBeVisible();
   if (await id(page, 'throw').isVisible()) await id(page, 'throw').click();
-  await expect(id(page, 'overlay')).toBeHidden(SLOW);
+  // The last half second before the throw shows no number any more: only speed means that it flies.
+  await expect(id(page, 'hud-speed')).toHaveText(/[1-9]\d* km\/h/, SLOW);
 };
 /** Light graphics: chosen before the first 3D picture through the game's stored preference. */
 const light = (page: Page) => page.addInitScript(() => localStorage.setItem('wp:pref:rc-flight:quality', JSON.stringify('low')));
@@ -45,5 +46,4 @@ test('draws the place in 3D', async ({ page }) => {
   await takeOff(page);
   await expect(id(page, 'stage').locator('canvas')).toBeVisible();
   await expect(id(page, 'no-webgl')).toHaveCount(0);
-  await expect(id(page, 'hud-speed')).toHaveText(/[1-9]\d* km\/h/);
 });
