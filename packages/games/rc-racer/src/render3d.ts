@@ -54,7 +54,7 @@ import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from './gfx/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from './gfx/textures';
 import { addMakeshift } from './gfx/makeshift';
-import { groundHeight, heightAt, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { groundHeight, heightAt, SURFACES, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -87,6 +87,8 @@ export interface Dynamic {
   readonly oil?: readonly { readonly x: number; readonly y: number }[];
   /** Race clock in seconds: conveyor belts move with it. */
   readonly time?: number;
+  /** Results cover one side of a wide picture (or the lower half of a tall one): keep the car in the rest. */
+  readonly aside?: boolean;
   /** What each car drives on and whether it drives its turbo (traces and particles). */
   readonly grounds?: readonly SurfaceId[];
   readonly turbo?: readonly boolean[];
@@ -635,6 +637,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const look = new Vector3();
   let camInit = false;
   let eye = 0;
+  /** Where the view points: it turns into a bend a little later than the car, so steering looks as soft as it feels. */
+  let gaze = 0;
+  let aside = 0;
   let drawnOnce = false;
   let drawn = 0;
   let mode: CameraMode = options.camera;
@@ -668,9 +673,11 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     c.steer += (wanted - c.steer) * ease;
     c.roll += ((still ? 0 : Math.max(-0.12, Math.min(0.12, yaw * ahead * 0.0055))) - c.roll) * ease;
     c.pitch += ((still ? 0 : Math.max(-0.07, Math.min(0.07, push * 0.004))) - c.pitch) * ease;
-    const rough = ground && ground !== 'floor' && ground !== 'tiles' ? 1 : 0.25;
-    c.bob = still ? 0 : Math.sin((x * 31 + y * 27) * 1.7) * 0.0016 * rough * Math.min(1, Math.abs(ahead) / 2);
-    c.body.rotation.set(c.roll, 0, c.pitch);
+    // Bumps of the ground: the body hops and rocks, hardly on a floor, hard on gravel.
+    const rough = 0.12 + (ground ? SURFACES[ground].rough : 0);
+    const shaken = still || height > 0.02 ? 0 : rough * Math.min(1, Math.abs(ahead) / 2);
+    c.bob = (0.5 + 0.5 * Math.sin((x * 31 + y * 27) * 1.7)) * 0.012 * shaken;
+    c.body.rotation.set(c.roll + Math.sin((x * 23 - y * 29) * 1.9) * 0.05 * shaken, 0, c.pitch + Math.sin((x * 27 + y * 19) * 1.6) * 0.045 * shaken);
     c.body.position.y = c.bob;
     for (const w of c.wheels) {
       if (w.front) w.hub.rotation.y = c.steer;
@@ -789,7 +796,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       const up = v.up * k * (portrait && tilt ? 2.1 : 1);
       const ahead = v.ahead + (portrait && tilt ? 0.9 : 0);
       const follow = 1 - Math.exp(-(options.reducedMotion ? v.follow * 0.5 : v.follow) * dt);
-      const target = new Vector3(x - Math.cos(h) * back, floor + up, -(y - Math.sin(h) * back));
+      gaze = camInit && dt > 0 ? lerpAngle(gaze, h, 1 - Math.exp(-(mode === 'overhead' ? 5 : 9) * dt)) : h;
+      gaze -= Math.round(gaze / (2 * Math.PI)) * 2 * Math.PI;
+      const target = new Vector3(x - Math.cos(gaze) * back, floor + up, -(y - Math.sin(gaze) * back));
       if (!camInit) {
         camPos.copy(target);
         camInit = true;
@@ -797,16 +806,22 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       // Up and down slopes the view follows a little later than the car.
       eye += (floor - eye) * (camInit && dt > 0 && drawnOnce ? follow : 1);
       drawnOnce = true;
-      look.set(x + Math.cos(h) * ahead, eye, -(y + Math.sin(h) * ahead));
+      look.set(x + Math.cos(gaze) * ahead, eye, -(y + Math.sin(gaze) * ahead));
       camera.position.copy(camPos);
       // Overhead: the screen's "up" is the car's heading, so steering left still turns left on screen.
-      if (mode === 'overhead') camera.up.set(Math.cos(h), 0, -Math.sin(h));
+      if (mode === 'overhead') camera.up.set(Math.cos(gaze), 0, -Math.sin(gaze));
       else camera.up.set(0, 1, 0);
       camera.lookAt(look);
       const fov = 58 + (options.reducedMotion || mode === 'overhead' ? 0 : Math.min(10, speed * 1.3));
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * (options.reducedMotion ? 1 : Math.min(1, dt * 6));
         camera.updateProjectionMatrix();
+      }
+      const shift = dynamic.aside ? 1 : 0;
+      if (shift !== aside) {
+        aside += Math.sign(shift - aside) * Math.min(Math.abs(shift - aside), options.reducedMotion ? 1 : dt * 1.6);
+        if (aside > 0) camera.setViewOffset(1000, 1000, portrait ? 0 : 230 * aside, portrait ? 220 * aside : 0, 1000, 1000);
+        else camera.clearViewOffset();
       }
       for (const c of covers) {
         const hidden = hides(c, x, y, floor) || hides(c, x + Math.cos(h) * 1.2, y + Math.sin(h) * 1.2, floor);

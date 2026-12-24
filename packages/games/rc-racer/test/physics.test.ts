@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CARS, carSpec } from '../src/cars';
-import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DT, moveAll, NO_INPUT, PEAK_SLIP, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, type CarBody, type DriveInput } from '../src/physics';
+import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DRIFT_SPEED, DRIFT_STEER, DT, moveAll, NO_INPUT, PEAK_SLIP, shake, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, wantsDrift, type CarBody, type DriveInput } from '../src/physics';
 import { SURFACES, type Segment, type SurfaceId } from '../src/track';
 
 const body = (over: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...over });
@@ -153,13 +153,13 @@ describe('tyres', () => {
   } as const;
   it.each([
     ['buggy', 'floor', [3.4613, -0.7988, -0.0006, 1.8577, -0.6098, -0.5396]],
-    ['buggy', 'gravel', [2.6867, -1.0091, 0.0524, 2.2183, -0.5606, 0.9010]],
+    ['buggy', 'gravel', [2.3983, -0.8436, 0.0147, 2.1094, -0.5594, 0.8185]],
     ['buggy', 'water', [1.9800, -0.0791, -0.2122, 1.6555, -0.3518, -0.0021]],
     ['racer', 'floor', [2.9733, -0.7384, -0.0300, 1.5657, -0.5809, -0.6669]],
-    ['racer', 'gravel', [1.9919, -0.7102, 0.0365, 1.5177, -0.4138, 0.7829]],
+    ['racer', 'gravel', [1.7318, -0.5369, 0.0374, 1.3332, -0.3132, 0.6750]],
     ['racer', 'water', [1.2330, -0.0540, -0.2177, 0.7393, -0.1650, -0.0176]],
     ['truck', 'floor', [3.2380, -0.7627, 0.0126, 1.5247, -0.4615, -0.9913]],
-    ['truck', 'gravel', [2.6380, -1.1539, -0.0175, 1.9805, -0.5476, 0.6605]],
+    ['truck', 'gravel', [2.4707, -1.0266, -0.0622, 2.0301, -0.5999, 0.5898]],
     ['truck', 'water', [2.2079, -0.0918, -0.2315, 1.8312, -0.4270, 0.0509]]
   ] as const)('drive as tuned: %s on %s', (id, ground, end) => {
     const car = body();
@@ -352,5 +352,79 @@ describe('a nose against a wall', () => {
 
   it('leaves a car alone that touches the wall sideways or with its tail', () => {
     for (const h of [0, 0.7]) expect(against(h, 1)).toEqual({ turned: 0, w: 1 });
+  });
+});
+
+describe('brake and steering together', () => {
+  const slide = (id: 'buggy' | 'racer' | 'truck', ground: SurfaceId, steer: number, ticks: number, vx = 5) => {
+    const car = body({ vx });
+    let widest = 0;
+    let turned = 0;
+    for (let i = 0; i < ticks; i++) {
+      const before = car.h;
+      const input = { steer, throttle: 0, brake: 1 };
+      drive(car, carSpec(id), { ...input, drift: wantsDrift(car, input) }, SURFACES[ground], DT);
+      car.x += car.vx * DT;
+      car.y += car.vy * DT;
+      turned += Math.atan2(Math.sin(car.h - before), Math.cos(car.h - before));
+      const along = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
+      widest = Math.max(widest, Math.abs(Math.atan2(-car.vx * Math.sin(car.h) + car.vy * Math.cos(car.h), along)));
+    }
+    return { speed: Math.hypot(car.vx, car.vy), turned, widest };
+  };
+
+  it('is a slide: every car on every ground turns with its tail out, keeps rolling and never spins round', () => {
+    for (const id of ['buggy', 'racer', 'truck'] as const)
+      for (const ground of Object.keys(SURFACES) as SurfaceId[]) {
+        const r = slide(id, ground, 1, 60);
+        expect(r.speed, `${id} ${ground}`).toBeGreaterThan(1.3);
+        expect(r.widest, `${id} ${ground}`).toBeGreaterThan(0.25);
+        expect(r.widest, `${id} ${ground}`).toBeLessThan(0.6);
+        // Right is clockwise.
+        expect(r.turned, `${id} ${ground}`).toBeLessThan(-0.8);
+        expect(slide(id, ground, -1, 60).turned).toBeCloseTo(-r.turned, 9);
+      }
+  });
+
+  it('goes round tighter bends than steering alone, and further out the more it is steered', () => {
+    const plain = body({ vx: 5 });
+    for (let i = 0; i < 40; i++) drive(plain, carSpec('buggy'), { steer: 1, throttle: 1, brake: 0 }, SURFACES.floor, DT);
+    expect(slide('buggy', 'floor', 1, 40).turned).toBeLessThan(plain.h);
+    expect(slide('buggy', 'floor', 1, 40).widest).toBeGreaterThan(slide('buggy', 'floor', 0.5, 40).widest + 0.1);
+  });
+
+  it('needs both and some speed: the brake alone stops the car, and a slow one can still back out', () => {
+    expect(wantsDrift(body({ vx: 4 }), { steer: 1, throttle: 0, brake: 1 })).toBe(true);
+    expect(wantsDrift(body({ vx: 4 }), { steer: DRIFT_STEER, throttle: 0, brake: 1 })).toBe(true);
+    expect(wantsDrift(body({ vx: 4 }), { steer: 0.29, throttle: 0, brake: 1 })).toBe(false);
+    expect(wantsDrift(body({ vx: 4 }), { steer: 1, throttle: 0, brake: 0 })).toBe(false);
+    expect(wantsDrift(body({ vx: DRIFT_SPEED }), { steer: 1, throttle: 0, brake: 1 })).toBe(false);
+    // Speed along the nose counts.
+    expect(wantsDrift(body({ vy: 4, h: Math.PI / 2 }), { steer: -1, throttle: 0, brake: 1 })).toBe(true);
+    expect(wantsDrift(body({ vy: 4 }), { steer: -1, throttle: 0, brake: 1 })).toBe(false);
+    expect(slide('buggy', 'floor', 0, 40).speed).toBeLessThan(1.5);
+  });
+});
+
+describe('uneven ground', () => {
+  it('pushes the nose to and fro by its roughness and the speed, the same way at the same place, and never on a floor', () => {
+    const push = (o: Partial<CarBody>, rough: number) => {
+      const car = body(o);
+      shake(car, rough);
+      return car.w;
+    };
+    expect(push({ x: 1.3, y: 0.4, vx: 5 }, 0)).toBe(0);
+    const one = push({ x: 1.3, y: 0.4, vx: 2 }, 0.5);
+    expect(one).not.toBe(0);
+    expect(push({ x: 1.3, y: 0.4, vy: -2 }, 0.5)).toBe(one);
+    expect(push({ x: 1.3, y: 0.4, vx: 4 }, 0.25)).toBeCloseTo(one, 12);
+    expect(push({ x: 1.3, y: 0.4, vx: 60 }, 0.5)).toBeCloseTo(one * 3, 12);
+    const many = Array.from({ length: 2000 }, (_, i) => push({ x: (i * 0.37) % 9, y: (i * 0.53) % 7, vx: 6 }, 1));
+    expect(Math.max(...many)).toBeGreaterThan(0.5);
+    expect(Math.min(...many)).toBeLessThan(-0.5);
+    // No side is favoured.
+    expect(Math.abs(many.reduce((a, b) => a + b, 0) / many.length)).toBeLessThan(0.03);
+    expect(SURFACES.floor.rough + SURFACES.tiles.rough + SURFACES.carpet.rough).toBe(0);
+    expect(SURFACES.gravel.rough).toBe(Math.max(...Object.values(SURFACES).map((s) => s.rough)));
   });
 });

@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestContext } from '@wp/testing';
 import type { GameInstance } from '@wp/game-core';
-import { padPositions } from '../src/boosters';
+import { BOOSTERS, padPositions } from '../src/boosters';
 import game from '../src/index';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
-import { autoStartsLight, createRcRacer, formatTicks, keyOf, SAVE_EVERY } from '../src/view';
+import { autoStartsLight, BANNER_SECONDS, createRcRacer, formatTicks, keyOf, ROLL_SECONDS, SAVE_EVERY } from '../src/view';
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
@@ -238,7 +238,15 @@ describe('view', () => {
     expect(s.cars[0]!.lapEnds).toHaveLength(3);
     expect(ctx.results).toEqual([{ outcome: 'completed', stats: { timeMs: Math.round((s.tick * 1000) / 60), bestLapMs: Math.round(((s.tick - 1200) * 1000) / 60) } }]);
     expect(s.tick - 1200).toBeLessThan(600);
+    // First the news alone, then the results beside the car that rolls on; the saved race stays as it was.
+    expect(q('finish-banner')!.textContent).toBe('Finish!');
+    expect(q('results')).toBeNull();
+    f.frames(Math.ceil(BANNER_SECONDS * 60) + 1);
     expect(q('results')!.textContent).toContain('Finish!');
+    expect(f.pending()).toBeGreaterThan(0);
+    f.frames(Math.ceil(ROLL_SECONDS * 60));
+    expect(f.pending()).toBe(0);
+    expect(instance.serialize()).toEqual(s);
     expect(q('lap-list')!.children).toHaveLength(3);
     f.frames(30);
     instance.restore(s);
@@ -262,6 +270,7 @@ describe('view', () => {
     q('continue-race')!.click();
     f.frames(30);
     expect(instance.serialize().phase).toBe('finished');
+    f.frames(Math.ceil(BANNER_SECONDS * 60) + 1);
     expect(q('result-place')!.textContent).toBe('Place 1 of 4');
     expect(q('standings')!.children).toHaveLength(4);
     expect(q('standings')!.children[0]!.textContent).toMatch(/^You \(Buggy\)/);
@@ -523,5 +532,44 @@ describe('view', () => {
     mounted.pop();
     expect(r.calls.disposed).toBe(1);
     expect(root.childElementCount).toBe(0);
+  });
+});
+
+describe('pictures in the HUD', () => {
+  it('the held booster is shown as its own picture, in the HUD beside its name and on the button', () => {
+    const drawings = new Set<string>();
+    for (const kind of BOOSTERS) {
+      const { instance, q } = mount();
+      const s = newRace({ seed: 1, opponents: 1 });
+      instance.restore({ ...s, cars: s.cars.map((c) => ({ ...c, boost: { ...c.boost, held: kind } })) });
+      for (const id of ['hud-booster', 'pad-boost']) expect(q(id)!.querySelector('svg')!.dataset.booster, id).toBe(kind);
+      expect(q('hud-booster')!.textContent).toMatch(/^Booster: \w+$/);
+      drawings.add(q('pad-boost')!.innerHTML.replace(/data-booster="\w+"/, ''));
+      instance.restore(s);
+      expect(q('pad-boost')!.querySelector('svg')).toBeNull();
+      expect(q<HTMLElement>('hud-booster')!.hidden).toBe(true);
+    }
+    expect(drawings.size).toBe(BOOSTERS.length);
+  });
+
+  it('the map shows the course and every car where it is, the player as an arrow in its direction', () => {
+    const { instance, q } = mount();
+    const s = newRace({ seed: 1, opponents: 3 });
+    instance.restore({ ...s, cars: s.cars.map((c, i) => ({ ...c, x: 5 + i, y: 1.4, h: Math.PI / 2 })) });
+    const map = q('minimap')! as unknown as SVGSVGElement;
+    const groups = [...map.querySelectorAll('g')];
+    expect(groups).toHaveLength(4);
+    // North up: y points up in the world and down in the picture.
+    expect(groups.map((g) => g.getAttribute('transform'))).toEqual(['translate(6 -1.4)', 'translate(7 -1.4)', 'translate(8 -1.4)', 'translate(5 -1.4) rotate(-90)']);
+    expect(groups.map((g) => g.textContent)).toEqual(['1', '2', '3', '']);
+    const [x, y, w, d] = map.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
+    const { bounds } = trackById(s.track);
+    expect(x).toBeLessThan(bounds.minX);
+    expect(x + w).toBeGreaterThan(bounds.maxX);
+    expect(y).toBeLessThan(-bounds.maxY);
+    expect(y + d).toBeGreaterThan(-bounds.minY);
+    // Another track, another map.
+    instance.newGame({ seed: 1, settings: { track: 'garden-2', mode: 'time' } });
+    expect(q('minimap')!.querySelectorAll('g')).toHaveLength(1);
   });
 });

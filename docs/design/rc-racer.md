@@ -583,3 +583,28 @@ way of §26. Each has something to climb or jump off, to pass under and to drive
 - **Old layouts**: all eight are `legacy` in `environments/old/`; saved races resume there. A truck or changed gearing in such a race
   drives with the new values.
 - **Size of the file**: 233 kB gzip (was 212).
+
+## 28. R14 as built (2026-12-24): softer to drive, a calm finish, map and booster pictures
+
+Owner after testing on a phone, 2026-12-24, points 1–5, 8 and 10 of twelve: "Beim lenken und bremsen gleichzeitig sollte man leicht
+driften und nicht stehen bleiben." "Beim berühren von Bande und Hindernissen wird das Fahrzeug stark ausgebremst, der Effekt sollte
+etwas schwächer sein." "Die Steuerung/Lenkung ist sehr hart, ggf. Kann man das etwas moderieren." "Auch der Untergrund sollte einen
+Effekt auf das Fahrverhalten haben." "Das Ende von rennen wirkt sehr abrupt, vll sollte das Fahrzeug langsam Computer gesteuert weiter
+fahren während die Statistiken eingeblendet werden." "Während des rennen sollte man auf einer Mini map die Strecke und andere Fahrer
+sehen." "Gesammelte Gimmicks sollten als Bild angezeigt werden, damit man weiß was man hat."
+
+- **Drift** (`wantsDrift`, `DRIFT`): brake and at least 30 % steering above 1.3 m/s make a slide. The tail comes out to about 24° at
+  full lock and is held there, the motor keeps the car rolling. From 5 m/s a buggy turns 110° in 0.7 s and leaves with 2.9 m/s;
+  before, it stood still after 0.4 s. The brake alone stops as before. For the player only; computer drivers do not use it.
+- **Barriers**: friction halved (`WALL_FRICTION` 0.35).
+- **Steering**: full lock takes 0.24 s instead of 0.16 and the first part of the way gives less (`steerCurve`). The view turns into
+  a bend a little later than the car. A slower wheel (0.30 s) made the two-thumb test driver bump twice as often.
+- **Ground**: loose kinds hold less than before (gravel 0.55, leaves 0.46, mud 0.42, dust 0.66). New `rough`: bumps push the nose to and fro
+  and rock the body, hard on gravel, not at all on floor, tiles and carpet.
+- **Finish** (`cruise`): the news first, the results 1.6 s later beside the car, which the computer drives on calmly for 20 s. The
+  others finish and the table follows. View only: the saved race stays as it was at the line.
+- **Map** (`minimap.ts`): course, start line, the player as an arrow, the others as numbered dots. North stays up. Decoration for
+  screen readers; the position is in the HUD as text.
+- **Boosters** (`icons.ts`): one drawing each, in the HUD beside the name and on the button.
+- **Tests**: the two-thumb driver uses the new wheel and steers out of turns a little earlier, as a person would. The garage rule
+  "no choice is quicker on every track" now means noticeably quicker (more than half a per cent).
