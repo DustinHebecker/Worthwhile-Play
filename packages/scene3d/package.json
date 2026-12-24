@@ -1,0 +1,18 @@
+{
+  "name": "@wp/scene3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./batch": "./src/batch.ts",
+    "./fullscreen": "./src/fullscreen.ts",
+    "./sky": "./src/sky.ts",
+    "./textures": "./src/textures.ts"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0"
+  }
+}

@@ -1,6 +1,6 @@
 # 0023 — RC Flyer: own six-degree-of-freedom flight model, places as solids with distances, three.js in the game chunk
 
-Status: Proposed (2026-12-24, for the orchestrator's review). Design: `docs/design/rc-flight.md`.
+Status: Accepted (2026-12-24, orchestrator review of #192). Design: `docs/design/rc-flight.md`.
 
 ## Context
 The owner asked for a simulation of remote-controlled model aircraft with four modes (free, stunt, race, timed) in ten places. Unlike
@@ -17,8 +17,9 @@ determinism, exact resume at any moment, offline play and a light shell; untrain
 4. **Harmless mishaps**: tumble, then set back to a recently free spot. No damage, no lives.
 5. **three.js 0.188.0 (MIT, reviewed in ADR 0022)** in the lazy chunk only; all geometry and textures made in code.
 6. **State** is plain JSON; view, controls and graphics are device preferences. `setupInGame` with `settings: []` (ADR 0017 amendment).
-7. **Own package, copies instead of imports.** Games do not import each other. Texture, batching, sky and full-screen modules are copied
-   from RC-Racer in separate files, so that they can move to a shared package if the orchestrator decides so.
+7. **Shared drawing code in `packages/scene3d`** (`@wp/scene3d`, owned by the orchestrator): textures, batching, sky and full screen, taken
+   from RC-Racer and used by both games. Separate entry points and no index, so that rules can use the noise function without loading
+   three.js. Renderer set-up, quality steps and key handling stay in each game until they are proven to be the same.
 
 ## Alternatives considered
 - Moments of inertia and aerodynamic derivatives per surface: closer to real models, but hard to tune, and hardly noticeable at toy scale.
@@ -30,5 +31,5 @@ determinism, exact resume at any moment, offline play and a light shell; untrain
 + Physics and rules are testable without WebGL; new places need no new collision code.
 − Shapes outside the four solids must be composed or need a new kind with its own distance.
 − Rates instead of moments: spins and snap rolls are only suggested.
-− Two copies of the graphics modules (about 650 lines) until a shared package exists.
+− A change in `@wp/scene3d` changes the pictures of both games; both must be looked at.
 − Saves are exact on the same browser engine only.

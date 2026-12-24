@@ -8,7 +8,7 @@ import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boosters';
 import { CAR_COLOURS, carSpec } from './cars';
 import { audioConstructor, createRaceAudio, SAMPLE_MS, SOUND_LEVELS, type SoundLevel } from './audio';
-import { createFullScreen } from './fullscreen';
+import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { boosterIcon } from './icons';
 import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';

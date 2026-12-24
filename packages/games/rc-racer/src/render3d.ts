@@ -47,12 +47,12 @@ import { FAN_RADIUS, OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters
 import type { CarSpec } from './cars';
 import { STANDARD_MODS, type Mods } from './garage';
 import type { Environment } from './environments';
-import { bar, Batch, drum, softBox } from './gfx/batch';
+import { bar, Batch, drum, softBox } from '@wp/scene3d/batch';
 import { buildCar } from './gfx/car';
 import { free, Grains, TyreMarks } from './gfx/effects';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
-import { drawSky } from './gfx/sky';
-import { drawLook, drawNormals, FINISH, hash, type Look } from './gfx/textures';
+import { drawSky } from '@wp/scene3d/sky';
+import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
 import { addMakeshift } from './gfx/makeshift';
 import { whereIs } from './mishap';
 import { groundHeight, heightAt, levelAt, SURFACES, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
