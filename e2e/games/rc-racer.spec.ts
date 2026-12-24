@@ -16,7 +16,12 @@ interface SavedRace {
 type Choices = Readonly<Record<string, string | number | boolean>>;
 /** Where a choice is made in the game's own menu (ADR 0017 opt-out: the host shows no settings for this game). */
 const PAGE: Readonly<Record<string, string>> = { mode: 'home', track: 'home', car: 'garage', tyres: 'garage', gearing: 'garage', weight: 'garage' };
-const startFromMenu = async (page: Page, choices: Choices = {}) => {
+/**
+ * Light graphics unless a test asks for others: software WebGL on a busy CI machine draws the high level at one or two
+ * frames per second, and the race clock moves at most 0.1 s per frame.
+ */
+const startFromMenu = async (page: Page, wanted: Choices = {}) => {
+  const choices: Choices = { quality: 'low', ...wanted };
   await expect(id(page, 'menu')).toBeVisible();
   for (const at of ['home', 'garage', 'options']) {
     const here = Object.entries(choices).filter(([k]) => (PAGE[k] ?? 'options') === at);
@@ -42,8 +47,8 @@ const expectResumeAfterReload = (page: Page, act: (p: Page) => Promise<void>, ch
   });
 // The race clock moves at most 0.1 s per frame, so with few frames per second (software WebGL on a busy CI machine) a race
 // takes longer than its own time. Wait for what the race shows, never for a stretch of real time.
-const SLOW = { timeout: 45_000 };
-test.describe.configure({ timeout: 120_000 });
+const SLOW = { timeout: 75_000 };
+test.describe.configure({ timeout: 180_000 });
 /** By touch the race waits for a tap once the picture fills the screen; with a keyboard it counts down at once. */
 const tapStart = async (page: Page) => {
   const start = id(page, 'start');
@@ -96,7 +101,8 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
 });
 
 test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidden', async ({ page }) => {
-  await startRace(page, { mode: 'time', car: 'truck', laps: 3, autoThrottle: true });
+  // What a computer with a mouse gets by itself (automatic: high first, lower if the frames are slow).
+  await startRace(page, { mode: 'time', car: 'truck', laps: 3, autoThrottle: true, quality: 'auto' });
   await expect(id(page, 'no-webgl')).toHaveCount(0);
   await expect(root(page).locator('canvas')).toBeVisible();
   await raceStarts(page);
