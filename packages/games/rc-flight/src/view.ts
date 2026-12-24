@@ -422,6 +422,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const key = [state.phase, after !== null && circled < BANNER_SECONDS, after?.rivals.map((r) => r.gates.length).join(), paused, restored, count(), upright(), full.active, touch, webglFailed].join('|');
     if (key === overlayKey) return;
     overlayKey = key;
+    // Which button had the focus before the overlay is drawn anew.
+    const had = overlay.contains(document.activeElement) ? document.activeElement?.getAttribute('data-testid') : null;
+    const focus = overlay.querySelector('[data-testid="banner"]') ? 'again' : had;
     clear(overlay);
     if (tools.parentElement !== container) stage.after(tools);
     overlay.hidden = false;
@@ -438,7 +441,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     }
     if (state.phase === 'finished') {
       if (after) overlay.classList.add('is-aside');
-      return panel(
+      panel(
         t(hasFinished(state) ? 'finished.course' : 'finished.title'),
         ...results(),
         h('p', { 'data-testid': 'result' }, ...outcome(), t('finished.landings', { count: state.landings }), h('br', {}), t('finished.mishaps', { count: state.mishaps })),
@@ -452,6 +455,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
           menu.querySelector<HTMLElement>('[data-testid="start"]')?.focus();
         }))
       );
+      // When the results take the banner's place, the keyboard goes on from there. A redrawn table leaves the focus where it was.
+      if (after && focus) overlay.querySelector<HTMLElement>(`[data-testid="${focus}"]`)?.focus();
+      return;
     }
     if (paused)
       return panel(

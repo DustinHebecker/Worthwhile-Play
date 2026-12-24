@@ -155,6 +155,7 @@ export const bridges: PlaceDef = {
   wind: [1.4, 0.6, 0],
   gust: 0.8,
   course,
+  edition: 2,
   passages: [
     ...[-16, 0, 16].map((d) => ({ p: [CROSSINGS.stone, riverAt(CROSSINGS.stone) + d, 4.4], h: 0, r: 6 }) as const),
     { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 5], h: 0, r: 11 },

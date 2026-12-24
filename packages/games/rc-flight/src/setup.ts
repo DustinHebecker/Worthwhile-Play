@@ -4,7 +4,7 @@ import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
 import { PLANE_IDS, type PlaneId } from './planes';
-import { hasFinished, MODES, PLACE_IDS, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
+import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export interface Setup {
   readonly place: PlaceId;
@@ -26,7 +26,7 @@ export const setupOf = ({ place, mode, plane, assist, skill, rivals }: FlightSta
 
 /** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place. */
 export type Best = Readonly<Record<string, number>>;
-const keyOf = (s: Pick<Setup, 'place' | 'plane'>): string => `${s.place}/${s.plane}`;
+const keyOf = (s: Pick<Setup, 'place' | 'plane'>): string => `${s.place}@${placeOf(s.place).edition}/${s.plane}`;
 export const bestOf = (best: Best, s: Pick<Setup, 'place' | 'plane'>): number | null => best[keyOf(s)] ?? null;
 export function readBest(value: unknown): Best {
   if (!isRecord(value)) return {};

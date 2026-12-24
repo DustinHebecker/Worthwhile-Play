@@ -24,6 +24,8 @@ export interface PlaceDef {
   readonly gust: number;
   /** Gates in their order, for timed flights and races. */
   readonly course: readonly Gate[];
+  /** Raised when gates move: times flown before cannot be compared. (Another number or order of gates also needs a new state version.) */
+  readonly edition: number;
   /** Narrow ways through things, for stunt flying; they count in both directions. */
   readonly passages: readonly Gate[];
   /** Viewpoint of its picture in the menu. */

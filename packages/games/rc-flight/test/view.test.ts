@@ -246,9 +246,10 @@ describe('timed flight', () => {
     const drawn = m.calls.renders;
     m.frames(BANNER_SECONDS * 60 + 5);
     expect(m.q('result')!.textContent).toContain('Your first time here');
+    expect(document.activeElement).toBe(m.q('again'));
     expect(m.calls.renders).toBeGreaterThan(drawn + 60);
     expect(m.instance.serialize()).toEqual(s);
-    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/glider': s.gates[12] });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': s.gates[12] });
   });
   it('compares with the best time and keeps the better one', () => {
     const m = mount();
@@ -258,7 +259,7 @@ describe('timed flight', () => {
     m.q('continue-flight')!.click();
     m.frames(RESUME_SECONDS * 60 + 200);
     expect(m.q('result')!.textContent).toContain(`Your best time here: ${formatClock(first)}`);
-    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/glider': first });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': first });
   });
 });
 
@@ -292,8 +293,11 @@ describe('race and stunt flying', () => {
     expect(m.q('result-place')!.textContent).toBe('Place 1 of 2');
     expect(m.q('table')!.textContent).toContain('still flying, gate 13');
     expect(m.ctx.results[0]!.stats).toMatchObject({ place: 1, pilots: 2 });
+    m.q('to-menu')!.focus();
     m.frames(400);
     expect(m.q('table')!.textContent).not.toContain('still flying');
+    // The table was drawn anew; the focus stays on the button chosen.
+    expect(document.activeElement).toBe(m.q('to-menu'));
   });
   it('offers more help for stunt flying and explains what was recognised', async () => {
     const m = mount();

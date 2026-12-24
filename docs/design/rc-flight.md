@@ -163,7 +163,9 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
   No catching up by gifts. A missed gate is flown again.
 - Aircraft do not touch each other. At this scale contact would mostly be bad luck.
 - After two mishaps before the same gate an aircraft is set down half-way to it, the player's too, so that nobody gets stuck.
-- The race's place is the only thing kept besides the best time, which counts together with timed flights.
+- Of a race only the time is kept; it counts together with timed flights.
+- The first gate moved 7 m towards the start, so that four aircraft reach it. `PlaceDef.edition` is part of the key of best times: those from
+  before are not compared any more. Number and order of the gates are unchanged, so saved timed flights go on.
 
 **Stunt flying** (`figures.ts`)
 - Two minutes. Between two moments of calm flight (0.3 s nearly level) the turning is summed up: nose-up angle and roll angle. What comes near
