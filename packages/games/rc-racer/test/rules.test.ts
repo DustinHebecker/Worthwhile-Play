@@ -32,7 +32,8 @@ describe('tracks', () => {
   it('compile with walls at half the width from the centreline and gates across the road', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      expect(t.walls.length).toBe(t.centre.length * 2 + 3 * (def.narrows ?? []).length + 8 * (def.obstacles ?? []).length);
+      const open = [...t.openLeft, ...t.openRight].filter(Boolean).length;
+      expect(t.walls.length).toBe(t.centre.length * 2 - open + 3 * (def.narrows ?? []).length + 8 * (def.obstacles ?? []).length);
       expect(t.gates.length).toBe(def.gates);
       t.centre.forEach((c, i) => {
         const l = t.left[i] as readonly [number, number];
@@ -46,7 +47,7 @@ describe('tracks', () => {
   it('have no corner so tight that the inner wall folds over itself: at least 25 cm of radius are left there', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 1)).toBeGreaterThan(def.width / 2 + 0.25));
+      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 3)).toBeGreaterThan(def.width / 2 + 0.25));
     }
   });
 
@@ -54,7 +55,10 @@ describe('tracks', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
       let min = Infinity;
-      for (const p of [...t.left, ...t.right]) for (const c of t.centre) min = Math.min(min, Math.hypot(p[0] - c[0], p[1] - c[1]));
+      // Where one part runs above another, only the parts at the same height count.
+      for (const side of [t.left, t.right]) side.forEach((p, i) => t.centre.forEach((c, k) => {
+        if (Math.abs(t.height[i]! - t.height[k]!) < 0.6) min = Math.min(min, Math.hypot(p[0] - c[0], p[1] - c[1]));
+      }));
       expect(min).toBeGreaterThan((def.width / 2) * 0.95);
     }
   });

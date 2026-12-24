@@ -1,0 +1,143 @@
+/**
+ * Lays a track from a drawing: corners with radii, and everything on it at places given as points of the plan (or as metres
+ * from the start, where the road passes the same point twice). The result is plain track data; points are rounded to
+ * millimetres, so it is the same on every engine.
+ */
+import type { PadDef } from './boosters';
+import type { SurfaceId, TrackDef, Vec2 } from './track';
+
+/** A place on the road: the point of the centreline nearest to (x, y), or metres from the start line. */
+export type Pos = number | Vec2;
+type Kind = PadDef['kind'];
+
+export interface Plan extends Pick<TrackDef, 'id' | 'width' | 'gates' | 'base' | 'pace' | 'layered' | 'surfaces' | 'belts'> {
+  /** Corner points in driving order with the radius of the bend there. */
+  readonly corners: readonly (readonly [number, number, number])[];
+  readonly start: Vec2;
+  /** Height of the road at places, even slopes in between; the same place twice is a step. */
+  readonly heights?: readonly (readonly [Pos, number])[];
+  readonly open?: readonly (readonly [Pos, Pos, 1 | -1 | 0])[];
+  readonly pits?: readonly (readonly [Pos, Pos])[];
+  readonly banks?: readonly (readonly [Pos, Pos, number])[];
+  readonly floors?: readonly (readonly [Pos, Pos, SurfaceId])[];
+  readonly ramps?: readonly (readonly [Pos, number, number])[];
+  readonly obstacles?: readonly (readonly [Pos, number, number])[];
+  /** Rows of three pads: place, boosters from left to right. */
+  readonly pads: readonly (readonly [Pos, Kind, Kind, Kind])[];
+}
+
+/** Metres between the points that are kept; the compiled track has four samples for each. */
+const STEP = 0.4;
+const PER = 4;
+
+/** The line through the corners: straights and arcs, a point every centimetre. */
+function outline(corners: Plan['corners']): Vec2[] {
+  const n = corners.length;
+  /** How far each bend reaches along its two sides, and how long the side to the next corner is. */
+  const cuts: [number, number][] = [];
+  const arcs = corners.map((c, i) => {
+    const [x, y, r] = c;
+    const [px, py] = corners[(i + n - 1) % n] as Plan['corners'][number];
+    const [qx, qy] = corners[(i + 1) % n] as Plan['corners'][number];
+    const la = Math.hypot(px - x, py - y);
+    const lb = Math.hypot(qx - x, qy - y);
+    const a = [(px - x) / la, (py - y) / la] as const;
+    const b = [(qx - x) / lb, (qy - y) / lb] as const;
+    const angle = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
+    const cut = r / Math.tan(angle / 2);
+    if (cut > Math.min(la, lb)) throw new Error(`corner ${i}: radius ${r} does not fit`);
+    cuts.push([cut, lb]);
+    const mid = [a[0] + b[0], a[1] + b[1]] as const;
+    const lm = Math.hypot(mid[0], mid[1]);
+    const d = r / Math.sin(angle / 2);
+    const centre = [x + (mid[0] / lm) * d, y + (mid[1] / lm) * d] as const;
+    const from = Math.atan2(y + a[1] * cut - centre[1], x + a[0] * cut - centre[0]);
+    let turn = Math.atan2(y + b[1] * cut - centre[1], x + b[0] * cut - centre[0]) - from;
+    turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+    const k = Math.max(2, Math.ceil((Math.abs(turn) * r) / 0.01));
+    return Array.from({ length: k + 1 }, (_, j): Vec2 => [centre[0] + r * Math.cos(from + (turn * j) / k), centre[1] + r * Math.sin(from + (turn * j) / k)]);
+  });
+  cuts.forEach(([cut, side], i) => {
+    if (cut + (cuts[(i + 1) % n] as [number, number])[0] > side + 1e-9) throw new Error(`corners ${i} and ${(i + 1) % n}: the radius of both does not fit`);
+  });
+  return arcs.flatMap((arc, i) => {
+    const p = arc[arc.length - 1] as Vec2;
+    const q = (arcs[(i + 1) % n] as Vec2[])[0] as Vec2;
+    const k = Math.max(1, Math.floor(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.01));
+    return [...arc, ...Array.from({ length: k - 1 }, (_, j): Vec2 => [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k])];
+  });
+}
+
+/** Sample (0.1 m steps) of a place on a line of points `STEP` apart. */
+export function sampleOf(points: readonly Vec2[], pos: Pos): number {
+  const n = points.length * PER;
+  if (typeof pos === 'number') return ((Math.round((pos / STEP) * PER) % n) + n) % n;
+  let best = 0;
+  let bestD = Infinity;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length] as Vec2;
+    for (let k = 0; k < PER; k++) {
+      const d = Math.hypot(p[0] + ((q[0] - p[0]) * k) / PER - pos[0], p[1] + ((q[1] - p[1]) * k) / PER - pos[1]);
+      if (d < bestD) {
+        bestD = d;
+        best = i * PER + k;
+      }
+    }
+  });
+  return best;
+}
+
+export function layTrack(plan: Plan): TrackDef {
+  const line = outline(plan.corners);
+  let first = 0;
+  line.forEach((p, i) => {
+    const q = line[first] as Vec2;
+    if (Math.hypot(p[0] - plan.start[0], p[1] - plan.start[1]) < Math.hypot(q[0] - plan.start[0], q[1] - plan.start[1])) first = i;
+  });
+  const ring = [...line.slice(first), ...line.slice(0, first)];
+  const run = [0];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length] as Vec2;
+    run.push((run[i] as number) + Math.hypot(q[0] - p[0], q[1] - p[1]));
+  });
+  const total = run[ring.length] as number;
+  const n = Math.round(total / STEP);
+  const points: Vec2[] = [];
+  for (let k = 0, j = 0; k < n; k++) {
+    const s = (k * total) / n;
+    while ((run[j + 1] as number) < s) j++;
+    const [p, q] = [ring[j], ring[(j + 1) % ring.length]] as [Vec2, Vec2];
+    const f = (s - (run[j] as number)) / Math.max(1e-9, (run[j + 1] as number) - (run[j] as number));
+    const mm = (v: number) => Math.round(v * 1000) / 1000;
+    points.push([mm(p[0] + (q[0] - p[0]) * f), mm(p[1] + (q[1] - p[1]) * f)]);
+  }
+  const m = n * PER;
+  const at = (pos: Pos) => sampleOf(points, pos);
+  /** A stretch; one over the start line ends behind the last sample. */
+  const stretch = (a: Pos, b: Pos) => {
+    const [from, to] = [at(a), at(b)];
+    return { from, to: to > from ? to : to + m };
+  };
+  const heights: [number, number][] = [];
+  for (const [pos, z] of plan.heights ?? []) {
+    const s = at(pos);
+    const last = heights[heights.length - 1];
+    heights.push([last && last[0] >= s ? last[0] + 1 : s, z]);
+  }
+  const apart = plan.width * 0.28;
+  const { corners: _c, start: _s, heights: _h, ...rest } = plan;
+  return {
+    ...rest,
+    samplesPerSpan: PER,
+    points,
+    ...(heights.length ? { profile: heights } : {}),
+    open: (plan.open ?? []).map(([a, b, side]) => ({ ...stretch(a, b), side })),
+    // The face at the far end belongs to the gap: whoever stops there has not made it.
+    pits: (plan.pits ?? []).map(([a, b]) => ({ ...stretch(a, b), to: stretch(a, b).to + 2 })),
+    banks: (plan.banks ?? []).map(([a, b, tan]) => ({ ...stretch(a, b), tan })),
+    floors: (plan.floors ?? []).map(([a, b, surface]) => ({ ...stretch(a, b), surface })),
+    ramps: (plan.ramps ?? []).map(([pos, length, height]) => ({ sample: at(pos), length, height })),
+    obstacles: (plan.obstacles ?? []).map(([pos, offset, radius]) => ({ sample: at(pos), offset, radius })),
+    pads: plan.pads.flatMap(([pos, ...kinds]) => kinds.map((kind, i) => ({ sample: at(pos), offset: (1 - i) * apart, kind })))
+  };
+}

@@ -1,0 +1,37 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { autopilot, SKILLS } from '../src/ai';
+import { NO_BOOST } from '../src/boosters';
+import { NO_INPUT } from '../src/physics';
+import { isValidState, RACE_TRACK_IDS, specOf, step, trackById } from '../src/rules';
+import { at, started } from './drive';
+
+/** Hundreds of drives with every mistake there is: seconds, far more under mutation instrumentation, so a slow suite (ADR 0021). */
+describe('falling, rolling over and getting back', () => {
+  it('whatever the player does, on any track: the state stays valid and the car comes back to the road (property)', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...RACE_TRACK_IDS), fc.nat(700), fc.array(fc.record({ steer: fc.constantFrom(-1, 0, 1), brake: fc.constantFrom(0, 0, 1), ticks: fc.integer({ min: 5, max: 60 }) }), { minLength: 3, maxLength: 8 }), fc.boolean(), fc.boolean(), (id, from, moves, spring, back) => {
+        const t = trackById(id);
+        let sample = from % t.centre.length;
+        // Not over a gap and not inside an obstacle, where no car can get.
+        const taken = (i: number) => t.pit[i] || t.obstacles.some((o) => Math.hypot(o.x - t.centre[i]![0], o.y - t.centre[i]![1]) < o.radius + 0.3);
+        while (taken(sample)) sample = (sample + 1) % t.centre.length;
+        let r = started(id, at(id, sample, 0, 4));
+        if (spring) r = { ...r, cars: [{ ...r.cars[0]!, boost: { ...NO_BOOST, held: 'spring' } }] };
+        for (const m of moves) for (let i = 0; i < m.ticks; i++) r = step(r, { steer: m.steer, throttle: m.brake ? 0 : 1, brake: m.brake, boost: true });
+        if (back) for (let i = 0; i < 600; i++) r = step(r, { ...NO_INPUT, steer: Math.sin(i / 50) * 0.3, brake: 1 });
+        expect(isValidState(r), id).toBe(true);
+        // Let the computer take over: within ten seconds the car is on the road and gets on.
+        const gate = r.cars[0]!.nextGate;
+        let passed = false;
+        for (let i = 0; i < 600 && !passed; i++) {
+          r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t, SKILLS.easy));
+          passed = r.cars[0]!.nextGate !== gate;
+        }
+        expect(passed, `${id} from ${sample}`).toBe(true);
+        expect(isValidState(r), id).toBe(true);
+      }),
+      { numRuns: 300 }
+    );
+  }, 120_000);
+});

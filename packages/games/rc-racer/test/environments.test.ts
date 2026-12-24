@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS } from '../src/environments';
-import { compileTrack, heightAt, surfaceAt, SURFACES } from '../src/track';
+import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
 
 /** Distance from point (px, py) to an axis-aligned rectangle centred at (x, y) with size w × d (0 inside). */
@@ -29,27 +29,30 @@ describe('environments', () => {
   });
 
   it('keep every prop off the road and its barrier (footprint, rotation ignored with a margin)', () => {
+    const inTheWay = new Set<string>();
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks) {
         const t = compileTrack(def);
         for (const p of env.props) {
           const margin = (p.rot ? Math.max(p.w, p.d) * 0.25 : 0) + 0.04;
           t.centre.forEach((c, i) => {
-            if (rectDistance(c[0], c[1], p.x, p.y, p.w, p.d) > def.width) return;
+            // Nobody drives through a gap, and a film of water or a painted key is no obstacle.
+            if (t.pit[i] || (p.z ?? 0) + p.h < 0.025 || rectDistance(c[0], c[1], p.x, p.y, p.w, p.d) > def.width) return;
             const g = t.tangent[i]!;
             for (let k = -6; k <= 6; k++) {
               const off = (k / 6) * (def.width / 2 + 0.06);
               const [x, y] = [c[0] - g[1] * off, c[1] + g[0] * off];
               if (rectDistance(x, y, p.x, p.y, p.w + margin, p.d + margin) > 0) continue;
               // Below a raised road (a table and what stands under it) or well above the road is not in the way.
-              const level = heightAt(t, c[0], c[1]);
+              const level = levelAt(t, i, 0);
               const [low, high] = [p.z ?? 0, (p.z ?? 0) + p.h];
-              expect((level > 0 && high <= level + 0.025) || low >= level + 0.85, `${def.id} ${p.shape} at ${p.x}, ${p.y} on sample ${i}`).toBe(true);
+              if (!((level > 0 && high <= level + 0.025) || low >= level + 0.85)) inTheWay.add(`${def.id} ${p.shape} at ${p.x}, ${p.y}`);
             }
           });
         }
       }
     }
+    expect([...inTheWay]).toEqual([]);
   });
 
   it('keep every prop inside the area', () => {
@@ -64,7 +67,7 @@ describe('environments', () => {
   });
 
   it('give every surface a colour and put carpet on part of the kids-room track', () => {
-    for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of def.surfaces ?? []) expect(env.colours.surfaces[s.surface]).toBeDefined();
+    for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of def.surfaces ?? []) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface]).toBeDefined();
     const t = compileTrack(ENVIRONMENTS[0]!.tracks[0]!);
     const kinds = new Set(t.centre.map((c) => surfaceAt(t, c[0], c[1])));
     expect(kinds).toEqual(new Set(['floor', 'carpet']));
@@ -92,7 +95,7 @@ describe('surfaces', () => {
   it('every environment has its own twist: a surface other than the plain floor or a conveyor belt, and booster pads on the road', () => {
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks.filter((t) => !t.legacy)) {
-        const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface)]);
+        const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface), ...(def.floors ?? []).map((p) => p.surface)]);
         kinds.delete('floor');
         expect(kinds.size + (def.belts ?? []).length, def.id).toBeGreaterThan(0);
         const t = compileTrack(def);

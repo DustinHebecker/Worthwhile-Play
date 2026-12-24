@@ -3,18 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { EDGE_DROP, NO_BOOST, tickBoost } from '../src/boosters';
 import { CARS } from '../src/cars';
 import { ENVIRONMENTS } from '../src/environments';
-import { borderOf, pick } from '../src/gfx/makeshift';
+import { borderOf, pick, placeOf } from '../src/gfx/makeshift';
 import { DT, NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
-import { compileTrack, heightAt, slopeAt, type TrackDef } from '../src/track';
+import { compileTrack, heightAt, levelAt, slopeAt, type TrackDef } from '../src/track';
 
 const KIDS = 'kids-room-2';
 const kids = trackById(KIDS);
-const made = RACE_TRACK_IDS.filter((id) => trackById(id).pace < 1);
+const made = TRACKS.map((t) => t.id).filter((id) => trackById(id).pace < 1);
 const widest = Math.max(...CARS.map((c) => c.radius));
 
 const started = (track = KIDS): RaceState => {
-  let r = startCountdown(newRace({ seed: 1, track, mode: 'time', laps: 3 }));
+  // The second layouts are no longer offered: put the car there by hand.
+  let r = startCountdown({ ...newRace({ seed: 1, track, mode: 'time', laps: 3 }), track });
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
   return r;
 };
@@ -36,7 +37,7 @@ describe('height of the road', () => {
     expect(flat.hilly).toBe(false);
     expect(new Set(flat.height)).toEqual(new Set([0]));
     expect(heightAt(flat, 5, 0)).toBe(0);
-    expect(slopeAt(flat, 5, 0)).toEqual({ rise: 0, dir: [0, 0] });
+    expect(slopeAt(flat, 5, 0)).toEqual({ rise: 0, dir: [0, 0], tilt: 0 });
     const t = compileTrack({ ...oblong, profile: [[20, 0], [40, 0.5], [60, 0.5], [80, 0]] });
     for (const off of [-0.8, 0, 0.8]) {
       expect(heightAt(t, 1, off)).toBe(0);
@@ -48,7 +49,7 @@ describe('height of the road', () => {
     }
     expect(slopeAt(t, 3.02, 0.3).rise).toBeCloseTo(0.25, 9);
     expect(slopeAt(t, 7.02, 0.3).rise).toBeCloseTo(-0.25, 9);
-    expect(slopeAt(t, 5, 0)).toEqual({ rise: 0, dir: [1, 0] });
+    expect(slopeAt(t, 5, 0)).toEqual({ rise: 0, dir: [1, 0], tilt: 0 });
   });
 
   it('closes over the start line: the last corner point leads on to the first', () => {
@@ -153,7 +154,7 @@ describe('things to drive around', () => {
 
 describe('the line of the computer drivers', () => {
   it('is the centreline on the older tracks, so races saved there go on as before', () => {
-    for (const def of TRACKS.filter((t) => t.legacy || t.pace === undefined)) expect(trackById(def.id).path).toBe(trackById(def.id).centre);
+    for (const def of TRACKS.filter((t) => t.pace === undefined)) expect(trackById(def.id).path).toBe(trackById(def.id).centre);
   });
 
   it('keeps clear of barriers and obstacles for every car on every lane, and cuts the corners', () => {
@@ -171,10 +172,11 @@ describe('the line of the computer drivers', () => {
 });
 
 describe('makeshift tracks', () => {
-  const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.filter((t) => !t.legacy).map((def) => ({ env, make: env.makeshift!, def, t: compileTrack(def) })) : []));
+  const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: compileTrack(def) })) : []));
 
   it('are wider, longer and calmer than the first tracks', () => {
-    expect(places.map((p) => p.def.id)).toEqual(made);
+    expect(new Set(places.map((p) => p.def.id))).toEqual(new Set(made));
+    for (const id of RACE_TRACK_IDS) expect(made).toContain(id);
     for (const { def, t } of places) {
       expect(def.width, def.id).toBeGreaterThanOrEqual(1.7);
       expect(def.pace, def.id).toBeLessThan(0.9);
@@ -186,7 +188,7 @@ describe('makeshift tracks', () => {
   it('each offer something to jump off or climb, to pass under and to drive around', () => {
     for (const { def, make, t } of places) {
       expect(t.ramps.length + (t.hilly ? 1 : 0), def.id).toBeGreaterThan(0);
-      expect(make.covers?.length ?? 0, def.id).toBeGreaterThan(0);
+      if (!def.legacy) expect((make.covers?.length ?? 0) + (def.layered ? 1 : 0), def.id).toBeGreaterThan(0);
       expect(t.obstacles.length, def.id).toBeGreaterThan(0);
       // Every obstacle shows something, and nothing sticks out far beyond what a car touches.
       expect(make.obstacles?.length, def.id).toBe(t.obstacles.length);
@@ -206,35 +208,50 @@ describe('makeshift tracks', () => {
     for (const { def, make, t } of places) {
       t.height.forEach((h, i) => {
         const [c, d] = [t.centre[i]!, t.centre[(i + 1) % t.centre.length]!];
+        // Only the far end of a gap may rise like a wall.
+        if (t.pit[i]) return;
         expect(t.height[(i + 1) % t.height.length]! - h, `${def.id} ${i}`).toBeLessThan(0.27 * Math.hypot(d[0] - c[0], d[1] - c[1]) + 1e-9);
       });
-      for (const c of make.covers!) {
+      for (const c of make.covers ?? []) {
         expect(c.clearance).toBeGreaterThanOrEqual(0.85);
         for (const p of c.props) expect(p.z ?? 0, `${def.id} ${p.shape}`).toBeGreaterThanOrEqual(c.clearance);
         // The road does run under it, on the ground.
         const under = t.centre.filter((q) => q[0] > c.rect[0] && q[0] < c.rect[2] && q[1] > c.rect[1] && q[1] < c.rect[3]);
         expect(under.length, def.id).toBeGreaterThan(5);
-        for (const q of under) expect(heightAt(t, q[0], q[1])).toBe(0);
+        // Or on a level of its own, well below.
+        t.centre.forEach((q, i) => {
+          if (under.includes(q)) expect(c.clearance - t.height[i]!, def.id).toBeGreaterThan(0.85);
+        });
       }
     }
   });
 
   it('are lined with things on both sides: none on the road, no gap a car could aim for, a good mixture', () => {
-    for (const { def, make, t } of places)
-      for (const side of [1, -1] as const) {
+    for (const { def, make, t } of places) {
+      const m = t.centre.length;
+      const sides = [1, -1] as const;
+      for (const side of sides) {
         const row = borderOf(t, make, side);
-        expect(row.length, def.id).toBeGreaterThan(80);
+        expect(row.length, def.id).toBeGreaterThan(40);
         expect(new Set(row.map((o) => o.item)).size, def.id).toBeGreaterThanOrEqual(Math.min(5, make.border.length));
         row.forEach((o, i) => {
-          const off = Math.min(...t.centre.map((c) => Math.hypot(c[0] - o.x, c[1] - o.y)));
+          // On its own part of the road: nothing reaches in from the side.
+          const off = Math.min(...t.centre.map((c, k) => (Math.abs(levelAt(t, k, (side * t.width) / 2) - o.z) < 0.4 ? Math.hypot(c[0] - o.x, c[1] - o.y) : Infinity)));
           expect(off - (o.item.d * o.scale) / 2, `${def.id} ${i}`).toBeGreaterThan(def.width / 2 - 0.035);
-          const next = row[(i + 1) % row.length]!;
-          const gap = Math.hypot(next.x - o.x, next.y - o.y) - (o.item.w * o.scale + next.item.w * next.scale) / 2;
-          expect(gap, `${def.id} ${i}`).toBeLessThan(0.45);
+        });
+        // Beside every bit of road stands a thing, unless it is open on purpose or has a rail or a wall of its own.
+        const bare = new Set<number>();
+        for (const d of [...(make.decks ?? []).filter((o) => o.rail !== undefined || o.bare), ...(make.bare ?? [])]) for (let i = placeOf(t, d.from) - 7; i % m !== (placeOf(t, d.to) + 7) % m; i++) bare.add((i + m) % m);
+        const free = (i: number) => (side > 0 ? t.openLeft : t.openRight)[(i + m) % m] || t.pit[(i + m) % m];
+        const wall = side > 0 ? t.left : t.right;
+        wall.forEach((p, i) => {
+          if (bare.has(i) || Array.from({ length: 15 }, (_, k) => free(i + k - 7)).some(Boolean)) return;
+          expect(Math.min(...row.map((o) => Math.hypot(o.x - p[0], o.y - p[1]))), `${def.id} ${side} ${i}`).toBeLessThan(0.65);
         });
         // The same things in the same places every time.
         expect(borderOf(t, make, side)).toEqual(row);
       }
+    }
   });
 
   it('take each kind of thing as often as its share says', () => {

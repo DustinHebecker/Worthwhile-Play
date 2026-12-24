@@ -6,7 +6,7 @@
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, surfaceAt, type CompiledTrack, type Vec2 } from './track';
+import { nearestSample, surfaceAt, windowOf, type CompiledTrack, type Vec2 } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -52,9 +52,10 @@ export const SKILLS = {
  * Driving input towards a look-ahead point on the track's driving line, shifted sideways by `lane` metres (positive = left of the
  * driving direction; needs the track's tangents), with a speed target from the upcoming curvature.
  */
-export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
+export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
   const m = track.centre.length;
-  const i = nearestSample(track, car.x, car.y);
+  const part = track.windows && car.nextGate !== undefined ? windowOf(track, car.nextGate) : undefined;
+  const i = nearestSample(track, car.x, car.y, part);
   const ti = (i + skill.lookAhead) % m;
   const c = track.path[ti] as readonly [number, number];
   const t = lane !== 0 ? (track.tangent[ti] as readonly [number, number]) : ([1, 0] as const);
@@ -66,8 +67,11 @@ export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, ski
   let k = 0;
   for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
-  const ground = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y)).grip : 1;
-  const lateral = 0.8 * spec.grip * ground * skill.cornerGrip;
+  const ground = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part)).grip : 1;
+  // A bank carries part of the bend.
+  let bank = 0;
+  if (track.tilt) for (let j = 1; j <= skill.lookAhead; j++) bank = Math.max(bank, Math.abs(track.tilt[(i + j) % m] as number));
+  const lateral = 0.8 * spec.grip * ground * skill.cornerGrip + (bank ? 7 * bank * skill.cornerGrip : 0);
   const cornerSpeed = k > 1e-6 ? Math.sqrt(lateral / k) : Infinity;
   const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed);
   const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
@@ -89,7 +93,7 @@ export interface BoostView {
  * When a computer driver uses its booster (deterministic, the same rules as for anyone): turbo on a straight; spring
  * just before oil; oil when a car is close behind; rocket when a car is ahead in a narrow cone.
  */
-export function wantsBoost(car: CarBody, track: CompiledTrack, view: BoostView): boolean {
+export function wantsBoost(car: CarBody & { readonly nextGate?: number }, track: CompiledTrack, view: BoostView): boolean {
   if (!view.held || view.airborne) return false;
   const fx = Math.cos(car.h);
   const fy = Math.sin(car.h);
@@ -101,7 +105,7 @@ export function wantsBoost(car: CarBody, track: CompiledTrack, view: BoostView):
   switch (view.held) {
     case 'turbo': {
       const m = track.centre.length;
-      const i = nearestSample(track, car.x, car.y);
+      const i = nearestSample(track, car.x, car.y, car.nextGate === undefined ? undefined : windowOf(track, car.nextGate));
       let k = 0;
       for (let j = 1; j <= 20; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
       return k < 0.35;

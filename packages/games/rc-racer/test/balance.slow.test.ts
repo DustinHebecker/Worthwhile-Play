@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { autopilot, wrapAngle } from '../src/ai';
 import { CAR_IDS } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
-import { nearestSample } from '../src/track';
+import { nearestSample, windowOf } from '../src/track';
 import { steerCurve, steerTowards } from '../src/touch';
-import { COUNTDOWN_TICKS, lapTimes, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, lapTimes, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
 
 /** Best lap of the reference driver over 3 laps (the first lap starts from standstill). */
 function bestLap(track: string, car: (typeof CAR_IDS)[number]): number {
@@ -33,13 +33,15 @@ describe('computer drivers', () => {
     for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
     const done = new Map<number, number>();
     for (let i = 0; i < 60 * 240 && done.size < 3; i++) {
-      // The player brakes on the grid (a parked obstacle at the start only).
+      // The player brakes on the grid (and backs up, in the way of nobody but at the start).
       r = step(r, { steer: 0, throttle: 0, brake: 1 });
       r.cars.forEach((c, k) => {
         if (k > 0 && c.lap > 3 && !done.has(k)) done.set(k, r.tick);
       });
     }
     expect(done.size).toBe(3);
+    // Backing up and pushed about by the others for a whole race, the player's car is still somewhere sensible.
+    expect(isValidState(r)).toBe(true);
     return [...done.values()].reduce((a, b) => a + b, 0) / 3;
   }
 
@@ -67,7 +69,7 @@ describe('two thumbs', () => {
       const c = r.cars[0]!;
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
-      const aim = t.path[(nearestSample(t, x, y) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
+      const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
       const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.3);
       late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
       wheel = steerTowards(wheel, late.shift()!, 1 / 60);
@@ -77,7 +79,7 @@ describe('two thumbs', () => {
     return r.tick;
   }
 
-  it('bring every car round every track without the brake, at most 45 % slower than the reference driver', () => {
-    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car) / 3, `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.45);
+  it('bring every car round every track without the brake, at most 60 % slower than the reference driver (falls off a beam or into a brook included)', () => {
+    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car) / 3, `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
   }, 120_000);
 });
