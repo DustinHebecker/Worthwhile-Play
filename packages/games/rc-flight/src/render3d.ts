@@ -1,0 +1,348 @@
+/**
+ * three.js renderer (view side only; in the game's lazy chunk, never imported from metadata). Draws a place from its data and
+ * the aircraft between two simulation ticks, seen from behind, from on board or from where the pilot stands. World (x, y, z
+ * up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
+ */
+import {
+  ACESFilmicToneMapping, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
+  HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
+  WebGLRenderer, type BufferGeometry, type Material, type Object3D, type Texture
+} from 'three';
+import { Batch } from './gfx/batch';
+import { buildPlane } from './gfx/plane';
+import { addGround, addPilot, addPlants, addThings, smoothGround, sockAt } from './gfx/scenery';
+import { drawSky } from './gfx/sky';
+import { drawLook, drawNormals, FINISH, type Look } from './gfx/textures';
+import { axesOf, clamp, type Quat, type Vec3 } from './math';
+import { floorAt, nearest, type PlaceDef } from './place';
+import type { PlaneSpec } from './planes';
+
+export const CAMERAS = ['chase', 'board', 'pilot'] as const;
+export type CameraMode = (typeof CAMERAS)[number];
+
+export interface RenderQuality {
+  /** Fraction of the device pixel ratio used (capped at 2). */
+  readonly resolution: number;
+  readonly shadows: boolean;
+  readonly rich: boolean;
+}
+export const QUALITY_HIGH: RenderQuality = { resolution: 1, shadows: true, rich: true };
+export const QUALITY_LOW: RenderQuality = { resolution: 0.75, shadows: false, rich: false };
+export const QUALITY_LEAST: RenderQuality = { resolution: 0.5, shadows: false, rich: false };
+
+export interface Pose {
+  readonly p: Vec3;
+  readonly q: Quat;
+}
+export interface Scenery {
+  /** Deflections for the hinged surfaces, throttle for the propeller. */
+  readonly roll: number;
+  readonly pitch: number;
+  readonly yaw: number;
+  readonly throttle: number;
+  readonly seconds: number;
+  readonly wind: Vec3;
+}
+export interface FlightRenderer {
+  readonly canvas: HTMLCanvasElement;
+  render(prev: Pose, cur: Pose, alpha: number, scenery: Scenery): void;
+  resize(width: number, height: number): void;
+  setQuality(q: RenderQuality): void;
+  setCamera(mode: CameraMode): void;
+  /** A jump (new flight, set back): the camera does not travel there. */
+  cut(): void;
+  dispose(): void;
+}
+export interface RendererOptions {
+  readonly reducedMotion: boolean;
+  readonly quality: RenderQuality;
+  readonly camera: CameraMode;
+}
+
+const PAINT = 0xd6452f;
+/** Where the light comes from. */
+const SUN = new Vector3(0.55, 0.75, 0.4).normalize();
+
+function free(root: Object3D): void {
+  root.traverse((o) => {
+    const m = o as Mesh;
+    m.geometry?.dispose();
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) x?.dispose();
+  });
+}
+
+export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: RendererOptions): FlightRenderer {
+  const canvas = document.createElement('canvas');
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.type = PCFShadowMap;
+  const { rich } = options.quality;
+  const scene = new Scene();
+  const owned: { dispose(): void }[] = [];
+
+  /* ---------- Sky, light, materials ---------- */
+  const texture = (data: Uint8Array, w: number, h: number, srgb: boolean): DataTexture => {
+    const t = new DataTexture(data, w, h, RGBAFormat);
+    if (srgb) t.colorSpace = SRGBColorSpace;
+    t.magFilter = t.minFilter = LinearFilter;
+    t.needsUpdate = true;
+    owned.push(t);
+    return t;
+  };
+  const HAZE = 0xc9dcea;
+  const wide = rich ? 1024 : 512;
+  const sky = texture(drawSky(true, HAZE, HAZE, wide), wide, wide / 2, true);
+  sky.mapping = EquirectangularReflectionMapping;
+  sky.wrapS = RepeatWrapping;
+  const pmrem = new PMREMGenerator(renderer);
+  const around = pmrem.fromEquirectangular(sky);
+  pmrem.dispose();
+  owned.push(around);
+  const dome = new Mesh(new SphereGeometry(340, 40, 20), new MeshBasicMaterial({ map: sky, side: DoubleSide, fog: false, depthWrite: false, toneMapped: false }));
+  dome.scale.x = -1;
+  dome.renderOrder = -1;
+  scene.add(dome);
+  scene.fog = new Fog(new Color(HAZE), 90, 270);
+
+  const size = rich ? 256 : 128;
+  const sharp = Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy());
+  const tiled = (data: Uint8Array, srgb: boolean): Texture => {
+    const t = texture(data, size, size, srgb);
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.generateMipmaps = true;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.anisotropy = sharp;
+    return t;
+  };
+  const made = new Map<Look, Material>();
+  const material = (look: Look): Material => {
+    const known = made.get(look);
+    if (known) return known;
+    const f = FINISH[look];
+    const px = drawLook(look, size);
+    const map = px ? tiled(px.colour, true) : null;
+    let m: Material;
+    if (look === 'glow') m = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    else if (look === 'plain' || (!rich && f.rough > 0.5)) m = new MeshLambertMaterial({ vertexColors: true, map, side: look === 'plain' ? DoubleSide : FrontSide });
+    else {
+      const s = new MeshStandardMaterial({ vertexColors: true, map, roughness: f.rough, metalness: f.metal ?? 0, envMap: around.texture, envMapIntensity: f.rough < 0.5 ? 0.85 : 0.5 });
+      if (rich && px && f.bump) {
+        s.normalMap = tiled(drawNormals(px, f.bump), false);
+        s.normalScale = new Vector2(0.9, 0.9);
+      }
+      m = s;
+    }
+    made.set(look, m);
+    return m;
+  };
+  scene.add(new HemisphereLight(0xdcebff, 0x7d8455, rich ? 1.0 : 1.6));
+  const sun = new DirectionalLight(0xfff0d6, rich ? 2.7 : 2.2);
+  const reach = 26;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 130 });
+  scene.add(sun, sun.target);
+
+  /* ---------- The place ---------- */
+  const ground = new Batch(4);
+  addGround(ground, place, rich);
+  const land = ground.meshes(material);
+  land.traverse((o) => {
+    const m = o as Mesh;
+    m.castShadow = false;
+    if (m.geometry) smoothGround(m.geometry as BufferGeometry, place);
+  });
+  const things = new Batch(3);
+  addThings(things, place, rich);
+  const small = new Batch();
+  addPilot(small, place);
+  addPlants(small, place, rich);
+  for (const g of [land, things.meshes(material), small.meshes(material)]) {
+    g.traverse((o) => {
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    });
+    scene.add(g);
+  }
+  // Water: a mirror of the sky with ripples that drift slowly.
+  const ripples = drawLook('water', size)!;
+  const bumps = tiled(drawNormals(ripples, 1.4), false);
+  bumps.repeat.set(90, 60);
+  const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: true, opacity: 0.88 });
+  const water = new Mesh(new PlaneGeometry((place.half[0] + 90) * 2, 90), waterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = place.water;
+  water.receiveShadow = true;
+  scene.add(water);
+
+  // Wind sock: shows where the wind blows and how hard.
+  const [sx, sy] = sockAt(place);
+  const sock = new Group();
+  const sockMat = new MeshLambertMaterial({ color: 0xe8722e, side: DoubleSide });
+  const cone = new Mesh(new ConeGeometry(0.2, 1.3, 14, 1, true), sockMat);
+  cone.rotation.z = -Math.PI / 2;
+  cone.position.x = 0.65;
+  sock.add(cone);
+  sock.position.set(sx, place.ground(sx, sy) + 3.9, -sy);
+  scene.add(sock);
+
+  /* ---------- Aircraft ---------- */
+  const plane = buildPlane(spec, PAINT, material);
+  plane.root.traverse((o) => (o.castShadow = true));
+  plane.disc.castShadow = false;
+  scene.add(plane.root);
+  // A dark spot straight below: how high it flies and over what.
+  const spotMat = new MeshBasicMaterial({ color: 0x10140c, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: false });
+  const spot = new Mesh(new CircleGeometry(0.5, 20), spotMat);
+  spot.rotation.x = -Math.PI / 2;
+  spot.renderOrder = 2;
+  scene.add(spot);
+
+  /* ---------- Camera ---------- */
+  const camera = new PerspectiveCamera(62, 1, 0.08, 700);
+  const eye = new Vector3();
+  const look = new Vector3();
+  const goal = new Vector3();
+  const upward = new Vector3();
+  let gaze = new Vector3(1, 0, 0);
+  let fresh = true;
+  let mode = options.camera;
+  let drawn = 0;
+  let spin = 0;
+  let portrait = false;
+  const calm = options.reducedMotion;
+  const qa = new Quaternion();
+  const qb = new Quaternion();
+  const toThree = (q: Quat, out: Quaternion) => out.set(q[0], q[2], -q[1], q[3]);
+
+  const setQuality = (q: RenderQuality) => {
+    renderer.setPixelRatio(Math.min(2, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * q.resolution);
+    const changed = renderer.shadowMap.enabled !== q.shadows;
+    renderer.shadowMap.enabled = q.shadows;
+    sun.castShadow = q.shadows;
+    if (changed) for (const m of [...made.values(), waterMat]) m.needsUpdate = true;
+  };
+  setQuality(options.quality);
+
+  /** Pulls the camera towards the aircraft until nothing solid stands between them. */
+  const unblock = (from: Vector3, to: Vector3) => {
+    const d = goal.copy(to).sub(from);
+    const long = d.length();
+    let ok = 0;
+    for (let s = 0.5; s <= long; s += 0.35) {
+      const [x, y, z] = [from.x + (d.x * s) / long, -(from.z + (d.z * s) / long), from.y + (d.y * s) / long];
+      if ((nearest(place, [x, y, z])?.d ?? 9) < 0.25) break;
+      ok = s;
+    }
+    to.copy(from).addScaledVector(d, Math.min(1, Math.max(0.9, ok + 0.35) / long));
+    to.y = Math.max(to.y, floorAt(place, to.x, -to.z) + 0.45);
+  };
+
+  return {
+    canvas,
+    render(prev, cur, alpha, s) {
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - drawn) / 1000);
+      drawn = now;
+      const at = plane.root.position;
+      at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
+      plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
+      plane.ailerons[0].rotation.z = s.roll * 0.4;
+      plane.ailerons[1].rotation.z = -s.roll * 0.4;
+      plane.elevator.rotation.z = -s.pitch * 0.45;
+      plane.rudder.rotation.y = -s.yaw * 0.45;
+      spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
+      plane.propeller.rotation.x = calm ? 0.6 : spin;
+      plane.disc.visible = s.throttle > 0;
+      const floor = floorAt(place, at.x, -at.z);
+      const high = Math.max(0, at.y - floor);
+      spot.position.set(at.x, floor + 0.06, at.z);
+      spot.scale.setScalar(1 + high * 0.05);
+      spotMat.opacity = 0.42 / (1 + high * 0.05);
+
+      if (!calm) bumps.offset.set(s.seconds * 0.02, s.seconds * 0.011);
+      const blow = Math.hypot(s.wind[0], s.wind[1]);
+      sock.rotation.set(0, Math.atan2(s.wind[1], s.wind[0]), -0.9 + Math.min(0.85, blow * 0.32), 'YXZ');
+
+      const { f, u } = axesOf(cur.q);
+      const nose = new Vector3(f[0], f[2], -f[1]);
+      const flat = new Vector3(nose.x, 0, nose.z);
+      let fov = portrait ? 74 : 62;
+      upward.set(0, 1, 0);
+      if (mode === 'pilot') {
+        const [px, py] = place.pilot;
+        eye.set(px, place.ground(px, py) + 1.75, -py);
+        // Zooms with the distance, so the aircraft stays readable.
+        const away = Math.max(2, eye.distanceTo(at));
+        const zoom = clamp((2 * Math.atan((spec.span * 4.5) / away) * 180) / Math.PI, 13, 62);
+        fov = fresh ? zoom : camera.fov + (zoom - camera.fov) * Math.min(1, dt * 2.5);
+        look.copy(at);
+      } else if (mode === 'board') {
+        eye.copy(at).addScaledVector(nose, spec.long * 0.02).add(goal.set(u[0], u[2], -u[1]).multiplyScalar(0.24));
+        look.copy(eye).addScaledVector(nose, 5);
+        // The horizon rolls with the aircraft unless calm pictures are wanted.
+        if (!calm || Math.abs(nose.y) > 0.95) upward.set(u[0], u[2], -u[1]);
+      } else {
+        // Behind the direction of flight, horizon level. Through a loop the view keeps its side.
+        if (flat.length() > 0.45 && u[2] > -0.2) {
+          flat.normalize();
+          gaze = fresh ? flat : gaze.lerp(flat, 1 - Math.exp(-(calm ? 2.2 : 3.6) * dt));
+          if (gaze.lengthSq() < 1e-4) gaze.copy(flat);
+          gaze.normalize();
+        }
+        const rise = clamp(nose.y, -0.7, 0.7);
+        const [back, up] = calm ? [4.6, 1.7] : [3.5, 1.05];
+        eye.copy(at).addScaledVector(gaze, -back * (portrait ? 1.25 : 1));
+        eye.y += up - rise * 1.5;
+        unblock(at, eye);
+        if (!fresh) eye.lerpVectors(camera.position.clone().add(goal.copy(at).sub(look)), eye, 1 - Math.exp(-7 * dt));
+        look.copy(at);
+      }
+      if (mode === 'chase') {
+        // `look` remembers where the aircraft was; the view points a little above and ahead of it.
+        camera.position.copy(eye);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3).add(new Vector3(0, 0.35, 0)));
+      } else {
+        camera.position.copy(eye);
+        camera.up.copy(upward);
+        camera.lookAt(look);
+      }
+      plane.root.visible = true;
+      fresh = false;
+      if (Math.abs(camera.fov - fov) > 0.02) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      dome.position.copy(camera.position);
+      const texel = (reach * 2) / 2048;
+      sun.target.position.set(Math.round((at.x + nose.x * 10) / texel) * texel, Math.round((floor + high * 0.4) / texel) * texel, Math.round((at.z + nose.z * 10) / texel) * texel);
+      sun.position.copy(sun.target.position).addScaledVector(SUN, 60);
+      renderer.render(scene, camera);
+    },
+    resize(width, height) {
+      renderer.setSize(width, height, false);
+      camera.aspect = width / Math.max(1, height);
+      portrait = camera.aspect < 0.9;
+      camera.updateProjectionMatrix();
+    },
+    setQuality,
+    setCamera(next) {
+      mode = next;
+      fresh = true;
+    },
+    cut() {
+      fresh = true;
+    },
+    dispose() {
+      free(scene);
+      for (const o of owned) o.dispose();
+      for (const m of made.values()) m.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    }
+  };
+}

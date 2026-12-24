@@ -1127,6 +1127,31 @@ importers:
         specifier: workspace:*
         version: link:../../testing
 
+  packages/games/rc-flight:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+      three:
+        specifier: 0.188.0
+        version: 0.188.0
+    devDependencies:
+      '@types/three':
+        specifier: 0.188.0
+        version: 0.188.0
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
   packages/games/rc-racer:
     dependencies:
       '@wp/game-core':

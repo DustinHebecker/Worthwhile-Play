@@ -1,0 +1,47 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { add, length, type Vec3 } from '../src/math';
+import { boundOf, distanceTo, normalAt, type Solid } from '../src/solids';
+
+const box: Solid = { kind: 'box', at: [1, 2, 3], half: [2, 1, 0.5] };
+const turned: Solid = { ...box, yaw: Math.PI / 2 };
+const ball: Solid = { kind: 'ball', at: [0, 0, 5], r: 2 };
+const bar: Solid = { kind: 'bar', a: [0, 0, 0], b: [10, 0, 0], r: 0.5 };
+const arches: Solid = { kind: 'arches', at: [0, 0, 5], half: [2, 20, 6], openings: [{ y: 5, r: 4, z: 3 }] };
+
+describe('distance', () => {
+  it('to a box, also a turned one', () => {
+    expect(distanceTo(box, [4, 2, 3])).toBeCloseTo(1, 9);
+    expect(distanceTo(box, [1, 2, 3])).toBeCloseTo(-0.5, 9);
+    expect(distanceTo(box, [6, 6, 3])).toBeCloseTo(Math.hypot(3, 3), 9);
+    expect(distanceTo(turned, [1, 5, 3])).toBeCloseTo(1, 9);
+    expect(distanceTo(turned, [3, 2, 3])).toBeCloseTo(1, 9);
+  });
+  it('to balls and bars with round ends', () => {
+    expect(distanceTo(ball, [0, 0, 9])).toBeCloseTo(2, 9);
+    expect(distanceTo(bar, [5, 2, 0])).toBeCloseTo(1.5, 9);
+    expect(distanceTo(bar, [13, 4, 0])).toBeCloseTo(4.5, 9);
+  });
+  it('leaves arches open below their round tops', () => {
+    expect(distanceTo(arches, [0, 5, 3])).toBeCloseTo(4, 9);
+    expect(distanceTo(arches, [0, 5, 0])).toBeCloseTo(4, 9);
+    expect(distanceTo(arches, [0, 5, 6.5])).toBeCloseTo(0.5, 9);
+    expect(distanceTo(arches, [0, 5, 8])).toBeLessThan(0);
+    expect(distanceTo(arches, [0, 10, 0])).toBeLessThan(0);
+  });
+  it('has normals that point away', () => {
+    const near = (n: Vec3, m: Vec3) => n.forEach((c, i) => expect(c).toBeCloseTo(m[i]!, 3));
+    near(normalAt(box, [3.1, 2, 3]), [1, 0, 0]);
+    near(normalAt(ball, [0, -3, 5]), [0, -1, 0]);
+    near(normalAt(bar, [5, 0, -1]), [0, 0, -1]);
+  });
+  it('is never larger than the way outside the ball around the solid', () => {
+    const c = fc.double({ min: -30, max: 30, noNaN: true });
+    fc.assert(
+      fc.property(fc.constantFrom(box, turned, ball, bar, arches), c, c, c, (s, x, y, z) => {
+        const b = boundOf(s);
+        expect(distanceTo(s, [x, y, z])).toBeGreaterThanOrEqual(length(add([x, y, z], b.at, -1)) - b.r - 1e-9);
+      })
+    );
+  });
+});
