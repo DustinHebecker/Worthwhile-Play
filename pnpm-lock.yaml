@@ -191,6 +191,9 @@ importers:
       '@wp/game-prospective-memory':
         specifier: workspace:*
         version: link:../../packages/games/prospective-memory
+      '@wp/game-rc-flight':
+        specifier: workspace:*
+        version: link:../../packages/games/rc-flight
       '@wp/game-rc-racer':
         specifier: workspace:*
         version: link:../../packages/games/rc-racer

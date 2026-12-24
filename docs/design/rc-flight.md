@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: P0 (concept, flight model, flyable prototype) done (#192), not in the catalogue yet. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: P0 (concept, flight model, flyable prototype) done (#192), in the catalogue as a preview (en/de). Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)

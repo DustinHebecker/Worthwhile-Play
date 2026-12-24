@@ -31,7 +31,7 @@ describe('game registry', () => {
   it("lists the games in the owner's order: the large games first, then the favourite small games", () => {
     const ids = GAMES.map((g) => g.metadata.id);
     // Owner (2026-10-31): Tower Defense at place 4, the strategy/TD hybrid (Hold the Line) at place 7; the adventures follow the large games (Adventure A, 2026-12-01).
-    expect(ids.slice(0, 20)).toEqual([
+    expect(ids.slice(0, 21)).toEqual([
       'relay-command',
       'card-quest',
       'nonogram',
@@ -43,6 +43,7 @@ describe('game registry', () => {
       'adventure-b',
       'adventure-c',
       'rc-racer',
+      'rc-flight',
       'chess',
       'minesweeper',
       'word-guess',
@@ -78,7 +79,8 @@ describe('game registry', () => {
       }
       expect(Object.keys(catalogueMessages).sort()).toEqual(Object.keys(messages).sort());
     }
-  });
+    // Transforms and loads the code of every game, the 3D library included: far more work than a normal test.
+  }, 60_000);
 
   it('per-locale catalogue modules hold exactly that locale for every registered game that ships it', async () => {
     for (const locale of SUPPORTED_LOCALES) {
