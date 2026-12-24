@@ -46,13 +46,13 @@ const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseS
 };
 const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number }>> = {
   standard: { accel: 1, top: 1 },
-  short: { accel: 1.17, top: 0.92 },
-  long: { accel: 0.89, top: 1.08 }
+  short: { accel: 1.12, top: 0.95 },
+  long: { accel: 0.9, top: 1.08 }
 };
 const WEIGHT: Readonly<Record<Mods['weight'], { readonly mass: number; readonly grip: number; readonly accel: number; readonly response: number }>> = {
   standard: { mass: 1, grip: 1, accel: 1, response: 1 },
-  light: { mass: 0.65, grip: 0.92, accel: 1.06, response: 1.04 },
-  heavy: { mass: 1.6, grip: 1.08, accel: 0.95, response: 0.97 }
+  light: { mass: 0.65, grip: 0.985, accel: 1.08, response: 1.18 },
+  heavy: { mass: 1.6, grip: 1.035, accel: 0.83, response: 0.84 }
 };
 
 const cache = new Map<string, TunedSpec>();

@@ -12,7 +12,8 @@ import type { Environment } from './types';
 export const KIDS_ROOM: Environment = {
   id: 'kids-room',
   area: { w: 9.4, d: 6.4, h: 2.4 },
-  colours: { sky: 0xf1ece2, ground: 0xc9a06e, wall: 0xdfe8e1, barrier: 0xf4f1ea, road: 0x8a909c, surfaces: { carpet: 0x5b8fb5 } },
+  colours: { sky: 0xf1ece2, ground: 0xc9a06e, wall: 0xdfe8e1, barrier: 0xf4f1ea, road: 0x7d8594, surfaces: { carpet: 0x5b8fb5 } },
+  looks: { ground: 'parquet', road: 'carpet', wall: 'wallpaper', barrier: 'wood', stripe: 0xd23c3c },
   tracks: [
     {
       id: 'kids-room-1',
@@ -150,29 +151,58 @@ export const KIDS_ROOM: Environment = {
     }
   ],
   props: [
-    // Bed against the top wall: frame, mattress, pillow, blanket.
-    { shape: 'box', x: 7.4, y: 5.75, w: 2.2, d: 1.25, h: 0.32, colour: 0x8a6a4a },
-    { shape: 'box', x: 7.4, y: 5.75, z: 0.32, w: 2.1, d: 1.15, h: 0.16, colour: 0xf3f3f0 },
-    { shape: 'box', x: 8.2, y: 5.75, z: 0.48, w: 0.4, d: 0.85, h: 0.1, colour: 0xffffff },
-    { shape: 'box', x: 7.1, y: 5.75, z: 0.48, w: 1.4, d: 1.17, h: 0.05, colour: 0xd96b5b },
-    // Bookshelf against the top wall on the left, with books.
-    { shape: 'box', x: 1.8, y: 6.2, w: 1.4, d: 0.3, h: 1.6, colour: 0xa47c52 },
-    { shape: 'box', x: 1.4, y: 6.17, z: 0.45, w: 0.45, d: 0.24, h: 0.28, colour: 0x3e7cb1 },
-    { shape: 'box', x: 2.1, y: 6.17, z: 0.95, w: 0.5, d: 0.24, h: 0.26, colour: 0xe0a030 },
-    // Toy box in the bottom-right corner.
-    { shape: 'box', x: 8.9, y: 0.32, w: 0.7, d: 0.5, h: 0.45, colour: 0x4f9d69, rot: 0.1 },
-    // Building blocks in the infield: a small tower and loose bricks.
-    { shape: 'box', x: 4.2, y: 2.1, w: 0.16, d: 0.16, h: 0.16, colour: 0xd23c3c },
-    { shape: 'box', x: 4.2, y: 2.1, z: 0.16, w: 0.16, d: 0.16, h: 0.16, colour: 0xe8b020, rot: 0.3 },
-    { shape: 'box', x: 4.2, y: 2.1, z: 0.32, w: 0.16, d: 0.16, h: 0.16, colour: 0x2f7fd1, rot: 0.6 },
-    { shape: 'box', x: 3.3, y: 2.0, w: 0.3, d: 0.15, h: 0.1, colour: 0x2f9e5a, rot: 0.9 },
-    { shape: 'box', x: 6.6, y: 2.3, w: 0.16, d: 0.16, h: 0.16, colour: 0xe8b020, rot: 0.5 },
-    { shape: 'box', x: 5.3, y: 2.5, w: 0.3, d: 0.15, h: 0.1, colour: 0xd23c3c, rot: 0.2 },
+    // Bed against the top wall: frame, posts, mattress, pillow, blanket.
+    { shape: 'box', x: 7.4, y: 5.75, w: 2.2, d: 1.25, h: 0.32, colour: 0x8a6a4a, look: 'wood' },
+    { shape: 'box', x: 7.4, y: 5.75, z: 0.32, w: 2.1, d: 1.15, h: 0.16, colour: 0xf3f3f0, look: 'fabric' },
+    { shape: 'box', x: 8.2, y: 5.75, z: 0.48, w: 0.4, d: 0.85, h: 0.12, colour: 0xffffff, look: 'fabric' },
+    { shape: 'box', x: 7.05, y: 5.75, z: 0.47, w: 1.5, d: 1.19, h: 0.07, colour: 0xd96b5b, look: 'fabric' },
+    { shape: 'box', x: 6.33, y: 5.75, w: 0.08, d: 1.25, h: 0.55, colour: 0x7a5a3c, look: 'wood' },
+    { shape: 'box', x: 8.47, y: 5.75, w: 0.08, d: 1.25, h: 0.75, colour: 0x7a5a3c, look: 'wood' },
+    // Bookshelf against the top wall: back, sides, four boards, books and toys on them.
+    { shape: 'box', x: 1.8, y: 6.34, w: 1.4, d: 0.06, h: 1.6, colour: 0x8f6a44, look: 'wood' },
+    { shape: 'box', x: 1.13, y: 6.2, w: 0.06, d: 0.32, h: 1.6, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 2.47, y: 6.2, w: 0.06, d: 0.32, h: 1.6, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 1.8, y: 6.2, z: 0.04, w: 1.34, d: 0.32, h: 0.04, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 1.8, y: 6.2, z: 0.42, w: 1.34, d: 0.32, h: 0.04, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 1.8, y: 6.2, z: 0.8, w: 1.34, d: 0.32, h: 0.04, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 1.8, y: 6.2, z: 1.18, w: 1.34, d: 0.32, h: 0.04, colour: 0xa47c52, look: 'wood' },
+    { shape: 'box', x: 1.8, y: 6.2, z: 1.56, w: 1.34, d: 0.32, h: 0.04, colour: 0xa47c52, look: 'wood' },
+    { shape: 'books', x: 1.5, y: 6.2, z: 0.46, w: 0.66, d: 0.2, h: 0.27, colour: 0x3e7cb1 },
+    { shape: 'books', x: 2.1, y: 6.2, z: 0.84, w: 0.5, d: 0.2, h: 0.28, colour: 0xe0a030 },
+    { shape: 'books', x: 1.6, y: 6.2, z: 1.22, w: 0.8, d: 0.2, h: 0.26, colour: 0xe0a030 },
+    { shape: 'sphere', x: 2.2, y: 6.2, z: 0.46, w: 0.2, d: 0.2, h: 0.2, colour: 0xe06040, look: 'gloss' },
+    { shape: 'box', x: 1.45, y: 6.2, z: 0.84, w: 0.2, d: 0.18, h: 0.18, colour: 0x4f9d69, look: 'wood' },
+    // Toy box in the bottom-right corner, its lid ajar.
+    { shape: 'box', x: 8.9, y: 0.32, w: 0.7, d: 0.5, h: 0.42, colour: 0x4f9d69, look: 'wood', rot: 0.1 },
+    { shape: 'box', x: 8.9, y: 0.32, z: 0.42, w: 0.72, d: 0.52, h: 0.05, colour: 0xe8b020, look: 'wood', rot: 0.1 },
+    // Building bricks in the infield: a small tower and loose ones.
+    { shape: 'brick', x: 4.2, y: 2.1, w: 0.24, d: 0.16, h: 0.12, colour: 0xd23c3c },
+    { shape: 'brick', x: 4.2, y: 2.1, z: 0.12, w: 0.24, d: 0.16, h: 0.12, colour: 0xe8b020, rot: 0.3 },
+    { shape: 'brick', x: 4.2, y: 2.1, z: 0.24, w: 0.16, d: 0.16, h: 0.12, colour: 0x2f7fd1, rot: 0.6 },
+    { shape: 'brick', x: 3.3, y: 2.0, w: 0.32, d: 0.16, h: 0.1, colour: 0x2f9e5a, rot: 0.9 },
+    { shape: 'brick', x: 6.6, y: 2.3, w: 0.16, d: 0.16, h: 0.1, colour: 0xe8b020, rot: 0.5 },
+    { shape: 'brick', x: 5.3, y: 2.45, w: 0.32, d: 0.16, h: 0.1, colour: 0xd23c3c, rot: 0.2 },
+    { shape: 'brick', x: 5.0, y: 2.15, w: 0.24, d: 0.16, h: 0.1, colour: 0x7b5ea7, rot: 1.2 },
     // Balls: one in the infield, one by the bed, one in the left corner.
-    { shape: 'sphere', x: 2.4, y: 2.8, w: 0.45, d: 0.45, h: 0.45, colour: 0xe06040 },
-    { shape: 'sphere', x: 5.2, y: 5.7, w: 0.3, d: 0.3, h: 0.3, colour: 0x5aa0d8 },
-    { shape: 'sphere', x: 0.3, y: 5.9, w: 0.35, d: 0.35, h: 0.35, colour: 0xf0c040 },
+    { shape: 'sphere', x: 2.4, y: 2.8, w: 0.45, d: 0.45, h: 0.45, colour: 0xe06040, look: 'gloss' },
+    { shape: 'sphere', x: 5.2, y: 5.7, w: 0.3, d: 0.3, h: 0.3, colour: 0x5aa0d8, look: 'gloss' },
+    { shape: 'sphere', x: 0.3, y: 5.9, w: 0.35, d: 0.35, h: 0.35, colour: 0xf0c040, look: 'gloss' },
     // A toy drum in the bottom-left corner.
-    { shape: 'cylinder', x: 0.4, y: 0.4, w: 0.4, d: 0.4, h: 0.35, colour: 0x9a5fb0 }
+    { shape: 'cylinder', x: 0.4, y: 0.4, w: 0.4, d: 0.4, h: 0.3, colour: 0x9a5fb0, look: 'gloss' },
+    { shape: 'cylinder', x: 0.4, y: 0.4, z: 0.3, w: 0.42, d: 0.42, h: 0.03, colour: 0xf4f1ea },
+    { shape: 'cylinder', x: 0.4, y: 0.4, w: 0.42, d: 0.42, h: 0.03, colour: 0xe8b020 },
+    // Windows, a door and pictures on the walls, a desk with a lamp under the window.
+    { shape: 'window', x: 4.1, y: 6.37, z: 0.95, w: 1.5, d: 0.06, h: 1.2, colour: 0xdff0fb, look: 'wood' },
+    { shape: 'window', x: 9.37, y: 3.2, z: 0.95, w: 0.06, d: 1.5, h: 1.2, colour: 0xdff0fb, look: 'wood' },
+    { shape: 'box', x: 0.03, y: 2.4, w: 0.06, d: 0.95, h: 2.05, colour: 0xb98d5e, look: 'wood' },
+    { shape: 'sphere', x: 0.09, y: 2.05, z: 0.98, w: 0.07, d: 0.07, h: 0.07, colour: 0xd8b24a, look: 'gloss' },
+    { shape: 'box', x: 5.75, y: 6.36, z: 1.3, w: 0.6, d: 0.04, h: 0.45, colour: 0xf4f1ea, look: 'wood' },
+    { shape: 'box', x: 5.75, y: 6.33, z: 1.35, w: 0.5, d: 0.02, h: 0.35, colour: 0x7fb7d9 },
+    { shape: 'box', x: 3.9, y: 6.1, z: 0.68, w: 1.5, d: 0.5, h: 0.05, colour: 0xb98d5e, look: 'wood' },
+    { shape: 'box', x: 3.2, y: 6.1, w: 0.05, d: 0.46, h: 0.68, colour: 0x8f6a44, look: 'wood' },
+    { shape: 'box', x: 4.6, y: 6.1, w: 0.05, d: 0.46, h: 0.68, colour: 0x8f6a44, look: 'wood' },
+    { shape: 'cylinder', x: 4.4, y: 6.15, z: 0.73, w: 0.16, d: 0.16, h: 0.03, colour: 0x3a3f44, look: 'gloss' },
+    { shape: 'cylinder', x: 4.4, y: 6.15, z: 0.75, w: 0.02, d: 0.02, h: 0.35, colour: 0x3a3f44 },
+    { shape: 'cone', x: 4.4, y: 6.15, z: 1.05, w: 0.26, d: 0.26, h: 0.18, colour: 0xe8b020, look: 'gloss' },
   ]
 };

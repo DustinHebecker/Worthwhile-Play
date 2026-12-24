@@ -7,10 +7,12 @@ import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } fro
 import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { padPositions, PICKUP_MODES } from './boosters';
 import { CAR_IDS, carSpec, type CarId } from './cars';
+import { createFullScreen } from './fullscreen';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
-import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
+import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
 import { groundHeight, groundVelocity, surfaceAt } from './track';
+import { Fingers, steerTowards, touchZone, type Zone } from './touch';
 import './styles.css';
 
 export const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -25,6 +27,8 @@ export interface RcDeps {
 
 /** Ticks between throttled saves while driving (2 s). */
 export const SAVE_EVERY = 2 * HZ;
+/** Seconds of drawing after which automatic graphics judges the frame rate. */
+export const AUTO_SPAN = 1.5;
 
 /** m:ss.cc from simulation ticks. */
 export function formatTicks(ticks: number): string {
@@ -107,6 +111,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /** Auto quality: frame times of the first seconds of driving decide (once per renderer). */
   let autoSamples: number[] = [];
   let autoDecided = false;
+  /** Last level the automatic tried: −1 none, 0 light, 1 least. */
+  let autoLevel = -1;
 
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-rcr__live', 'aria-live': 'polite', 'data-testid': 'live' });
@@ -126,39 +132,88 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const qualityBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'quality' });
   const tools = h('div', { class: 'wp-rcr__tools' }, pauseBtn, cameraBtn, qualityBtn);
 
-  const pad = (key: keyof Held, label: string, glyph: string, testid: string) => {
-    const b = h('button', { type: 'button', class: `wp-rcr__pad wp-rcr__pad--${key}`, 'aria-label': label, 'data-testid': testid }, h('span', { 'aria-hidden': 'true' }, glyph));
-    const on = (e: PointerEvent) => {
-      e.preventDefault();
-      held[key] = true;
-      b.setPointerCapture?.(e.pointerId);
-      b.classList.add('is-down');
-    };
-    const off = () => {
-      held[key] = false;
-      b.classList.remove('is-down');
-    };
-    b.addEventListener('pointerdown', on);
-    b.addEventListener('pointerup', off);
-    b.addEventListener('pointercancel', off);
-    b.addEventListener('lostpointercapture', off);
-    // Keyboard users have the arrow keys; the buttons are for pointers and touch.
-    b.tabIndex = -1;
-    return b;
+  /* Touch: the whole picture steers (left and right half) and brakes (bottom edge); throttle is automatic. */
+  const fingers = new Fingers();
+  /** Driving by touch: automatic throttle. Ends when a driving key is pressed (tablet with a keyboard). */
+  let touch = coarse();
+  /** Where the steering wheel is now (−1 … 1); follows keys and fingers smoothly. */
+  let wheel = 0;
+  const zone = (name: Zone, glyph: string) => h('div', { class: `wp-rcr__zone wp-rcr__zone--${name}`, 'data-testid': `zone-${name}` }, h('span', {}, glyph));
+  const zoneEls: Readonly<Record<Zone, HTMLElement>> = { left: zone('left', '◀'), right: zone('right', '▶'), brake: zone('brake', '▼') };
+  const zones = h('div', { class: 'wp-rcr__zones', 'aria-hidden': 'true', 'data-testid': 'zones' }, zoneEls.left, zoneEls.right, zoneEls.brake);
+  const showFingers = () => {
+    zoneEls.left.classList.toggle('is-down', fingers.steer < 0);
+    zoneEls.right.classList.toggle('is-down', fingers.steer > 0);
+    zoneEls.brake.classList.toggle('is-down', fingers.brake);
   };
-  // Steering stays left/right in every writing direction; the clusters' sides follow the inline direction.
-  const steerPads = h('div', { class: 'wp-rcr__cluster wp-rcr__cluster--steer' }, pad('left', t('control.left'), '◀', 'pad-left'), pad('right', t('control.right'), '▶', 'pad-right'));
-  const pedalPads = h('div', { class: 'wp-rcr__cluster wp-rcr__cluster--pedals' }, pad('brake', t('control.brake'), '▼', 'pad-brake'), pad('throttle', t('control.throttle'), '▲', 'pad-throttle'));
+  const place = (e: PointerEvent) => {
+    const r = zones.getBoundingClientRect();
+    if (fingers.put(e.pointerId, touchZone(e.clientX - r.left, e.clientY - r.top, r.width, r.height))) showFingers();
+  };
+  zones.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch') setTouch(true);
+    zones.setPointerCapture?.(e.pointerId);
+    place(e);
+    stage.focus({ preventScroll: true });
+    e.preventDefault();
+  });
+  zones.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) place(e);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    zones.addEventListener(end, (e) => {
+      fingers.lift(e.pointerId);
+      showFingers();
+    });
+  // No page scrolling, zooming or selection callout under a driving thumb.
+  zones.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  zones.addEventListener('contextmenu', (e) => e.preventDefault());
+  const setTouch = (on: boolean) => {
+    if (touch === on) return;
+    touch = on;
+    stage.classList.toggle('is-touch', touch);
+    overlayKey = '';
+    renderOverlay();
+  };
   /** Set by Space or the booster button; the next simulation tick uses the held booster. */
   let boostPending = false;
-  const boostBtn = h('button', { type: 'button', class: 'wp-rcr__pad wp-rcr__pad--boost', 'aria-label': t('control.boost'), 'data-testid': 'pad-boost' }, h('span', { 'aria-hidden': 'true' }, '✦'));
+  const boostBtn = h('button', { type: 'button', class: 'wp-rcr__boost', 'aria-label': t('control.boost'), 'data-testid': 'pad-boost' }, h('span', { 'aria-hidden': 'true' }, '✦'));
   boostBtn.tabIndex = -1;
   boostBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     boostPending = true;
   });
-  const controls = h('div', { class: 'wp-rcr__controls' }, steerPads, h('div', { class: 'wp-rcr__cluster wp-rcr__cluster--right' }, boostBtn, pedalPads));
-  stage.append(controls);
+  const icon = (testid: string, glyph: string, label: string, run: () => void) => {
+    const b = h('button', { type: 'button', class: 'wp-rcr__icon', 'aria-label': label, title: label, 'data-testid': testid }, h('span', { 'aria-hidden': 'true' }, glyph));
+    b.addEventListener('click', run);
+    return b;
+  };
+  const pauseIcon = icon('pause-icon', '❚❚', t('button.pause'), () => pauseRace());
+  const fullIcon = icon('fullscreen', '⛶', t('button.fullscreen'), () => {
+    context.preferences?.set('fullscreen', full.active ? 'off' : 'on');
+    if (full.active) full.leave();
+    else full.enter();
+  });
+  const icons = h('div', { class: 'wp-rcr__icons' }, pauseIcon, fullIcon);
+  // The zones lie under HUD, buttons and overlays, right above the picture.
+  canvasBox.after(zones);
+  overlay.before(boostBtn, icons);
+  stage.classList.toggle('is-touch', touch);
+  const full = createFullScreen(stage, (active, byBrowser) => {
+    const label = t(active ? 'button.exitFullscreen' : 'button.fullscreen');
+    fullIcon.setAttribute('aria-label', label);
+    fullIcon.title = label;
+    // Left with Escape or the back gesture: the page moved under the player's hands, so stop the race.
+    if (byBrowser) pauseRace();
+    overlayKey = '';
+    renderOverlay();
+    fit();
+  });
+  /** On touch devices a race fills the screen unless the player turned that off. */
+  const fillScreen = () => {
+    if (coarse() ? context.preferences?.get('fullscreen') !== 'off' : context.preferences?.get('fullscreen') === 'on') full.enter();
+  };
 
   const container = h('div', { class: 'wp-rcr', 'data-testid': 'rc-racer' }, stage, tools, live);
   root.append(container);
@@ -167,8 +222,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let renderer: RaceRenderer | null = null;
   let rendererKey = '';
   let webglFailed = false;
+  /** Which of the two levels the player's choice means on this device. */
+  const lightGraphics = () => quality === 'low' || (quality === 'auto' && autoStartsLight(coarse()));
   const ensureRenderer = () => {
-    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}`;
+    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}|${lightGraphics()}`;
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
     renderer = null;
@@ -178,13 +235,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), ...(i === 0 ? { mods: state.mods } : {}), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
       renderer = makeRenderer(environmentOf(state.track), trackById(state.track), looks, {
         reducedMotion: context.reducedMotion,
-        quality: quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH,
+        quality: lightGraphics() ? QUALITY_LOW : QUALITY_HIGH,
         camera
       }, padLooks());
       canvasBox.append(renderer.canvas);
       webglFailed = false;
       autoSamples = [];
       autoDecided = quality !== 'auto';
+      autoLevel = lightGraphics() ? 0 : -1;
       fit();
     } catch {
       webglFailed = true;
@@ -211,7 +269,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets, time: state.tick * DT });
+  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets, time: state.tick * DT, grounds: state.cars.map((c) => surfaceAt(trackById(state.track), c.x, c.y)), turbo: state.cars.map((c) => c.boost.turbo > 0) });
   const draw = () => {
     const p = playerOf(state);
     renderer?.render(prev, poses(state), paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy), dynamic());
@@ -247,31 +305,52 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     cameraBtn.textContent = t('button.camera', { name: t(`camera.${camera}`) });
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
     pauseBtn.disabled = !(state.phase === 'running' || state.phase === 'countdown') || paused;
+    pauseIcon.hidden = pauseBtn.disabled;
   };
 
   let overlayKey = '';
+  const help = () => {
+    // Where the browser cannot hold landscape (iPhone), say what turning the phone gives.
+    const upright = touch && stage.clientHeight > stage.clientWidth;
+    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
+  };
+  const exitButton = () => {
+    const b = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'exit-fullscreen' }, t('button.exitFullscreen'));
+    b.addEventListener('click', () => {
+      // Left in the middle of a race: stay out. After the finish the next race fills the screen again.
+      if (state.phase !== 'finished') context.preferences?.set('fullscreen', 'off');
+      full.leave();
+    });
+    return b;
+  };
   const renderOverlay = () => {
     const countdownNumber = state.phase === 'countdown' ? Math.ceil(state.countdown / HZ) : 0;
     const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}`;
     if (key === overlayKey) return;
     overlayKey = key;
     clear(overlay);
+    if (tools.parentElement !== container) stage.after(tools);
+    zones.classList.toggle('is-shown', state.phase === 'countdown' && !paused);
     overlay.hidden = false;
     overlay.className = 'wp-rcr__overlay';
     if (paused && (state.phase === 'running' || state.phase === 'countdown')) {
       const go = h('button', { type: 'button', class: 'wp-rcr__primary', 'data-testid': 'continue-race' }, t('paused.continue'));
       go.addEventListener('click', () => unpause());
-      overlay.append(h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('paused.title')), restored ? h('p', {}, t('paused.restored')) : null, go, h('p', { class: 'wp-rcr__keys' }, t('ready.keys'))));
+      const panel = h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('paused.title')), restored ? h('p', {}, t('paused.restored')) : null, go, help());
+      // Full screen hides the page: view, graphics and the way out come into the panel.
+      if (full.active) panel.append(tools, h('div', { class: 'wp-rcr__tools' }, exitButton()));
+      overlay.append(panel);
       return;
     }
     if (state.phase === 'ready') {
       const go = h('button', { type: 'button', class: 'wp-rcr__primary', 'data-testid': 'start' }, t('ready.start'));
       go.addEventListener('click', () => begin());
-      overlay.append(h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('ready.title')), go, h('p', { class: 'wp-rcr__keys' }, t('ready.keys'))));
+      overlay.append(h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('ready.title')), go, help()));
       return;
     }
     if (state.phase === 'countdown') {
       overlay.classList.add('wp-rcr__overlay--count');
+      if (touch) overlay.append(help());
       overlay.append(h('div', { class: 'wp-rcr__count', 'aria-hidden': 'true', 'data-testid': 'countdown' }, String(countdownNumber)));
       return;
     }
@@ -295,6 +374,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
         panel.append(table);
       }
       panel.append(h('p', { class: 'wp-rcr__total' }, t('finished.total', { time: formatTicks(state.tick) })), list);
+      if (full.active) panel.append(exitButton());
       overlay.append(panel);
       return;
     }
@@ -311,7 +391,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const shouldRun = () => !paused && (state.phase === 'countdown' || state.phase === 'running') && !webglFailed && !(typeof document !== 'undefined' && document.hidden);
   const input = (): DriveInput => {
     if (state.phase !== 'running') return NO_INPUT;
-    return { steer: (held.right ? 1 : 0) - (held.left ? 1 : 0), throttle: held.throttle ? 1 : 0, brake: held.brake ? 1 : 0, boost: boostPending };
+    const wanted = fingers.steer || (held.right ? 1 : 0) - (held.left ? 1 : 0);
+    wheel = steerTowards(wheel, wanted, DT);
+    const brake = held.brake || fingers.brake;
+    // By touch the car minds the throttle itself; a mouse on the picture drives like that while its button is down.
+    const auto = !held.throttle && (touch || fingers.any);
+    return { steer: wheel, throttle: held.throttle && !brake ? 1 : 0, brake: brake ? 1 : 0, boost: boostPending, ...(auto && !brake ? { auto } : {}) };
   };
 
   const advance = () => {
@@ -371,13 +456,17 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       advance();
       acc -= DT;
     }
-    if (!autoDecided && state.phase === 'running' && dt > 0) {
+    if (!autoDecided && dt > 0) {
       autoSamples.push(dt);
-      if (autoSamples.length >= 120) {
-        autoDecided = true;
-        const avg = autoSamples.reduce((a, b) => a + b, 0) / autoSamples.length;
-        // Below ~45 fps on average: drop to the light setting for this race.
-        if (avg > 1 / 45) renderer?.setQuality(QUALITY_LOW);
+      const time = autoSamples.reduce((a, b) => a + b, 0);
+      // Judged every 1.5 s, countdown included, so a slow device is relieved before the race starts.
+      if (time >= AUTO_SPAN) {
+        const slow = time / autoSamples.length > 1 / 45;
+        autoSamples = [];
+        autoLevel++;
+        const next = [QUALITY_LOW, QUALITY_LEAST][autoLevel];
+        if (slow && next) renderer?.setQuality(next);
+        else autoDecided = true;
       }
     }
     renderHud();
@@ -399,6 +488,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /* ---------- Actions ---------- */
   const begin = () => {
     if (state.phase !== 'ready') return;
+    fillScreen();
     state = startCountdown(state);
     context.requestSave();
     renderAll();
@@ -417,6 +507,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const unpause = () => {
     if (!paused) return;
+    fillScreen();
     paused = false;
     restored = false;
     renderAll();
@@ -426,6 +517,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const clearHeld = () => {
     held.left = held.right = held.throttle = held.brake = false;
     boostPending = false;
+    fingers.clear();
+    wheel = 0;
+    showFingers();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -434,6 +528,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = KEYS[keyOf(e)];
     if (k) {
+      setTouch(false);
       held[k] = true;
       e.preventDefault();
       return;
@@ -441,6 +536,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     if (keyOf(e) === 'p' || e.key === 'Escape') {
       if (paused) unpause();
       else pauseRace();
+      e.preventDefault();
+    } else if (keyOf(e) === 'f') {
+      fullIcon.click();
       e.preventDefault();
     } else if (keyOf(e) === 'c') {
       cycleCamera();
@@ -478,9 +576,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   qualityBtn.addEventListener('click', () => {
     quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref;
     context.preferences?.set('quality', quality);
-    renderer?.setQuality(quality === 'low' || (quality === 'auto' && autoStartsLight(coarse())) ? QUALITY_LOW : QUALITY_HIGH);
+    renderer?.setQuality(lightGraphics() ? QUALITY_LOW : QUALITY_HIGH);
+    // Another level of detail needs another scene.
+    ensureRenderer();
     autoSamples = [];
     autoDecided = quality !== 'auto';
+    autoLevel = lightGraphics() ? 0 : -1;
     renderTools();
     draw();
   });
@@ -526,6 +627,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       let next = newRace(optionsOf(o));
       // The player just pressed Start on the host's start screen: go straight to the countdown.
       if (o.begin === true) next = startCountdown(next);
+      if (o.begin === true) fillScreen();
       show(next, { paused: false, restored: false });
     },
     restore(saved: RaceState) {
@@ -547,6 +649,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     },
     dispose() {
       stop();
+      full.dispose();
       resizeObserver?.disconnect();
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('keyup', onKeyUp);

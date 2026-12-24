@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { autopilot } from '../src/ai';
+import { autopilot, wrapAngle } from '../src/ai';
 import { CAR_IDS, carSpec } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
+import { nearestSample } from '../src/track';
+import { steerTowards } from '../src/touch';
 import { COUNTDOWN_TICKS, lapTimes, newRace, RACE_TRACK_IDS, startCountdown, step, trackById } from '../src/rules';
 
 /** Best lap of the reference driver over 3 laps (the first lap starts from standstill). */
@@ -51,4 +53,31 @@ describe('computer drivers', () => {
       expect(medium, track).toBeLessThan(easy);
     }
   }, 300_000);
+});
+
+describe('two thumbs', () => {
+  /** Drives by touch only: left, right or nothing, decided 0.2 s late, automatic throttle, never the brake. Returns ticks for 3 laps. */
+  function thumbs(track: string, car: (typeof CAR_IDS)[number]): number {
+    let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time' }));
+    for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+    const t = trackById(track);
+    const late: number[] = Array.from({ length: 12 }, () => 0);
+    let wheel = 0;
+    for (let i = 0; i < 60 * 90 && r.phase !== 'finished'; i++) {
+      const c = r.cars[0]!;
+      const x = c.x + c.vx * 0.2;
+      const y = c.y + c.vy * 0.2;
+      const aim = t.centre[(nearestSample(t, x, y) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
+      const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.22);
+      late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
+      wheel = steerTowards(wheel, late.shift()!, 1 / 60);
+      r = step(r, { ...NO_INPUT, steer: wheel, auto: true });
+    }
+    expect(r.phase, `${track} ${car}`).toBe('finished');
+    return r.tick;
+  }
+
+  it('bring every car round every track without the brake, at most 45 % slower than the reference driver', () => {
+    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car) / 3, `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.45);
+  }, 120_000);
 });

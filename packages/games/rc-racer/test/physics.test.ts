@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CARS, carSpec } from '../src/cars';
-import { collide, crossesForward, DEFAULT_SURFACE, drive, DT, moveAll, NO_INPUT, substeps, type CarBody } from '../src/physics';
-import type { Segment } from '../src/track';
+import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DT, moveAll, NO_INPUT, PEAK_SLIP, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, type CarBody, type DriveInput } from '../src/physics';
+import { SURFACES, type Segment, type SurfaceId } from '../src/track';
 
 const body = (over: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...over });
 const buggy = carSpec('buggy');
@@ -91,6 +91,134 @@ describe('drive', () => {
   });
 });
 
+describe('tyres', () => {
+  const run = (car: CarBody, id: 'buggy' | 'racer' | 'truck', input: Partial<DriveInput>, ground: SurfaceId, ticks: number) => {
+    for (let i = 0; i < ticks; i++) drive(car, carSpec(id), { ...NO_INPUT, ...input }, SURFACES[ground], DT);
+    return car;
+  };
+  /** Angle between where the car points and where it moves, degrees. */
+  const drift = (c: CarBody) => (Math.abs(Math.atan2(-c.vx * Math.sin(c.h) + c.vy * Math.cos(c.h), Math.abs(c.vx * Math.cos(c.h) + c.vy * Math.sin(c.h)))) * 180) / Math.PI;
+
+  it('hold most at the peak slip angle, less when they slide, alike to both sides', () => {
+    expect(tyreCurve(0)).toBe(0);
+    expect(tyreCurve(PEAK_SLIP)).toBeCloseTo(1, 12);
+    expect(tyreCurve(PEAK_SLIP * 0.5)).toBeCloseTo(0.6875, 12);
+    expect(tyreCurve(1.5)).toBe(SLIDE_GRIP);
+    fc.assert(
+      fc.property(fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }), (a) => {
+        expect(tyreCurve(-a)).toBeCloseTo(-tyreCurve(a), 12);
+        expect(Math.abs(tyreCurve(a))).toBeLessThanOrEqual(1);
+      })
+    );
+  });
+
+  it('never push harder than the ground holds, whatever pedals and wheel do (friction circle, property)', () => {
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    fc.assert(
+      fc.property(fc.double({ min: -1, max: 1, noNaN: true }), unit, unit, fc.double({ min: 0, max: 7, noNaN: true }), fc.double({ min: -3, max: 3, noNaN: true }), fc.constantFrom(...(Object.keys(SURFACES) as SurfaceId[])), (steer, throttle, brake, vx, vy, ground) => {
+        const car = body({ vx, vy });
+        drive(car, buggy, { steer, throttle, brake }, SURFACES[ground], DT);
+        const force = Math.hypot(car.vx - vx, car.vy - vy) / DT;
+        // Rolling resistance comes on top; the rear axle holds a little more than the front.
+        expect(force).toBeLessThanOrEqual(buggy.grip * SURFACES[ground].grip * 1.15 + SURFACES[ground].drag * 4 * 7 + 1e-6);
+      })
+    );
+  });
+
+  it('brake farther on slippery ground, in proportion to its grip', () => {
+    const ticks = (ground: SurfaceId) => {
+      const car = body({ vx: 5 });
+      let n = 0;
+      while (car.vx > 0.05 && n < 600) {
+        run(car, 'buggy', { brake: 1 }, ground, 1);
+        n++;
+      }
+      return n;
+    };
+    expect(ticks('tiles')).toBeGreaterThan(ticks('floor') * 1.15);
+    expect(ticks('water')).toBeGreaterThan(ticks('floor') * 2);
+  });
+
+  it('corner less while braking hard: grip is shared', () => {
+    const turned = (brake: number) => Math.abs(run(body({ vx: 6 }), 'truck', { steer: 1, brake }, 'floor', 8).vy);
+    expect(turned(1)).toBeLessThan(turned(0));
+  });
+
+  // Reference drives (x, y, heading, vx, vy, yaw rate at the end). They pin every constant of the model: a change here means the
+  // cars drive differently, so balance and test drivers need another look before these numbers are updated.
+  const MANOEUVRES = {
+    floor: [[0, 1, 0, 30], [1, 1, 0, 20], [-0.5, 0, 0, 15], [1, 0, 1, 10]],
+    gravel: [[0.3, 1, 0, 40], [-1, 0.6, 0, 20], [0, 0, 1, 12]],
+    water: [[0, 1, 0, 50], [1, 0, 0.5, 20], [0, 1, 0, 10]]
+  } as const;
+  it.each([
+    ['buggy', 'floor', [3.4613, -0.7988, -0.0006, 1.8577, -0.6098, -0.5396]],
+    ['buggy', 'gravel', [2.6867, -1.0091, 0.0524, 2.2183, -0.5606, 0.9010]],
+    ['buggy', 'water', [1.9800, -0.0791, -0.2122, 1.6555, -0.3518, -0.0021]],
+    ['racer', 'floor', [2.9733, -0.7384, -0.0300, 1.5657, -0.5809, -0.6669]],
+    ['racer', 'gravel', [1.9919, -0.7102, 0.0365, 1.5177, -0.4138, 0.7829]],
+    ['racer', 'water', [1.2330, -0.0540, -0.2177, 0.7393, -0.1650, -0.0176]],
+    ['truck', 'floor', [3.1863, -0.7668, 0.0134, 1.4613, -0.4622, -0.9255]],
+    ['truck', 'gravel', [2.6059, -1.1468, -0.0160, 1.9233, -0.5362, 0.6672]],
+    ['truck', 'water', [2.2006, -0.0915, -0.2318, 1.8193, -0.4249, 0.0483]]
+  ] as const)('drive as tuned: %s on %s', (id, ground, end) => {
+    const car = body();
+    for (const [steer, throttle, brake, n] of MANOEUVRES[ground])
+      for (let i = 0; i < n; i++) {
+        drive(car, carSpec(id), { steer, throttle, brake }, SURFACES[ground], DT);
+        car.x += car.vx * DT;
+        car.y += car.vy * DT;
+      }
+    [car.x, car.y, car.h, car.vx, car.vy, car.w].forEach((v, k) => expect(v).toBeCloseTo(end[k] as number, 3));
+  });
+
+  it('push wide when the bend is too fast: twice the speed needs far more than twice the room', () => {
+    const radius = (vx: number) => {
+      const c = run(body({ vx }), 'buggy', { steer: 1, throttle: 0.5 }, 'floor', 20);
+      return Math.hypot(c.vx, c.vy) / Math.abs(c.w);
+    };
+    expect(radius(6)).toBeGreaterThan(radius(3) * 2);
+  });
+
+  it('a slide on any ground ends by itself: no car spins round under full power (all cars, all grounds)', () => {
+    for (const id of ['buggy', 'racer', 'truck'] as const)
+      for (const ground of Object.keys(SURFACES) as SurfaceId[]) {
+        const car = body({ vx: 4, vy: 2 });
+        for (let i = 0; i < 240; i++) run(car, id, { throttle: 1 }, ground, 1);
+        expect(drift(car), `${id} ${ground}`).toBeLessThan(2);
+        const bend = body({ vx: 4 });
+        let worst = 0;
+        for (let i = 0; i < 240; i++) worst = Math.max(worst, drift(run(bend, id, { throttle: 1, steer: 1 }, ground, 1)));
+        expect(worst, `${id} ${ground}`).toBeLessThan(30);
+      }
+  });
+});
+
+describe('automatic throttle', () => {
+  it('is flat out straight ahead and settles at what the tyres hold with the wheel turned', () => {
+    expect(autoPedals(body({ vx: 3 }), buggy, SURFACES.floor, 0)).toEqual({ throttle: 1, brake: 0 });
+    const bend = Math.sqrt(buggy.grip * AUTO_RADIUS);
+    expect(autoPedals(body({ vx: bend - 1 }), buggy, SURFACES.floor, 1).throttle).toBe(1);
+    expect(autoPedals(body({ vx: bend + 1.5 }), buggy, SURFACES.floor, -1)).toEqual({ throttle: 0, brake: 0.35 });
+    // Slippery ground: earlier.
+    const v = body({ vx: bend - 1 });
+    expect(autoPedals(v, buggy, SURFACES.water, 1).throttle).toBe(0);
+  });
+
+  it('stays within the pedals for any car, ground, speed and wheel (property)', () => {
+    fc.assert(
+      fc.property(fc.constantFrom('buggy', 'racer', 'truck'), fc.constantFrom(...(Object.keys(SURFACES) as SurfaceId[])), fc.double({ min: -8, max: 9, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), (id, ground, vx, steer) => {
+        const p = autoPedals(body({ vx }), carSpec(id as 'buggy'), SURFACES[ground], steer);
+        expect(p.throttle).toBeGreaterThanOrEqual(0);
+        expect(p.throttle).toBeLessThanOrEqual(1);
+        expect(p.brake).toBeGreaterThanOrEqual(0);
+        expect(p.brake).toBeLessThanOrEqual(0.35);
+        expect(p.throttle * p.brake).toBe(0);
+      })
+    );
+  });
+});
+
 describe('walls', () => {
   const wall: Segment = { ax: -10, ay: 1, bx: 10, by: 1 };
 
@@ -100,6 +228,33 @@ describe('walls', () => {
     expect(car.y).toBeCloseTo(1 - 0.16, 9);
     expect(car.vy).toBeLessThan(0);
     expect(car.vy).toBeGreaterThan(-3);
+  });
+
+  it('a light touch costs hardly any speed, a hard hit a lot (friction by pressure)', () => {
+    const after = (vy: number) => {
+      const car = body({ y: 0.9, vx: 5, vy });
+      collide(car, 0.16, [wall]);
+      return car.vx;
+    };
+    expect(after(0.05)).toBeGreaterThan(4.9);
+    expect(after(3)).toBeCloseTo(5 - WALL_FRICTION * 3 * 1.25, 9);
+    // Never backwards: straight into the wall nothing is left along it.
+    expect(after(20)).toBeCloseTo(0, 9);
+  });
+
+  it('turns a nose that hits it along the track, also when the car faces the wrong way', () => {
+    const turn = (h: number) => {
+      const car = body({ y: 0.9, h, vx: Math.cos(h) * 2, vy: Math.sin(h) * 2 });
+      for (let i = 0; i < 80; i++) {
+        car.y = 0.9;
+        collide(car, 0.16, [wall], [1, 0]);
+      }
+      return car.h;
+    };
+    // The track runs along +x under this wall: a nose pointing at it, straight or backwards, comes round to +x.
+    for (const h of [0.5, Math.PI / 2, 2.4]) expect(turn(h)).toBeLessThan(0.3);
+    // A tail against the wall is left alone.
+    expect(turn(-0.5)).toBe(-0.5);
   });
 
   it('ignores walls farther away than the radius', () => {

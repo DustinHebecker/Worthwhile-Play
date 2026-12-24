@@ -1,6 +1,6 @@
 # RC-Racer — design
 
-Status: R0–R8 merged (#168, #169, #172–#175, #177), public as a preview (owner, 2026-12-23). Package `packages/games/rc-racer`, game id `rc-racer`.
+Status: R0–R8 merged (#168, #169, #172–#175, #177), public as a preview (owner, 2026-12-23); R9–R11 in review. Package `packages/games/rc-racer`, game id `rc-racer`.
 Decision record: `docs/adr/0022-rc-racing.md` (Accepted).
 
 ## 0. Owner decisions so far (quoted)
@@ -262,6 +262,7 @@ while driving. `restore` never changes the state; a restored race starts paused 
 - **R5** (done, see §19): building site, street and attic; ramps and narrowings as track data.
 - **R6** (done, see §20): field and factory; conveyor belts. All eight places of the owner's first message exist now.
 - **R7** (done, see §21): garage with tyres, gearing and weight.
+- **R9** (see §23): full screen, touch driving. **R10** (see §24): tyres. **R11** (see §25): graphics.
 - **R8** (done, see §22): all 16 languages; letter keys on every keyboard layout.
 - **Before leaving the preview**: frame rate on real phones; a native reader's look at the translations.
 - **Later, optional**: on-board and driver's-stand cameras; suspension and body colours (§3).
@@ -458,3 +459,67 @@ unlocked or collected.
 - **Layout check** (Chromium, 412 and 320 px wide, all 16 locales: start screen, race, pause): nothing overflows or is cut
   off, no console errors. In Arabic the panels mirror; the steering arrows keep pointing where they steer.
 - The game stays a preview (`status: 'preview'`).
+
+## 23. R9 as built (2026-12-23): full screen and touch driving
+
+Owner, 2026-12-23: "Die Touchscreen Steuerung ist miserable, kann man nicht widescreen, folbild machen ? … Linke Seite
+Bildschirm links fahren, rechte rechts und unten bremsen. Gas kommt automatisch."
+
+- **The picture is the control** (`src/touch.ts`): left half steers left, right half right, the bottom fifth (at least 56 px)
+  brakes and, held at a standstill, reverses; throttle is automatic. The last finger steers, so changing thumbs never cancels
+  out; one thumb can brake while the other steers. The five round buttons are gone; only the booster has one, above the
+  right thumb. Sides are physical in every language. Marks for the zones show during the countdown and under a finger.
+- **Mouse**: the same zones drive while the button is down. A driving key ends touch driving (tablet with a keyboard).
+- **Steering wheel** (`steerTowards`): 0.16 s to full lock, 0.09 s back, for keys and fingers. Taps are small corrections.
+- **Full screen** (`src/fullscreen.ts`): on touch devices a race fills the screen from the start; the browser's own full
+  screen with landscape lock where it exists, else (iPhone) the stage covers the page and upright phones get a hint to turn.
+  Upright play stays possible. The choice is remembered; button or F toggles it. In full screen the pause panel holds view,
+  graphics and the way out, so the game can be left at any moment.
+- **Camera follows by time, not by frame**: it lagged behind at low frame rates and was stiffer on 120 Hz displays.
+- **Tests**: zones, fingers, wheel (property), view (touch, mouse, keys, full screen), e2e with two real touches on the phone
+  profile. Not tested on a real phone: full screen and lock differ by browser there.
+
+## 24. R10 as built (2026-12-23): tyres
+
+Owner, 2026-12-23: "Physik dir Reifen Reibung auch verbessern."
+
+- **Before**: sideways speed was faded out by a rate. Braking took 0.37 s from 5 m/s on parquet and in a puddle alike.
+- **Now** (`drive`): two axles. Tyres push sideways by their slip angle, most at 0.16 rad, 82 % of that when sliding
+  (`tyreCurve`). Engine, brakes and cornering share one grip per axle (friction ellipse); accelerating and braking shift
+  weight. Four force steps per tick. From 5 m/s a buggy now stops in 0.47 s on a floor, 0.55 s on grass, 1.15 s in water.
+- **Cars**: `grip` is now m/s². Buggy: mostly rear drive. Racer: rear drive, slides most. Truck: four-wheel drive.
+- **Aids**: less steering angle at speed, front wheels turn into a slide, a slip clutch leaves grip for the bend. No car spins
+  round under full power on any surface (tested).
+- **Barriers**: friction by pressure (Coulomb). Before, a car touching a barrier lost 15 % of its speed every tick and all but
+  stuck to it. A nose that hits a barrier is turned along the track, so a bump never leaves a car facing the wrong way.
+- **Automatic throttle minds the bend** (`autoPedals`, touch and the setting): it lifts with the wheel turned and drags the
+  brakes a little when far too fast. It does not replace the brake: braking well is about 10 % quicker.
+- **Two-thumb test driver**: only left, right or nothing, 0.2 s late, never brakes. It brings every car round every track.
+- **Retuned**: cars within ±2.5 % of each other per track; hard computer drivers use 0.96 of the corner grip. Parts (replaces the
+  numbers in §21): short × 1.12 / 0.95, long × 0.9 / 1.08; light grip × 0.985, acceleration × 1.08, response × 1.18; heavy
+  × 1.035, × 0.83, × 0.84. All 27 combinations: −6.0 % … +7.3 %. Tyres decide by ground (±4–5 %); gearing and weight change the
+  reference driver's time by about 1 % at most and are a matter of taste and contact.
+- **Saves**: format unchanged (version 4). A race under way goes on with the new handling.
+
+## 25. R11 as built (2026-12-23): graphics
+
+Owner, 2026-12-23: "Die Grafik ist zu simplistisch, es sollte aufwendiger sein." Still everything made in code, no files.
+
+- **Materials** (`gfx/textures.ts`, pure): 24 seamless textures from noise and patterns (parquet, lawn, asphalt, paving, gravel,
+  brick, leaves …) with bumps, laid on in world size. They are factors on the environment's colours.
+- **Shapes** (`gfx/batch.ts`): rounded boxes, turned shapes, clumps, bodies through cross-sections. Everything that stands still
+  becomes one mesh per material, so draw calls stayed at about 80 (light) and 140 (high).
+- **Cars** (`gfx/car.ts`): buggy with roll cage, driver, wing and aerial; coupé with canopy and rear wing; pick-up with light bar
+  and big tyres; start numbers. Wheels roll and steer, bodies lean and dive. Fitted tyres and weight show.
+- **Places**: about 40–110 props each instead of 12–33, grass and leaves on the ground, trees, houses or fields around the
+  open-air tracks, windows and skirting indoors. The road stands out: worn lanes, mown stripes on the lawn, barriers in two
+  colours, a banner over the start line.
+- **Light**: sky or room is also what shiny things mirror; soft shadows follow the player; filmic tone mapping.
+- **Traces** (`gfx/effects.ts`): tyre marks where tyres slide, ruts in soft ground, dust, spray, turbo and rocket flames.
+- **Reduced motion**: no particles, no leaning, symbols and belts stand still.
+- **Two levels**: high; light for touch devices (no bumps or shadows, less scenery, 0.75 of the resolution). Automatic graphics
+  judges every 1.5 s from the countdown on and steps down below 45 frames per second, at last to half the resolution.
+- **Size**: the game's file grew to 212 kB gzip. Triangles per frame: 80–150 thousand (light), 140–410 thousand (high).
+- **Not measured**: frame rate on real phones. The container only has software rendering.
+- **Tests** (`gfx.test.ts`): textures reproducible and seamless, shapes face outwards, cars stand on their wheels, props at their
+  place, budgets for triangles and materials, traces; automatic graphics in `view.test.ts`.

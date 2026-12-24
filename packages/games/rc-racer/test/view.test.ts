@@ -9,13 +9,16 @@ import { autoStartsLight, createRcRacer, formatTicks, keyOf, SAVE_EVERY } from '
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
-  const calls = { renders: 0, cameras: [] as string[], qualities: 0, disposed: 0 };
+  const calls = { renders: 0, cameras: [] as string[], qualities: 0, levels: [] as number[], disposed: 0 };
   const factory = () => {
     const r: RaceRenderer = {
       canvas: document.createElement('canvas'),
       render: () => void calls.renders++,
       resize: () => undefined,
-      setQuality: () => void calls.qualities++,
+      setQuality: (q) => {
+        calls.qualities++;
+        calls.levels.push(q.resolution);
+      },
       setCamera: (m) => void calls.cameras.push(m),
       dispose: () => void calls.disposed++
     };
@@ -105,6 +108,37 @@ describe('graphics preset', () => {
   it('automatic starts light on touch devices and high with a fine pointer', () => {
     expect(autoStartsLight(true)).toBe(true);
     expect(autoStartsLight(false)).toBe(false);
+  });
+});
+
+describe('automatic graphics', () => {
+  const run = (frame: number, coarse: boolean) => {
+    const media = globalThis.matchMedia;
+    globalThis.matchMedia = ((q: string) => ({ matches: coarse && q.includes('coarse') })) as never;
+    try {
+      const ctx = createTestContext(game as never);
+      const r = fakeRenderer();
+      let queue: ((now: number) => void)[] = [];
+      const instance = createRcRacer(ctx.context, { createRenderer: r.factory, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+      mounted.push(instance);
+      instance.newGame({ seed: 1, begin: true });
+      for (let i = 0, now = 1000; i < 12 / frame; i++) {
+        const q = queue;
+        queue = [];
+        now += frame * 1000;
+        for (const fn of q) fn(now);
+      }
+      return r.calls.levels;
+    } finally {
+      globalThis.matchMedia = media;
+    }
+  };
+  it('steps down while frames stay slow and leaves a fast device alone', () => {
+    expect(run(1 / 60, false)).toEqual([]);
+    expect(run(1 / 25, false)).toEqual([0.75, 0.5]);
+    // Touch devices start light: one step is left.
+    expect(run(1 / 25, true)).toEqual([0.5]);
+    expect(run(1 / 60, true)).toEqual([]);
   });
 });
 
@@ -272,16 +306,99 @@ describe('view', () => {
     expect(ctx.preferences.get('camera')).toBe('chase');
   });
 
-  it('touch pads drive the car while held', () => {
-    const { instance, f, q } = mount();
-    instance.newGame({ seed: 1, begin: true });
+  /** A picture of 800 × 400 px and pointer events on it. */
+  const picture = (q: (id: string) => HTMLElement | null) => {
+    const el = q('zones')!;
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0, toJSON: () => '' });
+    return (type: string, id: number, x: number, y: number, pointerType = 'touch') => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 });
+      Object.assign(e, { pointerId: id, pointerType });
+      el.dispatchEvent(e);
+    };
+  };
+
+  it('by touch the car drives off by itself, the halves steer, the bottom edge brakes', () => {
+    const { instance, q, f } = mount();
+    const at = picture(q);
+    instance.newGame({ seed: 1, begin: true, settings: { mode: 'time' } });
     f.frames(3 * 60 + 2);
-    const pad = q('pad-throttle')!;
-    pad.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    f.frames(40);
-    pad.dispatchEvent(new Event('pointerup', { bubbles: true }));
-    const v1 = Math.hypot(instance.serialize().cars[0]!.vx, instance.serialize().cars[0]!.vy);
-    expect(v1).toBeGreaterThan(1.5);
+    const car = () => instance.serialize().cars[0]!;
+    const speed = () => Math.hypot(car().vx, car().vy);
+    f.frames(20);
+    expect(speed()).toBe(0);
+    // First touch: from now on the car accelerates by itself, also after the finger is lifted.
+    at('pointerdown', 1, 700, 100);
+    f.frames(12);
+    expect(car().w).toBeLessThan(0);
+    at('pointerup', 1, 700, 100);
+    at('pointerdown', 2, 100, 100);
+    f.frames(16);
+    expect(car().w).toBeGreaterThan(0);
+    at('pointerup', 2, 100, 100);
+    f.frames(20);
+    const fast = speed();
+    expect(fast).toBeGreaterThan(2);
+    at('pointerdown', 3, 400, 390);
+    f.frames(10);
+    expect(speed()).toBeLessThan(fast * 0.6);
+    expect(q('zone-brake')!.classList.contains('is-down')).toBe(true);
+    at('pointerup', 3, 400, 390);
+    expect(q('zone-brake')!.classList.contains('is-down')).toBe(false);
+  });
+
+  it('a mouse drives only while its button is down; a driving key ends touch driving', () => {
+    const { instance, q, f, key } = mount();
+    const at = picture(q);
+    instance.newGame({ seed: 1, begin: true, settings: { mode: 'time' } });
+    f.frames(3 * 60 + 2);
+    const speed = () => Math.hypot(instance.serialize().cars[0]!.vx, instance.serialize().cars[0]!.vy);
+    at('pointerdown', 1, 700, 100, 'mouse');
+    f.frames(15);
+    const moving = speed();
+    expect(moving).toBeGreaterThan(1);
+    at('pointerup', 1, 700, 100, 'mouse');
+    f.frames(60);
+    expect(speed()).toBeLessThan(moving);
+    instance.newGame({ seed: 1, begin: true, settings: { mode: 'time' } });
+    f.frames(3 * 60 + 2);
+    at('pointerdown', 2, 100, 100);
+    at('pointerup', 2, 100, 100);
+    f.frames(30);
+    const auto = speed();
+    expect(auto).toBeGreaterThan(2);
+    key('keydown', 'ArrowLeft');
+    key('keyup', 'ArrowLeft');
+    f.frames(60);
+    expect(speed()).toBeLessThan(auto);
+  });
+
+  it('full screen: the button and F fill the screen and leave it; the choice is remembered', () => {
+    const { instance, q, key, ctx } = mount();
+    instance.newGame({ seed: 1 });
+    const isFull = () => q('stage')!.classList.contains('is-full');
+    expect(isFull()).toBe(false);
+    q('fullscreen')!.click();
+    expect(isFull()).toBe(true);
+    expect(q('fullscreen')!.getAttribute('aria-label')).toBe('Leave full screen');
+    expect(ctx.context.preferences?.get('fullscreen')).toBe('on');
+    key('keydown', 'f');
+    expect(isFull()).toBe(false);
+    expect(ctx.context.preferences?.get('fullscreen')).toBe('off');
+  });
+
+  it('in full screen the pause panel holds view, graphics and the way out, and they return below the picture', () => {
+    const { instance, q, f, root } = mount();
+    instance.newGame({ seed: 1, begin: true });
+    f.frames(20);
+    q('fullscreen')!.click();
+    q('pause-icon')!.click();
+    expect(q('overlay')!.contains(q('camera'))).toBe(true);
+    q('camera')!.click();
+    q('exit-fullscreen')!.click();
+    expect(q('stage')!.classList.contains('is-full')).toBe(false);
+    expect(q('stage')!.contains(q('camera'))).toBe(false);
+    expect(root.querySelectorAll('[data-testid="camera"]')).toHaveLength(1);
+    expect(q('continue-race')).not.toBeNull();
   });
 
   it('fits the parts chosen on the start screen, names them in the settings and keeps them on reset', () => {
