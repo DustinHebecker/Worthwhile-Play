@@ -417,9 +417,9 @@ export function buildSymbol(kind: BoosterKind | null): Group {
       g.add(blade);
     }
   } else if (kind === 'tape') {
-    const roll = new Mesh(new TorusGeometry(0.052, 0.026, 4, 24), m(0xd9a441));
+    const roll = new Mesh(new TorusGeometry(0.052, 0.026, 4, 24), m(0xd8342c));
     roll.position.y = 0.09;
-    const end = new Mesh(new BoxGeometry(0.09, 0.006, 0.045), m(0xe8c98a));
+    const end = new Mesh(new BoxGeometry(0.09, 0.006, 0.045), m(0xf6f4ee));
     end.position.set(0.05, 0.012, 0);
     g.add(roll, end);
   } else {
@@ -694,12 +694,18 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const oilGeo = new CircleGeometry(OIL_RADIUS, 24);
   const oilMat = new MeshStandardMaterial({ color: 0x0d0e12, roughness: 0.08, metalness: 0.3, envMap: around.texture, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   const tapeGeo = new PlaneGeometry(OIL_RADIUS * 2, OIL_RADIUS * 2, 1, 1);
-  const tapeMat = new MeshStandardMaterial({ color: 0xe0b768, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  // Red and white like barrier tape: it stands out on wood, sand, grass and tiles alike.
+  const bands = new DataTexture(new Uint8Array([216, 52, 44, 255, 246, 244, 238, 255]), 2, 1);
+  bands.colorSpace = SRGBColorSpace;
+  bands.wrapS = RepeatWrapping;
+  bands.repeat.set(3, 1);
+  bands.needsUpdate = true;
+  const tapeMat = new MeshStandardMaterial({ map: bands, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   const ringGeo = new TorusGeometry(0.235, 0.045, 10, 28);
   const ringMat = new MeshStandardMaterial({ color: 0x3f9be0, roughness: 0.7 });
   const gustGeo = new TorusGeometry(1, 0.03, 6, 40);
   const gustMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
-  owned.push(oilGeo, oilMat, tapeGeo, tapeMat, ringGeo, ringMat, gustGeo, gustMat);
+  owned.push(bands, oilGeo, oilMat, tapeGeo, tapeMat, ringGeo, ringMat, gustGeo, gustMat);
   const lying = (geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial) => {
     const o = new Mesh(geo, mat);
     o.rotation.x = -Math.PI / 2;

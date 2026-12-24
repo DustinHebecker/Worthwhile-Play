@@ -59,8 +59,8 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
   ],
   // A roll of tape with its loose end.
   tape: () => [
-    svg('path', { ...line, fill: '#e8c98a', d: 'M20 40h24l-3-4 3-4H28z' }),
-    svg('circle', { ...line, fill: '#d9a441', cx: 20, cy: 24, r: 16 }),
+    svg('path', { ...line, fill: '#f4f3ee', d: 'M20 40h24l-3-4 3-4H28z' }),
+    svg('circle', { ...line, fill: '#e0453a', cx: 20, cy: 24, r: 16 }),
     svg('circle', { ...line, fill: '#f4f3ee', cx: 20, cy: 24, r: 8 })
   ]
 };
