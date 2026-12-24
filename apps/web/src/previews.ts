@@ -16,7 +16,8 @@
  * towerdefense spiel hat noch kein neues bild": framed build pads, the next wave's road, a selected laser with its reach); 2026-12-22 "update bitte
  * auch die vorschaubilder bei bedarf": Hold the Line (both command posts of its illustrated map, the midline between),
  * the adventures' opening scenes, and the shared adventures card, one diagonal slice per adventure; Adventure C added
- * with its preview release the same day; RC-Racer 2026-12-23: the kids' room track from the chase camera): a real screen of the game, rendered
+ * with its preview release the same day; RC-Racer 2026-12-23: the kids' room track from the chase camera, renewed
+ * with the reworked graphics the next day): a real screen of the game, rendered
  * by the game itself and saved as `public/previews/<id>-light.webp` and `<id>-dark.webp` (288×192, 3× the 96×64 card;
  * own work, no third-party art). Both files always exist; they may be identical when the game uses one palette in
  * both themes (Lootlings' card art). The card shows them as a decorative `<picture>` (`alt=""`, `aria-hidden`) whose
