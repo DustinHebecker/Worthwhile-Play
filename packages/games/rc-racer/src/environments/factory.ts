@@ -1,178 +1,113 @@
+import { FACTORY_OLD } from './old/factory';
+import { group, pads, row } from './things';
 import type { Environment } from './types';
 
 /**
- * Factory: a smooth concrete floor with two conveyor belts. The one along the start straight carries the cars forwards,
- * the one across the right-hand straight pulls them to the inside. Machines, a robot arm, barrels, crates, gear wheels
- * and a pipe along the wall. All original; everything is a primitive built in code. Track built from straights and arcs
- * (radius ≥ 1.4 m), resampled every 0.4 m (design §4); the list starts 1.6 m into the straight for the starting grid.
+ * Factory: through the gate of a machine, along a conveyor belt, up the loading ramp and off its edge, across a second belt that
+ * pulls to the side, over a sheet of metal. Crates, drums, pipes and pallets line the way (see docs/design/rc-racer.md §27).
  */
+const MACHINE = [11.0, 0.1, 13.6, 3.1] as const;
+const old = FACTORY_OLD.props;
+
 export const FACTORY: Environment = {
+  ...FACTORY_OLD,
   id: 'factory',
-  area: { w: 11.6, d: 10.0, h: 3.0 },
-  colours: { sky: 0xdde3e6, ground: 0x9aa1a5, wall: 0xb0a49a, barrier: 0xf0c030, road: 0x7f888d, surfaces: {} },
-  looks: { ground: 'concrete', road: 'concrete', wall: 'brick', barrier: 'gloss', stripe: 0x24262b },
+  area: { w: 20, d: 16, h: 5 },
   tracks: [
     {
-      id: 'factory-1',
-      width: 1.1,
-      gates: 14,
+      id: 'factory-2',
+      width: 1.8,
+      gates: 16,
       samplesPerSpan: 4,
+      pace: 0.82,
       base: 'floor',
       belts: [
-        { rect: [5.6, 0.85, 8.0, 1.95], v: [1.5, 0] },
-        { rect: [8.7, 3.6, 11.2, 5.0], v: [-1.0, 0] }
+        { rect: [7.6, 0.72, 10.6, 2.48], v: [-1.5, 0] },
+        { rect: [0.82, 10.4, 2.58, 12.2], v: [0.8, 0] }
       ],
-      pads: [
-        { sample: 102, offset: 0.3, kind: 'turbo' },
-        { sample: 102, offset: 0, kind: 'spring' },
-        { sample: 102, offset: -0.3, kind: 'rocket' },
-        { sample: 138, offset: 0.3, kind: 'rocket' },
-        { sample: 138, offset: 0, kind: 'oil' },
-        { sample: 138, offset: -0.3, kind: 'turbo' },
-        { sample: 200, offset: 0.3, kind: 'oil' },
-        { sample: 200, offset: 0, kind: 'turbo' },
-        { sample: 200, offset: -0.3, kind: 'spring' }
-      ],
+      ramps: [{ sample: 442, length: 1.1, height: 0.14 }],
+      // Up the loading ramp, off its edge.
+      profile: [[150, 0], [174, 0.5], [192, 0.5], [193, 0]],
+      obstacles: [{ sample: 94, offset: 0.12, radius: 0.28 }],
+      pads: [...pads(10, ['turbo', 'spring', 'oil']), ...pads(312, ['rocket', 'turbo', 'spring']), ...pads(540, ['oil', 'rocket', 'turbo'])],
       points: [
-        [4.6, 1.4],
-        [5.0, 1.4],
-        [5.4, 1.4],
-        [5.8, 1.4],
-        [6.2, 1.4],
-        [6.6, 1.4],
-        [7.0, 1.4],
-        [7.4, 1.4],
-        [7.8, 1.4],
-        [8.2, 1.4],
-        [8.6, 1.4],
-        [8.99, 1.46],
-        [9.36, 1.62],
-        [9.66, 1.88],
-        [9.87, 2.22],
-        [9.99, 2.6],
-        [10.0, 3.0],
-        [10.0, 3.4],
-        [10.0, 3.8],
-        [10.0, 4.2],
-        [10.0, 4.6],
-        [10.0, 5.0],
-        [10.0, 5.4],
-        [10.0, 5.8],
-        [10.0, 6.2],
-        [10.0, 6.6],
-        [10.0, 7.0],
-        [9.99, 7.4],
-        [9.87, 7.78],
-        [9.66, 8.12],
-        [9.36, 8.38],
-        [9.0, 8.54],
-        [8.6, 8.6],
-        [8.2, 8.6],
-        [7.8, 8.6],
-        [7.4, 8.6],
-        [7.0, 8.6],
-        [6.6, 8.6],
-        [6.21, 8.54],
-        [5.84, 8.38],
-        [5.54, 8.12],
-        [5.33, 7.78],
-        [5.21, 7.4],
-        [5.2, 7.0],
-        [5.2, 6.6],
-        [5.11, 6.21],
-        [4.92, 5.86],
-        [4.64, 5.58],
-        [4.29, 5.39],
-        [3.9, 5.3],
-        [3.5, 5.3],
-        [3.1, 5.3],
-        [2.7, 5.27],
-        [2.33, 5.13],
-        [2.01, 4.89],
-        [1.77, 4.57],
-        [1.63, 4.2],
-        [1.6, 3.8],
-        [1.6, 3.4],
-        [1.6, 3.0],
-        [1.61, 2.6],
-        [1.73, 2.22],
-        [1.94, 1.88],
-        [2.24, 1.62],
-        [2.61, 1.46],
-        [3.0, 1.4],
-        [3.4, 1.4],
-        [3.8, 1.4],
-        [4.2, 1.4]
+        [15.199, 1.6], [14.799, 1.6], [14.4, 1.6], [14, 1.6], [13.6, 1.6], [13.201, 1.6], [12.801, 1.6], [12.402, 1.6],
+        [12.002, 1.6], [11.602, 1.6], [11.203, 1.6], [10.803, 1.6], [10.404, 1.6], [10.004, 1.6], [9.605, 1.6], [9.205, 1.6],
+        [8.805, 1.6], [8.406, 1.6], [8.006, 1.6], [7.607, 1.6], [7.207, 1.6], [6.807, 1.6], [6.408, 1.6], [6.008, 1.6],
+        [5.609, 1.6], [5.209, 1.6], [4.809, 1.6], [4.41, 1.6], [4.01, 1.6], [3.611, 1.6], [3.211, 1.611], [2.823, 1.701],
+        [2.466, 1.879], [2.161, 2.136], [1.924, 2.456], [1.768, 2.823], [1.702, 3.216], [1.7, 3.616], [1.7, 4.015], [1.7, 4.415],
+        [1.7, 4.815], [1.7, 5.214], [1.7, 5.614], [1.7, 6.013], [1.7, 6.413], [1.7, 6.813], [1.7, 7.212], [1.7, 7.612],
+        [1.7, 8.011], [1.7, 8.411], [1.7, 8.811], [1.7, 9.21], [1.7, 9.61], [1.7, 10.009], [1.7, 10.409], [1.7, 10.809],
+        [1.7, 11.208], [1.7, 11.608], [1.7, 12.007], [1.7, 12.407], [1.746, 12.803], [1.878, 13.18], [2.089, 13.518], [2.37, 13.801],
+        [2.706, 14.015], [3.081, 14.151], [3.477, 14.2], [3.876, 14.2], [4.276, 14.198], [4.67, 14.138], [5.041, 13.991], [5.371, 13.767],
+        [5.643, 13.476], [5.845, 13.132], [5.965, 12.752], [6, 12.354], [6, 11.955], [6, 11.555], [6, 11.155], [6, 10.756],
+        [6, 10.356], [6.035, 9.959], [6.16, 9.58], [6.37, 9.242], [6.653, 8.961], [6.993, 8.754], [7.373, 8.632], [7.771, 8.6],
+        [8.17, 8.6], [8.57, 8.601], [8.963, 8.664], [9.332, 8.817], [9.654, 9.052], [9.913, 9.355], [10.094, 9.71], [10.188, 10.098],
+        [10.2, 10.497], [10.2, 10.896], [10.2, 11.296], [10.2, 11.695], [10.2, 12.095], [10.2, 12.495], [10.246, 12.891], [10.382, 13.265],
+        [10.602, 13.598], [10.893, 13.87], [11.24, 14.067], [11.623, 14.177], [12.021, 14.2], [12.421, 14.2], [12.821, 14.2], [13.22, 14.2],
+        [13.62, 14.2], [14.019, 14.2], [14.419, 14.2], [14.819, 14.2], [15.218, 14.2], [15.618, 14.2], [16.017, 14.2], [16.417, 14.2],
+        [16.813, 14.152], [17.189, 14.018], [17.525, 13.805], [17.807, 13.522], [18.02, 13.185], [18.153, 12.809], [18.2, 12.413], [18.2, 12.014],
+        [18.2, 11.614], [18.2, 11.214], [18.176, 10.816], [18.064, 10.434], [17.866, 10.088], [17.592, 9.797], [17.259, 9.579], [16.884, 9.444],
+        [16.488, 9.4], [16.088, 9.4], [15.688, 9.4], [15.289, 9.396], [14.898, 9.319], [14.538, 9.148], [14.232, 8.893], [13.998, 8.57],
+        [13.851, 8.2], [13.8, 7.804], [13.8, 7.405], [13.8, 7.005], [13.848, 6.61], [13.993, 6.238], [14.225, 5.914], [14.53, 5.657],
+        [14.889, 5.484], [15.279, 5.405], [15.679, 5.4], [16.078, 5.4], [16.478, 5.4], [16.876, 5.376], [17.257, 5.259], [17.597, 5.051],
+        [17.876, 4.766], [18.075, 4.421], [18.182, 4.037], [18.2, 3.638], [18.2, 3.239], [18.177, 2.84], [18.057, 2.461], [17.841, 2.126],
+        [17.544, 1.86], [17.188, 1.682], [16.797, 1.603], [16.398, 1.6], [15.998, 1.6], [15.598, 1.6]
       ]
     }
   ],
+  makeshift: {
+    border: [
+      { shape: 'box', w: 0.34, d: 0.26, h: 0.22, colours: [0xb58a55, 0xc79a63, 0xa67f4c], look: 'boards', often: 5 },
+      { shape: 'barrel', w: 0.22, d: 0.22, h: 0.28, colours: [0x2f6da3, 0xb8402f, 0xe3a81c], often: 4 },
+      { shape: 'cylinder', axis: 'x', w: 0.5, d: 0.14, h: 0.14, colours: [0x9aa4aa, 0x7f98a5], look: 'metal', often: 3 },
+      { shape: 'carton', w: 0.36, d: 0.26, h: 0.2, colours: [0xc39a68, 0xb58a58], often: 2 },
+      { shape: 'gear', w: 0.3, d: 0.3, h: 0.1, colours: [0x9aa4aa, 0xb08d4a], often: 1 },
+      { shape: 'box', w: 0.42, d: 0.18, h: 0.16, colours: [0xf0c030, 0x3b4248], look: 'gloss', often: 3 }
+    ],
+    board: { look: 'metal', colour: 0xa3adb2 },
+    obstacles: [
+      [
+        { shape: 'barrel', x: 0, y: 0, w: 0.54, d: 0.54, h: 0.74, colour: 0xb8402f },
+        { shape: 'gear', x: 0, y: 0, z: 0.74, w: 0.42, d: 0.42, h: 0.1, colour: 0xb08d4a }
+      ]
+    ],
+    covers: [
+      {
+        rect: MACHINE,
+        clearance: 0.98,
+        props: [
+          // The machine over the road: hall-high box, warning band, pipes, lamps.
+          { shape: 'box', x: 12.3, y: 1.6, z: 0.98, w: 2.6, d: 3, h: 1.3, colour: 0x4d6a80, look: 'gloss' },
+          { shape: 'box', x: 12.3, y: 1.6, z: 2.28, w: 1.8, d: 2, h: 0.4, colour: 0x3e566a, look: 'gloss' },
+          { shape: 'box', x: 13.62, y: 1.6, z: 0.99, w: 0.03, d: 2.9, h: 0.16, colour: 0xf0c030 },
+          { shape: 'box', x: 10.98, y: 1.6, z: 0.99, w: 0.03, d: 2.9, h: 0.16, colour: 0xf0c030 },
+          { shape: 'sphere', x: 13.62, y: 0.7, z: 1.6, w: 0.22, d: 0.22, h: 0.22, colour: 0x7dff9a, look: 'glow' },
+          { shape: 'sphere', x: 13.62, y: 1.1, z: 1.6, w: 0.22, d: 0.22, h: 0.22, colour: 0xffd84a, look: 'glow' },
+          { shape: 'cylinder', x: 11.8, y: 2.2, z: 2.6, w: 0.3, d: 0.3, h: 1, colour: 0x9aa4aa, look: 'metal' }
+        ]
+      }
+    ],
+    post: { shape: 'cylinder', w: 0.07, d: 0.07, h: 1.4, colour: 0xf0c030, look: 'gloss' },
+    pennants: [0xf0c030, 0x2f363b],
+    mark: 0xf5c832
+  },
   props: [
-    // Press with guards, ram, control desk and lamp, in the infield.
-    { shape: 'box', x: 7.2, y: 4.6, w: 1.2, d: 1.0, h: 0.5, colour: 0x4d6a80, look: 'gloss' },
-    { shape: 'box', x: 7.2, y: 4.95, z: 0.5, w: 1.2, d: 0.3, h: 1.0, colour: 0x4d6a80, look: 'gloss' },
-    { shape: 'box', x: 7.2, y: 4.6, z: 1.3, w: 1.2, d: 1.0, h: 0.4, colour: 0x3e566a, look: 'gloss' },
-    { shape: 'cylinder', x: 7.2, y: 4.5, z: 0.75, w: 0.4, d: 0.4, h: 0.55, colour: 0xc9d1d5, look: 'metal' },
-    { shape: 'cylinder', x: 7.2, y: 4.5, z: 0.68, w: 0.6, d: 0.6, h: 0.08, colour: 0x8d979d, look: 'metal' },
-    { shape: 'cylinder', x: 6.68, y: 4.2, z: 0.5, w: 0.08, d: 0.08, h: 0.8, colour: 0xd5dadd, look: 'metal' },
-    { shape: 'cylinder', x: 7.72, y: 4.2, z: 0.5, w: 0.08, d: 0.08, h: 0.8, colour: 0xd5dadd, look: 'metal' },
-    { shape: 'box', x: 7.2, y: 4.12, z: 0.42, w: 1.22, d: 0.04, h: 0.1, colour: 0xf0c030 },
-    { shape: 'sphere', x: 6.75, y: 4.3, z: 1.7, w: 0.16, d: 0.16, h: 0.16, colour: 0x7dff9a, look: 'glow' },
-    { shape: 'cylinder', x: 7.6, y: 4.9, z: 1.7, w: 0.1, d: 0.1, h: 0.24, colour: 0xff5a3c, look: 'glow' },
-    // Robot arm: foot, joints, arms and gripper.
-    { shape: 'cylinder', x: 8.2, y: 6.6, w: 0.6, d: 0.6, h: 0.12, colour: 0x2f363b, look: 'metal' },
-    { shape: 'cylinder', x: 8.2, y: 6.6, z: 0.12, w: 0.44, d: 0.44, h: 0.24, colour: 0xe8772a, look: 'gloss' },
-    { shape: 'box', x: 8.2, y: 6.6, z: 0.35, w: 0.2, d: 0.2, h: 0.95, colour: 0xe8772a, look: 'gloss' },
-    { shape: 'cylinder', axis: 'y', x: 8.2, y: 6.6, z: 1.14, w: 0.3, d: 0.34, h: 0.3, colour: 0x2f363b, look: 'metal' },
-    { shape: 'box', x: 7.75, y: 6.6, z: 1.2, w: 1.0, d: 0.17, h: 0.18, colour: 0xe8772a, look: 'gloss' },
-    { shape: 'cylinder', axis: 'y', x: 7.25, y: 6.6, z: 1.17, w: 0.24, d: 0.28, h: 0.24, colour: 0x2f363b, look: 'metal' },
-    { shape: 'box', x: 7.25, y: 6.6, z: 0.98, w: 0.1, d: 0.1, h: 0.22, colour: 0xc7ccd1, look: 'metal' },
-    { shape: 'box', x: 7.25, y: 6.5, z: 0.8, w: 0.08, d: 0.04, h: 0.2, colour: 0x2f363b, look: 'metal' },
-    { shape: 'box', x: 7.25, y: 6.7, z: 0.8, w: 0.08, d: 0.04, h: 0.2, colour: 0x2f363b, look: 'metal' },
-    // Gear wheels, lying side by side.
-    { shape: 'gear', x: 5.0, y: 3.2, w: 0.9, d: 0.9, h: 0.12, colour: 0x9aa4aa },
-    { shape: 'gear', x: 5.8, y: 2.8, w: 0.6, d: 0.6, h: 0.12, colour: 0xb08d4a },
-    { shape: 'gear', x: 5.0, y: 3.2, z: 0.12, w: 0.4, d: 0.4, h: 0.1, colour: 0xb08d4a },
-    // Barrels, crates and a pallet jack in the top-left hall.
-    { shape: 'barrel', x: 1.2, y: 8.9, w: 0.6, d: 0.6, h: 0.85, colour: 0x2f6da3 },
-    { shape: 'barrel', x: 1.9, y: 9.1, w: 0.6, d: 0.6, h: 0.85, colour: 0xb8402f },
-    { shape: 'barrel', x: 1.5, y: 8.2, w: 0.6, d: 0.6, h: 0.85, colour: 0x2f6da3 },
-    { shape: 'box', x: 3.3, y: 8.8, z: 0, w: 1.0, d: 0.9, h: 0.8, colour: 0xb58a55, look: 'boards' },
-    { shape: 'box', x: 2.84, y: 8.35, z: 0, w: 0.08, d: 0.04, h: 0.8, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.76, y: 8.35, z: 0, w: 0.08, d: 0.04, h: 0.8, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.3, y: 8.35, z: 0, w: 1.0, d: 0.04, h: 0.08, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.3, y: 8.35, z: 0.72, w: 1.0, d: 0.04, h: 0.08, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.25, y: 8.8, z: 0.8, w: 0.7, d: 0.7, h: 0.6, colour: 0xb58a55, look: 'boards' },
-    { shape: 'box', x: 2.94, y: 8.45, z: 0.8, w: 0.08, d: 0.04, h: 0.6, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.56, y: 8.45, z: 0.8, w: 0.08, d: 0.04, h: 0.6, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.25, y: 8.45, z: 0.8, w: 0.7, d: 0.04, h: 0.08, colour: 0x96703f, look: 'wood' },
-    { shape: 'box', x: 3.25, y: 8.45, z: 1.32, w: 0.7, d: 0.04, h: 0.08, colour: 0x96703f, look: 'wood' },
-    // Pipes with flanges along the top wall, a switch cabinet, windows high up, a roller door.
-    { shape: 'cylinder', axis: 'x', x: 5.8, y: 9.8, z: 1.9, w: 11.4, d: 0.26, h: 0.26, colour: 0x7f98a5, look: 'metal' },
-    { shape: 'cylinder', axis: 'x', x: 5.8, y: 9.85, z: 2.25, w: 11.4, d: 0.14, h: 0.14, colour: 0xb8402f, look: 'gloss' },
-    { shape: 'cylinder', axis: 'x', x: 1.5, y: 9.8, z: 1.85, w: 0.1, d: 0.36, h: 0.36, colour: 0x6a7f8b, look: 'metal' },
-    { shape: 'cylinder', axis: 'x', x: 4.5, y: 9.8, z: 1.85, w: 0.1, d: 0.36, h: 0.36, colour: 0x6a7f8b, look: 'metal' },
-    { shape: 'cylinder', axis: 'x', x: 7.5, y: 9.8, z: 1.85, w: 0.1, d: 0.36, h: 0.36, colour: 0x6a7f8b, look: 'metal' },
-    { shape: 'cylinder', axis: 'x', x: 10.5, y: 9.8, z: 1.85, w: 0.1, d: 0.36, h: 0.36, colour: 0x6a7f8b, look: 'metal' },
-    { shape: 'box', x: 0.25, y: 6.6, w: 0.4, d: 1.0, h: 1.6, colour: 0x6c7b84, look: 'gloss' },
-    { shape: 'box', x: 0.46, y: 6.6, z: 0.05, w: 0.02, d: 0.9, h: 1.5, colour: 0x7d8d96, look: 'gloss' },
-    { shape: 'sphere', x: 0.48, y: 6.35, z: 1.3, w: 0.07, d: 0.07, h: 0.07, colour: 0x7dff9a, look: 'glow' },
-    { shape: 'sphere', x: 0.48, y: 6.55, z: 1.3, w: 0.07, d: 0.07, h: 0.07, colour: 0xffd84a, look: 'glow' },
-    { shape: 'sphere', x: 0.48, y: 6.75, z: 1.3, w: 0.07, d: 0.07, h: 0.07, colour: 0xff5a3c, look: 'glow' },
-    { shape: 'window', x: 0.04, y: 1.6, z: 1.9, w: 0.06, d: 1.6, h: 0.8, colour: 0xe8f4fa, look: 'metal' },
-    { shape: 'window', x: 0.04, y: 4.0, z: 1.9, w: 0.06, d: 1.6, h: 0.8, colour: 0xe8f4fa, look: 'metal' },
-    { shape: 'box', x: 11.55, y: 5.0, w: 0.06, d: 2.6, h: 2.4, colour: 0xa3adb2, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 0.2, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 0.4, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 0.6, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 0.8, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 1.0, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 1.2, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 1.4, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 1.6, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 1.8, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 2.0, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.51, y: 5.0, z: 2.2, w: 0.04, d: 2.6, h: 0.03, colour: 0x7f8a90, look: 'metal' },
-    { shape: 'box', x: 11.5, y: 3.62, w: 0.12, d: 0.12, h: 2.5, colour: 0xf0c030, look: 'gloss' },
-    { shape: 'box', x: 11.5, y: 6.38, w: 0.12, d: 0.12, h: 2.5, colour: 0xf0c030, look: 'gloss' },
+    // The machine's feet stand beside the road.
+    ...row(2, () => ({ shape: 'box', x: 12.3, y: 0.2, w: 2.6, d: 0.16, h: 0.98, colour: 0x3e566a, look: 'gloss' }), 0, 2.82),
+    ...group(old, [6.5, 4, 7.9, 5.2], [9.6, 5.4], 1.8),
+    ...group(old, [7, 6.4, 8.5, 6.8], [15.9, 11.8], 1.6),
+    ...group(old, [4.5, 2.4, 6.2, 3.7], [5.2, 5.1], 1.8),
+    ...group(old, [0.9, 7.9, 2.2, 9.4], [3.9, 9.4], 1.2),
+    ...group(old, [2.7, 8.3, 3.9, 9.3], [8.1, 11.4], 1.5),
+    ...group(old, [2.7, 8.3, 3.9, 9.3], [16.4, 7.4], 1.1),
+    // Pipes, windows and the roller door on the walls.
+    { shape: 'cylinder', axis: 'x', x: 10, y: 15.75, z: 3, w: 19.6, d: 0.4, h: 0.4, colour: 0x7f98a5, look: 'metal' },
+    { shape: 'cylinder', axis: 'x', x: 10, y: 15.82, z: 3.6, w: 19.6, d: 0.22, h: 0.22, colour: 0xb8402f, look: 'gloss' },
+    ...row(5, () => ({ shape: 'cylinder', axis: 'x', x: 2, y: 15.72, z: 2.94, w: 0.16, d: 0.52, h: 0.52, colour: 0x6a7f8b, look: 'metal' }), 4, 0),
+    ...row(3, () => ({ shape: 'window', x: 0.05, y: 3, z: 2.6, w: 0.08, d: 2.6, h: 1.3, colour: 0xe8f4fa, look: 'metal' }), 0, 4.6),
+    { shape: 'box', x: 19.95, y: 7.4, w: 0.06, d: 4, h: 3.6, colour: 0xa3adb2, look: 'metal' },
+    ...row(10, () => ({ shape: 'box', x: 19.9, y: 7.4, z: 0.3, w: 0.05, d: 4, h: 0.05, colour: 0x7f8a90, look: 'metal' }), 0, 0).map((p, i) => ({ ...p, z: 0.3 + i * 0.34 })),
+    ...row(2, () => ({ shape: 'box', x: 19.88, y: 5.3, w: 0.18, d: 0.18, h: 3.8, colour: 0xf0c030, look: 'gloss' }), 0, 4.2)
   ]
 };

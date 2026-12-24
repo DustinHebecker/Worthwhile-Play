@@ -53,7 +53,8 @@ import { free, Grains, TyreMarks } from './gfx/effects';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from './gfx/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from './gfx/textures';
-import type { CompiledTrack, SurfaceId, Vec2 } from './track';
+import { addMakeshift } from './gfx/makeshift';
+import { groundHeight, heightAt, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -79,7 +80,7 @@ export interface Pose {
 
 /** Things on the track that change during a race (boosters). */
 export interface Dynamic {
-  /** Height of each car above the ground (spring jumps), m. */
+  /** Height of each car above the road's own level (jumps, ramps), m. */
   readonly heights?: readonly number[];
   /** Per pad: is it filled? */
   readonly padsReady?: readonly boolean[];
@@ -256,7 +257,7 @@ function addRamp(b: Batch, r: CompiledTrack['ramps'][number], look: Look, colour
 }
 
 /** Direction chevrons painted on the road at every gate after the start (shape shows the way, not colour). */
-function addChevrons(b: Batch, track: CompiledTrack): void {
+function addChevrons(b: Batch, track: CompiledTrack, colour: number): void {
   const pos: number[] = [];
   const size = Math.min(0.13, track.width * 0.13);
   track.gateSample.forEach((i, g) => {
@@ -270,10 +271,10 @@ function addChevrons(b: Batch, track: CompiledTrack): void {
       const l: Vec2 = [bx + nx * size, by + ny * size];
       const r: Vec2 = [bx - nx * size, by - ny * size];
       const notch: Vec2 = [bx + t[0] * size * 0.4, by + t[1] * size * 0.4];
-      for (const tri of [[l, notch, tip], [r, tip, notch]] as const) for (const p of tri) pos.push(p[0], 0.0045, -p[1]);
+      for (const tri of [[l, notch, tip], [r, tip, notch]] as const) for (const p of tri) pos.push(p[0], heightAt(track, p[0], p[1]) + (track.hilly ? 0.009 : 0.0045), -p[1]);
     }
   });
-  b.tris(pos, 'plain', 0xffffff);
+  b.tris(pos, 'plain', colour);
 }
 
 /** Start and finish: a chequered strip on the road and a banner over it (shape, not colour, marks it). */
@@ -473,16 +474,26 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       solid.add(softBox(long, 0.1, 0.03, 0.006), 'gloss', 0xf4f1ea, { at: [(ax + bx) / 2, 0.05, (az + bz) / 2], turn: [0, ax === bx ? Math.PI / 2 : 0, 0] });
     }
   }
-  addRoad(flat, track, made_of.road, colours.road);
+  const { makeshift } = env;
+  if (!makeshift || makeshift.worn) addRoad(flat, track, made_of.road, colours.road);
   track.surfaces.forEach((s, i) => {
     const colour = colours.surfaces[s.surface];
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);
   });
-  addChevrons(flat, track);
-  addStart(solid, track, made_of.stripe);
-  for (const side of [track.left, track.right]) addBarrier(solid, side, track.centre, made_of.barrier, colours.barrier, made_of.stripe);
+  addChevrons(flat, track, makeshift?.mark ?? 0xffffff);
+  // What lines a makeshift road, by squares of the place, so that only the ones in view cost anything.
+  const blocks: Batch[] = [];
+  const block = () => {
+    blocks.push(new Batch());
+    return blocks[blocks.length - 1] as Batch;
+  };
+  if (makeshift) addMakeshift(solid, { ...env, makeshift }, track, rich, block);
+  else {
+    addStart(solid, track, made_of.stripe);
+    for (const side of [track.left, track.right]) addBarrier(solid, side, track.centre, made_of.barrier, colours.barrier, made_of.stripe);
+    for (const r of track.ramps) addRamp(solid, r, made_of.block ?? 'plain', colours.block ?? colours.barrier);
+  }
   for (const n of track.narrows) addBlock(solid, n, 0.22, made_of.block ?? 'plain', colours.block ?? colours.barrier);
-  for (const r of track.ramps) addRamp(solid, r, made_of.block ?? 'plain', colours.block ?? colours.barrier);
   addProps(solid, env.props);
   addScatter(solid, env, track, rich ? 1 : 0.35);
   addBackdrop(solid, env, rich ? 1 : 0.6);
@@ -490,13 +501,43 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   ground.traverse((o) => (o.castShadow = false));
   const things = solid.meshes(material);
   // Leaves, blades and walls are single sheets of triangles made for both sides; nothing here moves.
-  for (const group of [ground, things]) {
+  for (const group of [ground, things, ...blocks.map((b) => b.meshes(material))]) {
     group.traverse((o) => {
       o.matrixAutoUpdate = false;
       o.updateMatrix();
     });
     scene.add(group);
   }
+
+  // What the road runs under: solid, but as clear as glass while it hides the car (its shadow stays).
+  const clear = new Map<Material, Material>();
+  const covers = (makeshift?.covers ?? []).map((c) => {
+    const roof = new Batch();
+    addProps(roof, c.props);
+    const group = roof.meshes(material);
+    scene.add(group);
+    const sheets = group.children.map((o) => {
+      const mesh = o as Mesh;
+      const full = mesh.material as Material;
+      let thin = clear.get(full);
+      if (!thin) {
+        thin = full.clone();
+        Object.assign(thin, { transparent: true, opacity: 0.16, depthWrite: false });
+        clear.set(full, thin);
+        owned.push(thin);
+      }
+      return { mesh, full, thin };
+    });
+    return { ...c, sheets, hidden: false };
+  });
+  /** Does this cover lie between the camera and a point on the road? */
+  const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
+    const up = camera.position.y;
+    if (up <= c.clearance) return false;
+    const f = (c.clearance - level) / Math.max(0.01, up - level);
+    const [px, py] = [x + (camera.position.x - x) * f, y + (-camera.position.z - y) * f];
+    return px > c.rect[0] - 0.4 && px < c.rect[2] + 0.4 && py > c.rect[1] - 0.4 && py < c.rect[3] + 0.4;
+  };
 
   // Conveyor belts: a dark band between rails, with arrows that run in its direction (still with reduced motion).
   const belts = track.belts.map((b) => {
@@ -539,7 +580,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const holder = new Group();
     holder.add(spot);
     scene.add(model.root, holder);
-    return { ...model, holder, spec: l.spec, roll: 0, pitch: 0, bob: 0, was: 0, wasSpeed: 0, steer: 0 };
+    return { ...model, holder, spec: l.spec, roll: 0, pitch: 0, bob: 0, was: 0, wasSpeed: 0, steer: 0, tilt: 0 };
   });
 
   const marks = new TyreMarks();
@@ -556,21 +597,22 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const rimOff = new MeshBasicMaterial({ color: 0x6d7278 });
   owned.push(padBase, padRim, padMat, rimMat, rimOff);
   const padSymbols = pads.map((p) => {
+    const level = heightAt(track, p.x, p.y);
     const base = new Mesh(padBase, padMat);
-    base.position.set(p.x, 0.006, -p.y);
+    base.position.set(p.x, level + 0.006, -p.y);
     base.rotation.y = p.h;
     base.receiveShadow = true;
     const rim = new Mesh(padRim, rimMat);
-    rim.position.set(p.x, 0.014, -p.y);
+    rim.position.set(p.x, level + 0.014, -p.y);
     rim.rotation.set(Math.PI / 2, 0, Math.PI / 6 - p.h);
     const symbol = buildSymbol(p.kind);
     // Larger than life, so the booster can be read from a distance.
     symbol.scale.setScalar(1.6);
-    symbol.position.set(p.x, 0.02, -p.y);
+    symbol.position.set(p.x, level + 0.02, -p.y);
     symbol.rotation.y = p.h;
     symbol.traverse((o) => (o.castShadow = true));
     scene.add(base, rim, symbol);
-    return { symbol, rim };
+    return { symbol, rim, level };
   });
   const oilGeo = new CircleGeometry(OIL_RADIUS, 24);
   const oilMat = new MeshStandardMaterial({ color: 0x0d0e12, roughness: 0.08, metalness: 0.3, envMap: around.texture, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
@@ -592,6 +634,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const camPos = new Vector3();
   const look = new Vector3();
   let camInit = false;
+  let eye = 0;
+  let drawnOnce = false;
   let drawn = 0;
   let mode: CameraMode = options.camera;
   let portrait = false;
@@ -609,7 +653,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   setQuality(options.quality);
 
   /** Wheels, springs and traces of one car for `dt` seconds of drawing. */
-  const animate = (i: number, x: number, y: number, h: number, vx: number, vy: number, dt: number, height: number, ground: SurfaceId | undefined, turbo: boolean) => {
+  const animate = (i: number, x: number, y: number, h: number, vx: number, vy: number, dt: number, height: number, level: number, ground: SurfaceId | undefined, turbo: boolean) => {
     const c = cars[i]!;
     const [fx, fy] = [Math.cos(h), Math.sin(h)];
     const ahead = vx * fx + vy * fy;
@@ -632,7 +676,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       if (w.front) w.hub.rotation.y = c.steer;
       w.spin.rotation.z -= (ahead * dt) / c.wheelRadius;
     }
-    c.holder.position.set(x, 0.007, -y);
+    c.holder.position.set(x, level + 0.007, -y);
     c.holder.rotation.y = h;
     c.holder.scale.setScalar(1 + height * 0.6);
     const slide = Math.abs(side);
@@ -643,17 +687,17 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     tint.copy(ink);
     if (loose) tint.set(loose.colour).multiplyScalar(0.35);
     c.wheels.forEach((w, k) => {
-      if (w.front && press < 0.3) return marks.draw(i * 4 + k, 0, 0, 0, 0, 0, tint);
+      if (w.front && press < 0.3) return marks.draw(i * 4 + k, 0, 0, 0, 0, 0, tint, 0);
       const [ox, oz] = [w.hub.position.x, -w.hub.position.z];
       const half = c.spec.width * 0.07;
-      marks.draw(i * 4 + k, x + ox * fx - oz * fy, -(y + ox * fy + oz * fx), -fy * half, -fx * half, press, tint);
+      marks.draw(i * 4 + k, x + ox * fx - oz * fy, -(y + ox * fy + oz * fx), -fy * half, -fx * half, press, tint, level);
     });
     if (still || dt <= 0) return;
     const rate = (n: number) => hash(Math.floor(performance.now()), i * 7 + 1, 5) < n * dt * (rich ? 1 : 0.5);
     const [bx, by] = [x - fx * c.spec.length * 0.36, y - fy * c.spec.length * 0.36];
-    if (grounded && loose && Math.abs(ahead) + slide > 1.2 && rate(24 + slide * 14)) grains.emit(bx, 0.02, -by, -vx * 0.15, loose.wet ? 0.9 : 0.35, vy * 0.15, { colour: tint.set(loose.colour), size: loose.wet ? 0.03 : 0.1, life: loose.wet ? 0.45 : 0.8, fall: loose.wet ? 4 : 0, grow: loose.wet ? 0 : 0.22, alpha: loose.wet ? 0.75 : 0.34, spread: 0.5 });
-    else if (grounded && !loose && slide > 0.9 && rate(slide * 16)) grains.emit(bx, 0.02, -by, -vx * 0.1, 0.25, vy * 0.1, { colour: tint.set(0xe9e9ea), size: 0.09, life: 0.7, grow: 0.3, alpha: 0.28, spread: 0.3 });
-    if (turbo && rate(90)) grains.emit(bx - fx * 0.05, 0.07 + height, -(by - fy * 0.05), -fx * 1.6 + vx * 0.6, 0.1, fy * 1.6 - vy * 0.6, { colour: tint.set(hash(Math.floor(performance.now()), 3, 9) > 0.5 ? 0xffb43a : 0xff6a2a), size: 0.075, life: 0.22, grow: -0.2, alpha: 0.95, spread: 0.25 });
+    if (grounded && loose && Math.abs(ahead) + slide > 1.2 && rate(24 + slide * 14)) grains.emit(bx, level + 0.02, -by, -vx * 0.15, loose.wet ? 0.9 : 0.35, vy * 0.15, { colour: tint.set(loose.colour), size: loose.wet ? 0.03 : 0.1, life: loose.wet ? 0.45 : 0.8, fall: loose.wet ? 4 : 0, grow: loose.wet ? 0 : 0.22, alpha: loose.wet ? 0.75 : 0.34, spread: 0.5, floor: level });
+    else if (grounded && !loose && slide > 0.9 && rate(slide * 16)) grains.emit(bx, level + 0.02, -by, -vx * 0.1, 0.25, vy * 0.1, { colour: tint.set(0xe9e9ea), size: 0.09, life: 0.7, grow: 0.3, alpha: 0.28, spread: 0.3, floor: level });
+    if (turbo && rate(90)) grains.emit(bx - fx * 0.05, level + 0.07 + height, -(by - fy * 0.05), -fx * 1.6 + vx * 0.6, 0.1, fy * 1.6 - vy * 0.6, { colour: tint.set(hash(Math.floor(performance.now()), 3, 9) > 0.5 ? 0xffb43a : 0xff6a2a), size: 0.075, life: 0.22, grow: -0.2, alpha: 0.95, spread: 0.25, floor: level });
   };
 
   return {
@@ -668,7 +712,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         if (!p) return;
         p.symbol.visible = ready;
         p.rim.material = ready ? rimMat : rimOff;
-        p.symbol.position.y = 0.02 + (options.reducedMotion ? 0 : 0.012 * (1 + Math.sin(beat * 3 + i)));
+        p.symbol.position.y = p.level + 0.02 + (options.reducedMotion ? 0 : 0.012 * (1 + Math.sin(beat * 3 + i)));
       });
       for (const b of options.reducedMotion ? [] : belts) {
         const run = ((dynamic.time ?? 0) * b.speed) % b.step;
@@ -682,20 +726,22 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         return o;
       }, oil.length).forEach((o, i) => {
         const p = oil[i];
-        if (p) o.position.set(p.x, 0.005, -p.y);
+        if (p) o.position.set(p.x, heightAt(track, p.x, p.y) + (track.hilly ? 0.01 : 0.005), -p.y);
       });
       const rockets = dynamic.rockets ?? [];
       pooled(rocketPool, () => buildSymbol('rocket'), rockets.length).forEach((o, i) => {
         const r = rockets[i];
         if (!r) return;
-        o.position.set(r.x, 0.02, -r.y);
+        const level = heightAt(track, r.x, r.y);
+        o.position.set(r.x, level + 0.02, -r.y);
         o.rotation.y = Math.atan2(r.vy, r.vx);
         const v = Math.hypot(r.vx, r.vy) || 1;
-        if (!options.reducedMotion && dt > 0) grains.emit(r.x - (r.vx / v) * 0.08, 0.08, -(r.y - (r.vy / v) * 0.08), 0, 0.1, 0, { colour: tint.set(i % 2 ? 0xffb43a : 0xd9d9da), size: 0.07, life: 0.5, grow: 0.16, alpha: 0.6, spread: 0.2 });
+        if (!options.reducedMotion && dt > 0) grains.emit(r.x - (r.vx / v) * 0.08, level + 0.08, -(r.y - (r.vy / v) * 0.08), 0, 0.1, 0, { colour: tint.set(i % 2 ? 0xffb43a : 0xd9d9da), size: 0.07, life: 0.5, grow: 0.16, alpha: 0.6, spread: 0.2, floor: level });
       });
       let x = 0;
       let y = 0;
       let h = 0;
+      let floor = 0;
       cars.forEach((car, i) => {
         const prev = prevPoses[i];
         const cur = curPoses[i];
@@ -704,19 +750,30 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const cy = prev.y + (cur.y - prev.y) * alpha;
         const ch = lerpAngle(prev.h, cur.h, alpha);
         const height = dynamic.heights?.[i] ?? 0;
-        car.root.position.set(cx, height, -cy);
-        car.root.rotation.y = ch;
+        const level = heightAt(track, cx, cy);
+        car.root.position.set(cx, level + height, -cy);
+        // On a slope the car lies on it, nose up or down.
+        const axles = car.spec.length * 0.35;
+        const under = (s: number) => {
+          const [px, py] = [cx + Math.cos(ch) * s, cy + Math.sin(ch) * s];
+          return heightAt(track, px, py) + groundHeight(track, px, py);
+        };
+        const flying = height > groundHeight(track, cx, cy) + 0.02;
+        const lean = flying ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(under(axles) - under(-axles), 2 * axles)));
+        car.tilt += (lean - car.tilt) * (1 - Math.exp(-14 * dt));
+        car.root.rotation.set(0, ch, car.tilt);
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
         const hop = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5;
-        animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
+        animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
         if (i === 0) {
           x = cx;
           y = cy;
           h = ch;
+          floor = level;
         }
       });
       grains.update(dt);
-      sun.target.position.set(x + Math.cos(h) * 1.6, 0, -(y + Math.sin(h) * 1.6));
+      sun.target.position.set(x + Math.cos(h) * 1.6, floor, -(y + Math.sin(h) * 1.6));
       // In whole shadow-map steps, so edges do not crawl while driving.
       const texel = (reach * 2) / sun.shadow.mapSize.x;
       sun.target.position.x = Math.round(sun.target.position.x / texel) * texel;
@@ -732,12 +789,15 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       const up = v.up * k * (portrait && tilt ? 2.1 : 1);
       const ahead = v.ahead + (portrait && tilt ? 0.9 : 0);
       const follow = 1 - Math.exp(-(options.reducedMotion ? v.follow * 0.5 : v.follow) * dt);
-      const target = new Vector3(x - Math.cos(h) * back, up, -(y - Math.sin(h) * back));
+      const target = new Vector3(x - Math.cos(h) * back, floor + up, -(y - Math.sin(h) * back));
       if (!camInit) {
         camPos.copy(target);
         camInit = true;
       } else camPos.lerp(target, follow);
-      look.set(x + Math.cos(h) * ahead, 0, -(y + Math.sin(h) * ahead));
+      // Up and down slopes the view follows a little later than the car.
+      eye += (floor - eye) * (camInit && dt > 0 && drawnOnce ? follow : 1);
+      drawnOnce = true;
+      look.set(x + Math.cos(h) * ahead, eye, -(y + Math.sin(h) * ahead));
       camera.position.copy(camPos);
       // Overhead: the screen's "up" is the car's heading, so steering left still turns left on screen.
       if (mode === 'overhead') camera.up.set(Math.cos(h), 0, -Math.sin(h));
@@ -747,6 +807,12 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * (options.reducedMotion ? 1 : Math.min(1, dt * 6));
         camera.updateProjectionMatrix();
+      }
+      for (const c of covers) {
+        const hidden = hides(c, x, y, floor) || hides(c, x + Math.cos(h) * 1.2, y + Math.sin(h) * 1.2, floor);
+        if (hidden === c.hidden) continue;
+        c.hidden = hidden;
+        for (const o of c.sheets) o.mesh.material = hidden ? o.thin : o.full;
       }
       grains.zoom = pixels / Math.tan((camera.fov * Math.PI) / 360);
       renderer.render(scene, camera);

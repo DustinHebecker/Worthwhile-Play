@@ -526,3 +526,60 @@ Owner, 2026-12-23: "Die Grafik ist zu simplistisch, es sollte aufwendiger sein."
 - **Not measured**: frame rate on real phones. The container only has software rendering.
 - **Tests** (`gfx.test.ts`): textures reproducible and seamless, shapes face outwards, cars stand on their wheels, props at their
   place, budgets for triangles and materials, traces; automatic graphics in `view.test.ts`.
+
+## 26. R12 as built (2026-12-24): makeshift tracks, kids' room first
+
+Owner after testing on a phone, 2026-12-24: the kids' room track "ist sehr schmal und kurz, und erinnert eher an eine Rennstrecke.
+Ich hatte eher an eine makeshift Strecke gedacht, also passend zur Umgebung Fahrbahn Begrenzungen und Hindernisse. Z.b. für das
+Kinderzimmer Rampen aus Büchern, Begrenzungen aus Büchern, Spielzeug, Kisten etc. Fahren unterm Bett übern Schreibtisch und ein
+Hindernis aus nem Kuscheltier zum umfahren. Entsprechend leicht gedrosselte Geschwindigkeit. Bei den anderen Strecken entsprechend
+passend zu ihrer Umgebung vergleichbares."
+
+- **New kids' room** (`kids-room-2`): road 1.8 m wide instead of 1.0, lap 64 m instead of 20 (about 14 s instead of 5), room and
+  furniture larger to match. Over a jump of books, under the bed, round a plush bear, up books onto the desk, over it and down
+  the other side, twice across the rug.
+- **Height** (`TrackDef.profile`): corner points (sample, metres), straight in between, the same across the road. The track never
+  crosses itself seen from above, so everything else stays two-dimensional. Gravity pulls along slopes; ground that falls away
+  by more than 5 cm in a tick leaves the car in the air at the height it had; a step cannot be climbed.
+- **Obstacles** (`TrackDef.obstacles`): octagons with walls. Cars glance off them (`Segment.round`) instead of being turned along
+  the track, which would hold them there.
+- **Driving line** (`CompiledTrack.path`): computer drivers follow a smooth line that cuts corners and passes obstacles on their
+  wider side. On a wide road that is 3 s a lap quicker than the centreline.
+- **Pace** (`TrackDef.pace` 0.82): top speeds on this track are 18 % lower, for everyone alike. Grip and acceleration stay.
+- **Looks** (`Environment.makeshift`, `gfx/makeshift.ts`): the bare floor is the road. Rows of things from a weighted list line it;
+  what a car touches is still the smooth wall behind their inner faces. Pieces of tape mark the start and the direction, a string of
+  pennants hangs over the line. Ramps stand on piles of books.
+- **Passages** (`makeshift.covers`): what the road runs under turns to glass while it hides the car, in every view.
+- **Old layout**: `kids-room-1` is `legacy` in `environments/old/`. Saves made there resume; compared with the previous version,
+  races saved on all eight first tracks ran on for 25 s with identical states.
+- **Triangles**: things along the road are grouped in 6 m squares, so only those in view are drawn; simple shapes in light graphics.
+  Whole place about 120 thousand (light), 160 thousand (high). Not measured on a phone.
+- **Tests**: `makeshift.test.ts` checks height, slopes, falling, obstacles (property), driving line and, for every makeshift place,
+  width, length, headroom, slopes, room beside obstacles and rows without gaps.
+- The other seven places follow in the same way.
+
+## 27. R13 as built (2026-12-24): makeshift tracks everywhere
+
+Owner, 2026-12-24: "Bei den anderen Strecken entsprechend passend zu ihrer Umgebung vergleichbares." The other seven places in the
+way of §26. Each has something to climb or jump off, to pass under and to drive around, and a border of its own things.
+
+| Place | Over | Under | Around | Border |
+| --- | --- | --- | --- | --- |
+| Garden | plank on the patio, bridge over the pond | garden table | gnome | stones, pots, logs, bricks |
+| Bathroom | bath boards | wash stand | rubber duck | towels, bottles, paper rolls, sponges |
+| Building site | stack of pallets, off its edge | scaffold | mortar bucket | bricks, sacks, slabs, planks, cones |
+| Street | kerb, off its edge | parked car | football | boxes, kerb stones, cans, crates |
+| Attic | old books, sea chest | dining table | globe | boxes, suitcases, books, baskets |
+| Field | board, row of bales | hay wagon | big pumpkin | straw, logs, stones, pumpkins |
+| Factory | loading ramp, off its edge, metal sheet | machine | drum | crates, drums, pipes |
+
+- **Size**: laps of 54–71 m, road 1.7–1.9 m wide, pace 0.80–0.88. The reference driver needs 12–16 s a lap and touches nothing.
+- **Special ground stays**: gravel, puddles, bath mat, sand and plywood, wet leaves, dust, mud, two conveyor belts. Kerb stones that
+  narrow the road (street, attic, field) are gone with the old layouts; obstacles take their part.
+- **Shared parts** (`environments/things.ts`): fences, table legs, rows, and groups of props taken from the first layouts, moved and
+  scaled. Seven new shapes: bottle, paper roll, towels, flower pot, sack, suitcase, pumpkin.
+- **Retuned for longer straights**: truck top speed 6.0 → 6.2 m/s; short gearing × 1.15 / 0.972, long × 0.86 / 1.028 (were
+  × 1.12 / 0.95 and × 0.9 / 1.08). Before, long gearing was quicker on every track, for the truck by 2.4 % on average.
+- **Old layouts**: all eight are `legacy` in `environments/old/`; saved races resume there. A truck or changed gearing in such a race
+  drives with the new values.
+- **Size of the file**: 233 kB gzip (was 212).

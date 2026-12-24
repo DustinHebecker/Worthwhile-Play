@@ -1,9 +1,9 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CAR_IDS, carSpec } from '../src/cars';
-import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods } from '../src/garage';
+import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from '../src/garage';
 import { collideCars, moveAll, NO_INPUT, type CarBody } from '../src/physics';
-import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { SURFACES, type SurfaceId } from '../src/track';
 
 const FULL = { ...NO_INPUT, throttle: 1 };
@@ -128,8 +128,13 @@ describe('a race with parts', () => {
     const mods = with_({ tyres: 'offroad', gearing: 'short', weight: 'heavy' });
     const r = newRace({ seed: 3, car: 'truck', opponents: 3, mods });
     expect(r.mods).toEqual(mods);
-    expect(specOf(r, 0)).toEqual(tunedSpec('truck', mods));
-    for (const i of [1, 2, 3]) expect(specOf(r, i)).toEqual(tunedSpec(r.cars[i]!.car));
+    // A makeshift track is driven a little slower, by everyone alike.
+    const { pace } = trackById(r.track);
+    const here = (s: TunedSpec) => ({ ...s, topSpeed: s.topSpeed * pace });
+    expect(pace).toBeLessThan(1);
+    expect(specOf(r, 0)).toEqual(here(tunedSpec('truck', mods)));
+    for (const i of [1, 2, 3]) expect(specOf(r, i)).toEqual(here(tunedSpec(r.cars[i]!.car)));
+    expect(specOf({ ...r, track: 'kids-room-1' }, 0)).toEqual(tunedSpec('truck', mods));
   });
 
   it('drives with them: short gearing is ahead after a second from standstill', () => {

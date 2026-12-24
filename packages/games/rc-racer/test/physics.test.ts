@@ -158,9 +158,9 @@ describe('tyres', () => {
     ['racer', 'floor', [2.9733, -0.7384, -0.0300, 1.5657, -0.5809, -0.6669]],
     ['racer', 'gravel', [1.9919, -0.7102, 0.0365, 1.5177, -0.4138, 0.7829]],
     ['racer', 'water', [1.2330, -0.0540, -0.2177, 0.7393, -0.1650, -0.0176]],
-    ['truck', 'floor', [3.1863, -0.7668, 0.0134, 1.4613, -0.4622, -0.9255]],
-    ['truck', 'gravel', [2.6059, -1.1468, -0.0160, 1.9233, -0.5362, 0.6672]],
-    ['truck', 'water', [2.2006, -0.0915, -0.2318, 1.8193, -0.4249, 0.0483]]
+    ['truck', 'floor', [3.2380, -0.7627, 0.0126, 1.5247, -0.4615, -0.9913]],
+    ['truck', 'gravel', [2.6380, -1.1539, -0.0175, 1.9805, -0.5476, 0.6605]],
+    ['truck', 'water', [2.2079, -0.0918, -0.2315, 1.8312, -0.4270, 0.0509]]
   ] as const)('drive as tuned: %s on %s', (id, ground, end) => {
     const car = body();
     for (const [steer, throttle, brake, n] of MANOEUVRES[ground])
@@ -321,5 +321,36 @@ describe('crossesForward', () => {
   it('counts landing exactly on the gate, but not leaving it', () => {
     expect(crossesForward(-0.1, 0, 0, 0, gate)).toBe(true);
     expect(crossesForward(0, 0, 0.1, 0, gate)).toBe(false);
+  });
+});
+
+describe('a nose against a wall', () => {
+  // A wall along the x axis, the car just above it and standing still: only its nose can change.
+  const against = (h: number, flow: number | null, round?: true) => {
+    const car = body({ y: 0.1, h, w: 1 });
+    const wall = { ax: -2, ay: 0, bx: 2, by: 0, ...(round ? { round } : {}) };
+    expect(collide(car, 0.16, [wall], flow === null ? undefined : [Math.cos(flow), Math.sin(flow)])).toBe(true);
+    expect([car.x, car.y]).toEqual([0, 0.16]);
+    return { turned: car.h - h, w: car.w };
+  };
+
+  it.each([
+    // heading, direction of the track (null: none), round thing?, how far the nose turns
+    ['well off the track direction: fully', -0.5, 0, undefined, 0.06 * Math.sin(0.5)],
+    ['the other way round: fully, to the right', -0.5, -1.2, undefined, -0.06 * Math.sin(0.5)],
+    ['almost along the track: in proportion', -1.2, -1.1, undefined, 0.06 * Math.sin(1.2) * Math.sin(0.1) * 5],
+    ['almost along the track, from the other side', -1.2, -1.3, undefined, -0.06 * Math.sin(1.2) * Math.sin(0.1) * 5],
+    ['facing the wrong way: fully, however straight', -1.2, -1.1 + Math.PI, undefined, -0.06 * Math.sin(1.2)],
+    ['without a track: towards the open side', -1.5, null, undefined, 0.06 * Math.sin(1.5) * Math.cos(1.5) * 5],
+    ['on something round: towards the open side, not along the track', -1.5, 0, true as const, 0.06 * Math.sin(1.5) * Math.cos(1.5) * 5],
+    ['on something round, from the other side', -1.8, 0, true as const, 0.06 * Math.sin(1.8) * -1]
+  ])('turns it %s', (_, h, flow, round, turned) => {
+    const r = against(h, flow, round);
+    expect(r.turned).toBeCloseTo(turned, 9);
+    expect(r.w).toBeCloseTo(0.8, 12);
+  });
+
+  it('leaves a car alone that touches the wall sideways or with its tail', () => {
+    for (const h of [0, 0.7]) expect(against(h, 1)).toEqual({ turned: 0, w: 1 });
   });
 });

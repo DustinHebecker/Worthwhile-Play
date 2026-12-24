@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { autopilot, wrapAngle } from '../src/ai';
-import { CAR_IDS, carSpec } from '../src/cars';
+import { CAR_IDS } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
 import { nearestSample } from '../src/track';
 import { steerTowards } from '../src/touch';
-import { COUNTDOWN_TICKS, lapTimes, newRace, RACE_TRACK_IDS, startCountdown, step, trackById } from '../src/rules';
+import { COUNTDOWN_TICKS, lapTimes, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
 
 /** Best lap of the reference driver over 3 laps (the first lap starts from standstill). */
 function bestLap(track: string, car: (typeof CAR_IDS)[number]): number {
   let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time' }));
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
   const t = trackById(track);
-  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, autopilot(r.cars[0]!, carSpec(car), t));
+  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t));
   expect(r.phase).toBe('finished');
   return Math.min(...lapTimes(r));
 }
@@ -67,7 +67,7 @@ describe('two thumbs', () => {
       const c = r.cars[0]!;
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
-      const aim = t.centre[(nearestSample(t, x, y) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
+      const aim = t.path[(nearestSample(t, x, y) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
       const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.22);
       late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
       wheel = steerTowards(wheel, late.shift()!, 1 / 60);

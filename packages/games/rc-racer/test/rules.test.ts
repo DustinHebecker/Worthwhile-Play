@@ -32,7 +32,7 @@ describe('tracks', () => {
   it('compile with walls at half the width from the centreline and gates across the road', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      expect(t.walls.length).toBe(t.centre.length * 2 + 3 * (def.narrows ?? []).length);
+      expect(t.walls.length).toBe(t.centre.length * 2 + 3 * (def.narrows ?? []).length + 8 * (def.obstacles ?? []).length);
       expect(t.gates.length).toBe(def.gates);
       t.centre.forEach((c, i) => {
         const l = t.left[i] as readonly [number, number];
@@ -43,10 +43,10 @@ describe('tracks', () => {
     }
   });
 
-  it('have no corner tighter than 0.75 × the width, so offset walls never fold over themselves', () => {
+  it('have no corner so tight that the inner wall folds over itself: at least 25 cm of radius are left there', () => {
     for (const def of TRACKS) {
       const t = compileTrack(def);
-      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 1)).toBeGreaterThan(def.width * 0.75));
+      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 1)).toBeGreaterThan(def.width / 2 + 0.25));
     }
   });
 

@@ -29,6 +29,12 @@ export interface TrackDef {
   readonly ramps?: readonly RampDef[];
   /** Conveyor belts: the ground itself moves there. */
   readonly belts?: readonly BeltDef[];
+  /** Height of the road along the centreline as (sample, metres), straight in between; two entries a sample apart make a step down. */
+  readonly profile?: readonly (readonly [number, number])[];
+  /** Solid things on the road to drive around. */
+  readonly obstacles?: readonly ObstacleDef[];
+  /** Share of the cars' top speed driven here (makeshift tracks are for steering, not for racing flat out). Default 1. */
+  readonly pace?: number;
   /**
    * Kept only so that saves made with an earlier layout of the same track resume exactly (same gates); never offered
    * for new races.
@@ -49,6 +55,13 @@ export interface RampDef {
   readonly sample: number;
   readonly length: number;
   readonly height: number;
+}
+
+/** Something to drive around: a round footprint beside a centreline sample (`offset` to the left), m. */
+export interface ObstacleDef {
+  readonly sample: number;
+  readonly offset: number;
+  readonly radius: number;
 }
 
 /** A conveyor belt: a rectangle [x0, y0, x1, y1] whose surface moves with velocity `v`, m/s. */
@@ -94,6 +107,8 @@ export interface Segment {
   readonly ay: number;
   readonly bx: number;
   readonly by: number;
+  /** Part of something round on the road: a car glances off it instead of being turned along the track. */
+  readonly round?: true;
 }
 
 export interface CompiledTrack {
@@ -121,6 +136,13 @@ export interface CompiledTrack {
   /** Ramps with the segment of their top edge (left → right, like a gate) and the driving direction there. */
   readonly ramps: readonly (RampDef & { readonly edge: Segment; readonly dir: Vec2 })[];
   readonly belts: readonly BeltDef[];
+  /** Height of the road at each centreline sample, m (all 0 on a flat track). */
+  readonly height: readonly number[];
+  readonly hilly: boolean;
+  readonly obstacles: readonly { readonly x: number; readonly y: number; readonly radius: number }[];
+  /** The line computer drivers follow, per sample: the centreline, or on a makeshift track a smooth way round the obstacles. */
+  readonly path: readonly Vec2[];
+  readonly pace: number;
   /** Axis-aligned bounds of the walls. */
   readonly bounds: { readonly minX: number; readonly minY: number; readonly maxX: number; readonly maxY: number };
 }
@@ -132,6 +154,66 @@ const catmull = (p0: number, p1: number, p2: number, p3: number, t: number): num
 };
 
 const at = <T>(list: readonly T[], i: number): T => list[((i % list.length) + list.length) % list.length] as T;
+
+/** Corners of a regular octagon on the unit circle, counter-clockwise. */
+const DIAGONAL = Math.SQRT1_2;
+const OCTAGON: readonly Vec2[] = [[1, 0], [DIAGONAL, DIAGONAL], [0, 1], [-DIAGONAL, DIAGONAL], [-1, 0], [-DIAGONAL, -DIAGONAL], [0, -1], [DIAGONAL, -DIAGONAL]];
+
+/** Room the driving line keeps to barriers and to obstacles, m (half a car, a computer driver's lane and a little air). */
+const LINE_MARGIN = 0.4;
+const OBSTACLE_MARGIN = 0.3;
+
+/** Heights per sample from the profile's corner points (closed: the last one leads on to the first). */
+function heights(profile: TrackDef['profile'], m: number): number[] {
+  const out = Array.from({ length: m }, () => 0);
+  profile?.forEach(([from, z], k) => {
+    const [next, z1] = at(profile, k + 1);
+    const long = (((next - from) % m) + m) % m || m;
+    for (let i = 0; i < long; i++) out[(from + i) % m] = z + ((z1 - z) * i) / long;
+  });
+  return out;
+}
+
+/**
+ * A driving line with gentle bends inside the road and past the obstacles on their wider side: sideways offsets are moved,
+ * coarse steps first, to where the line bends least, and kept within their limits. The rounds are few on purpose: of the
+ * schedules measured, this one gave the quickest laps (fully relaxed lines swing out too far).
+ */
+function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: number, obstacles: readonly ObstacleDef[]): Vec2[] {
+  const m = centre.length;
+  const lo = centre.map(() => -(half - LINE_MARGIN));
+  const hi = centre.map(() => half - LINE_MARGIN);
+  for (const o of obstacles) {
+    const keep = o.radius + OBSTACLE_MARGIN;
+    centre.forEach((c, i) => {
+      const [tx, ty] = tangent[i] as Vec2;
+      const [cx, cy] = at(centre, o.sample);
+      const [ox, oy] = at(tangent, o.sample);
+      const dx = cx - oy * o.offset - c[0];
+      const dy = cy + ox * o.offset - c[1];
+      if (Math.abs(dx * tx + dy * ty) > keep || Math.abs(-dx * ty + dy * tx) > half) return;
+      // Left of something that lies to the right, and the other way round.
+      if (o.offset <= 0) lo[i] = Math.max(lo[i] as number, -dx * ty + dy * tx + keep);
+      else hi[i] = Math.min(hi[i] as number, -dx * ty + dy * tx - keep);
+    });
+  }
+  const off = centre.map((_, i) => Math.min(hi[i] as number, Math.max(lo[i] as number, 0)));
+  const point = (i: number): Vec2 => {
+    const k = ((i % m) + m) % m;
+    const [c, t, o] = [centre[k] as Vec2, tangent[k] as Vec2, off[k] as number];
+    return [c[0] - t[1] * o, c[1] + t[0] * o];
+  };
+  for (const [step, rounds] of [[12, 60], [6, 80], [3, 120], [1, 60]] as const)
+    for (let r = 0; r < rounds; r++)
+      for (let i = 0; i < m; i++) {
+        const [a, b, c, d, p] = [point(i - 2 * step), point(i - step), point(i + step), point(i + 2 * step), point(i)];
+        const [tx, ty] = tangent[i] as Vec2;
+        const dx = (4 * (b[0] + c[0]) - a[0] - d[0]) / 6 - p[0];
+        const dy = (4 * (b[1] + c[1]) - a[1] - d[1]) / 6 - p[1];
+        off[i] = Math.min(hi[i] as number, Math.max(lo[i] as number, (off[i] as number) + 0.8 * (-dx * ty + dy * tx)));
+      }
+  return centre.map((_, i) => point(i));
+}
 
 export function compileTrack(def: TrackDef): CompiledTrack {
   const per = def.samplesPerSpan ?? 8;
@@ -194,6 +276,16 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     const e = at(right, r.sample);
     return { ...r, edge: { ax: l[0], ay: l[1], bx: e[0], by: e[1] }, dir: at(tangent, r.sample) };
   });
+  const obstacles = (def.obstacles ?? []).map((o) => {
+    const c = at(centre, o.sample);
+    const [tx, ty] = at(tangent, o.sample);
+    return { x: c[0] - ty * o.offset, y: c[1] + tx * o.offset, radius: o.radius };
+  });
+  for (const o of obstacles)
+    OCTAGON.forEach((p, i) => {
+      const q = at(OCTAGON, i + 1);
+      walls.push({ ax: o.x + p[0] * o.radius, ay: o.y + p[1] * o.radius, bx: o.x + q[0] * o.radius, by: o.y + q[1] * o.radius, round: true });
+    });
   const gateSample: number[] = [];
   const gates: Segment[] = [];
   for (let g = 0; g < def.gates; g++) {
@@ -232,6 +324,11 @@ export function compileTrack(def: TrackDef): CompiledTrack {
     narrows,
     ramps,
     belts: def.belts ?? [],
+    height: heights(def.profile, m),
+    hilly: def.profile !== undefined,
+    obstacles,
+    path: def.legacy || def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? []),
+    pace: def.pace ?? 1,
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },
     bounds: { minX, minY, maxX, maxY }
   };
@@ -260,7 +357,38 @@ export function surfaceAt(track: CompiledTrack, x: number, y: number): SurfaceId
   return track.base;
 }
 
-/** Height of the ground at (x, y): on a ramp it rises evenly towards the top edge, elsewhere 0 (drawing only). */
+/** Where (x, y) lies along the centreline: between sample `i` and the next one, `f` of the way (0 … 1). */
+function along(track: CompiledTrack, x: number, y: number): { readonly i: number; readonly f: number } {
+  const past = (i: number): number => {
+    const c = at(track.centre, i);
+    const t = at(track.tangent, i);
+    return (x - c[0]) * t[0] + (y - c[1]) * t[1];
+  };
+  const m = track.centre.length;
+  const near = nearestSample(track, x, y);
+  const i = past(near) < 0 ? (near + m - 1) % m : near;
+  const u = Math.max(0, past(i));
+  const v = Math.max(0, -past(i + 1));
+  return { i, f: u + v > 0 ? u / (u + v) : 0 };
+}
+
+/** Height of the road at (x, y), m: the profile between the two nearest cross-sections (ramps not included). */
+export function heightAt(track: CompiledTrack, x: number, y: number): number {
+  if (!track.hilly) return 0;
+  const { i, f } = along(track, x, y);
+  const a = at(track.height, i);
+  return a + (at(track.height, i + 1) - a) * f;
+}
+
+/** How steeply the road rises in the driving direction at (x, y) (0.2 = 20 cm per metre), and that direction. */
+export function slopeAt(track: CompiledTrack, x: number, y: number): { readonly rise: number; readonly dir: Vec2 } {
+  if (!track.hilly) return { rise: 0, dir: [0, 0] };
+  const { i } = along(track, x, y);
+  const [a, b] = [at(track.centre, i), at(track.centre, i + 1)];
+  return { rise: (at(track.height, i + 1) - at(track.height, i)) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1), dir: at(track.tangent, i) };
+}
+
+/** Height of a ramp at (x, y): it it rises evenly towards the top edge, elsewhere 0 (drawing only). */
 export function groundHeight(track: CompiledTrack, x: number, y: number): number {
   for (const r of track.ramps) {
     const ex = (r.edge.ax + r.edge.bx) / 2;

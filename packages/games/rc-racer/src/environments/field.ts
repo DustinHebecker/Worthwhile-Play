@@ -1,207 +1,112 @@
-import type { Environment } from './types';
+import { FIELD_OLD } from './old/field';
+import { group, pads, row } from './things';
+import type { Environment, Prop } from './types';
 
 /**
- * Field (open air): the longest and fastest track. A dry field path that turns to mud in two places, straw bales that
- * narrow it, and a bump on the long left straight that throws quick cars into the air. A maize patch, a tractor, round
- * bales and a scarecrow. All original; everything is a primitive built in code. Track built from straights and arcs
- * (radius ≥ 1.7 m), resampled every 0.4 m (design §4); the list starts 1.6 m into the straight for the starting grid.
+ * Field: a board over a log, under the hay wagon, down to the big pumpkin, through the mud, over a row of straw bales. Straw,
+ * logs, stones and pumpkins line the way (see docs/design/rc-racer.md §27).
  */
+const WAGON = [17.2, 6.2, 20.6, 10.8] as const;
+const old = FIELD_OLD.props;
+/** A wagon wheel seen from the front: its axle runs along x. */
+const wheel = (x: number, y: number): Prop[] => [
+  { shape: 'cylinder', axis: 'x', x, y, w: 0.26, d: 1.1, h: 1.1, colour: 0x24272b, look: 'rubber' },
+  { shape: 'cylinder', axis: 'x', x, y, z: 0.28, w: 0.28, d: 0.54, h: 0.54, colour: 0xc8382e, look: 'gloss' }
+];
+
 export const FIELD: Environment = {
+  ...FIELD_OLD,
   id: 'field',
-  area: { w: 12.8, d: 12.4, h: 0 },
-  colours: { sky: 0xcfe1ec, ground: 0xc7b25e, wall: 0x000000, barrier: 0xb99a50, road: 0x9c7a50, block: 0xe0c566, surfaces: { mud: 0x5d4330 } },
-  looks: { ground: 'straw', road: 'earth', barrier: 'straw', block: 'straw', stripe: 0xd8bb58 },
+  area: { w: 21, d: 16.8, h: 0 },
   scatter: [
-    { kind: 'straw', count: 420, colour: 0xe3cc78 },
-    { kind: 'grass', count: 160, colour: 0xa3a852 },
-    { kind: 'stone', count: 60, colour: 0x9a8a70 }
+    { kind: 'straw', count: 800, colour: 0xe3cc78 },
+    { kind: 'grass', count: 300, colour: 0xa3a852 },
+    { kind: 'stone', count: 120, colour: 0x9a8a70 }
   ],
-  backdrop: 'fields',
   tracks: [
     {
-      id: 'field-1',
-      width: 1.2,
+      id: 'field-2',
+      width: 1.9,
       gates: 16,
       samplesPerSpan: 4,
+      pace: 0.86,
       base: 'earth',
       surfaces: [
-        { surface: 'mud', rect: [10.0, 3.2, 11.8, 4.5] },
-        { surface: 'mud', rect: [4.4, 9.7, 6.2, 11.4] }
+        { surface: 'mud', rect: [9.2, 7.9, 12.2, 10.6] },
+        { surface: 'mud', rect: [2.9, 13.6, 5.5, 16.0] }
       ],
-      narrows: [
-        { sample: 32, side: -1, depth: 0.22, length: 0.5 },
-        { sample: 107, side: 1, depth: 0.22, length: 0.5 }
-      ],
-      ramps: [{ sample: 244, length: 0.7, height: 0.09 }],
-      pads: [
-        { sample: 18, offset: 0.34, kind: 'turbo' },
-        { sample: 18, offset: 0, kind: 'rocket' },
-        { sample: 18, offset: -0.34, kind: 'spring' },
-        { sample: 136, offset: 0.34, kind: 'oil' },
-        { sample: 136, offset: 0, kind: 'turbo' },
-        { sample: 136, offset: -0.34, kind: 'rocket' },
-        { sample: 196, offset: 0.34, kind: 'spring' },
-        { sample: 196, offset: 0, kind: 'oil' },
-        { sample: 196, offset: -0.34, kind: 'turbo' }
-      ],
+      ramps: [{ sample: 58, length: 1.2, height: 0.16 }],
+      // Over the bales.
+      profile: [[484, 0], [508, 0.55], [526, 0.55], [550, 0]],
+      obstacles: [{ sample: 302, offset: 0.12, radius: 0.32 }],
+      pads: [...pads(22, ['turbo', 'rocket', 'spring'], 0.55), ...pads(196, ['oil', 'turbo', 'rocket'], 0.55), ...pads(400, ['spring', 'oil', 'turbo'], 0.55)],
       points: [
-        [4.99, 1.5],
-        [5.39, 1.5],
-        [5.79, 1.5],
-        [6.19, 1.5],
-        [6.59, 1.5],
-        [6.99, 1.5],
-        [7.39, 1.5],
-        [7.78, 1.5],
-        [8.18, 1.5],
-        [8.58, 1.5],
-        [8.98, 1.5],
-        [9.38, 1.51],
-        [9.76, 1.6],
-        [10.12, 1.78],
-        [10.43, 2.02],
-        [10.68, 2.33],
-        [10.86, 2.69],
-        [10.95, 3.08],
-        [10.97, 3.47],
-        [10.97, 3.87],
-        [10.97, 4.27],
-        [10.96, 4.67],
-        [10.87, 5.06],
-        [10.7, 5.42],
-        [10.45, 5.72],
-        [10.13, 5.96],
-        [9.79, 6.16],
-        [9.44, 6.36],
-        [9.1, 6.57],
-        [8.81, 6.84],
-        [8.59, 7.17],
-        [8.45, 7.54],
-        [8.4, 7.94],
-        [8.4, 8.34],
-        [8.4, 8.73],
-        [8.36, 9.13],
-        [8.23, 9.51],
-        [8.02, 9.85],
-        [7.75, 10.13],
-        [7.41, 10.35],
-        [7.04, 10.49],
-        [6.65, 10.54],
-        [6.25, 10.54],
-        [5.85, 10.54],
-        [5.45, 10.54],
-        [5.05, 10.54],
-        [4.65, 10.54],
-        [4.26, 10.54],
-        [3.86, 10.54],
-        [3.46, 10.54],
-        [3.06, 10.51],
-        [2.68, 10.4],
-        [2.34, 10.2],
-        [2.04, 9.93],
-        [1.82, 9.6],
-        [1.67, 9.23],
-        [1.6, 8.84],
-        [1.6, 8.44],
-        [1.6, 8.04],
-        [1.6, 7.65],
-        [1.6, 7.25],
-        [1.6, 6.85],
-        [1.6, 6.45],
-        [1.6, 6.05],
-        [1.6, 5.65],
-        [1.6, 5.25],
-        [1.6, 4.86],
-        [1.6, 4.46],
-        [1.6, 4.06],
-        [1.6, 3.66],
-        [1.6, 3.26],
-        [1.65, 2.87],
-        [1.79, 2.49],
-        [2.01, 2.16],
-        [2.29, 1.88],
-        [2.63, 1.67],
-        [3.0, 1.54],
-        [3.4, 1.5],
-        [3.8, 1.5],
-        [4.2, 1.5],
-        [4.6, 1.5]
+        [6.4, 1.9], [6.8, 1.9], [7.199, 1.9], [7.599, 1.9], [7.998, 1.9], [8.398, 1.9], [8.797, 1.9], [9.197, 1.9],
+        [9.596, 1.9], [9.996, 1.9], [10.395, 1.9], [10.795, 1.9], [11.195, 1.9], [11.594, 1.9], [11.994, 1.9], [12.393, 1.9],
+        [12.793, 1.9], [13.192, 1.9], [13.592, 1.9], [13.991, 1.9], [14.391, 1.9], [14.79, 1.9], [15.19, 1.9], [15.589, 1.9],
+        [15.989, 1.9], [16.389, 1.9], [16.787, 1.917], [17.178, 1.998], [17.55, 2.142], [17.893, 2.346], [18.198, 2.604], [18.456, 2.909],
+        [18.659, 3.252], [18.803, 3.624], [18.883, 4.015], [18.9, 4.414], [18.9, 4.814], [18.9, 5.213], [18.9, 5.613], [18.9, 6.012],
+        [18.9, 6.412], [18.9, 6.811], [18.9, 7.211], [18.9, 7.61], [18.9, 8.01], [18.9, 8.41], [18.9, 8.809], [18.9, 9.209],
+        [18.9, 9.608], [18.9, 10.008], [18.9, 10.407], [18.9, 10.807], [18.9, 11.206], [18.9, 11.606], [18.9, 12.005], [18.9, 12.405],
+        [18.89, 12.804], [18.818, 13.196], [18.675, 13.569], [18.468, 13.91], [18.202, 14.208], [17.887, 14.452], [17.533, 14.636], [17.151, 14.753],
+        [16.755, 14.799], [16.355, 14.8], [15.956, 14.8], [15.556, 14.8], [15.158, 14.775], [14.773, 14.67], [14.419, 14.487], [14.111, 14.234],
+        [13.862, 13.922], [13.683, 13.565], [13.529, 13.197], [13.375, 12.828], [13.22, 12.46], [13.066, 12.091], [12.912, 11.723], [12.757, 11.354],
+        [12.603, 10.985], [12.449, 10.617], [12.279, 10.256], [12.045, 9.932], [11.752, 9.662], [11.411, 9.455], [11.036, 9.321], [10.641, 9.263],
+        [10.243, 9.285], [9.857, 9.385], [9.498, 9.56], [9.181, 9.803], [8.919, 10.103], [8.722, 10.45], [8.561, 10.815], [8.399, 11.181],
+        [8.238, 11.546], [8.076, 11.912], [7.915, 12.277], [7.753, 12.643], [7.592, 13.008], [7.43, 13.374], [7.267, 13.738], [7.055, 14.076],
+        [6.776, 14.362], [6.445, 14.583], [6.074, 14.73], [5.681, 14.796], [5.281, 14.8], [4.882, 14.8], [4.482, 14.8], [4.083, 14.8],
+        [3.683, 14.788], [3.294, 14.701], [2.932, 14.535], [2.612, 14.297], [2.349, 13.997], [2.154, 13.649], [2.036, 13.268], [2, 12.871],
+        [2, 12.471], [2, 12.072], [2, 11.672], [2, 11.273], [2, 10.873], [2, 10.473], [2, 10.074], [2, 9.674],
+        [2, 9.275], [2, 8.875], [2, 8.476], [2, 8.076], [2, 7.677], [2, 7.277], [2, 6.878], [2, 6.478],
+        [2, 6.078], [2, 5.679], [2, 5.279], [2, 4.88], [2, 4.48], [2.003, 4.081], [2.058, 3.686], [2.181, 3.306],
+        [2.367, 2.953], [2.612, 2.638], [2.907, 2.37], [3.245, 2.156], [3.614, 2.005], [4.004, 1.919], [4.402, 1.9], [4.802, 1.9],
+        [5.201, 1.9], [5.601, 1.9], [6, 1.9]
       ]
     }
   ],
+  makeshift: {
+    border: [
+      { shape: 'box', w: 0.42, d: 0.22, h: 0.2, colours: [0xe0c566, 0xd8bb58, 0xcfae4c], look: 'straw', often: 6 },
+      { shape: 'bale', axis: 'x', w: 0.3, d: 0.24, h: 0.24, colours: [0xe0c566, 0xd8bb58], often: 2 },
+      { shape: 'cylinder', axis: 'x', w: 0.46, d: 0.15, h: 0.15, colours: [0x7a5a3a, 0x8f6a44], look: 'wood', often: 3 },
+      { shape: 'heap', w: 0.28, d: 0.24, h: 0.14, colours: [0x9a8a70, 0xa8a49a], look: 'concrete', often: 3 },
+      { shape: 'pumpkin', w: 0.24, d: 0.24, h: 0.2, colours: [0xe8772a, 0xd9952b], often: 2 },
+      { shape: 'cylinder', w: 0.2, d: 0.2, h: 0.28, colours: [0xc7ccd1], look: 'metal', often: 1 }
+    ],
+    board: { look: 'boards', colour: 0xa8804e },
+    obstacles: [[{ shape: 'pumpkin', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.56, colour: 0xe8772a }]],
+    covers: [
+      {
+        rect: WAGON,
+        clearance: 0.95,
+        props: [
+          // The wagon: beams, platform, side boards, a load of bales.
+          { shape: 'box', x: 18.9, y: 8.5, z: 1.03, w: 3, d: 4.6, h: 0.1, colour: 0x9a7248, look: 'boards' },
+          ...row(2, () => ({ shape: 'box', x: 18.1, y: 8.5, z: 0.95, w: 0.14, d: 4.5, h: 0.09, colour: 0x6f4d2e, look: 'wood' }), 1.6, 0),
+          ...row(2, () => ({ shape: 'box', x: 17.44, y: 8.5, z: 1.13, w: 0.07, d: 4.6, h: 0.4, colour: 0xc8382e, look: 'boards' }), 2.92, 0),
+          ...row(3, (i) => ({ shape: 'bale', axis: 'x', x: 18.9, y: 7, z: 1.13, w: 2.4, d: 1.2, h: 1.2, colour: i % 2 ? 0xd8bb58 : 0xe0c566 }), 0, 1.45),
+          ...row(2, () => ({ shape: 'bale', axis: 'x', x: 18.9, y: 7.7, z: 2.1, w: 2.2, d: 1.1, h: 1.1, colour: 0xe0c566 }), 0, 1.45)
+        ]
+      }
+    ],
+    post: { shape: 'box', w: 0.07, d: 0.07, h: 1.4, colour: 0x8f6a44, look: 'wood' },
+    pennants: [0xe8772a, 0xf4f1ea, 0x7f9a3a, 0xc8382e],
+    worn: true,
+    mark: 0xf3e6c0
+  },
   props: [
-    // Maize patch in the infield.
-    { shape: 'maize', x: 3.25, y: 4.06, w: 0.34, d: 0.34, h: 1.27, colour: 0x7f9a3a },
-    { shape: 'maize', x: 3.62, y: 4.13, w: 0.34, d: 0.34, h: 1.5, colour: 0x9aa84a },
-    { shape: 'maize', x: 4.07, y: 4.08, w: 0.34, d: 0.34, h: 1.32, colour: 0x8ca544 },
-    { shape: 'maize', x: 4.55, y: 4.05, w: 0.34, d: 0.34, h: 1.53, colour: 0x7f9a3a },
-    { shape: 'maize', x: 5.05, y: 4.15, w: 0.34, d: 0.34, h: 1.54, colour: 0x9aa84a },
-    { shape: 'maize', x: 5.51, y: 4.05, w: 0.34, d: 0.34, h: 1.37, colour: 0x8ca544 },
-    { shape: 'maize', x: 5.86, y: 4.13, w: 0.34, d: 0.34, h: 1.41, colour: 0x7f9a3a },
-    { shape: 'maize', x: 3.25, y: 4.61, w: 0.34, d: 0.34, h: 1.58, colour: 0x9aa84a },
-    { shape: 'maize', x: 3.63, y: 4.57, w: 0.34, d: 0.34, h: 1.43, colour: 0x8ca544 },
-    { shape: 'maize', x: 4.06, y: 4.59, w: 0.34, d: 0.34, h: 1.63, colour: 0x7f9a3a },
-    { shape: 'maize', x: 4.53, y: 4.55, w: 0.34, d: 0.34, h: 1.27, colour: 0x9aa84a },
-    { shape: 'maize', x: 4.96, y: 4.63, w: 0.34, d: 0.34, h: 1.4, colour: 0x8ca544 },
-    { shape: 'maize', x: 5.42, y: 4.56, w: 0.34, d: 0.34, h: 1.64, colour: 0x7f9a3a },
-    { shape: 'maize', x: 5.79, y: 4.57, w: 0.34, d: 0.34, h: 1.27, colour: 0x9aa84a },
-    { shape: 'maize', x: 3.15, y: 5.07, w: 0.34, d: 0.34, h: 1.52, colour: 0x8ca544 },
-    { shape: 'maize', x: 3.61, y: 5.05, w: 0.34, d: 0.34, h: 1.45, colour: 0x7f9a3a },
-    { shape: 'maize', x: 4.07, y: 5.15, w: 0.34, d: 0.34, h: 1.3, colour: 0x9aa84a },
-    { shape: 'maize', x: 4.55, y: 5.13, w: 0.34, d: 0.34, h: 1.41, colour: 0x8ca544 },
-    { shape: 'maize', x: 5.06, y: 5.1, w: 0.34, d: 0.34, h: 1.35, colour: 0x7f9a3a },
-    { shape: 'maize', x: 5.44, y: 5.05, w: 0.34, d: 0.34, h: 1.42, colour: 0x9aa84a },
-    { shape: 'maize', x: 5.77, y: 5.14, w: 0.34, d: 0.34, h: 1.58, colour: 0x8ca544 },
-    { shape: 'maize', x: 3.2, y: 5.55, w: 0.34, d: 0.34, h: 1.35, colour: 0x7f9a3a },
-    { shape: 'maize', x: 3.62, y: 5.57, w: 0.34, d: 0.34, h: 1.34, colour: 0x9aa84a },
-    { shape: 'maize', x: 4.14, y: 5.56, w: 0.34, d: 0.34, h: 1.27, colour: 0x8ca544 },
-    { shape: 'maize', x: 4.6, y: 5.61, w: 0.34, d: 0.34, h: 1.65, colour: 0x7f9a3a },
-    { shape: 'maize', x: 4.99, y: 5.64, w: 0.34, d: 0.34, h: 1.51, colour: 0x9aa84a },
-    { shape: 'maize', x: 5.48, y: 5.62, w: 0.34, d: 0.34, h: 1.45, colour: 0x8ca544 },
-    { shape: 'maize', x: 5.75, y: 5.57, w: 0.34, d: 0.34, h: 1.6, colour: 0x7f9a3a },
-    { shape: 'maize', x: 3.25, y: 6.14, w: 0.34, d: 0.34, h: 1.38, colour: 0x9aa84a },
-    { shape: 'maize', x: 3.67, y: 6.13, w: 0.34, d: 0.34, h: 1.51, colour: 0x8ca544 },
-    { shape: 'maize', x: 4.14, y: 6.1, w: 0.34, d: 0.34, h: 1.51, colour: 0x7f9a3a },
-    { shape: 'maize', x: 4.57, y: 6.08, w: 0.34, d: 0.34, h: 1.62, colour: 0x9aa84a },
-    { shape: 'maize', x: 5.05, y: 6.06, w: 0.34, d: 0.34, h: 1.64, colour: 0x8ca544 },
-    { shape: 'maize', x: 5.51, y: 6.12, w: 0.34, d: 0.34, h: 1.27, colour: 0x7f9a3a },
-    { shape: 'maize', x: 5.85, y: 6.06, w: 0.34, d: 0.34, h: 1.64, colour: 0x9aa84a },
-    { shape: 'maize', x: 3.22, y: 6.46, w: 0.34, d: 0.34, h: 1.32, colour: 0x8ca544 },
-    { shape: 'maize', x: 3.67, y: 6.51, w: 0.34, d: 0.34, h: 1.55, colour: 0x7f9a3a },
-    { shape: 'maize', x: 4.15, y: 6.47, w: 0.34, d: 0.34, h: 1.25, colour: 0x9aa84a },
-    { shape: 'maize', x: 4.6, y: 6.45, w: 0.34, d: 0.34, h: 1.6, colour: 0x8ca544 },
-    { shape: 'maize', x: 4.95, y: 6.53, w: 0.34, d: 0.34, h: 1.56, colour: 0x7f9a3a },
-    { shape: 'maize', x: 5.5, y: 6.51, w: 0.34, d: 0.34, h: 1.6, colour: 0x9aa84a },
-    { shape: 'maize', x: 5.76, y: 6.52, w: 0.34, d: 0.34, h: 1.38, colour: 0x8ca544 },
-    // Scarecrow: post, coat, sleeves, head, hat, straw hands.
-    { shape: 'box', x: 7.6, y: 4.0, w: 0.08, d: 0.08, h: 1.5, colour: 0x7a5a34, look: 'wood' },
-    { shape: 'box', x: 7.6, y: 4.0, z: 0.62, w: 0.42, d: 0.22, h: 0.6, colour: 0xa8463c, look: 'fabric' },
-    { shape: 'box', x: 7.6, y: 4.0, z: 1.06, w: 1.1, d: 0.12, h: 0.13, colour: 0xa8463c, look: 'fabric' },
-    { shape: 'sphere', x: 7.6, y: 4.0, z: 1.2, w: 0.32, d: 0.32, h: 0.32, colour: 0xe6cf9a, look: 'fabric' },
-    { shape: 'cylinder', x: 7.6, y: 4.0, z: 1.46, w: 0.56, d: 0.56, h: 0.03, colour: 0x5a4630, look: 'straw' },
-    { shape: 'cone', x: 7.6, y: 4.0, z: 1.48, w: 0.32, d: 0.32, h: 0.26, colour: 0x5a4630, look: 'straw' },
-    { shape: 'cylinder', axis: 'x', x: 7.0, y: 4.0, z: 1.07, w: 0.2, d: 0.1, h: 0.1, colour: 0xe0c566, look: 'straw' },
-    { shape: 'cylinder', axis: 'x', x: 8.2, y: 4.0, z: 1.07, w: 0.2, d: 0.1, h: 0.1, colour: 0xe0c566, look: 'straw' },
-    // Tractor beyond the bend: bonnet, grille, cab with roof, mudguards, wheels, exhaust.
-    { shape: 'box', x: 10.7, y: 10.2, z: 0.45, w: 1.0, d: 0.62, h: 0.5, colour: 0x3f8a4a, look: 'gloss' },
-    { shape: 'box', x: 11.55, y: 10.2, z: 0.5, w: 0.95, d: 0.5, h: 0.42, colour: 0x3f8a4a, look: 'gloss' },
-    { shape: 'box', x: 12.03, y: 10.2, z: 0.54, w: 0.04, d: 0.4, h: 0.34, colour: 0x24272b, look: 'rubber' },
-    { shape: 'box', x: 10.5, y: 10.2, z: 0.95, w: 0.72, d: 0.62, h: 0.68, colour: 0x2c3a46, look: 'glass' },
-    { shape: 'box', x: 10.5, y: 10.2, z: 1.62, w: 0.86, d: 0.76, h: 0.07, colour: 0x3f8a4a, look: 'gloss' },
-    { shape: 'box', x: 10.16, y: 9.9, z: 0.95, w: 0.05, d: 0.05, h: 0.68, colour: 0x2f6a39, look: 'gloss' },
-    { shape: 'box', x: 10.16, y: 10.5, z: 0.95, w: 0.05, d: 0.05, h: 0.68, colour: 0x2f6a39, look: 'gloss' },
-    { shape: 'box', x: 10.84, y: 9.9, z: 0.95, w: 0.05, d: 0.05, h: 0.68, colour: 0x2f6a39, look: 'gloss' },
-    { shape: 'box', x: 10.84, y: 10.5, z: 0.95, w: 0.05, d: 0.05, h: 0.68, colour: 0x2f6a39, look: 'gloss' },
-    { shape: 'wheel', x: 10.5, y: 9.68, w: 1.0, d: 0.26, h: 1.0, colour: 0x24272b },
-    { shape: 'wheel', x: 10.5, y: 10.72, w: 1.0, d: 0.26, h: 1.0, colour: 0x24272b },
-    { shape: 'wheel', x: 11.7, y: 9.82, w: 0.56, d: 0.18, h: 0.56, colour: 0x24272b },
-    { shape: 'wheel', x: 11.7, y: 10.58, w: 0.56, d: 0.18, h: 0.56, colour: 0x24272b },
-    { shape: 'cylinder', x: 11.5, y: 10.05, z: 0.9, w: 0.06, d: 0.06, h: 0.55, colour: 0x3b4248, look: 'metal' },
-    { shape: 'sphere', x: 12.02, y: 10.05, z: 0.72, w: 0.1, d: 0.1, h: 0.1, colour: 0xfff3c4, look: 'glow' },
-    { shape: 'sphere', x: 12.02, y: 10.35, z: 0.72, w: 0.1, d: 0.1, h: 0.1, colour: 0xfff3c4, look: 'glow' },
-    // Round bales.
-    { shape: 'bale', axis: 'x', x: 5.4, y: 8.2, w: 0.9, d: 0.9, h: 0.9, colour: 0xe0c566 },
-    { shape: 'bale', axis: 'y', x: 9.9, y: 8.3, w: 0.9, d: 0.9, h: 0.9, colour: 0xd8bb58 },
-    { shape: 'bale', axis: 'x', x: 12.2, y: 7.0, w: 0.9, d: 0.9, h: 0.9, colour: 0xe0c566 },
+    ...wheel(17.32, 7.1), ...wheel(20.48, 7.1), ...wheel(17.32, 10), ...wheel(20.48, 10),
+    // Bales under the boards.
+    ...row(2, () => ({ shape: 'box', x: 1.45, y: 8.8, w: 1.05, d: 1.5, h: 0.5, colour: 0xe0c566, look: 'straw' }), 1.1, 0),
+    // Maize in the middle, the scarecrow, a tractor, round bales.
+    ...[0, 1, 2, 3].flatMap((k) => row(9, (i) => ({ shape: 'maize', x: 6.2 + (k % 2) * 0.2, y: 4.2 + k * 0.62, w: 0.45, d: 0.45, h: 1.7 + ((i * 5 + k * 3) % 5) * 0.12, colour: [0x7f9a3a, 0x9aa84a, 0x8ca544][(i + k) % 3] as number }), 0.62, 0)),
+    ...group(old, [6.8, 3.8, 8.4, 4.2], [4.6, 11.6], 1.25),
+    ...group(old, [10, 9.4, 12.1, 10.9], [15.2, 5.2], 1.7),
+    { shape: 'bale', axis: 'x', x: 16, y: 11, w: 1.5, d: 1.5, h: 1.5, colour: 0xe0c566 },
+    { shape: 'bale', axis: 'y', x: 5, y: 9, w: 1.4, d: 1.4, h: 1.4, colour: 0xd8bb58 },
+    { shape: 'bale', axis: 'x', x: 10.4, y: 14, w: 1.6, d: 1.4, h: 1.4, colour: 0xe0c566 },
+    { shape: 'pumpkin', x: 10, y: 12.4, w: 0.7, d: 0.7, h: 0.55, colour: 0xe8772a },
+    { shape: 'pumpkin', x: 10.8, y: 12.6, w: 0.5, d: 0.5, h: 0.4, colour: 0xd9952b },
+    { shape: 'pumpkin', x: 4.2, y: 4.4, w: 0.8, d: 0.8, h: 0.62, colour: 0xe8772a }
   ]
 };

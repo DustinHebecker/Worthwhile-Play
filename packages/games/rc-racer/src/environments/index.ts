@@ -6,9 +6,17 @@ import { FIELD } from './field';
 import { GARDEN } from './garden';
 import { KIDS_ROOM } from './kids-room';
 import { STREET } from './street';
+import { ATTIC_OLD } from './old/attic';
+import { BATHROOM_OLD } from './old/bathroom';
+import { BUILDING_SITE_OLD } from './old/building-site';
+import { FACTORY_OLD } from './old/factory';
+import { FIELD_OLD } from './old/field';
+import { GARDEN_OLD } from './old/garden';
+import { KIDS_ROOM_OLD } from './old/kids-room';
+import { STREET_OLD } from './old/street';
 import type { Environment } from './types';
 
-export type { Environment, Prop } from './types';
+export type { BorderItem, Carrier, Environment, Makeshift, Prop } from './types';
 
-/** Shipped environments, in menu order. */
-export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY];
+/** Shipped environments, in menu order. The old ones carry only layouts of saved races (`legacy`). */
+export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY, KIDS_ROOM_OLD, GARDEN_OLD, BATHROOM_OLD, BUILDING_SITE_OLD, STREET_OLD, ATTIC_OLD, FIELD_OLD, FACTORY_OLD];
