@@ -20,7 +20,7 @@ export const DEFAULT_SETUP: Setup = {
   mode: 'race',
   opponents: DEFAULT_OPPONENTS,
   difficulty: 'medium',
-  boosters: 'fixed',
+  boosters: 'random',
   car: CAR_IDS[0] as CarId,
   tyres: 'standard',
   gearing: 'standard',

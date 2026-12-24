@@ -554,6 +554,19 @@ describe('pictures in the HUD', () => {
     expect(drawings.size).toBe(BOOSTERS.length);
   });
 
+  it('what acts on the car right now is named, whoever caused it', () => {
+    const { instance, q } = mount();
+    const s = newRace({ seed: 1, opponents: 1 });
+    const show = (o: object) => instance.restore({ ...s, phase: 'running', cars: s.cars.map((c, i) => (i ? c : { ...c, boost: { ...c.boost, ...o } })) });
+    show({ turbo: 5, bumper: 9 });
+    expect(q('hud-effects')!.textContent).toBe('TurboBumper');
+    expect(q('hud-effects')!.querySelectorAll('svg')).toHaveLength(2);
+    show({ slick: 5, stuck: 2, spikes: 3 });
+    expect(q('hud-effects')!.textContent).toBe('SpikesOilTape');
+    show({});
+    expect(q<HTMLElement>('hud-effects')!.hidden).toBe(true);
+  });
+
   it('the map shows the course and every car where it is, the player as an arrow in its direction', () => {
     const { instance, q } = mount();
     const s = newRace({ seed: 1, opponents: 3 });

@@ -3,8 +3,15 @@ import fc from 'fast-check';
 import { curvatureAt, wantsBoost } from '../src/ai';
 import {
   applyHit,
+  blow,
   BOOSTERS,
+  BUMPER_TICKS,
+  type CarBoost,
+  crossOil,
   driveMods,
+  FAN_PUSH,
+  FAN_RADIUS,
+  FAN_TICKS,
   HIT_KEEP,
   moveRocket,
   NO_BOOST,
@@ -14,24 +21,30 @@ import {
   PAD_RADIUS,
   PAD_RESPAWN,
   padPositions,
+  type Rocket,
   ROCKET_SPEED,
   ROCKET_TICKS,
   rocketHits,
   SLICK_GRIP,
+  spiked,
+  SPIKES_GRIP,
+  SPIKES_TICKS,
   SPIN_RATE,
   SPIN_TICKS,
   SPRING_VZ,
+  STUCK_KEEP,
+  STUCK_TICKS,
+  STUCK_TOP,
   tickBoost,
+  TIMED,
   TURBO_TICKS,
   TURBO_TOP,
-  useBooster,
-  type CarBoost,
-  type Rocket
+  useBooster
 } from '../src/boosters';
 import { carSpec } from '../src/cars';
 import { DEFAULT_SURFACE, drive, DT, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceOptions, type RaceState } from '../src/rules';
-import type { Segment } from '../src/track';
+import { surfaceAt, type Segment } from '../src/track';
 
 /** A plain track without levels or gaps, so that only the boosters matter. */
 const HERE = 'kids-room-2';
@@ -198,10 +211,10 @@ describe('pads in a race', () => {
     expect(u.pads[0]).toBe(0);
   });
 
-  it('random mode: the drawn booster comes from the seed, with equal odds for every car (about 25 % each)', () => {
+  it('random mode: the drawn booster comes from the seed, with equal odds for every car (an eighth each)', () => {
     const counts = new Map<string, number>(BOOSTERS.map((b) => [b, 0]));
     const [px, py] = padPositions(track, track.pads)[4]!;
-    for (let seed = 0; seed < 400; seed++) {
+    for (let seed = 0; seed < 800; seed++) {
       const s = toGo(raceHere({ seed, opponents: 1, pickups: 'random' }));
       // Seat each car on the pad in turn: car index must not matter.
       const who = seed % 2;
@@ -299,6 +312,129 @@ describe('boosters in a race', () => {
     const driven = step(solo(at), { ...NO_INPUT, throttle: 1, steer: -1 }).cars[0]!;
     expect(driven).toEqual(coast);
     expect(coast.w).toBe(SPIN_RATE);
+  });
+
+  describe('the later four', () => {
+    const use = (held: CarBoost['held'], patch: Partial<CarState> = {}, extra: Partial<RaceState> = {}) => step(solo({ x: 4, y: 1.45, h: 0, vx: 3, vy: 0, boost: boost({ held }), ...patch }, extra), { ...NO_INPUT, boost: true });
+    const coast = (r: RaceState, n: number) => {
+      for (let i = 0; i < n; i++) r = step(r, NO_INPUT);
+      expect(isValidState(r)).toBe(true);
+      return r;
+    };
+
+    it('spikes: firm grip on any ground for five seconds, and oil does nothing', () => {
+      expect(driveMods(boost({ spikes: 1 }))).toEqual({ grip: SPIKES_GRIP });
+      const ice = { grip: 0.4, speed: 0.7, drag: 1, rough: 0.8 };
+      expect(spiked(ice, boost({ spikes: 1 }))).toEqual({ ...ice, grip: 1, speed: 1, rough: 0 });
+      expect(spiked(ice, NO_BOOST)).toBe(ice);
+      let r = use('spikes', { boost: boost({ held: 'spikes', slick: 30 }) }, { oil: [{ x: 4.6, y: 1.45, t: 100 }] });
+      expect([r.cars[0]!.boost.spikes, r.cars[0]!.boost.slick]).toEqual([SPIKES_TICKS - 1, 0]);
+      for (let i = 0; i < 15; i++) {
+        r = step(r, NO_INPUT);
+        expect(r.cars[0]!.boost.slick).toBe(0);
+      }
+      expect(r.cars[0]!.x).toBeGreaterThan(4.6);
+      expect(r.oil).toHaveLength(1);
+      expect(coast(r, SPIKES_TICKS).cars[0]!.boost).not.toHaveProperty('spikes');
+    });
+
+    it('bumper: takes one rocket, puddle or strip, then it is gone; unused it lasts ten seconds', () => {
+      const car = body({ vx: 5 });
+      expect(applyHit(car, boost({ bumper: 9, turbo: 4 }))).toEqual(boost({ turbo: 4 }));
+      expect([car.vx, car.w]).toEqual([5, 0]);
+      for (const tape of [undefined, true] as const) expect(crossOil(car, boost({ bumper: 9 }), { x: 0, y: 0, t: 5, ...(tape ? { tape } : {}) })).toEqual({ boost: NO_BOOST, gone: true });
+      expect(car.vx).toBe(5);
+      const r = use('bumper', {}, { oil: [{ x: 4.6, y: 1.45, t: 500 }, { x: 5.4, y: 1.45, t: 500 }] });
+      expect(r.cars[0]!.boost.bumper).toBe(BUMPER_TICKS - 1);
+      const first = coast(r, 10);
+      expect([first.oil.length, first.cars[0]!.boost.slick]).toEqual([1, 0]);
+      expect(first.cars[0]!.boost).not.toHaveProperty('bumper');
+      expect(coast(use('bumper', { vx: 0 }), BUMPER_TICKS - 1).cars[0]!.boost).not.toHaveProperty('bumper');
+    });
+
+    it('fan: pushes other cars away, light ones more, and clears the road; far ones and its own car stay as they are', () => {
+      const near = (o: Partial<CarState>, oil: RaceState['oil'] = []) => step({ ...withCar(solo({ x: 4, y: 1.45, h: 0, vx: 0, vy: 0, boost: boost({ held: 'fan' }) }), 1, { x: 4.8, y: 1.45, h: 0, vx: 0, vy: 0, ...o }), oil }, { ...NO_INPUT, boost: true });
+      const r = near({}, [{ x: 4, y: 1.2, t: 90 }, { x: 5, y: 1.2, t: 90, tape: true }, { x: 4 + FAN_RADIUS + 0.1, y: 1.45, t: 90 }]);
+      expect(r.cars[1]!.vx).toBeGreaterThan(1.2);
+      expect(Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy)).toBeLessThan(0.01);
+      expect(r.cars[0]!.boost.gust).toBe(FAN_TICKS - 1);
+      expect(r.oil.map((o) => o.x)).toEqual([4 + FAN_RADIUS + 0.1]);
+      // Only what the computer car drives by itself in one tick.
+      for (const o of [{ x: 4 + FAN_RADIUS + 0.05 }, { boost: boost({ z: 0.3 }) }, { out: -20 }]) expect(near(o).cars[1]!.vx).toBeLessThan(0.2);
+      const [light, heavy, close] = [body({ x: 1 }), body({ x: 1 }), body({ x: 0.3 })];
+      blow(light, 0, 0, 1);
+      blow(heavy, 0, 0, 2);
+      blow(close, 0, 0, 1);
+      expect(light.vx).toBeCloseTo(FAN_PUSH * (1 - 1 / FAN_RADIUS) + 0.5, 9);
+      expect(heavy.vx).toBeCloseTo(light.vx / 2, 9);
+      expect(close.vx).toBeGreaterThan(light.vx);
+      const same = body({});
+      blow(same, 0, 0, 1);
+      expect([same.vx, same.vy]).toEqual([0, 0]);
+    });
+
+    it('fan: does not reach a car on the road above or below', () => {
+      const id = 'kids-room-3';
+      const t = trackById(id);
+      const over = t.centre.findIndex((c, i) => t.height[i]! > 0.9 && t.centre.some((d, k) => Math.abs(k - i) > 100 && t.height[k]! < 0.05 && Math.hypot(c[0] - d[0], c[1] - d[1]) < 0.1));
+      const under = t.centre.findIndex((d, k) => Math.abs(k - over) > 100 && t.height[k]! < 0.05 && Math.hypot(d[0] - t.centre[over]![0], d[1] - t.centre[over]![1]) < 0.1);
+      const next = (i: number) => Math.max(0, t.gateSample.findIndex((s) => s > i));
+      const at = (i: number, ahead: number): Partial<CarState> => ({ x: t.centre[i + ahead]![0], y: t.centre[i + ahead]![1], h: Math.atan2(t.tangent[i]![1], t.tangent[i]![0]), vx: 0, vy: 0, lap: 1, nextGate: next(i + ahead) });
+      const s = toGo(newRace({ seed: 1, track: id, opponents: 1, pickups: 'off' }));
+      const push = (other: Partial<CarState>) => {
+        const r = step(withCar(withCar(s, 0, { ...at(over, 0), boost: boost({ held: 'fan' }) }), 1, other), { ...NO_INPUT, boost: true });
+        return Math.hypot(r.cars[1]!.vx, r.cars[1]!.vy);
+      };
+      expect(push(at(under, 4))).toBeLessThan(0.3);
+      expect(push(at(over, 6))).toBeGreaterThan(1.5);
+    });
+
+    it('tape: a strip behind the car that brakes the first one to cross it and is gone then', () => {
+      const laid = use('tape');
+      expect(laid.oil).toEqual([{ x: expect.closeTo(4 - buggy.radius - OIL_RADIUS - 0.05, 1), y: expect.closeTo(1.45, 6), t: OIL_TICKS - 1, tape: true }]);
+      let r: RaceState = { ...solo({ x: 4, y: 1.45, h: 0, vx: 4, vy: 0 }), oil: [{ x: 4.6, y: 1.45, t: 100, tape: true }] };
+      while (r.oil.length && r.tick < 60) r = step(r, { ...NO_INPUT, throttle: 1 });
+      expect(r.cars[0]!.boost.stuck).toBe(STUCK_TICKS);
+      expect(r.cars[0]!.vx).toBeLessThan(4.8 * STUCK_KEEP);
+      expect(r.cars[0]!.boost.slick).toBe(0);
+      for (let i = 0; i < STUCK_TICKS - 1; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
+      expect(r.cars[0]!.vx).toBeLessThan(buggy.topSpeed * STUCK_TOP);
+      expect(coast(r, 1).cars[0]!.boost).not.toHaveProperty('stuck');
+      expect(driveMods(boost({ stuck: 1 }))).toEqual({ top: STUCK_TOP });
+      expect(driveMods(boost({ stuck: 1, turbo: 1 }))).toEqual({ thrust: 7, top: TURBO_TOP * STUCK_TOP });
+    });
+
+    it('a state with impossible values is not accepted', () => {
+      const s = solo({});
+      for (const [k, max] of Object.entries(TIMED)) {
+        expect(isValidState(withCar(s, 0, { boost: boost({ [k]: max }) })), k).toBe(true);
+        for (const bad of [0, max + 1, 1.5, '3']) expect(isValidState(withCar(s, 0, { boost: boost({ [k]: bad as number }) })), `${k} ${bad}`).toBe(false);
+      }
+      const strip = { x: 4, y: 1.45, t: 5 };
+      expect(isValidState({ ...s, oil: [{ ...strip, tape: true }] })).toBe(true);
+      expect(isValidState({ ...s, oil: [{ ...strip, tape: 1 }] })).toBe(false);
+    });
+
+    it('computer drivers use them when they help', () => {
+      const t = trackById(HERE);
+      const bend = t.centre.findIndex((_, i) => curvatureAt(t, i) > 0.45);
+      const at = (i: number) => {
+        const k = (i + t.centre.length) % t.centre.length;
+        return body({ x: t.centre[k]![0], y: t.centre[k]![1], h: Math.atan2(t.tangent[k]![1], t.tangent[k]![0]) });
+      };
+      const view = (held: CarBoost['held'], others: { x: number; y: number }[] = []) => ({ held, airborne: false, others, oil: [] });
+      expect(wantsBoost(at(bend - 10), t, view('spikes'))).toBe(true);
+      expect(wantsBoost(at(bend - 30), t, view('spikes'))).toBe(false);
+      const beach = trackById('building-site-3');
+      const flat = beach.centre.findIndex((_, i) => surfaceAt(beach, ...beach.centre[i]!) === 'sand' && Array.from({ length: 16 }, (_, k) => curvatureAt(beach, i + k)).every((c) => c < 0.45));
+      expect(wantsBoost(body({ x: beach.centre[flat]![0], y: beach.centre[flat]![1] }), beach, view('spikes'))).toBe(true);
+      const car = body({ x: 5, y: 2 });
+      const other = (dx: number, dy: number) => [{ x: 5 + dx, y: 2 + dy }];
+      expect([-0.1, -3.9, -4.1, 0.5].map((dx) => wantsBoost(car, t, view('bumper', other(dx, 0))))).toEqual([true, true, false, false]);
+      expect(wantsBoost(car, t, view('bumper', other(-2, 1.1)))).toBe(false);
+      expect([0.8, -0.8, 1].map((dx) => wantsBoost(car, t, view('fan', other(dx, 0))))).toEqual([true, true, false]);
+      expect([-2, -2.6, 1].map((dx) => wantsBoost(car, t, view('tape', other(dx, 0))))).toEqual([true, false, false]);
+    });
   });
 
   it('a car in the air does not bump the car it passes over', () => {

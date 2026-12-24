@@ -5,7 +5,7 @@
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
-import { padPositions } from './boosters';
+import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boosters';
 import { CAR_COLOURS, carSpec } from './cars';
 import { createFullScreen } from './fullscreen';
 import { boosterIcon } from './icons';
@@ -60,6 +60,10 @@ export function autoStartsLight(coarsePointer: boolean): boolean {
 }
 
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** What acts on a car right now, told by the booster it came from (its own or somebody else's). */
+export const effectsOf = (b: CarBoost): BoosterKind[] =>
+  ([[b.turbo, 'turbo'], [b.spikes, 'spikes'], [b.bumper, 'bumper'], [b.slick, 'oil'], [b.stuck, 'tape']] as const).filter(([left]) => (left ?? 0) > 0).map(([, kind]) => kind);
 
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
 
@@ -153,7 +157,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const bestEl = h('span', { 'data-testid': 'hud-best' });
   const surfaceEl = h('span', { class: 'wp-rcr__surface', 'data-testid': 'hud-surface' });
   const boosterEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-booster' });
-  const hud = h('div', { class: 'wp-rcr__hud' }, lapEl, placeEl, timeEl, bestEl, boosterEl, surfaceEl);
+  const effectsEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-effects' });
+  const hud = h('div', { class: 'wp-rcr__hud' }, lapEl, placeEl, timeEl, bestEl, boosterEl, effectsEl, surfaceEl);
   const mapBox = h('div', { class: 'wp-rcr__mapbox' });
   const overlay = h('div', { class: 'wp-rcr__overlay', 'data-testid': 'overlay' });
   const canvasBox = h('div', { class: 'wp-rcr__canvas' });
@@ -361,7 +366,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, z: levelAt(track, pad.sample, pad.offset), h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = (s: RaceState) => ({ heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y, windowOf(trackById(s.track), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
+  const dynamic = (s: RaceState) => ({ bumpers: s.cars.map((c) => Boolean(c.boost.bumper)), gusts: s.cars.map((c) => (c.boost.gust ? 1 - c.boost.gust / FAN_TICKS : undefined)), heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y, windowOf(trackById(s.track), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
   const draw = () => {
     const s = shown();
     const p = playerOf(s);
@@ -393,6 +398,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
         boostGlyph.append(boosterIcon(holding));
       } else boostGlyph.append('✦');
     }
+    const working = state.phase === 'finished' ? [] : effectsOf(playerOf(state).boost);
+    if ((effectsEl.dataset.kinds ?? '') !== working.join(',')) {
+      effectsEl.dataset.kinds = working.join(',');
+      clear(effectsEl);
+      effectsEl.append(...working.flatMap((k) => [boosterIcon(k), t(`booster.${k}`)]));
+    }
+    effectsEl.hidden = !working.length;
     boosterEl.hidden = !holding || state.phase === 'finished';
     boostBtn.hidden = state.pickups === 'off' || state.phase === 'finished';
     boostBtn.setAttribute('aria-label', holding ? t('control.boostWith', { name: t(`booster.${holding}`) }) : t('control.boost'));

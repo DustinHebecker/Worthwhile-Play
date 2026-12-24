@@ -1,14 +1,15 @@
 /**
  * Boosters (pure). Owner: "Booster im Mario cart style (schneller, springen, öl, Rakete, etc) mit etwas mehr Realismus".
- * Every effect acts through the vehicle model — nothing teleports or shrinks. Product rules (design §6): visible pads
- * with a known booster by default; a random draw only as an opt-in race setting, from the seed, equal odds for every
- * position, shown and named at once; the same rules for player and computer cars; no rewards outside the race.
+ * and later "mit Zufalls Auswahl, mehr Optionen etc.". Every effect acts through the vehicle model — nothing teleports or
+ * shrinks. Product rules (design §6, §31): a random draw comes from the seed with equal odds for every booster and every
+ * position, no help for those behind, and is shown and named at once; or fixed pads that show their booster; the same rules
+ * for player and computer cars; no rewards outside the race.
  */
 import type { CarSpec } from './cars';
 import type { CarBody, DriveMods } from './physics';
-import type { CompiledTrack, Segment, Vec2 } from './track';
+import type { CompiledTrack, Segment, SurfaceSpec, Vec2 } from './track';
 
-export const BOOSTERS = ['turbo', 'spring', 'oil', 'rocket'] as const;
+export const BOOSTERS = ['turbo', 'spring', 'oil', 'rocket', 'spikes', 'bumper', 'fan', 'tape'] as const;
 export type BoosterKind = (typeof BOOSTERS)[number];
 /** How a pad decides what it gives: its own shown booster, a fair draw, or no boosters at all. */
 export const PICKUP_MODES = ['fixed', 'random', 'off'] as const;
@@ -44,6 +45,20 @@ export const ROCKET_RADIUS = 0.05;
 export const SPIN_TICKS = 45;
 export const SPIN_RATE = 9;
 export const HIT_KEEP = 0.3;
+/** Spikes: for 5 s the tyres hold more, loose and wet ground drives like a floor, and oil does nothing. */
+export const SPIKES_TICKS = 300;
+export const SPIKES_GRIP = 1.3;
+/** Bumper: a foam ring that takes one rocket, puddle or strip, for 10 s at most. */
+export const BUMPER_TICKS = 600;
+/** Fan: a gust that pushes other cars away (m/s, less with distance) and clears what lies on the road around. */
+export const FAN_RADIUS = 1.7;
+export const FAN_PUSH = 3;
+/** The gust is drawn for so long. */
+export const FAN_TICKS = 18;
+/** Tape: a sticky strip; the first car to cross it keeps 45 % of its speed and drives at half its top speed for 0.8 s. */
+export const STUCK_TICKS = 48;
+export const STUCK_KEEP = 0.45;
+export const STUCK_TOP = 0.5;
 /** Ticks after launch during which a rocket cannot hit its own car. */
 const OWN_GRACE = 20;
 
@@ -54,6 +69,8 @@ export interface Oil {
   t: number;
   /** On a track with layers: the next gate from there, which tells the part of the road it lies on. */
   g?: number;
+  /** A strip of tape instead of a puddle. */
+  tape?: true;
 }
 
 export interface Rocket {
@@ -77,7 +94,15 @@ export interface CarBoost {
   vz: number;
   slick: number;
   spin: number;
+  /** Ticks left of spikes, bumper, being stuck on tape, and of the gust just let off; absent when over. */
+  spikes?: number;
+  bumper?: number;
+  stuck?: number;
+  gust?: number;
 }
+
+/** The effects that come and go with their time, and how long each can last. */
+export const TIMED = { spikes: SPIKES_TICKS, bumper: BUMPER_TICKS, stuck: STUCK_TICKS, gust: FAN_TICKS } as const;
 
 export const NO_BOOST: CarBoost = { held: null, turbo: 0, z: 0, vz: 0, slick: 0, spin: 0 };
 
@@ -104,10 +129,17 @@ export function takeOff(b: CarBoost, speed: number, height: number): CarBoost {
 
 /** The driving modifiers a car's booster state causes right now. */
 export function driveMods(b: CarBoost): DriveMods {
+  const top = (b.turbo > 0 ? TURBO_TOP : 1) * (b.stuck ? STUCK_TOP : 1);
   return {
-    ...(b.slick > 0 ? { grip: SLICK_GRIP } : {}),
-    ...(b.turbo > 0 ? { thrust: TURBO_THRUST, top: TURBO_TOP } : {})
+    ...(b.slick > 0 ? { grip: SLICK_GRIP } : b.spikes ? { grip: SPIKES_GRIP } : {}),
+    ...(b.turbo > 0 ? { thrust: TURBO_THRUST } : {}),
+    ...(top !== 1 ? { top } : {})
   };
+}
+
+/** The ground as a car with spikes feels it: never slower, looser or rougher than a floor. */
+export function spiked(ground: SurfaceSpec, b: CarBoost): SurfaceSpec {
+  return b.spikes ? { ...ground, grip: Math.max(1, ground.grip), speed: Math.max(1, ground.speed), rough: 0 } : ground;
 }
 
 export const airborne = (b: CarBoost): boolean => b.z > 0;
@@ -130,11 +162,17 @@ export function tickBoost(b: CarBoost, dt: number, drop = 0, climb = 0): CarBoos
       vz = 0;
     }
   }
-  return { ...b, z, vz, turbo: Math.max(0, b.turbo - 1), slick: Math.max(0, b.slick - 1), spin: Math.max(0, b.spin - 1) };
+  const next: CarBoost = { ...b, z, vz, turbo: Math.max(0, b.turbo - 1), slick: Math.max(0, b.slick - 1), spin: Math.max(0, b.spin - 1) };
+  for (const k of Object.keys(TIMED) as (keyof typeof TIMED)[]) {
+    const left = (b[k] ?? 0) - 1;
+    if (left > 0) next[k] = left;
+    else delete next[k];
+  }
+  return next;
 }
 
-/** Uses the held booster: turbo and spring change the car; oil and rocket return what they leave on the track. */
-export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: number): { boost: CarBoost; oil?: Oil; rocket?: Rocket } {
+/** Uses the held booster: most change the car; oil, tape and rocket return what they leave on the track, the fan is told by `gust`. */
+export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: number): { boost: CarBoost; oil?: Oil; rocket?: Rocket; gust?: true } {
   if (!b.held || b.spin > 0) return { boost: b };
   const fx = Math.cos(car.h);
   const fy = Math.sin(car.h);
@@ -145,9 +183,16 @@ export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: numb
     case 'spring':
       // Only from the ground.
       return airborne(b) ? { boost: b } : { boost: { ...base, vz: SPRING_VZ, z: 1e-6 } };
+    case 'spikes':
+      return { boost: { ...base, spikes: SPIKES_TICKS, slick: 0 } };
+    case 'bumper':
+      return { boost: { ...base, bumper: BUMPER_TICKS } };
+    case 'fan':
+      return { boost: { ...base, gust: FAN_TICKS }, gust: true };
+    case 'tape':
     case 'oil': {
       const back = spec.radius + OIL_RADIUS + 0.05;
-      return { boost: base, oil: { x: car.x - fx * back, y: car.y - fy * back, t: OIL_TICKS } };
+      return { boost: base, oil: { x: car.x - fx * back, y: car.y - fy * back, t: OIL_TICKS, ...(b.held === 'tape' ? { tape: true as const } : {}) } };
     }
     case 'rocket': {
       // It leaves from the car's centre, never from a point ahead: a car with its nose against a barrier would put that
@@ -215,8 +260,14 @@ export function rocketHits(r: Rocket, car: CarBody, radius: number, b: CarBoost,
   return Math.hypot(car.x - r.x, car.y - r.y) < radius + ROCKET_RADIUS;
 }
 
-/** A rocket hit: the car spins and loses most of its speed. */
+/** The foam ring has done its work. */
+function used({ bumper: _gone, ...rest }: CarBoost): CarBoost {
+  return rest;
+}
+
+/** A rocket hit: the car spins and loses most of its speed, unless a bumper takes it. */
 export function applyHit(car: CarBody, b: CarBoost): CarBoost {
+  if (b.bumper) return used(b);
   car.vx *= HIT_KEEP;
   car.vy *= HIT_KEEP;
   car.w = SPIN_RATE;
@@ -226,4 +277,25 @@ export function applyHit(car: CarBody, b: CarBoost): CarBoost {
 /** Is a car on the ground over this oil puddle? */
 export function onOil(car: CarBody, radius: number, b: CarBoost, oil: Oil): boolean {
   return !airborne(b) && Math.hypot(car.x - oil.x, car.y - oil.y) < OIL_RADIUS + radius * 0.5;
+}
+
+/** A car drives into a puddle or over a strip. `gone`: it sticks to the car (tape) or to its bumper. */
+export function crossOil(car: CarBody, b: CarBoost, oil: Oil): { boost: CarBoost; gone: boolean } {
+  if (b.bumper) return { boost: used(b), gone: true };
+  if (oil.tape) {
+    car.vx *= STUCK_KEEP;
+    car.vy *= STUCK_KEEP;
+    return { boost: { ...b, stuck: STUCK_TICKS }, gone: true };
+  }
+  return { boost: b.spikes ? b : { ...b, slick: SLICK_TICKS }, gone: false };
+}
+
+/** A gust from (x, y): pushes a car on the ground straight away from there, a heavy one less, and less with the distance. */
+export function blow(car: CarBody, x: number, y: number, mass: number): void {
+  const [dx, dy] = [car.x - x, car.y - y];
+  const d = Math.hypot(dx, dy);
+  if (d >= FAN_RADIUS || d < 1e-9) return;
+  const push = (FAN_PUSH * (1 - d / FAN_RADIUS) + 0.5) / mass / d;
+  car.vx += dx * push;
+  car.vy += dy * push;
 }

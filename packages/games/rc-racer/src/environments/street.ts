@@ -47,7 +47,7 @@ export const STREET: Environment = {
       banks: [[[18.3, 7.9], [18, 14], -0.55]],
       floors: [[[10.4, 12.4], [10.4, 9.8], 'leaves'], [[11, 4.9], [13.4, 4.8], 'water']],
       obstacles: [[[16.4, 4.8], 0.12, 0.3]],
-      pads: [[[14.6, 1.7], 'turbo', 'rocket', 'spring'], [[10, 7.9], 'oil', 'spring', 'turbo'], [[12.9, 14], 'spring', 'turbo', 'rocket'], [[14.4, 4.8], 'rocket', 'oil', 'turbo']]
+      pads: [[[14.6, 1.7], 'turbo', 'rocket', 'spring'], [[10, 7.9], 'spikes', 'spring', 'turbo'], [[12.9, 14], 'tape', 'turbo', 'rocket'], [[14.4, 4.8], 'fan', 'bumper', 'turbo']]
     })
   ],
   makeshift: {

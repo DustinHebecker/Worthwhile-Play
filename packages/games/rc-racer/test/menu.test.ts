@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
+import { BOOSTERS } from '../src/boosters';
 import { drawPreview, tone } from '../src/preview';
 import { isValidState, newRace, RACE_TRACK_IDS, trackById, type RaceState } from '../src/rules';
 import { CHOICES, DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from '../src/setup';
@@ -144,6 +145,7 @@ describe('start menu', () => {
     expect(document.activeElement).toBe(q('menu-garage'));
     q('menu-options')!.click();
     expect(fields()).toEqual(['choose-opponents', 'choose-difficulty', 'choose-boosters', 'choose-laps', 'choose-camera', 'choose-quality', 'choose-fullscreen']);
+    expect(q('about-boosters')!.querySelectorAll('li svg')).toHaveLength(BOOSTERS.length);
     q('menu')!.querySelector('h2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(q('menu-options'));
     q('menu-stats')!.click();

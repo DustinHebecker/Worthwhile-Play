@@ -6,7 +6,8 @@
 import type { Translator } from '@wp/game-core';
 import { clear, h } from '@wp/ui';
 import { CAR_COLOURS } from './cars';
-import { carIcon } from './icons';
+import { BOOSTERS } from './boosters';
+import { boosterIcon, carIcon } from './icons';
 import { drawPreview, tone } from './preview';
 import { RACE_TRACK_IDS } from './rules';
 import { CHOICES, type Setup } from './setup';
@@ -152,7 +153,9 @@ export function createMenu({ t, setup, change, start, stats, clearStats, display
   };
 
   const options = () => {
-    const race = [choice('opponents'), choice('difficulty'), choice('boosters')];
+    // What each booster does, with the picture it is shown by in the race.
+    const about = h('details', { class: 'wp-rcr__about', 'data-testid': 'about-boosters' }, h('summary', {}, t('boosters.about')), h('ul', {}, ...BOOSTERS.map((k) => h('li', {}, boosterIcon(k), h('span', {}, h('strong', {}, t(`booster.${k}`)), ` – ${t(`booster.${k}.about`)}`)))));
+    const race = [choice('opponents'), choice('difficulty'), choice('boosters'), about];
     const auto = h('input', { type: 'checkbox', 'data-testid': 'auto-throttle', 'aria-describedby': 'rcr-hint-auto' });
     auto.checked = setup().autoThrottle;
     auto.addEventListener('change', () => update({ autoThrottle: auto.checked }));

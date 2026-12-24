@@ -3,10 +3,11 @@
  * from the upcoming curvature. Deterministic; reads only the car body and the compiled track — it sees nothing a
  * player could not see. Difficulty (R2) will scale look-ahead, corner speed and line choice, never cheat on physics.
  */
+import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, surfaceAt, windowOf, type CompiledTrack, type Vec2 } from './track';
+import { nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2 } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -81,7 +82,7 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
 
 /** What a computer driver can see when deciding whether to use its booster. */
 export interface BoostView {
-  readonly held: 'turbo' | 'spring' | 'oil' | 'rocket' | null;
+  readonly held: BoosterKind | null;
   readonly airborne: boolean;
   /** The other cars (positions only). */
   readonly others: readonly { readonly x: number; readonly y: number }[];
@@ -115,6 +116,24 @@ export function wantsBoost(car: CarBody & { readonly nextGate?: number }, track:
         const r = rel(o);
         return r.ahead > 0 && r.ahead < 1.2 && Math.abs(r.side) < 0.35;
       });
+    // Before a tight bend, or as soon as the ground is loose or wet.
+    case 'spikes': {
+      const m = track.centre.length;
+      const part = car.nextGate === undefined ? undefined : windowOf(track, car.nextGate);
+      const i = nearestSample(track, car.x, car.y, part);
+      if (SURFACES[surfaceAt(track, car.x, car.y, part)].grip < 0.9) return true;
+      for (let j = 1; j <= 15; j++) if (curvatureAt(track, (i + j) % m) > 0.45) return true;
+      return false;
+    }
+    // While somebody is close behind.
+    case 'bumper':
+      return view.others.some((o) => {
+        const r = rel(o);
+        return r.ahead < 0 && r.ahead > -4 && Math.abs(r.side) < 1;
+      });
+    case 'fan':
+      return view.others.some((o) => Math.hypot(o.x - car.x, o.y - car.y) < 0.9);
+    case 'tape':
     case 'oil':
       return view.others.some((o) => {
         const r = rel(o);

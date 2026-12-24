@@ -151,7 +151,7 @@ Physical, not cartoon: every effect acts through the vehicle model, nothing tele
 | Spring | a hop (~0.25 m high): clears oil, small obstacles; no steering in the air, landing straight |
 | Oil | a slick dropped behind: grip × 0.2 for cars crossing it, for about 1 s |
 | Rocket | flies straight ahead along the car's heading, bounces off walls once, hits the first car in its path: that car spins (yaw impulse) and loses most speed; no homing |
-| (later) Bumper | a short push-out shield |
+| Spikes, bumper, fan, tape | added in R18, see §31 |
 
 Product rules (orchestrator, 2026-12-23, binding for this design):
 - **What you see is what you get.** Boosters are visible, fixed pads or pickups with a known, shown effect. No item box
@@ -161,7 +161,8 @@ Product rules (orchestrator, 2026-12-23, binding for this design):
   it flies straight from a pad's known position, can be seen and dodged, and obeys the same physics for everyone.
 - Nothing looks like or is named after Mario Kart (no mushrooms, shells, bananas; own names and shapes).
 - **Random pickups (owner Q2 "Beides als Einstellung"; orchestrator decision 2026-12-23, 08:10Z, after verifying the
-  owner event):** allowed as an **opt-in race setting** under these conditions — the default stays "fixed visible pads";
+  owner event; amended 2026-12-24, see §31):** allowed as a race setting under these conditions — since R18 it is the default,
+  "fixed visible pads" stays a setting;
   the draw comes from the race seed (rng state in the race state); equal odds for every position and gap, the same
   rules for player and computer drivers; the drawn booster is shown and named at once; no roulette animation that
   builds suspense around the draw; no meta reward (nothing is collected or unlocked). This is game chance like dice or
@@ -673,3 +674,25 @@ die Streckenauswahl mit Vorschaubild und Spielmodus sein."
 - **Own races** (`stats.ts`): per track finished races, first places, best lap with its car; the latest 20 one by one. The results name
   the best lap before. Only races driven to the end count. No goals, medals or streaks. Stored on this device, can be deleted there.
 - **New layouts** count as new tracks: their times cannot be compared.
+
+## 31. R18 as built (2026-12-24): eight boosters, drawn at random
+
+Owner, 2026-12-24, point 12 of twelve: "Ggf. Müssen die Gimmicks auch noch optimiert werden, also mit Zufalls Auswahl, mehr Optionen etc."
+
+| New booster | Effect | Computer drivers use it |
+| --- | --- | --- |
+| Spikes | 5 s: grip × 1.3, loose and wet ground drives like a floor, oil does nothing | on slippery ground, before a tight bend |
+| Bumper | foam ring, 10 s at most: takes one rocket, puddle or strip | when a car is within 4 m behind |
+| Fan | gust: pushes cars within 1.7 m away (up to 3.5 m/s, heavy ones less), clears oil and tape | when a car is within 0.9 m |
+| Tape | sticky strip behind the car: the first car to cross keeps 45 % of its speed, half top speed for 0.8 s; the strip is gone | like oil |
+
+- **Random is the default** (orchestrator's conditions, 2026-12-24): each of the eight has the same chance, whoever drives over the pad and
+  wherever it lies in the race; no help for those behind; the drawn booster is shown and named at once, without any animation around
+  the draw; nothing is collected or unlocked. The pads show a neutral diamond. "Fixed pads" and "Off" stay in the settings.
+- **Fixed pads** on the adventure tracks include the new four; each row still offers three different ones.
+- **What acts on the car** stands in the HUD with picture and name (`effectsOf`), also when somebody else caused it.
+- **What the boosters do** is listed with their pictures in the settings.
+- **Pictures and symbols**: tyre with studs, foam ring, propeller, roll of tape. Own shapes, told apart without colour.
+- **Save format** unchanged: the new timers and `tape` are optional. A race saved with random boosters goes on with all eight.
+- **Tests**: every effect, the fan across two levels, the fair draw (800 seeds, both cars), computer decisions, whole races with four cars
+  at every tick.

@@ -553,3 +553,38 @@
   padding-block: 0.5rem;
   background: var(--wp-surface);
 }
+.wp-rcr__about > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--wp-touch);
+  cursor: pointer;
+  font-weight: 600;
+}
+.wp-rcr__about > summary::before {
+  content: '▸';
+  margin-inline-end: 0.5rem;
+}
+.wp-rcr__about[open] > summary::before {
+  content: '▾';
+}
+.wp-rcr__about > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.6rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-rcr__about li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.wp-rcr__about svg {
+  flex: none;
+  inline-size: 2.8rem;
+  block-size: 2.8rem;
+  padding: 0.2rem;
+  border-radius: 0.5rem;
+  background: rgb(250 248 240);
+}

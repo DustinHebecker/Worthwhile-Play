@@ -43,7 +43,7 @@ import {
   type Material,
   type Texture
 } from 'three';
-import { OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters';
+import { FAN_RADIUS, OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { STANDARD_MODS, type Mods } from './garage';
 import type { Environment } from './environments';
@@ -93,7 +93,10 @@ export interface Dynamic {
   readonly heights?: readonly number[];
   /** Per pad: is it filled? */
   readonly padsReady?: readonly boolean[];
-  readonly oil?: readonly { readonly x: number; readonly y: number; readonly g?: number }[];
+  readonly oil?: readonly { readonly x: number; readonly y: number; readonly g?: number; readonly tape?: true }[];
+  /** Effects to see on each car: a foam ring round it; a gust just let off (0 … 1, how far it has spread). */
+  readonly bumpers?: readonly boolean[];
+  readonly gusts?: readonly (number | undefined)[];
   /** Race clock in seconds: conveyor belts move with it. */
   readonly time?: number;
   /** Results cover one side of a wide picture (or the lower half of a tall one): keep the car in the rest. */
@@ -343,7 +346,7 @@ function addStart(b: Batch, track: CompiledTrack, stripe: number): void {
 
 /**
  * A pad's symbol, built from primitives, so the booster is told by its shape (not only its colour): turbo = double
- * arrow, spring = coil, oil = drop, rocket = rocket, random pad = diamond. Faces +x.
+ * arrow, spring = coil, oil = drop, rocket = rocket, spikes = studded tyre, bumper = foam ring, fan = propeller, tape = roll, random pad = diamond. Faces +x.
  */
 export function buildSymbol(kind: BoosterKind | null): Group {
   const g = new Group();
@@ -386,6 +389,39 @@ export function buildSymbol(kind: BoosterKind | null): Group {
     nose.rotation.z = -Math.PI / 2;
     nose.position.set(0.085, 0.06, 0);
     g.add(bodyMesh, nose);
+  } else if (kind === 'spikes') {
+    const tyre = new Mesh(new TorusGeometry(0.05, 0.022, 8, 18), m(0x30343c));
+    tyre.position.y = 0.09;
+    g.add(tyre);
+    for (let i = 0; i < 9; i++) {
+      const a = (i * 2 * Math.PI) / 9;
+      const stud = new Mesh(new ConeGeometry(0.01, 0.03, 6), m(0xdfe6ec));
+      stud.position.set(Math.cos(a) * 0.083, 0.09 + Math.sin(a) * 0.083, 0);
+      stud.rotation.z = a - Math.PI / 2;
+      g.add(stud);
+    }
+  } else if (kind === 'bumper') {
+    const ring = new Mesh(new TorusGeometry(0.07, 0.028, 10, 22), m(0x3f9be0));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
+    g.add(ring);
+  } else if (kind === 'fan') {
+    const hub = new Mesh(new SphereGeometry(0.02, 10, 8), m(0xd23c3c));
+    hub.position.y = 0.1;
+    g.add(hub);
+    for (let i = 0; i < 3; i++) {
+      const blade = new Mesh(new BoxGeometry(0.075, 0.035, 0.008), m(0xf4f3ee));
+      const a = (i * 2 * Math.PI) / 3 + 0.5;
+      blade.position.set(0, 0.1 + Math.sin(a) * 0.05, Math.cos(a) * 0.05);
+      blade.rotation.set(-a, Math.PI / 2, 0, 'XYZ');
+      g.add(blade);
+    }
+  } else if (kind === 'tape') {
+    const roll = new Mesh(new TorusGeometry(0.052, 0.026, 4, 24), m(0xd9a441));
+    roll.position.y = 0.09;
+    const end = new Mesh(new BoxGeometry(0.09, 0.006, 0.045), m(0xe8c98a));
+    end.position.set(0.05, 0.012, 0);
+    g.add(roll, end);
   } else {
     const diamond = new Mesh(new BoxGeometry(0.08, 0.08, 0.08), m(0x6c7bd6));
     diamond.rotation.set(Math.PI / 4, 0, Math.PI / 4);
@@ -657,8 +693,23 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   });
   const oilGeo = new CircleGeometry(OIL_RADIUS, 24);
   const oilMat = new MeshStandardMaterial({ color: 0x0d0e12, roughness: 0.08, metalness: 0.3, envMap: around.texture, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-  owned.push(oilGeo, oilMat);
-  const oilPool: Mesh[] = [];
+  const tapeGeo = new PlaneGeometry(OIL_RADIUS * 2, OIL_RADIUS * 2, 1, 1);
+  const tapeMat = new MeshStandardMaterial({ color: 0xe0b768, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  const ringGeo = new TorusGeometry(0.235, 0.045, 10, 28);
+  const ringMat = new MeshStandardMaterial({ color: 0x3f9be0, roughness: 0.7 });
+  const gustGeo = new TorusGeometry(1, 0.03, 6, 40);
+  const gustMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
+  owned.push(oilGeo, oilMat, tapeGeo, tapeMat, ringGeo, ringMat, gustGeo, gustMat);
+  const lying = (geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial) => {
+    const o = new Mesh(geo, mat);
+    o.rotation.x = -Math.PI / 2;
+    o.visible = false;
+    scene.add(o);
+    return o;
+  };
+  const bumpers = looks.map(() => lying(ringGeo, ringMat));
+  const gusts = looks.map(() => lying(gustGeo, gustMat));
+  const oilPool: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   const rocketPool: Group[] = [];
   const pooled = <T extends Mesh | Group>(pool: T[], make: () => T, n: number): T[] => {
     while (pool.length < n) {
@@ -766,12 +817,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       }
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {
-        const o = new Mesh(oilGeo, oilMat);
+        const o = new Mesh<BufferGeometry, MeshStandardMaterial>(oilGeo, oilMat);
         o.rotation.x = -Math.PI / 2;
         o.receiveShadow = true;
         return o;
       }, oil.length).forEach((o, i) => {
         const p = oil[i];
+        if (p) o.geometry = p.tape ? tapeGeo : oilGeo;
+        if (p) o.material = p.tape ? tapeMat : oilMat;
         if (p) o.position.set(p.x, heightAt(track, p.x, p.y, p.g === undefined ? undefined : windowOf(track, p.g)) + (track.hilly ? 0.01 : 0.005), -p.y);
       });
       const rockets = dynamic.rockets ?? [];
@@ -798,6 +851,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const height = dynamic.heights?.[i] ?? 0;
         const part = cur.g === undefined ? undefined : windowOf(track, cur.g);
         const { level } = whereIs(track, cx, cy, part);
+        const [ring, gust] = [bumpers[i] as Mesh, gusts[i] as Mesh];
+        ring.visible = dynamic.bumpers?.[i] === true && !cur.out;
+        ring.position.set(cx, level + 0.07 + height, -cy);
+        const spread = dynamic.gusts?.[i];
+        gust.visible = spread !== undefined;
+        gust.position.set(cx, level + 0.08, -cy);
+        gust.scale.setScalar(0.25 + (options.reducedMotion ? 1 : (spread ?? 0)) * (FAN_RADIUS - 0.25));
         const lift = prev.z !== undefined && cur.z !== undefined ? prev.z + (cur.z - prev.z) * alpha : level + height;
         // Rolling over once about its length; a car that fell comes to rest on its side.
         const tip = cur.tip ?? 0;

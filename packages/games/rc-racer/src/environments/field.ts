@@ -56,7 +56,7 @@ export const FIELD: Environment = {
         [[7.4, 9.9], [7.4, 11.4], 'water'], [[7.4, 12.2], [7.4, 13.6], 'mud'], [[4, 15.9], [1.95, 8.5], 'floor']
       ],
       obstacles: [[[17.8, 1.9], 0.12, 0.32]],
-      pads: [[[9.4, 1.9], 'turbo', 'rocket', 'spring'], [[21.9, 5.4], 'oil', 'turbo', 'rocket'], [[10.2, 6], 'spring', 'oil', 'turbo'], [[5, 15.9], 'rocket', 'spring', 'oil']]
+      pads: [[[9.4, 1.9], 'turbo', 'rocket', 'spring'], [[21.9, 5.4], 'spikes', 'turbo', 'rocket'], [[10.2, 6], 'spring', 'tape', 'turbo'], [[5, 15.9], 'fan', 'bumper', 'oil']]
     })
   ],
   makeshift: {

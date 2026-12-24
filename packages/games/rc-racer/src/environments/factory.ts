@@ -48,7 +48,7 @@ export const FACTORY: Environment = {
       banks: [[[4.4, 8.3], [2.1, 5.6], -0.45]],
       floors: [[[11.2, 11.4], [7.1, 11.4], 'floor']],
       obstacles: [[[13.4, 14.6], 0.12, 0.28]],
-      pads: [[[16.4, 14.6], 'spring', 'turbo', 'oil'], [[12, 8.3], 'rocket', 'turbo', 'spring'], [[4.6, 1.7], 'oil', 'rocket', 'turbo'], [[8.2, 11.4], 'turbo', 'oil', 'rocket']]
+      pads: [[[16.4, 14.6], 'spring', 'turbo', 'oil'], [[12, 8.3], 'rocket', 'turbo', 'spikes'], [[4.6, 1.7], 'tape', 'rocket', 'turbo'], [[8.2, 11.4], 'turbo', 'bumper', 'fan']]
     })
   ],
   makeshift: {
