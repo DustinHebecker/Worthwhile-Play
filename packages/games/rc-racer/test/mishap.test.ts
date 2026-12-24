@@ -1,11 +1,10 @@
-import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
-import { NO_BOOST } from '../src/boosters';
 import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, setBack, TIP_TICKS, VERGE, whereIs } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
 import { layTrack } from '../src/plan';
-import { COUNTDOWN_TICKS, isValidState, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
+import { at, started } from './drive';
 import { compileTrack, heightAt, levelAt, windowOf } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
@@ -118,19 +117,6 @@ describe('rolling over', () => {
 });
 
 const KIDS = 'kids-room-3';
-const started = (track: string, patch: Partial<CarState>): RaceState => {
-  let r = startCountdown(newRace({ seed: 1, track, mode: 'time', laps: 3 }));
-  for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
-  return { ...r, cars: [{ ...r.cars[0]!, ...patch }] };
-};
-/** Puts the player at a sample, with the gate that fits. */
-const at = (id: string, sample: number, off: number, v: number, turn = 0): Partial<CarState> => {
-  const t = trackById(id);
-  const [c, g] = [t.centre[sample]!, t.tangent[sample]!];
-  const h = Math.atan2(g[1], g[0]) + turn;
-  const next = t.gateSample.findIndex((s) => s > sample);
-  return { x: c[0] - g[1] * off, y: c[1] + g[0] * off, h, vx: Math.cos(h) * v, vy: Math.sin(h) * v, lap: 1, nextGate: Math.max(0, next) };
-};
 
 describe('in a race', () => {
   const kids = trackById(KIDS);
@@ -251,32 +237,5 @@ describe('in a race', () => {
       expect(isValidState(r), id).toBe(true);
       expect(away, id).toBeLessThan(2);
     }
-  });
-
-  it('whatever the player does, on any track: the state stays valid and the car comes back to the road (property)', () => {
-    fc.assert(
-      fc.property(fc.constantFrom(...RACE_TRACK_IDS), fc.nat(700), fc.array(fc.record({ steer: fc.constantFrom(-1, 0, 1), brake: fc.constantFrom(0, 0, 1), ticks: fc.integer({ min: 5, max: 60 }) }), { minLength: 3, maxLength: 8 }), fc.boolean(), fc.boolean(), (id, from, moves, spring, back) => {
-        const t = trackById(id);
-        let sample = from % t.centre.length;
-        // Not over a gap and not inside an obstacle, where no car can get.
-        const taken = (i: number) => t.pit[i] || t.obstacles.some((o) => Math.hypot(o.x - t.centre[i]![0], o.y - t.centre[i]![1]) < o.radius + 0.3);
-        while (taken(sample)) sample = (sample + 1) % t.centre.length;
-        let r = started(id, at(id, sample, 0, 4));
-        if (spring) r = { ...r, cars: [{ ...r.cars[0]!, boost: { ...NO_BOOST, held: 'spring' } }] };
-        for (const m of moves) for (let i = 0; i < m.ticks; i++) r = step(r, { steer: m.steer, throttle: m.brake ? 0 : 1, brake: m.brake, boost: true });
-        if (back) for (let i = 0; i < 600; i++) r = step(r, { ...NO_INPUT, steer: Math.sin(i / 50) * 0.3, brake: 1 });
-        expect(isValidState(r), id).toBe(true);
-        // Let the computer take over: within ten seconds the car is on the road and gets on.
-        const gate = r.cars[0]!.nextGate;
-        let passed = false;
-        for (let i = 0; i < 600 && !passed; i++) {
-          r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t, SKILLS.easy));
-          passed = r.cars[0]!.nextGate !== gate;
-        }
-        expect(passed, `${id} from ${sample}`).toBe(true);
-        expect(isValidState(r), id).toBe(true);
-      }),
-      { numRuns: 60 }
-    );
   });
 });
