@@ -45,7 +45,7 @@ export function curvatureAt(track: CompiledTrack, i: number, span = 3): number {
 export const SKILLS = {
   easy: { lookAhead: 5, pace: 0.75, cornerGrip: 0.65 },
   medium: { lookAhead: 5, pace: 0.85, cornerGrip: 0.76 },
-  hard: { lookAhead: 5, pace: 1.0, cornerGrip: 1.05 }
+  hard: { lookAhead: 5, pace: 1.0, cornerGrip: 0.96 }
 } as const satisfies Readonly<Record<string, DriverSkill>>;
 
 /**

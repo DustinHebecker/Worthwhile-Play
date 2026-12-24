@@ -19,14 +19,15 @@ const SLOW = { timeout: 45_000 };
 test.describe.configure({ timeout: 120_000 });
 /** The countdown is over and the cars may drive. */
 const raceStarts = (page: Page) => expect(id(page, 'overlay')).toBeHidden(SLOW);
-/** The race clock in the HUD has reached `seconds`. */
-const raceReaches = (page: Page, seconds: number) =>
-  expect
-    .poll(async () => {
-      const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
-      return Number(m) * 60 + Number(s);
-    }, SLOW)
-    .toBeGreaterThanOrEqual(seconds);
+/** The race clock in the HUD, seconds. */
+const raceClock = async (page: Page): Promise<number> => {
+  const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
+  return Number(m) * 60 + Number(s);
+};
+const raceReaches = (page: Page, seconds: number) => expect.poll(() => raceClock(page), SLOW).toBeGreaterThanOrEqual(seconds);
+/** The HUD shows `text` at some moment. Checked on every frame: a car crosses a patch in less time than between two ordinary polls. */
+const hudShows = (page: Page, testId: string, text: string) =>
+  page.waitForFunction(([i, want]) => (document.querySelector(`[data-testid="${i}"]`)?.textContent ?? '').includes(want as string), [testId, text], { polling: 'raf', ...SLOW });
 const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { state: SavedRace }).state;
 
 test('rc-racer: a race driven for a few seconds and paused survives a reload exactly, paused', async ({ page }) => {
@@ -117,8 +118,8 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
     page,
     'rc-racer',
     async (p) => {
+      await hudShows(p, 'hud-surface', 'Tiles: slippery');
       await raceStarts(p);
-      await expect(id(p, 'hud-surface')).toHaveText('Tiles: slippery', SLOW);
       await raceReaches(p, 1.2);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
@@ -134,9 +135,8 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
     page,
     'rc-racer',
     async (p) => {
-      await raceStarts(p);
       // The start straight is plywood; behind it the base surface of the site is named.
-      await expect(id(p, 'hud-surface')).toHaveText('Sand: much slower', SLOW);
+      await hudShows(p, 'hud-surface', 'Sand: much slower');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -151,9 +151,8 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
     page,
     'rc-racer',
     async (p) => {
-      await raceStarts(p);
       // The first belt lies on the start straight.
-      await expect(id(p, 'hud-surface')).toHaveText('Conveyor belt: carries you along', SLOW);
+      await hudShows(p, 'hud-surface', 'Conveyor belt: carries you along');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
@@ -176,4 +175,45 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
     { settings: { track: 'garden-1', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true } }
   );
   expect((await saved(page)).mods).toEqual(parts);
+});
+
+test('rc-racer: on a touch screen the race fills the screen and two thumbs drive it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'touch devices only; the same zones with a mouse are unit-tested');
+  await startGame(page, 'rc-racer', { settings: { mode: 'time', track: 'field-1', car: 'buggy', laps: 3, autoThrottle: false } });
+  const stage = id(page, 'stage');
+  await expect(stage).toHaveClass(/is-full/);
+  const box = (await stage.boundingBox())!;
+  const view = await page.evaluate(() => [innerWidth, innerHeight]);
+  expect([box.x, box.y, Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, ...view]);
+  await expect(id(page, 'help')).toContainText('the car accelerates by itself');
+  await raceStarts(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, points: [number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([x, y], i) => ({ x: box.width * x, y: box.height * y, id: i })) });
+  // No finger down: the car drives off by itself. The left thumb turns it; the start straight of the field runs along +x and a
+  // turn to the left is a positive heading. The race is paused with the thumb still down, so the turn cannot go on unseen.
+  await raceReaches(page, 1);
+  await touch('touchStart', [[0.2, 0.5]]);
+  await expect(id(page, 'zone-left')).toHaveClass(/is-down/);
+  await raceReaches(page, (await raceClock(page)) + 0.2);
+  await page.keyboard.press('p');
+  await expect(id(page, 'continue-race')).toBeVisible();
+  // The pause is written a moment later than it shows: wait for the save of this very tick.
+  const paused = await raceClock(page);
+  await expect.poll(async () => Math.floor(((await saved(page)).tick * 100) / 60) / 100, SLOW).toBeCloseTo(paused, 1);
+  const [car] = (await saved(page)).cars as unknown as { h: number; vx: number; vy: number }[];
+  // Without automatic throttle it would still stand at exactly 0 (it may have met the barrier by now).
+  expect(Math.hypot(car!.vx, car!.vy)).toBeGreaterThan(0);
+  expect(car!.h).toBeGreaterThan(0);
+  await touch('touchEnd', []);
+  // Two thumbs at once: one steers, the other brakes.
+  await id(page, 'continue-race').click();
+  await touch('touchStart', [[0.2, 0.5], [0.8, 0.95]]);
+  await expect(id(page, 'zone-brake')).toHaveClass(/is-down/);
+  await expect(id(page, 'zone-left')).toHaveClass(/is-down/);
+  await touch('touchEnd', []);
+  await expect(id(page, 'zone-brake')).not.toHaveClass(/is-down/);
+  await id(page, 'pause-icon').click();
+  await id(page, 'exit-fullscreen').click();
+  await expect(stage).not.toHaveClass(/is-full/);
+  await expect(id(page, 'continue-race')).toBeVisible();
 });
