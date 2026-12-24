@@ -478,6 +478,9 @@ Bildschirm links fahren, rechte rechts und unten bremsen. Gas kommt automatisch.
 - **Camera follows by time, not by frame**: it lagged behind at low frame rates and was stiffer on 120 Hz displays.
 - **Tests**: zones, fingers, wheel (property), view (touch, mouse, keys, full screen), e2e with two real touches on the phone
   profile. Not tested on a real phone: full screen and lock differ by browser there.
+- **Start by touch** (owner after testing on a phone, 2026-12-24: "der Countdown ist viel zu kurz, man wechselt von hochkant in
+  Panorama und es geht quasi sofort los"): the race fills the screen and waits with the controls shown; the countdown begins
+  with a tap there. Continuing after a pause counts down three seconds, too. With a keyboard nothing changed.
 
 ## 24. R10 as built (2026-12-23): tyres
 

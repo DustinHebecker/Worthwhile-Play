@@ -29,6 +29,8 @@ export interface RcDeps {
 export const SAVE_EVERY = 2 * HZ;
 /** Seconds of drawing after which automatic graphics judges the frame rate. */
 export const AUTO_SPAN = 1.5;
+/** Pause before a race continued by touch moves again. */
+export const RESUME_SECONDS = 3;
 
 /** m:ss.cc from simulation ticks. */
 export function formatTicks(ticks: number): string {
@@ -98,6 +100,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /** View-level pause (never part of the state). */
   let paused = false;
   let restored = false;
+  /** Seconds until a race continued by touch moves again (view only, never part of the state). */
+  let resumeIn = 0;
   let reported = false;
   let sinceSave = 0;
   const held: Held = { left: false, right: false, throttle: false, brake: false };
@@ -254,6 +258,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const w = canvasBox.clientWidth || 640;
     const hgt = canvasBox.clientHeight || 360;
     renderer.resize(w, hgt);
+    // Turned: the hint to turn the phone comes or goes.
+    if (touch) renderOverlay();
     draw();
   };
   const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
@@ -309,10 +315,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
 
   let overlayKey = '';
+  const upright = () => touch && stage.clientHeight > stage.clientWidth;
   const help = () => {
     // Where the browser cannot hold landscape (iPhone), say what turning the phone gives.
-    const upright = touch && stage.clientHeight > stage.clientWidth;
-    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
+    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright() ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
   };
   const exitButton = () => {
     const b = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'exit-fullscreen' }, t('button.exitFullscreen'));
@@ -325,12 +331,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const renderOverlay = () => {
     const countdownNumber = state.phase === 'countdown' ? Math.ceil(state.countdown / HZ) : 0;
-    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}`;
+    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}|${upright()}|${Math.ceil(resumeIn)}`;
     if (key === overlayKey) return;
     overlayKey = key;
     clear(overlay);
     if (tools.parentElement !== container) stage.after(tools);
-    zones.classList.toggle('is-shown', state.phase === 'countdown' && !paused);
+    zones.classList.toggle('is-shown', (state.phase === 'countdown' || state.phase === 'ready' || resumeIn > 0) && !paused);
     overlay.hidden = false;
     overlay.className = 'wp-rcr__overlay';
     if (paused && (state.phase === 'running' || state.phase === 'countdown')) {
@@ -348,10 +354,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       overlay.append(h('div', { class: 'wp-rcr__panel' }, h('h2', {}, t('ready.title')), go, help()));
       return;
     }
-    if (state.phase === 'countdown') {
+    if (state.phase === 'countdown' || resumeIn > 0) {
       overlay.classList.add('wp-rcr__overlay--count');
       if (touch) overlay.append(help());
-      overlay.append(h('div', { class: 'wp-rcr__count', 'aria-hidden': 'true', 'data-testid': 'countdown' }, String(countdownNumber)));
+      overlay.append(h('div', { class: 'wp-rcr__count', 'aria-hidden': 'true', 'data-testid': 'countdown' }, String(resumeIn > 0 ? Math.ceil(resumeIn) : countdownNumber)));
       return;
     }
     if (state.phase === 'finished') {
@@ -453,6 +459,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     if (!shouldRun()) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
+    // Continuing by touch: hands and eyes need a moment before the race moves again.
+    if (resumeIn > 0) {
+      resumeIn = Math.max(0, resumeIn - dt);
+      renderOverlay();
+      draw();
+      if (shouldRun()) frame = schedule(tick);
+      return;
+    }
     acc += dt;
     while (acc >= DT && shouldRun()) {
       advance();
@@ -500,6 +514,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const pauseRace = () => {
     if (paused || !(state.phase === 'running' || state.phase === 'countdown')) return;
     paused = true;
+    resumeIn = 0;
     stop();
     clearHeld();
     context.requestSave();
@@ -512,6 +527,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     fillScreen();
     paused = false;
     restored = false;
+    if (touch && state.phase === 'running') resumeIn = RESUME_SECONDS;
     renderAll();
     stage.focus();
     run();
@@ -596,6 +612,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     acc = 0;
     sinceSave = 0;
     paused = opts.paused;
+    resumeIn = 0;
     restored = opts.restored;
     reported = state.phase === 'finished';
     overlayKey = '';
@@ -627,8 +644,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   return {
     newGame(o: NewGameOptions) {
       let next = newRace(optionsOf(o));
-      // The player just pressed Start on the host's start screen: go straight to the countdown.
-      if (o.begin === true) next = startCountdown(next);
+      // The player just pressed Start on the host's start screen. With a keyboard that is enough: straight to the countdown.
+      // By touch the picture changes to full screen and the phone is turned first, so the race waits for a tap there.
+      if (o.begin === true && !coarse()) next = startCountdown(next);
       if (o.begin === true) fillScreen();
       show(next, { paused: false, restored: false });
     },
