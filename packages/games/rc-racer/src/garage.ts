@@ -82,5 +82,5 @@ export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId): Su
   const s = SURFACES[id];
   const kind = GROUND[id];
   if (!spec.tyreGrip || spec.looseSpeed === undefined) return s;
-  return { grip: s.grip * spec.tyreGrip[kind], drag: s.drag, speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };
+  return { ...s, grip: s.grip * spec.tyreGrip[kind], speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };
 }

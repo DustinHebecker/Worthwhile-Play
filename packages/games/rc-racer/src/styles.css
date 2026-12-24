@@ -57,6 +57,54 @@
 .wp-rcr__hud > span[hidden] {
   display: none;
 }
+.wp-rcr__booster {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.wp-rcr__booster > svg {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+}
+/* The course from above, in the corner away from the booster button (physical sides, like the thumbs). */
+.wp-rcr__mapbox {
+  position: absolute;
+  top: calc(max(0.5rem, env(safe-area-inset-top)) + 2.4rem);
+  left: max(0.5rem, env(safe-area-inset-left));
+  width: clamp(96px, 20%, 190px);
+  height: clamp(80px, 30%, 160px);
+  pointer-events: none;
+}
+.wp-rcr__map {
+  inline-size: 100%;
+  block-size: 100%;
+}
+.wp-rcr__map-edge,
+.wp-rcr__map-road,
+.wp-rcr__map-start {
+  fill: none;
+  stroke-linejoin: round;
+}
+.wp-rcr__map-edge {
+  stroke: rgb(255 255 255 / 90%);
+}
+.wp-rcr__map-road {
+  stroke: rgb(28 32 38 / 82%);
+}
+.wp-rcr__map-start {
+  stroke: #fff;
+}
+.wp-rcr__map-you,
+.wp-rcr__map-car {
+  stroke: #fff;
+  stroke-width: 0.22;
+}
+.wp-rcr__map-number {
+  fill: #fff;
+  font-size: 1.05px;
+  font-weight: 800;
+  text-anchor: middle;
+}
 .wp-rcr__overlay {
   position: absolute;
   inset: 0;
@@ -67,6 +115,36 @@
 }
 .wp-rcr__overlay[hidden] {
   display: none;
+}
+/* Results stand beside the car that rolls on, not over it. */
+.wp-rcr__overlay--end {
+  background: transparent;
+  justify-items: end;
+}
+.wp-rcr__overlay--end > .wp-rcr__panel {
+  background: color-mix(in srgb, var(--wp-surface) 93%, transparent);
+}
+@media (orientation: portrait) {
+  .wp-rcr__overlay--end {
+    justify-items: center;
+    align-items: end;
+  }
+  .wp-rcr__overlay--end > .wp-rcr__panel {
+    max-block-size: 62%;
+  }
+}
+.wp-rcr__banner {
+  display: grid;
+  justify-items: center;
+  font-size: clamp(3rem, 14vmin, 7rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #fff;
+  -webkit-text-stroke: 0.05em #1b1c20;
+  paint-order: stroke fill;
+}
+.wp-rcr__banner-place {
+  font-size: 0.4em;
 }
 .wp-rcr__overlay--count {
   background: transparent;
@@ -274,13 +352,19 @@
   touch-action: none;
   cursor: pointer;
 }
+.wp-rcr__boost svg {
+  display: block;
+  inline-size: 48px;
+  block-size: 48px;
+  margin: auto;
+}
 .wp-rcr__boost[hidden] {
   display: none;
 }
 .wp-rcr__boost.is-ready {
   border: 4px double #fff;
-  background: var(--wp-accent);
-  color: var(--wp-accent-contrast);
+  background: rgb(250 248 240 / 92%);
+  color: #1b1c20;
 }
 .wp-rcr__stage.is-full {
   position: fixed;

@@ -48,8 +48,11 @@ export class Fingers {
 }
 
 /** Seconds from straight ahead to full lock, and back. Short taps are small corrections, holding is full lock. */
-export const STEER_IN = 0.16;
-export const STEER_OUT = 0.09;
+export const STEER_IN = 0.24;
+export const STEER_OUT = 0.12;
+
+/** What the wheels get for a wheel position (−1 … 1): gentle around the middle, all of it at full lock. */
+export const steerCurve = (wheel: number): number => wheel * (0.7 + 0.3 * Math.abs(wheel));
 
 /** The steering wheel moves towards what the finger or key asks for instead of jumping there. */
 export function steerTowards(now: number, wanted: number, dt: number): number {

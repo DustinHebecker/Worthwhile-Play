@@ -35,7 +35,7 @@ import {
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
-import { autoPedals, crossesForward, drive, HZ, moveAll, type CarBody, type DriveInput } from './physics';
+import { autoPedals, crossesForward, drive, HZ, moveAll, shake, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, type CompiledTrack, type TrackDef, type Vec2 } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
@@ -227,10 +227,11 @@ export function newRace(options: RaceOptions): RaceState {
 /** The player's car. */
 export const playerOf = (state: RaceState): CarState => state.cars[0] as CarState;
 
-/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes. */
+/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes; brake and steering together make a slide. */
 export function assisted(state: RaceState, input: DriveInput): DriveInput {
-  if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
   const car = playerOf(state);
+  if (wantsDrift(car, input)) return { ...input, drift: true };
+  if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
   const spec = specOf(state, 0);
   return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(trackById(state.track), car.x, car.y)), input.steer) };
 }
@@ -246,6 +247,17 @@ const NO_CONTROL: DriveInput = { steer: 0, throttle: 0, brake: 0 };
 /** A car has crossed the line after its last lap. */
 export const hasFinished = (state: RaceState, car: CarState): boolean => car.lap > state.laps;
 
+/** Gentlest and firmest braking of a car that rolls on after the finish. */
+const COOL_BRAKE = 0.12;
+
+/**
+ * After the finish: the same world goes on for the picture only. The player's car is driven by the computer and slows down
+ * calmly, the others finish their race. The saved race stays as it was at the line.
+ */
+export function cruise(state: RaceState): RaceState {
+  return state.phase === 'finished' ? { ...advanceCars(state, NO_CONTROL, true), phase: 'finished' } : state;
+}
+
 /** Advances the race by one fixed tick. Returns a new state; the input is ignored outside `running`. */
 export function step(state: RaceState, input: DriveInput): RaceState {
   if (state.phase === 'countdown') {
@@ -253,6 +265,11 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     return left > 0 ? { ...state, countdown: left } : { ...state, countdown: 0, phase: 'running', tick: 0 };
   }
   if (state.phase !== 'running') return state;
+  return advanceCars(state, input, false);
+}
+
+/** One tick of everything that moves. `rolling`: the player has finished and is driven by the computer like the others. */
+function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): RaceState {
   const track = trackById(state.track);
   const dt = 1 / HZ;
   const cars = state.cars.map((c) => ({ ...c, lapEnds: c.lapEnds, boost: { ...c.boost } }));
@@ -263,8 +280,10 @@ export function step(state: RaceState, input: DriveInput): RaceState {
   let rockets = state.rockets.map((r) => ({ ...r }));
   cars.forEach((c, i) => {
     const spec = specs[i] as TunedSpec;
-    const skill = hasFinished(state, c) ? COOL_DOWN : SKILLS[state.difficulty];
-    let control = i === 0 ? assisted(state, input) : autopilot(c, spec, track, skill, c.lane);
+    const done = hasFinished(state, c) || (i === 0 && rolling);
+    const skill = done ? COOL_DOWN : SKILLS[state.difficulty];
+    let control = i === 0 && !rolling ? assisted(state, input) : autopilot(c, spec, track, skill, c.lane);
+    if (done && rolling) control = { ...control, brake: Math.min(COOL_BRAKE, control.brake) };
     if (i > 0 && state.pickups !== 'off') {
       const view = { held: c.boost.held, airborne: airborne(c.boost), others: cars.filter((_, k) => k !== i), oil };
       control = { ...control, boost: wantsBoost(c, track, view) };
@@ -281,8 +300,10 @@ export function step(state: RaceState, input: DriveInput): RaceState {
     c.vx -= gx;
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
-    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, groundFor(spec, surfaceAt(track, c.x, c.y)), dt, driveMods(c.boost));
+    const ground = groundFor(spec, surfaceAt(track, c.x, c.y));
+    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost));
     if (c.boost.spin > 0) c.w = SPIN_RATE;
+    else shake(c, ground.rough);
     if (track.hilly) {
       const { rise, dir } = slopeAt(track, c.x, c.y);
       const pull = GRAVITY * Math.max(-MAX_PULL, Math.min(MAX_PULL, rise)) * dt;

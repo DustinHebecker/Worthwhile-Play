@@ -92,6 +92,7 @@ export const ko: Catalogue = {
   'ready.start': '시작',
   'ready.keys': '화살표 또는 WASD: 운전 · 스페이스: 부스터 · P: 일시정지 · C: 시점 변경',
   'ready.touch': '왼쪽 절반: 왼쪽으로 · 오른쪽 절반: 오른쪽으로 · 아래쪽 가장자리: 브레이크 · 자동차가 스스로 가속',
+  'ready.drift': '방향을 틀면서 브레이크를 밟으면 드리프트합니다.',
   'ready.turn': '휴대폰을 가로로 돌리면 트랙이 더 많이 보입니다.',
   'countdown.go': '출발!',
   'paused.title': '일시정지됨',

@@ -80,6 +80,8 @@ export interface SurfaceSpec {
   readonly drag: number;
   /** Multiplies the car's top speed. */
   readonly speed: number;
+  /** How much it shakes the car about (0 smooth … 1): bumps push the nose to and fro with speed. */
+  readonly rough: number;
 }
 
 /**
@@ -89,17 +91,17 @@ export interface SurfaceSpec {
  * Earth (a dry field path): nearly as good as a floor. Mud: slippery and slow.
  */
 export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
-  floor: { grip: 1, drag: 0.4, speed: 1 },
-  carpet: { grip: 1.1, drag: 1.4, speed: 0.82 },
-  grass: { grip: 0.85, drag: 1.8, speed: 0.8 },
-  gravel: { grip: 0.65, drag: 1.2, speed: 0.88 },
-  tiles: { grip: 0.72, drag: 0.3, speed: 1 },
-  water: { grip: 0.4, drag: 2.2, speed: 0.72 },
-  sand: { grip: 0.8, drag: 2.6, speed: 0.7 },
-  leaves: { grip: 0.55, drag: 1, speed: 0.92 },
-  dust: { grip: 0.75, drag: 0.6, speed: 0.96 },
-  earth: { grip: 0.9, drag: 0.9, speed: 0.93 },
-  mud: { grip: 0.5, drag: 2.4, speed: 0.74 }
+  floor: { grip: 1, drag: 0.4, speed: 1, rough: 0 },
+  carpet: { grip: 1.1, drag: 1.6, speed: 0.8, rough: 0 },
+  grass: { grip: 0.8, drag: 1.8, speed: 0.78, rough: 0.25 },
+  gravel: { grip: 0.55, drag: 1.4, speed: 0.86, rough: 0.7 },
+  tiles: { grip: 0.72, drag: 0.3, speed: 1, rough: 0 },
+  water: { grip: 0.4, drag: 2.4, speed: 0.72, rough: 0.1 },
+  sand: { grip: 0.72, drag: 2.8, speed: 0.68, rough: 0.3 },
+  leaves: { grip: 0.46, drag: 1, speed: 0.92, rough: 0.1 },
+  dust: { grip: 0.66, drag: 0.6, speed: 0.96, rough: 0 },
+  earth: { grip: 0.88, drag: 0.9, speed: 0.93, rough: 0.2 },
+  mud: { grip: 0.42, drag: 2.6, speed: 0.72, rough: 0.4 }
 };
 
 export interface Segment {
