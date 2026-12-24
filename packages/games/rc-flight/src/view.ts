@@ -592,6 +592,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const letter = keyOf(e);
     const k = KEYS[letter];
     if (k) {
+      // Paused or finished, the arrows belong to the page again (scrolling).
+      if (paused || !moving()) return;
       setTouch(false);
       held.add(k);
       e.preventDefault();

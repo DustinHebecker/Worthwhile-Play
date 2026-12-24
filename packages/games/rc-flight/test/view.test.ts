@@ -102,6 +102,19 @@ describe('controls', () => {
     m.frames(20);
     expect(m.instance.serialize().throttle).toBeCloseTo(s.throttle, 2);
   });
+  it('leave the arrow keys to the page while nothing flies', () => {
+    const m = flying();
+    const taken = () => {
+      const e = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      m.q('stage')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(taken()).toBe(true);
+    m.key('keydown', 'p');
+    expect(taken()).toBe(false);
+    m.q('end-flight')!.click();
+    expect(taken()).toBe(false);
+  });
   it('fly with two thumbs at once; the lever stays where it was left', () => {
     const m = flying();
     // jsdom has no layout: everything right of 0 is the right half, left of it the left one.
