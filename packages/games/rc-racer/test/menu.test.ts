@@ -144,7 +144,7 @@ describe('start menu', () => {
     q('menu-back')!.click();
     expect(document.activeElement).toBe(q('menu-garage'));
     q('menu-options')!.click();
-    expect(fields()).toEqual(['choose-opponents', 'choose-difficulty', 'choose-boosters', 'choose-laps', 'choose-camera', 'choose-quality', 'choose-fullscreen']);
+    expect(fields()).toEqual(['choose-opponents', 'choose-difficulty', 'choose-boosters', 'choose-laps', 'choose-sound', 'choose-camera', 'choose-quality', 'choose-fullscreen']);
     expect(q('about-boosters')!.querySelectorAll('li svg')).toHaveLength(BOOSTERS.length);
     q('menu')!.querySelector('h2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(q('menu-options'));

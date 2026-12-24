@@ -697,3 +697,24 @@ Owner, 2026-12-24, point 12 of twelve: "Ggf. Müssen die Gimmicks auch noch opti
 - **Save format** unchanged: the new timers and `tape` are optional. A race saved with random boosters goes on with all eight.
 - **Tests**: every effect, the fan across two levels, the fair draw (800 seeds, both cars), computer decisions, whole races with four cars
   at every tick.
+
+## 32. R20 as built (2026-12-24): sound
+
+Owner, 2026-12-24: "Ergänze bitte noch audio".
+
+- **All computed** with Web Audio, like the graphics: no recordings, no library, nothing to license or download.
+- **What is heard**: the player's motor (a buzz that climbs with the speed, gears above it, brighter when it pulls) and the others' by
+  distance and side; wheels by kind of ground; tyres sliding on hard ground; countdown, laps, finish; pick-up and use of each of the
+  eight boosters; rocket hit, oil, tape, bumper; walls, cars, landings, falls, being set back, rolling over.
+- **Each place** has a soft ambience: a clock, birds, drops in the bath, a far hammer, passing traffic, old beams, crickets, a press. Bathroom
+  and factory echo.
+- **From the states alone** (`sound.ts`, pure): `soundsBetween` compares two ticks, `frameOf` describes what lasts. Rules and saves
+  know nothing of sound. `audio.ts` makes it audible.
+- **Never needed**: everything that can be heard can also be seen or read.
+- **Off, quiet, normal (default), loud**: in the settings, on the button under the picture and in the pause; M switches it off and on.
+  Remembered on the device.
+- **Only after a press**: the audio context is made when the player starts or continues a race, never while the sound is off. A pause, a
+  hidden page and the menu silence it; it is closed with the game.
+- **Checked** by rendering 24 s races on all eight places in Chromium: about −26 dB RMS while driving, peaks up to −3 dB, no sample
+  clipped; a spectrogram shows the motor following the speed. Nobody has listened to it on real speakers yet.
+- **No music**: not asked for; it would be a setting of its own.

@@ -9,7 +9,7 @@ export const metadata: GameMetadata = {
   inputMethods: ['pointer', 'touch', 'keyboard'],
   capabilities: {
     offline: true,
-    audio: 'none',
+    audio: 'optional',
     aiOptional: false,
     webgpu: 'none',
     network: 'none',
