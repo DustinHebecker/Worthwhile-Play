@@ -1,74 +1,67 @@
+import { layTrack } from '../plan';
+import { ATTIC_BORDER } from './borders';
 import { ATTIC_OLD } from './old/attic';
-import { group, legs, pads, row } from './things';
-import type { Environment } from './types';
+import { group, row } from './things';
+import type { Environment, Prop } from './types';
 
 /**
- * Attic: a jump over old books, through the dust, under the dining table, past a globe and over a sea chest. Boxes, suitcases,
- * books and baskets line the way (see docs/design/rc-racer.md §27).
+ * Attic, an adventure on the roof beams: past the globe, up on boxes, along a beam with a drop on both sides, a leap over the gap
+ * onto the wardrobe, down the unrolled carpet, through a carpet roll, over the sea chest and across the piano (see
+ * docs/design/rc-racer.md §29).
  */
-const TABLE = [7.9, 7.55, 11.3, 11.05] as const;
+const ROLL = [9.7, 5.2, 12.9, 8.0] as const;
 const old = ATTIC_OLD.props;
+const BEAM = 0x7a5634;
 
 export const ATTIC: Environment = {
   ...ATTIC_OLD,
-  colours: { ...ATTIC_OLD.colours, surfaces: { dust: 0xb0a48e } },
   id: 'attic',
-  area: { w: 15, d: 14.8, h: 3.8 },
+  area: { w: 17, d: 16.2, h: 4.4 },
+  colours: { ...ATTIC_OLD.colours, surfaces: { dust: 0xb0a48e } },
   tracks: [
-    {
-      id: 'attic-2',
+    layTrack({
+      id: 'attic-3',
       width: 1.8,
-      gates: 14,
-      samplesPerSpan: 4,
-      pace: 0.8,
+      gates: 18,
+      pace: 0.82,
       base: 'floor',
-      surfaces: [
-        { surface: 'dust', rect: [11.6, 2.8, 14.5, 5.0] },
-        { surface: 'dust', rect: [0.6, 10.4, 3.0, 14.3] },
-        { surface: 'dust', rect: [4.4, 5.8, 6.6, 9.0] }
+      start: [1.7, 5.6],
+      surfaces: [{ surface: 'dust', rect: [13.4, 2.2, 16.2, 5.4] }],
+      corners: [
+        [1.7, 14.4, 1.8],
+        [15.3, 14.4, 1.8],
+        [15.3, 10.6, 1.8],
+        [6, 10.6, 1.9],
+        [6, 6.6, 1.9],
+        [15.3, 6.6, 1.9],
+        [15.3, 1.7, 1.8],
+        [1.7, 1.7, 1.8]
       ],
-      ramps: [{ sample: 34, length: 1.1, height: 0.14 }],
-      // Over the chest.
-      profile: [[452, 0], [476, 0.52], [490, 0.52], [514, 0]],
-      obstacles: [{ sample: 372, offset: -0.12, radius: 0.28 }],
-      pads: [...pads(12, ['turbo', 'spring', 'oil']), ...pads(144, ['rocket', 'turbo', 'spring']), ...pads(340, ['oil', 'rocket', 'turbo'])],
-      points: [
-        [4.8, 1.6], [5.199, 1.6], [5.599, 1.6], [5.998, 1.6], [6.398, 1.6], [6.797, 1.6], [7.197, 1.6], [7.596, 1.6],
-        [7.995, 1.6], [8.395, 1.6], [8.794, 1.6], [9.194, 1.6], [9.593, 1.6], [9.993, 1.6], [10.392, 1.6], [10.791, 1.6],
-        [11.191, 1.6], [11.59, 1.6], [11.986, 1.644], [12.361, 1.78], [12.694, 1.999], [12.967, 2.289], [13.165, 2.635], [13.276, 3.018],
-        [13.3, 3.416], [13.3, 3.815], [13.25, 4.211], [13.109, 4.584], [12.885, 4.913], [12.59, 5.182], [12.241, 5.374], [11.857, 5.48],
-        [11.459, 5.5], [11.059, 5.5], [10.66, 5.5], [10.261, 5.5], [9.861, 5.5], [9.462, 5.5], [9.062, 5.5], [8.663, 5.5],
-        [8.263, 5.5], [7.864, 5.5], [7.465, 5.5], [7.065, 5.5], [6.67, 5.555], [6.299, 5.7], [5.972, 5.928], [5.707, 6.226],
-        [5.518, 6.577], [5.417, 6.962], [5.4, 7.361], [5.408, 7.76], [5.491, 8.149], [5.663, 8.509], [5.914, 8.818], [6.231, 9.061],
-        [6.595, 9.223], [6.986, 9.296], [7.386, 9.3], [7.785, 9.3], [8.185, 9.3], [8.584, 9.3], [8.983, 9.3], [9.383, 9.3],
-        [9.782, 9.3], [10.182, 9.3], [10.581, 9.3], [10.981, 9.3], [11.38, 9.3], [11.779, 9.309], [12.168, 9.398], [12.525, 9.574],
-        [12.832, 9.828], [13.071, 10.147], [13.229, 10.513], [13.297, 10.906], [13.3, 11.305], [13.288, 11.704], [13.194, 12.091], [13.012, 12.446],
-        [12.753, 12.749], [12.431, 12.983], [12.063, 13.136], [11.669, 13.199], [11.27, 13.2], [10.87, 13.2], [10.471, 13.2], [10.072, 13.2],
-        [9.672, 13.2], [9.273, 13.2], [8.873, 13.2], [8.474, 13.2], [8.074, 13.2], [7.675, 13.2], [7.276, 13.2], [6.876, 13.2],
-        [6.477, 13.2], [6.077, 13.2], [5.678, 13.2], [5.278, 13.2], [4.879, 13.2], [4.479, 13.2], [4.08, 13.2], [3.681, 13.2],
-        [3.282, 13.187], [2.894, 13.095], [2.536, 12.92], [2.225, 12.67], [1.976, 12.359], [1.803, 12], [1.712, 11.612], [1.7, 11.213],
-        [1.7, 10.813], [1.7, 10.414], [1.7, 10.014], [1.7, 9.615], [1.7, 9.215], [1.7, 8.816], [1.7, 8.417], [1.7, 8.017],
-        [1.7, 7.618], [1.7, 7.218], [1.7, 6.819], [1.7, 6.419], [1.7, 6.02], [1.7, 5.621], [1.7, 5.221], [1.7, 4.822],
-        [1.7, 4.422], [1.7, 4.023], [1.7, 3.623], [1.702, 3.224], [1.766, 2.831], [1.92, 2.463], [2.156, 2.142], [2.46, 1.884],
-        [2.815, 1.704], [3.203, 1.611], [3.602, 1.6], [4.001, 1.6], [4.401, 1.6]
-      ]
-    }
+      heights: [
+        [[3.4, 14.4], 0], [[8.4, 14.4], 1.2], [[12, 10.6], 1.2], [[11.2, 10.6], 1.32], [[11.2, 10.6], 0], [[10.1, 10.6], 0], [[10.1, 10.6], 0.95],
+        [[8, 10.6], 0.95], [[8.6, 6.6], 0],
+        // The sea chest, off its lid.
+        [[12.8, 1.7], 0], [[10.6, 1.7], 0.5], [[9.4, 1.7], 0.5], [[9.4, 1.7], 0]
+      ],
+      open: [[[8.6, 14.4], [13.5, 14.4], 0], [[13.5, 10.6], [11.1, 10.6], 0], [[10.1, 10.6], [8.4, 10.6], 0]],
+      pits: [[[11.1, 10.6], [10.1, 10.6]]],
+      floors: [[[7.4, 10.6], [8.6, 6.6], 'carpet'], [[2.6, 14.4], [3.4, 14.4], 'dust']],
+      obstacles: [[[1.7, 10], -0.12, 0.28]],
+      pads: [[[1.7, 7.4], 'turbo', 'spring', 'oil'], [[11, 14.4], 'rocket', 'oil', 'turbo'], [[13.2, 6.6], 'spring', 'turbo', 'rocket'], [[7.8, 1.7], 'oil', 'rocket', 'spring']]
+    })
   ],
   makeshift: {
-    border: [
-      { shape: 'carton', w: 0.38, d: 0.28, h: 0.22, colours: [0xc49a62, 0xb58750, 0xcaa36d], often: 4 },
-      { shape: 'case', w: 0.42, d: 0.17, h: 0.28, colours: [0x8a4a32, 0x4f6a52, 0x3f5672, 0xa8763e], often: 4 },
-      { shape: 'pile', w: 0.32, d: 0.22, h: 0.16, colours: [0xffffff], often: 4 },
-      { shape: 'books', w: 0.34, d: 0.17, h: 0.21, colours: [0xffffff], often: 2 },
-      { shape: 'cylinder', w: 0.26, d: 0.26, h: 0.18, colours: [0xc9a878, 0xb08d5a], look: 'straw', often: 2 },
-      { shape: 'box', w: 0.5, d: 0.13, h: 0.14, colours: [0x6f4d2e, 0x8a5a34], look: 'wood', often: 2 },
-      { shape: 'cylinder', axis: 'x', w: 0.44, d: 0.18, h: 0.18, colours: [0x9c3f3f, 0x3f5f8c], look: 'carpet', often: 1 }
+    border: ATTIC_BORDER,
+    decks: [
+      { from: [3.4, 14.4], to: [8.4, 14.4], look: 'plywood', colour: 0xc49a62, under: 'posts', ledge: 0.32, thick: 0.05, panel: 10, post: 0xb58750, postLook: 'plywood' },
+      { from: [8.4, 14.4], to: [11.1, 10.6], look: 'wood', colour: BEAM, under: 'none', ledge: 0.02, thick: 0.3, panel: 400, rail: 0x5a3c24, railLook: 'wood', railHeight: 0.12 },
+      { from: [10.1, 10.6], to: [7.8, 10.6], look: 'wood', colour: 0x8a5a34, under: 'prop' },
+      { from: [7.8, 10.6], to: [8.6, 6.6], look: 'carpet', colour: 0x9c3f3f, under: 'solid', ledge: 0.04, panel: 400, rail: 0xd8b48a, railLook: 'fabric', railHeight: 0.1 },
+      { from: [12.8, 1.7], to: [10.7, 1.7], look: 'boards', colour: 0x9a7448, under: 'posts', ledge: 0.1, thick: 0.06 },
+      { from: [10.7, 1.7], to: [9.3, 1.7], look: 'wood', colour: 0x7a4a2c, under: 'prop' }
     ],
-    ramp: 'books',
-    board: { look: 'boards', colour: 0x9a7448 },
     obstacles: [
       [
-        // A globe on its stand.
         { shape: 'cylinder', x: 0, y: 0, w: 0.5, d: 0.5, h: 0.07, colour: 0x5a3c24, look: 'wood' },
         { shape: 'cylinder', x: 0, y: 0, z: 0.06, w: 0.1, d: 0.1, h: 0.18, colour: 0xb98d3f, look: 'metal' },
         { shape: 'sphere', x: 0, y: 0, z: 0.2, w: 0.5, d: 0.5, h: 0.5, colour: 0x4d86ac, look: 'gloss' },
@@ -78,16 +71,14 @@ export const ATTIC: Environment = {
     ],
     covers: [
       {
-        rect: TABLE,
-        clearance: 0.95,
+        // A rolled-up carpet to drive through.
+        rect: ROLL,
+        clearance: 0.96,
         props: [
-          { shape: 'box', x: 9.6, y: 9.3, z: 1.02, w: 3.4, d: 3.5, h: 0.1, colour: 0x7a4a2c, look: 'wood' },
-          { shape: 'box', x: 9.6, y: 7.72, z: 0.95, w: 3.1, d: 0.08, h: 0.1, colour: 0x6f4627, look: 'wood' },
-          { shape: 'box', x: 9.6, y: 10.88, z: 0.95, w: 3.1, d: 0.08, h: 0.1, colour: 0x6f4627, look: 'wood' },
-          { shape: 'box', x: 9.4, y: 9.2, z: 1.12, w: 2.2, d: 3.52, h: 0.02, colour: 0xe9dcc0, look: 'fabric' },
-          { shape: 'pile', x: 8.6, y: 8.4, z: 1.14, w: 0.6, d: 0.45, h: 0.28, colour: 0xffffff },
-          { shape: 'cylinder', x: 10.2, y: 9.8, z: 1.14, w: 0.3, d: 0.3, h: 0.1, colour: 0xb98d3f, look: 'metal' },
-          { shape: 'cylinder', x: 10.2, y: 9.8, z: 1.2, w: 0.09, d: 0.09, h: 0.4, colour: 0xf4efdc }
+          { shape: 'box', x: 11.3, y: 6.6, z: 1.3, w: 3, d: 1.4, h: 0.44, colour: 0x3f5f8c, look: 'carpet' },
+          { shape: 'box', x: 11.3, y: 5.8, z: 0.98, w: 3, d: 0.8, h: 0.52, colour: 0x3a5782, look: 'carpet' },
+          { shape: 'box', x: 11.3, y: 7.4, z: 0.98, w: 3, d: 0.8, h: 0.52, colour: 0x3a5782, look: 'carpet' },
+          ...row(2, () => ({ shape: 'box', x: 9.78, y: 6.6, z: 1.18, w: 0.04, d: 1.7, h: 0.12, colour: 0xd8b48a, look: 'fabric' }), 3.04, 0)
         ]
       }
     ],
@@ -96,24 +87,39 @@ export const ATTIC: Environment = {
     mark: 0xf0e6cc
   },
   props: [
-    ...legs(TABLE, 1.02, 0.15, { colour: 0x6f4627, look: 'wood' }),
-    // The chest under the boards.
-    { shape: 'box', x: 1.7, y: 7.3, w: 2.6, d: 1.3, h: 0.46, colour: 0x7a4a2c, look: 'wood' },
-    { shape: 'box', x: 1.1, y: 7.3, w: 0.12, d: 1.34, h: 0.47, colour: 0xb98d3f, look: 'metal' },
-    { shape: 'box', x: 2.3, y: 7.3, w: 0.12, d: 1.34, h: 0.47, colour: 0xb98d3f, look: 'metal' },
-    // Lamp, chair, more boxes, frames, a rolled carpet.
-    ...group(old, [3.3, 5, 3.9, 5.4], [3.9, 9.9], 2),
-    ...group(old, [6.1, 0.1, 6.7, 0.8], [3.85, 4], 1.7),
-    ...group(old, [2.8, 5.9, 3.6, 6.7], [7.2, 7.4], 1.2),
-    ...group(old, [0, 7.8, 0.9, 8.4], [6.6, 11.3], 1.2),
-    { shape: 'cylinder', axis: 'x', x: 8.6, y: 3.55, w: 3, d: 0.6, h: 0.6, colour: 0x9c3f3f, look: 'carpet' },
-    { shape: 'cylinder', axis: 'x', x: 8.6, y: 3.55, z: 0.1, w: 3.02, d: 0.4, h: 0.4, colour: 0xd8b48a, look: 'fabric' },
-    { shape: 'case', x: 13.6, y: 7.45, w: 1.1, d: 0.42, h: 0.75, colour: 0x4f6a52, rot: 0.2 },
-    { shape: 'case', x: 12.5, y: 7.4, w: 0.9, d: 0.36, h: 0.62, colour: 0x8a4a32, rot: -0.1 },
-    ...group(old, [2.2, 8.45, 3.9, 8.55], [5.6, 14.66], 1.9),
-    { shape: 'window', x: 9.8, y: 14.75, z: 1.3, w: 1.8, d: 0.08, h: 1.5, colour: 0xffeccb, look: 'wood' },
-    ...row(4, () => ({ shape: 'box', x: 0.15, y: 14.7, w: 0.24, d: 0.16, h: 3.8, colour: 0x6f4d2e, look: 'wood' }), 4.9, 0),
-    ...row(4, () => ({ shape: 'box', x: 14.88, y: 0.2, w: 0.2, d: 0.24, h: 3.8, colour: 0x6f4d2e, look: 'wood' }), 0, 4.6),
-    ...row(4, () => ({ shape: 'box', x: 0.12, y: 0.2, w: 0.2, d: 0.24, h: 3.8, colour: 0x6f4d2e, look: 'wood' }), 0, 4.6)
+    // What the beam rests on, seen from the floor far below.
+    ...[[9.4, 14.4], [12.6, 14.4], [15.3, 12.5], [12.6, 10.6]].flatMap(([x, y]): Prop[] => [
+      { shape: 'box', x: x as number, y: y as number, w: 0.34, d: 0.34, h: 0.88, colour: 0x6f4d2e, look: 'wood' },
+      { shape: 'box', x: x as number, y: y as number, z: 0.6, w: 0.9, d: 0.2, h: 0.12, colour: 0x6f4d2e, look: 'wood', rot: 0.6 }
+    ]),
+    // The wardrobe whose top is the landing.
+    { shape: 'box', x: 9.06, y: 10.6, w: 2, d: 2, h: 0.86, colour: 0x8a5a34, look: 'wood' },
+    { shape: 'box', x: 9.06, y: 10.6, z: 0.86, w: 2.04, d: 2.1, h: 0.09, colour: 0x7a4a2c, look: 'wood' },
+    ...row(2, () => ({ shape: 'box', x: 8.4, y: 9.58, z: 0.08, w: 1, d: 0.04, h: 0.72, colour: 0x9a6a40, look: 'wood' }), 1.1, 0),
+    ...row(2, () => ({ shape: 'sphere', x: 8.84, y: 9.53, z: 0.42, w: 0.08, d: 0.08, h: 0.08, colour: 0xb98d3f, look: 'metal' }), 0.22, 0),
+    // Walls of the roll beside the road.
+    { shape: 'box', x: 11.3, y: 5.36, w: 3, d: 0.28, h: 1.1, colour: 0x3f5f8c, look: 'carpet' },
+    { shape: 'box', x: 11.3, y: 7.84, w: 3, d: 0.28, h: 1.1, colour: 0x3f5f8c, look: 'carpet' },
+    // The sea chest and the piano's keys on the floor.
+    { shape: 'box', x: 10, y: 1.7, w: 1.36, d: 2.5, h: 0.48, colour: 0x7a4a2c, look: 'wood' },
+    { shape: 'box', x: 9.6, y: 1.7, w: 0.14, d: 2.54, h: 0.5, colour: 0xb98d3f, look: 'metal' },
+    { shape: 'box', x: 10.4, y: 1.7, w: 0.14, d: 2.54, h: 0.5, colour: 0xb98d3f, look: 'metal' },
+    ...row(9, () => ({ shape: 'box', x: 3.9, y: 1.7, w: 0.29, d: 1.76, h: 0.008, colour: 0xf6f2e6, look: 'gloss' }), 0.31, 0),
+    ...[0, 1, 3, 4, 5, 7].map((i): Prop => ({ shape: 'box', x: 4.055 + i * 0.31, y: 2.05, z: 0.004, w: 0.17, d: 1.05, h: 0.009, colour: 0x1b1c20, look: 'gloss' })),
+    // Lamp, chair, boxes, trunks, frames, windows, posts.
+    ...group(old, [3.3, 5, 3.9, 5.4], [3.7, 12.4], 2),
+    ...group(old, [6.1, 0.1, 6.7, 0.8], [3.6, 8.6], 1.7),
+    ...group(old, [0, 7.8, 0.9, 8.4], [3.7, 5.6], 1.4),
+    ...group(old, [2.8, 5.9, 3.6, 6.7], [12.9, 4.2], 1.1),
+    { shape: 'case', x: 8.2, y: 4.2, w: 1.2, d: 0.44, h: 0.8, colour: 0x4f6a52, rot: 0.1 },
+    { shape: 'case', x: 6.6, y: 4.3, w: 1, d: 0.4, h: 0.68, colour: 0x8a4a32, rot: -0.1 },
+    { shape: 'pile', x: 10.2, y: 4.1, w: 0.9, d: 0.6, h: 0.5, colour: 0xffffff, rot: 0.3 },
+    { shape: 'cylinder', axis: 'x', x: 11.6, y: 12.5, w: 3.4, d: 0.6, h: 0.6, colour: 0x4f6a52, look: 'carpet' },
+    { shape: 'cylinder', axis: 'x', x: 11.6, y: 12.5, z: 0.1, w: 3.42, d: 0.4, h: 0.4, colour: 0xd8b48a, look: 'fabric' },
+    ...group(old, [2.2, 8.45, 3.9, 8.55], [6, 16.06], 1.9),
+    { shape: 'window', x: 11.4, y: 16.15, z: 1.9, w: 2, d: 0.08, h: 1.6, colour: 0xffeccb, look: 'wood' },
+    ...row(4, () => ({ shape: 'box', x: 0.15, y: 16.1, w: 0.24, d: 0.16, h: 4.4, colour: 0x6f4d2e, look: 'wood' }), 5.56, 0),
+    ...row(4, () => ({ shape: 'box', x: 16.88, y: 0.2, w: 0.2, d: 0.24, h: 4.4, colour: 0x6f4d2e, look: 'wood' }), 0, 5.2),
+    ...row(4, () => ({ shape: 'box', x: 0.12, y: 0.2, w: 0.2, d: 0.24, h: 4.4, colour: 0x6f4d2e, look: 'wood' }), 0, 5.2)
   ]
 };

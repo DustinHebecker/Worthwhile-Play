@@ -13,7 +13,8 @@ import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { cruise, DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
-import { groundHeight, groundVelocity, surfaceAt } from './track';
+import { TIP_TICKS, whereIs } from './mishap';
+import { groundHeight, groundVelocity, levelAt, surfaceAt, windowOf } from './track';
 import { Fingers, steerCurve, steerTowards, touchZone, type Zone } from './touch';
 import './styles.css';
 
@@ -98,7 +99,18 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const cancel = deps.cancel ?? ((id) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : clearTimeout(id)));
 
   let state: RaceState = newRace({ seed: 1 });
-  const poses = (s: RaceState): Pose[] => s.cars.map((c) => ({ x: c.x, y: c.y, h: c.h }));
+  const poses = (s: RaceState): Pose[] => {
+    const track = trackById(s.track);
+    return s.cars.map((c) => ({
+      x: c.x,
+      y: c.y,
+      h: c.h,
+      g: c.nextGate,
+      z: whereIs(track, c.x, c.y, windowOf(track, c.nextGate)).level + (c.boost.z || groundHeight(track, c.x, c.y)),
+      ...(c.tip ? { tip: 1 - c.tip / TIP_TICKS } : {}),
+      ...((c.out ?? 0) > 0 ? { out: true } : {})
+    }));
+  };
   let prev = poses(state);
   let acc = 0;
   let last = 0;
@@ -297,10 +309,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     return padPositions(track, track.pads).map(([x, y], k) => {
       const pad = track.pads[k]!;
       const tg = track.tangent[((pad.sample % m) + m) % m]!;
-      return { x, y, h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
+      return { x, y, z: levelAt(track, pad.sample, pad.offset), h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = (s: RaceState) => ({ heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y)), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
+  const dynamic = (s: RaceState) => ({ heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y, windowOf(trackById(s.track), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
   const draw = () => {
     const s = shown();
     const p = playerOf(s);
@@ -321,7 +333,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     bestEl.textContent = best === null ? t('hud.bestNone') : t('hud.best', { time: formatTicks(best) });
     const track = trackById(state.track);
     const [bx, by] = groundVelocity(track, playerOf(state).x, playerOf(state).y);
-    const ground = bx || by ? 'belt' : surfaceAt(track, playerOf(state).x, playerOf(state).y);
+    const ground = bx || by ? 'belt' : surfaceAt(track, playerOf(state).x, playerOf(state).y, windowOf(track, playerOf(state).nextGate));
     const holding = playerOf(state).boost.held;
     if ((boosterEl.dataset.kind ?? '') !== (holding ?? '')) {
       boosterEl.dataset.kind = holding ?? '';

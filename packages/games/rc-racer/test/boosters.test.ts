@@ -30,9 +30,15 @@ import {
 } from '../src/boosters';
 import { carSpec } from '../src/cars';
 import { DEFAULT_SURFACE, drive, DT, NO_INPUT, type CarBody } from '../src/physics';
-import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceOptions, type RaceState } from '../src/rules';
 import type { Segment } from '../src/track';
 
+/** A plain track without levels or gaps, so that only the boosters matter. */
+const HERE = 'kids-room-2';
+const raceHere = (o: RaceOptions): RaceState => {
+  const s = newRace(o);
+  return { ...s, track: HERE, pads: s.pads.length ? trackById(HERE).pads.map(() => 0) : [] };
+};
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
 const boost = (o: Partial<CarBoost>): CarBoost => ({ ...NO_BOOST, ...o });
 const buggy = carSpec('buggy');
@@ -158,7 +164,7 @@ describe('rockets', () => {
 });
 
 describe('pads in a race', () => {
-  const track = trackById(RACE_TRACK_IDS[0]!);
+  const track = trackById(HERE);
 
   it('lie on the road, fully inside the barriers', () => {
     expect(track.pads.length).toBeGreaterThan(0);
@@ -173,7 +179,7 @@ describe('pads in a race', () => {
   });
 
   it('give the shown booster to a car that drives over them, then refill after a while', () => {
-    const s = toGo(newRace({ seed: 1, opponents: 1 }));
+    const s = toGo(raceHere({ seed: 1, opponents: 1 }));
     const [px, py] = padPositions(track, track.pads)[0]!;
     let r = withCar(s, 0, { x: px - 0.05, y: py, h: 0, vx: 2, vy: 0 });
     r = withCar(r, 1, { x: px - 3, y: py - 0.3 });
@@ -196,7 +202,7 @@ describe('pads in a race', () => {
     const counts = new Map<string, number>(BOOSTERS.map((b) => [b, 0]));
     const [px, py] = padPositions(track, track.pads)[4]!;
     for (let seed = 0; seed < 400; seed++) {
-      const s = toGo(newRace({ seed, opponents: 1, pickups: 'random' }));
+      const s = toGo(raceHere({ seed, opponents: 1, pickups: 'random' }));
       // Seat each car on the pad in turn: car index must not matter.
       const who = seed % 2;
       let r = withCar(s, who, { x: px, y: py, vx: 0, vy: 0 });
@@ -214,17 +220,17 @@ describe('pads in a race', () => {
   });
 
   it('are off in time trials and when switched off', () => {
-    expect(newRace({ seed: 1, mode: 'time', pickups: 'fixed' })).toMatchObject({ pickups: 'off', pads: [] });
-    expect(newRace({ seed: 1, pickups: 'off' })).toMatchObject({ pickups: 'off', pads: [] });
-    expect(newRace({ seed: 1 })).toMatchObject({ pickups: 'fixed' });
-    expect(newRace({ seed: 1 }).pads).toHaveLength(track.pads.length);
+    expect(raceHere({ seed: 1, mode: 'time', pickups: 'fixed' })).toMatchObject({ pickups: 'off', pads: [] });
+    expect(raceHere({ seed: 1, pickups: 'off' })).toMatchObject({ pickups: 'off', pads: [] });
+    expect(raceHere({ seed: 1 })).toMatchObject({ pickups: 'fixed' });
+    expect(raceHere({ seed: 1 }).pads).toHaveLength(track.pads.length);
   });
 });
 
 describe('boosters in a race', () => {
-  const track = trackById(RACE_TRACK_IDS[0]!);
+  const track = trackById(HERE);
   const solo = (patch: Partial<CarState>, extra: Partial<RaceState> = {}) => {
-    const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
+    const s = toGo(raceHere({ seed: 3, opponents: 1, pickups: 'off' }));
     return { ...withCar(withCar(s, 0, patch), 1, { x: track.start.x - 2.5, y: track.start.y }), ...extra };
   };
 
@@ -271,7 +277,7 @@ describe('boosters in a race', () => {
   });
 
   it('a fired rocket hits the car ahead, which spins and slows', () => {
-    const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
+    const s = toGo(raceHere({ seed: 3, opponents: 1, pickups: 'off' }));
     let r = withCar(s, 0, { x: 3.4, y: 1.45, h: 0, vx: 2, vy: 0, boost: boost({ held: 'rocket' }) });
     r = withCar(r, 1, { x: 5.4, y: 1.45, h: 0, vx: 2, vy: 0 });
     r = step(r, { ...NO_INPUT, boost: true });
@@ -311,7 +317,7 @@ describe('boosters in a race', () => {
       return r.oil.length;
     });
     expect(left).toEqual([1, 1, 0]);
-    const race = toGo(newRace({ seed: 3, opponents: 1, pickups: 'fixed' }));
+    const race = toGo(raceHere({ seed: 3, opponents: 1, pickups: 'fixed' }));
     const [px, py] = padPositions(track, track.pads)[0]!;
     const on = (cool: number) => step({ ...withCar(race, 0, { x: px, y: py, vx: 0, vy: 0 }), pads: race.pads.map(() => cool) }, NO_INPUT);
     expect(on(5).cars[0]!.boost.held).toBeNull();
@@ -381,7 +387,7 @@ describe('boosters in a race', () => {
 
 describe('migration to version 3', () => {
   it('gives an R2 race boosters-off fields, so it continues exactly as before', () => {
-    const v3 = newRace({ seed: 5, pickups: 'off' });
+    const v3 = raceHere({ seed: 5, pickups: 'off' });
     const { pickups: _p, pads: _d, oil: _o, rockets: _r, rng: _g, ...rest } = v3;
     const v2 = { ...rest, v: 2, cars: v3.cars.map(({ boost: _b, ...c }) => c) };
     const m = migrateState(v2, 2)!;
@@ -393,7 +399,7 @@ describe('migration to version 3', () => {
   });
 
   it('rejects broken booster fields', () => {
-    const s = newRace({ seed: 5 });
+    const s = raceHere({ seed: 5 });
     const bad: unknown[] = [
       { ...s, pickups: 'lottery' },
       { ...s, mode: 'time', cars: s.cars.slice(0, 1), pickups: 'fixed' },

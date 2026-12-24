@@ -1,4 +1,5 @@
 import type { Look } from '../gfx/textures';
+import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
@@ -33,11 +34,40 @@ export interface BorderItem extends Omit<Prop, 'x' | 'y' | 'z' | 'rot' | 'colour
 /** What carries the road where it leaves the ground: piles of books, a board on supports, or a prop of its own (a table top). */
 export type Carrier = 'books' | 'board' | 'none';
 
+/** What the road runs over on a stretch, drawn from its height: a slab with what is under it. */
+export interface Deck {
+  readonly from: Pos;
+  readonly to: Pos;
+  readonly look: Look;
+  readonly colour: number;
+  /** Posts, piles of books, solid down to the ground, nothing, or a prop that already is the road's surface. */
+  readonly under: 'posts' | 'books' | 'solid' | 'none' | 'prop';
+  /** How far it reaches beyond the road on each side, m. */
+  readonly ledge?: number;
+  readonly thick?: number;
+  /** Seams every so many samples. */
+  readonly panel?: number;
+  readonly post?: number;
+  readonly postLook?: Look;
+  /** A rail in this colour along the sides that are not open, instead of a row of things. */
+  readonly rail?: number;
+  readonly railLook?: Look;
+  readonly railHeight?: number;
+  /** No things along it. */
+  readonly bare?: boolean;
+  /** Another part of the road runs under it: it turns to glass while it hides the car. */
+  readonly glass?: boolean;
+}
+
 /** A track laid out with what lies around in the place, instead of a race track with barriers (drawn only; the driving data is in the track). */
 export interface Makeshift {
   readonly border: readonly BorderItem[];
   /** Carriers between two centreline samples; a road above the ground without an entry is carried by a board. */
   readonly raised?: readonly { readonly from: number; readonly to: number; readonly by: Carrier }[];
+  /** Stretches with a surface of their own. */
+  readonly decks?: readonly Deck[];
+  /** Stretches without things along the road (`side` 1 left, −1 right, 0 both): something else stands there. */
+  readonly bare?: readonly { readonly from: Pos; readonly to: Pos; readonly side: 1 | -1 | 0 }[];
   /** What the jump ramps are made of. */
   readonly ramp?: Exclude<Carrier, 'none'>;
   readonly board?: { readonly look: Look; readonly colour: number };

@@ -238,8 +238,8 @@ describe('migrateState', () => {
     expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
     expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
     expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
-    expect(RACE_TRACK_IDS).toEqual(['kids-room-2', 'garden-2', 'bathroom-2', 'building-site-2', 'street-2', 'attic-2', 'field-2', 'factory-2']);
-    expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-2');
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-3', 'garden-3', 'bathroom-3', 'building-site-3', 'street-3', 'attic-3', 'field-3', 'factory-3']);
+    expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-3');
   });
 
   it('counts the next lap of a migrated R1 race at the R1 line (no lap lost or added)', () => {
@@ -309,8 +309,8 @@ describe('after the finish', () => {
         r = cruise(r);
         hardest = Math.max(hardest, Math.hypot(was.vx, was.vy) - Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy));
       }
-      // In m/s per tick: 0.1 is 6 m/s², half of full braking.
-      expect(hardest, id).toBeLessThan(0.1);
+      // In m/s per tick: 0.1 is 6 m/s², half of full braking; only running into deep sand slows a car a little more.
+      expect(hardest, id).toBeLessThan(id.startsWith('building-site') ? 0.17 : 0.1);
       expect(Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy), id).toBeGreaterThan(1);
     }
   });

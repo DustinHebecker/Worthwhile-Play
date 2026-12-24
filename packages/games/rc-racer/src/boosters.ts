@@ -52,6 +52,8 @@ export interface Oil {
   y: number;
   /** Ticks left. */
   t: number;
+  /** On a track with layers: the next gate from there, which tells the part of the road it lies on. */
+  g?: number;
 }
 
 export interface Rocket {
@@ -63,6 +65,8 @@ export interface Rocket {
   /** Index of the car that fired it. */
   owner: number;
   bounced: boolean;
+  /** On a track with layers: the next gate on its way. */
+  g?: number;
 }
 
 /** Booster state of one car. */
@@ -113,11 +117,11 @@ export const EDGE_DROP = 0.05;
 
 /**
  * Advances timers and the vertical motion of one car by one tick; `drop` is how much lower the ground under it is than
- * a tick ago. Pure: returns the new state.
+ * a tick ago, `climb` how fast it was going up a slope (m/s), which carries it on over an edge. Pure: returns the new state.
  */
-export function tickBoost(b: CarBoost, dt: number, drop = 0): CarBoost {
+export function tickBoost(b: CarBoost, dt: number, drop = 0, climb = 0): CarBoost {
   let z = b.z;
-  let vz = b.vz;
+  let vz = b.z > 0 || b.vz > 0 || drop <= EDGE_DROP ? b.vz : Math.max(0, climb);
   if (z > 0 || vz > 0 || drop > EDGE_DROP) {
     vz -= GRAVITY * dt;
     z += drop + vz * dt;
