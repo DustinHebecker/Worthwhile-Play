@@ -17,8 +17,19 @@ interface SavedRace {
 // takes longer than its own time. Wait for what the race shows, never for a stretch of real time.
 const SLOW = { timeout: 45_000 };
 test.describe.configure({ timeout: 120_000 });
+/** By touch the race waits for a tap once the picture fills the screen; with a keyboard it counts down at once. */
+const tapStart = async (page: Page) => {
+  const start = id(page, 'start');
+  await expect(start.or(id(page, 'countdown'))).toBeVisible();
+  if (await start.isVisible()) await start.click();
+};
 /** The countdown is over and the cars may drive. */
-const raceStarts = (page: Page) => expect(id(page, 'overlay')).toBeHidden(SLOW);
+const raceStarts = async (page: Page) => {
+  // Already running on a fast machine: nothing to tap, nothing to wait for.
+  if (/0:0\d\.\d*[1-9]/.test((await id(page, 'hud-time').textContent()) ?? '')) return;
+  await tapStart(page);
+  await expect(id(page, 'overlay')).toBeHidden(SLOW);
+};
 /** The race clock in the HUD, seconds. */
 const raceClock = async (page: Page): Promise<number> => {
   const [, m, s] = /(\d+):(\d+\.\d+)/.exec((await id(page, 'hud-time').textContent()) ?? '') ?? [];
@@ -36,8 +47,9 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
     'rc-racer',
     async (p) => {
       // Start on the start screen counts down straight away; the stage has the focus, so the keys drive.
+      await tapStart(p);
       await expect(id(p, 'countdown')).toBeVisible();
-      await raceStarts(p);
+      await expect(id(p, 'overlay')).toBeHidden(SLOW);
       await p.keyboard.down('ArrowUp');
       await raceReaches(p, 1.5);
       await p.keyboard.up('ArrowUp');
@@ -141,6 +153,7 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
     'rc-racer',
     async (p) => {
       // The start straight is plywood; behind it the base surface of the site is named.
+      await tapStart(p);
       await hudShows(p, 'hud-surface', 'Sand: much slower');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
@@ -157,6 +170,7 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
     'rc-racer',
     async (p) => {
       // The first belt lies on the start straight.
+      await tapStart(p);
       await hudShows(p, 'hud-surface', 'Conveyor belt: carries you along');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
