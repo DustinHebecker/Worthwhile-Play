@@ -8,30 +8,35 @@ import { autopilot, SKILLS, wantsBoost } from './ai';
 import {
   airborne,
   applyHit,
+  blow,
   BOOSTERS,
+  type CarBoost,
+  crossOil,
   driveMods,
   EDGE_DROP,
+  FAN_RADIUS,
   moveRocket,
   NO_BOOST,
+  type Oil,
   OIL_TICKS,
   onOil,
   PAD_RADIUS,
   PAD_RESPAWN,
   padPositions,
   PICKUP_MODES,
+  type PickupMode,
+  type Rocket,
   ROCKET_TICKS,
   rocketHits,
   SLICK_TICKS,
+  spiked,
   SPIN_RATE,
   SPIN_TICKS,
   takeOff,
   tickBoost,
+  TIMED,
   TURBO_TICKS,
-  useBooster,
-  type CarBoost,
-  type Oil,
-  type PickupMode,
-  type Rocket
+  useBooster
 } from './boosters';
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
@@ -288,6 +293,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   const radii = specs.map((s) => s.radius);
   let oil = state.oil.map((o) => ({ ...o }));
   let rockets = state.rockets.map((r) => ({ ...r }));
+  const gusts: number[] = [];
   cars.forEach((c, i) => {
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
@@ -312,6 +318,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       const used = useBooster(c, spec, c.boost, i);
       c.boost = used.boost;
       const g = track.windows ? { g: c.nextGate } : {};
+      if (used.gust) gusts.push(i);
       if (used.oil) oil = [...oil, { ...used.oil, ...g }];
       if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g }];
     }
@@ -321,7 +328,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vx -= gx;
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
-    const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : groundFor(spec, surfaceAt(track, c.x, c.y, part));
+    const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : spiked(groundFor(spec, surfaceAt(track, c.x, c.y, part)), c.boost);
     drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost));
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
@@ -340,6 +347,14 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vx += gx;
     c.vy += gy;
   });
+  // Gusts act together, on everyone but the one who let them off, and clear the road around.
+  for (const k of gusts) {
+    const from = cars[k] as CarState;
+    cars.forEach((c, i) => {
+      if (i !== k && !airborne(c.boost) && !c.out && !apart(levels, i, k)) blow(c, from.x, from.y, (specs[i] as TunedSpec).mass);
+    });
+    oil = oil.filter((o) => Math.hypot(o.x - from.x, o.y - from.y) >= FAN_RADIUS || !sameLayer(track, from, o));
+  }
   const speeds = cars.map((c) => [c.vx, c.vy] as const);
   const { windows } = track;
   moveAll(
@@ -420,9 +435,15 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       return PAD_RESPAWN;
     });
   }
-  // Oil: crossing a puddle leaves the car with very little grip for a moment.
-  for (const o of oil) cars.forEach((c, i) => {
-    if (onOil(c, radii[i] as number, c.boost, o) && sameLayer(track, c, o)) c.boost = { ...c.boost, slick: SLICK_TICKS };
+  // Oil and tape: a puddle takes the grip of everyone who crosses it, a strip sticks to the first car.
+  oil = oil.filter((o) => {
+    for (const [i, c] of cars.entries()) {
+      if (!onOil(c, radii[i] as number, c.boost, o) || !sameLayer(track, c, o)) continue;
+      const met = crossOil(c, c.boost, o);
+      c.boost = met.boost;
+      if (met.gone) return false;
+    }
+    return true;
   });
   oil = oil.map((o) => ({ ...o, t: o.t - 1 })).filter((o) => o.t > 0);
   // Rockets fly on, bounce once, and hit the first car in their way.
@@ -474,6 +495,9 @@ function gateAfter(track: CompiledTrack, sample: number): number {
   return g < 0 ? 0 : g;
 }
 
+/** Are two cars on roads one above the other? */
+const apart = (levels: readonly number[], i: number, k: number): boolean => Math.abs((levels[i] as number) - (levels[k] as number)) > LAYER;
+
 /** Do a car and a thing on the track lie on the same level of the road? */
 function sameLayer(track: CompiledTrack, car: CarState, o: { readonly x: number; readonly y: number; readonly g?: number }): boolean {
   if (!track.windows || o.g === undefined) return true;
@@ -494,7 +518,7 @@ function mishaps(track: CompiledTrack, c: CarState, part: Window | undefined, sp
       const m = track.centre.length;
       if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
     }
-    c.boost = { ...c.boost, turbo: 0, z: 0, vz: 0, slick: 0, spin: 0 };
+    c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;
     delete c.tip;
     return;
@@ -564,6 +588,7 @@ function validBoost(b: unknown): boolean {
   if (!isObj(b)) return false;
   if (b.held !== null && !isOneOf(b.held, BOOSTERS)) return false;
   if (!int(b.turbo, 0, TURBO_TICKS) || !int(b.slick, 0, SLICK_TICKS) || !int(b.spin, 0, SPIN_TICKS)) return false;
+  if (!(Object.keys(TIMED) as (keyof typeof TIMED)[]).every((k) => b[k] === undefined || int(b[k], 1, TIMED[k]))) return false;
   return finite(b.z, 4) && b.z >= 0 && finite(b.vz, 10);
 }
 
@@ -619,7 +644,7 @@ export function isValidState(value: unknown): value is RaceState {
     const inside = (o: Record<string, unknown>) => finite(o.x) && finite(o.y) && o.x >= b.minX - 1 && o.x <= b.maxX + 1 && o.y >= b.minY - 1 && o.y <= b.maxY + 1;
     const gateOk = (g: unknown) => g === undefined || int(g, 0, track.gates.length - 1);
     const oil = value.oil;
-    if (!Array.isArray(oil) || oil.length > 64 || !oil.every((o) => isObj(o) && inside(o) && int(o.t, 1, OIL_TICKS) && gateOk(o.g))) return false;
+    if (!Array.isArray(oil) || oil.length > 64 || !oil.every((o) => isObj(o) && inside(o) && int(o.t, 1, OIL_TICKS) && gateOk(o.g) && (o.tape === undefined || o.tape === true))) return false;
     const rockets = value.rockets;
     if (!Array.isArray(rockets) || rockets.length > 64) return false;
     if (!rockets.every((r) => isObj(r) && inside(r) && finite(r.vx, 100) && finite(r.vy, 100) && int(r.t, 1, ROCKET_TICKS) && int(r.owner, 0, cars.length - 1) && typeof r.bounced === 'boolean' && gateOk(r.g))) return false;

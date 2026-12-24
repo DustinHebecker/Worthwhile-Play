@@ -65,7 +65,7 @@ export const GARDEN: Environment = {
         [[20.1, 8.3], [20.1, 10.2], 'floor'], [[14, 12.4], [10.6, 1.7], 'floor']
       ],
       obstacles: [[[5.2, 1.7], 0.12, 0.28]],
-      pads: [[[7.4, 1.7], 'rocket', 'turbo', 'spring'], [[8.2, 13.1], 'turbo', 'oil', 'rocket'], [[16, 5.2], 'oil', 'spring', 'turbo'], [[14, 10.4], 'spring', 'rocket', 'oil']]
+      pads: [[[7.4, 1.7], 'rocket', 'turbo', 'spring'], [[8.2, 13.1], 'turbo', 'spikes', 'rocket'], [[16, 5.2], 'tape', 'spring', 'turbo'], [[14, 10.4], 'bumper', 'fan', 'oil']]
     })
   ],
   makeshift: {

@@ -46,7 +46,7 @@ export const KIDS_ROOM: Environment = {
       banks: [[[17.2, 12.9], [16.6, 10.2], 0.45]],
       floors: [[[10.3, 12.9], [16.9, 12.9], 'carpet'], [[11.4, 6.6], [6, 4.5], 'carpet']],
       obstacles: [[[13.6, 1.7], -0.12, 0.3]],
-      pads: [[[8.4, 1.7], 'turbo', 'rocket', 'oil'], [[6.4, 7.5], 'spring', 'turbo', 'rocket'], [[13, 12.9], 'oil', 'spring', 'turbo'], [[7, 4.5], 'rocket', 'oil', 'spring']]
+      pads: [[[8.4, 1.7], 'turbo', 'rocket', 'oil'], [[6.4, 7.5], 'spikes', 'turbo', 'rocket'], [[13, 12.9], 'tape', 'spring', 'turbo'], [[7, 4.5], 'fan', 'oil', 'bumper']]
     })
   ],
   makeshift: {

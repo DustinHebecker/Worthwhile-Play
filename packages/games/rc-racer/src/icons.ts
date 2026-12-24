@@ -1,5 +1,6 @@
 /** Small pictures drawn as SVG in code: what a booster is, told by its shape. */
 import type { BoosterKind } from './boosters';
+import type { CarId } from './cars';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Readonly<Record<string, string | number>>, ...children: readonly SVGElement[]): SVGElementTagNameMap[K] {
@@ -10,6 +11,11 @@ export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Readonl
 }
 
 const line = { fill: 'none', stroke: '#1b1c20', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' } as const;
+/** A pointed tooth outwards at an angle, from radius `a` to `b`. */
+const spoke = (angle: number, a: number, b: number, half: number): string => {
+  const at = (r: number, t: number) => `${(24 + r * Math.cos(t)).toFixed(1)} ${(24 + r * Math.sin(t)).toFixed(1)}`;
+  return `M${at(a, angle - half)}L${at(b, angle)}L${at(a, angle + half)}Z`;
+};
 /** Drawings on a 48 × 48 field, dark outline, so they read on light and dark ground. */
 const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
   turbo: () => [
@@ -32,10 +38,64 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
     svg('path', { ...line, fill: '#7f8b99', d: 'M16 24l-9 3 6 6zM24 32l-3 9-6-6z' }),
     svg('path', { ...line, fill: '#e0453a', d: 'M12 30C18 14 30 5 43 5c0 13-9 25-25 31z' }),
     svg('circle', { ...line, fill: '#dff0fb', cx: 30, cy: 18, r: 4.5 })
+  ],
+  // A tyre with studs all round.
+  spikes: () => [
+    svg('path', { ...line, fill: '#c9d3dc', d: Array.from({ length: 10 }, (_, i) => spoke((i * Math.PI) / 5, 14, 22, 0.2)).join('') }),
+    svg('circle', { ...line, fill: '#3a3f4a', cx: 24, cy: 24, r: 15 }),
+    svg('circle', { ...line, fill: '#c9d3dc', cx: 24, cy: 24, r: 6.5 })
+  ],
+  // A car seen from above inside a thick foam ring.
+  bumper: () => [
+    svg('ellipse', { ...line, fill: '#49a7e8', cx: 24, cy: 24, rx: 21, ry: 16 }),
+    svg('ellipse', { ...line, fill: '#f4f3ee', cx: 24, cy: 24, rx: 13, ry: 8.5 }),
+    svg('path', { ...line, fill: '#ffd23f', d: 'M15 20h13l5 2v4l-5 2H15z' })
+  ],
+  // Three blades and the wind they make.
+  fan: () => [
+    ...[0, 1, 2].map((i) => svg('path', { ...line, fill: '#f4f3ee', transform: `rotate(${i * 120} 19 26)`, d: 'M19 26C11 20 12 9 20 7c7 2 6 13-1 19z' })),
+    svg('circle', { ...line, fill: '#e0453a', cx: 19, cy: 26, r: 4 }),
+    svg('path', { ...line, stroke: '#49a7e8', 'stroke-width': 3, d: 'M36 14c6 1 6 7 2 8M38 26h7M36 38c6-1 6-7 2-8' })
+  ],
+  // A roll of tape with its loose end.
+  tape: () => [
+    svg('path', { ...line, fill: '#f4f3ee', d: 'M20 40h24l-3-4 3-4H28z' }),
+    svg('circle', { ...line, fill: '#e0453a', cx: 20, cy: 24, r: 16 }),
+    svg('circle', { ...line, fill: '#f4f3ee', cx: 20, cy: 24, r: 8 })
   ]
 };
 
 /** The picture of a booster (decoration: its name always stands beside it or in the button's label). */
 export function boosterIcon(kind: BoosterKind): SVGSVGElement {
   return svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false', 'data-booster': kind }, ...DRAWINGS[kind]());
+}
+
+const wheel = (cx: number, r: number) => [svg('circle', { fill: '#1b1c20', cx, cy: 47 - r, r }), svg('circle', { fill: '#c9ced6', cx, cy: 47 - r, r: r * 0.42 })];
+/** Side views on a 96 × 48 field, front to the right; `colour` is the body's. */
+const CARS: Readonly<Record<CarId, (colour: string) => SVGElement[]>> = {
+  buggy: (colour) => [
+    svg('path', { ...line, d: 'M22 26l14-16h20l10 14' }),
+    svg('path', { ...line, fill: colour, d: 'M12 34l4-10 30-4 38 10-2 6H14z' }),
+    svg('path', { ...line, d: 'M20 24v-9M12 15h16' }),
+    ...wheel(24, 11),
+    ...wheel(74, 9)
+  ],
+  racer: (colour) => [
+    svg('path', { ...line, fill: '#2b2e33', d: 'M36 26l10-9h16l8 10z' }),
+    svg('path', { ...line, fill: colour, d: 'M8 38V28l24-4 38 2 20 8v4z' }),
+    svg('path', { ...line, fill: colour, d: 'M6 16h16v4H6zM12 20l2 8' }),
+    ...wheel(24, 9),
+    ...wheel(74, 8)
+  ],
+  truck: (colour) => [
+    svg('path', { ...line, fill: '#bfe3f5', d: 'M44 20l4-12h14l8 12z' }),
+    svg('path', { ...line, fill: colour, d: 'M8 32V20h38l2-12h2v12h20l16 4v8z' }),
+    ...wheel(24, 13),
+    ...wheel(72, 13)
+  ]
+};
+
+/** The picture of a car (decoration: its name stands beside it). */
+export function carIcon(car: CarId, colour: string): SVGSVGElement {
+  return svg('svg', { viewBox: '0 0 96 48', 'aria-hidden': 'true', focusable: 'false', 'data-car': car }, ...CARS[car](colour));
 }

@@ -79,7 +79,7 @@ export const BUILDING_SITE: Environment = {
         [[18.6, 16.2], [14.6, 16.2], 'gravel'], [[13.6, 16.2], [9, 16.2], 'floor'], [[1.9, 12.6], [1.9, 4.4], 'floor']
       ],
       obstacles: [[[16.9, 1.7], 0.12, 0.28]],
-      pads: [[[7.2, 1.7], 'spring', 'turbo', 'rocket'], [[12.9, 9], 'oil', 'rocket', 'turbo'], [[17.6, 12.8], 'turbo', 'oil', 'spring'], [[1.9, 14], 'rocket', 'spring', 'oil']]
+      pads: [[[7.2, 1.7], 'spring', 'turbo', 'rocket'], [[12.9, 9], 'spikes', 'rocket', 'turbo'], [[17.6, 12.8], 'turbo', 'tape', 'spring'], [[1.9, 14], 'fan', 'bumper', 'oil']]
     })
   ],
   makeshift: {
