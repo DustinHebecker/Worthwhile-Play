@@ -1,7 +1,11 @@
 /* Weight & Balance. Scoped under .wp-balance with logical properties (RTL-safe). The scene and its step controls are
    LTR in every locale (left and right mean the picture's left and right); everything else follows the page direction.
    Meaning is carried by words, numbers, arrows and patterns, never by colour alone. */
-.wp-balance { display: grid; gap: 0.75rem; max-width: 66rem; margin-inline: auto; min-width: 0; overflow-wrap: anywhere; }
+.wp-balance {
+  display: grid; gap: 0.75rem; max-width: 66rem; margin-inline: auto; min-width: 0; overflow-wrap: anywhere;
+  /* The view is rebuilt on every change: the browser must not pick a new scroll anchor in it and move the page. */
+  overflow-anchor: none;
+}
 .wp-balance .bl-main { display: grid; gap: 0.8rem; min-width: 0; }
 .wp-balance p { margin: 0; }
 .wp-balance h2 { margin: 0; font-size: 1.2rem; line-height: 1.35; }
@@ -9,6 +13,8 @@
 .wp-balance .bl-progress, .wp-balance .bl-muted, .wp-balance .bl-where { color: var(--wp-muted); font-size: 0.95rem; }
 .wp-balance button, .wp-balance select { min-height: var(--wp-touch, 44px); min-width: var(--wp-touch, 44px); font-size: 1rem; }
 .wp-balance .bl-primary { font-weight: 700; }
+/* Empty while a dragged part is outside the picture: it keeps its line, or the page would get shorter and jump. */
+.wp-balance .bl-where { line-height: 1.5; min-block-size: 1.5em; }
 .wp-balance .bl-actions, .wp-balance .bl-steps, .wp-balance .bl-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .wp-balance .bl-layout { display: grid; gap: 0.8rem; min-width: 0; }
 @media (min-width: 48rem) {
