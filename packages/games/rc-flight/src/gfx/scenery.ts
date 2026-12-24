@@ -3,9 +3,9 @@ import type { BufferGeometry} from 'three';
 import { BoxGeometry, Color, ExtrudeGeometry, Shape } from 'three';
 import { clamp } from '../math';
 import type { PlaceDef } from '../place';
-import type { Batch} from './batch';
-import { ball, bar, clump, drum, hull, softBox, spike } from './batch';
-import { hash, noise } from './textures';
+import type { Batch} from '@wp/scene3d/batch';
+import { ball, bar, clump, drum, hull, softBox, spike } from '@wp/scene3d/batch';
+import { hash, noise } from '@wp/scene3d/textures';
 
 const mix = (a: number, b: number, t: number): number => {
   let c = 0;

@@ -2,7 +2,7 @@
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
 import { clamp, length, sub, type Vec3 } from '../math';
-import { noise } from '../gfx/textures';
+import { noise } from '@wp/scene3d/textures';
 import type { PlaceDef, Thing } from '../place';
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);

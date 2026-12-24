@@ -7,7 +7,8 @@ import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } fro
 import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boosters';
 import { CAR_COLOURS, carSpec } from './cars';
-import { createFullScreen } from './fullscreen';
+import { audioConstructor, createRaceAudio, SAMPLE_MS, SOUND_LEVELS, type SoundLevel } from './audio';
+import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { boosterIcon } from './icons';
 import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
@@ -15,6 +16,7 @@ import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { cruise, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceState } from './rules';
 import { DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from './setup';
+import { frameOf, soundsBetween } from './sound';
 import { addRecord, NO_STATS, readStats, recordOf, type Stats } from './stats';
 import { TIP_TICKS, whereIs } from './mishap';
 import { groundHeight, groundVelocity, levelAt, surfaceAt, windowOf } from './track';
@@ -29,6 +31,8 @@ export interface RcDeps {
   readonly createRenderer?: typeof createRaceRenderer;
   readonly schedule?: (fn: (now: number) => void) => number;
   readonly cancel?: (id: number) => void;
+  /** The audio context's constructor (default: the browser's). */
+  readonly audio?: ReturnType<typeof audioConstructor>;
 }
 
 /** Ticks between throttled saves while driving (2 s). */
@@ -141,6 +145,15 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let bestBefore: number | null = null;
   /** The start menu is shown instead of the race. */
   let inMenu = false;
+  let soundLevel: SoundLevel = prefString('sound', SOUND_LEVELS, 'normal');
+  let musicLevel: SoundLevel = prefString('music', SOUND_LEVELS, 'off');
+  const audio = createRaceAudio(deps.audio ?? audioConstructor(), soundLevel, musicLevel);
+  /** The last tick's two states: what motors and tyres sound like is read from them. */
+  let heardStep: readonly [RaceState, RaceState] | null = null;
+  const listen = (before: RaceState, now: RaceState) => {
+    heardStep = [before, now];
+    audio.play(soundsBetween(before, now));
+  };
   let camera: CameraMode = prefString('camera', CAMERAS, context.reducedMotion ? 'high' : 'chase');
   let quality: QualityPref = prefString('quality', QUALITIES, 'auto');
   /** Auto quality: frame times of the first seconds of driving decide (once per renderer). */
@@ -168,7 +181,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const pauseBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'pause' }, t('button.pause'));
   const cameraBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'camera' });
   const qualityBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'quality' });
-  const tools = h('div', { class: 'wp-rcr__tools' }, pauseBtn, cameraBtn, qualityBtn);
+  const soundBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'sound' });
+  const musicBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'music' });
+  const tools = h('div', { class: 'wp-rcr__tools' }, pauseBtn, cameraBtn, qualityBtn, soundBtn, musicBtn);
 
   /* Touch: the whole picture steers (left and right half) and brakes (bottom edge); throttle is automatic. */
   const fingers = new Fingers();
@@ -258,6 +273,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
 
   /** Graphics and view can be chosen before the race, too; the buttons beside the picture change them while driving. */
   const display: readonly DisplayChoice[] = [
+    { id: 'sound', legend: t('setting.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
+    { id: 'music', legend: t('setting.music'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`music.${value}`) })), get: () => musicLevel, set: (v) => setMusic(v as SoundLevel) },
     { id: 'camera', legend: t('setting.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('setting.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
     { id: 'fullscreen', legend: t('setting.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`fullscreen.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
@@ -272,6 +289,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       context.requestSave();
     },
     start: () => {
+      audio.wake();
       inMenu = false;
       fillScreen();
       // With a keyboard this is enough: straight to the countdown. By touch the picture changes to full screen and the
@@ -419,6 +437,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const renderTools = () => {
     cameraBtn.textContent = t('button.camera', { name: t(`camera.${camera}`) });
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
+    soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
+    musicBtn.textContent = t('button.music', { name: t(`music.${musicLevel}`) });
     pauseBtn.disabled = !(state.phase === 'running' || state.phase === 'countdown') || paused;
     pauseIcon.hidden = pauseBtn.disabled;
   };
@@ -545,13 +565,16 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const advance = () => {
     if (after) {
       prev = poses(after);
+      const was = after;
       after = cruise(after);
+      listen(was, after);
       rolled += DT;
       return;
     }
     const before = state;
     prev = poses(state);
     state = step(state, input());
+    listen(before, state);
     const was = playerOf(before).boost;
     const now = playerOf(state).boost;
     // A press while the car spins from a hit (or a spring in the air) cannot act yet. It waits for the booster it was meant
@@ -612,7 +635,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     last = now;
     // Continuing by touch: hands and eyes need a moment before the race moves again.
     if (resumeIn > 0) {
+      const number = Math.ceil(resumeIn);
       resumeIn = Math.max(0, resumeIn - dt);
+      if (Math.ceil(resumeIn) !== number || resumeIn + dt >= RESUME_SECONDS) audio.play([{ id: resumeIn > 0 ? 'count' : 'go', level: 0.8, pan: 0 }]);
       renderOverlay();
       draw();
       if (shouldRun()) frame = schedule(tick);
@@ -640,7 +665,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     renderOverlay();
     renderTools();
     draw();
+    if (heardStep) audio.update(frameOf(...heardStep));
     if (shouldRun()) frame = schedule(tick);
+    // The cars have rolled out behind the results.
+    else audio.rest(true);
   };
   const run = () => {
     if (frame || !shouldRun()) return;
@@ -655,6 +683,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /* ---------- Actions ---------- */
   const begin = () => {
     if (state.phase !== 'ready') return;
+    audio.wake();
     fillScreen();
     state = startCountdown(state);
     context.requestSave();
@@ -666,6 +695,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     if (paused || !(state.phase === 'running' || state.phase === 'countdown')) return;
     paused = true;
     resumeIn = 0;
+    audio.rest();
     stop();
     clearHeld();
     context.requestSave();
@@ -675,6 +705,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const unpause = () => {
     if (!paused) return;
+    audio.wake();
     fillScreen();
     paused = false;
     restored = false;
@@ -710,6 +741,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     } else if (keyOf(e) === 'f') {
       fullIcon.click();
       e.preventDefault();
+    } else if (keyOf(e) === 'm') {
+      muteAll();
+      e.preventDefault();
     } else if (keyOf(e) === 'c') {
       cycleCamera();
       e.preventDefault();
@@ -728,9 +762,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const onBlur = () => clearHeld();
   const onVisibility = () => {
-    if (typeof document !== 'undefined' && document.hidden) pauseRace();
-    // Back again after the finish: the cars roll on and the results appear.
-    else if (after) run();
+    if (typeof document !== 'undefined' && document.hidden) {
+      pauseRace();
+      audio.rest();
+    } else if (after) {
+      // Back again after the finish: the cars roll on and the results appear.
+      audio.wake();
+      run();
+    }
   };
   root.addEventListener('keydown', onKeyDown);
   root.addEventListener('keyup', onKeyUp);
@@ -763,6 +802,44 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     ensureRenderer();
     draw();
   });
+  /** What M brings back: sound and music as they were before it silenced both. */
+  let before: readonly [SoundLevel, SoundLevel] = [soundLevel === 'off' && musicLevel === 'off' ? 'normal' : soundLevel, musicLevel];
+  const keep = () => {
+    if (soundLevel !== 'off' || musicLevel !== 'off') before = [soundLevel, musicLevel];
+    context.preferences?.set('sound', soundLevel);
+    context.preferences?.set('music', musicLevel);
+    renderTools();
+    audio.wake();
+  };
+  /** While nothing moves, a choice is heard for a moment and then it is silent again. */
+  const idle = () => inMenu || !shouldRun();
+  const setSound = (next: SoundLevel) => {
+    soundLevel = next;
+    audio.setLevel(soundLevel);
+    keep();
+    audio.play([{ id: 'pickup', level: 1, pan: 0 }]);
+    if (idle()) audio.rest(true);
+  };
+  const setMusic = (next: SoundLevel) => {
+    musicLevel = next;
+    audio.setMusic(musicLevel);
+    keep();
+    if (!idle()) return;
+    audio.setPlace(environmentOf(state.track).id, state.seed);
+    audio.sample();
+    audio.rest(true, SAMPLE_MS);
+  };
+  const muteAll = () => {
+    const silent = soundLevel === 'off' && musicLevel === 'off';
+    [soundLevel, musicLevel] = silent ? before : ['off', 'off'];
+    audio.setLevel(soundLevel);
+    audio.setMusic(musicLevel);
+    keep();
+    if (idle()) audio.rest(true);
+  };
+  const following = (level: SoundLevel) => SOUND_LEVELS[(SOUND_LEVELS.indexOf(level) + 1) % SOUND_LEVELS.length] as SoundLevel;
+  soundBtn.addEventListener('click', () => setSound(following(soundLevel)));
+  musicBtn.addEventListener('click', () => setMusic(following(musicLevel)));
   pauseBtn.addEventListener('click', () => pauseRace());
 
   const show = (next: RaceState, opts: { paused: boolean; restored: boolean; menu?: boolean }) => {
@@ -780,8 +857,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     reported = state.phase === 'finished';
     overlayKey = '';
     clearHeld();
-    if (inMenu) menu.show('home');
-    else {
+    heardStep = null;
+    if (inMenu) {
+      audio.rest(true);
+      menu.show('home');
+    } else {
+      audio.setPlace(environmentOf(state.track).id, state.seed);
       menu.hide();
       ensureRenderer();
     }
@@ -809,8 +890,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     serialize: () => clone(state),
     pause() {
       pauseRace();
+      audio.rest();
     },
     resume() {
+      if (after) audio.wake();
       // The player resumes a paused race explicitly (Continue); nothing restarts by itself.
       renderAll();
     },
@@ -821,6 +904,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     dispose() {
       stop();
       menu.hide();
+      audio.dispose();
       full.dispose();
       resizeObserver?.disconnect();
       root.removeEventListener('keydown', onKeyDown);

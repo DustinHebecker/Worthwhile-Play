@@ -2,7 +2,7 @@
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import { boundOf, distanceTo, type Solid } from './solids';
 import type { Gate } from './course';
-import type { Look } from './gfx/textures';
+import type { Look } from '@wp/scene3d/textures';
 
 export type Paint = { readonly look: Look; readonly colour: number };
 export interface Thing extends Paint {

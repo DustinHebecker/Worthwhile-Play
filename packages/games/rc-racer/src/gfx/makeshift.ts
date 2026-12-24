@@ -7,9 +7,9 @@ import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import type { BorderItem, Carrier, Deck, Environment, Makeshift } from '../environments';
 import { sampleOf, type Pos } from '../plan';
 import { levelAt, type CompiledTrack, type Vec2 } from '../track';
-import { bar, Batch, softBox } from './batch';
+import { bar, Batch, softBox } from '@wp/scene3d/batch';
 import { pile, put, shade } from './props';
-import { hash } from './textures';
+import { hash } from '@wp/scene3d/textures';
 
 /** Road this high above the ground needs something to stand on, m. */
 const RAISED = 0.02;

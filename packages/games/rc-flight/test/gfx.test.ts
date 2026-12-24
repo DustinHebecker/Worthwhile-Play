@@ -1,6 +1,6 @@
 import { Box3, Mesh, MeshBasicMaterial, type Group } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Batch } from '../src/gfx/batch';
+import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
 import { addGround, addPilot, addPlants, addThings } from '../src/gfx/scenery';
 import { distanceTo } from '../src/solids';

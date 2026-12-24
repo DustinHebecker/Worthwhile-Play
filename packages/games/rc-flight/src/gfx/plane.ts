@@ -1,8 +1,8 @@
 /** The model aircraft, built from cross-sections, bars and turned shapes. Nose along +x, up along +y, right wing along +z. */
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial, DoubleSide, type Material } from 'three';
 import type { PlaneId, PlaneSpec } from '../planes';
-import { ball, bar, Batch, drum, hull, softBox, spike } from './batch';
-import type { Look } from './textures';
+import { ball, bar, Batch, drum, hull, softBox, spike } from '@wp/scene3d/batch';
+import type { Look } from '@wp/scene3d/textures';
 
 export interface PlaneModel {
   readonly root: Group;

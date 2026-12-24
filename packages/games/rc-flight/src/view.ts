@@ -5,7 +5,7 @@
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
-import { createFullScreen } from './fullscreen';
+import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
 import { length, sub } from './math';

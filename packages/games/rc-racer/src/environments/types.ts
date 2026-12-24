@@ -1,4 +1,4 @@
-import type { Look } from '../gfx/textures';
+import type { Look } from '@wp/scene3d/textures';
 import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 

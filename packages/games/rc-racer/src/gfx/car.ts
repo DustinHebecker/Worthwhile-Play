@@ -5,8 +5,8 @@
 import { BoxGeometry, Group, type Material } from 'three';
 import type { CarSpec } from '../cars';
 import { STANDARD_MODS, type Mods } from '../garage';
-import { ball, bar, Batch, drum, hull, softBox, turned } from './batch';
-import type { Look } from './textures';
+import { ball, bar, Batch, drum, hull, softBox, turned } from '@wp/scene3d/batch';
+import type { Look } from '@wp/scene3d/textures';
 
 export interface CarModel {
   readonly root: Group;

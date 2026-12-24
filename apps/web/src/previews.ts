@@ -689,7 +689,7 @@ export const MIRRORED: ReadonlySet<string> = new Set(['ambiguity-detector', 'aud
 const FALLBACK = () => C(28, 34, 11, 'a') + R(40, 22, 22, 22, 'o', 3) + tri(74, 36, 11, 'i');
 
 /** Games whose card shows a picture rendered by the game itself instead of a drawing (see the header comment). */
-export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense', 'hold-the-line', 'adventure-a', 'adventure-b', 'adventure-c', 'adventures', 'rc-racer']);
+export const PHOTOS: ReadonlySet<string> = new Set(['relay-command', 'card-quest', 'tower-defense', 'hold-the-line', 'adventure-a', 'adventure-b', 'adventure-c', 'adventures', 'rc-racer', 'rc-flight']);
 
 /** Same-origin URL of a game's preview photo, under the app's base URL (works at any deploy path and offline). */
 export const photoUrl = (id: string, scheme: 'light' | 'dark'): string => `${import.meta.env.BASE_URL}previews/${id}-${scheme}.webp`;

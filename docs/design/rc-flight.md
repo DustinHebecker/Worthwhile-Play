@@ -1,7 +1,7 @@
 # RC Flyer — design
 
-Status: P0 (concept, flight model, flyable prototype) in review (#192); P1 (timed mode, three aircraft, gamepad, menu) built on top. Package `packages/games/rc-flight`, game id `rc-flight`.
-Decision record: `docs/adr/0023-rc-flight.md` (Proposed).
+Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)
 
@@ -130,9 +130,8 @@ gusts carry more information than a motor. A drone-like whine was rejected for R
 
 ## 12. Code that could serve RC-Racer too
 
-`gfx/textures.ts`, `gfx/sky.ts` and `fullscreen.ts` are unchanged copies from RC-Racer; `gfx/batch.ts` has one addition (texture scale).
-Alike but not equal: renderer set-up (materials, sky, quality steps), `keyOf`, automatic graphics. A shared package is the
-orchestrator's decision; until then the copies stay in files of their own.
+Textures, sky, batching and full screen are in `packages/scene3d` and serve both games (ADR 0023). Alike but not equal, and therefore
+still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, automatic graphics.
 
 ## 13. P1 as built (2026-12-24)
 
