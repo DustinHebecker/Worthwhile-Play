@@ -288,3 +288,35 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   if (await page.getByTestId('continue').isVisible()) await page.getByTestId('continue').click();
   await expect(id(page, 'choose-track').locator('input[value="garden-3"]')).toBeChecked();
 });
+
+test('rc-racer: sound begins with the press on Start only, rests in a pause, and stays off when switched off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const made: AudioContext[] = [];
+    Object.assign(window, { madeAudio: made });
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(o?: AudioContextOptions) {
+        super(o);
+        made.push(this);
+      }
+    };
+  });
+  const audio = () => page.evaluate(() => (window as unknown as { madeAudio: AudioContext[] }).madeAudio.map((c) => c.state));
+  await page.goto('/games/rc-racer');
+  await expect(id(page, 'menu')).toBeVisible();
+  expect(await audio()).toEqual([]);
+  await startFromMenu(page, { mode: 'time', laps: 3, autoThrottle: true });
+  await expect.poll(audio).toEqual(['running']);
+  await raceStarts(page);
+  await page.keyboard.press('p');
+  await expect(id(page, 'continue-race')).toBeVisible();
+  await expect.poll(audio).toEqual(['suspended']);
+  await page.keyboard.press('m');
+  await expect(id(page, 'sound')).toHaveText('Sound: Off');
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await id(page, 'continue-race').click();
+  await expect(id(page, 'overlay')).toBeHidden(SLOW);
+  await expect(id(page, 'sound')).toHaveText('Sound: Off');
+  expect(await audio()).toEqual([]);
+});
