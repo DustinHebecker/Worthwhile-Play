@@ -557,3 +557,29 @@ passend zu ihrer Umgebung vergleichbares."
 - **Tests**: `makeshift.test.ts` checks height, slopes, falling, obstacles (property), driving line and, for every makeshift place,
   width, length, headroom, slopes, room beside obstacles and rows without gaps.
 - The other seven places follow in the same way.
+
+## 27. R13 as built (2026-12-24): makeshift tracks everywhere
+
+Owner, 2026-12-24: "Bei den anderen Strecken entsprechend passend zu ihrer Umgebung vergleichbares." The other seven places in the
+way of §26. Each has something to climb or jump off, to pass under and to drive around, and a border of its own things.
+
+| Place | Over | Under | Around | Border |
+| --- | --- | --- | --- | --- |
+| Garden | plank on the patio, bridge over the pond | garden table | gnome | stones, pots, logs, bricks |
+| Bathroom | bath boards | wash stand | rubber duck | towels, bottles, paper rolls, sponges |
+| Building site | stack of pallets, off its edge | scaffold | mortar bucket | bricks, sacks, slabs, planks, cones |
+| Street | kerb, off its edge | parked car | football | boxes, kerb stones, cans, crates |
+| Attic | old books, sea chest | dining table | globe | boxes, suitcases, books, baskets |
+| Field | board, row of bales | hay wagon | big pumpkin | straw, logs, stones, pumpkins |
+| Factory | loading ramp, off its edge, metal sheet | machine | drum | crates, drums, pipes |
+
+- **Size**: laps of 54–71 m, road 1.7–1.9 m wide, pace 0.80–0.88. The reference driver needs 12–16 s a lap and touches nothing.
+- **Special ground stays**: gravel, puddles, bath mat, sand and plywood, wet leaves, dust, mud, two conveyor belts. Kerb stones that
+  narrow the road (street, attic, field) are gone with the old layouts; obstacles take their part.
+- **Shared parts** (`environments/things.ts`): fences, table legs, rows, and groups of props taken from the first layouts, moved and
+  scaled. Seven new shapes: bottle, paper roll, towels, flower pot, sack, suitcase, pumpkin.
+- **Retuned for longer straights**: truck top speed 6.0 → 6.2 m/s; short gearing × 1.15 / 0.972, long × 0.86 / 1.028 (were
+  × 1.12 / 0.95 and × 0.9 / 1.08). Before, long gearing was quicker on every track, for the truck by 2.4 % on average.
+- **Old layouts**: all eight are `legacy` in `environments/old/`; saved races resume there. A truck or changed gearing in such a race
+  drives with the new values.
+- **Size of the file**: 233 kB gzip (was 212).

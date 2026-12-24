@@ -1,0 +1,36 @@
+/** Helpers that write recurring things of the places as props (data in, data out). */
+import type { Prop } from './types';
+
+/**
+ * The props whose middle lies in a rectangle [x0, y0, x1, y1], as one object: scaled and moved so that the rectangle's middle
+ * stands at `to`.
+ */
+export function group(props: readonly Prop[], [x0, y0, x1, y1]: readonly [number, number, number, number], to: readonly [number, number], scale = 1): Prop[] {
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return props
+    .filter((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1)
+    .map((p) => ({ ...p, x: r(to[0] + (p.x - (x0 + x1) / 2) * scale), y: r(to[1] + (p.y - (y0 + y1) / 2) * scale), w: r(p.w * scale), d: r(p.d * scale), h: r(p.h * scale), ...(p.z === undefined ? {} : { z: r(p.z * scale) }) }));
+}
+
+/** Four legs under the corners of a rectangle. */
+export const legs = ([x0, y0, x1, y1]: readonly [number, number, number, number], h: number, size: number, look: Pick<Prop, 'colour' | 'look'>): Prop[] =>
+  [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => ({ shape: 'box', x: (x as number) + (x === x0 ? size / 2 : -size / 2), y: (y as number) + (y === y0 ? size / 2 : -size / 2), w: size, d: size, h, ...look }));
+
+/** `n` copies in a row, `step` apart along x and y; each gets its number (to vary colour or height). */
+export const row = (n: number, make: (i: number) => Prop, dx: number, dy: number): Prop[] =>
+  Array.from({ length: n }, (_, i) => {
+    const p = make(i);
+    return { ...p, x: Math.round((p.x + i * dx) * 1000) / 1000, y: Math.round((p.y + i * dy) * 1000) / 1000 };
+  });
+
+/** A paling fence along x or y: two rails and pales. */
+export function fence(x: number, y: number, long: number, along: 'x' | 'y'): Prop[] {
+  const flat = along === 'x';
+  const rail = (z: number): Prop => ({ shape: 'box', x: flat ? x + long / 2 : x, y: flat ? y : y + long / 2, z, w: flat ? long : 0.07, d: flat ? 0.07 : long, h: 0.11, colour: 0x8f6a44, look: 'wood' });
+  const n = Math.floor(long / 0.46);
+  const pale = (i: number): Prop => ({ shape: 'box', x: flat ? x + 0.23 : x, y: flat ? y : y + 0.23, w: flat ? 0.3 : 0.045, d: flat ? 0.045 : 0.3, h: i % 2 ? 1.1 : 1.04, colour: i % 3 ? 0xa47c52 : 0x9a7248, look: 'wood' });
+  return [rail(0.24), rail(0.74), ...row(n, pale, flat ? 0.46 : 0, flat ? 0 : 0.46)];
+}
+
+/** Three booster pads across the road, left to right. */
+export const pads = (sample: number, kinds: readonly ['turbo' | 'spring' | 'oil' | 'rocket', 'turbo' | 'spring' | 'oil' | 'rocket', 'turbo' | 'spring' | 'oil' | 'rocket'], apart = 0.5) => kinds.map((kind, i) => ({ sample, offset: (1 - i) * apart, kind }));

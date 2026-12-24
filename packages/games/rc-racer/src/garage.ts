@@ -46,8 +46,8 @@ const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseS
 };
 const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number }>> = {
   standard: { accel: 1, top: 1 },
-  short: { accel: 1.12, top: 0.95 },
-  long: { accel: 0.9, top: 1.08 }
+  short: { accel: 1.15, top: 0.972 },
+  long: { accel: 0.86, top: 1.028 }
 };
 const WEIGHT: Readonly<Record<Mods['weight'], { readonly mass: number; readonly grip: number; readonly accel: number; readonly response: number }>> = {
   standard: { mass: 1, grip: 1, accel: 1, response: 1 },

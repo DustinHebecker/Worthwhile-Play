@@ -193,14 +193,14 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       const r = w / 2;
       b.add(softBox(w, h * 0.06, d, 0.01), 'plain', shade(colour, 0.8), { at: [0, h * 0.03, 0] });
       const ring = (a: number) => r * 0.72 * (1 - a) + 0.015;
-      for (const [a, c, white] of [[0.05, 0.36, false], [0.36, 0.52, true], [0.52, 0.7, false], [0.7, 0.8, true], [0.8, 1, false]] as const) b.add(turned([[ring(a), a * h], [ring(c), c * h]], 26), 'plain', white ? 0xf7f5ee : colour);
+      for (const [a, c, white] of [[0.05, 0.36, false], [0.36, 0.52, true], [0.52, 0.7, false], [0.7, 0.8, true], [0.8, 1, false]] as const) b.add(turned([[ring(a), a * h], [ring(c), c * h]], fine ? 26 : 12), 'plain', white ? 0xf7f5ee : colour);
       b.add(drum(0.017, 0.004, 14, 0.001), 'plain', shade(colour, 0.6), { at: [0, h, 0] });
       return;
     }
     case 'barrel': {
       const r = w / 2;
       const hoop = (y: number) => [[r * 0.95, y - h * 0.03], [r, y - h * 0.012], [r, y + h * 0.012], [r * 0.95, y + h * 0.03]] as const;
-      b.add(turned([[0, 0.01], [r * 0.93, 0.01], [r, 0], [r, h * 0.03], ...hoop(h * 0.34), ...hoop(h * 0.67), [r, h * 0.97], [r, h], [r * 0.93, h * 0.985], [0, h * 0.985]], 32), look === 'plain' ? 'gloss' : look, colour);
+      b.add(turned([[0, 0.01], [r * 0.93, 0.01], [r, 0], [r, h * 0.03], ...hoop(h * 0.34), ...hoop(h * 0.67), [r, h * 0.97], [r, h], [r * 0.93, h * 0.985], [0, h * 0.985]], fine ? (w < 0.4 ? 22 : 32) : 12), look === 'plain' ? 'gloss' : look, colour);
       b.add(drum(r * 0.14, 0.02, 12), 'metal', 0xc7ccd1, { at: [r * 0.5, h * 0.99, 0] });
       return;
     }
@@ -208,14 +208,15 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       const r = h / 2;
       const long = p.axis === 'x' ? w : d;
       b.within({ at: [0, r, 0], turn: lying(p.axis ?? 'x') }, () => {
-        b.add(drum(r, long, 32, r * 0.1), 'straw', colour, {}, (x, y, z) => 0.86 + 0.28 * hash(Math.round(x * 30), Math.round(y * 30) + Math.round(z * 30) * 7, seed));
-        for (const k of [-0.3, 0, 0.3]) b.add(turned([[r * 1.002, k * long - 0.006], [r * 1.01, k * long], [r * 1.002, k * long + 0.006]], 32), 'plain', 0x4a7fb5);
-        for (const s of [-1, 1]) for (const k of [0.75, 0.5, 0.25]) b.add(turned([[r * k, (s * long) / 2 + s * 0.004], [r * k - 0.02, (s * long) / 2 + s * 0.012], [r * k - 0.04, (s * long) / 2 + s * 0.004]], 28), 'straw', shade(colour, 0.8));
+        const n = fine ? 32 : 14;
+        b.add(drum(r, long, n, r * 0.1), 'straw', colour, {}, (x, y, z) => 0.86 + 0.28 * hash(Math.round(x * 30), Math.round(y * 30) + Math.round(z * 30) * 7, seed));
+        for (const k of [-0.3, 0, 0.3]) b.add(turned([[r * 1.002, k * long - 0.006], [r * 1.01, k * long], [r * 1.002, k * long + 0.006]], n), 'plain', 0x4a7fb5);
+        if (fine) for (const s of [-1, 1]) for (const k of [0.75, 0.5, 0.25]) b.add(turned([[r * k, (s * long) / 2 + s * 0.004], [r * k - 0.02, (s * long) / 2 + s * 0.012], [r * k - 0.04, (s * long) / 2 + s * 0.004]], 28), 'straw', shade(colour, 0.8));
       });
       return;
     }
     case 'heap':
-      b.add(clump(w / 2, seed, 3, 0.05), look, colour, { scale: [1, h / (w / 2), d / w] });
+      b.add(clump(w / 2, seed, fine ? (w < 0.5 ? 2 : 3) : 1, 0.05), look, colour, { scale: [1, h / (w / 2), d / w] });
       return;
     case 'pile':
       pile(b, w, h, d, seed);
@@ -223,6 +224,63 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     case 'teddy':
       teddy(b, w, h, colour);
       return;
+    case 'bottle': {
+      const r = w / 2;
+      const n = fine ? 18 : 10;
+      b.add(turned([[0, 0], [r * 0.9, 0], [r, h * 0.05], [r, h * 0.6], [r * 0.45, h * 0.76], [r * 0.4, h * 0.8]], n), 'gloss', colour, { scale: [1, 1, d / w] });
+      b.add(drum(r * 0.5, h * 0.2, n, r * 0.06), 'gloss', 0xf4f3ee, { at: [0, h * 0.9, 0] });
+      b.add(turned([[r * 1.01, h * 0.18], [r * 1.02, h * 0.2], [r * 1.02, h * 0.48], [r * 1.01, h * 0.5]], n), 'plain', shade(colour, 1.9), { scale: [1, 1, d / w] });
+      return;
+    }
+    case 'roll': {
+      // A roll of paper on its end, its cardboard core showing.
+      const r = w / 2;
+      const n = fine ? 22 : 12;
+      b.add(turned([[r * 0.3, 0], [r, 0], [r, h], [r * 0.3, h], [r * 0.3, 0]], n), 'fabric', colour);
+      b.add(turned([[r * 0.24, 0], [r * 0.3, 0], [r * 0.3, h * 1.004], [r * 0.24, h * 1.004], [r * 0.24, 0]], n), 'plain', 0xb58a5a);
+      return;
+    }
+    case 'towel': {
+      // Folded towels on top of each other.
+      const n = Math.max(1, Math.round(h / 0.07));
+      const tones = [0xe58f65, 0x7fb7d9, 0xf4f1ea, 0x8a6fb0, 0x7fbf9a];
+      for (let i = 0; i < n; i++) b.add(fine ? softBox(w * (1 - i * 0.02), h / n, d * (1 - i * 0.02), (h / n) * 0.4) : new BoxGeometry(w * (1 - i * 0.02), (h / n) * 0.95, d), 'fabric', tones[(seed + i) % tones.length] as number, { at: [0, ((i + 0.5) * h) / n, 0], turn: [0, (hash(i, 19, seed) - 0.5) * 0.12, 0] });
+      return;
+    }
+    case 'pot': {
+      // A flower pot; what grows in it depends on its place in the row.
+      const r = w / 2;
+      const n = fine ? 18 : 10;
+      const clay = h * 0.5;
+      b.add(turned([[0, 0.002], [r * 0.62, 0], [r * 0.86, clay * 0.78], [r, clay * 0.8], [r, clay], [r * 0.85, clay], [r * 0.82, clay * 0.9], [0, clay * 0.9]], n), 'plaster', colour);
+      b.add(clump(r * 0.92, seed, fine ? 2 : 1, 0.2), 'foliage', [0x4f9d4a, 0x6fae4e, 0x3f8a4a][seed % 3] as number, { at: [0, clay + r * 0.6, 0], scale: [1, Math.max(0.4, (h - clay) / (r * 1.9)), 1] });
+      if (seed % 2) for (let i = 0; i < 5; i++) b.add(ball(r * 0.2, 8, 6), 'plain', [0xe85a7a, 0xf2c230, 0xf4f1ea][seed % 3] as number, { at: [Math.cos(i * 1.26) * r * 0.55, clay + r * 1.15, Math.sin(i * 1.26) * r * 0.55] });
+      return;
+    }
+    case 'sack': {
+      // A filled sack lying on its side, tied at one end.
+      b.add(hull([{ x: -w / 2, lo: h * 0.3, hi: h * 0.6, half: d * 0.16, p: 2 }, { x: -w * 0.4, lo: 0, hi: h * 0.9, half: d * 0.42, p: 2.6 }, { x: 0, lo: 0, hi: h, half: d * 0.5, p: 2.6 }, { x: w * 0.34, lo: 0, hi: h * 0.9, half: d * 0.44, p: 2.6 }, { x: w * 0.43, lo: h * 0.25, hi: h * 0.6, half: d * 0.12, p: 2 }, { x: w * 0.5, lo: h * 0.2, hi: h * 0.72, half: d * 0.2, p: 2 }], fine ? 16 : 10), 'fabric', colour);
+      return;
+    }
+    case 'case': {
+      // A suitcase standing on its long side: straps, corners, handle.
+      const body = h * 0.88;
+      b.add(fine ? softBox(w, body, d, Math.min(0.03, d * 0.2)) : new BoxGeometry(w, body, d), 'wood', colour, { at: [0, body / 2, 0] });
+      for (const x of [-0.28, 0.28]) b.add(new BoxGeometry(w * 0.07, body * 1.012, d * 1.03), 'plain', shade(colour, 0.45), { at: [x * w, body / 2, 0] });
+      for (const x of [-1, 1]) b.add(bar([x * w * 0.1, body, 0], [x * w * 0.08, h * 0.97, 0], h * 0.02, 5), 'plain', 0x2f241c);
+      b.add(bar([-w * 0.09, h * 0.97, 0], [w * 0.09, h * 0.97, 0], h * 0.028, 6), 'plain', 0x2f241c);
+      return;
+    }
+    case 'pumpkin': {
+      const r = w / 2;
+      const ribs = 9;
+      for (let i = 0; i < ribs; i++) {
+        const a = (i / ribs) * Math.PI * 2;
+        b.add(ball(r * 0.46, fine ? 12 : 8, fine ? 10 : 6), 'gloss', shade(colour, 0.9 + (i % 2) * 0.16), { at: [Math.cos(a) * r * 0.52, h * 0.44, Math.sin(a) * r * 0.52], scale: [1, (h * 0.88) / (r * 0.92), 1] });
+      }
+      b.add(bar([0, h * 0.75, 0], [r * 0.12, h, r * 0.05], r * 0.09, 6), 'plain', 0x5f7a35);
+      return;
+    }
     case 'carton': {
       // A cardboard box, taped shut, its flaps a little open.
       b.add(new BoxGeometry(w, h * 0.97, d), 'plain', colour, { at: [0, h * 0.485, 0] }, (_x, y) => 0.9 + 0.1 * Math.min(1, y));
