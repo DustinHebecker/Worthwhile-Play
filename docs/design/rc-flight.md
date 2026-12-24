@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: P0 (concept, flight model, flyable prototype) in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: P0 (concept, flight model, flyable prototype) in review (#192); P1 (timed mode, three aircraft, gamepad, menu) built on top. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md` (Proposed).
 
 ## 0. Owner decisions so far (quoted)
@@ -31,8 +31,8 @@ left and right swapped when the aircraft comes towards one. That is hard, so the
 | Race (P2) | the same gates against 1–3 computer pilots, laps | player crosses the line |
 | Stunt (P2) | figures are recognised, named and scored | after the chosen time or by the player |
 
-**Gates** are flown through in order. Shape tells them apart, never colour alone: next gate = ring with an arrow, the one after = plain
-ring; an arrow at the edge of the picture and the distance in metres point to a gate out of view. A missed gate stays the next one;
+**Gates** are flown through in order. Shape tells them apart, never colour alone: next gate = thick hoop with dark points under red balloons, the one
+after = thin plain hoop; an arrow at the edge of the picture and the distance in metres point to a gate out of view. A missed gate stays the next one;
 there is no penalty beside the time lost.
 
 **Stunt scoring** must be explainable. A figure is recognised from the attitude's history (accumulated roll and pitch angle, height,
@@ -68,7 +68,7 @@ Six degrees of freedom at 60 Hz with two force steps per tick. World: x east, y 
   about 0.1 s instead of through moments of inertia — the main simplification.
 - **Tail** turns the nose into the airflow, **dihedral** rights a sideslip, a stalled wing drops on the lower side.
 - **Wind** is data of the place; gusts are sines whose phases come from the seed and whose time is the flight's clock.
-- Trainer: stall 6.3 m/s, cruise 11 m/s. Aircraft are data (`planes.ts`). Planned for P1: an aerobatic low-wing and a glider.
+- Trainer: stall 6.3 m/s, cruise 11 m/s. Aircraft are data (`planes.ts`), see §13.
 
 **Help** (`assisted`) moves the same control surfaces a player has; there is no second flight model.
 
@@ -103,7 +103,7 @@ view from behind is farther away and slower, propeller and ripples stand still. 
 
 ## 8. Save format
 
-`FlightState` version 1: seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
+`FlightState` version 2 (version 1 had no gates and no running clock; `migrateState` goes on with it as a free flight): seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
 (position, velocity, attitude, rates), throttle lever, ground contact, the last free spots, counts. Saved on pause, hidden page, after a
 mishap or landing and every 2 s. A restored flight is identical and paused; continuing counts down three seconds. Exact on the same
 browser engine, plausible elsewhere (`Math.sin` differs), as for RC-Racer.
@@ -133,3 +133,23 @@ gusts carry more information than a motor. A drone-like whine was rejected for R
 `gfx/textures.ts`, `gfx/sky.ts` and `fullscreen.ts` are unchanged copies from RC-Racer; `gfx/batch.ts` has one addition (texture scale).
 Alike but not equal: renderer set-up (materials, sky, quality steps), `keyOf`, automatic graphics. A shared package is the
 orchestrator's decision; until then the copies stay in files of their own.
+
+## 13. P1 as built (2026-12-24)
+
+| Aircraft | Character | Stall | Cruise | Bank with help | Course, computer pilot |
+| --- | --- | --- | --- | --- | --- |
+| Trainer | high wing, rights itself | 6.3 m/s | 11 m/s | 49° | 60 s |
+| Aerobat | low symmetric wing, strong motor, does not right itself | 6.4 | 13.5 | 60° | 48 s |
+| Glider | span 2 m, small motor, sinks little | 5.0 | 9 | 43° | 68 s |
+
+- **Times are kept per place and aircraft**, so no aircraft is the only sensible choice. Only flights through every gate count. The clock
+  starts with the throw and runs on during mishaps, which cost about 2.4 s and the way back.
+- **Course** (`course.ts`): gates with place, direction and radius; one counts when the middle of the aircraft goes through in its direction.
+  Between them runs a line whose bends are as round as circles. Trees keep away from it.
+- **Computer pilot** (`pilot.ts`): follows the line with the steady help and a player's sticks. In P1 it only tests courses (every aircraft,
+  no mishap) and will fly the races of P2.
+- **After the last gate** the time stands alone for 1.6 s, then results beside the aircraft, which circles over the field for 25 s.
+- **Menu**: mode and place with a picture drawn from the place's own data; aircraft and settings on pages of their own.
+- **Gamepad**: right stick flies, left stick moves the lever and the rudder, upper button changes the view; losing it pauses. Tested with
+  made-up gamepad data only, not with a real one.
+- **Tests per course**: room along the line, no bend tighter than 9 m, hoops touch nothing solid, flown by every aircraft.

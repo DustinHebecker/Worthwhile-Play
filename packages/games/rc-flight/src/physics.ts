@@ -102,8 +102,11 @@ export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number):
 
 /* ---------- Assistance ---------- */
 
-/** Steepest bank and climb the steady level flies, rad. */
-export const STEADY_BANK = 0.85;
+/** Pull of the propeller at full throttle and cruising speed, m/s², and the throttle that holds this speed in level flight. */
+export const pullOf = (s: PlaneSpec): number => s.thrust * (1 - s.cruise / s.pitchSpeed);
+export const holding = (s: PlaneSpec): number => (s.wing * s.cruise * s.cruise * dragOf(s, trimOf(s))) / pullOf(s);
+
+/** Steepest climb the steady level flies, rad. */
 export const STEADY_CLIMB = 0.5;
 
 /**
@@ -126,7 +129,7 @@ export function assisted(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, w
   let rollRate: number;
   let pitchRate: number;
   if (level === 'steady') {
-    rollRate = 3.2 * (clamp(sticks.roll, -1, 1) * STEADY_BANK - bank);
+    rollRate = 3.2 * (clamp(sticks.roll, -1, 1) * s.bank - bank);
     pitchRate = Math.abs(bend) * Math.abs(Math.sin(bank)) + 3 * (Math.max(minClimb, clamp(sticks.pitch, -1, 1) * STEADY_CLIMB) - climb) * (upright ? 1 / Math.max(0.5, Math.cos(bank)) : Math.max(0, Math.cos(bank)));
   } else {
     const flat = Math.cos(bank) > -0.2;
@@ -141,7 +144,7 @@ export function assisted(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, w
   pitchRate = clamp(pitchRate, path + 6 * (-top - attack), path + 6 * (top - attack));
   const yawRate = bend * Math.cos(bank) + s.fin * slip * flow - 1.5 * slip;
   // Enough thrust for the cruising speed, whatever the lever says (more is the player's choice). Lever at zero: motor off.
-  const need = sticks.throttle <= 0 ? 0 : clamp(0.32 + 0.14 * (s.cruise - speed) + Math.sin(pitchOf(axes)) * 1.05, 0, 1);
+  const need = sticks.throttle <= 0 ? 0 : clamp(holding(s) + 0.14 * (s.cruise - speed) + Math.sin(pitchOf(axes)) * (4.5 / pullOf(s)), 0, 1);
   return {
     roll: clamp((rollRate - s.dihedral * slip * flow) / (s.roll * grip), -1, 1),
     pitch: clamp((pitchRate + s.tail * clamp(attack - trimOf(s), -0.8, 0.8) * flow) / (s.pitch * grip), -1, 1),

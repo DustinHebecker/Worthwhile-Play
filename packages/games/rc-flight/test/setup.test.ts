@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { readPad } from '../src/gamepad';
+import { endFlight, newFlight, placeOf, type FlightState } from '../src/rules';
+import { bestOf, DEFAULT_SETUP, readBest, readSetup, setupOf, withTime } from '../src/setup';
+
+describe('remembered choices', () => {
+  it('are read back, and junk is replaced one by one', () => {
+    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assist: 'manual' };
+    expect(readSetup(s)).toEqual(s);
+    expect(readSetup({ ...s, plane: 'jet', mode: 3 })).toEqual({ ...s, plane: 'trainer', mode: 'free' });
+    for (const junk of [null, 'x', [], undefined]) expect(readSetup(junk)).toEqual(DEFAULT_SETUP);
+    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'helped' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assist: 'helped' });
+  });
+});
+
+describe('best times', () => {
+  const flown = (time: number): FlightState => ({ ...newFlight({ seed: 1, mode: 'timed' }), phase: 'finished', clock: time, gates: placeOf('bridges').course.map((_, i, all) => time - all.length + 1 + i) });
+  it('keep the quickest whole flight per place and aircraft', () => {
+    const one = withTime({}, flown(3000));
+    expect(one).toEqual({ 'bridges/trainer': 3000 });
+    expect(withTime(one, flown(3000))).toBe(one);
+    expect(withTime(one, flown(3100))).toBe(one);
+    expect(withTime(one, flown(2900))).toEqual({ 'bridges/trainer': 2900 });
+    expect(bestOf(one, { place: 'bridges', plane: 'trainer' })).toBe(3000);
+    expect(bestOf(one, { place: 'bridges', plane: 'glider' })).toBeNull();
+  });
+  it('leave out flights that ended early and free flights', () => {
+    const s = flown(3000);
+    expect(withTime({}, { ...s, gates: s.gates.slice(1) })).toEqual({});
+    expect(withTime({}, endFlight(newFlight({ seed: 1 })))).toEqual({});
+  });
+  it('read only what they can be', () => {
+    expect(readBest({ 'bridges/trainer': 12, 'bridges/glider': -1, 'bridges/aerobat': '5', 'moon/jet': 4 })).toEqual({ 'bridges/trainer': 12 });
+    expect(readBest([1])).toEqual({});
+  });
+});
+
+describe('gamepad', () => {
+  const pad = (axes: number[], pressed: number[] = [], connected = true) => ({ axes, connected, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })) });
+  it('flies with the right stick, throttle and rudder on the left', () => {
+    expect(readPad([null, pad([-1, -1, 1, -1])], false)).toEqual({ roll: 1, pitch: 1, yaw: -1, lever: 1, view: false });
+    expect(readPad([pad([0, 0, 0, -1], [3])], true)).toEqual({ roll: 0, pitch: -1, yaw: 0, lever: 0, view: true });
+  });
+  it('ignores a trembling middle, missing sticks and pads that left', () => {
+    expect(readPad([pad([0.05, -0.05, 0.08, NaN])], false)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false });
+    expect(readPad([pad([1, 1]), pad([1, 1, 1, 1], [], false)], false)).toBeNull();
+    expect(readPad([], false)).toBeNull();
+  });
+});

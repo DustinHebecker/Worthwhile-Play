@@ -1,0 +1,114 @@
+/** The start menu (owner's hint from RC-Racer): first page place and mode, behind it aircraft and settings. Plain form controls. */
+import type { Translator } from '@wp/game-core';
+import { clear, h } from '@wp/ui';
+import { ASSISTS } from './physics';
+import { placePicture, planePicture } from './preview';
+import { PLANE_IDS, planeOf } from './planes';
+import { MODES, PLACE_IDS, placeOf } from './rules';
+import { bestOf, type Best, type Setup } from './setup';
+
+/** A choice that belongs to the device, not to the flight. */
+export interface DisplayChoice {
+  readonly id: string;
+  readonly legend: string;
+  readonly values: readonly { readonly value: string; readonly label: string }[];
+  readonly get: () => string;
+  readonly set: (value: string) => void;
+}
+export interface MenuOptions {
+  readonly t: Translator;
+  readonly setup: () => Setup;
+  readonly change: (next: Setup) => void;
+  readonly start: () => void;
+  readonly best: () => Best;
+  readonly display: readonly DisplayChoice[];
+  readonly time: (ticks: number) => string;
+}
+export type Page = 'home' | 'planes' | 'options';
+export interface Menu {
+  readonly el: HTMLFormElement;
+  show(page?: Page): void;
+}
+
+export function createMenu(o: MenuOptions): Menu {
+  const { t } = o;
+  const el = h('form', { class: 'wp-rcf__menu', 'data-testid': 'menu' });
+  el.addEventListener('submit', (e) => {
+    e.preventDefault();
+    o.start();
+  });
+  let page: Page = 'home';
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || page === 'home') return;
+    e.stopPropagation();
+    back();
+  });
+
+  /** Radio cards: arrows choose, Enter starts. */
+  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false): HTMLElement => {
+    const box = h('fieldset', { class: `wp-rcf__choices${small ? ' is-small' : ''}`, 'data-testid': `choose-${id}` }, h('legend', {}, legend));
+    for (const v of values) {
+      const input = h('input', { type: 'radio', name: `rcf-${id}`, value: v.value });
+      input.checked = v.value === now;
+      input.addEventListener('change', () => pick(v.value));
+      const picture = v.picture ? h('span', { class: 'wp-rcf__picture' }) : null;
+      if (picture && v.picture) picture.append(v.picture);
+      box.append(h('label', { class: 'wp-rcf__choice' }, picture, h('span', { class: 'wp-rcf__label' }, input, h('span', {}, h('strong', {}, v.title), v.about ? h('small', {}, v.about) : null))));
+    }
+    return box;
+  };
+  const go = (to: Page, label: string, now: string) => {
+    const b = h('button', { type: 'button', class: 'wp-rcf__tool wp-rcf__sub', 'data-testid': `menu-${to}` }, h('strong', {}, label), h('small', {}, now));
+    b.addEventListener('click', () => {
+      show(to);
+      el.querySelector<HTMLElement>('input:checked')?.focus();
+    });
+    return b;
+  };
+  const back = () => {
+    const from = page;
+    show('home');
+    el.querySelector<HTMLElement>(`[data-testid="menu-${from}"]`)?.focus();
+  };
+  const startButton = () => h('button', { type: 'submit', class: 'wp-rcf__primary', 'data-testid': 'start', 'data-autofocus': '' }, t('menu.start'));
+
+  function show(next: Page = 'home'): void {
+    page = next;
+    clear(el);
+    const s = o.setup();
+    const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
+    if (page === 'home') {
+      const best = () => {
+        const b = bestOf(o.best(), o.setup());
+        return o.setup().mode === 'timed' ? (b === null ? t('menu.noBest') : t('menu.best', { time: o.time(b) })) : '';
+      };
+      const bestLine = h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best());
+      el.append(
+        cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
+          set({ mode: mode as Setup['mode'] });
+          bestLine.textContent = best();
+        }),
+        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: placePicture(placeOf(p)) })), s.place, (place) => {
+          set({ place: place as Setup['place'] });
+          bestLine.textContent = best();
+        }),
+        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${s.assist}`)}`)),
+        bestLine,
+        startButton(),
+        h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
+      );
+      return;
+    }
+    const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
+    backButton.addEventListener('click', back);
+    if (page === 'planes')
+      el.append(cards('plane', t('menu.plane'), PLANE_IDS.map((p) => ({ value: p, title: t(`plane.${p}`), about: t(`plane.${p}.about`), picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })));
+    else {
+      el.append(cards('assist', t('menu.assist'), ASSISTS.map((a) => ({ value: a, title: t(`assist.${a}`), about: t(`assist.${a}.about`) })), s.assist, (assist) => set({ assist: assist as Setup['assist'] })));
+      for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
+      el.append(h('p', { class: 'wp-rcf__honest' }, t('menu.gamepad')));
+    }
+    el.append(h('div', { class: 'wp-rcf__tools' }, backButton, startButton()));
+  }
+  return { el, show };
+}

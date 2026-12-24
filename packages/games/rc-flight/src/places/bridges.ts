@@ -1,6 +1,7 @@
 /** Bridges: a river valley with three crossings, an arched stone bridge, a steel truss and a suspension bridge. Own design. */
 import { createRng } from '@wp/game-core';
-import { clamp, type Vec3 } from '../math';
+import { lineOf, type Gate } from '../course';
+import { clamp, length, sub, type Vec3 } from '../math';
 import { noise } from '../gfx/textures';
 import type { PlaceDef, Thing } from '../place';
 
@@ -86,7 +87,28 @@ function suspension(x: number): Thing[] {
 
 export const CROSSINGS = { stone: -72, truss: 4, suspension: 78 } as const;
 
+const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+/** Down to the river, under the arches and back over them, below truss and suspension bridge, through the truss, home. */
+const course: readonly Gate[] = [
+  { p: [-37, -18, 17], h: 1.75, r: 3.6 },
+  { p: [CROSSINGS.stone, riverAt(CROSSINGS.stone), 5.4], h: W, r: 3.4 },
+  { p: [-101, 8, 11], h: N, r: 3.6 },
+  { p: [CROSSINGS.stone, 32, 17], h: -0.35, r: 3.6 },
+  { p: [-32, riverAt(-32), 9], h: -0.15, r: 3.6 },
+  { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 6], h: E, r: 3.4 },
+  { p: [CROSSINGS.suspension, riverAt(CROSSINGS.suspension), 6], h: E, r: 3.4 },
+  { p: [100, -14, 14], h: S, r: 3.6 },
+  { p: [62, -50, 20], h: W, r: 3.6 },
+  { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss) - 34, 14.8], h: N, r: 3 },
+  { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss) + 34, 14.8], h: N, r: 3 },
+  { p: [-32, 30, 21], h: S, r: 3.6 },
+  { p: [-30, -42, 14], h: S, r: 3.6 }
+];
+
+const start = { p: [-44, -50, 11.9], h: 1.35 } as const;
+
 function trees(): Thing[] {
+  const line = lineOf(start, course);
   const rng = createRng(7301);
   const out: Thing[] = [];
   let left = 74;
@@ -100,8 +122,10 @@ function trees(): Thing[] {
     // Free: the river, the bridges with their approaches, the flying field and the first metres after the throw.
     if (d < 17 || Object.values(CROSSINGS).some((c) => Math.abs(x - c) < 9)) continue;
     if (Math.abs(x - FIELD[0]) < 46 && Math.abs(y - FIELD[1]) < 20) continue;
-    left--;
     const z = ground(x, y);
+    // Room for the course.
+    if (line.some((p) => length(sub(p, [x, y, Math.min(p[2], z + size * 3)])) < size + 5.5)) continue;
+    left--;
     out.push({ ...WOOD, solid: { kind: 'bar', a: [x, y, z - 0.4], b: [x, y, z + size * 1.6], r: 0.16 + size * 0.05 } });
     if (fir) for (const [h, r] of [[1.1, 0.75], [1.9, 0.55], [2.6, 0.34]] as const) out.push({ look: 'foliage', colour: [0x3f6b3c, 0x4a7746, 0x37603e, 0x55804a][tone] as number, draw: 'fir', solid: { kind: 'ball', at: [x, y, z + size * h], r: size * r } });
     else out.push({ look: 'foliage', colour: [0x6f9a3f, 0x83a848, 0x5f8d3d, 0x94a94a][tone] as number, draw: 'crown', solid: { kind: 'ball', at: [x, y, z + size * 2.1], r: size } });
@@ -130,7 +154,9 @@ export const bridges: PlaceDef = {
   things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees(), ...extras()],
   wind: [1.4, 0.6, 0],
   gust: 0.8,
+  course,
+  view: { from: [-116, -14, 21], to: [-40, 2, 8] },
   pilot: [-46, -52],
-  start: { p: [-44, -50, 11.9], h: 1.35 }
+  start
 };
 export { FIELD };

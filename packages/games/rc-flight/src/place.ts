@@ -1,6 +1,7 @@
 /** A place as data (pure): ground, solids, wind, and what is only drawn. */
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import { boundOf, distanceTo, type Solid } from './solids';
+import type { Gate } from './course';
 import type { Look } from './gfx/textures';
 
 export type Paint = { readonly look: Look; readonly colour: number };
@@ -21,6 +22,10 @@ export interface PlaceDef {
   /** Mean wind and gust strength, m/s. */
   readonly wind: Vec3;
   readonly gust: number;
+  /** Gates in their order, for timed flights and races. */
+  readonly course: readonly Gate[];
+  /** Viewpoint of its picture in the menu. */
+  readonly view: { readonly from: Vec3; readonly to: Vec3 };
   /** Where the pilot stands, and where the aircraft is thrown: position and heading. */
   readonly pilot: readonly [number, number];
   readonly start: { readonly p: Vec3; readonly h: number };
