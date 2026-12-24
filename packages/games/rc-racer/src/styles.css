@@ -39,13 +39,30 @@
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
   inset-inline: max(0.5rem, env(safe-area-inset-left)) 7.2rem;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: 0.4rem;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
-.wp-rcr__hud > span {
+.wp-rcr__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.wp-rcr__chips--now {
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* The course from above, in the corner away from the booster button (physical sides, like the thumbs). */
+.wp-rcr__beside {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.wp-rcr__beside:dir(rtl) {
+  flex-direction: row-reverse;
+}
+.wp-rcr__chips > span {
   background: color-mix(in srgb, var(--wp-surface) 88%, transparent);
   color: var(--wp-text);
   border: 1px solid var(--wp-border);
@@ -53,8 +70,8 @@
   padding: 0.15rem 0.6rem;
   font-weight: 600;
 }
-.wp-rcr__hud > span:empty,
-.wp-rcr__hud > span[hidden] {
+.wp-rcr__chips > span:empty,
+.wp-rcr__chips > span[hidden] {
   display: none;
 }
 .wp-rcr__booster {
@@ -66,14 +83,10 @@
   inline-size: 1.6rem;
   block-size: 1.6rem;
 }
-/* The course from above, in the corner away from the booster button (physical sides, like the thumbs). */
 .wp-rcr__mapbox {
-  position: absolute;
-  top: calc(max(0.5rem, env(safe-area-inset-top)) + 2.4rem);
-  left: max(0.5rem, env(safe-area-inset-left));
-  width: clamp(96px, 20%, 190px);
-  height: clamp(80px, 30%, 160px);
-  pointer-events: none;
+  flex: none;
+  inline-size: clamp(96px, 22vmin, 190px);
+  block-size: clamp(80px, 19vmin, 160px);
 }
 .wp-rcr__map {
   inline-size: 100%;

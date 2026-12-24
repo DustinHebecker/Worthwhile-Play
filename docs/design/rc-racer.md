@@ -691,6 +691,7 @@ Owner, 2026-12-24, point 12 of twelve: "Ggf. Müssen die Gimmicks auch noch opti
   the draw; nothing is collected or unlocked. The pads show a neutral diamond. "Fixed pads" and "Off" stay in the settings.
 - **Fixed pads** on the adventure tracks include the new four; each row still offers three different ones.
 - **What acts on the car** stands in the HUD with picture and name (`effectsOf`), also when somebody else caused it.
+- **HUD**: what comes and goes (held booster, effects, ground) stands beside the map; before, the map covered the name of the ground.
 - **What the boosters do** is listed with their pictures in the settings.
 - **Pictures and symbols**: tyre with studs, foam ring, propeller, roll of tape. Own shapes, told apart without colour.
 - **Save format** unchanged: the new timers and `tape` are optional. A race saved with random boosters goes on with all eight.
