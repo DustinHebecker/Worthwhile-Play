@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import type { GameInstance } from '@wp/game-core';
+import { createTestContext } from '@wp/testing';
+import game from '../src/index';
+import type { FlightRenderer } from '../src/render3d';
+import { COUNTDOWN, type FlightState } from '../src/rules';
+import { createRcFlight, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
+import { aloft } from './fly';
+
+const mounted: GameInstance<FlightState>[] = [];
+afterEach(() => mounted.splice(0).forEach((m) => m.dispose()));
+
+function mount(slow = false) {
+  const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0 };
+  let queue: ((now: number) => void)[] = [];
+  let now = 1000;
+  const renderer: FlightRenderer = {
+    canvas: document.createElement('canvas'),
+    render: () => void calls.renders++,
+    resize: () => undefined,
+    setQuality: (q) => void calls.levels.push(q.resolution),
+    setCamera: (m) => void calls.cameras.push(m),
+    cut: () => void calls.cuts++,
+    dispose: () => void calls.disposed++
+  };
+  const ctx = createTestContext(game as never);
+  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+  mounted.push(instance);
+  const frames = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      const q = queue;
+      queue = [];
+      now += slow ? 50 : 1000 / 60 + 0.001;
+      for (const fn of q) fn(now);
+    }
+  };
+  const q = <T extends HTMLElement = HTMLElement>(id: string) => ctx.context.root.querySelector<T>(`[data-testid="${id}"]`);
+  const key = (type: 'keydown' | 'keyup', k: string) => q('stage')!.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+  const pointer = (type: string, id: number, x: number, y: number) => q('pad')!.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }));
+  return { ctx, calls, instance, frames, q, key, pointer, pending: () => queue.length };
+}
+const flying = (slow = false) => {
+  const m = mount(slow);
+  m.instance.newGame({ seed: 4 });
+  m.q('start')!.click();
+  m.frames(COUNTDOWN + 2);
+  return m;
+};
+
+/** `announce` speaks a moment later. */
+const said = () => new Promise((r) => setTimeout(r, 50));
+
+describe('start', () => {
+  it('shows the menu, then counts down and flies', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('menu')!.hidden).toBe(false);
+    expect(m.q('stage')!.hidden).toBe(true);
+    m.q('start')!.click();
+    expect(m.q('menu')!.hidden).toBe(true);
+    expect(m.q('countdown')!.textContent).toBe('3');
+    m.frames(COUNTDOWN + 2);
+    expect(m.instance.serialize().phase).toBe('flying');
+    expect(m.q('overlay')!.hidden).toBe(true);
+    await said();
+    expect(m.q('live')!.textContent).toBe('In the air');
+    expect(m.q('hud-speed')!.textContent).toMatch(/^\d+ km\/h$/);
+  });
+  it('uses and remembers the chosen help and stick direction', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu')!.querySelector<HTMLInputElement>('input[value="helped"]')!.click();
+    m.q<HTMLInputElement>('invert')!.click();
+    expect(m.instance.serialize().assist).toBe('helped');
+    expect(m.ctx.preferences.get('assist')).toBe('helped');
+    expect(m.ctx.preferences.get('invert')).toBe(true);
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 180);
+    const before = m.instance.serialize().body.p[2];
+    m.key('keydown', 'ArrowUp');
+    m.frames(40);
+    expect(m.instance.serialize().body.p[2]).toBeLessThan(before);
+  });
+});
+
+describe('controls', () => {
+  it('fly with keys', () => {
+    const m = flying();
+    m.key('keydown', 'ArrowRight');
+    m.key('keydown', 'w');
+    m.frames(30);
+    m.key('keyup', 'ArrowRight');
+    m.key('keyup', 'w');
+    const s = m.instance.serialize();
+    expect(s.body.w[0]).not.toBe(0);
+    expect(s.throttle).toBeCloseTo(0.45 + 0.35, 1);
+    m.frames(20);
+    expect(m.instance.serialize().throttle).toBeCloseTo(s.throttle, 2);
+  });
+  it('fly with two thumbs at once; the lever stays where it was left', () => {
+    const m = flying();
+    // jsdom has no layout: everything right of 0 is the right half, left of it the left one.
+    m.pointer('pointerdown', 1, 50, 100);
+    m.pointer('pointerdown', 2, -50, 100);
+    m.pointer('pointermove', 1, 112, 100);
+    m.pointer('pointermove', 2, -50, 49);
+    m.frames(20);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 2);
+    m.pointer('pointerup', 2, -50, 49);
+    m.pointer('pointerup', 1, 112, 100);
+    m.frames(5);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 2);
+  });
+  it('changes and remembers the view', () => {
+    const m = flying();
+    m.key('keydown', 'c');
+    expect(m.calls.cameras).toEqual(['board']);
+    expect(m.ctx.preferences.get('camera')).toBe('board');
+    expect(m.q('camera')!.textContent).toContain('on board');
+  });
+  it('reads letters on other layouts', () => {
+    expect(keyOf({ key: 'ц', code: 'KeyW' })).toBe('w');
+    expect(keyOf({ key: 'Process', code: 'KeyP' })).toBe('p');
+  });
+});
+
+describe('pause, save and resume', () => {
+  it('stops everything and goes on after a short count', () => {
+    const m = flying();
+    m.key('keydown', 'p');
+    const s = m.instance.serialize();
+    m.frames(30);
+    expect(m.instance.serialize()).toEqual(s);
+    expect(m.pending()).toBe(0);
+    m.q('continue-flight')!.click();
+    m.frames(60);
+    expect(m.instance.serialize()).toEqual(s);
+    m.frames(RESUME_SECONDS * 60);
+    expect(m.instance.serialize().tick).toBeGreaterThan(s.tick);
+  });
+  it('restores a flight paused, exactly', () => {
+    const m = mount();
+    const s = aloft({ bank: 0.3 });
+    m.instance.restore(s);
+    expect(m.instance.serialize()).toEqual(s);
+    expect(m.q('continue-flight')).not.toBeNull();
+    m.instance.resume();
+    m.frames(30);
+    expect(m.instance.serialize()).toEqual(s);
+  });
+  it('saves regularly in flight', () => {
+    const m = flying();
+    const n = m.ctx.saveRequests();
+    m.frames(SAVE_EVERY + 5);
+    expect(m.ctx.saveRequests()).toBeGreaterThan(n);
+  });
+  it('ends once, with what happened', () => {
+    const m = flying();
+    m.key('keydown', 'p');
+    m.q('end-flight')!.click();
+    expect(m.ctx.results).toHaveLength(1);
+    expect(m.ctx.results[0]).toMatchObject({ outcome: 'completed', stats: { landings: 0, mishaps: 0 } });
+    m.instance.restore(m.instance.serialize());
+    expect(m.ctx.results).toHaveLength(1);
+    m.q('again')!.click();
+    expect(m.instance.serialize()).toMatchObject({ phase: 'held', seed: 5 });
+  });
+  it('says what happened after a crash and cuts the picture', async () => {
+    const m = mount();
+    m.instance.restore(aloft({ p: [-40, -52, 12], pitch: -1.2, assist: 'manual' }));
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60);
+    await said();
+    expect(m.q('live')!.textContent).toBe('Hard landing');
+    const cuts = m.calls.cuts;
+    m.frames(90);
+    expect(m.calls.cuts).toBe(cuts + 1);
+  });
+});
+
+describe('graphics', () => {
+  it('steps down when frames come too slowly', () => {
+    expect(flying(true).calls.levels).toContain(0.75);
+    expect(flying().calls.levels).not.toContain(0.75);
+  });
+  it('cleans up', () => {
+    const m = flying();
+    m.instance.dispose();
+    expect(m.calls.disposed).toBe(1);
+  });
+});
+
+it('formats time', () => {
+  expect(formatTime(0)).toBe('0:00');
+  expect(formatTime(60 * 75)).toBe('1:15');
+});

@@ -1,0 +1,151 @@
+/**
+ * Flight model (pure, fixed step). A rigid body with six degrees of freedom: lift and drag from the angle of attack with a
+ * stall, a side force, propeller thrust, control surfaces that need airflow, a tail that turns the nose into the wind.
+ * Simplified: rates follow the controls directly instead of through moments of inertia. A game, not pilot training.
+ */
+import { add, axesOf, bankOf, clamp, dot, length, pitchOf, scale, sub, turn, type Quat, type Vec3 } from './math';
+import type { PlaneSpec } from './planes';
+
+export const HZ = 60;
+export const DT = 1 / HZ;
+export const G = 9.81;
+/** Force steps per tick. */
+export const SUBSTEPS = 2;
+
+export interface Body {
+  readonly p: Vec3;
+  readonly v: Vec3;
+  readonly q: Quat;
+  /** Rates: roll right, nose up, nose right, rad/s. */
+  readonly w: Vec3;
+}
+/** Deflections −1 … 1: roll right, nose up, nose right; throttle 0 … 1. */
+export interface Surfaces {
+  readonly roll: number;
+  readonly pitch: number;
+  readonly yaw: number;
+  readonly throttle: number;
+}
+/** What the player's sticks say, same directions. */
+export type Sticks = Surfaces;
+export const NO_STICKS: Sticks = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
+
+export const ASSISTS = ['steady', 'helped', 'manual'] as const;
+export type Assist = (typeof ASSISTS)[number];
+
+export interface Air {
+  /** Airspeed, m/s. */
+  readonly speed: number;
+  /** Angle of attack (nose above the airflow) and sideslip (moving to the left of the nose), rad. */
+  readonly attack: number;
+  readonly slip: number;
+}
+export function airOf(b: Pick<Body, 'v' | 'q'>, wind: Vec3): Air {
+  const { f, l, u } = axesOf(b.q);
+  const rel = sub(b.v, wind);
+  const speed = length(rel);
+  if (speed < 0.05) return { speed, attack: 0, slip: 0 };
+  return { speed, attack: Math.atan2(-dot(rel, u), dot(rel, f)), slip: Math.asin(clamp(dot(rel, l) / speed, -1, 1)) };
+}
+
+/** Width of the change from attached to broken-away flow, rad. */
+const BREAK = 0.12;
+/** 0 = the flow follows the wing, 1 = it has broken away. */
+export const stalled = (s: PlaneSpec, attack: number): number => clamp((Math.abs(attack) - s.stall) / BREAK, 0, 1);
+
+export function liftOf(s: PlaneSpec, attack: number): number {
+  const k = stalled(s, attack);
+  return (s.lift0 + s.slope * attack) * (1 - k) + 0.9 * Math.sin(2 * attack) * k;
+}
+export function dragOf(s: PlaneSpec, attack: number): number {
+  const lift = liftOf(s, attack);
+  return s.drag0 + s.induced * lift * lift + 1.4 * Math.sin(attack) ** 2 * stalled(s, attack);
+}
+/** Slowest airspeed of steady level flight, m/s. */
+export const stallSpeed = (s: PlaneSpec): number => Math.sqrt(G / (s.wing * liftOf(s, s.stall)));
+/** Angle of attack of level flight at the assistance's airspeed: where the tail holds the nose without input. */
+export const trimOf = (s: PlaneSpec): number => (G / (s.wing * s.cruise * s.cruise) - s.lift0) / s.slope;
+
+const bite = (s: PlaneSpec, speed: number, throttle: number): number => Math.min(1.25, (speed / s.bite) ** 2 + s.wash * throttle);
+
+/** One force step in the air. */
+export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number): Body {
+  const { f, l, u } = axesOf(b.q);
+  const rel = sub(b.v, wind);
+  const { speed, attack, slip } = airOf(b, wind);
+  const ahead = dot(rel, f);
+  let a: Vec3 = [0, 0, -G];
+  a = add(a, f, s.thrust * clamp(c.throttle, 0, 1) * clamp(1 - ahead / s.pitchSpeed, 0, 1));
+  if (speed > 0.05) {
+    // Lift stands on the airflow in the plane of nose and fin; drag points along it.
+    const push = s.wing * speed * speed;
+    const lift = push * liftOf(s, attack);
+    a = add(a, add(scale(f, Math.sin(attack)), scale(u, Math.cos(attack))), lift);
+    a = add(a, rel, (-push * dragOf(s, attack)) / speed);
+    a = add(a, l, -push * 1.1 * Math.sin(slip));
+  }
+  const grip = bite(s, speed, c.throttle);
+  const broken = stalled(s, attack);
+  const flow = Math.min(1, (speed / s.bite) ** 2);
+  // The wing that already hangs lower drops first.
+  const drop = broken * Math.min(1, speed / 4) * 1.6 * clamp(bankOf({ f, l, u }) * 3 + slip * 2, -1, 1);
+  const wanted: Vec3 = [
+    clamp(c.roll, -1, 1) * s.roll * grip * (1 - 0.6 * broken) + s.dihedral * slip * flow + drop,
+    clamp(c.pitch, -1, 1) * s.pitch * grip - s.tail * clamp(attack - trimOf(s), -0.8, 0.8) * flow,
+    clamp(c.yaw, -1, 1) * s.yaw * grip - s.fin * slip * flow
+  ];
+  const k = 1 - Math.exp(-s.response * dt);
+  const w: Vec3 = [b.w[0] + (wanted[0] - b.w[0]) * k, b.w[1] + (wanted[1] - b.w[1]) * k, b.w[2] + (wanted[2] - b.w[2]) * k];
+  const v = add(b.v, a, dt);
+  return { p: add(b.p, v, dt), v, q: turn(b.q, w[0], w[1], w[2], dt), w };
+}
+
+/* ---------- Assistance ---------- */
+
+/** Steepest bank and climb the steady level flies, rad. */
+export const STEADY_BANK = 0.85;
+export const STEADY_CLIMB = 0.5;
+
+/**
+ * Turns the player's sticks into deflections. `steady`: the sticks choose bank and climb, let go and it flies level;
+ * `helped`: the sticks choose rates, let go and it rights itself; `manual`: the sticks are the control surfaces.
+ * `minClimb` is the steepest descent `steady` flies (it rounds out above the ground). The first two mind bends, airspeed and stall. They only move the same control surfaces a player has.
+ */
+export function assisted(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, wind: Vec3, minClimb = -1.5): Surfaces {
+  if (level === 'manual') return sticks;
+  const axes = axesOf(b.q);
+  const bank = bankOf(axes);
+  const { speed, attack, slip } = airOf(b, wind);
+  const grip = Math.max(0.15, bite(s, speed, sticks.throttle));
+  const flow = Math.min(1, (speed / s.bite) ** 2);
+  const v = Math.max(4, length(b.v));
+  const climb = Math.asin(clamp(b.v[2] / v, -1, 1));
+  // How fast the nose has to go round in a level bend at this bank.
+  const upright = Math.abs(bank) < 1.3;
+  const bend = upright ? (G * Math.tan(clamp(bank, -1.1, 1.1))) / v : 0;
+  let rollRate: number;
+  let pitchRate: number;
+  if (level === 'steady') {
+    rollRate = 3.2 * (clamp(sticks.roll, -1, 1) * STEADY_BANK - bank);
+    pitchRate = Math.abs(bend) * Math.abs(Math.sin(bank)) + 3 * (Math.max(minClimb, clamp(sticks.pitch, -1, 1) * STEADY_CLIMB) - climb) * (upright ? 1 / Math.max(0.5, Math.cos(bank)) : Math.max(0, Math.cos(bank)));
+  } else {
+    const flat = Math.cos(bank) > -0.2;
+    // Upside down with the stick pulled is a loop, not a mistake: it is not rolled level half-way.
+    const looping = Math.abs(sticks.pitch) > 0.3 && Math.abs(bank) > 1.2;
+    rollRate = sticks.roll !== 0 ? sticks.roll * s.roll : looping ? 0 : 1.6 * -bank;
+    pitchRate = sticks.pitch !== 0 ? sticks.pitch * s.pitch : flat ? Math.abs(bend) * Math.abs(Math.sin(bank)) + 1.4 * (Math.max(0, minClimb) - climb) * Math.max(0, Math.cos(bank)) : 0;
+  }
+  // Stay clear of the stall, on either side. The flight path bends too: the nose may turn as fast as that and a little more.
+  const top = s.stall - 0.05;
+  const path = (s.wing * speed * speed * liftOf(s, attack) - G * Math.cos(bank) * Math.cos(climb)) / v;
+  pitchRate = clamp(pitchRate, path + 6 * (-top - attack), path + 6 * (top - attack));
+  const yawRate = bend * Math.cos(bank) + s.fin * slip * flow - 1.5 * slip;
+  // Enough thrust for the cruising speed, whatever the lever says (more is the player's choice). Lever at zero: motor off.
+  const need = sticks.throttle <= 0 ? 0 : clamp(0.32 + 0.14 * (s.cruise - speed) + Math.sin(pitchOf(axes)) * 1.05, 0, 1);
+  return {
+    roll: clamp((rollRate - s.dihedral * slip * flow) / (s.roll * grip), -1, 1),
+    pitch: clamp((pitchRate + s.tail * clamp(attack - trimOf(s), -0.8, 0.8) * flow) / (s.pitch * grip), -1, 1),
+    yaw: clamp((sticks.yaw !== 0 ? sticks.yaw * s.yaw : yawRate) / (s.yaw * grip), -1, 1),
+    throttle: Math.max(sticks.throttle, need)
+  };
+}

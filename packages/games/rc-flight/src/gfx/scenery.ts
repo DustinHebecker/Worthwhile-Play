@@ -1,0 +1,171 @@
+/** A place from its data: ground, water, solids as drawn things, grass, the pilot and the wind sock. */
+import type { BufferGeometry} from 'three';
+import { BoxGeometry, Color, ExtrudeGeometry, Shape } from 'three';
+import { clamp } from '../math';
+import type { PlaceDef } from '../place';
+import type { Batch} from './batch';
+import { ball, bar, clump, drum, hull, softBox, spike } from './batch';
+import { hash, noise } from './textures';
+
+const mix = (a: number, b: number, t: number): number => {
+  let c = 0;
+  for (const s of [16, 8, 0]) c |= Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s;
+  return c;
+};
+
+/** Ground as a grid of triangles, coloured by height, slope and chance; it reaches far beyond the flying area. */
+export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
+  const step = rich ? 2 : 3.2;
+  const [X, Y] = [place.half[0] + 90, place.half[1] + 90];
+  // Finer inside, coarser towards the horizon.
+  const lines = (half: number, inner: number): number[] => {
+    const out: number[] = [];
+    for (let v = 0; v < half; v += v < inner ? step : step * 3) out.push(v);
+    out.push(half);
+    return [...out.slice(1).reverse().map((v) => -v), ...out];
+  };
+  const xs = lines(X, place.half[0]);
+  const ys = lines(Y, place.half[1]);
+  const h = xs.map((x) => ys.map((y) => place.ground(x, y)));
+  const pos: number[] = [];
+  for (let i = 0; i + 1 < xs.length; i++)
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const [x0, x1, y0, y1] = [xs[i]!, xs[i + 1]!, ys[j]!, ys[j + 1]!];
+      const [a, c, d, e] = [h[i]![j]!, h[i + 1]![j]!, h[i]![j + 1]!, h[i + 1]![j + 1]!];
+      pos.push(x0, a, -y0, x1, c, -y0, x0, d, -y1, x0, d, -y1, x1, c, -y0, x1, e, -y1);
+    }
+  b.tris(pos, 'grass', 0xffffff);
+}
+
+/** Colour of the ground: dry at the water, meadows in patches that run into each other, earth on steep slopes. */
+export function groundColour(place: PlaceDef, x: number, y: number, z: number, steep: number): number {
+  const n = noise(x / 200 + 0.5, y / 200 + 0.5, 9, 9, 21) * 0.65 + noise(x / 200 + 0.5, y / 200 + 0.5, 31, 31, 23) * 0.35;
+  const meadow = mix(mix(0x5f8a3c, 0x7fa34a, clamp(n * 2 - 0.4, 0, 1)), 0xa9b45c, clamp(n * 3 - 1.7, 0, 1));
+  const earthy = mix(meadow, 0x9a8a68, clamp((steep - 0.8) * 2.5, 0, 0.8));
+  return mix(0xd2c194, earthy, clamp((z - place.water - 0.35 - n * 0.4) / 0.9, 0, 1));
+}
+
+/** Smooth normals and colours across the ground's triangles, from the ground function itself. */
+export function smoothGround(g: BufferGeometry, place: PlaceDef): void {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const col = g.getAttribute('color');
+  const tint = new Color();
+  const e = 1;
+  for (let i = 0; i < pos.count; i++) {
+    const [x, y] = [pos.getX(i), -pos.getZ(i)];
+    const dx = (place.ground(x + e, y) - place.ground(x - e, y)) / (2 * e);
+    const dy = (place.ground(x, y + e) - place.ground(x, y - e)) / (2 * e);
+    const n = Math.sqrt(dx * dx + dy * dy + 1);
+    nor.setXYZ(i, -dx / n, 1 / n, dy / n);
+    tint.set(groundColour(place, x, y, pos.getY(i), Math.sqrt(dx * dx + dy * dy)));
+    // `col` holds what evens out the texture; white was put in.
+    const lift = col.getX(i);
+    col.setXYZ(i, tint.r * lift, tint.g * lift, tint.b * lift);
+  }
+}
+
+export function addThings(b: Batch, place: PlaceDef, rich: boolean): void {
+  place.things.forEach((t, k) => {
+    const s = t.solid;
+    if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
+    else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
+    else if (s.kind === 'ball') {
+      const at = [s.at[0], s.at[2], -s.at[1]] as const;
+      const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
+      if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
+      else {
+        b.add(clump(s.r * 0.84, k, rich ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
+        // Smaller lumps make a crown of it.
+        for (let i = 0; i < (rich ? 5 : 3); i++) {
+          const a = hash(k, i, 1) * 6.28;
+          const r = s.r * (0.42 + hash(k, i, 2) * 0.14);
+          const out = s.r - r;
+          b.add(clump(r, k + i, rich ? 2 : 1, 0.2), t.look, mix(t.colour, 0xd6d86a, hash(k, i, 4) * 0.22), { at: [at[0] + Math.cos(a) * out * 0.9, at[1] + (hash(k, i, 3) - 0.45) * s.r * 0.9, at[2] + Math.sin(a) * out * 0.9] }, shade);
+        }
+      }
+    } else {
+      const [hx, hy, hz] = s.half;
+      const [y0, y1, z0, z1] = [s.at[1] - hy, s.at[1] + hy, s.at[2] - hz, s.at[2] + hz];
+      // The wall seen along x: outline from the ground up, with the openings cut in from below.
+      const wall = new Shape();
+      wall.moveTo(y0, z0);
+      for (const o of [...s.openings].sort((p, q) => p.y - q.y)) {
+        wall.lineTo(o.y - o.r, z0);
+        wall.lineTo(o.y - o.r, o.z);
+        wall.absarc(o.y, o.z, o.r, Math.PI, 0, true);
+        wall.lineTo(o.y + o.r, z0);
+      }
+      wall.lineTo(y1, z0);
+      wall.lineTo(y1, z1);
+      wall.lineTo(y0, z1);
+      const g = new ExtrudeGeometry(wall, { depth: hx * 2, bevelEnabled: false, curveSegments: rich ? 20 : 12 });
+      // Shape x is world y, shape y is height, depth runs along world x.
+      g.rotateY(Math.PI / 2);
+      b.add(g, t.look, t.colour, { at: [s.at[0] - hx, 0, 0] }, (_x, y) => 0.8 + 0.2 * clamp(y / 6, 0, 1));
+      // Rings of lighter stones around the openings.
+      for (const o of s.openings) {
+        const ring = new Shape();
+        ring.absarc(o.y, o.z, o.r + 0.55, 0, Math.PI, false);
+        ring.lineTo(o.y - o.r, o.z);
+        ring.absarc(o.y, o.z, o.r, Math.PI, 0, true);
+        const rg = new ExtrudeGeometry(ring, { depth: hx * 2 + 0.16, bevelEnabled: false, curveSegments: rich ? 20 : 12 });
+        rg.rotateY(Math.PI / 2);
+        b.add(rg, 'concrete', 0xd2c7b0, { at: [s.at[0] - hx - 0.08, 0, 0] });
+      }
+    }
+  });
+}
+
+/** Tufts of grass, reeds at the water and flowers: single triangles, more of them where one flies low. */
+export function addPlants(b: Batch, place: PlaceDef, rich: boolean): void {
+  const n = rich ? 9000 : 2600;
+  const kinds: number[][] = [[], [], [], []];
+  for (let i = 0; i < n; i++) {
+    const near = i % 3 === 0;
+    const x = near ? place.pilot[0] + (hash(i, 1, 5) - 0.4) * 80 : (hash(i, 1, 5) - 0.5) * 2 * place.half[0];
+    const y = near ? place.pilot[1] + (hash(i, 2, 5) - 0.5) * 36 : (hash(i, 2, 5) - 0.5) * 2 * place.half[1];
+    const z = place.ground(x, y);
+    if (z < 0.05) continue;
+    const reed = z < 0.9;
+    const tall = reed ? 0.9 + hash(i, 3, 5) * 0.7 : 0.14 + hash(i, 3, 5) * 0.22;
+    const kind = reed ? 0 : hash(i, 7, 5) > 0.93 ? 3 : i % 2 ? 1 : 2;
+    for (let k = 0; k < 3; k++) {
+      const a = hash(i, k, 6) * 6.28;
+      const w = reed ? 0.05 : 0.045;
+      const [ox, oy] = [Math.cos(a) * 0.12, Math.sin(a) * 0.12];
+      kinds[kind]!.push(x + ox - w, z - 0.03, -(y + oy), x + ox + w, z - 0.03, -(y + oy), x + ox * 2.2, z + tall * (0.7 + 0.3 * hash(i, k, 8)), -(y + oy * 2.2));
+    }
+  }
+  [0xa9a45c, 0x7ea347, 0x95b355, 0xf0d765].forEach((c, k) => b.tris(kinds[k]!, 'plain', c));
+}
+
+/** The pilot with the transmitter, at the edge of the field. Faces the middle of the place. */
+export function addPilot(b: Batch, place: PlaceDef): void {
+  const [x, y] = place.pilot;
+  b.within({ at: [x, place.ground(x, y), -y], turn: [0, Math.atan2(-y, -x), 0] }, () => {
+    for (const s of [-1, 1]) {
+      b.add(bar([0, 0.08, s * 0.11], [0, 0.82, s * 0.09], 0.075, 10), 'fabric', 0x3d4c66);
+      b.add(softBox(0.27, 0.1, 0.11, 0.04), 'rubber', 0x5b4033, { at: [0.05, 0.05, s * 0.11] });
+      b.add(bar([0, 1.36, s * 0.22], [0.07, 1.06, s * 0.27], 0.05, 9), 'fabric', 0xd8892f);
+      b.add(bar([0.07, 1.06, s * 0.27], [0.3, 1.1, s * 0.1], 0.042, 9), 'fabric', 0xd8892f);
+    }
+    b.add(hull([{ x: 0.8, lo: -0.12, hi: 0.12, half: 0.17 }, { x: 1.15, lo: -0.14, hi: 0.13, half: 0.2 }, { x: 1.44, lo: -0.1, hi: 0.1, half: 0.2 }, { x: 1.5, lo: -0.05, hi: 0.05, half: 0.08 }], 16), 'fabric', 0xd8892f, { turn: [0, 0, Math.PI / 2] });
+    b.add(ball(0.115, 16, 12), 'plaster', 0xc98f6b, { at: [0.01, 1.64, 0] });
+    b.add(hull([{ x: 1.66, lo: -0.125, hi: 0.125, half: 0.125, p: 2 }, { x: 1.74, lo: -0.11, hi: 0.11, half: 0.11, p: 2 }, { x: 1.78, lo: -0.04, hi: 0.04, half: 0.04, p: 2 }], 16), 'fabric', 0x2d5f73, { turn: [0, 0, Math.PI / 2] });
+    b.add(softBox(0.14, 0.014, 0.17, 0.006), 'fabric', 0x2d5f73, { at: [0.16, 1.675, 0] });
+    b.add(softBox(0.12, 0.05, 0.24, 0.015), 'rubber', 0x24262b, { at: [0.36, 1.12, 0], turn: [0, 0, 0.4] });
+    b.add(bar([0.4, 1.14, 0], [0.46, 1.36, 0], 0.005), 'metal', 0xc9ced3);
+  });
+  // A bench with a second model's box, the pole of the wind sock.
+  const [bx, by] = [x - 3, y - 4];
+  b.within({ at: [bx, place.ground(bx, by), -by] }, () => {
+    b.add(softBox(1.8, 0.06, 0.7, 0.02), 'wood', 0xa97d4f, { at: [0, 0.75, 0] });
+    for (const [u, v] of [[-0.8, -0.25], [0.8, -0.25], [-0.8, 0.25], [0.8, 0.25]] as const) b.add(bar([u, 0, v], [u, 0.74, v], 0.03), 'wood', 0x8a6340);
+    b.add(softBox(0.45, 0.26, 0.3, 0.02), 'plywood', 0xd8b47c, { at: [0.45, 0.91, 0] });
+    b.add(drum(0.05, 0.16, 12), 'metal', 0xb24b3a, { at: [-0.4, 0.86, 0.1] });
+  });
+  const [sx, sy] = sockAt(place);
+  b.add(bar([sx, place.ground(sx, sy), -sy], [sx, place.ground(sx, sy) + 4, -sy], 0.04), 'gloss', 0xf2efe6);
+}
+export const sockAt = (place: PlaceDef): readonly [number, number] => [place.pilot[0] - 2, place.pilot[1] + 9];
