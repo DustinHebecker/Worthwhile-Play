@@ -327,6 +327,11 @@ export function collideCars(a: CarBody, ra: number, b: CarBody, rb: number, ma =
   return true;
 }
 
+/** The walls that come within `reach` of a point along both axes (a few more than really do; the order stays). */
+export function wallsNear(walls: readonly Segment[], x: number, y: number, reach: number): Segment[] {
+  return walls.filter((s) => Math.min(s.ax, s.bx) < x + reach && Math.max(s.ax, s.bx) > x - reach && Math.min(s.ay, s.by) < y + reach && Math.max(s.ay, s.by) > y - reach);
+}
+
 /** So far, at most, other cars push a car in one step beyond its own way, m (generous). */
 const PUSHED = 0.6;
 
@@ -346,11 +351,7 @@ export function moveAll(
   levels: readonly number[] = []
 ): void {
   // Only walls a car can reach in this step matter: a track has more than a thousand pieces, a dozen are near.
-  const reach = cars.map((c, i) => {
-    const all = typeof walls === 'function' ? walls(i) : walls;
-    const r = (radii[i] as number) + Math.hypot(c.vx, c.vy) * dt + PUSHED;
-    return all.filter((s) => (s.ax < s.bx ? s.ax : s.bx) < c.x + r && (s.ax > s.bx ? s.ax : s.bx) > c.x - r && (s.ay < s.by ? s.ay : s.by) < c.y + r && (s.ay > s.by ? s.ay : s.by) > c.y - r);
-  });
+  const reach = cars.map((c, i) => wallsNear(typeof walls === 'function' ? walls(i) : walls, c.x, c.y, (radii[i] as number) + Math.hypot(c.vx, c.vy) * dt + PUSHED));
   const around = (i: number) => reach[i] as readonly Segment[];
   const rMin = Math.min(...radii);
   let n = 1;

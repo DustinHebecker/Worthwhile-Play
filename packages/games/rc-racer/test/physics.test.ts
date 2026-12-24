@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CARS, carSpec } from '../src/cars';
-import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DRIFT_SPEED, DRIFT_STEER, DT, moveAll, NO_INPUT, PEAK_SLIP, shake, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, wantsDrift, type CarBody, type DriveInput } from '../src/physics';
+import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DRIFT_SPEED, DRIFT_STEER, DT, LAYER, moveAll, NO_INPUT, PEAK_SLIP, shake, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, wallsNear, wantsDrift, type CarBody, type DriveInput } from '../src/physics';
 import { SURFACES, type Segment, type SurfaceId } from '../src/track';
 
 const body = (over: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...over });
@@ -306,6 +306,56 @@ describe('walls', () => {
         }
       })
     );
+  });
+});
+
+describe('several cars and walls together', () => {
+  const wall = (ax: number, ay: number, bx: number, by: number): Segment => ({ ax, ay, bx, by });
+  const car = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
+
+  it('walls near a point: those whose box comes closer than the reach on both axes, whichever way they are drawn', () => {
+    const point = [10, 20] as const;
+    const hit = [wall(10.9, 19, 12, 21), wall(12, 21, 10.9, 19), wall(8, 21, 9.1, 19), wall(9.1, 19, 8, 21), wall(9, 20.9, 11, 22), wall(11, 22, 9, 20.9), wall(9, 18, 11, 19.1), wall(11, 19.1, 9, 18), wall(0, 0, 30, 40)];
+    for (const w of hit) expect(wallsNear([w], ...point, 1), JSON.stringify(w)).toEqual([w]);
+    // Beyond the reach on one side, level with the point on the other axis; just touching it does not count.
+    const miss = [wall(11, 19, 12, 21), wall(12, 19, 11, 21), wall(8, 19, 9, 21), wall(9, 21, 8, 19), wall(9, 21, 11, 22), wall(11, 22, 9, 21), wall(9, 18, 11, 19), wall(11, 19, 9, 18)];
+    for (const w of miss) expect(wallsNear([w], ...point, 1), JSON.stringify(w)).toEqual([]);
+    expect(wallsNear([...hit, ...miss], ...point, 1)).toEqual(hit);
+  });
+
+  it('a very fast car meets a wall that was far away at the beginning of the step', () => {
+    const c = car({ vx: 60 });
+    moveAll([c], [0.15], [wall(0.95, -1, 0.95, 1)], DT);
+    expect(c.x).toBeLessThanOrEqual(0.8 + 1e-9);
+    expect(c.vx).toBeLessThan(0);
+  });
+
+  it('each car has walls of its own, if a function tells them', () => {
+    const cars = [car({ x: 0.7, vx: 8 }), car({ x: 0.7, y: 5, vx: 8 })];
+    moveAll(cars, [0.15, 0.15], (i) => (i === 0 ? [wall(0.9, -9, 0.9, 9)] : []), DT);
+    expect(cars[0]!.x).toBeLessThanOrEqual(0.75 + 1e-9);
+    expect(cars[1]!.x).toBeCloseTo(0.7 + 8 * DT, 9);
+  });
+
+  it('cars on roads one above the other pass each other; a step smaller than a car is high does not count', () => {
+    const apart = (levels: readonly number[] | undefined) => {
+      const cars = [car({}), car({ x: 0.2 })];
+      if (levels) moveAll(cars, [0.15, 0.15], [], DT, [], [], [], levels);
+      else moveAll(cars, [0.15, 0.15], [], DT);
+      return cars[1]!.x - cars[0]!.x;
+    };
+    for (const levels of [[0, 1], [1, 0], [0.5, 1]]) expect(apart(levels), String(levels)).toBe(0.2);
+    for (const levels of [undefined, [0, 0], [1, 1], [0, LAYER], [0.7, 0.5]]) expect(apart(levels), String(levels)).toBeCloseTo(0.3, 9);
+  });
+
+  it('a car pushed by another one still does not go into a wall', () => {
+    for (const order of [0, 1]) {
+      const pushed = car({ x: 0.75 });
+      const pusher = car({ x: 0.5, vx: 3 });
+      const cars = order ? [pusher, pushed] : [pushed, pusher];
+      moveAll(cars, [0.15, 0.15], [wall(0.9, -1, 0.9, 1)], DT);
+      expect(pushed.x, `order ${order}`).toBeCloseTo(0.75, 9);
+    }
   });
 });
 
