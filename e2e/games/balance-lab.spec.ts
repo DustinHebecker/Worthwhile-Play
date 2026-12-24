@@ -198,6 +198,38 @@ test('balance-lab: drag a weight from the tray onto a hook, then drag it to the 
   await expect(r.getByTestId('bl-outcome')).toHaveAttribute('data-status', 'solved');
 });
 
+test('balance-lab: the page stays where it is while a weight is dragged and when it is dropped', async ({ page, isMobile }) => {
+  // This game number makes a picture that keeps its height when the weight is hung. The browser then moved the page.
+  await page.addInitScript((seed) => {
+    const original = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = (<T extends ArrayBufferView | null>(buffer: T): T => {
+      original(buffer as Uint32Array<ArrayBuffer>);
+      if (buffer instanceof Uint32Array) buffer.fill(seed);
+      return buffer;
+    }) as typeof crypto.getRandomValues;
+  }, 3866997721);
+  await startGame(page, ID, { difficulty: 'easy', settings: { mode: 'round', bench: 'beam', tasks: 'build' } });
+  await expect(page.getByTestId('seed')).toContainText('3866997721');
+  const r = root(page);
+  // As far down as the page goes: a page that gets shorter, even for a moment, moves here.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  // The scroll event of the line above comes with the next frame; only later ones count.
+  const twoFrames = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await twoFrames();
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { seenY: number[] }).seenY = [] as number[]);
+    window.addEventListener('scroll', () => seen.push(window.scrollY));
+  });
+  const hook = await centre(r.locator('.bl-hook').first());
+  await drag(page, await centre(r.getByTestId('bl-tray-0')), { x: hook.x, y: hook.y + 24 }, isMobile);
+  await expect(r.locator('[data-testid^="bl-placed-"]').first()).toBeVisible();
+  await twoFrames();
+  expect(await page.evaluate(() => (window as unknown as { seenY: number[] }).seenY)).toEqual([]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
 /** Switches the UI language through the header menu (re-renders the current page). */
 async function switchLanguage(page: Page, locale: string): Promise<void> {
   await page.getByTestId('language-menu').locator('summary').click();

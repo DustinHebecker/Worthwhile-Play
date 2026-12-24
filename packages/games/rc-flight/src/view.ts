@@ -5,7 +5,7 @@
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
-import { createFullScreen } from './fullscreen';
+import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { length, sub } from './math';
 import { airOf, ASSISTS, assisted, DT, HZ, stalled, type Assist, type Sticks } from './physics';
 import { windAt } from './place';

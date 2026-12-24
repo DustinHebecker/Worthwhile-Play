@@ -2,9 +2,9 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three';
 import type { Environment, Prop } from '../environments';
 import { nearestSample, type CompiledTrack } from '../track';
-import type { Batch} from './batch';
-import { ball, bar, clump, drum, hull, softBox, spike, turned } from './batch';
-import { hash, type Look } from './textures';
+import type { Batch} from '@wp/scene3d/batch';
+import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
+import { hash, type Look } from '@wp/scene3d/textures';
 
 export const shade = (colour: number, f: number): number => {
   const c = new Color(colour);

@@ -1,7 +1,7 @@
 /** Traces of driving: tyre marks that stay for a while, and small particles (dust, spray, sparks of straw, flames). */
 import type { Color} from 'three';
 import { BufferGeometry, DataTexture, DynamicDrawUsage, Float32BufferAttribute, LinearFilter, Mesh, MeshBasicMaterial, Points, RGBAFormat, ShaderMaterial, type Object3D } from 'three';
-import { hash } from './textures';
+import { hash } from '@wp/scene3d/textures';
 
 const QUADS = 700;
 

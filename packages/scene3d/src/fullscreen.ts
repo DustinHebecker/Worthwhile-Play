@@ -1,5 +1,5 @@
 /**
- * The race fills the screen: the browser's own full screen where it exists (Android, tablets, desktop), held in landscape
+ * The stage of a game fills the screen: the browser's own full screen where it exists (Android, tablets, desktop), held in landscape
  * where that can be locked; elsewhere (iPhone) the stage covers the page. Leaving always works: button, Escape, back.
  */
 export interface FullScreen {

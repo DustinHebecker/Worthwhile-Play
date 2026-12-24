@@ -22,3 +22,5 @@ Short, durable records of decisions that are not obvious from the code. New ADR:
 | [0016](0016-shared-playing-cards.md) | Shared playing-card package (`@wp/cards`) |
 | [0017](0017-start-screen-settings.md) | One start screen with host-drawn settings (amends 0002, narrows 0015) |
 | [0021](0021-mutation-budget.md) | Mutation-testing budget: changed lines on PRs, a rotating weekly sample, full runs on demand |
+| [0022](0022-rc-racing.md) | RC-Racer: three.js in the game chunk, own arcade physics, tracks as data |
+| [0023](0023-rc-flight.md) | RC Flyer: own flight model, places as solids with distances, shared `@wp/scene3d` |

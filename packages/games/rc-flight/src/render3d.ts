@@ -9,11 +9,11 @@ import {
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
   WebGLRenderer, type BufferGeometry, type Material, type Object3D, type Texture
 } from 'three';
-import { Batch } from './gfx/batch';
+import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from './gfx/plane';
 import { addGround, addPilot, addPlants, addThings, smoothGround, sockAt } from './gfx/scenery';
-import { drawSky } from './gfx/sky';
-import { drawLook, drawNormals, FINISH, type Look } from './gfx/textures';
+import { drawSky } from '@wp/scene3d/sky';
+import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
 import { axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';

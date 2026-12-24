@@ -1,7 +1,7 @@
 /** Bridges: a river valley with three crossings, an arched stone bridge, a steel truss and a suspension bridge. Own design. */
 import { createRng } from '@wp/game-core';
 import { clamp, type Vec3 } from '../math';
-import { noise } from '../gfx/textures';
+import { noise } from '@wp/scene3d/textures';
 import type { PlaceDef, Thing } from '../place';
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);

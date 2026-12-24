@@ -191,6 +191,9 @@ importers:
       '@wp/game-prospective-memory':
         specifier: workspace:*
         version: link:../../packages/games/prospective-memory
+      '@wp/game-rc-flight':
+        specifier: workspace:*
+        version: link:../../packages/games/rc-flight
       '@wp/game-rc-racer':
         specifier: workspace:*
         version: link:../../packages/games/rc-racer
@@ -1132,6 +1135,9 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../game-core
+      '@wp/scene3d':
+        specifier: workspace:*
+        version: link:../../scene3d
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -1157,6 +1163,9 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../game-core
+      '@wp/scene3d':
+        specifier: workspace:*
+        version: link:../../scene3d
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -1582,6 +1591,16 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../game-core
+
+  packages/scene3d:
+    dependencies:
+      three:
+        specifier: 0.188.0
+        version: 0.188.0
+    devDependencies:
+      '@types/three':
+        specifier: 0.188.0
+        version: 0.188.0
 
   packages/strategy-art: {}
 
