@@ -39,6 +39,9 @@ export const CARS = [
 export type CarId = (typeof CARS)[number]['id'];
 export const CAR_IDS: readonly CarId[] = CARS.map((c) => c.id);
 
+/** The player's body colour by model (shape, not colour, tells the models apart — see `gfx/car.ts`). */
+export const CAR_COLOURS: Readonly<Record<CarId, number>> = { buggy: 0xe8b020, racer: 0xd23c3c, truck: 0x2f7fd1 };
+
 export function carSpec(id: CarId): CarSpec {
   return CARS.find((c) => c.id === id) ?? CARS[0];
 }

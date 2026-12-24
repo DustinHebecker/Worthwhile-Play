@@ -385,3 +385,171 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* ---------- Start menu ---------- */
+.wp-rcr__stage[hidden],
+.wp-rcr__tools[hidden],
+.wp-rcr__menu[hidden] {
+  display: none;
+}
+.wp-rcr__menu {
+  display: grid;
+  gap: 1rem;
+}
+.wp-rcr__field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.wp-rcr__field > legend,
+.wp-rcr__menu caption {
+  padding: 0;
+  margin-block-end: 0.4rem;
+  font-weight: 700;
+  text-align: start;
+}
+.wp-rcr__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.wp-rcr__option,
+.wp-rcr__card {
+  border: 2px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  cursor: pointer;
+}
+.wp-rcr__option {
+  display: inline-block;
+  padding-inline: 0.8rem;
+}
+.wp-rcr__choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--wp-touch);
+}
+.wp-rcr__choice > input {
+  flex: none;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  margin: 0;
+}
+/* The whole card or pill shows the focus. */
+.wp-rcr__choice > input:focus-visible {
+  outline: none;
+}
+.wp-rcr__option:has(input:checked),
+.wp-rcr__card:has(input:checked) {
+  border-color: var(--wp-accent);
+}
+.wp-rcr__card:has(input:checked) {
+  box-shadow: 0 0 0 2px var(--wp-accent);
+}
+.wp-rcr__option:has(:focus-visible),
+.wp-rcr__card:has(:focus-visible) {
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 2px;
+}
+.wp-rcr__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9.5rem, 22%)), 1fr));
+  gap: 0.75rem;
+}
+.wp-rcr__card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-weight: 600;
+}
+.wp-rcr__card > .wp-rcr__choice {
+  padding: 0.25rem 0.6rem;
+}
+.wp-rcr__cardtop {
+  position: relative;
+  display: block;
+}
+.wp-rcr__picture {
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--wp-surface-2);
+}
+.wp-rcr__picture > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.wp-rcr__picture--car {
+  aspect-ratio: 2 / 1;
+  padding: 0.6rem 1rem;
+  max-block-size: 8rem;
+}
+.wp-rcr__bestlap {
+  position: absolute;
+  inset-block-end: 0.3rem;
+  inset-inline-start: 0.3rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--wp-surface);
+  color: var(--wp-text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcr__hint {
+  margin-block: 0.4rem 0;
+  color: var(--wp-muted);
+  font-size: 0.9rem;
+}
+/* Start stays in reach while the tracks scroll by. */
+.wp-rcr__bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding-block: 0.6rem max(0.6rem, env(safe-area-inset-bottom));
+  background: var(--wp-bg);
+  border-block-start: 1px solid var(--wp-border);
+}
+.wp-rcr__summary {
+  margin: 0;
+  color: var(--wp-muted);
+  font-size: 0.9rem;
+}
+.wp-rcr__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.wp-rcr__head > h2 {
+  margin: 0;
+}
+.wp-rcr__scroll {
+  overflow-x: auto;
+}
+.wp-rcr__scroll table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcr__scroll th,
+.wp-rcr__scroll td {
+  padding: 0.4rem 0.4rem;
+  text-align: start;
+  white-space: nowrap;
+  border-block-end: 1px solid var(--wp-border);
+}
+.wp-rcr__panel [data-testid='best-before'] {
+  margin-block: 0.25rem;
+}
+/* What to do next stays visible while the results scroll. */
+.wp-rcr__panel > .wp-rcr__actions {
+  position: sticky;
+  inset-block-end: -1rem;
+  margin-block: 0.5rem 0;
+  padding-block: 0.5rem;
+  background: var(--wp-surface);
+}

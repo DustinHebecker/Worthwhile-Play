@@ -139,8 +139,6 @@ export interface CarLook {
   readonly mods?: Mods;
 }
 
-/** The player's body colour by model (shape, not colour, tells the models apart — see `gfx/car.ts`). */
-export const CAR_COLOURS: Readonly<Record<string, number>> = { buggy: 0xe8b020, racer: 0xd23c3c, truck: 0x2f7fd1 };
 /** Computer drivers' body colours by grid order (distinct from the player's colours). */
 export const OPPONENT_COLOURS: readonly number[] = [0x7b5ea7, 0x2a9d8f, 0xf08c2e];
 

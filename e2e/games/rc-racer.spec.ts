@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectResumeAfterReload, readSave, startGame } from '../../packages/testing/src/e2e';
+import { expectResumeAfterReload as resumesAfterReload, readSave } from '../../packages/testing/src/e2e';
 
 const root = (page: Page) => page.getByTestId('game-root');
 const id = (page: Page, testId: string) => root(page).getByTestId(testId);
@@ -13,6 +13,33 @@ interface SavedRace {
   cars: { car: string; x: number; y: number; nextGate: number; lap: number; boost: { held: string | null; turbo: number } }[];
   pickups: string;
 }
+type Choices = Readonly<Record<string, string | number | boolean>>;
+/** Where a choice is made in the game's own menu (ADR 0017 opt-out: the host shows no settings for this game). */
+const PAGE: Readonly<Record<string, string>> = { mode: 'home', track: 'home', car: 'garage', tyres: 'garage', gearing: 'garage', weight: 'garage' };
+const startFromMenu = async (page: Page, choices: Choices = {}) => {
+  await expect(id(page, 'menu')).toBeVisible();
+  for (const at of ['home', 'garage', 'options']) {
+    const here = Object.entries(choices).filter(([k]) => (PAGE[k] ?? 'options') === at);
+    if (!here.length) continue;
+    if (at !== 'home') await id(page, `menu-${at}`).click();
+    for (const [k, v] of here) {
+      if (typeof v === 'boolean') await id(page, 'auto-throttle').setChecked(v);
+      else await id(page, `choose-${k}`).locator(`input[value="${v}"]`).check();
+    }
+    if (at !== 'home') await id(page, 'menu-back').click();
+  }
+  await id(page, 'start').click();
+  await expect(id(page, 'stage')).toBeVisible();
+};
+const startRace = async (page: Page, choices: Choices) => {
+  await page.goto('/games/rc-racer');
+  await startFromMenu(page, choices);
+};
+const expectResumeAfterReload = (page: Page, act: (p: Page) => Promise<void>, choices: Choices) =>
+  resumesAfterReload(page, 'rc-racer', async (p) => {
+    await startFromMenu(p, choices);
+    await act(p);
+  });
 // The race clock moves at most 0.1 s per frame, so with few frames per second (software WebGL on a busy CI machine) a race
 // takes longer than its own time. Wait for what the race shows, never for a stretch of real time.
 const SLOW = { timeout: 45_000 };
@@ -44,9 +71,8 @@ const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { sta
 test('rc-racer: a race driven for a few seconds and paused survives a reload exactly, paused', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
-      // Start on the start screen counts down straight away; the stage has the focus, so the keys drive.
+      // Start in the menu counts down straight away; the stage has the focus, so the keys drive.
       await tapStart(p);
       await expect(id(p, 'countdown')).toBeVisible();
       await expect(id(p, 'overlay')).toBeHidden(SLOW);
@@ -56,7 +82,7 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { mode: 'time', car: 'racer', laps: 3, autoThrottle: false } }
+    { mode: 'time', car: 'racer', laps: 3, autoThrottle: false }
   );
   // Restored: paused with the explanation, the same lap counter, and the car where it was.
   await expect(id(page, 'continue-race')).toBeVisible();
@@ -70,7 +96,7 @@ test('rc-racer: a race driven for a few seconds and paused survives a reload exa
 });
 
 test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidden', async ({ page }) => {
-  await startGame(page, 'rc-racer', { settings: { mode: 'time', car: 'truck', laps: 3, autoThrottle: true } });
+  await startRace(page, { mode: 'time', car: 'truck', laps: 3, autoThrottle: true });
   await expect(id(page, 'no-webgl')).toHaveCount(0);
   await expect(root(page).locator('canvas')).toBeVisible();
   await raceStarts(page);
@@ -86,7 +112,6 @@ test('rc-racer: renders with WebGL, drives on, and pauses when the page is hidde
 test('rc-racer: a race against three computer cars shows the position and resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       await raceStarts(p);
       await expect(id(p, 'hud-place')).toHaveText(/^Position [1-4]\/4$/);
@@ -95,7 +120,7 @@ test('rc-racer: a race against three computer cars shows the position and resume
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'easy', settings: { mode: 'race', opponents: 3, car: 'buggy', laps: 3, autoThrottle: true } }
+    { difficulty: 'easy', mode: 'race', opponents: 3, car: 'buggy', laps: 3, autoThrottle: true }
   );
   const s = await saved(page);
   expect([s.mode, s.difficulty, s.cars.length]).toEqual(['race', 'easy', 4]);
@@ -107,7 +132,6 @@ test('rc-racer: a race against three computer cars shows the position and resume
 test('rc-racer: driving over a booster pad shows the booster, Space uses it, and the race resumes exactly', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       await raceStarts(p);
       // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
@@ -124,7 +148,7 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'easy', settings: { mode: 'race', opponents: 1, boosters: 'fixed', car: 'buggy', laps: 3, autoThrottle: true } }
+    { difficulty: 'easy', mode: 'race', opponents: 1, boosters: 'fixed', car: 'buggy', laps: 3, autoThrottle: true }
   );
   const s = await saved(page);
   expect(s.pickups).toBe('fixed');
@@ -133,7 +157,6 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
 test('rc-racer: the bathroom track names its slippery tiles and resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       await hudShows(p, 'hud-surface', 'Tiles: slippery');
       await raceStarts(p);
@@ -141,7 +164,7 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { track: 'bathroom-3', mode: 'time', car: 'truck', laps: 3, autoThrottle: true } }
+    { track: 'bathroom-3', mode: 'time', car: 'truck', laps: 3, autoThrottle: true }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string } };
   expect(s.state.track).toBe('bathroom-3');
@@ -150,7 +173,6 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
 test('rc-racer: a building-site race crosses sand and plywood and resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       // The start straight is plywood; behind it the base surface of the site is named.
       await tapStart(p);
@@ -158,7 +180,7 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'medium', settings: { track: 'building-site-3', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true } }
+    { difficulty: 'medium', track: 'building-site-3', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
   expect([s.state.track, s.state.cars.length]).toEqual(['building-site-3', 4]);
@@ -167,7 +189,6 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
 test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       // The first belt lies on the start straight.
       await tapStart(p);
@@ -175,7 +196,7 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'easy', settings: { track: 'factory-3', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true } }
+    { difficulty: 'easy', track: 'factory-3', mode: 'race', opponents: 1, boosters: 'off', car: 'buggy', laps: 3, autoThrottle: true }
   );
   expect(((await readSave(page, 'rc-racer')) as { state: { track: string } }).state.track).toBe('factory-3');
 });
@@ -184,21 +205,20 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
   const parts = { tyres: 'offroad', gearing: 'short', weight: 'heavy' };
   await expectResumeAfterReload(
     page,
-    'rc-racer',
     async (p) => {
       await raceStarts(p);
       await raceReaches(p, 0.8);
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { settings: { track: 'garden-3', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true } }
+    { track: 'garden-3', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true }
   );
   expect((await saved(page)).mods).toEqual(parts);
 });
 
 test('rc-racer: on a touch screen the race fills the screen and two thumbs drive it', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'touch devices only; the same zones with a mouse are unit-tested');
-  await startGame(page, 'rc-racer', { settings: { mode: 'time', track: 'field-3', car: 'buggy', laps: 3, autoThrottle: false } });
+  await startRace(page, { mode: 'time', track: 'field-3', car: 'buggy', laps: 3, autoThrottle: false });
   const stage = id(page, 'stage');
   await expect(stage).toHaveClass(/is-full/);
   const box = (await stage.boundingBox())!;
@@ -235,4 +255,30 @@ test('rc-racer: on a touch screen the race fills the screen and two thumbs drive
   await id(page, 'exit-fullscreen').click();
   await expect(stage).not.toHaveClass(/is-full/);
   await expect(id(page, 'continue-race')).toBeVisible();
+});
+
+test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, and keeps the choices and the own races', async ({ page }) => {
+  await page.goto('/games/rc-racer');
+  await expect(id(page, 'menu').locator('svg[data-preview]')).toHaveCount(8);
+  // Nothing is wider than the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.
+  await expect(id(page, 'choose-track').locator('input[value="kids-room-3"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(id(page, 'choose-track').locator('input[value="garden-3"]')).toBeChecked();
+  await id(page, 'menu-options').focus();
+  await page.keyboard.press('Enter');
+  await id(page, 'choose-laps').locator('input[value="3"]').check();
+  await page.keyboard.press('Escape');
+  await expect(id(page, 'menu-options')).toBeFocused();
+  await expect(id(page, 'menu-summary')).toContainText('3 laps');
+  for (const name of ['start', 'menu-garage', 'menu-options', 'menu-stats']) expect((await id(page, name).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+  await id(page, 'menu-stats').click();
+  await expect(id(page, 'stats-empty')).toBeVisible();
+  // The choices are there again after a reload, whether or not the opened game was saved.
+  await page.reload();
+  const start = page.getByTestId('continue').or(id(page, 'menu'));
+  await expect(start.first()).toBeVisible();
+  if (await page.getByTestId('continue').isVisible()) await page.getByTestId('continue').click();
+  await expect(id(page, 'choose-track').locator('input[value="garden-3"]')).toBeChecked();
 });

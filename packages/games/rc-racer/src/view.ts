@@ -5,14 +5,17 @@
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
-import { padPositions, PICKUP_MODES } from './boosters';
-import { CAR_IDS, carSpec, type CarId } from './cars';
+import { padPositions } from './boosters';
+import { CAR_COLOURS, carSpec } from './cars';
 import { createFullScreen } from './fullscreen';
 import { boosterIcon } from './icons';
+import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
-import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
-import { cruise, DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
+import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
+import { cruise, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceState } from './rules';
+import { DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from './setup';
+import { addRecord, NO_STATS, readStats, recordOf, type Stats } from './stats';
 import { TIP_TICKS, whereIs } from './mishap';
 import { groundHeight, groundVelocity, levelAt, surfaceAt, windowOf } from './track';
 import { Fingers, steerCurve, steerTowards, touchZone, type Zone } from './touch';
@@ -57,11 +60,6 @@ export function autoStartsLight(coarsePointer: boolean): boolean {
 }
 
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-
-/** The options a race was started with (for reset and "Another race"). */
-export function settingsOfState(s: RaceState): RaceOptions {
-  return { seed: s.seed, track: s.track, car: playerOf(s).car, laps: s.laps, autoThrottle: s.autoThrottle, mode: s.mode, difficulty: s.difficulty, opponents: Math.max(1, s.cars.length - 1), pickups: s.pickups, mods: s.mods };
-}
 
 const clone = (s: RaceState): RaceState => JSON.parse(JSON.stringify(s)) as RaceState;
 
@@ -132,6 +130,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const v = context.preferences?.get(key);
     return isOneOf(v, values) ? v : fallback;
   };
+  /** The last choices and the player's own finished races, both on this device. */
+  let setup: Setup = readSetup(context.preferences?.get('setup'));
+  let stats: Stats = readStats(context.preferences?.get('stats'));
+  /** What the last race beat, for the results (view only). */
+  let bestBefore: number | null = null;
+  /** The start menu is shown instead of the race. */
+  let inMenu = false;
   let camera: CameraMode = prefString('camera', CAMERAS, context.reducedMotion ? 'high' : 'chase');
   let quality: QualityPref = prefString('quality', QUALITIES, 'auto');
   /** Auto quality: frame times of the first seconds of driving decide (once per renderer). */
@@ -240,11 +245,55 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     fit();
   });
   /** On touch devices a race fills the screen unless the player turned that off. */
+  const wantsFull = (): boolean => (coarse() ? context.preferences?.get('fullscreen') !== 'off' : context.preferences?.get('fullscreen') === 'on');
   const fillScreen = () => {
-    if (coarse() ? context.preferences?.get('fullscreen') !== 'off' : context.preferences?.get('fullscreen') === 'on') full.enter();
+    if (wantsFull()) full.enter();
   };
 
-  const container = h('div', { class: 'wp-rcr', 'data-testid': 'rc-racer' }, stage, tools, live);
+  /** Graphics and view can be chosen before the race, too; the buttons beside the picture change them while driving. */
+  const display: readonly DisplayChoice[] = [
+    { id: 'camera', legend: t('setting.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
+    { id: 'quality', legend: t('setting.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
+    { id: 'fullscreen', legend: t('setting.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`fullscreen.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
+  ];
+  const menu = createMenu({
+    t,
+    setup: () => setup,
+    change: (next) => {
+      choose(next);
+      // Always a race that can be saved and started; drawn only when it starts.
+      state = raceOf(state.seed, setup);
+      context.requestSave();
+    },
+    start: () => {
+      inMenu = false;
+      fillScreen();
+      // With a keyboard this is enough: straight to the countdown. By touch the picture changes to full screen and the
+      // phone is turned first, so the race waits for a tap there.
+      show(coarse() ? state : startCountdown(state), { paused: false, restored: false });
+      context.requestSave();
+      stage.focus();
+    },
+    stats: () => stats,
+    clearStats: () => {
+      stats = NO_STATS;
+      context.preferences?.set('stats', stats);
+    },
+    display,
+    time: formatTicks
+  });
+  const choose = (next: Setup) => {
+    setup = next;
+    context.preferences?.set('setup', setup);
+    context.setDifficulty?.(setup.difficulty);
+  };
+  const openMenu = (focus: boolean) => {
+    full.leave();
+    show(raceOf(state.seed, setup), { paused: false, restored: false, menu: true });
+    if (focus) menu.el.querySelector<HTMLElement>('input[name="rcr-track"]:checked')?.focus();
+  };
+
+  const container = h('div', { class: 'wp-rcr', 'data-testid': 'rc-racer' }, menu.el, stage, tools, live);
   root.append(container);
 
   /* ---------- Renderer ---------- */
@@ -377,6 +426,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     return b;
   };
   const renderOverlay = () => {
+    if (inMenu) return;
     const countdownNumber = state.phase === 'countdown' ? Math.ceil(state.countdown / HZ) : 0;
     const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}|${upright()}|${Math.ceil(resumeIn)}|${after ? `${rolled < BANNER_SECONDS}|${after.cars.filter((c) => hasFinished(state, c)).length}` : ''}`;
     if (key === overlayKey) return;
@@ -436,13 +486,31 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
         panel.append(table);
       }
       panel.append(h('p', { class: 'wp-rcr__total' }, t('finished.total', { time: formatTicks(state.tick) })), list);
-      if (full.active) panel.append(exitButton());
+      const again = h('button', { type: 'button', class: 'wp-rcr__primary', 'data-testid': 'race-again' }, t('finished.again'));
+      again.addEventListener('click', () => {
+        // Another start of the same race: the drivers' lines and the order of random boosters are drawn anew.
+        show(raceOf((state.seed + 1) >>> 0, setupOf(state, setup)), { paused: false, restored: false });
+        begin();
+      });
+      const other = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'to-menu' }, t('finished.menu'));
+      other.addEventListener('click', () => {
+        openMenu(true);
+        context.requestSave();
+      });
+      if (best !== null && bestBefore !== null) panel.append(h('p', { 'data-testid': 'best-before' }, t(best < bestBefore ? 'finished.faster' : 'finished.bestHere', { time: formatTicks(bestBefore) })));
+      panel.append(h('div', { class: 'wp-rcr__tools wp-rcr__actions' }, again, other, full.active ? exitButton() : null));
       overlay.append(panel);
       return;
     }
     overlay.hidden = true;
   };
   const renderAll = () => {
+    menu.el.hidden = !inMenu;
+    stage.hidden = tools.hidden = inMenu;
+    // The host puts the focus here.
+    stage.toggleAttribute('data-autofocus', !inMenu);
+    menu.el.querySelector('input[name="rcr-track"]:checked')?.toggleAttribute('data-autofocus', inMenu);
+    if (inMenu) return;
     renderHud();
     renderTools();
     renderOverlay();
@@ -506,6 +574,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     after = webglFailed ? null : state;
     rolled = 0;
     sinceSave = 0;
+    const record = reported ? null : recordOf(state, Date.now());
+    bestBefore = stats.tracks[state.track]?.best ?? null;
+    if (record) {
+      stats = addRecord(stats, record);
+      context.preferences?.set('stats', stats);
+    }
     context.requestSave();
     announce(live, state.mode === 'race' ? `${t('announce.finish', { time: formatTicks(state.tick) })} · ${t('finished.place', { place: playerPlace(state), count: state.cars.length })}` : t('announce.finish', { time: formatTicks(state.tick) }));
     if (!reported) {
@@ -605,6 +679,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (inMenu) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     // Browser shortcuts (copy, print …) stay the browser's.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -649,31 +724,39 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   if (typeof window !== 'undefined') window.addEventListener('blur', onBlur);
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
 
-  const cycleCamera = () => {
-    camera = CAMERAS[(CAMERAS.indexOf(camera) + 1) % CAMERAS.length] as CameraMode;
+  const setCamera = (next: CameraMode) => {
+    camera = next;
     context.preferences?.set('camera', camera);
     renderer?.setCamera(camera);
     renderTools();
+  };
+  const cycleCamera = () => {
+    setCamera(CAMERAS[(CAMERAS.indexOf(camera) + 1) % CAMERAS.length] as CameraMode);
     draw();
   };
   cameraBtn.addEventListener('click', cycleCamera);
-  qualityBtn.addEventListener('click', () => {
-    quality = QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref;
+  const setQuality = (next: QualityPref) => {
+    quality = next;
     context.preferences?.set('quality', quality);
     renderer?.setQuality(lightGraphics() ? QUALITY_LOW : QUALITY_HIGH);
-    // Another level of detail needs another scene.
-    ensureRenderer();
     autoSamples = [];
     autoDecided = quality !== 'auto';
     autoLevel = lightGraphics() ? 0 : -1;
     renderTools();
+  };
+  qualityBtn.addEventListener('click', () => {
+    setQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref);
+    // Another level of detail needs another scene.
+    ensureRenderer();
     draw();
   });
   pauseBtn.addEventListener('click', () => pauseRace());
 
-  const show = (next: RaceState, opts: { paused: boolean; restored: boolean }) => {
+  const show = (next: RaceState, opts: { paused: boolean; restored: boolean; menu?: boolean }) => {
     stop();
     state = next;
+    inMenu = opts.menu === true;
+    bestBefore = null;
     prev = poses(state);
     acc = 0;
     sinceSave = 0;
@@ -684,43 +767,31 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     reported = state.phase === 'finished';
     overlayKey = '';
     clearHeld();
-    ensureRenderer();
+    if (inMenu) menu.show('home');
+    else {
+      menu.hide();
+      ensureRenderer();
+    }
     renderAll();
     run();
   };
 
-  const optionsOf = (o: NewGameOptions): RaceOptions => {
-    const car = o.settings?.car;
-    const laps = o.settings?.laps;
-    const mode = o.settings?.mode;
-    const opponents = o.settings?.opponents;
-    return {
-      seed: o.seed,
-      mods: { tyres: o.settings?.tyres, gearing: o.settings?.gearing, weight: o.settings?.weight },
-      autoThrottle: o.settings?.autoThrottle === true,
-      ...(isOneOf(car, CAR_IDS) ? { car: car as CarId } : {}),
-      ...(typeof laps === 'number' && (LAP_CHOICES as readonly number[]).includes(laps) ? { laps } : {}),
-      ...(isOneOf(mode, MODES) ? { mode } : {}),
-      ...(isOneOf(o.difficulty, DIFFICULTIES) ? { difficulty: o.difficulty } : {}),
-      ...(isOneOf(opponents, OPPONENT_CHOICES) ? { opponents } : {}),
-      ...(isOneOf(o.settings?.boosters, PICKUP_MODES) ? { pickups: o.settings.boosters } : {}),
-      ...(isOneOf(o.settings?.track, RACE_TRACK_IDS) ? { track: o.settings.track } : {})
-    };
-  };
-
   return {
     newGame(o: NewGameOptions) {
-      let next = newRace(optionsOf(o));
-      // The player just pressed Start on the host's start screen. With a keyboard that is enough: straight to the countdown.
-      // By touch the picture changes to full screen and the phone is turned first, so the race waits for a tap there.
-      if (o.begin === true && !coarse()) next = startCountdown(next);
-      if (o.begin === true) fillScreen();
-      show(next, { paused: false, restored: false });
+      // The menu opens with the last choices; choices passed along with a start (tests, links) start that race at once.
+      const direct = o.begin === true && o.settings !== undefined;
+      setup = readSetup({ ...o.settings, ...(o.difficulty === undefined ? {} : { difficulty: o.difficulty }) }, direct ? DEFAULT_SETUP : setup);
+      const next = raceOf(o.seed, setup);
+      if (!direct) return show(next, { paused: false, restored: false, menu: true });
+      fillScreen();
+      show(coarse() ? next : startCountdown(next), { paused: false, restored: false });
     },
     restore(saved: RaceState) {
       const next = isValidState(saved) ? clone(saved) : newRace({ seed: 1 });
       const live = next.phase === 'running' || next.phase === 'countdown';
-      show(next, { paused: live, restored: live });
+      const menuNext = next.phase === 'ready';
+      if (menuNext) setup = setupOf(next, setup);
+      show(next, { paused: live, restored: live, menu: menuNext });
     },
     serialize: () => clone(state),
     pause() {
@@ -731,11 +802,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       renderAll();
     },
     reset() {
-      show(newRace(settingsOfState(state)), { paused: false, restored: false });
+      show(raceOf(state.seed, setupOf(state, setup)), { paused: false, restored: false, menu: inMenu });
       context.requestSave();
     },
     dispose() {
       stop();
+      menu.hide();
       full.dispose();
       resizeObserver?.disconnect();
       root.removeEventListener('keydown', onKeyDown);

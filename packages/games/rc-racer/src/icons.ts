@@ -1,5 +1,6 @@
 /** Small pictures drawn as SVG in code: what a booster is, told by its shape. */
 import type { BoosterKind } from './boosters';
+import type { CarId } from './cars';
 
 const NS = 'http://www.w3.org/2000/svg';
 export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Readonly<Record<string, string | number>>, ...children: readonly SVGElement[]): SVGElementTagNameMap[K] {
@@ -38,4 +39,34 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
 /** The picture of a booster (decoration: its name always stands beside it or in the button's label). */
 export function boosterIcon(kind: BoosterKind): SVGSVGElement {
   return svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false', 'data-booster': kind }, ...DRAWINGS[kind]());
+}
+
+const wheel = (cx: number, r: number) => [svg('circle', { fill: '#1b1c20', cx, cy: 47 - r, r }), svg('circle', { fill: '#c9ced6', cx, cy: 47 - r, r: r * 0.42 })];
+/** Side views on a 96 × 48 field, front to the right; `colour` is the body's. */
+const CARS: Readonly<Record<CarId, (colour: string) => SVGElement[]>> = {
+  buggy: (colour) => [
+    svg('path', { ...line, d: 'M22 26l14-16h20l10 14' }),
+    svg('path', { ...line, fill: colour, d: 'M12 34l4-10 30-4 38 10-2 6H14z' }),
+    svg('path', { ...line, d: 'M20 24v-9M12 15h16' }),
+    ...wheel(24, 11),
+    ...wheel(74, 9)
+  ],
+  racer: (colour) => [
+    svg('path', { ...line, fill: '#2b2e33', d: 'M36 26l10-9h16l8 10z' }),
+    svg('path', { ...line, fill: colour, d: 'M8 38V28l24-4 38 2 20 8v4z' }),
+    svg('path', { ...line, fill: colour, d: 'M6 16h16v4H6zM12 20l2 8' }),
+    ...wheel(24, 9),
+    ...wheel(74, 8)
+  ],
+  truck: (colour) => [
+    svg('path', { ...line, fill: '#bfe3f5', d: 'M44 20l4-12h14l8 12z' }),
+    svg('path', { ...line, fill: colour, d: 'M8 32V20h38l2-12h2v12h20l16 4v8z' }),
+    ...wheel(24, 13),
+    ...wheel(72, 13)
+  ]
+};
+
+/** The picture of a car (decoration: its name stands beside it). */
+export function carIcon(car: CarId, colour: string): SVGSVGElement {
+  return svg('svg', { viewBox: '0 0 96 48', 'aria-hidden': 'true', focusable: 'false', 'data-car': car }, ...CARS[car](colour));
 }

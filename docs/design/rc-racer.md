@@ -652,3 +652,24 @@ man wird dann wieder auf die Strecke gesetzt."
 - **Tests**: `mishap.test.ts` with a property over all tracks (whatever the player did, the computer gets the car on within ten
   seconds); every prop is checked against the road it stands on, passes over or lies beside.
 - **Not checked**: frame rate on real phones; whether the falls are too frequent for beginners. If so, edges can get a low rail on "easy".
+
+## 30. R17 as built (2026-12-24): start menu with pictures, own races
+
+Owner, 2026-12-24, points 6 and 7 of twelve: "Es sollte historische Statistiken zu eigenen rennen geben." "Es sollten nicht alle
+Einstellungen im Startmenü sein, sondern Unterseiten zu z.b. Fahrzeug Modifizierung und Spieleinstellungen geben. Primär sollte nur
+die Streckenauswahl mit Vorschaubild und Spielmodus sein."
+
+- **Menu in the game** (`menu.ts`): the opt-out of ADR 0017 (`setupInGame: true`, `settings: []`), agreed with the orchestrator on
+  2026-12-24. First page: mode and the eight tracks as cards; "Start" and a short summary of the rest stay at the bottom edge.
+  Behind buttons: car and parts; settings (opponents, drivers, boosters, laps, throttle, view, graphics, full screen); my races.
+- **Plain form controls**: radio groups, so arrows choose and Enter starts; Escape or "Back" returns to the button one came from.
+- **Pictures** (`preview.ts`): a small model of each place, drawn as SVG from the track and prop data of the race itself. No files. They
+  appear one after the other, so the menu is there at once. Nothing of the 3D scene is built before a race starts.
+- **Choices** (`setup.ts`) are remembered on the device. The menu always holds a valid race in the phase `ready`, so the save format is
+  unchanged; a save in that phase opens the menu again. A running or finished race resumes as before.
+- **By touch** Start fills the screen first; the race then waits for a tap, as before.
+- **After a race**: "Same race again" (same choices, next seed) and "Choose a track" stand in the results, also in full screen. The
+  host's "Another round" opens the menu with everything chosen, one press from the start.
+- **Own races** (`stats.ts`): per track finished races, first places, best lap with its car; the latest 20 one by one. The results name
+  the best lap before. Only races driven to the end count. No goals, medals or streaks. Stored on this device, can be deleted there.
+- **New layouts** count as new tracks: their times cannot be compared.
