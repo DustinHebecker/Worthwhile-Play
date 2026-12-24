@@ -1,0 +1,77 @@
+/** Touching the ground and solid things (pure): rolling, landing, glancing off, crashing. */
+import { add, attitude, axesOf, bankOf, clamp, dot, headingOf, length, pitchOf, scale, type Vec3 } from './math';
+import type { Body, Surfaces } from './physics';
+import { floorAt, nearest, overWater, type PlaceDef } from './place';
+import type { PlaneSpec } from './planes';
+import { normalAt } from './solids';
+
+/** Height of the aircraft's middle above the ground when it stands on its wheels, m. */
+export const GEAR = 0.2;
+/** Thickness of wings and fuselage for contact, m. */
+export const SKIN = 0.07;
+/** Hardest touch without a crash, speed towards the surface, m/s: things and ground. */
+export const SOFT_TOUCH = 2;
+export const SOFT_LANDING = 3;
+
+export interface Touch {
+  readonly body: Body;
+  readonly ground: boolean;
+  readonly crash: 'thing' | 'ground' | 'water' | null;
+}
+
+/** Points along fuselage and wing that can touch something, relative to the middle. */
+export function hullPoints(s: PlaneSpec, b: Pick<Body, 'q'>): Vec3[] {
+  const { f, l } = axesOf(b.q);
+  const w = s.span / 2;
+  return [scale(f, s.long * 0.45), scale(f, -s.long * 0.5), scale(l, w), scale(l, -w), scale(l, w / 2), scale(l, -w / 2), [0, 0, 0]];
+}
+
+function slopeAt(place: PlaceDef, x: number, y: number): Vec3 {
+  const e = 0.4;
+  const [dx, dy] = [(floorAt(place, x + e, y) - floorAt(place, x - e, y)) / (2 * e), (floorAt(place, x, y + e) - floorAt(place, x, y - e)) / (2 * e)];
+  const n = Math.sqrt(dx * dx + dy * dy + 1);
+  return [-dx / n, -dy / n, 1 / n];
+}
+
+export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt: number): Touch {
+  let b = body;
+  for (const o of hullPoints(s, b)) {
+    const p = add(b.p, o);
+    const hit = nearest(place, p);
+    if (!hit || hit.d >= SKIN) continue;
+    const n = normalAt(hit.solid, p);
+    const into = -dot(b.v, n);
+    if (into > SOFT_TOUCH) return { body: b, ground: false, crash: 'thing' };
+    b = { ...b, p: add(b.p, n, SKIN - hit.d), v: into > 0 ? add(b.v, n, into * 1.3) : b.v };
+  }
+  const floor = floorAt(place, b.p[0], b.p[1]);
+  const axes = axesOf(b.q);
+  const n = slopeAt(place, b.p[0], b.p[1]);
+  if (b.p[2] > floor + GEAR) {
+    // In the air a wing tip or the nose may still scrape along.
+    const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1])));
+    if (deep >= 0) return { body: b, ground: false, crash: null };
+    if (overWater(place, b.p[0], b.p[1])) return { body: b, ground: false, crash: 'water' };
+    if (axes.u[2] < 0.8 || axes.f[2] < -0.4) return { body: b, ground: false, crash: 'ground' };
+    return { body: { ...b, p: [b.p[0], b.p[1], b.p[2] - deep] }, ground: false, crash: null };
+  }
+  if (overWater(place, b.p[0], b.p[1])) return { body: b, ground: false, crash: 'water' };
+  const into = -dot(b.v, n);
+  if (into > SOFT_LANDING || dot(axes.u, n) < 0.75 || dot(axes.f, n) < -0.4) return { body: b, ground: false, crash: 'ground' };
+  // On its wheels: level, no sliding sideways, the tail wheel steers.
+  const speed = length(b.v);
+  const steer = clamp(c.roll + c.yaw, -1, 1) * 1.6 * Math.min(1, speed / 2);
+  const h = headingOf(axes) - steer * dt;
+  const ease = Math.exp(-8 * dt);
+  const rise = Math.asin(clamp(-(n[0] * Math.cos(h) + n[1] * Math.sin(h)), -1, 1));
+  const pitch = rise + Math.max(0, pitchOf(axes) - rise);
+  const v = add(b.v, n, Math.max(0, into));
+  const along = v[0] * Math.cos(h) + v[1] * Math.sin(h);
+  const slow = (c.throttle > 0.05 ? 0.5 : 2.2) * dt;
+  const rolling = Math.sign(along) * Math.max(0, Math.abs(along) - slow);
+  return {
+    body: { p: [b.p[0], b.p[1], floor + GEAR], v: [Math.cos(h) * rolling, Math.sin(h) * rolling, Math.max(0, v[2])], q: attitude(h, pitch, bankOf(axes) * ease), w: [0, b.w[1], 0] },
+    ground: true,
+    crash: null
+  };
+}
