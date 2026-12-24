@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { autopilot, SKILLS } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { collideCars, DT, moveAll, NO_INPUT, type CarBody } from '../src/physics';
-import { COUNTDOWN_TICKS, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, RACE_TRACK_IDS, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, cruise, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, RACE_TRACK_IDS, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { nearestSample } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
@@ -277,5 +277,56 @@ describe('migrateState', () => {
     expect(migrateState({ ...v1, player: 'x' }, 1)).toBeUndefined();
     expect(migrateState({ ...v1, laps: 4 }, 1)).toBeUndefined();
     expect(migrateState({ ...v1, lapEnds: [1] }, 1)).toBeUndefined();
+  });
+});
+
+describe('after the finish', () => {
+  /** A race whose player is about to cross the line for the last time at full speed; the others are a lap behind on the grid. */
+  const atTheLine = (track: string, mode: 'race' | 'time'): RaceState => {
+    const { start } = trackById(track);
+    const s = newRace({ seed: 2, track, laps: 3, opponents: 3, mode, pickups: 'off' });
+    const h = Math.atan2(start.dy, start.dx);
+    return {
+      ...s,
+      phase: 'running',
+      tick: 3000,
+      cars: s.cars.map((c, i) => ({ ...c, ...(i ? {} : { x: start.x, y: start.y, h, vx: start.dx * 5, vy: start.dy * 5 }), lap: i ? 2 : 3, nextGate: 0, lapEnds: i ? [900] : [900, 1900] }))
+    };
+  };
+  const finishFrom = (from: RaceState): RaceState => {
+    let r = from;
+    for (let i = 0; i < 60 && r.phase === 'running'; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
+    expect(r.phase).toBe('finished');
+    return r;
+  };
+
+  it("the player's car rolls on calmly on every track: no hard stop, no bump, still rolling after 20 seconds", () => {
+    for (const id of RACE_TRACK_IDS) {
+      let r = finishFrom(atTheLine(id, 'time'));
+      let hardest = 0;
+      for (let i = 0; i < 60 * 20; i++) {
+        const was = r.cars[0]!;
+        r = cruise(r);
+        hardest = Math.max(hardest, Math.hypot(was.vx, was.vy) - Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy));
+      }
+      // In m/s per tick: 0.1 is 6 m/s², half of full braking.
+      expect(hardest, id).toBeLessThan(0.1);
+      expect(Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy), id).toBeGreaterThan(1);
+    }
+  });
+
+  it('the others finish their race, the result at the line stands, and nothing rolls on before the finish', () => {
+    const before = atTheLine(RACE_TRACK_IDS[0]!, 'race');
+    expect(cruise(before)).toBe(before);
+    const end = finishFrom(before);
+    const frozen = JSON.stringify(end);
+    expect(step(end, NO_INPUT)).toBe(end);
+    let r = end;
+    for (let i = 0; i < 60 * 20; i++) r = cruise(r);
+    expect(JSON.stringify(end)).toBe(frozen);
+    expect(r.phase).toBe('finished');
+    expect(r.cars[0]!.lapEnds).toEqual(end.cars[0]!.lapEnds);
+    expect(standings(r)[0]).toBe(0);
+    for (const c of r.cars.slice(1)) expect(c.lapEnds.length).toBeGreaterThan(1);
   });
 });

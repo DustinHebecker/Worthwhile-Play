@@ -31,6 +31,8 @@ export interface DriveInput {
   readonly brake: number;
   /** The car minds the throttle itself (touch driving): full on straights, off the gas in tight bends. */
   readonly auto?: boolean;
+  /** Brake and steering together: the tail slides round instead of the car coming to a stop (`wantsDrift`). */
+  readonly drift?: boolean;
   /** Use the held booster this tick. */
   readonly boost?: boolean;
 }
@@ -47,7 +49,7 @@ export const HZ = 60;
 export const DT = 1 / HZ;
 /** Fraction of the speed into a wall that comes back, and friction along it (what is lost along the wall per speed lost into it). */
 export const RESTITUTION = 0.25;
-export const WALL_FRICTION = 0.7;
+export const WALL_FRICTION = 0.35;
 /** How far one wall contact turns the nose along the wall, rad (the bumper is in front of the centre of gravity). */
 export const BUMPER_TURN = 0.06;
 const REVERSE_FRACTION = 0.35;
@@ -74,6 +76,19 @@ const FRONT_BRAKE = 0.6;
 const COUNTER_STEER = 0.7;
 /** Most of an axle's grip the motor may use: like a real car's slip clutch, so power alone cannot spin the car round. */
 const CLUTCH = 0.7;
+/**
+ * Sliding on purpose: how far the tail comes round at full lock (rad), how firmly it is held there (1/s; the driver's
+ * catching of the slide, so nobody spins), how much of the brakes acts, and the share of the top speed the motor keeps up.
+ */
+const DRIFT = { angle: 0.42, hold: 9, grip: 0.8, brake: 0.1, keep: 0.7 } as const;
+/** Slowest speed (m/s) and least steering that turn braking into a slide. */
+export const DRIFT_SPEED = 1.3;
+export const DRIFT_STEER = 0.3;
+
+/** Does this input ask for a slide? Below walking pace the same pedal just brakes and reverses. */
+export const wantsDrift = (car: CarBody, input: DriveInput): boolean =>
+  input.brake > 0 && Math.abs(input.steer) >= DRIFT_STEER && car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h) > DRIFT_SPEED;
+
 /** Forces are integrated in this many steps per tick (tyres react faster than 60 Hz). */
 const TYRE_STEPS = 4;
 
@@ -119,6 +134,11 @@ export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: S
         engine = 0;
       } else engine -= spec.accel * brake * Math.max(0, 1 + vf / (top * REVERSE_FRACTION));
     }
+    if (input.drift) {
+      // The brake only takes off speed there is to spare; the slide never ends in a stop.
+      stop = spec.brake * DRIFT.brake * clamp((vf - 2) / 1.5, 0, 1);
+      engine = spec.accel * Math.max(0, 1 - vf / (top * DRIFT.keep));
+    }
     const dir = vf < 0 ? -1 : 1;
     const wish = engine - stop * dir;
     const shift = clamp((wish / GRAVITY) * WEIGHT_SHIFT, -0.2, 0.2);
@@ -156,6 +176,12 @@ export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: S
     vl += (sideFront * c + sideRear) * h;
     car.w += ((sideFront * c - sideRear) * arm * h) / inertia;
 
+    // In a slide the tail is steered to its angle: the car turns with its path plus what is missing to that angle.
+    if (input.drift) {
+      const path = (-steer * hold * DRIFT.grip) / Math.max(DRIFT_SPEED, speed);
+      car.w += (path + DRIFT.hold * (slide - DRIFT.angle * steer) - car.w) * Math.min(1, 25 * h);
+    }
+
     // Velocity stays in the old frame: the new heading turns the car, the tyres then pull its motion along.
     car.vx = vf * fx - vl * fy;
     car.vy = vf * fy + vl * fx;
@@ -164,6 +190,16 @@ export function drive(car: CarBody, spec: CarSpec, input: DriveInput, surface: S
   // Keep the angle bounded so long races never lose precision.
   if (car.h > Math.PI) car.h -= 2 * Math.PI;
   else if (car.h < -Math.PI) car.h += 2 * Math.PI;
+}
+
+/** Yaw a bump adds per metre per second on the roughest ground, rad/s per tick. */
+const BUMP = 0.1;
+
+/** Uneven ground pushes a car's nose to and fro: the same bumps at the same places, felt more the faster it goes. */
+export function shake(car: CarBody, rough: number): void {
+  if (rough <= 0) return;
+  const bump = Math.sin(car.x * 19.7 + 2.1 * Math.sin(car.y * 11.3)) * Math.sin(car.y * 23.9 + 1.7 * Math.sin(car.x * 7.9));
+  car.w += BUMP * rough * bump * Math.min(6, Math.hypot(car.vx, car.vy));
 }
 
 /** Strongest braking the automatic throttle does by itself. */

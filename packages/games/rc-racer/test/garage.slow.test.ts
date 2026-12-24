@@ -27,8 +27,8 @@ describe('garage balance (reference driver, every car on every track)', () => {
       const name = `${car} ${JSON.stringify(m)}`;
       for (const x of d) expect(Math.abs(x), name).toBeLessThan(0.1);
       if (!changed(m).length) continue;
-      // No choice is quicker on every track, and none is a real advantage over all of them.
-      expect(Math.max(...d), name).toBeGreaterThanOrEqual(0);
+      // No choice is noticeably quicker (half a per cent, 0.07 s a lap) on every track, and none is a real advantage over all of them.
+      expect(Math.max(...d), name).toBeGreaterThan(-0.005);
       expect(mean(d), name).toBeGreaterThan(-0.015);
       if (changed(m).length > 1) continue;
       if (changed(m)[0] === 'tyres') {

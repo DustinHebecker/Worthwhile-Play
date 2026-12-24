@@ -3,7 +3,7 @@ import { autopilot, wrapAngle } from '../src/ai';
 import { CAR_IDS } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
 import { nearestSample } from '../src/track';
-import { steerTowards } from '../src/touch';
+import { steerCurve, steerTowards } from '../src/touch';
 import { COUNTDOWN_TICKS, lapTimes, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
 
 /** Best lap of the reference driver over 3 laps (the first lap starts from standstill). */
@@ -68,10 +68,10 @@ describe('two thumbs', () => {
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
       const aim = t.path[(nearestSample(t, x, y) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
-      const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.22);
+      const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.3);
       late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
       wheel = steerTowards(wheel, late.shift()!, 1 / 60);
-      r = step(r, { ...NO_INPUT, steer: wheel, auto: true });
+      r = step(r, { ...NO_INPUT, steer: steerCurve(wheel), auto: true });
     }
     expect(r.phase, `${track} ${car}`).toBe('finished');
     return r.tick;

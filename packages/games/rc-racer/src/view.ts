@@ -8,11 +8,13 @@ import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { padPositions, PICKUP_MODES } from './boosters';
 import { CAR_IDS, carSpec, type CarId } from './cars';
 import { createFullScreen } from './fullscreen';
+import { boosterIcon } from './icons';
+import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, CAR_COLOURS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
-import { DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
+import { cruise, DIFFICULTIES, environmentOf, RACE_TRACK_IDS, hasFinished, isValidState, lapTimes, LAP_CHOICES, MODES, newRace, OPPONENT_CHOICES, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceOptions, type RaceState } from './rules';
 import { groundHeight, groundVelocity, surfaceAt } from './track';
-import { Fingers, steerTowards, touchZone, type Zone } from './touch';
+import { Fingers, steerCurve, steerTowards, touchZone, type Zone } from './touch';
 import './styles.css';
 
 export const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -31,6 +33,10 @@ export const SAVE_EVERY = 2 * HZ;
 export const AUTO_SPAN = 1.5;
 /** Pause before a race continued by touch moves again. */
 export const RESUME_SECONDS = 3;
+
+/** After the finish the cars roll on for a while (seconds) so that a race does not break off; the results come a moment later. */
+export const ROLL_SECONDS = 20;
+export const BANNER_SECONDS = 1.6;
 
 /** m:ss.cc from simulation ticks. */
 export function formatTicks(ticks: number): string {
@@ -102,6 +108,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let restored = false;
   /** Seconds until a race continued by touch moves again (view only, never part of the state). */
   let resumeIn = 0;
+  /** After the finish: the cars rolling on behind the results (view only; the saved race stays as it was at the line). */
+  let after: RaceState | null = null;
+  let rolled = 0;
+  const shown = (): RaceState => after ?? state;
   let reported = false;
   let sinceSave = 0;
   const held: Held = { left: false, right: false, throttle: false, brake: false };
@@ -127,9 +137,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const surfaceEl = h('span', { class: 'wp-rcr__surface', 'data-testid': 'hud-surface' });
   const boosterEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-booster' });
   const hud = h('div', { class: 'wp-rcr__hud' }, lapEl, placeEl, timeEl, bestEl, boosterEl, surfaceEl);
+  const mapBox = h('div', { class: 'wp-rcr__mapbox' });
   const overlay = h('div', { class: 'wp-rcr__overlay', 'data-testid': 'overlay' });
   const canvasBox = h('div', { class: 'wp-rcr__canvas' });
-  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, overlay);
+  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, mapBox, overlay);
 
   const pauseBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'pause' }, t('button.pause'));
   const cameraBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'camera' });
@@ -182,7 +193,9 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   /** Set by Space or the booster button; the held booster is used in the next simulation tick in which the car can. */
   let boostPending = false;
-  const boostBtn = h('button', { type: 'button', class: 'wp-rcr__boost', 'aria-label': t('control.boost'), 'data-testid': 'pad-boost' }, h('span', { 'aria-hidden': 'true' }, '✦'));
+  /** Shows what is held; a small star while there is nothing. */
+  const boostGlyph = h('span', { 'aria-hidden': 'true' }, '✦');
+  const boostBtn = h('button', { type: 'button', class: 'wp-rcr__boost', 'aria-label': t('control.boost'), 'data-testid': 'pad-boost' }, boostGlyph);
   boostBtn.tabIndex = -1;
   boostBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -228,7 +241,19 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let webglFailed = false;
   /** Which of the two levels the player's choice means on this device. */
   const lightGraphics = () => quality === 'low' || (quality === 'auto' && autoStartsLight(coarse()));
+  let map: MiniMap | null = null;
+  let mapKey = '';
+  const colourOf = (c: RaceState['cars'][number], i: number) => (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff;
+  const ensureMap = () => {
+    const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}`;
+    if (key === mapKey) return;
+    mapKey = key;
+    map = createMiniMap(trackById(state.track), state.cars.map(colourOf));
+    clear(mapBox);
+    mapBox.append(map.el);
+  };
   const ensureRenderer = () => {
+    ensureMap();
     const key = `${state.track}|${state.cars.map((c) => c.car).join(',')}|${state.pickups}|${Object.values(state.mods).join(',')}|${lightGraphics()}`;
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
@@ -236,7 +261,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     clear(canvasBox);
     rendererKey = key;
     try {
-      const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), ...(i === 0 ? { mods: state.mods } : {}), colour: (i === 0 ? CAR_COLOURS[c.car] : OPPONENT_COLOURS[(i - 1) % OPPONENT_COLOURS.length]) ?? 0xffffff }));
+      const looks = state.cars.map((c, i) => ({ spec: carSpec(c.car), ...(i === 0 ? { mods: state.mods } : {}), colour: colourOf(c, i) }));
       renderer = makeRenderer(environmentOf(state.track), trackById(state.track), looks, {
         reducedMotion: context.reducedMotion,
         quality: lightGraphics() ? QUALITY_LOW : QUALITY_HIGH,
@@ -275,10 +300,12 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = () => ({ heights: state.cars.map((c) => c.boost.z || groundHeight(trackById(state.track), c.x, c.y)), padsReady: state.pads.map((p) => p === 0), oil: state.oil, rockets: state.rockets, time: state.tick * DT, grounds: state.cars.map((c) => surfaceAt(trackById(state.track), c.x, c.y)), turbo: state.cars.map((c) => c.boost.turbo > 0) });
+  const dynamic = (s: RaceState) => ({ heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y)), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
   const draw = () => {
-    const p = playerOf(state);
-    renderer?.render(prev, poses(state), paused || state.phase !== 'running' ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy), dynamic());
+    const s = shown();
+    const p = playerOf(s);
+    renderer?.render(prev, poses(s), paused || (state.phase !== 'running' && !after) ? 1 : Math.min(1, acc / DT), Math.hypot(p.vx, p.vy), dynamic(s));
+    map?.update(s.cars);
   };
 
   /* ---------- HUD and overlays ---------- */
@@ -296,9 +323,17 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const [bx, by] = groundVelocity(track, playerOf(state).x, playerOf(state).y);
     const ground = bx || by ? 'belt' : surfaceAt(track, playerOf(state).x, playerOf(state).y);
     const holding = playerOf(state).boost.held;
-    boosterEl.textContent = holding ? t('hud.booster', { name: t(`booster.${holding}`) }) : '';
-    boosterEl.hidden = !holding;
-    boostBtn.hidden = state.pickups === 'off';
+    if ((boosterEl.dataset.kind ?? '') !== (holding ?? '')) {
+      boosterEl.dataset.kind = holding ?? '';
+      clear(boosterEl);
+      clear(boostGlyph);
+      if (holding) {
+        boosterEl.append(boosterIcon(holding), t('hud.booster', { name: t(`booster.${holding}`) }));
+        boostGlyph.append(boosterIcon(holding));
+      } else boostGlyph.append('✦');
+    }
+    boosterEl.hidden = !holding || state.phase === 'finished';
+    boostBtn.hidden = state.pickups === 'off' || state.phase === 'finished';
     boostBtn.setAttribute('aria-label', holding ? t('control.boostWith', { name: t(`booster.${holding}`) }) : t('control.boost'));
     boostBtn.classList.toggle('is-ready', Boolean(holding));
     placeEl.hidden = state.mode !== 'race';
@@ -318,7 +353,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const upright = () => touch && stage.clientHeight > stage.clientWidth;
   const help = () => {
     // Where the browser cannot hold landscape (iPhone), say what turning the phone gives.
-    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright() ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
+    return h('p', { class: 'wp-rcr__keys', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), h('span', { class: 'wp-rcr__turn' }, t('ready.drift')), upright() ? h('strong', { class: 'wp-rcr__turn' }, t('ready.turn')) : null);
   };
   const exitButton = () => {
     const b = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'exit-fullscreen' }, t('button.exitFullscreen'));
@@ -331,7 +366,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const renderOverlay = () => {
     const countdownNumber = state.phase === 'countdown' ? Math.ceil(state.countdown / HZ) : 0;
-    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}|${upright()}|${Math.ceil(resumeIn)}`;
+    const key = `${state.phase}|${paused}|${restored}|${countdownNumber}|${playerOf(state).lapEnds.length}|${webglFailed}|${upright()}|${Math.ceil(resumeIn)}|${after ? `${rolled < BANNER_SECONDS}|${after.cars.filter((c) => hasFinished(state, c)).length}` : ''}`;
     if (key === overlayKey) return;
     overlayKey = key;
     clear(overlay);
@@ -360,7 +395,16 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       overlay.append(h('div', { class: 'wp-rcr__count', 'aria-hidden': 'true', 'data-testid': 'countdown' }, String(resumeIn > 0 ? Math.ceil(resumeIn) : countdownNumber)));
       return;
     }
+    // First only the news, over the moving picture; the results a moment later.
+    if (state.phase === 'finished' && after && rolled < BANNER_SECONDS) {
+      overlay.classList.add('wp-rcr__overlay--count');
+      const place = state.mode === 'race' ? h('span', { class: 'wp-rcr__banner-place' }, t('finished.place', { place: playerPlace(state), count: state.cars.length })) : null;
+      overlay.append(h('div', { class: 'wp-rcr__banner', 'data-testid': 'finish-banner' }, t('finished.title'), place));
+      return;
+    }
     if (state.phase === 'finished') {
+      overlay.classList.add('wp-rcr__overlay--end');
+      const world = shown();
       const times = lapTimes(state);
       const best = bestLap();
       const list = h('ol', { class: 'wp-rcr__laps', 'data-testid': 'lap-list' });
@@ -371,8 +415,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       if (state.mode === 'race') {
         panel.append(h('p', { class: 'wp-rcr__total', 'data-testid': 'result-place' }, t('finished.place', { place: playerPlace(state), count: state.cars.length })));
         const table = h('ol', { class: 'wp-rcr__standings', 'data-testid': 'standings' });
-        for (const i of standings(state)) {
-          const c = state.cars[i]!;
+        for (const i of standings(world)) {
+          const c = world.cars[i]!;
           const who = i === 0 ? t('driver.you') : t('driver.computer', { n: i });
           const done = hasFinished(state, c) ? formatTicks(c.lapEnds[c.lapEnds.length - 1] ?? 0) : t('finished.racing', { lap: Math.max(1, c.lap) });
           table.append(h('li', i === 0 ? { class: 'is-you' } : {}, `${who} (${t(`car.${c.car}.name`)}) — ${done}`));
@@ -394,7 +438,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
 
   /* ---------- Loop ---------- */
-  const shouldRun = () => !paused && (state.phase === 'countdown' || state.phase === 'running') && !webglFailed && !(typeof document !== 'undefined' && document.hidden);
+  const shouldRun = () => !paused && (state.phase === 'countdown' || state.phase === 'running' || (after !== null && rolled < ROLL_SECONDS)) && !webglFailed && !(typeof document !== 'undefined' && document.hidden);
   const input = (): DriveInput => {
     if (state.phase !== 'running') return NO_INPUT;
     const wanted = fingers.steer || (held.right ? 1 : 0) - (held.left ? 1 : 0);
@@ -402,10 +446,16 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const brake = held.brake || fingers.brake;
     // By touch the car minds the throttle itself; a mouse on the picture drives like that while its button is down.
     const auto = !held.throttle && (touch || fingers.any);
-    return { steer: wheel, throttle: held.throttle && !brake ? 1 : 0, brake: brake ? 1 : 0, boost: boostPending, ...(auto && !brake ? { auto } : {}) };
+    return { steer: steerCurve(wheel), throttle: held.throttle && !brake ? 1 : 0, brake: brake ? 1 : 0, boost: boostPending, ...(auto && !brake ? { auto } : {}) };
   };
 
   const advance = () => {
+    if (after) {
+      prev = poses(after);
+      after = cruise(after);
+      rolled += DT;
+      return;
+    }
     const before = state;
     prev = poses(state);
     state = step(state, input());
@@ -441,6 +491,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
 
   const finish = () => {
+    after = webglFailed ? null : state;
+    rolled = 0;
     sinceSave = 0;
     context.requestSave();
     announce(live, state.mode === 'race' ? `${t('announce.finish', { time: formatTicks(state.tick) })} · ${t('finished.place', { place: playerPlace(state), count: state.cars.length })}` : t('announce.finish', { time: formatTicks(state.tick) }));
@@ -577,6 +629,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const onBlur = () => clearHeld();
   const onVisibility = () => {
     if (typeof document !== 'undefined' && document.hidden) pauseRace();
+    // Back again after the finish: the cars roll on and the results appear.
+    else if (after) run();
   };
   root.addEventListener('keydown', onKeyDown);
   root.addEventListener('keyup', onKeyUp);
@@ -611,6 +665,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     prev = poses(state);
     acc = 0;
     sinceSave = 0;
+    after = null;
     paused = opts.paused;
     resumeIn = 0;
     restored = opts.restored;

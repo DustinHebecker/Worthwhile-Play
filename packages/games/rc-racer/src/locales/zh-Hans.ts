@@ -92,6 +92,7 @@ export const zhHans: Catalogue = {
   'ready.start': '开始',
   'ready.keys': '方向键或 WASD：驾驶 · 空格：道具 · P：暂停 · C：切换视角',
   'ready.touch': '左半边：向左 · 右半边：向右 · 底部边缘：刹车 · 车会自动加速',
+  'ready.drift': '转弯时刹车即可漂移。',
   'ready.turn': '把手机横过来，可以看到更多赛道。',
   'countdown.go': '出发！',
   'paused.title': '已暂停',

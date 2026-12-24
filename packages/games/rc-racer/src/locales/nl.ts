@@ -92,6 +92,7 @@ export const nl: Catalogue = {
   'ready.start': 'Start',
   'ready.keys': 'Pijltjes of WASD: rijden · Spatie: booster · P: pauze · C: ander beeld',
   'ready.touch': 'Linkerhelft: naar links · rechterhelft: naar rechts · onderrand: remmen · de auto geeft zelf gas',
+  'ready.drift': 'Rem tijdens het sturen om te driften.',
   'ready.turn': 'Houd de telefoon dwars om meer van de baan te zien.',
   'countdown.go': 'Start!',
   'paused.title': 'Gepauzeerd',
