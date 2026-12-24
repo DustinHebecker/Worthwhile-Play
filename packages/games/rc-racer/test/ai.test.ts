@@ -12,7 +12,7 @@ function square(): CompiledTrack {
   for (let i = 0; i < 50; i++) centre.push([5, i * 0.1]);
   for (let i = 0; i < 50; i++) centre.push([5 - i * 0.1, 5]);
   for (let i = 0; i < 50; i++) centre.push([0, 5 - i * 0.1]);
-  return { centre } as unknown as CompiledTrack;
+  return { centre, path: centre } as unknown as CompiledTrack;
 }
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });

@@ -1,12 +1,12 @@
 /** Things around the track, built from the shape kit (data in `environments/`). World: simulation (x, y) → (x, height, −y). */
-import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three';
 import type { Environment, Prop } from '../environments';
 import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from './batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from './batch';
 import { hash, type Look } from './textures';
 
-const shade = (colour: number, f: number): number => {
+export const shade = (colour: number, f: number): number => {
   const c = new Color(colour);
   const g = (v: number) => Math.max(0, Math.min(1, v * f));
   return c.setRGB(g(c.r), g(c.g), g(c.b)).getHex();
@@ -62,22 +62,67 @@ function maize(b: Batch, w: number, h: number, colour: number, seed: number): vo
   for (let i = 0; i < 4; i++) b.add(bar([0, h * 0.88, 0], [Math.cos(i * 1.6 + seed) * w * 0.2, h, Math.sin(i * 1.6 + seed) * w * 0.2], w * 0.018, 5), 'plain', 0xd8c07a);
 }
 
-function put(b: Batch, p: Prop, seed: number): void {
+const BOOKS = [0x3e7cb1, 0xe0a030, 0xb5533c, 0x4f9d69, 0x7b5ea7, 0xe6ddc8, 0x2f5d62, 0xd97b8f] as const;
+
+/** Books lying on one another, each turned and shifted a little: two covers with the pages between them. */
+export function pile(b: Batch, w: number, h: number, d: number, seed: number, loose = 1): void {
+  const n = Math.max(1, Math.round(h / 0.055));
+  const t = h / n;
+  for (let i = 0; i < n; i++) {
+    const c = BOOKS[Math.floor(hash(i, 12, seed) * BOOKS.length)] as number;
+    const long = w * (1 - hash(i, 13, seed) * 0.12 * loose);
+    const deep = d * (1 - hash(i, 14, seed) * 0.12 * loose);
+    b.within({ at: [(hash(i, 15, seed) - 0.5) * 0.05 * w * loose, i * t, 0], turn: [0, (hash(i, 16, seed) - 0.5) * 0.16 * loose, 0] }, () => {
+      for (const y of [t * 0.07, t * 0.93]) b.add(new BoxGeometry(long, t * 0.14, deep), 'plain', c, { at: [0, y, 0] });
+      // The back faces one side or the other.
+      const back = hash(i, 17, seed) < 0.5 ? -1 : 1;
+      b.add(new BoxGeometry(long, t, t * 0.2), 'plain', shade(c, 0.85), { at: [0, t / 2, back * (deep / 2 - t * 0.1)] });
+      b.add(new BoxGeometry(long * 0.96, t * 0.74, deep * 0.94), 'plain', 0xf3ecd9, { at: [0, t / 2, 0] });
+    });
+  }
+}
+
+/** A sitting plush bear, looking along +x. */
+function teddy(b: Batch, w: number, h: number, colour: number): void {
+  const r = w / 2;
+  const light = shade(colour, 1.7);
+  const part = (x: number, y: number, z: number, size: number, c: number, scale: readonly [number, number, number] = [1, 1, 1]) => b.add(ball(size, 20, 14), 'fabric', c, { at: [x, y, z], scale });
+  part(-r * 0.12, h * 0.3, 0, r * 0.62, colour, [0.92, 1.12, 1]);
+  part(r * 0.2, h * 0.29, 0, r * 0.42, light, [0.8, 1.1, 0.95]);
+  part(0, h * 0.7, 0, r * 0.52, colour, [0.95, 0.94, 1.08]);
+  part(r * 0.42, h * 0.65, 0, r * 0.2, light, [1, 0.8, 1.1]);
+  b.add(ball(r * 0.075, 10, 8), 'gloss', 0x2a1d18, { at: [r * 0.61, h * 0.69, 0], scale: [0.8, 0.8, 1.3] });
+  for (const s of [-1, 1]) {
+    part(-r * 0.05, h * 0.88, s * r * 0.4, r * 0.19, colour, [0.6, 1, 1]);
+    part(r * 0.03, h * 0.88, s * r * 0.4, r * 0.12, light, [0.5, 1, 1]);
+    b.add(ball(r * 0.055, 10, 8), 'gloss', 0x1b1c20, { at: [r * 0.45, h * 0.76, s * r * 0.2] });
+    b.within({ at: [r * 0.05, h * 0.42, s * r * 0.55], turn: [s * 0.5, -s * 0.5, -0.5] }, () => part(r * 0.1, -h * 0.02, 0, r * 0.2, colour, [1.7, 1, 1]));
+    part(r * 0.42, h * 0.1, s * r * 0.42, r * 0.24, colour, [1.9, 0.95, 1]);
+    part(r * 0.8, h * 0.13, s * r * 0.44, r * 0.25, colour, [0.7, 1.15, 1]);
+    part(r * 0.91, h * 0.13, s * r * 0.44, r * 0.15, light, [0.6, 1, 1]);
+  }
+  // A bow at the neck.
+  for (const s of [-1, 1]) b.add(ball(r * 0.13, 10, 8), 'fabric', 0xc9384a, { at: [r * 0.36, h * 0.5, s * r * 0.13], scale: [0.5, 0.7, 1.1] });
+  b.add(ball(r * 0.06, 8, 6), 'fabric', 0x9f2a3a, { at: [r * 0.42, h * 0.5, 0] });
+}
+
+/** Draws one thing. `fine` false: simple shapes for the many small things along a makeshift road on weak graphics hardware. */
+export function put(b: Batch, p: Prop, seed: number, fine = true): void {
   const look: Look = p.look ?? 'plain';
   const { w, d, h, colour } = p;
   const mid = { at: [0, h / 2, 0] as const };
   switch (p.shape) {
     case 'box':
       // Rounded edges on thin boards would cost a lot and show nothing.
-      b.add(Math.min(w, h, d) < 0.05 ? new BoxGeometry(w, h, d) : softBox(w, h, d, Math.min(0.025, Math.min(w, h, d) * 0.16)), look, colour, mid);
+      b.add(!fine || Math.min(w, h, d) < 0.05 ? new BoxGeometry(w, h, d) : softBox(w, h, d, Math.min(0.025, Math.min(w, h, d) * 0.16)), look, colour, mid);
       return;
     case 'cylinder':
-      b.add(drum(p.axis ? h / 2 : w / 2, p.axis === 'x' ? w : p.axis === 'y' ? d : h, 28, Math.min(0.02, Math.min(w, h) * 0.12)), look, colour, { ...mid, turn: lying(p.axis) });
+      b.add(drum(p.axis ? h / 2 : w / 2, p.axis === 'x' ? w : p.axis === 'y' ? d : h, fine ? 28 : 12, Math.min(0.02, Math.min(w, h) * 0.12)), look, colour, { ...mid, turn: lying(p.axis) });
       return;
     case 'sphere':
-      b.add(ball(w / 2, 28, 20), look, colour, { at: [0, w / 2, 0] });
+      b.add(fine ? ball(w / 2, w < 0.3 ? 18 : 28, w < 0.3 ? 12 : 20) : ball(w / 2, 12, 8), look, colour, { at: [0, w / 2, 0] });
       // A play ball: a white band and caps, so it does not look like a plain dot.
-      if (look === 'gloss' && w >= 0.25 && p.z === undefined) {
+      if (fine && look === 'gloss' && w >= 0.25 && p.z === undefined) {
         b.add(turned([[(w / 2) * 1.004, -w * 0.05], [(w / 2) * 1.008, 0], [(w / 2) * 1.004, w * 0.05], [w * 0.45, w * 0.05], [w * 0.45, -w * 0.05]], 30), 'gloss', 0xf7f5ee, { at: [0, w / 2, 0], turn: [0.5, 0, 0.4] });
       }
       return;
@@ -123,8 +168,8 @@ function put(b: Batch, p: Prop, seed: number): void {
         const t = Math.min(w / 2 - x, 0.025 + hash(i, 9, seed) * 0.03);
         const tall = h * (0.72 + hash(i, 10, seed) * 0.28);
         const c = [0x3e7cb1, 0xe0a030, 0xb5533c, 0x4f9d69, 0x7b5ea7, 0xe6ddc8][Math.floor(hash(i, 11, seed) * 6)] as number;
-        b.add(softBox(t * 0.94, tall, d * 0.9, 0.003), 'plain', c, { at: [x + t / 2, tall / 2, 0] });
-        b.add(softBox(t * 0.96, tall * 0.06, d * 0.91, 0.001), 'plain', shade(c, 1.7), { at: [x + t / 2, tall * 0.8, 0] });
+        b.add(new BoxGeometry(t * 0.94, tall, d * 0.9), 'plain', c, { at: [x + t / 2, tall / 2, 0] });
+        if (fine) b.add(new BoxGeometry(t * 0.96, tall * 0.06, d * 0.91), 'plain', shade(c, 1.7), { at: [x + t / 2, tall * 0.8, 0] });
         x += t;
       }
       return;
@@ -172,13 +217,42 @@ function put(b: Batch, p: Prop, seed: number): void {
     case 'heap':
       b.add(clump(w / 2, seed, 3, 0.05), look, colour, { scale: [1, h / (w / 2), d / w] });
       return;
+    case 'pile':
+      pile(b, w, h, d, seed);
+      return;
+    case 'teddy':
+      teddy(b, w, h, colour);
+      return;
+    case 'carton': {
+      // A cardboard box, taped shut, its flaps a little open.
+      b.add(new BoxGeometry(w, h * 0.97, d), 'plain', colour, { at: [0, h * 0.485, 0] }, (_x, y) => 0.9 + 0.1 * Math.min(1, y));
+      b.add(new BoxGeometry(w * 1.004, 0.004, d * 0.16), 'gloss', shade(colour, 1.5), { at: [0, h * 0.972, 0] });
+      for (const s of [-1, 1]) {
+        b.add(new BoxGeometry(0.003, h * 0.3, d * 0.16), 'gloss', shade(colour, 1.5), { at: [s * w * 0.501, h * 0.82, 0] });
+        b.add(new BoxGeometry(w * 0.98, 0.006, d * 0.47), 'plain', shade(colour, 1.12), { at: [0, h * 0.985, s * d * 0.262], turn: [s * -0.05 * (1 + hash(1, 18, seed)), 0, 0] });
+        b.add(new BoxGeometry(w * 0.34, h * 0.28, 0.003), 'plain', [0x3e7cb1, 0xc94f4f, 0x4f9d69][seed % 3] as number, { at: [w * 0.12, h * 0.42, s * d * 0.501] });
+      }
+      return;
+    }
+    case 'pencil': {
+      // Standing on its blunt end, or lying along x.
+      const r = (p.axis ? h : w) / 2;
+      const long = p.axis ? w : h;
+      b.within(p.axis ? { at: [-long / 2, r, 0], turn: [0, 0, -Math.PI / 2] } : {}, () => {
+        b.add(new CylinderGeometry(r, r, long * 0.82, 6), 'gloss', colour, { at: [0, long * 0.45, 0] });
+        b.add(drum(r * 0.98, long * 0.05, 12), 'plain', 0xd98a94, { at: [0, long * 0.02, 0] });
+        b.add(spike(r * 0.95, long * 0.14, 12), 'plain', 0xe3bd86, { at: [0, long * 0.93, 0] });
+        b.add(spike(r * 0.34, long * 0.05, 8), 'plain', colour, { at: [0, long * 0.98, 0] });
+      });
+      return;
+    }
     case 'brick': {
       // A building brick with round studs.
       const s = 0.055;
-      b.add(softBox(w, h, d, 0.006), 'gloss', colour, mid);
+      b.add(fine ? softBox(w, h, d, 0.006) : new BoxGeometry(w, h, d), 'gloss', colour, mid);
       const nx = Math.max(1, Math.round(w / 0.08));
       const nz = Math.max(1, Math.round(d / 0.08));
-      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.add(drum(s / 2, 0.018, 14, 0.003), 'gloss', colour, { at: [((i + 0.5) / nx - 0.5) * w, h + 0.008, ((j + 0.5) / nz - 0.5) * d] });
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.add(fine && w * d > 0.06 ? drum(s / 2, 0.018, 14, 0.003) : new CylinderGeometry(s / 2, s / 2, 0.018, fine ? 10 : 6), 'gloss', colour, { at: [((i + 0.5) / nx - 0.5) * w, h + 0.008, ((j + 0.5) / nz - 0.5) * d] });
     }
   }
 }

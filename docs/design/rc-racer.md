@@ -526,3 +526,34 @@ Owner, 2026-12-23: "Die Grafik ist zu simplistisch, es sollte aufwendiger sein."
 - **Not measured**: frame rate on real phones. The container only has software rendering.
 - **Tests** (`gfx.test.ts`): textures reproducible and seamless, shapes face outwards, cars stand on their wheels, props at their
   place, budgets for triangles and materials, traces; automatic graphics in `view.test.ts`.
+
+## 26. R12 as built (2026-12-24): makeshift tracks, kids' room first
+
+Owner after testing on a phone, 2026-12-24: the kids' room track "ist sehr schmal und kurz, und erinnert eher an eine Rennstrecke.
+Ich hatte eher an eine makeshift Strecke gedacht, also passend zur Umgebung Fahrbahn Begrenzungen und Hindernisse. Z.b. für das
+Kinderzimmer Rampen aus Büchern, Begrenzungen aus Büchern, Spielzeug, Kisten etc. Fahren unterm Bett übern Schreibtisch und ein
+Hindernis aus nem Kuscheltier zum umfahren. Entsprechend leicht gedrosselte Geschwindigkeit. Bei den anderen Strecken entsprechend
+passend zu ihrer Umgebung vergleichbares."
+
+- **New kids' room** (`kids-room-2`): road 1.8 m wide instead of 1.0, lap 64 m instead of 20 (about 14 s instead of 5), room and
+  furniture larger to match. Over a jump of books, under the bed, round a plush bear, up books onto the desk, over it and down
+  the other side, twice across the rug.
+- **Height** (`TrackDef.profile`): corner points (sample, metres), straight in between, the same across the road. The track never
+  crosses itself seen from above, so everything else stays two-dimensional. Gravity pulls along slopes; ground that falls away
+  by more than 5 cm in a tick leaves the car in the air at the height it had; a step cannot be climbed.
+- **Obstacles** (`TrackDef.obstacles`): octagons with walls. Cars glance off them (`Segment.round`) instead of being turned along
+  the track, which would hold them there.
+- **Driving line** (`CompiledTrack.path`): computer drivers follow a smooth line that cuts corners and passes obstacles on their
+  wider side. On a wide road that is 3 s a lap quicker than the centreline.
+- **Pace** (`TrackDef.pace` 0.82): top speeds on this track are 18 % lower, for everyone alike. Grip and acceleration stay.
+- **Looks** (`Environment.makeshift`, `gfx/makeshift.ts`): the bare floor is the road. Rows of things from a weighted list line it;
+  what a car touches is still the smooth wall behind their inner faces. Pieces of tape mark the start and the direction, a string of
+  pennants hangs over the line. Ramps stand on piles of books.
+- **Passages** (`makeshift.covers`): what the road runs under turns to glass while it hides the car, in every view.
+- **Old layout**: `kids-room-1` is `legacy` in `environments/old/`. Saves made there resume; compared with the previous version,
+  races saved on all eight first tracks ran on for 25 s with identical states.
+- **Triangles**: things along the road are grouped in 6 m squares, so only those in view are drawn; simple shapes in light graphics.
+  Whole place about 120 thousand (light), 160 thousand (high). Not measured on a phone.
+- **Tests**: `makeshift.test.ts` checks height, slopes, falling, obstacles (property), driving line and, for every makeshift place,
+  width, length, headroom, slopes, room beside obstacles and rows without gaps.
+- The other seven places follow in the same way.

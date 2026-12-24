@@ -81,7 +81,7 @@ export const de: Catalogue = {
   'surface.mud': 'Matsch: rutschig und langsam',
   'surface.belt': 'Förderband: zieht dich mit',
   'setting.track': 'Strecke',
-  'track.kids-room-1': 'Kinderzimmer',
+  'track.kids-room-2': 'Kinderzimmer',
   'track.garden-1': 'Garten',
   'track.bathroom-1': 'Badezimmer',
   'track.building-site-1': 'Baustelle',

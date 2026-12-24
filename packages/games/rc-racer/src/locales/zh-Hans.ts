@@ -80,7 +80,7 @@ export const zhHans: Catalogue = {
   'surface.mud': '泥地：又滑又慢',
   'surface.belt': '传送带：会带着你走',
   'setting.track': '赛道',
-  'track.kids-room-1': '儿童房',
+  'track.kids-room-2': '儿童房',
   'track.garden-1': '花园',
   'track.bathroom-1': '浴室',
   'track.building-site-1': '建筑工地',

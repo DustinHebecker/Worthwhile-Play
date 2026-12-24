@@ -80,7 +80,7 @@ export const nl: Catalogue = {
   'surface.mud': 'Modder: glad en langzaam',
   'surface.belt': 'Lopende band: trekt je mee',
   'setting.track': 'Baan',
-  'track.kids-room-1': 'Kinderkamer',
+  'track.kids-room-2': 'Kinderkamer',
   'track.garden-1': 'Tuin',
   'track.bathroom-1': 'Badkamer',
   'track.building-site-1': 'Bouwplaats',

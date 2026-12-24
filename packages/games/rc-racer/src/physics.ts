@@ -219,10 +219,11 @@ export function collide(car: CarBody, radius: number, walls: readonly Segment[],
     const fx = Math.cos(car.h);
     const fy = Math.sin(car.h);
     const into = -(fx * nx + fy * ny);
-    // Nose first: the bumper turns it along the track (without a track: along the wall).
+    // Nose first: the bumper turns it along the track (without a track or on something round: along the wall).
+    const way = s.round ? undefined : flow;
     if (into > 0) {
-      const side = flow ? fx * flow[1] - fy * flow[0] : fx * ny - fy * nx;
-      const behind = flow !== undefined && fx * flow[0] + fy * flow[1] < 0;
+      const side = way ? fx * way[1] - fy * way[0] : fx * ny - fy * nx;
+      const behind = way !== undefined && fx * way[0] + fy * way[1] < 0;
       car.h += (side < 0 ? -1 : 1) * BUMPER_TURN * into * (behind || Math.abs(side) > 0.2 ? 1 : Math.abs(side) * 5);
       car.w *= 0.8;
     }

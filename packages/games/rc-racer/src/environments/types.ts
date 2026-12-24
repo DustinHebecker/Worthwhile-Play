@@ -2,7 +2,7 @@ import type { Look } from '../gfx/textures';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -21,6 +21,35 @@ export interface Prop {
   readonly axis?: 'x' | 'y';
   /** Rotation about the vertical axis, radians. */
   readonly rot?: number;
+}
+
+/** One kind of thing that stands in rows along the road; many of them mixed make its border. `w` runs along the road. */
+export interface BorderItem extends Omit<Prop, 'x' | 'y' | 'z' | 'rot' | 'colour'> {
+  readonly colours: readonly number[];
+  /** How often it is taken, relative to the others. */
+  readonly often: number;
+}
+
+/** What carries the road where it leaves the ground: piles of books, a board on supports, or a prop of its own (a table top). */
+export type Carrier = 'books' | 'board' | 'none';
+
+/** A track laid out with what lies around in the place, instead of a race track with barriers (drawn only; the driving data is in the track). */
+export interface Makeshift {
+  readonly border: readonly BorderItem[];
+  /** Carriers between two centreline samples; a road above the ground without an entry is carried by a board. */
+  readonly raised?: readonly { readonly from: number; readonly to: number; readonly by: Carrier }[];
+  /** What the jump ramps are made of. */
+  readonly ramp?: Exclude<Carrier, 'none'>;
+  readonly board?: { readonly look: Look; readonly colour: number };
+  /** What stands on each of the track's obstacles, in their order; positions relative to the obstacle's centre. */
+  readonly obstacles?: readonly (readonly Prop[])[];
+  /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */
+  readonly covers?: readonly { readonly rect: readonly [number, number, number, number]; readonly clearance: number; readonly props: readonly Prop[] }[];
+  /** The two posts that hold the string of pennants over the start. */
+  readonly post: Omit<Prop, 'x' | 'y'>;
+  readonly pennants: readonly number[];
+  /** Tape or chalk on the ground: arrows and the start line. */
+  readonly mark: number;
 }
 
 /** An environment: one or more tracks plus everything around them (data; no code per environment). */
@@ -55,4 +84,5 @@ export interface Environment {
   /** What stands around an open-air area. */
   readonly backdrop?: 'trees' | 'houses' | 'fields' | 'site';
   readonly props: readonly Prop[];
+  readonly makeshift?: Makeshift;
 }

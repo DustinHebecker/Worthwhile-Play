@@ -30,7 +30,7 @@ import {
 } from '../src/boosters';
 import { carSpec } from '../src/cars';
 import { DEFAULT_SURFACE, drive, DT, NO_INPUT, type CarBody } from '../src/physics';
-import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
 import type { Segment } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
@@ -158,7 +158,7 @@ describe('rockets', () => {
 });
 
 describe('pads in a race', () => {
-  const track = trackById('kids-room-1');
+  const track = trackById(RACE_TRACK_IDS[0]!);
 
   it('lie on the road, fully inside the barriers', () => {
     expect(track.pads.length).toBeGreaterThan(0);
@@ -222,14 +222,14 @@ describe('pads in a race', () => {
 });
 
 describe('boosters in a race', () => {
-  const track = trackById('kids-room-1');
+  const track = trackById(RACE_TRACK_IDS[0]!);
   const solo = (patch: Partial<CarState>, extra: Partial<RaceState> = {}) => {
     const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
     return { ...withCar(withCar(s, 0, patch), 1, { x: track.start.x - 2.5, y: track.start.y }), ...extra };
   };
 
   it('a spring jump carries a car over oil without slipping', () => {
-    const s = solo({ x: 4, y: 1.05, h: 0, vx: 4, vy: 0, boost: boost({ held: 'spring' }) }, { oil: [{ x: 4.6, y: 1.05, t: 100 }] });
+    const s = solo({ x: 4, y: 1.45, h: 0, vx: 4, vy: 0, boost: boost({ held: 'spring' }) }, { oil: [{ x: 4.6, y: 1.45, t: 100 }] });
     let r = step(s, { ...NO_INPUT, boost: true });
     let slipped = false;
     for (let i = 0; i < 15; i++) {
@@ -239,7 +239,7 @@ describe('boosters in a race', () => {
     expect(r.cars[0]!.x).toBeGreaterThan(4.7);
     expect(slipped).toBe(false);
     // Without the jump the same car slips.
-    let g = solo({ x: 4, y: 1.05, h: 0, vx: 4, vy: 0 }, { oil: [{ x: 4.6, y: 1.05, t: 100 }] });
+    let g = solo({ x: 4, y: 1.45, h: 0, vx: 4, vy: 0 }, { oil: [{ x: 4.6, y: 1.45, t: 100 }] });
     for (let i = 0; i < 15; i++) g = step(g, NO_INPUT);
     expect(g.cars[0]!.boost.slick).toBeGreaterThan(0);
   });
@@ -272,8 +272,8 @@ describe('boosters in a race', () => {
 
   it('a fired rocket hits the car ahead, which spins and slows', () => {
     const s = toGo(newRace({ seed: 3, opponents: 1, pickups: 'off' }));
-    let r = withCar(s, 0, { x: 3.4, y: 1.05, h: 0, vx: 2, vy: 0, boost: boost({ held: 'rocket' }) });
-    r = withCar(r, 1, { x: 5.4, y: 1.05, h: 0, vx: 2, vy: 0 });
+    let r = withCar(s, 0, { x: 3.4, y: 1.45, h: 0, vx: 2, vy: 0, boost: boost({ held: 'rocket' }) });
+    r = withCar(r, 1, { x: 5.4, y: 1.45, h: 0, vx: 2, vy: 0 });
     r = step(r, { ...NO_INPUT, boost: true });
     expect(r.rockets).toHaveLength(1);
     let hit = false;
@@ -288,7 +288,7 @@ describe('boosters in a race', () => {
   });
 
   it('a spinning car turns at the spin rate and answers neither throttle nor steering', () => {
-    const at = { x: 4, y: 1.05, h: 0, vx: 1, vy: 0, boost: boost({ spin: 20 }) };
+    const at = { x: 4, y: 1.45, h: 0, vx: 1, vy: 0, boost: boost({ spin: 20 }) };
     const coast = step(solo(at), NO_INPUT).cars[0]!;
     const driven = step(solo(at), { ...NO_INPUT, throttle: 1, steer: -1 }).cars[0]!;
     expect(driven).toEqual(coast);
@@ -297,7 +297,7 @@ describe('boosters in a race', () => {
 
   it('a car in the air does not bump the car it passes over', () => {
     const over = (z: number) => {
-      const s = withCar(solo({ x: 4, y: 1.05, h: 0, vx: 0, vy: 0, boost: boost({ z, vz: 0 }) }), 1, { x: 4.1, y: 1.05, h: 0, vx: 0, vy: 0 });
+      const s = withCar(solo({ x: 4, y: 1.45, h: 0, vx: 0, vy: 0, boost: boost({ z, vz: 0 }) }), 1, { x: 4.1, y: 1.45, h: 0, vx: 0, vy: 0 });
       return Math.abs(step(s, NO_INPUT).cars[0]!.x - 4);
     };
     expect(over(0.4)).toBe(0);
@@ -305,7 +305,7 @@ describe('boosters in a race', () => {
   });
 
   it('oil dries after its time, and a pad that is refilling gives nothing', () => {
-    let r = solo({ x: 4, y: 1.05 }, { oil: [{ x: 8, y: 1.05, t: 3 }] });
+    let r = solo({ x: 4, y: 1.45 }, { oil: [{ x: 8, y: 1.45, t: 3 }] });
     const left = [1, 2, 3].map(() => {
       r = step(r, NO_INPUT);
       return r.oil.length;
@@ -359,21 +359,21 @@ describe('boosters in a race', () => {
   });
 
   it('computer drivers use boosters by simple, visible rules', () => {
-    const car = body({ x: 4, y: 1.05, h: 0 });
+    const car = body({ x: 4, y: 1.45, h: 0 });
     const view = { held: null, airborne: false, others: [], oil: [] } as const;
     expect(wantsBoost(car, track, { ...view, held: 'turbo' })).toBe(true);
     expect(wantsBoost(car, track, { ...view, held: 'turbo', airborne: true })).toBe(false);
     expect(wantsBoost(car, track, view)).toBe(false);
     expect(wantsBoost(car, track, { ...view, held: 'spring' })).toBe(false);
-    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 4.8, y: 1.05 }] })).toBe(true);
-    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 3.5, y: 1.05 }] })).toBe(false);
-    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 2.5, y: 1.1 }] })).toBe(true);
-    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 6, y: 1.05 }] })).toBe(false);
-    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 7, y: 1.2 }] })).toBe(true);
-    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 5, y: 2 }] })).toBe(false);
-    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 11, y: 1.05 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 4.8, y: 1.45 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'spring', oil: [{ x: 3.5, y: 1.45 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 2.5, y: 1.5 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'oil', others: [{ x: 6, y: 1.45 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 7, y: 1.6 }] })).toBe(true);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 5, y: 2.4 }] })).toBe(false);
+    expect(wantsBoost(car, track, { ...view, held: 'rocket', others: [{ x: 11, y: 1.45 }] })).toBe(false);
     // Turbo waits before a bend (the hairpin after the straight).
-    const late = body({ x: 6.9, y: 1.05, h: 0 });
+    const late = body({ x: 13.7, y: 1.45, h: 0 });
     expect(wantsBoost(late, track, { ...view, held: 'turbo' })).toBe(false);
   });
 

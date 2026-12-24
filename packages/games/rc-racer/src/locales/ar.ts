@@ -80,7 +80,7 @@ export const ar: Catalogue = {
   'surface.mud': 'طين: زلق وبطيء',
   'surface.belt': 'سير ناقل: يحملك معه',
   'setting.track': 'المضمار',
-  'track.kids-room-1': 'غرفة الأطفال',
+  'track.kids-room-2': 'غرفة الأطفال',
   'track.garden-1': 'الحديقة',
   'track.bathroom-1': 'الحمّام',
   'track.building-site-1': 'موقع البناء',

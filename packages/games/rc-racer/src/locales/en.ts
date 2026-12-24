@@ -80,7 +80,7 @@ export const en = {
   'surface.mud': 'Mud: slippery and slow',
   'surface.belt': 'Conveyor belt: carries you along',
   'setting.track': 'Track',
-  'track.kids-room-1': "Kids' room",
+  'track.kids-room-2': "Kids' room",
   'track.garden-1': 'Garden',
   'track.bathroom-1': 'Bathroom',
   'track.building-site-1': 'Building site',

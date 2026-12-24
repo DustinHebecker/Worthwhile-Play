@@ -10,7 +10,7 @@ export class TyreMarks {
   readonly mesh: Mesh;
   private readonly pos = new Float32Array(QUADS * 18);
   private readonly col = new Float32Array(QUADS * 24);
-  private readonly last = new Map<number, readonly [number, number, number, number]>();
+  private readonly last = new Map<number, readonly [number, number, number, number, number]>();
   private next = 0;
 
   constructor() {
@@ -24,21 +24,21 @@ export class TyreMarks {
     this.mesh.renderOrder = 1;
   }
   /** One wheel's contact at (x, z) with strip half-width vector (sx, sz); `strength` 0 lifts the pen. */
-  draw(wheel: number, x: number, z: number, sx: number, sz: number, strength: number, colour: Color): void {
+  draw(wheel: number, x: number, z: number, sx: number, sz: number, strength: number, colour: Color, level = 0): void {
     const was = this.last.get(wheel);
     if (strength <= 0) {
       this.last.delete(wheel);
       return;
     }
-    const now = [x - sx, z - sz, x + sx, z + sz] as const;
+    const now = [x - sx, z - sz, x + sx, z + sz, level + 0.0055] as const;
     const jump = was ? Math.hypot(was[0] - now[0], was[1] - now[1]) : 9;
     // Too short to be worth a strip yet: keep the old start.
     if (was && jump < 0.015) return;
     this.last.set(wheel, now);
     if (!was || jump > 0.6) return;
     const p = this.next * 18;
-    const y = 0.0055;
-    this.pos.set([was[0], y, was[1], was[2], y, was[3], now[0], y, now[1], now[0], y, now[1], was[2], y, was[3], now[2], y, now[3]], p);
+    const [y0, y] = [was[4], now[4]];
+    this.pos.set([was[0], y0, was[1], was[2], y0, was[3], now[0], y, now[1], now[0], y, now[1], was[2], y0, was[3], now[2], y, now[3]], p);
     for (let i = 0; i < 6; i++) this.col.set([colour.r, colour.g, colour.b, strength], this.next * 24 + i * 4);
     this.next = (this.next + 1) % QUADS;
     this.mesh.geometry.getAttribute('position').needsUpdate = true;
@@ -64,6 +64,7 @@ export class Grains {
   private readonly span = new Float32Array(GRAINS).fill(1);
   private readonly fall = new Float32Array(GRAINS);
   private readonly grow = new Float32Array(GRAINS);
+  private readonly floor = new Float32Array(GRAINS);
   private readonly alpha = new Float32Array(GRAINS);
   private next = 0;
   private n = 0;
@@ -101,7 +102,7 @@ export class Grains {
   set zoom(pixels: number) {
     ((this.mesh.material as ShaderMaterial).uniforms.zoom as { value: number }).value = pixels;
   }
-  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, o: { readonly colour: Color; readonly size: number; readonly life: number; readonly fall?: number; readonly grow?: number; readonly alpha?: number; readonly spread?: number }): void {
+  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, o: { readonly colour: Color; readonly size: number; readonly life: number; readonly fall?: number; readonly grow?: number; readonly alpha?: number; readonly spread?: number; readonly floor?: number }): void {
     const i = this.next;
     this.next = (this.next + 1) % GRAINS;
     const r = (k: number) => hash(this.n, k, 77) - 0.5;
@@ -114,6 +115,7 @@ export class Grains {
     this.fall[i] = o.fall ?? 0;
     this.grow[i] = o.grow ?? 0;
     this.alpha[i] = o.alpha ?? 0.5;
+    this.floor[i] = (o.floor ?? 0) + 0.006;
     this.look.set([o.colour.r, o.colour.g, o.colour.b, 0], i * 4);
   }
   update(dt: number): void {
@@ -128,7 +130,7 @@ export class Grains {
         this.v[k + c] = (this.v[k + c] as number) * drag;
         this.pos[k + c] = (this.pos[k + c] as number) + (this.v[k + c] as number) * dt;
       }
-      if ((this.pos[k + 1] as number) < 0.006) this.pos[k + 1] = 0.006;
+      this.pos[k + 1] = Math.max(this.pos[k + 1] as number, this.floor[i] as number);
       this.size[i] = (this.size[i] as number) + (this.grow[i] as number) * dt;
       this.look[i * 4 + 3] = left <= 0 ? 0 : (this.alpha[i] as number) * Math.min(1, (left / (this.span[i] as number)) * 1.6);
     }

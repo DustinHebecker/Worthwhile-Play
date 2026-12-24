@@ -500,7 +500,7 @@ describe('view', () => {
     // The garden's start straight is the paved patio (the smooth reference floor): nothing to name.
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
     instance.newGame({ seed: 2, settings: { track: 'kids-room-1-r1', mode: 'time' } });
-    expect(instance.serialize().track).toBe('kids-room-1');
+    expect(instance.serialize().track).toBe('kids-room-2');
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
   });
 

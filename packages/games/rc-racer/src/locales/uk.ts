@@ -80,7 +80,7 @@ export const uk: Catalogue = {
   'surface.mud': 'Багно: слизько й повільно',
   'surface.belt': 'Конвеєр: везе вас із собою',
   'setting.track': 'Траса',
-  'track.kids-room-1': 'Дитяча кімната',
+  'track.kids-room-2': 'Дитяча кімната',
   'track.garden-1': 'Сад',
   'track.bathroom-1': 'Ванна',
   'track.building-site-1': 'Будівництво',

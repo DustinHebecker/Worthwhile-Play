@@ -6,7 +6,7 @@
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, surfaceAt, type CompiledTrack } from './track';
+import { nearestSample, surfaceAt, type CompiledTrack, type Vec2 } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -27,12 +27,12 @@ export const wrapAngle = (a: number): number => {
   return r;
 };
 
-/** Curvature (1/m) at centreline sample i from three neighbouring samples (Menger curvature). */
-export function curvatureAt(track: CompiledTrack, i: number, span = 3): number {
-  const m = track.centre.length;
-  const a = track.centre[(((i - span) % m) + m) % m] as readonly [number, number];
-  const b = track.centre[i % m] as readonly [number, number];
-  const c = track.centre[(i + span) % m] as readonly [number, number];
+/** Curvature (1/m) at sample i of the centreline (or another line of the track) from three neighbouring samples (Menger curvature). */
+export function curvatureAt(track: CompiledTrack, i: number, span = 3, line: readonly Vec2[] = track.centre): number {
+  const m = line.length;
+  const a = line[(((i - span) % m) + m) % m] as readonly [number, number];
+  const b = line[i % m] as readonly [number, number];
+  const c = line[(i + span) % m] as readonly [number, number];
   const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
@@ -49,14 +49,14 @@ export const SKILLS = {
 } as const satisfies Readonly<Record<string, DriverSkill>>;
 
 /**
- * Driving input towards a look-ahead point on the centreline, shifted sideways by `lane` metres (positive = left of the
+ * Driving input towards a look-ahead point on the track's driving line, shifted sideways by `lane` metres (positive = left of the
  * driving direction; needs the track's tangents), with a speed target from the upcoming curvature.
  */
 export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
   const m = track.centre.length;
   const i = nearestSample(track, car.x, car.y);
   const ti = (i + skill.lookAhead) % m;
-  const c = track.centre[ti] as readonly [number, number];
+  const c = track.path[ti] as readonly [number, number];
   const t = lane !== 0 ? (track.tangent[ti] as readonly [number, number]) : ([1, 0] as const);
   const target = [c[0] - t[1] * lane, c[1] + t[0] * lane] as const;
   const desired = Math.atan2(target[1] - car.y, target[0] - car.x);
@@ -64,7 +64,7 @@ export function autopilot(car: CarBody, spec: CarSpec, track: CompiledTrack, ski
   // Positive steer turns right (clockwise), i.e. towards negative angle error.
   const steer = Math.max(-1, Math.min(1, -err * 2.2));
   let k = 0;
-  for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
+  for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
   const ground = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y)).grip : 1;
   const lateral = 0.8 * spec.grip * ground * skill.cornerGrip;

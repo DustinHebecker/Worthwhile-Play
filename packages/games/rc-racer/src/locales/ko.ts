@@ -80,7 +80,7 @@ export const ko: Catalogue = {
   'surface.mud': '진흙: 미끄럽고 느림',
   'surface.belt': '컨베이어 벨트: 차를 실어 나름',
   'setting.track': '트랙',
-  'track.kids-room-1': '아이 방',
+  'track.kids-room-2': '아이 방',
   'track.garden-1': '정원',
   'track.bathroom-1': '욕실',
   'track.building-site-1': '공사장',
