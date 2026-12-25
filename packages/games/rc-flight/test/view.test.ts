@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
+import { FIGURES } from '../src/figures';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
 import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
@@ -326,6 +327,18 @@ describe('race and stunt flying', () => {
     expect(m.q('table')!.textContent).not.toContain('still flying');
     // The table was drawn anew; the focus stays on the button chosen.
     expect(document.activeElement).toBe(m.q('to-menu'));
+  });
+  it('explains every figure on a page of its own', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('menu-figures')).toBeNull();
+    pick(m, 'stunt');
+    m.q('menu-figures')!.click();
+    expect(document.activeElement).toBe(m.q('menu-back'));
+    expect(m.q('figure-list')!.children).toHaveLength(FIGURES.length);
+    expect(m.q('figure-list')!.textContent).toContain('Loop: 10 points');
+    m.q('menu-back')!.click();
+    expect(document.activeElement).toBe(m.q('menu-figures'));
   });
   it('offers more help for stunt flying and explains what was recognised', async () => {
     const m = mount();

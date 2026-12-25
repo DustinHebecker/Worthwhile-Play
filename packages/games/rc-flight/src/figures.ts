@@ -9,6 +9,8 @@ import { DT, HZ, type Body } from './physics';
 
 export const FIGURES = ['loop', 'outside', 'roll', 'upturn', 'downturn', 'inverted', 'low', 'passage'] as const;
 export type FigureKind = (typeof FIGURES)[number];
+/** Points for the figure itself; the reasons below come on top. */
+export const BASE: Readonly<Record<FigureKind, number>> = { loop: 10, outside: 16, roll: 6, upturn: 12, downturn: 12, inverted: 4, low: 3, passage: 8 };
 /** Why points were given: the figure itself, each further turn, seconds held, height or direction kept; shown before counts less. */
 export const REASONS = ['figure', 'more', 'held', 'height', 'heading', 'again'] as const;
 export type Reason = (typeof REASONS)[number];
@@ -60,12 +62,18 @@ export function judge(t: Trace, z: number, h: number): Omit<Figure, 'at'> | null
   if (Math.abs(rise) <= KEPT_HEIGHT) kept.push(['height', 3]);
   if (Math.abs(wrapAngle(h - t.h)) <= KEPT_HEADING) kept.push(['heading', 3]);
   const [up, roll] = [Math.abs(t.up), Math.abs(t.roll)];
-  if (t.inverted >= INVERTED_TICKS && up < 2) return { kind: 'inverted', points: [['figure', 4], ['held', Math.min(8, 2 * Math.floor(t.inverted / HZ - 1))], ...kept] };
+  if (t.inverted >= INVERTED_TICKS && up < 2) return { kind: 'inverted', points: [['figure', BASE.inverted], ['held', Math.min(8, 2 * Math.floor(t.inverted / HZ - 1))], ...kept] };
   const loops = Math.round(up / (2 * Math.PI));
-  if (loops >= 1 && near(up, loops * 2 * Math.PI) && roll < 1.2) return { kind: t.up > 0 ? 'loop' : 'outside', points: [['figure', t.up > 0 ? 10 : 16], ...(loops > 1 ? ([['more', 6 * (loops - 1)]] as const) : []), ...kept] };
+  if (loops >= 1 && near(up, loops * 2 * Math.PI) && roll < 1.2) {
+    const kind = t.up > 0 ? 'loop' : 'outside';
+    return { kind, points: [['figure', BASE[kind]], ...(loops > 1 ? ([['more', 6 * (loops - 1)]] as const) : []), ...kept] };
+  }
   const rolls = Math.round(roll / (2 * Math.PI));
-  if (rolls >= 1 && near(roll, rolls * 2 * Math.PI) && up < 1.8) return { kind: 'roll', points: [['figure', 6], ...(rolls > 1 ? ([['more', 4 * (rolls - 1)]] as const) : []), ...kept] };
-  if (near(up, Math.PI) && near(roll, Math.PI) && Math.abs(rise) > KEPT_HEIGHT && Math.abs(wrapAngle(h - t.h)) > 2.2) return { kind: rise > 0 ? 'upturn' : 'downturn', points: [['figure', 12]] };
+  if (rolls >= 1 && near(roll, rolls * 2 * Math.PI) && up < 1.8) return { kind: 'roll', points: [['figure', BASE.roll], ...(rolls > 1 ? ([['more', 4 * (rolls - 1)]] as const) : []), ...kept] };
+  if (near(up, Math.PI) && near(roll, Math.PI) && Math.abs(rise) > KEPT_HEIGHT && Math.abs(wrapAngle(h - t.h)) > 2.2) {
+    const kind = rise > 0 ? 'upturn' : 'downturn';
+    return { kind, points: [['figure', BASE[kind]]] };
+  }
   return null;
 }
 
@@ -90,9 +98,9 @@ export function follow(t: Trace, m: Moment): { readonly trace: Trace; readonly d
   const [bank, pitch, h] = [bankOf(a), pitchOf(a), headingOf(a)];
   const [z, [rollRate, upRate]] = [m.body.p[2], m.body.w];
   const done: Omit<Figure, 'at'>[] = [];
-  for (const g of m.passages) if (crosses(g, m.from, m.body.p) || crosses({ ...g, h: g.h + Math.PI }, m.from, m.body.p)) done.push({ kind: 'passage', points: [['figure', 8]] });
+  for (const g of m.passages) if (crosses(g, m.from, m.body.p) || crosses({ ...g, h: g.h + Math.PI }, m.from, m.body.p)) done.push({ kind: 'passage', points: [['figure', BASE.passage]] });
   let low = !m.ground && m.height < LOW ? t.low + 1 : 0;
-  if (low === 0 && t.low >= LOW_TICKS) done.push({ kind: 'low', points: [['figure', 3], ['held', Math.min(8, Math.floor(t.low / HZ))]] });
+  if (low === 0 && t.low >= LOW_TICKS) done.push({ kind: 'low', points: [['figure', BASE.low], ['held', Math.min(8, Math.floor(t.low / HZ))]] });
   if (m.ground) low = 0;
   const quiet = Math.abs(bank) < LEVEL && Math.abs(pitch) < LEVEL && Math.abs(rollRate) < 1 && Math.abs(upRate) < 1;
   const calm = quiet ? t.calm + 1 : 0;

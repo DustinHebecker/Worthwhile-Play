@@ -74,7 +74,16 @@ describe('stunt flying', () => {
     while (s.phase === 'flying') s = step(s, CRUISE);
     s = run(s, 1);
     expect(total(s.figures)).toBe(10);
-    expect(s.trace).toEqual(NO_TRACE);
+    expect(s.trace).toEqual({ ...NO_TRACE, z: s.body.p[2], h: expect.any(Number) as number });
+  });
+  it('measures a figure begun right after the throw from the height of the throw', () => {
+    const p = [-60, -20, 42] as const;
+    let s: FlightState = { ...start(), phase: 'held', timer: 1, plane: 'aerobat', body: { ...aloft({ p }).body, v: [0, 0, 0] } };
+    s = step(s, CRUISE);
+    expect(s.phase).toBe('flying');
+    expect(s.trace).toMatchObject({ z: 42, h: 0, up: 0 });
+    const down = run(s, 5, (_t, q) => ({ throttle: 1, ...(q.figures.length ? {} : q.trace.roll < 2.9 && q.trace.up < 0.5 ? { roll: 1 } : { pitch: q.trace.up < 2.7 ? 1 : 0 }) }));
+    expect(kinds(down)).toEqual(['downturn']);
   });
   it('ends after two minutes', () => {
     const s = run({ ...start({ assist: 'steady' }), clock: STUNT_TICKS - 30 }, 1);
@@ -96,4 +105,27 @@ describe('stunt flying', () => {
       { numRuns: 20 }
     );
   }, 60_000);
+});
+
+/** The help page promises that these recipes work. They are flown here as written, with "Helped" or "Manual". */
+describe('the recipes of the help page', () => {
+  /** As if just thrown: measured from here. */
+  const begun = (s: FlightState): FlightState => ({ ...s, trace: { ...NO_TRACE, z: s.body.p[2] } });
+  type Fly = (t: number, s: FlightState) => Partial<Sticks>;
+  const flown = (fly: Fly, o: Parameters<typeof aloft>[0] = {}, seconds = 8) => kinds(run(begun({ ...aloft({ p: [-60, -20, 30], assist: 'helped', speed: 14, ...o }), mode: 'stunt', plane: 'aerobat' }), seconds, (t, s) => ({ throttle: 1, ...(s.figures.length ? {} : fly(t, s)) })));
+  it('loop, roll and half loop up with "Helped"', () => {
+    expect(flown((_t, s) => ({ pitch: s.trace.up < 5.6 ? 1 : 0 }))).toEqual(['loop']);
+    expect(flown((t, s) => (t < 0.35 ? { pitch: 0.6 } : { roll: s.trace.roll < 5.6 ? 1 : 0 }))).toEqual(['roll']);
+    // On top let go: the assistance turns it upright.
+    let top = false;
+    expect(flown((_t, s) => {
+        top ||= s.trace.up > 2.7;
+        return { pitch: top ? 0 : 1 };
+      })).toEqual(['upturn']);
+  });
+  it('outside loop, half loop down and inverted flight', () => {
+    expect(flown((_t, s) => ({ pitch: s.trace.up > -5.8 ? -1 : 0 }), { p: [-60, -20, 42] })).toEqual(['outside']);
+    expect(flown((_t, s) => (s.trace.roll < 2.9 && s.trace.up < 0.5 ? { roll: 1 } : { pitch: s.trace.up < 2.7 ? 1 : 0 }), { p: [-60, -20, 42] })).toEqual(['downturn']);
+    expect(flown((_t, s) => (s.trace.inverted < 150 ? (s.trace.roll < 2.9 ? { roll: 1 } : { pitch: -0.12 }) : { roll: s.trace.roll < 5.9 ? 1 : 0 }), { p: [-60, -20, 40], assist: 'manual' })).toEqual(['inverted']);
+  });
 });

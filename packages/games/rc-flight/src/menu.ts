@@ -2,8 +2,9 @@
 import type { Translator } from '@wp/game-core';
 import { clear, h } from '@wp/ui';
 import { ASSISTS } from './physics';
-import { placePicture, planePicture } from './preview';
+import { figurePicture, placePicture, planePicture } from './preview';
 import { PLANE_IDS, planeOf } from './planes';
+import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
 import { bestOf, bestShow, type Best, type Setup } from './setup';
@@ -25,7 +26,7 @@ export interface MenuOptions {
   readonly display: readonly DisplayChoice[];
   readonly time: (ticks: number) => string;
 }
-export type Page = 'home' | 'planes' | 'options';
+export type Page = 'home' | 'planes' | 'options' | 'figures';
 export interface Menu {
   readonly el: HTMLFormElement;
   show(page?: Page): void;
@@ -62,7 +63,7 @@ export function createMenu(o: MenuOptions): Menu {
     const b = h('button', { type: 'button', class: 'wp-rcf__tool wp-rcf__sub', 'data-testid': `menu-${to}` }, h('strong', {}, label), h('small', {}, now));
     b.addEventListener('click', () => {
       show(to);
-      el.querySelector<HTMLElement>('input:checked')?.focus();
+      el.querySelector<HTMLElement>('input:checked, [data-testid="menu-back"]')?.focus();
     });
     return b;
   };
@@ -79,6 +80,11 @@ export function createMenu(o: MenuOptions): Menu {
       el.querySelector<HTMLElement>('[data-testid="start"]')?.focus();
     });
     return b;
+  };
+  const figureItem = (f: (typeof FIGURES)[number]) => {
+    const picture = h('span', { class: 'wp-rcf__way' });
+    picture.append(figurePicture(f));
+    return h('li', {}, picture, h('span', {}, h('strong', {}, t('figure.line', { name: t(`figure.${f}`), points: BASE[f] })), h('small', {}, t(`how.${f}`))));
   };
   const startButton = () => h('button', { type: 'submit', class: 'wp-rcf__primary', 'data-testid': 'start', 'data-autofocus': '' }, t('menu.start'));
 
@@ -112,7 +118,7 @@ export function createMenu(o: MenuOptions): Menu {
           set({ place: place as Setup['place'] });
           again('place', place);
         }),
-        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${s.assist}`)}`)),
+        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${s.assist}`)}`), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
         startButton(),
         h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
@@ -124,6 +130,12 @@ export function createMenu(o: MenuOptions): Menu {
     backButton.addEventListener('click', back);
     if (page === 'planes')
       el.append(cards('plane', t('menu.plane'), PLANE_IDS.map((p) => ({ value: p, title: t(`plane.${p}`), about: t(`plane.${p}.about`), picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })));
+    else if (page === 'figures')
+      el.append(
+        h('h2', {}, t('menu.figures')),
+        h('ul', { class: 'wp-rcf__figures', 'data-testid': 'figure-list' }, ...FIGURES.map((f) => figureItem(f))),
+        h('p', {}, t('how.points'))
+      );
     else {
       el.append(cards('assist', t('menu.assist'), ASSISTS.map((a) => ({ value: a, title: t(`assist.${a}`), about: t(`assist.${a}.about`) })), s.assist, (assist) => set({ assist: assist as Setup['assist'] })));
       for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
