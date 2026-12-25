@@ -5,7 +5,7 @@ import type { Vec3 } from '../src/math';
 import { clearance } from '../src/place';
 import { aimOf, flyTo, SKILLS } from '../src/pilot';
 import { planeOf, planesAt } from '../src/planes';
-import { launch, newFlight, placeOf, step, type FlightState, type PlaceId, type Rival } from '../src/rules';
+import { circle, launch, newFlight, placeOf, step, type FlightState, type PlaceId, type Rival } from '../src/rules';
 import { checkEdge } from './edge-check';
 import { aloft, CRUISE } from './fly';
 
@@ -31,11 +31,14 @@ export function checkCourse(place: PlaceId): void {
     expect(best[1]).toBeGreaterThan(best[2]!);
   }, 120_000);
 
-  it.each(planesAt(place))('is flown to its end without a mishap: %s', (plane) => {
+  it.each(planesAt(place))('is flown to its end and on round the field without a mishap: %s', (plane) => {
     for (const seed of [1, 9]) {
       let s = launch(newFlight({ seed, place, plane, mode: 'timed' }), 1);
       for (let i = 0; i < 120 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(plane), s.body, aimOf(placeOf(place), s.body, s.gates.length)));
       expect(`${s.phase} ${s.mishaps} ${s.gates.length}`).toBe(`finished 0 ${placeOf(place).course.length}`);
+      // Behind the results it flies on by itself, as computer pilots do after their last gate.
+      for (let i = 0; i < 40 * 60; i++) s = circle(s);
+      expect(`${s.phase} ${s.mishaps}`, 'after the last gate').toBe('flying 0');
     }
   }, 60_000);
 

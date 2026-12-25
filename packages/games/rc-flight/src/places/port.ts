@@ -164,7 +164,7 @@ function quay(): Thing[] {
   for (const x of along(-220, 220, 22)) out.push(box({ look: 'concrete', colour: 0xb3aea2, deck: true }, x, [QUAY - 2, QUAY + 1], [DEEP, YARD + 0.05]));
   for (let x = -120; x <= 120; x += 12) out.push(bar(RUBBER, [x, QUAY - 2.3, -0.5], [x, QUAY - 2.3, 1.5], 0.45), bar({ look: 'gloss', colour: 0xe3b02e }, [x + 6, QUAY - 0.8, YARD], [x + 6, QUAY - 0.8, YARD + 0.7], 0.25));
   // Lamps on tall masts at the ends of the lanes.
-  for (const [x, y] of [[-110, 42], [110, 42], [-110, 76], [110, 76], [-110, -14], [110, -14]] as const) {
+  for (const [x, y] of [[-110, 42], [127, 44], [-110, 76], [127, 76], [-110, -14], [127, -14]] as const) {
     out.push(bar(STEEL, [x, y, YARD], [x, y, 27], 0.22), box(STEEL, [x - 1.5, x + 1.5], [y - 0.3, y + 0.3], [27, 27.4]), box({ look: 'glow', colour: 0xfff6d8, soft: true }, [x - 1.4, x + 1.4], [y - 0.25, y + 0.25], [26.85, 27]));
   }
   // The flat truck that waits below the ship's crane.
@@ -288,8 +288,8 @@ const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const course: readonly Gate[] = [
   { p: [-66, -1, 10], h: E, r: 4 },
   { p: [-24, -1, 11], h: E, r: 4 },
-  { p: [0, 24, 11], h: N, r: 4 },
-  { p: [-26, 55.5, 9.5], h: W, r: 4 },
+  { p: [3, 34, 11], h: N, r: 4 },
+  { p: [-30, 55.8, 11], h: W, r: 4 },
   { p: [TUNNEL.x, TUNNEL.y, YARD + 4], h: W, r: 2.9 },
   { p: [-116, 42, 13], h: S, r: 4 },
   { p: [-84, 28.4, 9], h: E, r: 4 },
@@ -299,7 +299,7 @@ const course: readonly Gate[] = [
   { p: [22, -72, 14], h: W, r: 4 },
   { p: [-17.5, SHIP.y, 13.4], h: N, r: 4 },
   { p: [24, -1, 11], h: E, r: 4 },
-  { p: [86, SHED.y, YARD + 5], h: E, r: 3.6 }
+  { p: [88, SHED.y, YARD + 5], h: E, r: 3.6 }
 ];
 
 export const port: PlaceDef = {

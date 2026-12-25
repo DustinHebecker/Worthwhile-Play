@@ -4,7 +4,7 @@ import { add, length, sub, wrapAngle, type Vec3 } from '../src/math';
 import { aimOf, courseLine, flyTo } from '../src/pilot';
 import { clearance } from '../src/place';
 import { planeOf } from '../src/planes';
-import { circle, hasFinished, nextGate, overField, PLACE_IDS, placeOf, step, launch, newFlight, timeOf, type FlightState } from '../src/rules';
+import { circle, hasFinished, homeward, nextGate, overField, PLACE_IDS, placeOf, step, launch, newFlight, timeOf, type FlightState } from '../src/rules';
 
 const gate: Gate = { p: [10, 0, 5], h: 0, r: 2 };
 
@@ -81,6 +81,15 @@ describe('every course', () => {
     for (let i = 0; i < 30 * 60; i++) s = circle(s);
     expect(s.mishaps).toBe(0);
     expect(length(sub(s.body.p, placeOf('bridges').start.p))).toBeLessThan(45);
+  });
+  it('leads straight out of the last gate first, for whoever comes through it', () => {
+    const def = placeOf('port');
+    const g = def.course[def.course.length - 1]!;
+    // The gate stands in the shed, its axis points east.
+    const at = (x: number, y = 0, v: readonly [number, number, number] = [11, 0, 0]) => homeward(def, { p: [g.p[0] + x, g.p[1] + y, g.p[2]], v });
+    for (const x of [-0.5, 0, 10, 23]) at(x, 2).forEach((c, i) => expect(c, `${x}`).toBeCloseTo([g.p[0] + x + 12, g.p[1], g.p[2]][i]!, 9));
+    // Too far on, not yet there, beside it, or on the way somewhere else: round the field.
+    for (const [x, y, v] of [[25, 0, [11, 0, 0]], [-2, 0, [11, 0, 0]], [5, g.r + 1.1, [11, 0, 0]], [5, 0, [-11, 0, 0]], [5, 0, [7, 8, 0]]] as const) expect(at(x, y, v), `${x} ${y} ${v.join()}`).toEqual(overField(def, [g.p[0] + x, g.p[1] + y, g.p[2]]));
   });
   it('that circle has a radius of 24 m, 12 m above the start or the place\'s own middle, and is flown to the left', () => {
     for (const id of PLACE_IDS) {

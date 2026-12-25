@@ -412,3 +412,5 @@ With five of ten places and fifteen aircraft the first page had grown to two and
   0.24 ms elsewhere.
 - **Course**: 14 gates: along the quay road, through the gate of containers, back through the yard, round the bow of the ship, over its deck below the crane, through the shed.
 - **Wind** from the sea; between the stacks less than half of it.
+- **After the last gate** (found in review: the pilots turned back into the roof of the shed): whoever comes through it flies 24 m straight on along its axis (`homeward`) before the wide
+  circle begins, at every place. The slow check of each place follows every aircraft for 40 s after the last gate.
