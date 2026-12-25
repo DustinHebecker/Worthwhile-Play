@@ -331,8 +331,26 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 | `scooper` | CL-415 | boat hull, two propellers, lands on water | 10 | Steady |
 | `flyingboat` | Do X | twelve propellers, lands on water, the slowest | 9.4 | Steady |
 
-- **Model aircraft after types, not copies**: unarmed, without emblems, liveries or makers' names; the game calls them by names of its own. The owner was asked whether to use the
-  real type names; trademarks speak against it.
+- **Model aircraft after types, not copies**: unarmed, without emblems, liveries or makers' names; the game calls them by names of its own.
+- **Names** (2026-12-25): the owner was asked whether the aircraft keep names of our own or get the real type names, and answered "Andere Typnamen". Read as: no real type names, but
+  designations that sound like a type, made up by us. This reading is ours; the owner can correct it. The nine after real types keep their describing word and get a number of one series,
+  WPF for "Worthwhile Play Flyer"; the first six stay as they are.
+
+  | Aircraft | Designation |
+  | --- | --- |
+  | `stealth` | WPF 73 |
+  | `deckjet` | WPF 56 |
+  | `liftjet` | WPF 43 |
+  | `twinjet` | WPF 230 |
+  | `jumbo` | WPF 610 |
+  | `scooper` | WPF 28 |
+  | `flyingboat` | WPF 912 |
+  | `tiltrotor` | WPF 36 |
+  | `tailsitter` | WPF 11 |
+
+  Web search before choosing: PJ-2 (flying boat of the US Coast Guard), DT-5 (Douglas), GB-12 (glide bomb) and HT-1 (several aircraft) exist, TJ-7 is close to JJ-7 and J-7, RCF stands in the
+  article numbers of a maker of foam model aircraft. For WPF, alone and with these numbers, no aircraft, drone or maker of models was found; one airliner had it in its registration
+  (Z-WPF). A web search, not a trademark search.
 - **Passenger aircraft are not offered in the high-rise canyon** (`PlaneSpec.notAt`), because of the pictures it would bring to mind. The menu says so; the player's choice comes back at the
   next place.
 - **Shapes are data** (`airframes.ts`): hull sections, surfaces with their moving parts, engines, propellers. 3D model and menu picture come from it.
@@ -379,3 +397,32 @@ With five of ten places and fifteen aircraft the first page had grown to two and
 - **Cards show a picture and a title**, two in a row on a phone, four on a wide screen. The text of the chosen card stands once below them; each card keeps its own for screen readers.
 - **The button to start stays in view** in a bar at the lower edge; on the page of aircraft the text of the chosen one and the way back are in it too. Sideways on a phone they stand side by side.
 - Place and mode stay on the first page (owner's hint from RC-Racer). What gets the keyboard's focus is scrolled clear of the bar.
+
+## 26. Container port (2026-12-25)
+
+- **The yard**: eleven blocks of containers, three long and five wide, one to five high; lanes of 13 m between them, cross lanes of 16 to 24 m. A shed open at both ends stands in the
+  twelfth block's place, a gate of containers across the northern lane. At the quay a ship with a gap between its bays, three tall cranes over it. Own design after no real port; ship and
+  containers bear no names.
+- **Cranes change the way** (`works`): the yard crane takes three containers one after the other into the alley of the middle block and back again, one every 22 s, a round in 132 s. The
+  alley is open to the ground, then narrower, then a wall of 7.8 m one flies over. The crane at the ship takes one container ashore and back in 44 s. Everything is a function of the
+  flight's clock, so a stored flight finds every container where it was. The course does not lead through the alley: it is flown in free and stunt flying.
+- **Ropes** hang in pieces of 2.5 m; a piece is seen only while the hook is below it.
+- **Drawing**: one solid for each group of equal height, a skin for each container, ribs and doors at the outer rows only.
+- **Speed**: movers that are only drawn (ropes, gulls) are no longer placed when solids are looked for. One tick of a race of four took 0.36 ms in the port on the build machine, 0.13 to
+  0.24 ms elsewhere.
+- **Course**: 14 gates: along the quay road, through the gate of containers, back through the yard, round the bow of the ship, over its deck below the crane, through the shed.
+- **Wind** from the sea; between the stacks less than half of it.
+- **After the last gate** (found in review: the pilots turned back into the roof of the shed): whoever comes through it flies 24 m straight on along its axis (`homeward`) before the wide
+  circle begins, at every place. The slow check of each place follows every aircraft for 40 s after the last gate.
+
+## 27. Winter slope (2026-12-25)
+
+- **The hill** falls 42 m from west to east down to a frozen lake, a wide hollow with humps: the height above ground changes all the way. A snowy forest, a piste with poles, a few
+  houses, rocks that look out of the snow. It is the day before the season opens, so nobody is about. Own design after no real place.
+- **The cable car**: eight cabins go up on one side and down on the other, 3.2 m/s, a round in 114 s; the rope sags between three pylons. They come and go only inside the stations. The
+  course leads below the rope twice.
+- **The gallery** against avalanches: a roof on pillars over a road that runs on a level terrace; one flies through it.
+- **The wind flows down the hill** (`rise`): near the ground it follows the slope and pulls down, higher up it blows level.
+- **Falling snow** (`PlaceDef.snow`): 900 flakes, 350 in light graphics, in a box that repeats around the camera; only drawn, and none with reduced motion. The same mark gives the
+  ground its colour.
+- **Course**: 11 gates, nearly all of it downhill. A first version climbed back through the forest and led into the gallery right after a fast descent; half of the aircraft failed there.

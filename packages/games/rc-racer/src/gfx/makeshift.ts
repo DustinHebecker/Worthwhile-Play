@@ -95,7 +95,8 @@ export function borderOf(track: CompiledTrack, make: Makeshift, side: 1 | -1): P
     const w = item.w * scale;
     if (s + w > total) break;
     const [a, b] = [point(s), point(s + w)];
-    if (bare[a.at] || bare[b.at]) {
+    // All along it: a long thing must not span the mouth of another way either.
+    if (bare.slice(a.at, b.at + 1).some(Boolean)) {
       s += 0.1;
       if (s >= total) break;
       continue;
@@ -167,8 +168,14 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
       b.tris([...a, ...c, ...d, ...d, ...c, ...e], books ? 'plain' : deck.look, colour, tone);
     }
     // The underside is seen from below where a road runs under it.
-    const [a, c, d, e] = [corner(i, half, thick), corner(i, -half, thick), corner(i + 1, half1, thick), corner(i + 1, -half1, thick)];
-    if (deck.under !== 'solid' && !books) b.tris([...a, ...d, ...c, ...c, ...d, ...e], 'plain', shade(deck.colour, 0.55));
+    // It follows the surface: from edge to edge it would lie across a gutter like a lid.
+    const below = curved ? here.map((_, k) => k) : [0, here.length - 1];
+    if (deck.under !== 'solid' && !books)
+      for (let n = 0; n + 1 < below.length; n++) {
+        const [k, l] = [below[n] as number, below[n + 1] as number];
+        const [a, c, d, e] = [corner(i, here[k] as number, thick), corner(i, here[l] as number, thick), corner(i + 1, next[k] as number, thick), corner(i + 1, next[l] as number, thick)];
+        b.tris([...a, ...d, ...c, ...c, ...d, ...e], 'plain', shade(deck.colour, 0.55));
+      }
     for (const side of [1, -1]) {
       const [s, s1] = [side * half, side * half1];
       // Solid ground (a heap) slopes down to the floor beside the road; anything else has the edge of a board.
@@ -268,8 +275,8 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
   return glass;
 }
 
-/** How far up the sides the water in a gutter reaches, as a share of the road's half. */
-const WATERLINE = 0.42;
+/** How far up the sides the water in a gutter reaches, as a share of the road's half: to the axles of a car, so that it stays in view. */
+const WATERLINE = 0.32;
 
 /** Height of running water at a sample: level in a gutter, else on the road. */
 export const waterAt = (track: CompiledTrack, i: number, off: number): number => Math.max(levelAt(track, i, off), track.bowl[i] ? levelAt(track, i, (track.half[i] as number) * WATERLINE) : 0);
@@ -357,8 +364,8 @@ function addStart(b: Batch, track: CompiledTrack, make: Makeshift): void {
 /** Size of the squares the things along the road are grouped in, m: only those in view are drawn. */
 const BLOCK = 6;
 
-/** Everything of the track itself. `block` gives the batch for things in a square of the place (default: all in one). */
-export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: Makeshift }, track: CompiledTrack, fine = true, block: () => Batch = () => b): Glass[] {
+/** Everything of the track itself. `block` gives the batch for things in a square of the place, `wet` takes running water (default: all in one). */
+export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: Makeshift }, track: CompiledTrack, fine = true, block: () => Batch = () => b, wet: Batch = b): Glass[] {
   const make = env.makeshift;
   const glass = addRaised(b, track, make);
   const ways = track.ways.map((w, k) => ({ track: w.track, make: { ...make, decks: [], bare: [], ...make.ways?.[k] }, from: w.from, to: w.to }));
@@ -369,12 +376,14 @@ export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: 
       const square = block();
       for (const o of [{ track, make }, ...ways]) if (o.make.border.length) addBorder(square, o.track, o.make, fine, here);
     }
-  for (const o of [{ track, from: 0, to: track.centre.length }, ...ways]) addWater(b, o.track, o.from, o.to, env.colours.surfaces.water ?? 0x8ec9de);
+  for (const o of [{ track, from: 0, to: track.centre.length }, ...ways]) addWater(wet, o.track, o.from, o.to, env.colours.surfaces.water ?? 0x8ec9de);
   addStart(b, track, make);
   if (make.line !== undefined) addLines(b, track, make.line);
-  [...track.obstacles, ...ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to))].forEach((o, k) => {
+  // On the height of their own road: another way runs under a bed or over a pit.
+  const standing = [...track.obstacles.map((o) => ({ ...o, z: track.height[o.sample] as number })), ...ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to).map((o) => ({ ...o, z: w.track.height[o.sample] as number })))];
+  standing.forEach((o, k) => {
     const things = make.obstacles?.[k] ?? [];
-    b.within({ at: [o.x, track.height[o.sample] as number, -o.y] }, () => things.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, 0] }, () => put(b, p, k * 31 + i))));
+    b.within({ at: [o.x, o.z, -o.y] }, () => things.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, 0] }, () => put(b, p, k * 31 + i))));
   });
   return glass;
 }

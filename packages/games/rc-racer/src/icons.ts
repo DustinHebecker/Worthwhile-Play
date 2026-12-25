@@ -47,11 +47,14 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
     svg('path', { ...line, fill: '#e0453a', d: 'M12 30C18 14 30 5 43 5c0 13-9 25-25 31z' }),
     svg('circle', { ...line, fill: '#dff0fb', cx: 30, cy: 18, r: 4.5 })
   ],
-  // A tyre with studs all round.
+  // A car's wheel with coarse tread that bites into the ground: the spokes tell it from a cog.
   spikes: () => [
-    svg('path', { ...line, fill: '#c9d3dc', d: Array.from({ length: 10 }, (_, i) => spoke((i * Math.PI) / 5, 14, 22, 0.2)).join('') }),
-    svg('circle', { ...line, fill: '#3a3f4a', cx: 24, cy: 24, r: 15 }),
-    svg('circle', { ...line, fill: '#c9d3dc', cx: 24, cy: 24, r: 6.5 })
+    svg('path', { ...line, fill: '#a9774a', d: 'M2 40h9l3 4 4-4h12l4 4 3-4h9v7H2z' }),
+    svg('path', { ...line, fill: '#c9d3dc', d: Array.from({ length: 12 }, (_, k) => spoke((k * Math.PI) / 6, 16, 21.5, 0.13)).join('') }),
+    svg('circle', { ...line, fill: '#2b2f38', cx: 24, cy: 24, r: 17.5 }),
+    svg('circle', { ...line, fill: '#f4f3ee', cx: 24, cy: 24, r: 10.5 }),
+    svg('path', { ...line, stroke: '#e0453a', 'stroke-width': 3.6, d: Array.from({ length: 5 }, (_, k) => `M24 24L${(24 + 8.6 * Math.sin((k * 2 * Math.PI) / 5)).toFixed(1)} ${(24 - 8.6 * Math.cos((k * 2 * Math.PI) / 5)).toFixed(1)}`).join('') }),
+    svg('circle', { fill: '#1b1c20', cx: 24, cy: 24, r: 2.6 })
   ],
   // A car seen from above inside a thick foam ring.
   bumper: () => [
@@ -59,11 +62,16 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
     svg('ellipse', { ...line, fill: '#f4f3ee', cx: 24, cy: 24, rx: 13, ry: 8.5 }),
     svg('path', { ...line, fill: '#ffd23f', d: 'M15 20h13l5 2v4l-5 2H15z' })
   ],
-  // Three blades and the wind they make.
+  // A fan on its foot blows a car away.
   fan: () => [
-    ...[0, 1, 2].map((i) => svg('path', { ...line, fill: '#f4f3ee', transform: `rotate(${i * 120} 19 26)`, d: 'M19 26C11 20 12 9 20 7c7 2 6 13-1 19z' })),
-    svg('circle', { ...line, fill: '#e0453a', cx: 19, cy: 26, r: 4 }),
-    svg('path', { ...line, stroke: '#49a7e8', 'stroke-width': 3, d: 'M36 14c6 1 6 7 2 8M38 26h7M36 38c6-1 6-7 2-8' })
+    svg('path', { ...line, fill: '#7f8b99', d: 'M11 34h6l1 7h5v4H5v-4h5z' }),
+    svg('circle', { ...line, fill: '#dff0fb', cx: 14, cy: 21, r: 13 }),
+    ...[0, 1, 2].map((k) => svg('path', { ...line, 'stroke-width': 1.6, fill: '#49a7e8', transform: `rotate(${k * 120} 14 21)`, d: 'M14 21c-5-3-5-9 0-10.5 4 1.5 3.5 7 0 10.5z' })),
+    svg('circle', { ...line, 'stroke-width': 1.6, fill: '#e0453a', cx: 14, cy: 21, r: 2.6 }),
+    svg('path', { ...line, stroke: '#49a7e8', 'stroke-width': 3.2, d: 'M29 11h7M30 18h4M29 40h9' }),
+    svg('path', { ...line, fill: '#ffd23f', d: 'M31 31l2-5h7l3 5h3v4H30v-4z' }),
+    svg('circle', { fill: '#1b1c20', cx: 34, cy: 35.5, r: 2.8 }),
+    svg('circle', { fill: '#1b1c20', cx: 42, cy: 35.5, r: 2.8 })
   ],
   // A roll of tape with its loose end.
   tape: () => [

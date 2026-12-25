@@ -119,7 +119,11 @@
   z-index: 1;
   display: grid;
   gap: 0.5rem;
+  /* A little wider and deeper than the cards: the outline of a chosen one passes behind it unseen. */
+  margin-inline: -4px;
+  padding-inline: 4px;
   padding-block: 0.6rem max(0.6rem, env(safe-area-inset-bottom));
+  box-shadow: 0 4px 0 var(--wp-bg);
   border-block-start: 1px solid var(--wp-border);
   background: var(--wp-bg);
 }

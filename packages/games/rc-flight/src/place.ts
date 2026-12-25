@@ -54,6 +54,8 @@ export interface PlaceDef {
   readonly shelter?: (p: Vec3) => number;
   /** Air that rises (or sinks) at a point by the shape of the land, m/s. */
   readonly rise?: (p: Vec3) => number;
+  /** The ground is covered with snow, and more is falling. */
+  readonly snow?: true;
   /** Colour of steep ground, if it is not earth. */
   readonly stone?: number;
   /** Middle of the wide circle flown after the last gate, if the start is no free place for it. */
@@ -146,9 +148,10 @@ export function nearest(place: PlaceDef, p: Vec3, seconds = 0): Near | null {
 export function nearestMover(place: PlaceDef, p: Vec3, seconds: number, than: Near | null = null): Near | null {
   let best = than;
   for (const m of place.movers ?? []) {
-    const at = m.pose(seconds);
-    if (!at) continue;
+    // What is only drawn, gulls and ropes, need not even be placed.
     const { parts, r } = bodyOf(m);
+    const at = parts.length ? m.pose(seconds) : null;
+    if (!at) continue;
     const way = sub(p, at.p);
     if (length(way) - r > (best?.d ?? REACH)) continue;
     const [c, n] = [Math.cos(at.h), Math.sin(at.h)];

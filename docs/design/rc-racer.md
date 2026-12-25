@@ -836,9 +836,23 @@ Seen on the live site: the load that swings on the building site stood between t
 
 - **Measured** (three rays from the camera to the car, every tenth of a second over two laps, on the road and on the short cut, both following
   cameras): the car is hidden for 0–2 % of the time, never longer than 0.4 s, mostly by moving things (tractor, presses, pendulum). The water in the
-  bathtub counts 14 %, but one can see through it.
+  bathtub counted 14 %; that was put down to clear water, but it was not clear (corrected in §37).
 - **Moving things** turn as clear as glass while they are between the camera and the car or the metre of road ahead of it, or less than 0.35 m from
   the camera (`between`, `createMovers().clear`); their shadow stays. Resting things are left as they are.
 - **Found on the live site, fixed here**: whoever leapt from a raised road far beyond the end of its stretch (from the bed in the kids' room to the bend
   behind it) was taken for lost in mid-air, because the ground there still counted as high as the bed (`whereIs`). On the tracks since R22 it is the
   ground of the place now. In the search of §35 this gives 11 more cuts in about 10,000 tries; the best cuts are the same.
+
+## 37. R27 as built (2026-12-25): the way out of the bathtub, pictures that explain themselves
+
+Owner, 2026-12-25: "Alles läuft flüssig. Beim Verlassen der Badewanne muss man gegen eine Wand fahren, das scheint ein Glitch zu sein. Die Icons der
+Gimmicks sind nicht selbsterklärend (teilweise weiß ich bis jetzt nicht was Zahnrad und Propeller machen)".
+
+- **The wall** was the underside of the tub, drawn from rim to rim instead of along its round: a grey lid over the whole tub that came down to the
+  road at its end. Only the picture was wrong, nothing stopped a car. The underside follows the surface now.
+- **Water** in the tub hid the car up to its aerial. It is shallower (to the axles) and clear now.
+- **Found by a new test** that looks along every road and every other way at the height of a car's roof and of the camera: the boxes under the bed were
+  drawn on the mattress, so one ran into invisible boxes on the short cut below; on the building site a concrete barrier spanned the mouth of the girder.
+- **Boosters**: spikes are a car's wheel with rim and tread (it was taken for a cog), the fan stands on a foot and blows a car away; the same as
+  figures on the pads. While a booster is held, its effect stands beside its name in a few words ("Spikes – grip on any ground"), in all 16 languages.
+- **Not checked**: the short texts by native speakers (14 of 16 machine-drafted).
