@@ -1,16 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { readPad } from '../src/gamepad';
 import { endFlight, newFlight, placeOf, type FlightState } from '../src/rules';
-import { bestOf, bestShow, DEFAULT_SETUP, readBest, readSetup, setupOf, withShow, withTime } from '../src/setup';
+import { assistOf, assistsFor, bestOf, bestShow, DEFAULT_SETUP, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime } from '../src/setup';
 
 describe('remembered choices', () => {
   it('are read back, and junk is replaced one by one', () => {
-    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assist: 'manual', skill: 'hard', rivals: 1 };
+    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assist: 'manual', stunt: 'manual', skill: 'hard', rivals: 1 };
     expect(readSetup(s)).toEqual(s);
     expect(readSetup({ ...s, plane: 'jet', mode: 3, rivals: 9 })).toEqual({ ...s, plane: 'trainer', mode: 'free', rivals: 3 });
     for (const junk of [null, 'x', [], undefined]) expect(readSetup(junk)).toEqual(DEFAULT_SETUP);
-    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'helped' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assist: 'helped', skill: 'medium', rivals: 3 });
+    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'helped' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assist: 'helped', stunt: 'helped', skill: 'medium', rivals: 3 });
     expect(setupOf(newFlight({ seed: 1, mode: 'race', rivals: 2, skill: 'easy' }))).toMatchObject({ mode: 'race', skill: 'easy', rivals: 2 });
+  });
+});
+
+describe('help', () => {
+  const free = { ...DEFAULT_SETUP, assist: 'steady' as const, stunt: 'helped' as const };
+  const stunt = { ...free, mode: 'stunt' as const };
+  it('is remembered on its own for stunt flying, where it never forbids figures', () => {
+    expect(assistsFor('stunt')).toEqual(['helped', 'manual']);
+    expect(assistsFor('race')).toEqual(['steady', 'helped', 'manual']);
+    expect([assistOf(free), assistOf(stunt)]).toEqual(['steady', 'helped']);
+    expect(withHelp(free, 'manual')).toEqual({ ...free, assist: 'manual' });
+    expect(withHelp(stunt, 'manual')).toEqual({ ...stunt, stunt: 'manual' });
+    expect(withHelp(stunt, 'steady')).toEqual(stunt);
+    expect(optionsOf(stunt)).toEqual({ place: 'bridges', mode: 'stunt', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3 });
+    // A stunt flight tells nothing about the help of the other modes.
+    expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assist: 'steady', stunt: 'manual' });
   });
 });
 

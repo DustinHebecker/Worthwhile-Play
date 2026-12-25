@@ -148,7 +148,7 @@ function extras(): Thing[] {
 export const bridges: PlaceDef = {
   id: 'bridges',
   half: [115, 75],
-  ceiling: 50,
+  ceiling: 80,
   ground,
   water: 0,
   things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees(), ...extras()],

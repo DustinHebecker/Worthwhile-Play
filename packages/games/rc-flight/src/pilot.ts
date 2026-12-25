@@ -39,6 +39,7 @@ export function aimOf(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number, s
   return [q[0] - ((q[1] - p[1]) / long) * side, q[1] + ((q[0] - p[0]) / long) * side, q[2]];
 }
 
+const EASY = 0.8;
 /** Sticks towards a point, for the steady assistance. */
 export function flyTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
   const way = sub(aim, b.p);
@@ -47,7 +48,8 @@ export function flyTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
   const off = wrapAngle(Math.atan2(way[1], way[0]) - course);
   // The bank whose bend leads to the point: v² / r = g · tan(bank), r from the chord.
   const v = length(b.v);
-  const bank = Math.atan((2 * v * v * Math.sin(clamp(off, -1.5, 1.5))) / (9.81 * flat));
+  // Computer pilots leave a margin: they bank to about eight tenths of what the assistance allows.
+  const bank = clamp(Math.atan((2 * v * v * Math.sin(clamp(off, -1.5, 1.5))) / (9.81 * flat)), -EASY * s.bank, EASY * s.bank);
   return { roll: clamp((-bank / s.bank) * 1.15, -1, 1), pitch: clamp(Math.atan2(way[2], flat) / STEADY_CLIMB, -1, 1), yaw: 0, throttle: v > s.cruise * 1.1 ? 0.05 : 0.4 };
 }
 
