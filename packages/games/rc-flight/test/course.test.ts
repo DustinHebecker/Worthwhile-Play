@@ -4,7 +4,7 @@ import { add, length, sub, wrapAngle, type Vec3 } from '../src/math';
 import { aimOf, courseLine, flyTo } from '../src/pilot';
 import { clearance } from '../src/place';
 import { planeOf } from '../src/planes';
-import { circle, hasFinished, nextGate, PLACE_IDS, placeOf, step, launch, newFlight, timeOf, type FlightState } from '../src/rules';
+import { circle, hasFinished, nextGate, overField, PLACE_IDS, placeOf, step, launch, newFlight, timeOf, type FlightState } from '../src/rules';
 
 const gate: Gate = { p: [10, 0, 5], h: 0, r: 2 };
 
@@ -81,5 +81,17 @@ describe('every course', () => {
     for (let i = 0; i < 30 * 60; i++) s = circle(s);
     expect(s.mishaps).toBe(0);
     expect(length(sub(s.body.p, placeOf('bridges').start.p))).toBeLessThan(45);
+  });
+  it('that circle has a radius of 24 m, 12 m above the start or the place\'s own middle, and is flown to the left', () => {
+    for (const id of PLACE_IDS) {
+      const { start, round } = placeOf(id);
+      const [x, y, z] = round ?? start.p;
+      for (const [u, v] of [[50, 0], [0, 30], [-10, -10], [3, -40]] as const) {
+        const aim = overField(placeOf(id), [x + u, y + v, 20]);
+        expect(Math.hypot(aim[0] - x, aim[1] - y)).toBeCloseTo(24, 9);
+        expect(aim[2]).toBe(z + 12);
+        expect(wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - Math.atan2(v, u))).toBeCloseTo(0.7, 9);
+      }
+    }
   });
 });
