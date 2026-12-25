@@ -68,6 +68,8 @@ interface Approach {
   /** Height that is free all round, m. */
   readonly z: number;
   readonly run: number;
+  /** Is there a free way down from the circle to the gate? Not for a gate inside a hall. */
+  readonly open: boolean;
 }
 const approaches = new WeakMap<Gate, Approach>();
 /** Worked out when a gate is first missed: inside the area, free, with a way down to the gate that an aircraft can follow. */
@@ -93,15 +95,39 @@ export function approachOf(place: PlaceDef, gate: number): Approach {
       const cost = Math.max(0, beyond + 8) * 100 + blocked * 60 + steep * 20 + z + run * 0.2;
       if (cost < least) {
         least = cost;
-        best = { at, turn, z, run };
+        best = { at, turn, z, run, open: blocked === 0 && steep === 0 };
       }
     }
   approaches.set(g, best!);
   return best!;
 }
 
-/** Where to fly from anywhere to get through the gate: round the approach circle until the gate lies ahead, then through. */
+/** The last gate up to this one that can be flown to from outside: through it the line leads on to the others. */
+export function entryOf(place: PlaceDef, gate: number): number {
+  let i = gate;
+  while (i > 0 && !approachOf(place, i).open) i--;
+  return approachOf(place, i).open ? i : gate;
+}
+/** On the line from the entry to the gate, flying along it: the point to go on to, else null. */
+function onLine(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, entry: number, gate: number): Vec3 | null {
+  const line = courseLine(place);
+  let near = (entry + 1) * LINE_STEPS;
+  for (let i = near; i <= (gate + 1) * LINE_STEPS; i++) if (length(sub(line[i]!, b.p)) < length(sub(line[near]!, b.p))) near = i;
+  const [p, q] = [line[near - 1]!, line[near]!];
+  const way = sub(q, p);
+  if (length(sub(q, b.p)) > 6 || dot(way, b.v) < 0.6 * length(way) * length(b.v)) return null;
+  let left = Math.max(6, length(b.v) * AHEAD);
+  while (near < line.length - 1 && left > 0) left -= length(sub(line[near + 1]!, line[near++]!));
+  return line[near]!;
+}
+
+/** Where to fly from anywhere to get through the gate: to its entry and from there along the line. */
 export function homeIn(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number): Vec3 {
+  const entry = entryOf(place, gate);
+  return (entry < gate ? onLine(place, b, entry, gate) : null) ?? roundTo(place, b, entry);
+}
+/** Round the approach circle until the gate lies ahead, then through. */
+function roundTo(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number): Vec3 {
   const g = place.course[gate]!;
   const axis = gateAxis(g);
   const way = sub(g.p, b.p);

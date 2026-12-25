@@ -2,6 +2,7 @@
 import type { Translator } from '@wp/game-core';
 import { clear, h } from '@wp/ui';
 import type { Assist } from './physics';
+import type { PlaceId } from './rules';
 import { figurePicture, placePicture, planePicture } from './preview';
 import { PLANE_IDS, planeOf } from './planes';
 import { BASE, FIGURES } from './figures';
@@ -26,6 +27,19 @@ export interface MenuOptions {
   readonly display: readonly DisplayChoice[];
   readonly time: (ticks: number) => string;
 }
+/** Pictures of places have hundreds of parts: drawn once and shown as images, so that the menu stays light. */
+const pictures = new Map<PlaceId, string>();
+function pictureOf(id: PlaceId): HTMLElement {
+  let src = pictures.get(id);
+  if (!src) {
+    const svg = placePicture(placeOf(id));
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    src = `data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`;
+    pictures.set(id, src);
+  }
+  return h('img', { src, alt: '', width: 320, height: 180, decoding: 'async' });
+}
+
 export type Page = 'home' | 'planes' | 'options' | 'figures';
 export interface Menu {
   readonly el: HTMLFormElement;
@@ -103,7 +117,7 @@ export function createMenu(o: MenuOptions): Menu {
           again('mode', mode);
         }),
         extra,
-        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: placePicture(placeOf(p)) })), s.place, (place) => {
+        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: pictureOf(p) })), s.place, (place) => {
           set({ place: place as Setup['place'] });
           again('place', place);
         }),

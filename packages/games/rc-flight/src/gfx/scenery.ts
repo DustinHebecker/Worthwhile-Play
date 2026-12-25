@@ -184,8 +184,8 @@ export function addPlants(b: Batch, place: PlaceDef, rich: boolean): void {
     const x = near ? place.pilot[0] + (hash(i, 1, 5) - 0.4) * 80 : (hash(i, 1, 5) - 0.5) * 2 * place.half[0];
     const y = near ? place.pilot[1] + (hash(i, 2, 5) - 0.5) * 36 : (hash(i, 2, 5) - 0.5) * 2 * place.half[1];
     const z = place.ground(x, y);
-    if (z < 0.05) continue;
-    const reed = z < 0.9;
+    if (z < place.water + 0.05 || place.green?.(x, y) === false) continue;
+    const reed = z < place.water + 0.9;
     const tall = reed ? 0.9 + hash(i, 3, 5) * 0.7 : 0.14 + hash(i, 3, 5) * 0.22;
     const kind = reed ? 0 : hash(i, 7, 5) > 0.93 ? 3 : i % 2 ? 1 : 2;
     for (let k = 0; k < 3; k++) {

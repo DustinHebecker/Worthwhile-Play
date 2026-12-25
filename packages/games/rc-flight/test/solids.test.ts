@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { add, length, type Vec3 } from '../src/math';
-import { boundOf, distanceTo, moved, normalAt, type Solid } from '../src/solids';
+import { boundOf, distanceTo, extentOf, moved, normalAt, type Solid } from '../src/solids';
 
 const box: Solid = { kind: 'box', at: [1, 2, 3], half: [2, 1, 0.5] };
 const turned: Solid = { ...box, yaw: Math.PI / 2 };
@@ -45,6 +45,23 @@ describe('distance', () => {
         const [c, n] = [Math.cos(0.8), Math.sin(0.8)];
         expect(distanceTo(moved(s, [7, -4, 2], 0.8), [7 + p[0] * c - p[1] * n, -4 + p[0] * n + p[1] * c, 2 + p[2]])).toBeCloseTo(distanceTo(s, p), 9);
       }
+  });
+  it('stays inside its extent, and reaches its edges', () => {
+    const roof: Solid = { kind: 'gable', at: [1, 0, 5], half: [4, 3, 3], yaw: 0.3 };
+    for (const s of [box, { ...box, yaw: 0.7 } as Solid, turned, ball, bar, arches, roof]) {
+      const e = extentOf(s);
+      const c = fc.double({ min: -1, max: 1, noNaN: true });
+      // Beyond any side the distance is at least that far.
+      fc.assert(
+        fc.property(fc.tuple(c, c, c), fc.integer({ min: 0, max: 2 }), fc.boolean(), fc.double({ min: 0.01, max: 4, noNaN: true }), (u, i, up, out) => {
+          const p = e.map(([a, b], k) => (a + b) / 2 + (u[k]! * (b - a)) / 2) as [number, number, number];
+          p[i] = up ? e[i]![1] + out : e[i]![0] - out;
+          expect(distanceTo(s, p)).toBeGreaterThan(s.kind === 'gable' ? 0 : out - 1e-9);
+        })
+      );
+    }
+    expect(extentOf(turned)).toEqual([[expect.closeTo(0, 9), expect.closeTo(2, 9)], [expect.closeTo(0, 9), expect.closeTo(4, 9)], [2.5, 3.5]]);
+    expect(extentOf(roof)[2]).toEqual([5, 8]);
   });
   it('has normals that point away', () => {
     const near = (n: Vec3, m: Vec3) => n.forEach((c, i) => expect(c).toBeCloseTo(m[i]!, 3));

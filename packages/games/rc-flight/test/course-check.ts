@@ -3,8 +3,8 @@ import { createRng } from '@wp/game-core';
 import { expect, it } from 'vitest';
 import type { Vec3 } from '../src/math';
 import { clearance } from '../src/place';
-import { SKILLS } from '../src/pilot';
-import { PLANE_IDS } from '../src/planes';
+import { aimOf, flyTo, SKILLS } from '../src/pilot';
+import { PLANE_IDS, planeOf } from '../src/planes';
 import { launch, newFlight, placeOf, step, type FlightState, type PlaceId, type Rival } from '../src/rules';
 import { aloft, CRUISE } from './fly';
 
@@ -25,6 +25,14 @@ export function checkCourse(place: PlaceId): void {
     expect(best[0]).toBeGreaterThan(best[1]!);
     expect(best[1]).toBeGreaterThan(best[2]!);
   }, 120_000);
+
+  it.each(PLANE_IDS)('is flown to its end without a mishap: %s', (plane) => {
+    for (const seed of [1, 9]) {
+      let s = launch(newFlight({ seed, place, plane, mode: 'timed' }), 1);
+      for (let i = 0; i < 120 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(plane), s.body, aimOf(placeOf(place), s.body, s.gates.length)));
+      expect(`${s.phase} ${s.mishaps} ${s.gates.length}`).toBe(`finished 0 ${placeOf(place).course.length}`);
+    }
+  }, 60_000);
 
   it('a computer pilot finds its gate from anywhere, with every aircraft', () => {
     const def = placeOf(place);

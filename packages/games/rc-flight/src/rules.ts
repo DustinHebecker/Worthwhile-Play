@@ -8,11 +8,12 @@ import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, STEADY_CL
 import { clearance, floorAt, nearest, nearestMover, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
 import { carrier } from './places/carrier';
+import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 3;
-export const PLACES = { bridges, carrier } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -286,8 +287,8 @@ function move<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): 
 }
 
 /** Wide circle over the field: where a computer pilot goes after the last gate. */
-function overField(place: PlaceDef, p: Vec3): Vec3 {
-  const [cx, cy, cz] = place.start.p;
+export function overField(place: PlaceDef, p: Vec3): Vec3 {
+  const [cx, cy, cz] = place.round ?? place.start.p;
   const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
   return [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, cz + 12];
 }

@@ -67,9 +67,11 @@
   display: block;
   background: color-mix(in srgb, #9fc3e6 45%, var(--wp-surface));
 }
-.wp-rcf__picture svg {
+.wp-rcf__picture :is(svg, img) {
   display: block;
   inline-size: 100%;
+  block-size: auto;
+  object-fit: cover;
   max-block-size: 13rem;
 }
 /* On a narrow screen pictures stand beside their text, so that the button to start stays near. */
@@ -80,7 +82,7 @@
   .wp-rcf__choice .wp-rcf__picture {
     flex: 0 0 36%;
   }
-  .wp-rcf__picture svg {
+  .wp-rcf__picture :is(svg, img) {
     block-size: 100%;
     min-block-size: 5rem;
   }
