@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import { FIGURES } from '../src/figures';
@@ -100,20 +100,54 @@ describe('start', () => {
   it('uses and remembers the chosen help and stick direction', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
+    // Help is on the first page, with what it means.
+    expect(m.q('assist-about')!.textContent).toContain('No loops');
+    m.q('choose-assist')!.querySelector<HTMLInputElement>('input[value="helped"]')!.click();
+    expect(m.q('assist-about')!.textContent).toContain('loops, rolls');
     m.q('menu-options')!.click();
-    m.q('menu')!.querySelector<HTMLInputElement>('input[value="helped"]')!.click();
-    m.q('menu')!.querySelector<HTMLInputElement>('input[value="inverted"]')!.click();
+    expect(m.q('choose-pitch')!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('inverted');
+    m.q('choose-pitch')!.querySelector<HTMLInputElement>('input[value="normal"]')!.click();
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped', stunt: 'helped', skill: 'medium', rivals: 3 });
-    expect(m.ctx.preferences.get('invert')).toBe(true);
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assists: { trainer: 'helped' }, stunt: 'helped', skill: 'medium', rivals: 3 });
+    expect(m.ctx.preferences.get('invert')).toBe(false);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
     const before = m.instance.serialize().body.p[2];
-    m.key('keydown', 'ArrowUp');
+    m.key('keydown', 'ArrowDown');
     m.frames(40);
     expect(m.instance.serialize().body.p[2]).toBeLessThan(before);
+  });
+  it('offers each aircraft with the help that suits it', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-planes')!.click();
+    m.q('choose-plane')!.querySelector<HTMLInputElement>('input[value="wing"]')!.click();
+    m.q('menu-back')!.click();
+    expect(m.q('choose-assist')!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('helped');
+    expect(m.instance.serialize()).toMatchObject({ plane: 'wing', assist: 'helped' });
+  });
+  it('shows help and elevator before the throw and in the pause, where both can be changed', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('start')!.click();
+    expect(m.q('overlay-assist')!.textContent).toBe('Help: Steady');
+    expect(m.q('overlay-pitch')!.textContent).toBe('Stick down: climbs');
+    m.q('overlay-pitch')!.click();
+    expect(m.q('overlay-pitch')!.textContent).toBe('Stick down: dives');
+    expect(document.activeElement).toBe(m.q('overlay-pitch'));
+    expect(m.ctx.preferences.get('invert')).toBe(false);
+    m.q('overlay-assist')!.click();
+    expect(m.q('overlay-assist')!.textContent).toBe('Help: Helped');
+    expect(m.instance.serialize().assist).toBe('helped');
+    m.q('throw')!.click();
+    m.frames(COUNTDOWN + 30);
+    m.q('pause')!.click();
+    expect(m.q('overlay-assist')!.textContent).toBe('Help: Helped');
+    expect(m.q('pad')!.textContent).toBe('Throttle');
+    vi.unstubAllGlobals();
   });
 });
 
@@ -165,7 +199,7 @@ describe('controls', () => {
     expect(m.instance.serialize()).toMatchObject({ phase: 'flying', assist: 'helped' });
     m.q('assist')!.click();
     expect(m.instance.serialize().assist).toBe('manual');
-    expect(m.ctx.preferences.get('setup')).toMatchObject({ assist: 'manual', stunt: 'helped' });
+    expect(m.ctx.preferences.get('setup')).toMatchObject({ assists: { trainer: 'manual' }, stunt: 'helped' });
     m.key('keydown', 'h');
     expect(m.instance.serialize().assist).toBe('steady');
   });

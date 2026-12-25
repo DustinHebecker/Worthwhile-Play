@@ -148,9 +148,22 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
 export function planePicture(s: PlaneSpec): SVGSVGElement {
   const svg = el('svg', { viewBox: '-1.1 -0.65 2.2 1.3', 'aria-hidden': 'true', focusable: 'false' }) as SVGSVGElement;
   const [half, L] = [s.span / 2, s.long];
-  const chord = s.id === 'glider' ? 0.15 : s.id === 'aerobat' ? 0.27 : 0.22;
-  const tip = s.id === 'glider' ? 0.08 : s.id === 'aerobat' ? 0.17 : 0.21;
+  if (s.id === 'wing') {
+    const ink = { stroke: '#2f3a44', 'stroke-width': 0.018, 'stroke-linejoin': 'round' };
+    svg.append(
+      el('path', { d: `M0 -0.27L${half} 0.12L${half} 0.27L0.13 0.2L0.09 0.12L-0.09 0.12L-0.13 0.2L${-half} 0.27L${-half} 0.12Z`, fill: '#f6f3ea', ...ink }),
+      ...[-1, 1].map((k) => el('path', { d: `M${k * half} 0.1L${k * half} 0.33L${k * (half - 0.09)} 0.26L${k * (half - 0.09)} 0.06Z`, fill: hex(s.paint), ...ink })),
+      el('path', { d: 'M0 -0.31Q0.08 -0.18 0.06 0.12L-0.06 0.12Q-0.08 -0.18 0 -0.31Z', fill: hex(s.paint), ...ink }),
+      el('line', { x1: -0.12, x2: 0.12, y1: 0.16, y2: 0.16, stroke: '#2f3a44', 'stroke-width': 0.02 })
+    );
+    return svg;
+  }
+  const chord = { glider: 0.15, aerobat: 0.27, biplane: 0.19 }[s.id as string] ?? 0.22;
+  const tip = { glider: 0.08, aerobat: 0.17, biplane: 0.19 }[s.id as string] ?? 0.21;
   const y = -L * 0.12;
+  // Floats show in front of the wing and behind it; the lower wing of a biplane sits a little farther back.
+  if (s.floats) for (const k of [-1, 1]) svg.append(el('path', { d: `M${k * 0.2} ${-L * 0.52}q0.055 0.12 0.04 0.4L${k * 0.2} ${L * 0.3}l-0.04 ${-L * 0.42}q-0.015 -0.28 0.04 -0.4Z`, fill: '#cfd6d8', stroke: '#2f3a44', 'stroke-width': 0.016 }));
+  if (s.id === 'biplane') svg.append(el('rect', { x: -half * 0.94, y: y + chord * 0.1, width: half * 1.88, height: chord, rx: 0.04, fill: '#d8e2d2', stroke: '#2f3a44', 'stroke-width': 0.018 }));
   svg.append(
     el('path', { d: `M${-half} ${y - tip / 2}L0 ${y - chord / 2}L${half} ${y - tip / 2}L${half} ${y + tip / 2}L0 ${y + chord / 2}L${-half} ${y + tip / 2}Z`, fill: '#f6f3ea', stroke: '#2f3a44', 'stroke-width': 0.018 }),
     el('rect', { x: -0.21, y: L * 0.36, width: 0.42, height: 0.11, rx: 0.03, fill: '#f6f3ea', stroke: '#2f3a44', 'stroke-width': 0.018 }),

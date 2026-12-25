@@ -326,8 +326,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const at = plane.root.position;
       at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
-      plane.ailerons[0].rotation.z = s.roll * 0.4;
-      plane.ailerons[1].rotation.z = -s.roll * 0.4;
+      // Without a tail the wing's flaps are the elevator, too.
+      const both = spec.id === 'wing' ? -s.pitch * 0.4 : 0;
+      plane.ailerons[0].rotation.z = s.roll * 0.4 + both;
+      plane.ailerons[1].rotation.z = -s.roll * 0.4 + both;
       plane.elevator.rotation.z = -s.pitch * 0.45;
       plane.rudder.rotation.y = -s.yaw * 0.45;
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
