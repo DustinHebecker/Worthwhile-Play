@@ -141,6 +141,8 @@ export const en = {
   'place.cliff.about': 'A steep coast in the wind: the air in front of its edge carries you, where the gulls sail. An arch of rock, a cleft below a rope bridge.',
   'place.port': 'Container port',
   'place.port.about': 'Lanes between stacks of containers, a ship at the quay, an open shed. Two cranes move containers while you fly: one builds a wall in an alley and takes it down again.',
+  'place.winter': 'Winter slope',
+  'place.winter.about': 'Down a snowy hill whose height changes all the way: below the cabins of a cable car, through a gallery and a forest, out over a frozen lake.',
   'place.bridges.about': 'Three bridges over a river, behind them a village and a small railway.',
   'menu.start': 'To the flying field',
   'menu.assist': 'Help',

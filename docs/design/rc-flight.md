@@ -414,3 +414,15 @@ With five of ten places and fifteen aircraft the first page had grown to two and
 - **Wind** from the sea; between the stacks less than half of it.
 - **After the last gate** (found in review: the pilots turned back into the roof of the shed): whoever comes through it flies 24 m straight on along its axis (`homeward`) before the wide
   circle begins, at every place. The slow check of each place follows every aircraft for 40 s after the last gate.
+
+## 27. Winter slope (2026-12-25)
+
+- **The hill** falls 42 m from west to east down to a frozen lake, a wide hollow with humps: the height above ground changes all the way. A snowy forest, a piste with poles, a few
+  houses, rocks that look out of the snow. It is the day before the season opens, so nobody is about. Own design after no real place.
+- **The cable car**: eight cabins go up on one side and down on the other, 3.2 m/s, a round in 114 s; the rope sags between three pylons. They come and go only inside the stations. The
+  course leads below the rope twice.
+- **The gallery** against avalanches: a roof on pillars over a road that runs on a level terrace; one flies through it.
+- **The wind flows down the hill** (`rise`): near the ground it follows the slope and pulls down, higher up it blows level.
+- **Falling snow** (`PlaceDef.snow`): 900 flakes, 350 in light graphics, in a box that repeats around the camera; only drawn, and none with reduced motion. The same mark gives the
+  ground its colour.
+- **Course**: 11 gates, nearly all of it downhill. A first version climbed back through the forest and led into the gallery right after a fast descent; half of the aircraft failed there.

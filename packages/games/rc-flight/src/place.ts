@@ -54,6 +54,8 @@ export interface PlaceDef {
   readonly shelter?: (p: Vec3) => number;
   /** Air that rises (or sinks) at a point by the shape of the land, m/s. */
   readonly rise?: (p: Vec3) => number;
+  /** The ground is covered with snow, and more is falling. */
+  readonly snow?: true;
   /** Colour of steep ground, if it is not earth. */
   readonly stone?: number;
   /** Middle of the wide circle flown after the last gate, if the start is no free place for it. */

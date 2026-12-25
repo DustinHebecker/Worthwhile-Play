@@ -143,6 +143,8 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'place.cliff.about': 'Eine Steilküste im Wind: Vor der Kante trägt die Luft, dort, wo die Möwen segeln. Ein Felsentor, eine Schlucht unter einer Hängebrücke.',
   'place.port': 'Containerhafen',
   'place.port.about': 'Gassen zwischen Containerstapeln, ein Schiff am Kai, eine offene Halle. Zwei Kräne versetzen Container, während du fliegst: Einer baut in einer Gasse eine Wand auf und wieder ab.',
+  'place.winter': 'Winterhang',
+  'place.winter.about': 'Einen verschneiten Hang hinab, dessen Höhe sich ständig ändert: unter den Kabinen einer Seilbahn, durch eine Galerie und einen Wald, hinaus über einen zugefrorenen See.',
   'place.bridges.about': 'Drei Brücken über einen Fluss, dahinter ein Dorf und eine kleine Bahn.',
   'menu.start': 'Zum Flugfeld',
   'menu.assist': 'Hilfe',

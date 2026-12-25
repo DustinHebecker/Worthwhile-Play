@@ -36,12 +36,13 @@ export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
       if (place.sea && Math.max(a, c, d, e) < place.water - 3) continue;
       pos.push(x0, a, -y0, x1, c, -y0, x0, d, -y1, x0, d, -y1, x1, c, -y0, x1, e, -y1);
     }
-  b.tris(pos, 'grass', 0xffffff);
+  b.tris(pos, place.snow ? 'plaster' : 'grass', 0xffffff);
 }
 
 /** Colour of the ground: dry at the water, meadows in patches that run into each other, earth on steep slopes. */
 export function groundColour(place: PlaceDef, x: number, y: number, z: number, steep: number): number {
   const n = noise(x / 200 + 0.5, y / 200 + 0.5, 9, 9, 21) * 0.65 + noise(x / 200 + 0.5, y / 200 + 0.5, 31, 31, 23) * 0.35;
+  if (place.snow) return mix(mix(0xf6f9fc, 0xdde8f2, clamp(n * 1.8 - 0.5, 0, 1)), place.stone ?? 0x8d8a84, clamp((steep - 0.75) * 2.5, 0, 0.9));
   const meadow = mix(mix(0x5f8a3c, 0x7fa34a, clamp(n * 2 - 0.4, 0, 1)), 0xa9b45c, clamp(n * 3 - 1.7, 0, 1));
   const rough = noise(x / 60 + 0.5, z / 60 + 0.5, 13, 17, 25);
   const earthy = mix(meadow, place.stone ? mix(place.stone, 0x84765c, clamp(rough * 1.6 - 0.45, 0, 0.75)) : 0x9a8a68, clamp((steep - 0.8) * 2.5, 0, place.stone ? 1 : 0.8));

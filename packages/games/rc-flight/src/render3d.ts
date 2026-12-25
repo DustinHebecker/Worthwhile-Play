@@ -291,6 +291,34 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     rain.geometry.getAttribute('position').needsUpdate = true;
   };
 
+  /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
+  const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
+  const CLOUD = [44, 26, 44] as const;
+  // A soft round dot.
+  const dot = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => (i % 4 < 3 ? 255 : 255 * clamp(2.2 - Math.hypot(((i >> 2) % 16) - 7.5, (i >> 6) - 7.5) / 3.4, 0, 1)));
+  const flakes = new Points(new BufferGeometry(), new PointsMaterial({ color: 0xffffff, map: texture(dot, 16, 16, true), size: 0.11, transparent: true, opacity: 0.9, depthWrite: false }));
+  const seeds = Float32Array.from({ length: FLAKES * 3 }, (_, i) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1);
+  flakes.geometry.setAttribute('position', new BufferAttribute(new Float32Array(FLAKES * 3), 3));
+  flakes.frustumCulled = false;
+  flakes.visible = FLAKES > 0;
+  scene.add(flakes);
+  const snowfall = (seconds: number, wind: Vec3) => {
+    if (!FLAKES) return;
+    const at = flakes.geometry.getAttribute('position');
+    const [cx, cy, cz] = camera.position.toArray();
+    // Each flake has its place in a box that repeats in every direction; the camera sees the one around it.
+    const drift = [wind[0] * seconds, -1.3 * seconds, -wind[1] * seconds] as const;
+    for (let i = 0; i < FLAKES; i++) {
+      const put = (c: 0 | 1 | 2, centre: number): number => {
+        const wide = CLOUD[c];
+        const raw = seeds[i * 3 + c]! * wide + drift[c] * (0.8 + 0.4 * seeds[i * 3]!) - centre;
+        return centre + ((((raw % wide) + wide) % wide) - wide / 2);
+      };
+      at.setXYZ(i, put(0, cx), put(1, cy), put(2, cz));
+    }
+    at.needsUpdate = true;
+  };
+
   /* ---------- The others in a race ---------- */
   const others: ReturnType<typeof buildPlane>[] = [];
   const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
@@ -445,6 +473,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         camera.updateProjectionMatrix();
       }
       dome.position.copy(camera.position);
+      snowfall(s.seconds, place.wind);
       const texel = (reach * 2) / 2048;
       sun.target.position.set(Math.round((at.x + nose.x * 10) / texel) * texel, Math.round((floor + high * 0.4) / texel) * texel, Math.round((at.z + nose.z * 10) / texel) * texel);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 60);
