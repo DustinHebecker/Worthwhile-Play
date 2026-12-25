@@ -5,7 +5,9 @@ import { NO_STICKS, START_LEVER, thrustAxis, type Assist, type Sticks } from '..
 import { riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { frameOf } from '../src/sound';
-import { deviceOf, isValidState, launch, newFlight, step, surfacesOf, switched, type FlightState } from '../src/rules';
+import { floorAt } from '../src/place';
+import { SOFT_LANDING, touch } from '../src/contact';
+import { deviceOf, isValidState, launch, newFlight, placeOf, step, surfacesOf, switched, type FlightState } from '../src/rules';
 
 const HOVERS = PLANE_IDS.filter((id) => planeOf(id).hover);
 const air = (plane: PlaneId, o: { p?: Vec3; assist?: Assist; h?: number; mode?: FlightState['mode'] } = {}): FlightState => {
@@ -140,6 +142,27 @@ describe('the button of an aircraft', () => {
   });
 });
 
+describe('the tail-sitter on its tail', () => {
+  const s = planeOf('tailsitter');
+  const [x, y] = [-30, 0];
+  const floor = floorAt(placeOf('carrier'), x, y, 20);
+  const down = (z: number, v: Vec3, lean = 0) => touch(s, { p: [x, y, floor + z], v, q: attitude(0, Math.PI / 2 - lean, 0), w: [0, 0, 0] }, { ...NO_STICKS, throttle: 0 }, placeOf('carrier'), 1 / 120, 0);
+  it('bears a soft touch and stands where its fins end', () => {
+    const t = down(0.4, [0.5, 0, -1]);
+    expect(t).toMatchObject({ ground: true, crash: null });
+    expect(t.body.p[2]).toBeCloseTo(floor + s.long / 2, 6);
+    expect(t.body.v[0]).toBeCloseTo(0.5 * Math.exp(-8 / 120), 9);
+    expect(t.body.v[2]).toBe(0);
+    expect(down(0.45, [0, 0, -1], 0.4).body.p[2]).toBeCloseTo(floor + (s.long / 2) * Math.cos(0.4), 6);
+    expect(down(s.long / 2 + 0.05, [0, 0, -1])).toMatchObject({ ground: false, crash: null });
+  });
+  it('tumbles when it comes down hard or sideways', () => {
+    expect(down(0.4, [0, 0, -SOFT_LANDING - 0.1])).toMatchObject({ ground: false, crash: 'ground' });
+    expect(down(0.4, [SOFT_LANDING + 0.1, 0, -0.5])).toMatchObject({ ground: false, crash: 'ground' });
+    expect(down(0.4, [0, 0, SOFT_LANDING + 0.1]).crash).toBe(null);
+  });
+});
+
 describe('the sound of hovering', () => {
   it('is the motor without the shudder of a stall, though the wing carries nothing', () => {
     for (const id of HOVERS) {
@@ -148,7 +171,13 @@ describe('the sound of hovering', () => {
       const heard = frameOf(sinking, surfacesOf(s, { ...NO_STICKS, throttle: START_LEVER }).throttle, 'aircraft');
       expect(heard.shake).toBe(0);
       expect(heard.propellers[0]!.level).toBeGreaterThan(0.5);
-      expect(frameOf({ ...sinking, tilt: 0 }, 0.5, 'aircraft').shake).toBeGreaterThan(0);
+      // The same fall without the thrust is a stall: louder with speed, silent on the ground and before the start.
+      const fall = (v: number, o: Partial<FlightState> = {}) => frameOf({ ...sinking, tilt: 0, body: { ...s.body, v: [0, 0, -v] }, ...o }, 0.5, 'aircraft').shake;
+      expect(fall(12)).toBeCloseTo(1, 9);
+      expect(fall(1.5)).toBeGreaterThan(0.05);
+      expect(fall(1.5)).toBeLessThan(0.95);
+      expect(fall(12, { ground: true })).toBe(0);
+      expect(fall(12, { phase: 'held' })).toBe(0);
     }
   });
 });
