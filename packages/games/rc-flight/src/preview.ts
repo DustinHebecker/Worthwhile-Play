@@ -60,7 +60,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const m = scale(cell.reduce((a, b) => add(a, b)), 0.25);
       const wet = place.ground(m[0], m[1]) < place.water;
       const slope = (cell[1]![2] - cell[0]![2]) / Math.max(1, length(sub(cell[1]!, cell[0]!)));
-      const colour = tone(wet ? 0x5f94a8 : groundColour(place, m[0], m[1], m[2], Math.abs(slope)), r1, 1 + slope * 0.35);
+      const colour = tone(wet ? 0x5f94a8 : place.green?.(m[0], m[1]) === false ? 0x9a9d9e : groundColour(place, m[0], m[1], m[2], Math.abs(slope)), r1, 1 + slope * 0.35);
       layers.push({ depth: place.sea ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
     }
   const box = (s: { readonly at: Vec3; readonly half: Vec3; readonly yaw?: number }, x: number, y: number, z: number): Vec3 => {
@@ -75,7 +75,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if (place.shelter?.(round.at) === 0 || seen < 1.2 || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if (place.shelter?.(round.at) === 0 || seen < (t.soft ? 26 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -128,7 +128,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     }
   };
   // What lies under the open sea does not show through it.
-  for (const t of place.things) if (!t.soft && !(place.sea && t.solid.kind === 'box' && t.solid.at[2] + t.solid.half[2] < place.water + 1)) draw(t);
+  for (const t of place.things) if ((!t.soft || t.solid.kind === 'box') && !(place.sea && t.solid.kind === 'box' && t.solid.at[2] + t.solid.half[2] < place.water + 1)) draw(t);
   for (const m of place.movers ?? []) {
     const pose = m.pose(MOMENT);
     if (pose) for (const t of m.things) draw({ ...t, solid: moved(t.solid, pose.p, pose.h) });

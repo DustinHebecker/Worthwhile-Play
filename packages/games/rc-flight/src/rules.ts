@@ -7,13 +7,14 @@ import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrap
 import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, nearestMover, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
+import { canyon } from './places/canyon';
 import { carrier } from './places/carrier';
 import { halls } from './places/halls';
-import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
+import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 3;
-export const PLACES = { bridges, carrier, halls } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -296,7 +297,7 @@ function overField(place: PlaceDef, p: Vec3): Vec3 {
 function moveRivals(s: FlightState, w: World): readonly Rival[] {
   if (!s.rivals.length) return s.rivals;
   const spec: PlaneSpec = { ...w.spec, cruise: w.spec.cruise * PACE[s.skill] };
-  return s.rivals.map((r) => move(r, r.gates.length < w.course.length ? steer(w.place, spec, r, w.clock, r.side) : flyTo(spec, r.body, overField(w.place, r.body.p)), 'steady', { ...w, spec }));
+  return s.rivals.map((r) => stranded(w.place, r, w.clock) ? setBack({ ...r, stumbles: 2 }, w) : move(r, r.gates.length < w.course.length ? steer(w.place, spec, r, w.clock, r.side) : flyTo(spec, r.body, overField(w.place, r.body.p)), 'steady', { ...w, spec }));
 }
 
 export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {

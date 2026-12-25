@@ -55,6 +55,7 @@ export function flyTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
 
 /** Without a gate for this long the pilot has lost the line and starts a proper approach, ticks. Between two gates lie 8 s at most. */
 export const LOST = 11 * HZ;
+const isLost = (f: { readonly gates: readonly number[]; readonly since: number }, clock: number): boolean => Math.min(clock - (f.gates[f.gates.length - 1] ?? 0), f.since) > LOST;
 /** Radius of the approach circle, m: wider than the tightest bend of every aircraft. Ways from the circle to the gate to choose from, m. */
 const WIDE = 15;
 const RUN_INS = [18, 24, 30, 38] as const;
@@ -145,9 +146,12 @@ function roundTo(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number): Vec3 
   return [b.p[0] + Math.cos(course) * 10, b.p[1] + Math.sin(course) * 10, b.p[2] + clamp(c.z - b.p[2], -4, 4)];
 }
 
+/** Lost among houses with no way to its gate from outside but a long one: such a computer pilot is set down on the way to its gate, as after two mishaps. */
+export const stranded = (place: PlaceDef, f: { readonly phase: string; readonly gates: readonly number[]; readonly since: number }, clock: number): boolean =>
+  f.phase === 'flying' && f.gates.length < place.course.length && isLost(f, clock) && f.gates.length - entryOf(place, f.gates.length) > 2;
+
 /** What a computer pilot does with the sticks. `clock` and `gates` tell how long the last gate is ago, `since` the last throw. */
 export function steer(place: PlaceDef, s: PlaneSpec, f: { readonly body: Body; readonly gates: readonly number[]; readonly since: number }, clock: number, side = 0): Sticks {
   const gate = f.gates.length;
-  const lost = Math.min(clock - (f.gates[gate - 1] ?? 0), f.since) > LOST;
-  return flyTo(s, f.body, lost ? homeIn(place, f.body, gate) : aimOf(place, f.body, gate, side));
+  return flyTo(s, f.body, isLost(f, clock) ? homeIn(place, f.body, gate) : aimOf(place, f.body, gate, side));
 }
