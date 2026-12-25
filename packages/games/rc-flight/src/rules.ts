@@ -1,22 +1,23 @@
 /** A flight as plain JSON and its fixed step (pure). */
 import { createRng, isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
-import { crosses, LINE_STEPS, type Gate } from './course';
+import { crosses, gateAxis, LINE_STEPS, type Gate } from './course';
 import { hovering, tiltAfter } from './hover';
 import { FIGURES, follow, landed, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
-import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
+import { add, attitude, axesOf, clamp, dot, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
 import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, START_LEVER, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks, type Surfaces } from './physics';
 import { clearance, floorAt, nearest, nearestMover, overWater, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
 import { canyon } from './places/canyon';
 import { cliff } from './places/cliff';
+import { port } from './places/port';
 import { carrier } from './places/carrier';
 import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 4;
-export const PLACES = { bridges, carrier, halls, canyon, cliff } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -341,11 +342,22 @@ export function overField(place: PlaceDef, p: Vec3): Vec3 {
   const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
   return [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, cz + 12];
 }
+/** Straight on after the last gate, m, before the bend: it may stand in a hall. */
+const ONWARD = 24;
+/** Where to fly when the course is done: out of the last gate along its axis, then round the field. */
+export function homeward(place: PlaceDef, b: Pick<Body, 'p' | 'v'>): Vec3 {
+  const g = place.course[place.course.length - 1]!;
+  const axis = gateAxis(g);
+  const way = sub(b.p, g.p);
+  const beyond = dot(way, axis);
+  const near = beyond > -1 && beyond < ONWARD && length(sub(way, scale(axis, beyond))) < g.r + 1 && dot(b.v, axis) > 0.7 * length(b.v);
+  return near ? add(g.p, axis, beyond + 12) : overField(place, b.p);
+}
 /** Computer pilots take the same sticks as a player and obey the same rules. */
 function moveRivals(s: FlightState, w: World): readonly Rival[] {
   if (!s.rivals.length) return s.rivals;
   const spec: PlaneSpec = { ...w.spec, cruise: w.spec.cruise * PACE[s.skill] };
-  return s.rivals.map((r) => stranded(w.place, r, w.clock) ? setBack({ ...r, stumbles: 2 }, w) : move(r, r.gates.length < w.course.length ? steer(w.place, spec, r, w.clock, r.side) : flyTo(spec, r.body, overField(w.place, r.body.p)), 'steady', { ...w, spec }));
+  return s.rivals.map((r) => stranded(w.place, r, w.clock) ? setBack({ ...r, stumbles: 2 }, w) : move(r, r.gates.length < w.course.length ? steer(w.place, spec, r, w.clock, r.side) : flyTo(spec, r.body, homeward(w.place, r.body)), 'steady', { ...w, spec }));
 }
 
 export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
@@ -417,7 +429,7 @@ export function ranking(s: FlightState): number[] {
 /** Behind the results the aircraft fly on: the player's in a wide circle over the field, by itself. For the picture only. */
 export function circle(s: FlightState): FlightState {
   const w = { ...worldOf(s), clock: s.clock + 1 };
-  const f = move({ ...s, phase: s.phase === 'finished' ? ('flying' as const) : s.phase }, flyTo(w.spec, s.body, overField(w.place, s.body.p)), 'steady', { ...w, course: [] });
+  const f = move({ ...s, phase: s.phase === 'finished' ? ('flying' as const) : s.phase }, flyTo(w.spec, s.body, homeward(w.place, s.body)), 'steady', { ...w, course: [] });
   return { ...f, clock: w.clock, rivals: moveRivals(s, w) };
 }
 

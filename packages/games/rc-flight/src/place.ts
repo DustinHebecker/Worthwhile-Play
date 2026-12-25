@@ -146,9 +146,10 @@ export function nearest(place: PlaceDef, p: Vec3, seconds = 0): Near | null {
 export function nearestMover(place: PlaceDef, p: Vec3, seconds: number, than: Near | null = null): Near | null {
   let best = than;
   for (const m of place.movers ?? []) {
-    const at = m.pose(seconds);
-    if (!at) continue;
+    // What is only drawn, gulls and ropes, need not even be placed.
     const { parts, r } = bodyOf(m);
+    const at = parts.length ? m.pose(seconds) : null;
+    if (!at) continue;
     const way = sub(p, at.p);
     if (length(way) - r > (best?.d ?? REACH)) continue;
     const [c, n] = [Math.cos(at.h), Math.sin(at.h)];
