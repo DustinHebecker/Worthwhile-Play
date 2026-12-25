@@ -352,7 +352,7 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
   does next.
 - **While hovering** (`hover.ts`) the thrust carries the aircraft. The stick moves it ahead, back and sideways, the rudder turns it, the throttle climbs or sinks: its middle holds the height and
   is marked on the lever. The sink speed is limited to what the wheels bear. All three helps hover alike: without a controller no model aircraft of this kind stays in the air either.
-- **The change** takes about two seconds up. Down, `tilt` goes only as far as the wing already carries, so little height is lost.
+- **The change** takes under two seconds up; doors and flaps brake meanwhile, so that they stand still within 15 to 25 m. Down, `tilt` goes only as far as the wing already carries, so little height is lost.
 - **At the edge** it flies back forwards. After a mishap it starts in forward flight. No stall warning and no low pass while hovering.
 - **Computer pilots never hover**; they fly these three like any other.
 - **The tank** of `scooper` (after the CL-415): it fills in two seconds of skimming over water and is empty 1.2 s after the button. There is no fire and no task: it is for the look.

@@ -34,11 +34,11 @@ describe('the lever while hovering', () => {
 
 describe('turning the thrust', () => {
   const s = planeOf('tiltrotor');
-  it('takes a little over two seconds up, and down only as far as the wing carries', () => {
-    expect(tiltAfter(s, 0, true, 12, 1)).toBeCloseTo(0.45, 9);
+  it('takes a little under two seconds up, and down only as far as the wing carries', () => {
+    expect(tiltAfter(s, 0, true, 12, 1)).toBeCloseTo(0.6, 9);
     expect(tiltAfter(s, 0.9, true, 0, 1)).toBe(1);
     expect(tiltAfter(s, 1, false, 0, 1)).toBeCloseTo(0.92, 9);
-    expect(tiltAfter(s, 1, false, s.cruise * 0.375, 1)).toBeCloseTo(0.55, 9);
+    expect(tiltAfter(s, 1, false, s.cruise * 0.375, 0.5)).toBeCloseTo(0.7, 9);
     expect(tiltAfter(s, 0.6, false, s.cruise * 0.375, 1)).toBeCloseTo(0.5, 9);
     expect(tiltAfter(s, 0.3, false, s.cruise, 1)).toBe(0);
   });
@@ -67,6 +67,20 @@ describe.each(HOVERS)('%s', (plane) => {
       expect(Math.abs(later.body.p[2] - s.body.p[2])).toBeLessThan(0.4);
       expect(Math.hypot(later.body.p[0] - s.body.p[0], later.body.p[1] - s.body.p[1])).toBeLessThan(3);
       expect(isValidState(later)).toBe(true);
+    }
+  });
+  it('stops within a few lengths of the deck, without rising much', () => {
+    for (const [id, far, high] of [['liftjet', 28, 2], ['tiltrotor', 20, 2], ['tailsitter', 20, 11]] as const) {
+      let s = switched(air(id));
+      const from = s.body.p;
+      let top = 0;
+      for (let i = 0; i < 4 * 60 && length(s.body.v) > 0.8; i++) {
+        s = go(s, 1 / 60);
+        top = Math.max(top, s.body.p[2] - from[2]);
+      }
+      expect(length(s.body.v), id).toBeLessThanOrEqual(0.8);
+      expect(s.body.p[0] - from[0], id).toBeLessThan(far);
+      expect(top, id).toBeLessThan(high);
     }
   });
   it('goes where the sticks say, as seen from the aircraft: ahead, back, right; turns; climbs and sinks', () => {

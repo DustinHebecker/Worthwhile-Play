@@ -14,7 +14,7 @@ export const HOVER_DOWN = 3;
 /** Around its middle the lever holds the height. */
 export const HOLD_BAND = 0.1;
 /** Share of the whole turn of the thrust per second. */
-export const TILT_RATE = 0.45;
+export const TILT_RATE = 0.6;
 
 /** Climb or sink the lever asks for, m/s. */
 export function climbOf(lever: number): number {
@@ -40,7 +40,7 @@ export function facing(b: Pick<Body, 'q'>): Vec3 {
 
 const unit = (v: Vec3): Vec3 => scale(v, 1 / Math.max(1e-9, length(v)));
 /** Steepest lean while hovering, as a share of gravity: more for the one that meets the air with its broad side. */
-const LEAN = { tilt: 0.5, tail: 0.75 } as const;
+const LEAN = { tilt: 0.7, tail: 0.75 } as const;
 /** How firmly it goes for the wanted speed, 1/s. */
 const FIRM = 2.2;
 

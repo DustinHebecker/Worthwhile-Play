@@ -73,6 +73,9 @@ export const gripOf = (s: PlaneSpec, speed: number, throttle: number, tilt = 0):
 /** Direction of the thrust: along the nose, or turned towards the aircraft's upper side. */
 export const thrustAxis = (s: PlaneSpec, { f, u }: Pick<ReturnType<typeof axesOf>, 'f' | 'u'>, tilt: number): Vec3 => (s.hover === 'tilt' && tilt > 0 ? add(scale(f, Math.cos((tilt * Math.PI) / 2)), u, Math.sin((tilt * Math.PI) / 2)) : f);
 
+/** Drag of the doors and flaps that open while the thrust turns up: it stops in half the way and does not balloon. */
+const BRAKE = 0.2;
+
 /** One force step in the air. */
 export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, tilt = 0): Body {
   const { f, l, u } = axesOf(b.q);
@@ -87,7 +90,7 @@ export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, 
     const push = s.wing * speed * speed;
     const lift = push * liftOf(s, attack);
     a = add(a, add(scale(f, Math.sin(attack)), scale(u, Math.cos(attack))), lift);
-    a = add(a, rel, (-push * dragOf(s, attack)) / speed);
+    a = add(a, rel, (-push * (dragOf(s, attack) + (s.hover === 'tilt' ? BRAKE * tilt : 0))) / speed);
     a = add(a, l, -push * 1.1 * Math.sin(slip));
   }
   const grip = gripOf(s, speed, c.throttle, tilt);
