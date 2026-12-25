@@ -295,7 +295,8 @@ export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
 /** Stunt flying: recognise figures; a mishap only ends the figure under way. */
 function showing(before: FlightState, s: FlightState): FlightState {
   let { figures, trace } = s;
-  if (before.phase !== 'flying' || s.phase !== 'flying') trace = NO_TRACE;
+  // Whatever is flown from here on is measured from this height and heading.
+  if (before.phase !== 'flying' || s.phase !== 'flying') trace = { ...NO_TRACE, z: s.body.p[2], h: headingOf(axesOf(s.body.q)) };
   else {
     const place = placeOf(s.place);
     const r = follow(trace, { from: before.body.p, body: s.body, height: heightOf(s), ground: s.ground, passages: place.passages });

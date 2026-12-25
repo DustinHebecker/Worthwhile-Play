@@ -1,4 +1,5 @@
 /** Small pictures for the menu, drawn as SVG from the same data as the 3D scene. */
+import type { FigureKind } from './figures';
 import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import type { PlaceDef, Thing } from './place';
@@ -122,5 +123,27 @@ export function planePicture(s: PlaneSpec): SVGSVGElement {
     el('path', { d: `M0 ${-L * 0.5}Q0.075 ${-L * 0.35} 0.06 0L0.015 ${L * 0.5}L-0.015 ${L * 0.5}L-0.06 0Q-0.075 ${-L * 0.35} 0 ${-L * 0.5}Z`, fill: hex(s.paint), stroke: '#2f3a44', 'stroke-width': 0.018 }),
     el('line', { x1: -0.12, x2: 0.12, y1: -L * 0.5, y2: -L * 0.5, stroke: '#2f3a44', 'stroke-width': 0.02 })
   );
+  return svg;
+}
+
+/** The way of a figure from the side, flown from left to right. A dashed line is the ground, a box a bridge. */
+const WAYS: Readonly<Record<FigureKind, string>> = {
+  loop: 'M4 40H46C74 40 74 8 50 8S26 40 50 40H92',
+  outside: 'M4 12H46C74 12 74 44 50 44S26 12 50 12H92',
+  roll: 'M4 28H26C34 12 40 12 48 28S62 44 70 28H92',
+  upturn: 'M4 42H52C80 42 80 12 52 12C44 6 38 18 30 12H6',
+  downturn: 'M4 10H36C44 4 50 16 58 10C86 10 86 42 58 42H6',
+  inverted: 'M4 28H20C26 20 30 20 34 28H64C70 36 74 36 78 28H92',
+  low: 'M4 14C24 14 24 42 40 42H64C76 42 78 26 92 20',
+  passage: 'M4 32H92'
+};
+export function figurePicture(kind: FigureKind): SVGSVGElement {
+  const svg = el('svg', { viewBox: '0 0 100 52', 'aria-hidden': 'true', focusable: 'false' }) as SVGSVGElement;
+  if (kind === 'low') svg.append(el('path', { d: 'M4 48H96', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
+  if (kind === 'passage') svg.append(el('path', { d: 'M34 48V14H66V48M28 14H72', stroke: 'currentColor', 'stroke-width': 3, fill: 'none' }));
+  // Direction at the end of the way: some lead back to the left.
+  const back = kind === 'upturn' || kind === 'downturn';
+  const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [94, kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
+  svg.append(el('path', { d: WAYS[kind], stroke: 'currentColor', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }), el('path', { d: back ? `M${x - 3} ${y}l8 -4.5v9Z` : `M${x + 3} ${y}l-8 -4.5v9Z`, fill: 'currentColor' }));
   return svg;
 }

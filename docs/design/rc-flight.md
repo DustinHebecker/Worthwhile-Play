@@ -188,6 +188,10 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
 - The line in the picture, the live region and the results name the figure and every part of its points. Nothing is multiplied, nothing
   taken away; a mishap ends only the figure under way.
 - With the help "Steady" no figure is possible except low passes and bridges; the menu says so and offers "Helped".
+- **Help page** in the menu of stunt flying: every figure with a drawing of its way, its points and how to fly it. The recipes for the six figures
+  in the air are flown by tests as they are written there.
+- Measured from the height and heading of the throw if a figure begins right after it (at first from height 0, so that a half loop down
+  counted as one up).
 - **Limits**: a roll to one side and back without a calm moment in between cancels out; stall turns and spins are not known.
 
 **Tests**: figures by numbers and flown by hand, bends and waves give none, points never fall (property); start line, ranking, set-down, race flown

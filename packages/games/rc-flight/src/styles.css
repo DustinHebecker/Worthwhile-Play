@@ -352,3 +352,31 @@
 .wp-rcf__table .is-you {
   font-weight: 700;
 }
+.wp-rcf__figures {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-rcf__figures li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.wp-rcf__figures small {
+  display: block;
+  font-size: 0.95em;
+}
+.wp-rcf__way {
+  flex: none;
+  inline-size: 6.5rem;
+  color: var(--wp-accent);
+}
+.wp-rcf__way svg {
+  display: block;
+}
