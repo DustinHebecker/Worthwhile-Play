@@ -16,7 +16,7 @@ export const TARGET: Vec3 = [-22, 0, DECK];
 const DEEP = -5;
 
 /** Rocky islets: middle, radius, height above the water. */
-const ISLETS = [[30, 46, 9, 2.2], [30, 71, 10, 3.4], [112, 60, 15, 4], [-108, -58, 18, 3], [64, -74, 11, 2.4], [-112, 66, 12, 2.6]] as const;
+const ISLETS = [[30, 46, 9, 2.2], [30, 71, 10, 3.4], [112, 60, 15, 4], [-108, -58, 18, 3], [64, -74, 11, 2.4], [-112, 66, 12, 2.6], [150, -84, 18, 4.5], [-158, 6, 14, 3], [-40, 112, 14, 3.6], [70, 112, 13, 2.8], [-30, -112, 17, 4]] as const;
 const ground = (x: number, y: number): number => {
   let z = DEEP;
   for (const [cx, cy, r, high] of ISLETS) {
@@ -128,6 +128,22 @@ function rocks(): Thing[] {
   return out;
 }
 
+/** A research platform on four legs far out: one flies through below its deck. Two boats lie at anchor. */
+export const PLATFORM = { x: -138, y: 104, half: 9, deck: 15 } as const;
+function farther(): Thing[] {
+  const { x, y, half, deck } = PLATFORM;
+  const YELLOW = { look: 'gloss', colour: 0xe3b02e } as const;
+  const out: Thing[] = [
+    box({ ...STEEL, deck: true }, [x - half, x + half], [y - half, y + half], [deck - 0.6, deck]), box(PALE, [x - 6, x + 1], [y - 6, y + 1], [deck, deck + 4]), box(DARK, [x - 6.05, x + 1.05], [y - 6.05, y + 1.05], [deck + 1.6, deck + 2.6]),
+    bar(STEEL, [x + 5, y - 5, deck], [x + 5, y - 5, deck + 11], 0.25), bar(YELLOW, [x + 5, y + 5, deck], [x + 5, y + 5, deck + 6], 0.4), bar(YELLOW, [x + 5, y + 5, deck + 6], [x + 15, y + 9, deck + 9], 0.25)
+  ];
+  for (const a of [-1, 1]) for (const b of [-1, 1]) out.push(bar(YELLOW, [x + a * 7.4, y + b * 7.4, -5], [x + a * 7.4, y + b * 7.4, deck - 0.6], 0.8));
+  for (const [bx, by, colour] of [[134, 96, 0x2b6f8f], [-150, -96, 0xb8423a], [104, -112, 0x3f7d5a]] as const)
+    out.push(box({ look: 'gloss', colour }, [bx - 6, bx + 5], [by - 2, by + 2], [-0.6, 1.6]), box({ look: 'plaster', colour: 0xf2efe6 }, [bx - 4, bx - 0.5], [by - 1.5, by + 1.5], [1.6, 4]), box(DARK, [bx - 4.05, bx - 0.45], [by - 1.55, by + 1.55], [2.7, 3.4]), bar(STEEL, [bx + 1.5, by, 1.6], [bx + 1.5, by, 7], 0.12));
+  for (const [rx, ry, r] of [[156, -88, 5], [146, -78, 3.6], [-160, 10, 4], [-44, 114, 4.6], [-34, 108, 3.4], [72, 114, 3.6], [-26, -116, 5], [-36, -108, 3.6]] as const) out.push(ball({ ...ROCK, draw: 'rock' }, [rx, ry, Math.max(-0.4, ground(rx, ry)) + r * 0.25], r));
+  return out;
+}
+
 const circle = (r: number, n = 28): (readonly [number, number])[] => Array.from({ length: n + 1 }, (_, k) => [TARGET[0] + r * Math.cos((k / n) * 2 * Math.PI), TARGET[1] + r * Math.sin((k / n) * 2 * Math.PI)]);
 const PAINT = { look: 'plain', colour: 0xf2f0e8, z: DECK } as const;
 const strips: readonly Strip[] = [
@@ -184,13 +200,13 @@ const course: readonly Gate[] = [
 
 export const carrier: PlaceDef = {
   id: 'carrier',
-  half: [130, 85],
-  ceiling: 80,
+  half: [205, 165],
+  ceiling: 90,
   ground,
   water: 0,
   sea: true,
-  things: [...ship(), ...island(), ...[34, 41, 48].flatMap((x, i) => parked(x, i === 2 ? -6.8 : -10, [0x7f8a6a, 0x6f8496, 0x8a7f6a][i]!)), ...rocks()],
-  movers: [radar, tug, sail('sail-red', -40, 74, 30, 0.03, 0xc9584a), sail('sail-white', 10, -72, 34, 0.024, 0xf2f0e8)],
+  things: [...ship(), ...island(), ...[34, 41, 48].flatMap((x, i) => parked(x, i === 2 ? -6.8 : -10, [0x7f8a6a, 0x6f8496, 0x8a7f6a][i]!)), ...rocks(), ...farther()],
+  movers: [radar, tug, sail('sail-red', -40, 74, 30, 0.03, 0xc9584a), sail('sail-white', 10, -72, 34, 0.024, 0xf2f0e8), sail('sail-far', 24, -98, 26, 0.03, 0x3f7fa8)],
   strips,
   target: TARGET,
   wind: [-2.2, 0.5, 0],
@@ -199,7 +215,8 @@ export const carrier: PlaceDef = {
   edition: 1,
   passages: [
     { p: [(HALL.from + HALL.to) / 2, 0, 7.8], h: E, r: 4.1 },
-    { p: [ARCH.x, ARCH.y, 3], h: W, r: 7.4 }
+    { p: [ARCH.x, ARCH.y, 3], h: W, r: 7.4 },
+    { p: [PLATFORM.x, PLATFORM.y, 7], h: E, r: 6.2 }, { p: [PLATFORM.x, PLATFORM.y, 7], h: N, r: 6.2 }
   ],
   view: { from: [-92, -46, 30], to: [6, 4, 7] },
   pilot: [-20, 12],

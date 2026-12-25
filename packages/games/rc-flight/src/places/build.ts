@@ -1,4 +1,5 @@
 /** Building blocks of places (pure data). */
+import { createRng } from '@wp/game-core';
 import type { Vec3 } from '../math';
 import type { Mover, Thing } from '../place';
 
@@ -36,3 +37,20 @@ export const sail = (id: string, x: number, y: number, far: number, pace: number
     return { p: [a, b, 0], h: Math.atan2(d - b, c - a) };
   }
 });
+
+type Range = readonly [number, number];
+/** Trees strewn over a stretch of land, wherever `free` allows. The same seed gives the same wood. */
+export function woods(seed: number, count: number, xs: Range, ys: Range, ground: (x: number, y: number) => number, free: (x: number, y: number) => boolean, plant = tree): Thing[] {
+  const rng = createRng(seed);
+  const out: Thing[] = [];
+  for (let tries = 0, left = count; left > 0 && tries < count * 12; tries++) {
+    const [x, y] = [xs[0] + rng.next() * (xs[1] - xs[0]), ys[0] + rng.next() * (ys[1] - ys[0])];
+    const [size, fir, tone] = [1.6 + rng.next() * 1.8, rng.next() < 0.4, rng.int(0, 3)];
+    if (!free(x, y)) continue;
+    left--;
+    out.push(...plant([x, y, ground(x, y)], size, fir, tone));
+  }
+  return out;
+}
+/** Beyond the old middle of a place, where nothing of its course lies. */
+export const outer = (x: number, y: number, [a, b]: readonly [number, number]): boolean => Math.abs(x) > a || Math.abs(y) > b;

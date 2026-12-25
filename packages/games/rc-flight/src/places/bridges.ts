@@ -7,7 +7,7 @@ import { lineOf, type Gate } from '../course';
 import { clamp, length, sub, type Vec3 } from '../math';
 import { noise } from '@wp/scene3d/textures';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { tree } from './build';
+import { bar, box, outer, tree, woods } from './build';
 import { houses } from './village';
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -102,6 +102,33 @@ function suspension(x: number): Thing[] {
   return out;
 }
 
+/** A second stone bridge downstream, long without a road, and a footbridge of wood upstream. */
+export const OLD = 138;
+export const PLANKS = -132;
+function footbridge(x: number): Thing[] {
+  const y0 = riverAt(x);
+  const out: Thing[] = [box({ look: 'boards', colour: 0xa9825a, deck: true }, [x - 1.1, x + 1.1], [y0 - 34, y0 + 34], [9.7, 9.95])];
+  for (let d = -30; d <= 30; d += 12) {
+    const foot = ground(x, y0 + d) - 1;
+    for (const s of [-1, 1]) out.push(bar(WOOD, [x + s * 2.4, y0 + d, foot], [x + s * 0.9, y0 + d, 9.7], 0.22));
+  }
+  for (const s of [-1, 1]) out.push(bar(WOOD, [x + s, y0 - 34, 10.9], [x + s, y0 + 34, 10.9], 0.07));
+  return out;
+}
+/** Farms, a mill and woods around the old middle, up to the clear strip at the edge. */
+const hamlets = houses(ground, [
+  { x: 128, y: 84, yaw: 0.4, long: 5, wide: 3.2, high: 3.2, wall: 0xf0e4cc, roof: 0xa8472f }, { x: 142, y: 92, yaw: -0.3, long: 6.5, wide: 3.8, high: 4, wall: 0xa34a38, roof: 0x5b4a40, wood: true }, { x: 116, y: 96, yaw: 1.2, long: 4, wide: 3, high: 3, wall: 0xe2e6df, roof: 0x8f4632 },
+  { x: -118, y: 86, yaw: 0.2, long: 4.6, wide: 3, high: 3.2, wall: 0xf4efe2, roof: 0xb4523a }, { x: -132, y: 98, yaw: 1.4, long: 7, wide: 4, high: 4.2, wall: 0x8c5a3c, roof: 0x5b4a40, wood: true },
+  { x: -120, y: -84, yaw: -0.4, long: 4.4, wide: 3, high: 3.2, wall: 0xdcc6a0, roof: 0x8f4632 }, { x: 120, y: -92, yaw: 0.2, long: 4.8, wide: 3.1, high: 3.4, wall: 0xf0dcb8, roof: 0xa8472f }, { x: -6, y: 98, yaw: 0, long: 5.6, wide: 3.4, high: 5.2, wall: 0xf2ead8, roof: 0x59636b, tower: true }
+]);
+const farmed = (x: number, y: number): boolean => [[130, 90], [-125, 92], [-120, -84], [120, -92], [-4, 98]].some(([a, b]) => Math.hypot(x - a!, y - b!) < 24);
+const wider = (): Thing[] => [
+  ...stone(OLD), ...[-1, 1].map((s) => box(STONE, [OLD - 3, OLD + 3], [riverAt(OLD) + s * 45.5 - 4.5, riverAt(OLD) + s * 45.5 + 4.5], [2, 11.6])), ...footbridge(PLANKS), ...hamlets,
+  ...woods(911, 80, [-144, 144], [-104, 104], ground, (x, y) => outer(x, y, [118, 78]) && Math.abs(y - riverAt(x)) > 20 && [RAILWAY, OLD, PLANKS, CROSSINGS.truss, CROSSINGS.suspension].every((c) => Math.abs(x - c) > 11) && !farmed(x, y) && Math.hypot(x + 30, y + 86) > 36 && !(y < -60 && y > -84 && x > 60) && !(y > 48 && y < 80 && x > 100)),
+  // Beyond the edge the land goes on.
+  ...woods(912, 34, [-280, 280], [-250, 250], ground, (x, y) => outer(x, y, [245, 218]) && Object.values(CROSSINGS).every((c) => Math.abs(x - c) > 11) && Math.abs(y - riverAt(x)) > 22)
+];
+
 export const CROSSINGS = { stone: RAILWAY, truss: 4, suspension: 78 } as const;
 
 const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
@@ -167,8 +194,8 @@ function extras(): Thing[] {
 }
 
 /** The road from the truss through the village to the suspension bridge and on, the one to the south, and a track to the field. */
-const NORTH = [[4, 38], [7, 46], [16, 52], [34, 54], [58, 53], [78, 51], [104, 57], [160, 66]] as const;
-const SOUTH = [[4, -31], [6, -46], [18, -60], [60, -67], [160, -72]] as const;
+const NORTH = [[4, 38], [7, 46], [16, 52], [34, 54], [58, 53], [78, 51], [104, 57], [160, 66], [290, 70]] as const;
+const SOUTH = [[4, -31], [6, -46], [18, -60], [60, -67], [160, -72], [290, -76]] as const;
 const TRACK = [[12, -56], [-14, -62], [-46, -62]] as const;
 
 const strips: readonly Strip[] = [
@@ -309,11 +336,11 @@ const boat: Mover = {
 
 export const bridges: PlaceDef = {
   id: 'bridges',
-  half: [115, 75],
-  ceiling: 80,
+  half: [190, 164],
+  ceiling: 90,
   ground,
   water: 0,
-  things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees().filter((t) => !atStation(t)), ...extras(), ...railway(), ...village, ...farm],
+  things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees().filter((t) => !atStation(t)), ...extras(), ...railway(), ...village, ...farm, ...wider()],
   movers: [train, balloon, boat],
   strips,
   wind: [1.4, 0.6, 0],
@@ -324,7 +351,9 @@ export const bridges: PlaceDef = {
     ...[-16, 0, 16].map((d) => ({ p: [CROSSINGS.stone, riverAt(CROSSINGS.stone) + d, 4.4], h: 0, r: 6 }) as const),
     { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 5], h: 0, r: 11 },
     { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 14.8], h: Math.PI / 2, r: 4.2 },
-    { p: [CROSSINGS.suspension, riverAt(CROSSINGS.suspension), 4], h: 0, r: 13 }
+    { p: [CROSSINGS.suspension, riverAt(CROSSINGS.suspension), 4], h: 0, r: 13 },
+    ...[-16, 0, 16].map((d) => ({ p: [OLD, riverAt(OLD) + d, 4.4], h: 0, r: 6 }) as const),
+    { p: [PLANKS, riverAt(PLANKS), 5], h: 0, r: 4.4 }
   ],
   view: { from: [-116, -14, 21], to: [-40, 2, 8] },
   pilot: [-46, -52],

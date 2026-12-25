@@ -161,10 +161,10 @@ function shed(): Thing[] {
 
 function quay(): Thing[] {
   const out: Thing[] = [];
-  for (const x of along(-220, 220, 22)) out.push(box({ look: 'concrete', colour: 0xb3aea2, deck: true }, x, [QUAY - 2, QUAY + 1], [DEEP, YARD + 0.05]));
+  for (const x of along(-320, 320, 32)) out.push(box({ look: 'concrete', colour: 0xb3aea2, deck: true }, x, [QUAY - 2, QUAY + 1], [DEEP, YARD + 0.05]));
   for (let x = -120; x <= 120; x += 12) out.push(bar(RUBBER, [x, QUAY - 2.3, -0.5], [x, QUAY - 2.3, 1.5], 0.45), bar({ look: 'gloss', colour: 0xe3b02e }, [x + 6, QUAY - 0.8, YARD], [x + 6, QUAY - 0.8, YARD + 0.7], 0.25));
   // Lamps on tall masts at the ends of the lanes.
-  for (const [x, y] of [[-110, 42], [127, 44], [-110, 76], [127, 76], [-110, -14], [127, -14]] as const) {
+  for (const [x, y] of [[-110, 42], [118, 44], [-110, 81], [118, 81], [-110, -14], [118, -14]] as const) {
     out.push(bar(STEEL, [x, y, YARD], [x, y, 27], 0.22), box(STEEL, [x - 1.5, x + 1.5], [y - 0.3, y + 0.3], [27, 27.4]), box({ look: 'glow', colour: 0xfff6d8, soft: true }, [x - 1.4, x + 1.4], [y - 0.25, y + 0.25], [26.85, 27]));
   }
   // The flat truck that waits below the ship's crane.
@@ -172,9 +172,34 @@ function quay(): Thing[] {
   out.push(box(ORANGE, [x - 6.6, x + 6.6], [shore - 1.3, shore + 1.3], [down - 0.5, down]), ...[-5, -3.4, 3.4, 5].map((u) => bar(RUBBER, [x + u, shore - 1.1, YARD + 0.5], [x + u, shore + 1.1, YARD + 0.5], 0.5)));
   // Buoys, and trees behind the yard.
   for (const [bx, by, colour] of [[-100, -74, 0xb8423a], [-30, -78, 0x2f7d4f], [70, -76, 0xb8423a], [104, -50, 0x2f7d4f]] as const) out.push(ball({ look: 'gloss', colour }, [bx, by, 0.2], 0.8), bar({ look: 'gloss', colour }, [bx, by, 0.8], [bx, by, 2.4], 0.12));
-  for (let k = 0; k < 22; k++) out.push(...tree([-125 + k * 12 + pick() * 5, 93 + pick() * 16, YARD], 2 + pick(), k % 4 === 1, k % 4));
+  for (let k = 0; k < 34; k++) out.push(...tree([-158 + k * 9.2 + pick() * 4, 111 + pick() * 8, YARD], 2 + pick(), k % 4 === 1, k % 4));
   return out;
 }
+
+/** The port goes on: more blocks to the north and the west, tanks, a second ship at anchor, goods wagons. */
+const far = createRng(77);
+function wider(): Thing[] {
+  const out: Thing[] = [];
+  const block = (x: number, y: number, most: number) => {
+    for (let k = 0; k < 3; k++) out.push(...stack(x + k * PITCH[0], y, YARD, Array.from({ length: 5 }, () => 1 + Math.floor(far.next() ** 0.7 * most)), () => far.next()));
+  };
+  for (const [x] of COLS) block(x, 88, 3);
+  for (const y of [10, 36, 62, 88]) block(-162, y, 4);
+  block(122, 88, 3);
+  block(122, 62, 3);
+  for (const [x, y, r] of [[152, -8, 8], [152, 14, 8], [152, 36, 7]] as const) out.push(bar({ look: 'gloss', colour: 0xe4e2da }, [x, y, YARD - r], [x, y, YARD + 7], r), bar(ORANGE, [x - r - 0.3, y, YARD], [x - r - 0.3, y, YARD + 9], 0.15));
+  // A tanker waits at anchor.
+  const [ax, ay] = ANCHOR;
+  const HULL = { look: 'metal', colour: 0x7a3b34, deck: true } as const;
+  for (const x of along(ax - 34, ax + 30, 6)) out.push(box(HULL, x, [ay - 7, ay + 7], [-3, 5]));
+  [5.6, 3.8, 1.6].forEach((h, i) => out.push(box(HULL, [ax + 30 + i * 3.4, ax + 33.4 + i * 3.4], [ay - h, ay + h], [-3, 5.6])));
+  out.push(box(WHITE, [ax - 32, ax - 24], [ay - 6, ay + 6], [5, 14]), box(DARK, [ax - 32.05, ax - 23.95], [ay - 6.05, ay + 6.05], [11.6, 12.8]), box(TEAL, [ax - 33.4, ax - 32], [ay - 1.6, ay + 1.6], [5, 16]));
+  for (const x of [-14, -4, 6, 16]) out.push(bar(STEEL, [ax + x, ay - 5, 5.7], [ax + x, ay + 5, 5.7], 0.35));
+  out.push(bar(STEEL, [ax - 22, ay, 6], [ax + 28, ay, 6], 0.45), bar(STEEL, [ax + 24, ay, 5], [ax + 24, ay, 13], 0.18));
+  return out;
+}
+/** Middle of the tanker. */
+export const ANCHOR = [-96, -108] as const;
 
 const smooth = (t: number): number => {
   const k = clamp(t, 0, 1);
@@ -276,7 +301,7 @@ const cart = (id: string, y: number, colour: number, ahead: number): Mover => ({
 
 const LINE = { look: 'plain', colour: 0xe8e2cf, z: YARD + 0.03 } as const;
 const strips: readonly Strip[] = [
-  { look: 'asphalt', colour: 0x8b8f90, width: 400, z: YARD, points: [[0, QUAY], [0, 86]] },
+  { look: 'asphalt', colour: 0x8b8f90, width: 640, z: YARD, points: [[0, QUAY], [0, 108]] },
   // Lanes with dashes, frames around the blocks, rails of the quay cranes.
   ...[-1, 29, 55.2].map((y): Strip => ({ ...LINE, colour: 0xe3b84a, width: 0.3, dash: 3, points: [[-124, y], [124, y]] })),
   ...[-58, 0, 58].map((x): Strip => ({ ...LINE, colour: 0xe3b84a, width: 0.3, dash: 3, points: [[x, 6], [x, 82]] })),
@@ -304,19 +329,19 @@ const course: readonly Gate[] = [
 
 export const port: PlaceDef = {
   id: 'port',
-  half: [130, 88],
-  ceiling: 85,
+  half: [205, 165],
+  ceiling: 95,
   ground: (_x, y) => (y > QUAY - 1 ? YARD : DEEP),
   water: 0,
   sea: true,
-  things: [...quay(), ...ship(), ...CRANES.flatMap((x, i) => quayCrane(x, i === 1 ? ORANGE : TEAL)), ...yard(), ...tunnel(), ...shed()],
+  things: [...quay(), ...ship(), ...CRANES.flatMap((x, i) => quayCrane(x, i === 1 ? ORANGE : TEAL)), ...yard(), ...tunnel(), ...shed(), ...wider()],
   movers: [
     gantry, trolley, ...shifts.map((_, i) => container(`box-${i}`, [0xd9d3c2, 0xb8452f, 0x2f8a8f][i]!, (t) => yardCrane.load(i, t))), container('box-ship', 0xe3b02e, (t) => shipCrane.load(0, t)),
     ...hook('yard', yardCrane.hook, TOP), ...hook('ship', shipCrane.hook, BOOM + 1.4),
     cart('cart-near', -8, 0x3d7f5a, 0), cart('cart-far', 5, 0x8a3f55, 2.4), sail('sail-port', 30, -82, 50, 0.022, 0xc9584a)
   ],
   strips,
-  green: (_x, y) => y > 88,
+  green: (_x, y) => y > 109,
   // Between the stacks the sea breeze hardly blows.
   shelter: ([, y, z]) => (y > 8 && y < 76 && z < 12 ? 0.4 : 1),
   round: [0, 40, 26],

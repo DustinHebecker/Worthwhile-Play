@@ -151,16 +151,28 @@ export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.pha
 export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist });
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
+/** The way back leads this far inside the edge, m. */
+const INWARD = 60;
 /** Steepest bank on the way back, rad. */
 const BACK_BANK = 1.12;
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
 export function wayBack(place: PlaceDef, spec: PlaneSpec, b: Body): Sticks {
   const h = headingOf(axesOf(b.q));
-  const off = wrapAngle(Math.atan2(-b.p[1], -b.p[0]) - h);
-  const high = b.p[2] - floorAt(place, ...b.p);
+  // Beyond an edge straight back over it, else (under the ceiling) towards the middle.
+  const inside = b.p.slice(0, 2).map((c, i) => clamp(c, INWARD - place.half[i]!, place.half[i]! - INWARD));
+  const [tx, ty] = inside[0] === b.p[0] && inside[1] === b.p[1] ? [0, 0] : inside;
+  let off = wrapAngle(Math.atan2(ty! - b.p[1], tx! - b.p[0]) - h);
+  if (Math.abs(off) > 2.4) {
+    // Both ways round are about as long: not towards a hillside.
+    const beside = (side: number): number => floorAt(place, b.p[0] - Math.sin(h) * 24 * side, b.p[1] + Math.cos(h) * 24 * side);
+    const [left, right] = [beside(1), beside(-1)];
+    if (Math.abs(left - right) > 4 && Math.max(left, right) > b.p[2] - 14) off = left < right ? Math.PI : -Math.PI;
+  }
+  // Height above the ground here and where it will be in a moment: the land may rise.
+  const high = b.p[2] - Math.max(...[0, 0.8, 1.6, 2.4].map((t) => floorAt(place, b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t, b.p[2])));
   // Not steeper than this: beyond it more of the lift goes into holding height than into the bend.
   const most = Math.min(1, BACK_BANK / spec.bank);
-  return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
+  return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 7 ? 1 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
 }
 
 /** Steepest descent the steady assistance allows: it looks a second ahead and rounds out above the ground. */
@@ -284,7 +296,7 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   const load = tankAfter(f, spec, place);
   const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body, w.clock * DT);
   for (let i = 0; i < SUBSTEPS; i++) {
-    tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS) : 0;
+    tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS, wanted.throttle) : 0;
     const c = tilt > 0 ? hovering(spec, body, wanted, tilt, on, ground ? [0, 0, 0] : wind, body.p[2] - floorAt(place, ...body.p), ground) : assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
     const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS, tilt), c, place, DT / SUBSTEPS, w.clock * DT);
     if (t.crash) return crashed(f, t.body, t.crash);

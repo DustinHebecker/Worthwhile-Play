@@ -60,7 +60,7 @@ the same figure counts less, and the display says so.
 | Castle ruin | gateways, towers, a spiral round the keep; mist on the ground | swirls behind walls |
 | Winter slope | cable-car cabins in motion, a slope that changes every height | snow drift, down the slope |
 
-Everything is at toy scale and invented: no real buildings, skylines or layouts, no airliner shapes, no people in danger, nothing burns
+All places are 380 to 430 m long (section 28). Everything is at toy scale and invented: no real buildings, skylines or layouts, no airliner shapes, no people in danger, nothing burns
 or collapses. In the canyon a crash is a foam model bouncing off a wall. Moving things follow the flight's clock, so a save restores them.
 
 ## 4. Flight model (`physics.ts`, pure)
@@ -426,3 +426,29 @@ With five of ten places and fifteen aircraft the first page had grown to two and
 - **Falling snow** (`PlaceDef.snow`): 900 flakes, 350 in light graphics, in a box that repeats around the camera; only drawn, and none with reduced motion. The same mark gives the
   ground its colour.
 - **Course**: 11 gates, nearly all of it downhill. A first version climbed back through the forest and led into the gallery right after a fast descent; half of the aircraft failed there.
+
+## 28. Larger places with a clear edge; the hover without throttle (2026-12-25)
+
+The owner, after flying the first five places: "Bei den high rises kann ein erreichen des Kartenendes in ein crashen in ein Gebäude führen. Ich denke die Karte muss größer und das Ende
+der Karte sollte ein padding aus efhs haben, damit das optisch klar wird und man nicht in häuser gelenkt wird." - "Der Hoverjet erhält Geschwindigkeit obwohl der throttle auf 0 steht wenn
+man von Hover auf Forward flight stellt." - "Alle Karten sollten größer werden." ("efhs" is a slip of the keys; read as: some strip without buildings.)
+
+- **Why it crashed**: the high-rise canyon ended at 120 m, its houses went on to 172 m; whoever was turned round flew between them.
+- **Every place is about 2.5 to 3.5 times as large** (half sizes 190 to 214 by 150 to 204 m instead of 115 to 130 by 75 to 104). New around the old middles: lower quarters and a park round the
+  high-rises; a second stone bridge, a footbridge, farms and woods at the bridges; a research platform to fly under, islets and boats at the carrier; goods sidings, tanks, a gas holder and
+  houses at the halls; a village and farms at the cliff; more blocks, tanks and a tanker at the port; forest and farms at the winter slope. Gates stay where they were, best times stay valid.
+- **The clear strip** (`BELT`): 40 m inside the edge and 40 m beyond it stand no solid things. Its line is marked by posts with balloons, orange with a white ring and white with an orange
+  ring in turn, over water on buoys (`borderOf`, only drawn).
+- **The way back** leads straight over the edge again instead of towards the middle, climbs at once where the ground ahead comes near, and turns round the lower side where a hillside stands on
+  the other.
+- Tested: nothing solid in the strip at every place; at every post of the border an aircraft flies out, low and higher, straight and slanting, and comes back without touching anything,
+  with a second and a half of free flight after that.
+- **The hover without throttle**: on the way to forward flight the automatic pulled with three quarters of the thrust whatever the lever said. Now the lever
+  sets the speed it goes for (`paceOf`: enough for the wing from half of its first place on, little near zero). Is it faster than that and the wing does not carry yet, the thrust turns back up and it
+  brakes: cut at any moment of the change, it stands and sinks; with throttle it takes the change up again. This also holds near zero, a thumb rarely meets it exactly. Measured over four places,
+  three helps and six moments of the cut: at most 1.2 m/s gained at 0 and 2 % (before: up to 17), no mishap. Once the thrust points ahead it stays there: a glide never becomes a hover by itself.
+- **Speed**: decks are looked up by squares of the plan; one tick of a race of four in the port takes 0.2 ms instead of 0.36, although it has more containers. The ground is drawn finely up to
+  116 m from the middle, coarser outside.
+- **Picture**: triangles in light graphics before and after: bridges 45,000 to 77,000, carrier 14,000 to 23,000, halls 50,000 to 51,000, high-rises 52,000 to 53,000, cliff 36,000 to 60,000,
+  port 56,000 to 90,000, winter 44,000 to 71,000; draw calls stay the same within three. Trees far from the middle have simpler crowns, level ground has few triangles.
+- **Edge measured** the way the review did (1,000 tries for each place, starting 20 to 32 m inside, low, heading out): 0 mishaps of 6,997 while the game steers, before 26 % in the high-rises.
