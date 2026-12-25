@@ -63,7 +63,7 @@ const railway = (): Prop[] =>
 export const KIDS_ROOM: Environment = {
   ...KIDS_ROOM_THIRD,
   id: 'kids-room',
-  area: { w: 27.6, d: 20.1, h: 5.2 },
+  area: { w: 28.4, d: 20.1, h: 5.2 },
   colours: { ...KIDS_ROOM_THIRD.colours, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80 } },
   looks: { ...KIDS_ROOM_THIRD.looks, surfaces: { floor: 'carpet' } },
   tracks: [
@@ -84,33 +84,33 @@ export const KIDS_ROOM: Environment = {
         [9.4, 11.7, 1.9],
         [2.7, 11.7, 2],
         [2.7, 17.4, 2.2],
-        [25, 17.4, 2.2],
-        [25, 11.7, 2.2],
+        [25.7, 17.4, 2.8],
+        [25.7, 11.7, 2.4],
         [17.4, 11.7, 1.9],
         [9.4, 6.9, 1.9],
         [2.7, 6.9, 2],
         [2.7, 2.4, 2]
       ],
-      widths: [[[9, 2.4], 3.4], [[20, 2.4], 3.4], [[24.6, 5], 2.6], [[12, 10.14], 2.4], [[2.7, 14.2], 2.5], [[4.6, 17.4], 2.6], [[8.4, 17.4], 3], [[23, 17.4], 3], [[25, 13.6], 2.8], [[12, 8.46], 2.4], [[4, 6.9], 2.6]],
+      widths: [[[9, 2.4], 3.4], [[20, 2.4], 3.4], [[24.6, 5], 2.6], [[12, 10.14], 2.4], [[2.7, 14.2], 2.5], [[4.6, 17.4], 2.6], [[8.4, 17.4], 3], [[22.2, 17.4], 3], [[25.7, 13.6], 3], [[12, 8.46], 2.4], [[4, 6.9], 2.6]],
       // A pile of books up to the bed; at its end the mattress simply stops.
-      heights: [[[4.6, 17.4], 0], [[8.4, 17.4], 0.95], [[23, 17.4], 0.95], [[23, 17.4], 0]],
+      heights: [[[4.6, 17.4], 0], [[8.4, 17.4], 0.95], [[22.2, 17.4], 0.95], [[22.2, 17.4], 0]],
       kicks: [[[11.2, 17.4], 1.7], [[15, 17.4], 2], [[18.8, 17.4], 1.7]],
-      open: [[[9, 17.4], [23.3, 17.4], -1], [[4.4, 2.4], [22.6, 2.4], 1], [[22.9, 6.9], [17.6, 6.9], 0], [[9, 11.7], [4.4, 11.7], -1], [[22.9, 11.7], [17.6, 11.7], 0], [[9, 6.9], [4.4, 6.9], 0]],
-      floors: [[[9, 2.4], [2.7, 13.8], 'floor'], [[25, 13.8], [8.8, 2.4], 'floor']],
+      open: [[[9, 17.4], [22.5, 17.4], -1], [[4.4, 2.4], [22.6, 2.4], 1], [[22.9, 6.9], [17.6, 6.9], 0], [[9, 11.7], [4.4, 11.7], -1], [[22.9, 11.7], [17.6, 11.7], 0], [[9, 6.9], [4.4, 6.9], 0]],
+      floors: [[[9, 2.4], [2.7, 13.8], 'floor'], [[25.7, 13.8], [8.8, 2.4], 'floor']],
       obstacles: [[[17.6, 2.4], 0.35, 0.42]],
       movers: [
         { path: RAILS, loop: true, period: 1740, parts: TRAIN, z: 0.02 },
         { path: RAILS, loop: true, period: 1740, phase: 870, parts: TRAIN, z: 0.02 }
       ],
-      pads: [[[13, 2.4], 'turbo', 'rocket', 'oil'], [[5.6, 11.7], 'spikes', 'turbo', 'rocket'], [[25, 14.2], 'tape', 'spring', 'turbo'], [[5.8, 6.9], 'fan', 'oil', 'bumper']],
+      pads: [[[13, 2.4], 'turbo', 'rocket', 'oil'], [[5.6, 11.7], 'spikes', 'turbo', 'rocket'], [[25.7, 14.2], 'tape', 'spring', 'turbo'], [[5.8, 6.9], 'fan', 'oil', 'bumper']],
       ways: [
         {
           // Under the bed: in at its foot, out at its head.
           instead: [5, 7],
           corners: [[2.7, 15, 1.3], [8, 15, 1.4], [10, 16.8, 1.4], [22.6, 16.8, 1.2], [22.6, 11.7, 1.5]],
-          widths: [[[5.4, 15], 1.1], [[20.6, 16.8], 1.1], [[22.6, 14.4], 1.1]],
-          obstacles: [[[12.6, 16.8], 0.4, 0.2], [[15.6, 16.8], -0.4, 0.2], [[18.6, 16.8], 0.4, 0.2]],
-          floors: [[[10.4, 16.8], [21, 16.8], 'dust']]
+          widths: [[[5.4, 15], 1.3], [[20.6, 16.8], 1.2], [[22.6, 14.4], 1.4]],
+          obstacles: [[[13, 16.8], 0.46, 0.18], [[15.8, 16.8], -0.46, 0.18], [[18.6, 16.8], 0.46, 0.18]],
+          floors: [[[12, 16.8], [14.6, 16.8], 'dust']]
         }
       ]
     })
@@ -124,7 +124,7 @@ export const KIDS_ROOM: Environment = {
     movers: [TRAIN_LOOK, TRAIN_LOOK],
     decks: [
       { from: [4.6, 17.4], to: [8.4, 17.4], look: 'plain', colour: 0, under: 'books', ledge: 0.2 },
-      { from: [8.4, 17.4], to: [23, 17.4], look: 'fabric', colour: 0x5f8fc4, under: 'none', ledge: 0.35, thick: 0.34, panel: 24, bare: true, glass: true }
+      { from: [8.4, 17.4], to: [22.2, 17.4], look: 'fabric', colour: 0x5f8fc4, under: 'none', ledge: 0.35, thick: 0.34, panel: 24, bare: true, glass: true }
     ],
     ways: [{ border: [{ shape: 'carton', w: 0.4, d: 0.24, h: 0.3, colours: [0xc39a68, 0xb58a58], often: 2 }, { shape: 'case', w: 0.42, d: 0.2, h: 0.3, colours: [0x8a4a32, 0x4f6a52], often: 1 }] }],
     obstacles: [
@@ -136,7 +136,7 @@ export const KIDS_ROOM: Environment = {
   },
   props: [
     // The play carpet with a town drawn on it, and the railway.
-    { shape: 'box', x: 13.4, y: 6.9, z: -0.004, w: 25.4, d: 13.4, h: 0.005, colour: 0x86b27a, look: 'carpet' },
+    { shape: 'box', x: 13.6, y: 6.9, z: -0.004, w: 25.8, d: 13.4, h: 0.005, colour: 0x86b27a, look: 'carpet' },
     ...railway(),
     // Houses, trees and a block tower inside the loops.
     ...tower(13.4, 5.1, [0xd23c3c, 0xe8b020, 0x2f7fd1]),
@@ -145,13 +145,13 @@ export const KIDS_ROOM: Environment = {
     // The bed: legs, frame, head and foot board, pillow, blanket hanging down.
     ...legs(LEGS, 0.62, 0.24, { colour: 0x7a5a3c, look: 'wood' }),
     { shape: 'box', x: 7.98, y: 17.4, z: 0.2, w: 0.14, d: 0.3, h: 0.1, colour: 0x8a6a4a, look: 'wood' },
-    { shape: 'box', x: 15.7, y: 19.5, z: 0.3, w: 15.2, d: 0.14, h: 1.7, colour: 0x8a6a4a, look: 'wood' },
-    { shape: 'box', x: 20.6, y: 19.21, z: 0.96, w: 2.6, d: 0.5, h: 0.34, colour: 0xffffff, look: 'fabric' },
+    { shape: 'box', x: 15.3, y: 19.5, z: 0.3, w: 14.2, d: 0.14, h: 1.7, colour: 0x8a6a4a, look: 'wood' },
+    { shape: 'box', x: 20.4, y: 19.21, z: 0.96, w: 2.6, d: 0.5, h: 0.34, colour: 0xffffff, look: 'fabric' },
     { shape: 'box', x: 12.2, y: 19.21, z: 0.96, w: 2, d: 0.5, h: 0.3, colour: 0xf3c9d2, look: 'fabric' },
     { shape: 'teddy', x: 16.4, y: 19.23, z: 0.96, w: 0.56, d: 0.5, h: 0.72, colour: 0xd9c3a0, rot: -1.6 },
     ...group(KIDS_ROOM_THIRD.props, [19.3, 15.1, 22, 15.6], [2.2, 19.75], 1),
     { shape: 'window', x: 6, y: 20.06, z: 2.2, w: 3.2, d: 0.08, h: 2, colour: 0xdff0fb, look: 'wood' },
-    { shape: 'window', x: 27.56, y: 9, z: 1.6, w: 0.08, d: 3.4, h: 2.2, colour: 0xdff0fb, look: 'wood' },
+    { shape: 'window', x: 28.36, y: 9, z: 1.6, w: 0.08, d: 3.4, h: 2.2, colour: 0xdff0fb, look: 'wood' },
     { shape: 'box', x: 0.03, y: 9.4, w: 0.06, d: 2.2, h: 4.2, colour: 0xb98d5e, look: 'wood' },
     { shape: 'sphere', x: 0.14, y: 8.6, z: 1.9, w: 0.16, d: 0.16, h: 0.16, colour: 0xd8b24a, look: 'gloss' },
     ...row(3, (i) => ({ shape: 'box', x: 12, y: 20.06, z: 2.8, w: 1.4, d: 0.04, h: 1.1, colour: [0x7fb7d9, 0xe9c46a, 0xd98a8a][i] as number }), 2.6, 0)

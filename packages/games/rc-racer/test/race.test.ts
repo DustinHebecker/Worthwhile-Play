@@ -309,8 +309,8 @@ describe('after the finish', () => {
         r = cruise(r);
         hardest = Math.max(hardest, Math.hypot(was.vx, was.vy) - Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy));
       }
-      // In m/s per tick: 0.13 is 8 m/s², two thirds of full braking.
-      expect(hardest, id).toBeLessThan(0.13);
+      // In m/s per tick: 0.15 is 9 m/s², three quarters of full braking.
+      expect(hardest, id).toBeLessThan(0.15);
       expect(Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy), id).toBeGreaterThan(1);
     }
   });

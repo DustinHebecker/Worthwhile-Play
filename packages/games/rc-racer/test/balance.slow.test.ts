@@ -56,8 +56,10 @@ describe('computer drivers', () => {
       const easy = mean('easy');
       const medium = mean('medium');
       const hard = mean('hard');
-      expect(hard, track).toBeLessThan(medium);
-      expect(medium, track).toBeLessThan(easy);
+      // A choice one can feel: hard is at least 7 % quicker than easy, medium clearly apart from both.
+      expect(easy / hard, `${track} ${easy} ${medium} ${hard}`).toBeGreaterThan(1.07);
+      expect(medium / hard, track).toBeGreaterThan(1.015);
+      expect(easy / medium, track).toBeGreaterThan(1.015);
     }
   }, 300_000);
 });

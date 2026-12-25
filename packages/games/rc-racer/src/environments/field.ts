@@ -74,7 +74,7 @@ export const FIELD: Environment = {
       pits: [[[28.5, 22.8], [27.1, 22.8]]],
       open: [[[4, 5.4], [36.4, 9], 0], [[36.4, 15], [36.2, 18.4], 0]],
       floors: [[[36.4, 10], [36.4, 12.6], 'mud'], [[4, 14.4], [4.4, 14], 'mud']],
-      movers: [{ path: LAP, loop: true, period: 2400, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
+      movers: [{ path: LAP, loop: true, period: 2900, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
       pads: [[[14, 4.5], 'turbo', 'rocket', 'oil'], [[36.4, 16], 'spikes', 'turbo', 'rocket'], [[16.6, 17.4], 'tape', 'spring', 'turbo'], [[4, 19], 'fan', 'oil', 'bumper']],
       ways: [
         {

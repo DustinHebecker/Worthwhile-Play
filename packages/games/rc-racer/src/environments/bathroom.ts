@@ -1,6 +1,6 @@
 import { layTrack } from '../plan';
 import { BATHROOM_THIRD } from './old/third/bathroom';
-import { row } from './things';
+import { beam, row } from './things';
 import type { BorderItem, Environment, Prop } from './types';
 
 /**
@@ -14,6 +14,8 @@ const STEEL = 0xd5dadd;
 /** The bathtub from outside [x0, y0, x1, y1], and the height of its rim. */
 const TUB = [6.4, 12, 24.9, 18.9] as const;
 const RIM = 1.3;
+/** Where the front rim begins to slope down to the foot end. */
+const SLOPE = 10.4;
 
 const THINGS: readonly BorderItem[] = [
   { shape: 'bottle', w: 0.24, d: 0.2, h: 0.52, colours: [0x5aa469, 0xd9534f, 0x7b5ea7, 0x3f7fc0], often: 3 },
@@ -55,12 +57,12 @@ export const BATHROOM: Environment = {
         [15.2, 2.6, 2.45]
       ],
       widths: [[[19.2, 2.6], 3.2], [[24, 2.6], 3.4], [[27.2, 6], 3.6], [[27.2, 10.4], 2.8], [[23.4, 15.5], 3.6], [[20, 15.5], 4.8], [[9.4, 15.5], 4.8], [[7, 15.5], 3.4], [[3, 13], 2.8], [[3, 8], 3], [[6, 2.6], 2.8], [[9.4, 5.6], 2.6], [[12.2, 8.6], 2.8], [[15.2, 5.6], 2.6]],
-      heights: [[[27.2, 7.4], 0], [[27.2, 11.6], RIM], [[23.6, 15.5], RIM], [[20.4, 15.5], 0.2], [[11, 15.5], 0.2], [[7.4, 15.5], 0.94], [[6.4, 15.5], 0.94], [[6.4, 15.5], 0]],
+      heights: [[[27.2, 7.4], 0], [[27.2, 11.6], RIM], [[23.6, 15.5], RIM], [[20.4, 15.5], 0.2], [[11, 15.5], 0.2], [[7.4, 15.5], 0.66], [[6.4, 15.5], 0.66], [[6.4, 15.5], 0]],
       bowls: [[[22.6, 15.5], [8.2, 15.5], 0.44]],
       open: [[[27.2, 11.4], [24.6, 15.5], 1], [[6.8, 15.5], [6, 15.5], 0]],
       flows: [[[21.4, 15.5], [10, 15.5], 1.5], [[10.2, 8.4], [14.2, 8.4], -0.9]],
-      whirls: [{ x: 11, y: 15.5, r: 1.5, spin: 1.5, pull: 0.6 }],
-      floors: [[[27.2, 4.4], [27.2, 7.2], 'water'], [[27.2, 7.4], [27.2, 11.4], 'carpet'], [[21, 15.5], [10.4, 15.5], 'water'], [[5.8, 15.5], [3, 11.6], 'carpet'], [[10.2, 8.4], [14, 8.4], 'water']],
+      whirls: [{ x: 11, y: 15.5, r: 1.4, spin: 1.1, pull: 0.5 }],
+      floors: [[[27.2, 4.4], [27.2, 7.2], 'water'], [[27.2, 7.4], [27.2, 11.4], 'carpet'], [[5.8, 15.5], [3, 11.6], 'carpet'], [[10.2, 8.4], [14, 8.4], 'water']],
       movers: [
         // Ducks drift to and fro along both sides of the tub; two jets wander through the shower.
         { path: [[13, 14.2], [20, 14.5]], period: 900, parts: [{ back: 0, radius: 0.36 }], z: 0.4 },
@@ -74,8 +76,8 @@ export const BATHROOM: Environment = {
           // Along the front rim of the tub, as wide as two cars.
           instead: [1, 2],
           corners: [[27.2, 12.45, 1.3], [3, 12.45, 1.9]],
-          widths: [[[25.4, 12.45], 1.6], [[24.2, 12.45], 0.84], [[8.4, 12.45], 0.84], [[6.4, 12.45], 1.8], [[4.6, 12.2], 2.4]],
-          heights: [[[6.4, 12.45], RIM], [[6.4, 12.45], 0]],
+          widths: [[[25.4, 12.45], 1.6], [[24.2, 12.45], 0.84], [[6.8, 12.45], 0.88], [[5, 12.45], 1.8], [[4.6, 12.2], 2.4]],
+          heights: [[[10.4, 12.45], RIM], [[6.4, 12.45], 0.5], [[6.4, 12.45], 0]],
           open: [[[25.2, 12.45], [6, 12.45], 0]]
         }
       ]
@@ -96,10 +98,13 @@ export const BATHROOM: Environment = {
   },
   props: [
     // The tub: front and back, both ends, its rounded rim, taps, and the drain.
-    { shape: 'box', x: (TUB[0] + TUB[2]) / 2, y: 12.2, w: TUB[2] - TUB[0], d: 0.34, h: RIM - 0.03, colour: WHITE, look: 'gloss' },
+    { shape: 'box', x: (SLOPE + TUB[2]) / 2, y: 12.2, w: TUB[2] - SLOPE, d: 0.34, h: RIM - 0.03, colour: WHITE, look: 'gloss' },
+    beam([TUB[0], 12.2, 0.2], [SLOPE, 12.2, 1], 0.34, 0.5, { colour: WHITE, look: 'gloss' }),
+    { shape: 'box', x: (TUB[0] + SLOPE) / 2, y: 12.2, w: SLOPE - TUB[0], d: 0.34, h: 0.44, colour: WHITE, look: 'gloss' },
+    { shape: 'box', x: (TUB[0] + SLOPE) / 2, y: 13.08, w: SLOPE - TUB[0], d: 0.12, h: 0.9, colour: WHITE, look: 'gloss' },
     { shape: 'box', x: (TUB[0] + TUB[2]) / 2, y: 18.5, w: TUB[2] - TUB[0], d: 0.8, h: RIM, colour: WHITE, look: 'gloss' },
-    { shape: 'box', x: 6.62, y: 15.4, w: 0.36, d: 6.2, h: 0.9, colour: WHITE, look: 'gloss' },
-    { shape: 'cylinder', axis: 'x', x: (TUB[0] + TUB[2]) / 2, y: 12.06, z: RIM - 0.17, w: TUB[2] - TUB[0], d: 0.18, h: 0.18, colour: 0xffffff, look: 'gloss' },
+    { shape: 'box', x: 6.62, y: 15.8, w: 0.36, d: 5.4, h: 0.62, colour: WHITE, look: 'gloss' },
+    { shape: 'cylinder', axis: 'x', x: (SLOPE + TUB[2]) / 2, y: 12.06, z: RIM - 0.17, w: TUB[2] - SLOPE, d: 0.18, h: 0.18, colour: 0xffffff, look: 'gloss' },
     { shape: 'cylinder', x: 11, y: 15.5, z: 0.19, w: 0.7, d: 0.7, h: 0.025, colour: 0x6b7178, look: 'metal' },
     { shape: 'cylinder', x: 17, y: 18.4, z: RIM, w: 0.3, d: 0.3, h: 1.3, colour: STEEL, look: 'metal' },
     { shape: 'cylinder', axis: 'y', x: 17, y: 17.7, z: RIM + 1.1, w: 0.26, d: 1.7, h: 0.26, colour: STEEL, look: 'metal' },

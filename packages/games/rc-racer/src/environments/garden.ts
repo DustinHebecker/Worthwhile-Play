@@ -12,7 +12,7 @@ import type { Environment, Prop } from './types';
 const SPRINKLER: Vec2 = [27.6, 10.4];
 const circle = (r: number): Vec2[] => Array.from({ length: 36 }, (_, i) => [SPRINKLER[0] + Math.cos((i * Math.PI) / 18) * r, SPRINKLER[1] + Math.sin((i * Math.PI) / 18) * r]);
 const POND: Vec2 = [24, 21];
-const molehill: readonly Prop[] = [{ shape: 'heap', x: 0, y: 0, z: -0.05, w: 1.1, d: 1.1, h: 0.62, colour: 0x6b4a2f, look: 'earth' }, { shape: 'heap', x: 0.5, y: 0.3, w: 0.3, d: 0.26, h: 0.12, colour: 0x7a5636, look: 'earth' }];
+const molehill: readonly Prop[] = [{ shape: 'heap', x: 0, y: 0, z: -0.05, w: 1, d: 1, h: 0.58, colour: 0x6b4a2f, look: 'earth' }, { shape: 'heap', x: 0.5, y: 0.3, w: 0.3, d: 0.26, h: 0.12, colour: 0x7a5636, look: 'earth' }];
 const splash: readonly Prop[] = [
   { shape: 'cylinder', x: 0, y: 0, w: 1.7, d: 1.7, h: 0.014, colour: 0x9fcfe0, look: 'water' },
   ...row(8, (i): Prop => ({ shape: 'sphere', x: Math.cos(i * 0.8) * (0.25 + (i % 3) * 0.2), y: Math.sin(i * 0.8) * (0.25 + (i % 3) * 0.2), z: 0.1 + (i % 4) * 0.12, w: 0.07, d: 0.07, h: 0.07, colour: 0xd9eef8, look: 'glass' }), 0, 0)
@@ -63,9 +63,9 @@ export const GARDEN: Environment = {
         [3.8, 3.6, 3.4]
       ],
       widths: [[[12, 3.6], 4.6], [[26, 3.6], 4.6], [[32, 12], 3.4], [[24, 16], 2.8], [[14, 21], 3.6], [[11, 15], 3], [[3.8, 7.4], 3.6]],
-      open: [[[12, 3.6], [11.7, 3.6], 0]],
+      open: [[[12, 3.6], [12, 3.6], 0]],
       kicks: [[[23.6, 3.6], 0.85], [[11, 16.4], 0.85]],
-      obstacles: [[[17.6, 3.6], 0.9, 0.46], [[19.8, 3.6], -0.8, 0.46], [[15.4, 21], 0.55, 0.46]],
+      obstacles: [[[17.2, 3.6], 1, 0.42], [[20.6, 3.6], -1, 0.42], [[15.4, 21], 0.7, 0.42]],
       movers: [
         { path: circle(4.4), loop: true, period: 430, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },
         { path: circle(4.4), loop: true, period: 430, phase: 215, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },

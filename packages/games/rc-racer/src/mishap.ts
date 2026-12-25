@@ -4,7 +4,7 @@
  * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
  */
 import type { CarBody } from './physics';
-import { besideAt, heightAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
+import { besideAt, heightAt, middleAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
 
 /** A car that fell lies there for this long, then it stands on the road again. */
 export const OUT_TICKS = 54;
@@ -45,7 +45,8 @@ export function whereIs(track: CompiledTrack, x: number, y: number, part?: Windo
   const open = (off > 0 ? track.openLeft : track.openRight)[i];
   // Below a raised road, behind a barrier or far away nobody gets back alone.
   if (level > FALL_HEIGHT || !open || over > track.verge * VERGE) return { place: 'lost', level: level > FALL_HEIGHT ? 0 : level };
-  return { place: 'beside', level };
+  // Smoothly along a slope: from sample to sample it would be a flight of steps nobody gets up. (Earlier layouts keep theirs.)
+  return { place: 'beside', level: track.paced ? middleAt(track, x, y, part) : level };
 }
 
 /** Length of road before the next gate on which a car can be set down, in samples (0.1 m). */

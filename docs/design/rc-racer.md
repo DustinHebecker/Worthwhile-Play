@@ -765,12 +765,20 @@ small things on both sides). New scenery on the same recipe drives the same.
   `whirls` (moving ground), `kick` (springs), `movers`, `verge`, `crossing`, `ways`.
 - **Another way round** is a complete track of its own that shares the ground until it leaves (`layTrack` makes it from the corners that differ).
   Gates keep their numbers, so laps, places and saves need nothing new but `way` in the car. Barriers are taken away where two roads share the
-  ground. Whoever falls off starts again before the fork. Measured with the reference driver a short cut gains 0–4 s of a lap of 15–27 s when it goes
-  well.
+  ground. Whoever falls off starts again before the fork. Measured with the reference driver, everything moving, a short cut gains about 0.3–1.8 s of
+  a lap of 15–26 s when it goes well; in the bathroom, on the street and in the attic the quick driver even loses up to 1.2 s, because it does not
+  brake before the landing.
 - **Honest about them**: the track choice says that there are hidden short cuts; the mini map does not show them. Computer drivers do not take them on
   purpose. They only use them if they slide into one.
 - **What moves follows the race clock** (`movers.ts`, pure): nothing about it is saved, a resumed race goes on exactly, and everybody can learn
-  the rhythm. Nothing crushes: things push, and a pinned car is let through. Computer drivers look ahead and brake.
+  the rhythm. Nothing crushes: things push, and a pinned car is let through. Computer drivers look ahead, go past on the side with room, else
+  brake.
+- **Computer drivers on the new tracks only** (`paced`): they count the ground into their pace, look further ahead the faster they go, take back the
+  wheel in time, back off from what they stand against, and turn round where they face the wrong way. On the earlier layouts they drive bit for bit as
+  before, so races saved there go on unchanged.
+- **Levels stay apart**: easy takes 9–16 % longer than hard on every track. The slow test asks for at least 7 %, and for medium at least 1.5 % away
+  from both. Wide roads had nearly closed the gap, because the drivers wove on them.
+- **Ground notice**: the usual ground of a track is named for the first five seconds, afterwards only where it changes or beside the road.
 - **No waiting games**: a train is over a crossing within two seconds, presses leave a way open beside them; only the short cut through the mill has to
   be timed.
 - **Pictures for the track choice** draw turned and leaning things, the bucket, toilet and basin, and what moves; the digger is recognisable there too.
@@ -778,5 +786,6 @@ small things on both sides). New scenery on the same recipe drives the same.
 - **Tests**: a prop may stand on no road and on no other way (turned and leaning things by their real outline); no two places share their special
   features; what moves never pushes a car through a barrier; every short cut can be driven by every car.
 - **Found on the way**: a press could push a car through a barrier (barriers now have the last word); on tracks without anything to fall from, a car
-  that backed out of its stretch could leave the world.
+  that backed out of its stretch could leave the world; a fall right before the finish line could repeat for ever; oil dropped on a wide verge made the
+  saved race invalid.
 - **Not checked**: frame rate on real phones. The kids' room and the field are the heaviest.

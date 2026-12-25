@@ -225,6 +225,8 @@ export interface CompiledTrack {
   readonly bowl: readonly number[];
   readonly flow: readonly number[];
   readonly flowing: boolean;
+  /** Computer drivers count the ground into their pace here (not on the earlier layouts, whose saved races must go on exactly). */
+  readonly paced: boolean;
   readonly whirls: readonly WhirlDef[];
   readonly movers: readonly MoverDef[];
   readonly verge: number;
@@ -490,6 +492,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     bowl: tilts(def.bowls, m),
     flow: tilts((def.flows ?? []).map((f) => ({ ...f, tan: f.v })), m),
     flowing: (def.flows?.length ?? 0) > 0,
+    paced: def.widths !== undefined,
     whirls: def.whirls ?? [],
     movers: def.movers ?? [],
     verge: def.verge ?? 1,
@@ -630,7 +633,8 @@ export function wayAt(track: CompiledTrack, way: number, x: number, y: number, n
     if (!w) return 0;
     const here = over(w.track);
     if (here.i < w.from || here.i >= w.to) return 0;
-    return here.by > 0 && over(track).by <= 0 ? 0 : way;
+    // Beside its own it belongs to the road it is nearer to: on a lawn one can leave either anywhere.
+    return here.by > 0 && over(track).by < here.by ? 0 : way;
   }
   if (!track.ways.length || over(track).by <= 0) return 0;
   return (
@@ -731,6 +735,13 @@ export function heightAt(track: CompiledTrack, x: number, y: number, part?: Wind
   if (tan === 0 && bowl === 0) return level;
   const { off } = besideAt(track, x, y, part);
   return level + bankAt(tan, off, mix(track.half)) + bowlAt(bowl, off, mix(track.half));
+}
+
+/** Height of the road's middle beside (x, y), even between the samples: what the ground next to an open road rises with. */
+export function middleAt(track: CompiledTrack, x: number, y: number, part?: Window): number {
+  const { i, f } = along(track, x, y, part);
+  const a = at(track.height, i);
+  return a + (at(track.height, i + 1) - a) * f;
 }
 
 /** How steeply a gutter rises towards the left where a car is. */

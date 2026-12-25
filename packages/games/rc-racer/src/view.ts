@@ -99,6 +99,9 @@ interface Held {
   brake: boolean;
 }
 
+/** Ticks after which the road's own ground is no longer news. */
+const FAMILIAR = 5 / DT;
+
 export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInstance<RaceState> {
   const { root, t } = context;
   const makeRenderer = deps.createRenderer ?? createRaceRenderer;
@@ -412,6 +415,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const part = windowOf(track, me.nextGate);
     const [bx, by] = track.belts.length ? groundVelocity(track, me.x, me.y, part) : [0, 0];
     const ground = bx || by ? 'belt' : (softAt(track, state.tick, me.x, me.y) ?? surfaceAt(track, me.x, me.y, part));
+    // What the road is made of all along is named at the start; after that only what differs from it, and the ground beside the road.
+    const usual = ground === track.base && state.tick > FAMILIAR && whereIs(track, me.x, me.y, part).place !== 'beside';
     const holding = playerOf(state).boost.held;
     if ((boosterEl.dataset.kind ?? '') !== (holding ?? '')) {
       boosterEl.dataset.kind = holding ?? '';
@@ -437,7 +442,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     placeEl.textContent = state.mode === 'race' ? t('hud.place', { place: playerPlace(state), count: state.cars.length }) : '';
     // Any surface but the smooth reference floor is named, with how it drives (text, not only its colour).
     surfaceEl.textContent = ground === 'floor' ? '' : t(`surface.${ground}`);
-    surfaceEl.hidden = ground === 'floor';
+    surfaceEl.hidden = ground === 'floor' || usual;
   };
   const renderTools = () => {
     cameraBtn.textContent = t('button.camera', { name: t(`camera.${camera}`) });

@@ -81,21 +81,21 @@ export const STREET: Environment = {
         [3.8, 17.4, 2.2],
         [3.8, 3, 2.2]
       ],
-      widths: [[[18.6, 3], 3], [[27, 3], 3], [[31, 6.4], 2.6], [[24, 13], 2.8], [[21.6, 17.4], 2.8], [[13.4, 21.9], 3.4], [[6, 17.4], 2.8], [[3.8, 12.8], 4.6], [[3.8, 7.6], 4.6], [[7, 3], 3]],
+      widths: [[[18.6, 3], 3], [[27, 3], 3], [[31, 6.4], 2.6], [[24, 13], 2.8], [[21.6, 17.4], 2.8], [[13.4, 21.9], 3.9], [[6, 17.4], 2.8], [[3.8, 12.8], 4.6], [[3.8, 7.6], 4.6], [[7, 3], 3]],
       // The square lies higher; its steps go down one by one.
       heights: [[[31, 4.8], 0], [[31, 8], 0.91], [[24, 11.6], 0.91], ...Array.from({ length: STEPS }, (_, i): [Vec2, number][] => [[[24, 11.7 + i * 0.4], 0.91 - i * 0.13], [[24, 11.7 + i * 0.4], 0.78 - i * 0.13]]).flat()],
       bowls: [[[3.8, 14], [3.8, 6.4], 0.5]],
       open: [[[28.6, 9.8], [26.4, 9.8], 1]],
-      movers: [0, 1, 2].map((i) => ({ path: ROUND, loop: true, period: 1560, phase: i * 520, parts: CAR })),
+      movers: [0, 1, 2].map((i) => ({ path: ROUND, loop: true, period: 1410, phase: i * 470, parts: CAR })),
       pads: [[[23.4, 3], 'turbo', 'rocket', 'oil'], [[27.4, 9.8], 'spikes', 'turbo', 'rocket'], [[5.8, 17.4], 'tape', 'spring', 'turbo'], [[9, 3], 'fan', 'oil', 'bumper']],
       ways: [
         {
           // Straight over the island: a flight of slabs up, over the basin of the fountain, down again.
           instead: [4, 7],
           corners: [],
-          widths: [[[19, 17.4], 2.6], [[16.4, 17.4], 1.3], [[10.6, 17.4], 1.3], [[8, 17.4], 2.6]],
-          heights: [[[16.4, 17.4], 0], [[14.4, 17.4], 0.52], [[14.4, 17.4], 0], [[12.8, 17.4], 0], [[12.8, 17.4], 0.26], [[10.8, 17.4], 0]],
-          pits: [[[14.3, 17.4], [12.8, 17.4]]]
+          widths: [[[19, 17.4], 2.6], [[16.4, 17.4], 1.5], [[10.6, 17.4], 1.5], [[8, 17.4], 2.6]],
+          heights: [[[16.4, 17.4], 0], [[14.4, 17.4], 0.58], [[14.4, 17.4], 0], [[13, 17.4], 0], [[13, 17.4], 0.24], [[10.8, 17.4], 0]],
+          pits: [[[14.3, 17.4], [13, 17.4]]]
         }
       ]
     })
@@ -121,7 +121,7 @@ export const STREET: Environment = {
     // The island: a ring of stone, lawn, and the fountain in the middle.
     { shape: 'cylinder', x: HUB[0], y: HUB[1], w: 5.6, d: 5.6, h: 0.02, colour: 0x79a352, look: 'grass' },
     { shape: 'cylinder', x: HUB[0], y: HUB[1], w: 2.1, d: 2.1, h: 0.03, colour: 0x6fb6d0, look: 'water' },
-    ...Array.from({ length: 18 }, (_, i): Prop => ({ shape: 'box', x: HUB[0] + Math.cos((i * Math.PI) / 9) * 1.15, y: HUB[1] + Math.sin((i * Math.PI) / 9) * 1.15, w: 0.2, d: 0.4, h: 0.24, colour: 0xd6d2c6, look: 'concrete', rot: (i * Math.PI) / 9 })).filter((p) => Math.abs(p.y - HUB[1]) > 0.72),
+    ...Array.from({ length: 18 }, (_, i): Prop => ({ shape: 'box', x: HUB[0] + Math.cos((i * Math.PI) / 9) * 1.15, y: HUB[1] + Math.sin((i * Math.PI) / 9) * 1.15, w: 0.2, d: 0.4, h: 0.24, colour: 0xd6d2c6, look: 'concrete', rot: (i * Math.PI) / 9 })).filter((p) => Math.abs(p.y - HUB[1]) > 0.86),
     ...[-1, 1].flatMap((s): Prop[] => [
       { shape: 'cylinder', x: HUB[0], y: HUB[1] + s * 0.86, w: 0.24, d: 0.24, h: 0.7, colour: 0xd6d2c6, look: 'concrete' },
       { shape: 'cylinder', x: HUB[0], y: HUB[1] + s * 0.86, z: 0.7, w: 0.06, d: 0.06, h: 0.9, colour: 0xd9eef8, look: 'glass' },

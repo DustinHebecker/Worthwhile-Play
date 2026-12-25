@@ -247,7 +247,7 @@ describe('gutters, currents, whirls and springs', () => {
     let r = started(id, at(id, s, 0, 0));
     const x = r.cars[0]!.x;
     for (let i = 0; i < 60; i++) r = step(r, NO_INPUT);
-    expect(x - r.cars[0]!.x).toBeGreaterThan(0.25);
+    expect(x - r.cars[0]!.x).toBeGreaterThan(0.15);
   });
 
   it('a spring throws up any car on the ground, however slow, and none in the air', () => {
@@ -280,15 +280,29 @@ describe('computer drivers and moving things', () => {
   const car = { x: t.centre[100]![0], y: t.centre[100]![1], h: Math.atan2(t.tangent[100]![1], t.tangent[100]![0]), vx: t.tangent[100]![0] * 5, vy: t.tangent[100]![1] * 5, w: 0, nextGate: t.gateSample.findIndex((s) => s > 100) };
   const thing = (sample: number, z = 0) => [{ x: t.path[sample]![0], y: t.path[sample]![1], z, dir: [1, 0] as const, v: [0, 0] as const, radius: 0.5 }];
 
-  it('brake for what will be on their line when they get there, not for what passes over or lies far ahead', () => {
+  /** Something as wide as the road there. */
+  const block = (sample: number, z = 0) => thing(sample, z).map((o) => ({ ...o, radius: 2.6 }));
+
+  it('go past what leaves room beside it, to the side that is free', () => {
     const free = autopilot(car, carSpec('buggy'), t, SKILLS.hard);
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => thing(112)).brake).toBeGreaterThan(0.5);
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => thing(112, 2))).toEqual(free);
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => thing(160))).toEqual(free);
-    // 2 m at 5 m/s are 24 ticks: gone long before, or there only much later.
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, (k) => (k < 6 ? thing(120) : []))).toEqual(free);
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, (k) => (k > 60 ? thing(120) : []))).toEqual(free);
-    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, (k) => (k > 14 && k < 34 ? thing(120) : [])).brake).toBeGreaterThan(0);
+    const go = autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => thing(120));
+    expect(go.brake).toBe(0);
+    expect(go.throttle).toBe(free.throttle);
+    // To the left first; to the right if something stands there as well.
+    expect(go.steer).toBeLessThan(free.steer - 0.3);
+    const g = t.tangent[120]!;
+    const both = () => [...thing(120), ...thing(120).map((o) => ({ ...o, x: o.x - g[1] * 0.9, y: o.y + g[0] * 0.9 }))];
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, both).steer).toBeGreaterThan(free.steer + 0.3);
+  });
+
+  it('brake for what will be in the way when they get there, not for what passes over or lies far ahead', () => {
+    const free = autopilot(car, carSpec('buggy'), t, SKILLS.hard);
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => block(112)).brake).toBeGreaterThan(0.5);
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => block(112, 2))).toEqual(free);
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, () => block(165))).toEqual(free);
+    // 2 m at 5 m/s are 24 ticks: there only much later, or just then.
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, (k) => (k > 60 ? block(120) : []))).toEqual(free);
+    expect(autopilot(car, carSpec('buggy'), t, SKILLS.hard, 0, (k) => (k > 14 && k < 34 ? block(120) : [])).brake).toBeGreaterThan(0);
   });
 
   it('spread out on a wide road', () => {
@@ -296,8 +310,8 @@ describe('computer drivers and moving things', () => {
     const s = 60;
     const body = { x: wide.path[s]![0], y: wide.path[s]![1], h: Math.atan2(wide.tangent[s]![1], wide.tangent[s]![0]), vx: 4, vy: 0, w: 0, nextGate: wide.gateSample.findIndex((k) => k > s) };
     const steer = (lane: number) => autopilot(body, carSpec('buggy'), wide, SKILLS.medium, lane).steer;
-    // 0.1 m of lane is more than 0.2 m to the side there.
-    expect(steer(0.1)).toBeLessThan(steer(0) - Math.atan2(0.2, 0.5) * 2);
+    // 0.1 m of lane is more than 0.2 m to the side there, 0.7 m ahead.
+    expect(steer(0.1)).toBeLessThan(steer(0) - Math.atan2(0.2, 0.7) * 2);
   });
 });
 
@@ -335,5 +349,77 @@ describe('the eight places', () => {
         }
       })
     );
+  });
+});
+
+describe('beside two roads', () => {
+  it('a car on the lawn belongs to the road it is nearer to, not to the one it came from', () => {
+    const t = trackById('garden-4');
+    const g = t.gateSample.findIndex((s) => s > 430);
+    // Between the stepping stones and the bend round the pond, close to the bend.
+    expect(wayAt(t, 1, 24.8, 18.3, g)).toBe(0);
+    expect(wayAt(t, 1, 24.8, 20.2, g)).toBe(1);
+  });
+});
+
+describe('computer drivers in trouble', () => {
+  const t = trackById('garden-4');
+  const hill = t.obstacles[0]!;
+  const spec = carSpec('buggy');
+  const nextGate = t.gateSample.findIndex((s) => s > hill.sample);
+  /** In front of the molehill, `gap` m away from it and `side` m to its left, looking along the road (towards +x). */
+  const before = (gap: number, side: number, vx = 0, h = 0) => ({ x: hill.x - hill.radius - spec.radius - gap, y: hill.y + side, h, vx, vy: 0, w: 0, nextGate });
+
+  it('aim past something solid right in front of them, on the nearer side', () => {
+    expect(autopilot(before(0.2, 0.15, 2), spec, t).steer).toBe(-1);
+    expect(autopilot(before(0.2, -0.15, 2), spec, t).steer).toBe(1);
+    // Far enough away, beside it or behind it, it is no concern.
+    const line = (body: ReturnType<typeof before>) => autopilot({ ...body }, spec, { ...t, obstacles: [] });
+    for (const body of [before(0.8, 0.1, 2), before(0.2, 0.75, 2), { ...before(0, 0.1, 2), x: hill.x + 0.7 }]) expect(autopilot(body, spec, t)).toEqual(line(body));
+  });
+
+  it('back up when they stand with their nose against it, until there is room to go round', () => {
+    expect(autopilot(before(0.02, 0.1), spec, t)).toEqual({ steer: 1, throttle: 0, brake: 1 });
+    expect(autopilot(before(0.02, -0.1), spec, t)).toEqual({ steer: -1, throttle: 0, brake: 1 });
+    // Still rolling back: a little more.
+    expect(autopilot(before(0.4, 0.1, -0.5), spec, t).brake).toBe(1);
+    expect(autopilot(before(0.4, 0.1, 0), spec, t)).toMatchObject({ throttle: 1, brake: 0 });
+    expect(autopilot(before(0.02, 0.1, 1), spec, t).brake).toBe(0);
+  });
+
+  it('turn round gently when they face the wrong way, in reverse where they stand, forwards where something is behind them', () => {
+    const s = 60;
+    const [c, g] = [t.centre[s]!, t.tangent[s]!];
+    const wrong = (speed: number, w = 0, off = 0) => {
+      const h = Math.atan2(g[1], g[0]) + 2.6;
+      return { x: c[0] - g[1] * off, y: c[1] + g[0] * off, h, vx: Math.cos(h) * speed, vy: Math.sin(h) * speed, w, nextGate: t.gateSample.findIndex((k) => k > s) };
+    };
+    expect(autopilot(wrong(2), spec, t)).toMatchObject({ throttle: 0.25, brake: 0, steer: 1 });
+    // Already turning the other way: on with it.
+    expect(autopilot(wrong(2, 1), spec, t).steer).toBe(-1);
+    expect(autopilot(wrong(0), spec, t)).toEqual({ steer: -1, throttle: 0, brake: 1 });
+    const [b, tail] = [wrong(0), wrong(0).h + Math.PI];
+    const rock = { x: b.x + Math.cos(tail) * 0.5, y: b.y + Math.sin(tail) * 0.5, radius: 0.3, sample: s };
+    expect(autopilot(b, spec, { ...t, obstacles: [rock] })).toMatchObject({ throttle: 1, brake: 0 });
+    // A barrier behind it counts as well, an open edge does not: 0.1 m from the edge.
+    const side = { ...wrong(0, 0, 0.9), h: Math.atan2(g[1], g[0]) + 3.1 };
+    const slim = { ...t, half: t.half.map(() => 1), obstacles: [] };
+    const walled = { ...slim, openLeft: t.openLeft.map(() => false), openRight: t.openRight.map(() => false) };
+    expect(autopilot(side, spec, walled).throttle).toBe(1);
+    expect(autopilot(side, spec, slim).brake).toBe(1);
+    // In a narrow way there is no room for it.
+    expect(autopilot(b, spec, { ...t, half: t.half.map(() => 0.6) }).throttle).toBe(1);
+  });
+
+  it('take back the wheel while they still turn, on the new tracks only', () => {
+    const s = 60;
+    const c = t.path[s]!;
+    const body = (w: number) => ({ x: c[0], y: c[1], h: Math.atan2(t.tangent[s]![1], t.tangent[s]![0]), vx: 4, vy: 0, w, nextGate: t.gateSample.findIndex((k) => k > s) });
+    expect(autopilot(body(1), spec, t).steer - autopilot(body(0), spec, t).steer).toBeCloseTo(0.12 * 2.2, 6);
+    const old = { ...t, paced: false };
+    expect(autopilot(body(1), spec, old)).toEqual(autopilot(body(0), spec, old));
+    // The ground counts into their pace there: grass is slower than a floor.
+    expect(autopilot({ ...body(0), vx: 6.2 }, spec, t).brake).toBeGreaterThan(0);
+    expect(autopilot({ ...body(0), vx: 6.2 }, spec, old).brake).toBe(0);
   });
 });

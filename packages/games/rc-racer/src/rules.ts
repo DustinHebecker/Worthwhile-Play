@@ -391,6 +391,8 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   );
   for (const p of track.movers.length ? solidParts(track, state.tick + 1) : [])
     cars.forEach((c, i) => {
+      // Behind the results the player's car rolls on undisturbed.
+      if (rolling && i === 0) return;
       if (!((c.out ?? 0) > 0) && touches(p, (levels[i] as number) + c.boost.z) && bump(c, radii[i] as number, p)) {
         // Whatever pushes a car, the barriers have the last word.
         const r = radii[i] as number;
@@ -497,7 +499,8 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: track.walls }).walls : track.walls, dt);
     // Off the track through an opening it is gone, too.
     const b = track.bounds;
-    if (!moved || moved.x < b.minX - 1 || moved.x > b.maxX + 1 || moved.y < b.minY - 1 || moved.y > b.maxY + 1) return [];
+    const spare = around(track);
+    if (!moved || moved.x < b.minX - spare || moved.x > b.maxX + spare || moved.y < b.minY - spare || moved.y > b.maxY + spare) return [];
     if (moved.g !== undefined) moved.g = gateAfter(track, nearestSample(track, moved.x, moved.y, windowOf(track, moved.g)));
     const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i) && !c.out && sameLayer(track, c, moved));
     if (hit >= 0) {
@@ -563,8 +566,9 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
   if (c.out === 1 && c.way) {
     // Another way is a risk: whoever comes off it starts again on the road before the fork.
     const { leaves } = main.ways[c.way - 1] as CompiledTrack['ways'][number];
-    const g = main.gateSample[c.nextGate] as number;
-    c.nextGate = g > leaves ? gateAfter(main, leaves) : c.nextGate;
+    // The line counts as the end of the lap here: whoever has only that gate left passes those behind the fork again, too.
+    const g = (main.gateSample[c.nextGate] as number) || main.centre.length;
+    if (g > leaves) c.nextGate = gateAfter(main, leaves);
     putDown(main, c, leaves - BEFORE_FORK);
     delete c.way;
     c.boost = { ...NO_BOOST, held: c.boost.held };
@@ -654,6 +658,9 @@ function validBoost(b: unknown): boolean {
   return finite(b.z, 4) && b.z >= 0 && finite(b.vz, 10);
 }
 
+/** How far outside the track's bounds oil and rockets may be, m: a car can use a booster on the verge. */
+const around = (track: CompiledTrack): number => (track.paced ? track.verge + 1.5 : 1);
+
 /** How far outside the track's bounds a car may be, m: one that flew off an edge comes down there. */
 const EDGE = 6;
 
@@ -704,7 +711,8 @@ export function isValidState(value: unknown): value is RaceState {
     const pads = value.pads;
     if (!Array.isArray(pads) || pads.length !== (value.pickups === 'off' ? 0 : track.pads.length) || !pads.every((p) => int(p, 0, PAD_RESPAWN))) return false;
     const b = track.bounds;
-    const inside = (o: Record<string, unknown>) => finite(o.x) && finite(o.y) && o.x >= b.minX - 1 && o.x <= b.maxX + 1 && o.y >= b.minY - 1 && o.y <= b.maxY + 1;
+    const spare = around(track);
+    const inside = (o: Record<string, unknown>) => finite(o.x) && finite(o.y) && o.x >= b.minX - spare && o.x <= b.maxX + spare && o.y >= b.minY - spare && o.y <= b.maxY + spare;
     const gateOk = (g: unknown) => g === undefined || int(g, 0, track.gates.length - 1);
     const oil = value.oil;
     if (!Array.isArray(oil) || oil.length > 64 || !oil.every((o) => isObj(o) && inside(o) && int(o.t, 1, OIL_TICKS) && gateOk(o.g) && (o.tape === undefined || o.tape === true))) return false;
