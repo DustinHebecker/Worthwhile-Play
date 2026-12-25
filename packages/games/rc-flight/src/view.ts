@@ -6,6 +6,7 @@
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
+import { audioConstructor, createFlightAudio, SOUND_LEVELS, type SoundLevel } from './audio';
 import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
 import { length, sub } from './math';
@@ -16,6 +17,7 @@ import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW
 import { REASONS, total, worth, type Figure } from './figures';
 import { circle, COUNTDOWN, endFlight, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, type FlightState } from './rules';
 import { bestOf, bestShow, readBest, readSetup, setupOf, withShow, withTime, type Best, type Setup } from './setup';
+import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import './styles.css';
 
@@ -26,6 +28,8 @@ export interface FlightDeps {
   readonly createRenderer?: typeof createFlightRenderer;
   readonly schedule?: (fn: (now: number) => void) => number;
   readonly cancel?: (id: number) => void;
+  /** Constructor of the audio context (default: the browser's). */
+  readonly audio?: ReturnType<typeof audioConstructor>;
 }
 /** Ticks between saves in flight (2 s). */
 export const SAVE_EVERY = 2 * HZ;
@@ -95,6 +99,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let camera: CameraMode = pref('camera', CAMERAS, 'chase');
   let quality: QualityPref = pref('quality', QUALITIES, 'auto');
   let touch = coarse();
+  let soundLevel: SoundLevel = pref('sound', SOUND_LEVELS, 'normal');
+  /** What M brings back. */
+  let louder: SoundLevel = soundLevel === 'off' ? 'normal' : soundLevel;
+  const audio = createFlightAudio(deps.audio ?? audioConstructor(), soundLevel);
+  const ears = (): Ears => (camera === 'pilot' ? 'pilot' : 'aircraft');
 
   /* ---------- Sticks ---------- */
   const held = new Set<Held>();
@@ -217,7 +226,19 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   });
   const viewIcon = icon('camera-icon', '◉', t('button.view', { name: t(`camera.${camera}`) }), () => cameraBtn.click());
   overlay.before(h('div', { class: 'wp-rcf__icons' }, pauseIcon, viewIcon, fullIcon));
-  const tools = h('div', { class: 'wp-rcf__tools' }, cameraBtn, qualityBtn);
+  const setSound = (next: SoundLevel) => {
+    soundLevel = next;
+    if (next !== 'off') louder = next;
+    context.preferences?.set('sound', soundLevel);
+    audio.setLevel(soundLevel);
+    // Inside a press: a short sound tells how loud it is now.
+    audio.wake();
+    audio.play([{ id: 'gate', level: 1 }]);
+    if (!shouldRun()) setTimeout(() => !shouldRun() && audio.rest(), 700);
+    if (!inMenu) renderTools();
+  };
+  const soundBtn = button('sound', '', () => setSound(SOUND_LEVELS[(SOUND_LEVELS.indexOf(soundLevel) + 1) % SOUND_LEVELS.length] as SoundLevel));
+  const tools = h('div', { class: 'wp-rcf__tools' }, cameraBtn, qualityBtn, soundBtn);
   const full = createFullScreen(stage, (active, byBrowser) => {
     const label = t(active ? 'button.exitFullscreen' : 'button.fullscreen');
     fullIcon.setAttribute('aria-label', label);
@@ -249,6 +270,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     },
     { id: 'camera', legend: t('option.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('option.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
+    { id: 'sound', legend: t('option.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
     { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
   ];
   const menuView = createMenu({
@@ -307,6 +329,12 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
   observer?.observe(canvasBox);
+  /** The motor's real throttle: the assistance adds to the lever. */
+  const pull = (s: FlightState): number => {
+    if (s.phase !== 'flying') return 0;
+    const wind = windAt(placeOf(s.place), s.body.p, s.clock * DT, s.seed);
+    return after ? 0.45 : assisted(planeOf(s.plane), s.body, sticks, s.assist, wind).throttle;
+  };
   const draw = () => {
     const s = shown();
     const place = placeOf(s.place);
@@ -380,6 +408,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     viewIcon.setAttribute('aria-label', cameraBtn.textContent);
     viewIcon.title = cameraBtn.textContent;
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
+    soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
     pauseIcon.hidden = !canPause() || paused;
   };
   let overlayKey = '';
@@ -508,6 +537,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     prevRivals = before.rivals;
     sticks = readSticks();
     state = step(state, sticks);
+    audio.play(soundsBetween(before, state, ears()));
     // Set back after a crash: a jump, not a flight there.
     if (length(sub(state.body.p, before.body.p)) > 2) {
       prev = state.body;
@@ -559,11 +589,13 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       }
     }
     judge(dt);
+    if (resumeIn === 0) audio.update(frameOf(shown(), pull(shown()), ears()));
     renderHud();
     renderTools();
     renderOverlay();
     draw();
     if (shouldRun()) frame = schedule(tick);
+    else if (!paused) audio.rest();
   };
   const run = () => {
     if (frame || !shouldRun()) return;
@@ -585,6 +617,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   const throwIt = () => {
     if (state.phase !== 'ready' || inMenu) return;
+    audio.wake();
     state = launch(state, COUNTDOWN);
     context.requestSave();
     renderAll();
@@ -595,6 +628,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (paused || !canPause()) return;
     paused = true;
     resumeIn = 0;
+    audio.rest();
     stop();
     clearHeld();
     context.requestSave();
@@ -605,6 +639,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const unpause = () => {
     if (!paused) return;
     fillScreen();
+    audio.wake();
     paused = restored = false;
     // Hands and eyes need a moment before an aircraft in the air moves on.
     if (state.phase === 'flying') resumeIn = RESUME_SECONDS;
@@ -635,6 +670,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   const finish = () => {
     if (state.phase === 'finished') return;
+    audio.rest();
     stop();
     paused = false;
     state = endFlight(state);
@@ -669,6 +705,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     } else if (letter === 'c') {
       cameraBtn.click();
       e.preventDefault();
+    } else if (letter === 'm') {
+      setSound(soundLevel === 'off' ? louder : 'off');
+      e.preventDefault();
     } else if (letter === 'f') {
       fullIcon.click();
       e.preventDefault();
@@ -684,8 +723,13 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   const onBlur = () => clearHeld();
   const onVisibility = () => {
-    if (document.hidden) pauseFlight();
-    else run();
+    if (document.hidden) {
+      pauseFlight();
+      audio.rest();
+    } else {
+      if (after) audio.wake();
+      run();
+    }
   };
   root.addEventListener('keydown', onKeyDown);
   root.addEventListener('keyup', onKeyUp);
@@ -701,6 +745,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     prev = state.body;
     prevRivals = state.rivals;
     after = null;
+    audio.rest();
+    audio.setScene(state.place, state.plane);
     circled = 0;
     bestBefore = state.phase !== 'finished' ? null : state.mode === 'stunt' ? bestShow(best, state.place) : hasFinished(state) ? bestOf(best, state) : null;
     lever = state.throttle;
@@ -749,6 +795,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('gamepaddisconnected', onPadGone);
       document.removeEventListener('visibilitychange', onVisibility);
+      audio.dispose();
       renderer?.dispose();
       renderer = null;
       clear(root);

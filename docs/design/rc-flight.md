@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound in review. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)
@@ -192,3 +192,20 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
 
 **Tests**: figures by numbers and flown by hand, bends and waves give none, points never fall (property); start line, ranking, set-down, race flown
 to the end; all pilots come home with every aircraft at every skill, and quicker skills are quicker (slow test).
+
+## 15. Sound as built (2026-12-25)
+
+- **All computed** with Web Audio, no recordings. `sound.ts` (pure) tells from two ticks what happened and how propellers and air sound;
+  `audio.ts` makes it audible. Rules and saves know nothing of it.
+- **Not a drone.** A propeller is noise that swells with every blade, with a soft hum under it, one per aircraft, wavering a little. Trainer: slow
+  soft flutter. Aerobat: growls when it pulls. Glider: mostly wind, a whistle, a whispering propeller. With the lever at zero the propeller
+  is silent in every aircraft.
+- **Air tells something**: louder and brighter with speed, louder close to a wall, a shudder in a stall.
+- **Others** are heard by side and distance, higher when coming and lower when going. In the view of the pilot on the ground the ears stand there, too.
+- **Events**: countdown, throw, gate, last gate, figure, landing, edge of the area, the three kinds of mishap. Hollow foam, nothing bursts.
+- **Never needed**: each has its text or picture.
+- **Off, quiet, normal (default), loud**: settings, a button under the picture and in the pause, M switches off and back. Only made after a press,
+  silent in menu, pause and on a hidden page, suspended then to save the battery.
+- **Measured** on rendered flights in Chromium: no sample clipped (highest peak 0.64 at "loud"); spectral flatness 0.43–0.81 for the ears with the
+  aircraft (RC-Racer's rejected motor: 0.02).
+- **Not checked**: how it sounds to a person and on a phone's speaker.
