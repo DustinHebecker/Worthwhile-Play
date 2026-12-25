@@ -6,7 +6,7 @@ import type { Gate } from '../course';
 import { RINGS } from '../figures';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { along, ball, bar, box } from './build';
+import { along, ball, bar, box, sail } from './build';
 
 /** Height of the flight deck; floor and ceiling of the hall below it, m. The bow points east. */
 export const DECK = 12;
@@ -165,21 +165,6 @@ const tug: Mover = {
     return { p: [x, y, 0], h: Math.atan2(v - y, u - x) };
   }
 };
-/** Sailing boats that go to and fro far out. */
-const sail = (id: string, x: number, y: number, far: number, pace: number, colour: number): Mover => ({
-  id,
-  things: [
-    { look: 'gloss', colour: 0xf2f0e8, solid: { kind: 'box', at: [0, 0, 0.25], half: [2.4, 0.7, 0.4] } },
-    { look: 'wood', colour: 0x8a6340, solid: { kind: 'bar', a: [0.3, 0, 0.5], b: [0.3, 0, 6.6], r: 0.07 } },
-    { look: 'fabric', colour, solid: { kind: 'gable', at: [-0.2, 0, 1.1], half: [0.05, 1.9, 5.2], yaw: Math.PI / 2 } }
-  ],
-  pose: (t) => {
-    // A slim figure of eight: it turns at the ends without a jump.
-    const at = (s: number): readonly [number, number] => [x + far * Math.sin(s * pace), y + 5 * Math.sin(2 * s * pace)];
-    const [[a, b], [c, d]] = [at(t), at(t + 0.1)];
-    return { p: [a, b, 0], h: Math.atan2(d - b, c - a) };
-  }
-});
 
 const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const course: readonly Gate[] = [

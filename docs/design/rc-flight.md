@@ -358,3 +358,16 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 - **The tank** of `scooper` (after the CL-415): it fills in two seconds of skimming over water and is empty 1.2 s after the button. There is no fire and no task: it is for the look.
 - **State version 4**: every aircraft has `on` (the button), `tilt` (0 forwards, 1 up) and `load` (0 to 1). Flights of versions 1 to 3 get `false, 0, 0`; the stored examples of all three
   versions are tested through `interpretSave`.
+
+## 24. Lighthouse cliff (2026-12-25)
+
+- **The coast**: `edgeAt(x)` says where the land ends, with a bay and a headland; from there the ground falls 22 m within 9 m. A cleft cuts in from the sea and climbs to the meadow, a
+  rope bridge hangs over it. In the sea needles and an arch of rock. In the bay a jetty, bathing huts, a goods lift whose basket goes up and down; on the headland the lighthouse, whose
+  lenses turn once in eight seconds. Own design after no real coast.
+- **Rising air** (`PlaceDef.rise`, `riseAt`): up to 2.9 m/s, strongest 4 m in front of the edge and 4 m above it, gone 45 m out, 30 m above and at the water; it sinks a little 20 m behind the edge.
+  The glider stays up without its motor as long as it flies to and fro along the edge, and loses about 15 m a minute above the open sea. Both are tested.
+- **Gulls show where it carries**: five of them sail in the rising air. They are only drawn; nothing can hit them.
+- **Course**: 14 gates: over the meadow, round the lighthouse, down to the arch, between the needles, up over the western cliff and down the cleft below the bridge.
+- `PlaceDef.stone` is the colour of steep ground; the menu picture now takes the slope in both directions.
+- **Hovering stops in half the way** (from the review of #207): the thrust turns up in 1.7 s, the aircraft may lean back more, and doors and flaps brake while it turns. `liftjet` stands after
+  about 24 m instead of 45 and rises 1 m instead of 6.
