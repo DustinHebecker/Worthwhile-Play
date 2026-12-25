@@ -38,5 +38,5 @@ determinism, exact resume at any moment, offline play and a light shell; untrain
 The owner asked for aircraft after eight real types. They are models in the manner of the others, not copies:
 - Shapes are data in `airframes.ts`, made from our own numbers and general proportions; no downloaded model, drawing or texture. `docs/design/rc-flight.md` names the type each follows.
 - Unarmed; no emblems, liveries, registrations or makers' names.
-- Names and ids are our own, because type names can be protected marks. Asked about it, the owner answered “Andere Typnamen” (2026-12-25), read as: invented designations instead of the real ones. So a describing word is followed by “WPF” and a number of our own (#211). Ids stay as they are: they are part of the save format.
+- Names and ids are our own, because type names can be protected marks. Asked about it, the owner answered “Andere Typnamen” (2026-12-25), read as: invented designations instead of the real ones. So a describing word is followed by “WPF” and a number of our own (#211). Ids stay as they are: they are part of the save format. The carrier jet (`deckjet`) was taken out in #218 after the owner called it redundant; its id stays reserved and leads to the hover jet (`RETIRED`), so stored flights go on.
 - Passenger aircraft are not offered in the high-rise canyon (`PlaneSpec.notAt`).
