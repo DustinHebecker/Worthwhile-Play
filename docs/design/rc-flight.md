@@ -443,8 +443,10 @@ man von Hover auf Forward flight stellt." - "Alle Karten sollten größer werden
   the other.
 - Tested: nothing solid in the strip at every place; at every post of the border an aircraft flies out, low and higher, straight and slanting, and comes back without touching anything,
   with a second and a half of free flight after that.
-- **The hover without throttle**: on the way to forward flight the automatic pulled with three quarters of the thrust whatever the lever said. Now it speeds up as hard as the lever asks; with
-  the lever at zero the aircraft stands and sinks, and the thrust does not turn before there is throttle or the wing carries.
+- **The hover without throttle**: on the way to forward flight the automatic pulled with three quarters of the thrust whatever the lever said. Now the lever
+  sets the speed it goes for (`paceOf`: enough for the wing from half of its first place on, little near zero). Is it faster than that and the wing does not carry yet, the thrust turns back up and it
+  brakes: cut at any moment of the change, it stands and sinks; with throttle it takes the change up again. This also holds near zero, a thumb rarely meets it exactly. Measured over four places,
+  three helps and six moments of the cut: at most 1.2 m/s gained at 0 and 2 % (before: up to 17), no mishap. Once the thrust points ahead it stays there: a glide never becomes a hover by itself.
 - **Speed**: decks are looked up by squares of the plan; one tick of a race of four in the port takes 0.2 ms instead of 0.36, although it has more containers. The ground is drawn finely up to
   116 m from the middle, coarser outside.
 - **Picture**: triangles in light graphics before and after: bridges 45,000 to 77,000, carrier 14,000 to 23,000, halls 50,000 to 51,000, high-rises 52,000 to 53,000, cliff 36,000 to 60,000,

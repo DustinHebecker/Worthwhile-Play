@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { climbOf, facing, tiltAfter } from '../src/hover';
+import { climbOf, facing, paceOf, tiltAfter } from '../src/hover';
 import { attitude, axesOf, length, type Vec3 } from '../src/math';
 import { ASSISTS, NO_STICKS, START_LEVER, thrustAxis, type Assist, type Sticks } from '../src/physics';
 import { riverAt } from '../src/places/bridges';
@@ -41,6 +41,17 @@ describe('turning the thrust', () => {
     expect(tiltAfter(s, 1, false, s.cruise * 0.375, 0.5)).toBeCloseTo(0.7, 9);
     expect(tiltAfter(s, 0.6, false, s.cruise * 0.375, 1)).toBeCloseTo(0.5, 9);
     expect(tiltAfter(s, 0.3, false, s.cruise, 1)).toBe(0);
+  });
+  it('turns back up when it is faster than the lever asks for, but never out of a glide', () => {
+    expect([paceOf(s, 0), paceOf(s, -1)]).toEqual([0, 0]);
+    expect(paceOf(s, START_LEVER / 2)).toBeCloseTo(0.75 * s.cruise, 9);
+    expect(paceOf(s, 1)).toBeCloseTo(3 * s.cruise, 9);
+    expect(tiltAfter(s, 0.5, false, 2, 0.5, 0)).toBeCloseTo(0.8, 9);
+    expect(tiltAfter(s, 0.9, false, 2, 0.5, 0)).toBe(1);
+    expect(tiltAfter(s, 0, false, 2, 0.5, 0)).toBe(0);
+    // Slower than the lever asks for, or on its wing: on to forward flight.
+    expect(tiltAfter(s, 0.95, false, 1, 0.5, 0.15)).toBeLessThan(0.93);
+    expect(tiltAfter(s, 0.5, false, 0.76 * s.cruise, 0.5, 0)).toBeCloseTo(0.2, 9);
   });
   it('points it from the nose to the upper side; the tail-sitter turns itself instead', () => {
     const a = axesOf(attitude(0, 0, 0));
@@ -134,6 +145,27 @@ describe.each(HOVERS)('%s', (plane) => {
       expect(reach(0.15)).toBeLessThan(reach(0.45) * 0.7);
       // Gliding, the wing carries: the thrust turns forward without the motor.
       expect(go(switched(go(switched(air(id)), 0.4)), 2, { throttle: 0 }).tilt).toBe(0);
+    }
+  });
+  it('gives up the way to forward flight when the throttle is cut in the middle of it, and takes it up again', () => {
+    for (const assist of ASSISTS) {
+      for (const cut of [0.2, 0.5, 0.8, 1]) {
+        const s = go(switched(still(plane, assist)), cut, { throttle: 0.7 });
+        expect(s.tilt).toBeGreaterThan(0);
+        for (const throttle of [0, 0.02]) {
+          let t = s;
+          let top = 0;
+          for (let i = 0; i < 4 * 60; i++) top = Math.max(top, Math.hypot((t = go(t, 1 / 60, { throttle })).body.v[0], t.body.v[1]));
+          const what = `${assist} ${cut} s ${throttle}`;
+          expect(top - Math.hypot(s.body.v[0], s.body.v[1]), what).toBeLessThan(plane === 'tailsitter' ? 2.5 : 1.5);
+          expect(t, what).toMatchObject({ on: false, tilt: 1, mishaps: 0 });
+          expect(Math.hypot(t.body.v[0], t.body.v[1]), what).toBeLessThan(1);
+          expect(t.body.v[2], what).toBeLessThan(-2);
+          t = go(t, 5, { throttle: 0.6 });
+          expect(t, what).toMatchObject({ on: false, tilt: 0, mishaps: 0 });
+          expect(length(t.body.v), what).toBeGreaterThan(planeOf(plane).cruise * 0.8);
+        }
+      }
     }
   });
   it('splashes when it comes down on water, and flies back by itself at the edge', () => {

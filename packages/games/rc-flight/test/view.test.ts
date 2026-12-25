@@ -146,6 +146,13 @@ describe('start', () => {
     expect(m.q('hud-throttle')!.textContent).toBe('holds its height');
     m.key('keydown', 'e');
     expect(m.instance.serialize().on).toBe(false);
+    // Throttle cut on the way: the motor still carries it, so it is not called off.
+    m.frames(50);
+    m.key('keydown', 's');
+    m.frames(40);
+    expect(m.instance.serialize()).toMatchObject({ on: false, throttle: 0 });
+    expect(m.q('hud-throttle')!.textContent).toBe('sinks');
+    m.key('keyup', 's');
     m.key('keydown', 'p');
     m.key('keydown', 'e');
     expect(m.instance.serialize().on).toBe(false);
