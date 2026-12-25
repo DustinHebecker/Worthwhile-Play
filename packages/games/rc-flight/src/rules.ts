@@ -11,13 +11,14 @@ import { bridges } from './places/bridges';
 import { canyon } from './places/canyon';
 import { cliff } from './places/cliff';
 import { port } from './places/port';
+import { winter } from './places/winter';
 import { carrier } from './places/carrier';
 import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 4;
-export const PLACES = { bridges, carrier, halls, canyon, cliff, port } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
