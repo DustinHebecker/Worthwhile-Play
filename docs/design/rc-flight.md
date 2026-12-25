@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) in review (#193); P2 (race, stunt flying) built on top. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) in review. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)

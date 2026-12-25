@@ -3,7 +3,9 @@ import { createSave, interpretSave } from '@wp/persistence';
 import { describe, expect, it } from 'vitest';
 import game from '../src/index';
 import { length, sub } from '../src/math';
-import { isValidState, newFlight, STATE_VERSION, type FlightState } from '../src/rules';
+import { aimOf, flyTo } from '../src/pilot';
+import { planeOf } from '../src/planes';
+import { hasFinished, isValidState, newFlight, placeOf, STATE_VERSION, step, type FlightState } from '../src/rules';
 import { run, thrown } from './fly';
 
 // Through the host's own loading path.
@@ -41,6 +43,17 @@ describe('stored flights', () => {
     const later = run(read.save.state, 8);
     expect(later).toMatchObject({ phase: 'flying', gates: [] });
     expect(isValidState(later)).toBe(true);
+  });
+  it('written by the published timed flight (version 2) can be flown to the end', () => {
+    // Made by the code of #193 through `createSave`. Never regenerate it.
+    const file = JSON.parse(readFileSync(new URL('./save-v2.json', import.meta.url), 'utf8')) as { stateVersion: number; state: FlightState };
+    expect(file.stateVersion).toBe(2);
+    const read = interpretSave(file, game);
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { phase: 'flying', mode: 'timed', plane: 'glider', gates: file.state.gates, clock: file.state.clock, body: file.state.body } } });
+    if (read.status !== 'ok') return;
+    let s = read.save.state;
+    for (let i = 0; i < 90 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(s.plane), s.body, aimOf(placeOf(s.place), s.body, s.gates.length)));
+    expect(hasFinished(s)).toBe(true);
   });
   it('go on exactly where they were', () => {
     const s = run(thrown(), 3, { roll: 0.4 });
