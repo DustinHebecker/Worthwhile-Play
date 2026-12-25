@@ -7,7 +7,7 @@ import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrap
 import { assisted, ASSISTS, DT, fly, HZ, NO_STICKS, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
-import { aimOf, courseLine, flyTo, PACE, SKILLS, type Skill } from './pilot';
+import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 import { normalAt } from './solids';
 
@@ -268,7 +268,7 @@ function overField(place: PlaceDef, p: Vec3): Vec3 {
 function moveRivals(s: FlightState, w: World): readonly Rival[] {
   if (!s.rivals.length) return s.rivals;
   const spec: PlaneSpec = { ...w.spec, cruise: w.spec.cruise * PACE[s.skill] };
-  return s.rivals.map((r) => move(r, flyTo(spec, r.body, r.gates.length < w.course.length ? aimOf(w.place, r.body, r.gates.length, r.side) : overField(w.place, r.body.p)), 'steady', { ...w, spec }));
+  return s.rivals.map((r) => move(r, r.gates.length < w.course.length ? steer(w.place, spec, r, w.clock, r.side) : flyTo(spec, r.body, overField(w.place, r.body.p)), 'steady', { ...w, spec }));
 }
 
 export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {

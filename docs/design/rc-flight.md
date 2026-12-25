@@ -160,7 +160,11 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
   last gate; the others fly on behind the results and the table follows.
 - Computer pilots get the steady help and a player's sticks (`flyTo`), see the same wind and have mishaps by the same rules. Skill changes only
   the speed they hold (0.84 / 0.93 / 1.02 of the cruising speed); their line lies up to 0.8 m beside the course, drawn from the seed.
-  No catching up by gifts. A missed gate is flown again.
+  No catching up by gifts.
+- **Nobody gets stuck.** Aiming at a point of the line fails when it lies inside the tightest bend: the aircraft circles round it for ever
+  (2 of 675 pilots, found in review). After 11 s without a gate the pilot therefore flies an approach (`homeIn`): round a free circle that leads
+  into the gate's axis, then through. The course round the circle leads onto it from everywhere. Measured afterwards: 1 041 pilots in 347 races
+  and 1 095 starts from random places, headings and banks, none stuck; the slowest needed 50 s to its next gate.
 - Aircraft do not touch each other. At this scale contact would mostly be bad luck.
 - After two mishaps before the same gate an aircraft is set down half-way to it, the player's too, so that nobody gets stuck.
 - Of a race only the time is kept; it counts together with timed flights.
