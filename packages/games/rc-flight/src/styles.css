@@ -325,14 +325,33 @@
   background: #fff;
   content: '';
 }
-.wp-rcf__device {
+.wp-rcf__devices {
   position: absolute;
   inset-block-end: max(0.7rem, env(safe-area-inset-bottom));
   inset-inline: 0;
   z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
   inline-size: fit-content;
-  min-block-size: 48px;
+  max-inline-size: calc(100% - 4rem);
   margin-inline: auto;
+  pointer-events: none;
+}
+/* Two of them side by side on a phone held upright, so that they do not hide the aircraft. */
+@media (max-width: 32rem) {
+  .wp-rcf__devices {
+    gap: 0.4rem;
+  }
+  .wp-rcf__devices > .wp-rcf__device {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.82rem;
+  }
+}
+.wp-rcf__device {
+  min-block-size: 48px;
+  pointer-events: auto;
   padding: 0.4rem 1.2rem;
   border: 2px solid var(--wp-text);
   border-radius: 999px;

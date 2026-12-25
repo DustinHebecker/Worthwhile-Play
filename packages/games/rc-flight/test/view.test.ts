@@ -150,6 +150,37 @@ describe('start', () => {
     m.key('keydown', 'e');
     expect(m.instance.serialize().on).toBe(false);
   });
+  it('has a button for a landing gear that moves, says where it is, and "Steady" works it by itself', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.instance.restore({ ...aloft({ p: [0, 0, 40], assist: 'helped' }), plane: 'jumbo', self: false });
+    m.q('continue-flight')!.click();
+    m.frames(200);
+    expect(m.q('gear')!.textContent).toBe('Gear up');
+    expect(m.q('hud-gear')!.textContent).toBe('Gear is down');
+    m.q('gear')!.click();
+    m.frames(20);
+    expect(m.q('hud-gear')!.textContent).toBe('Gear is moving');
+    m.frames(90);
+    expect(m.q('hud-gear')!.hidden).toBe(true);
+    expect(m.q('gear')!.textContent).toBe('Gear down');
+    m.key('keydown', 'g');
+    expect(m.instance.serialize()).toMatchObject({ gear: true, self: false });
+    // The help "Steady", chosen in flight, takes it over.
+    for (let i = 0; i < 3 && m.instance.serialize().assist !== 'steady'; i++) m.key('keydown', 'h');
+    m.frames(100);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'steady', self: true, wheels: 0 });
+    m.key('keydown', 'p');
+    m.key('keydown', 'g');
+    expect(m.instance.serialize().gear).toBe(false);
+    // Aircraft with fixed wheels have neither.
+    const n = mount();
+    n.instance.newGame({ seed: 4 });
+    n.instance.restore(aloft({ p: [0, 0, 40] }));
+    n.q('continue-flight')!.click();
+    n.frames(200);
+    expect([n.q('gear')!.hidden, n.q('hud-gear')!.hidden]).toEqual([true, true]);
+  });
   it('shows the tank of the firefighting plane and drops its water', () => {
     const m = mount();
     const s = { ...aloft({ p: [0, 0, 30] }), plane: 'scooper' as const, load: 0.6 };

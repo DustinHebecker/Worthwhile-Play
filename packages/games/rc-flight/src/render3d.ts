@@ -46,9 +46,11 @@ export interface Scenery {
   readonly wind: Vec3;
   /** How far the thrust is turned up, 0 … 1; is water being dropped? */
   readonly tilt?: number;
+  /** How far down the landing gear is, 0 … 1. */
+  readonly wheels?: number;
   readonly pouring?: boolean;
   /** Other aircraft of a race, interpolated like the player's. */
-  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number }[];
+  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number; readonly wheels?: number }[];
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -340,6 +342,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
       o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
       turn(o, calm ? 0.6 : spin + i, r.throttle > 0);
+      o.move(0, 0, 0, 0, r.wheels ?? 1);
     });
   };
 
@@ -392,7 +395,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const at = plane.root.position;
       at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
-      plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0);
+      plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0, s.wheels ?? 1);
       pour(at, new Vector3(cur.p[0] - prev.p[0], cur.p[2] - prev.p[2], prev.p[1] - cur.p[1]).multiplyScalar(60), s.pouring === true, dt);
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       turn(plane, calm ? 0.6 : spin, s.throttle > 0);

@@ -92,22 +92,6 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     pods: [{ at: [-0.52, 0, 0.055], ribs: [{ x: -0.07, lo: -0.025, hi: 0.02, half: 0.04, p: 6 }, { x: 0.06, lo: -0.032, hi: 0.028, half: 0.05, p: 6 }], colour: 'dark' }, { at: [0.2, -0.012, 0.105], ribs: [{ x: -0.06, lo: -0.035, hi: 0.035, half: 0.04, p: 6 }, { x: 0.045, lo: -0.03, hi: 0.03, half: 0.034, p: 6 }], colour: 'dark' }],
     props: [], wheels: [[0.36, 0], [-0.12, 0.13]]
   },
-  // One large jet, broad wings to land slowly on a deck, bubble canopy.
-  deckjet: {
-    body: [
-      { x: -0.52, lo: -0.06, hi: 0.05, half: 0.058 }, { x: -0.3, lo: -0.075, hi: 0.065, half: 0.1, p: 3 }, { x: 0.02, lo: -0.085, hi: 0.075, half: 0.125, p: 3 }, { x: 0.2, lo: -0.08, hi: 0.065, half: 0.115, p: 2.8 },
-      { x: 0.4, lo: -0.055, hi: 0.045, half: 0.06 }, { x: 0.56, lo: -0.03, hi: 0.022, half: 0.034 }, { x: 0.66, lo: -0.008, hi: 0.002, half: 0.006 }
-    ],
-    bodyColour: 'paint',
-    glass: [{ x: 0.12, lo: 0.04, hi: 0.075, half: 0.026 }, { x: 0.22, lo: 0.03, hi: 0.115, half: 0.043 }, { x: 0.34, lo: 0.02, hi: 0.1, half: 0.04 }, { x: 0.47, lo: 0.01, hi: 0.035, half: 0.018 }],
-    surfaces: [
-      { at: [0.16, 0.02, 0.1], to: [-0.3, 0, 0.5], root: 0.52, tip: 0.16, thick: 0.055, colour: 'paint', flap: { from: 0.4, to: 0.95, share: 0.24, by: 'roll' } },
-      { at: [-0.33, 0.005, 0.08], to: [-0.18, 0, 0.26], root: 0.27, tip: 0.11, thick: 0.05, colour: 'grey', all: 'pitch' },
-      { at: [-0.2, 0.04, 0.09], to: [-0.13, 0.19, 0.08], root: 0.24, tip: 0.11, thick: 0.05, colour: 'grey', flap: { from: 0.08, to: 0.85, share: 0.3, by: 'yaw' } }
-    ],
-    pods: [{ at: [-0.56, -0.005, 0], ribs: nacelle(0.05, 0.12), colour: 'dark', single: true }, { at: [0.2, -0.012, 0.112], ribs: [{ x: -0.05, lo: -0.045, hi: 0.04, half: 0.036, p: 4 }, { x: 0.05, lo: -0.036, hi: 0.03, half: 0.028, p: 4 }], colour: 'dark' }],
-    props: [], wheels: [[0.36, 0], [-0.1, 0.16]]
-  },
   // A passenger aircraft with two engines below its swept wing.
   twinjet: {
     body: [
@@ -157,7 +141,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     ],
     pods: [{ at: [0.13, 0.1, 0.24], ribs: spindle(0.042, 0.3), colour: 'paint' }, { at: [0.06, -0.075, 0.74], ribs: spindle(0.026, 0.24), colour: 'light' }],
     props: [{ at: [0.29, 0.098, 0.24], r: 0.15, blades: 4 }],
-    struts: [[[0.06, -0.06, 0.74], [0.06, 0.105, 0.74]]], wheels: []
+    struts: [[[0.06, -0.06, 0.74], [0.06, 0.105, 0.74]]], wheels: [[0.38, 0], [-0.02, 0.13]]
   },
   // A ship of the air: twelve propellers in six pairs on top of a huge wing, stubs at the water line.
   flyingboat: {

@@ -325,7 +325,7 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 | Aircraft | After | Character | Cruise | Help |
 | --- | --- | --- | --- | --- |
 | `stealth` | F-22 | two jets, steers with its blast, stalls late | 14 m/s | Helped |
-| `deckjet` | F-35C | one jet, broad wing, slow enough for a deck | 12.5 | Helped |
+| `deckjet` (until 2026-12-25, section 29) | F-35C | one jet, broad wing, slow enough for a deck | 12.5 | Helped |
 | `twinjet` | A320 | calm, heavy | 11.2 | Steady |
 | `jumbo` | A380 | two decks, four engines, slow in bends | 10.4 | Steady |
 | `scooper` | CL-415 | boat hull, two propellers, lands on water | 10 | Steady |
@@ -450,3 +450,22 @@ man von Hover auf Forward flight stellt." - "Alle Karten sollten größer werden
 - **Picture**: triangles in light graphics before and after: bridges 45,000 to 77,000, carrier 14,000 to 23,000, halls 50,000 to 51,000, high-rises 52,000 to 53,000, cliff 36,000 to 60,000,
   port 56,000 to 90,000, winter 44,000 to 71,000; draw calls stay the same within three. Trees far from the middle have simpler crowns, level ground has few triangles.
 - **Edge measured** the way the review did (1,000 tries for each place, starting 20 to 32 m inside, low, heading out): 0 mishaps of 6,997 while the game steers, before 26 % in the high-rises.
+
+## 29. Landing gear that moves; the carrier jet is gone (2026-12-25, state version 5)
+
+The owner: "Ich denke der Carrier Jet ist redundant." - "Wo relevanten wäre Fahrwerk rein und raus fahren noch eine Option."
+
+- **Which**: `stealth`, `twinjet`, `jumbo`, `liftjet`, `tiltrotor`, and `scooper`, an amphibian with wheels for land. The others have fixed wheels, floats, a boat hull or stand on their tail.
+- **A button** beside the one for hovering or water (key G, the left gamepad button) takes it up and puts it down in 1.2 s. The HUD says "down" or "moving"; when it is up only the button
+  speaks. A motor hums, a latch clicks.
+- **What it is for**: down, it brakes a little; the wheels are needed to roll. An amphibian that touches the water with its wheels down is held back.
+- **Forgetting it is no mishap**: the aircraft slides to a stop on its belly, the motor rests, the landing does not count and brings no points. When it lies still the gear comes down by
+  itself and one can start again. Nobody fails because of a forgotten lever.
+- **With "Steady" it works by itself** (`self`): up a second and a half after the start, down below 8 m when the throttle is closed or the aircraft comes down on the spot. Whoever presses the
+  button takes it over for the rest of the flight; choosing "Steady" again gives it back. Computer pilots leave it to itself.
+- **The carrier jet** (`deckjet`, "Trägerjet WPF 56") flew much like the hover jet and is no longer offered (`RETIRED`). Stored flights with it go on with the hover jet, its rivals too; the
+  choice of aircraft and of its help goes over as well. Best times flown with it are kept on the device but not shown, since another aircraft did not fly them. The owner only said "ich denke":
+  it can be brought back.
+- **State version 5**: every aircraft has `gear` (meant to be down), `wheels` (how far, 0 to 1) and `self`. Flights of version 4 go on in the air with the wheels up, so as fast as before.
+  `save-v4.json` was written by the published code: a race with the carrier jet.
+- **The high-rises** got 8 m more on every side: the quickest jet came within a second and a half after the turn close to the first house.

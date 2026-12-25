@@ -75,9 +75,11 @@ export const thrustAxis = (s: PlaneSpec, { f, u }: Pick<ReturnType<typeof axesOf
 
 /** Drag of the doors and flaps that open while the thrust turns up: it stops in half the way and does not balloon. */
 const BRAKE = 0.2;
+/** Drag of a gear that is down. */
+const LEGS = 0.009;
 
 /** One force step in the air. */
-export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, tilt = 0): Body {
+export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, tilt = 0, wheels = 0): Body {
   const { f, l, u } = axesOf(b.q);
   const rel = sub(b.v, wind);
   const { speed, attack, slip } = airOf(b, wind);
@@ -90,7 +92,7 @@ export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, 
     const push = s.wing * speed * speed;
     const lift = push * liftOf(s, attack);
     a = add(a, add(scale(f, Math.sin(attack)), scale(u, Math.cos(attack))), lift);
-    a = add(a, rel, (-push * (dragOf(s, attack) + (s.hover === 'tilt' ? BRAKE * tilt : 0))) / speed);
+    a = add(a, rel, (-push * (dragOf(s, attack) + (s.hover === 'tilt' ? BRAKE * tilt : 0) + (s.gear ? LEGS * wheels : 0))) / speed);
     a = add(a, l, -push * 1.1 * Math.sin(slip));
   }
   const grip = gripOf(s, speed, c.throttle, tilt);
