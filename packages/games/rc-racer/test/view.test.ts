@@ -290,7 +290,8 @@ describe('view', () => {
     const give = (held: 'turbo' | 'rocket'): RaceState => ({ ...s, cars: s.cars.map((c, i) => (i === 0 ? { ...c, boost: { ...c.boost, held } } : c)) });
     instance.restore(give('turbo'));
     q('continue-race')!.click();
-    expect(q('hud-booster')!.textContent).toBe('Booster: Turbo');
+    expect(q('hud-booster')!.querySelector('strong')!.textContent).toBe('Turbo');
+    expect(q('hud-booster-what')!.textContent).toBe('faster');
     expect(q('pad-boost')!.getAttribute('aria-label')).toBe('Use booster: Turbo');
     key('keydown', ' ');
     f.frames(4);
@@ -581,7 +582,9 @@ describe('pictures in the HUD', () => {
       const s = newRace({ seed: 1, opponents: 1 });
       instance.restore({ ...s, phase: 'running', cars: s.cars.map((c) => ({ ...c, boost: { ...c.boost, held: kind } })) });
       for (const id of ['hud-booster', 'pad-boost']) expect(q(id)!.querySelector('svg')!.dataset.booster, id).toBe(kind);
-      expect(q('hud-booster')!.textContent).toMatch(/^Booster: \w+$/);
+      // Name and effect, in words.
+      expect(q('hud-booster')!.querySelector('strong')!.textContent).toMatch(/^\w+$/);
+      expect(q('hud-booster-what')!.textContent!.length).toBeGreaterThan(4);
       drawings.add(q('pad-boost')!.innerHTML.replace(/data-booster="\w+"/, ''));
       instance.restore({ ...s, phase: 'running' });
       expect(q('pad-boost')!.querySelector('svg')).toBeNull();

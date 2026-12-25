@@ -356,7 +356,7 @@ function addStart(b: Batch, track: CompiledTrack, stripe: number): void {
 
 /**
  * A pad's symbol, built from primitives, so the booster is told by its shape (not only its colour): turbo = double
- * arrow, spring = coil, oil = drop, rocket = rocket, spikes = studded tyre, bumper = foam ring, fan = propeller, tape = roll, random pad = diamond. Faces +x.
+ * arrow, spring = coil, oil = drop, rocket = rocket, spikes = wheel with tread, bumper = foam ring, fan = fan on its foot, tape = roll, random pad = diamond. Faces +x.
  */
 export function buildSymbol(kind: BoosterKind | null): Group {
   const g = new Group();
@@ -400,15 +400,26 @@ export function buildSymbol(kind: BoosterKind | null): Group {
     nose.position.set(0.085, 0.06, 0);
     g.add(bodyMesh, nose);
   } else if (kind === 'spikes') {
-    const tyre = new Mesh(new TorusGeometry(0.05, 0.022, 8, 18), m(0x30343c));
+    // A car's wheel: tyre with blocks of tread, a pale rim with red spokes.
+    const tyre = new Mesh(new TorusGeometry(0.056, 0.026, 10, 24), m(0x23262c));
     tyre.position.y = 0.09;
-    g.add(tyre);
-    for (let i = 0; i < 9; i++) {
-      const a = (i * 2 * Math.PI) / 9;
-      const stud = new Mesh(new ConeGeometry(0.01, 0.03, 6), m(0xdfe6ec));
-      stud.position.set(Math.cos(a) * 0.083, 0.09 + Math.sin(a) * 0.083, 0);
-      stud.rotation.z = a - Math.PI / 2;
-      g.add(stud);
+    const rim = new Mesh(new CylinderGeometry(0.04, 0.04, 0.03, 20), m(0xe9edf0));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.09;
+    g.add(tyre, rim);
+    for (let i = 0; i < 5; i++) {
+      const spoke = new Mesh(new BoxGeometry(0.036, 0.01, 0.036), m(0xd23c3c));
+      const a = (i * 2 * Math.PI) / 5 + Math.PI / 2;
+      spoke.position.set(Math.cos(a) * 0.019, 0.09 + Math.sin(a) * 0.019, 0);
+      spoke.rotation.z = a;
+      g.add(spoke);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 2 * Math.PI) / 12;
+      const block = new Mesh(new BoxGeometry(0.012, 0.014, 0.046), m(0xdfe6ec));
+      block.position.set(Math.cos(a) * 0.083, 0.09 + Math.sin(a) * 0.083, 0);
+      block.rotation.z = a;
+      g.add(block);
     }
   } else if (kind === 'bumper') {
     const ring = new Mesh(new TorusGeometry(0.07, 0.028, 10, 22), m(0x3f9be0));
@@ -416,15 +427,29 @@ export function buildSymbol(kind: BoosterKind | null): Group {
     ring.position.y = 0.06;
     g.add(ring);
   } else if (kind === 'fan') {
-    const hub = new Mesh(new SphereGeometry(0.02, 10, 8), m(0xd23c3c));
-    hub.position.y = 0.1;
-    g.add(hub);
+    // A fan on its foot, blowing the way the race goes.
+    const hub = new Mesh(new SphereGeometry(0.018, 10, 8), m(0xd23c3c));
+    hub.position.set(0.012, 0.11, 0);
+    const cage = new Mesh(new TorusGeometry(0.072, 0.008, 6, 24), m(0xf4f3ee));
+    cage.rotation.y = Math.PI / 2;
+    cage.position.y = 0.11;
+    const foot = new Mesh(new CylinderGeometry(0.034, 0.04, 0.012, 16), m(0x7f8b99));
+    foot.position.set(-0.012, 0.008, 0);
+    const pole = new Mesh(new CylinderGeometry(0.008, 0.008, 0.05, 8), m(0x7f8b99));
+    pole.position.set(-0.012, 0.03, 0);
+    g.add(hub, cage, foot, pole);
     for (let i = 0; i < 3; i++) {
-      const blade = new Mesh(new BoxGeometry(0.075, 0.035, 0.008), m(0xf4f3ee));
+      const blade = new Mesh(new BoxGeometry(0.052, 0.034, 0.006), m(0x49a7e8));
       const a = (i * 2 * Math.PI) / 3 + 0.5;
-      blade.position.set(0, 0.1 + Math.sin(a) * 0.05, Math.cos(a) * 0.05);
+      blade.position.set(0, 0.11 + Math.sin(a) * 0.036, Math.cos(a) * 0.036);
       blade.rotation.set(-a, Math.PI / 2, 0, 'XYZ');
       g.add(blade);
+    }
+    // Three streaks of wind.
+    for (const [y, z, long] of [[0.15, 0.035, 0.07], [0.11, -0.01, 0.1], [0.07, 0.03, 0.06]] as const) {
+      const wind = new Mesh(new BoxGeometry(long, 0.007, 0.007), m(0x9fd3ff));
+      wind.position.set(0.05 + long / 2, y, z);
+      g.add(wind);
     }
   } else if (kind === 'tape') {
     const roll = new Mesh(new TorusGeometry(0.052, 0.026, 4, 24), m(0xd8342c));
@@ -437,6 +462,13 @@ export function buildSymbol(kind: BoosterKind | null): Group {
     diamond.rotation.set(Math.PI / 4, 0, Math.PI / 4);
     diamond.position.y = 0.09;
     g.add(diamond);
+  }
+  // What is flat and round shows its side to the driver, not its edge.
+  if (kind === 'spikes' || kind === 'tape') {
+    const faced = new Group();
+    g.rotation.y = 1.15;
+    faced.add(g);
+    return faced;
   }
   return g;
 }
@@ -568,7 +600,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     blocks.push(new Batch());
     return blocks[blocks.length - 1] as Batch;
   };
-  const glass = makeshift ? addMakeshift(solid, { ...env, makeshift }, track, rich, block) : [];
+  const running = new Batch();
+  const glass = makeshift ? addMakeshift(solid, { ...env, makeshift }, track, rich, block, running) : [];
   if (!makeshift) {
     addStart(solid, track, made_of.stripe);
     for (const side of [track.left, track.right]) addBarrier(solid, side, track.centre, made_of.barrier, colours.barrier, made_of.stripe);
@@ -589,6 +622,19 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     });
     scene.add(group);
   }
+
+  // Running water is clear: the car in it stays in sight.
+  const stream = running.meshes((look) => {
+    const m = material(look).clone();
+    Object.assign(m, { transparent: true, opacity: 0.6, depthWrite: false });
+    owned.push(m);
+    return m;
+  });
+  stream.traverse((o) => {
+    o.castShadow = false;
+    o.renderOrder = 1;
+  });
+  scene.add(stream);
 
   // What the road runs under: solid, but as clear as glass while it hides the car (its shadow stays).
   const clear = new Map<Material, Material>();

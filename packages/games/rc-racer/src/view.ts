@@ -426,7 +426,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       clear(boosterEl);
       clear(boostGlyph);
       if (holding) {
-        boosterEl.append(boosterIcon(holding), t('hud.booster', { name: t(`booster.${holding}`) }));
+        // What it does stands beside it all the time: nobody has to know the pictures by heart.
+        boosterEl.append(boosterIcon(holding), h('span', { class: 'wp-rcr__what' }, h('strong', {}, t(`booster.${holding}`)), h('span', { 'data-testid': 'hud-booster-what' }, t(`booster.${holding}.short`))));
         boostGlyph.append(boosterIcon(holding));
       } else boostGlyph.append('✦');
     }
@@ -597,7 +598,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     // A press while the car spins from a hit (or a spring in the air) cannot act yet. It waits for the booster it was meant
     // for instead of being lost; without a booster there is nothing to wait for.
     if (state.phase === 'running' && !(was.held && now.held === was.held)) boostPending = false;
-    if (now.held && now.held !== was.held) announce(live, t('announce.got', { name: t(`booster.${now.held}`) }));
+    if (now.held && now.held !== was.held) announce(live, `${t('announce.got', { name: t(`booster.${now.held}`) })} – ${t(`booster.${now.held}.short`)}`);
     if (now.spin > 0 && was.spin === 0) announce(live, t('announce.hit'));
     if (before.phase === 'countdown' && state.phase === 'running') {
       announce(live, t('announce.go'));

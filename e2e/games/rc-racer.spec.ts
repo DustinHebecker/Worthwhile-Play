@@ -142,7 +142,9 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
       await raceStarts(p);
       // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
       await expect(id(p, 'hud-booster')).toBeVisible(SLOW);
-      await expect(id(p, 'hud-booster')).toHaveText(/^Booster: (Turbo|Rocket|Oil|Spring)$/);
+      await expect(id(p, 'hud-booster').locator('strong')).toHaveText(/^(Turbo|Rocket|Oil|Spring)$/);
+      // What it does stands beside its name.
+      await expect(id(p, 'hud-booster-what')).not.toBeEmpty();
       const held = (await id(p, 'hud-booster').textContent()) ?? '';
       await p.keyboard.press('Space');
       // Used: gone, or already replaced by the next pad of the row (each has another booster). A rocket may have hit the car

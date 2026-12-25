@@ -102,6 +102,13 @@
   inline-size: 1.8rem;
   block-size: 1.8rem;
 }
+.wp-rcr__what {
+  display: grid;
+  line-height: 1.15;
+}
+.wp-rcr__what > span {
+  font-size: 0.85em;
+}
 .wp-rcr__booster > svg {
   inline-size: 1.6rem;
   block-size: 1.6rem;
