@@ -829,3 +829,13 @@ All of it holds on the tracks since R22 only (`paced`). It never depends on the 
 - **Tests**: `chase.test.ts`, `chase.slow.test.ts` (the table above, at least 50 % and 25 %). The two-thumb test takes the middle one of eight laps now:
   with three laps a single mishap decided it.
 - **Not checked**: how it feels to people; frame rate on real phones; the 14 machine-drafted translations.
+
+## 36. R25 as built (2026-12-25): nothing that moves hides the car
+
+Seen on the live site: the load that swings on the building site stood between the camera and the car and filled half the picture.
+
+- **Measured** (three rays from the camera to the car, every tenth of a second over two laps, on the road and on the short cut, both following
+  cameras): the car is hidden for 0–2 % of the time, never longer than 0.4 s, mostly by moving things (tractor, presses, pendulum). The water in the
+  bathtub counts 14 %, but one can see through it.
+- **Moving things** turn as clear as glass while they are between the camera and the car or the metre of road ahead of it, or less than 0.35 m from
+  the camera (`between`, `createMovers().clear`); their shadow stays. Resting things are left as they are.

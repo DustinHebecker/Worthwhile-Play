@@ -1,6 +1,6 @@
 /** What moves by itself: trains, swinging loads, presses, floating things (`movers.ts` says where), and foam that runs with moving water. */
-import type { Mesh} from 'three';
-import { DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
+import type { Mesh } from 'three';
+import { Box3, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
 import type { MoverLook } from '../environments';
 import { moverAt } from '../movers';
 import { type CompiledTrack, type Vec2 } from '../track';
@@ -11,9 +11,30 @@ import { addProps } from './props';
 
 const UP = new Vector3(0, 1, 0);
 
+/** Does the way from `a` to `b` lead through the box, or start less than `room` from it? */
+export function between(box: Box3, a: Vector3, b: Vector3, room: number): boolean {
+  if (box.distanceToPoint(a) < room) return true;
+  let [near, far] = [0, 1];
+  for (const k of ['x', 'y', 'z'] as const) {
+    const d = b[k] - a[k];
+    if (Math.abs(d) < 1e-9) {
+      if (a[k] < box.min[k] || a[k] > box.max[k]) return false;
+      continue;
+    }
+    const [p, q] = [(box.min[k] - a[k]) / d, (box.max[k] - a[k]) / d];
+    near = Math.max(near, Math.min(p, q));
+    far = Math.min(far, Math.max(p, q));
+  }
+  return near <= far;
+}
+
+/** So near to the camera a thing fills the picture, m. */
+const CLOSE = 0.35;
+
 /** The moving things of a track; `update` sets them where they are at a race clock in ticks (fractions allowed). */
-export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], material: (look: Look) => Material): { readonly group: Group; update(tick: number): void } {
+export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], material: (look: Look) => Material, thin: (full: Material) => Material = (m) => m): { readonly group: Group; update(tick: number): void; clear(eye: Vector3, spots: readonly Vector3[]): void } {
   const group = new Group();
+  const seen: { readonly g: Group; readonly box: Box3; readonly sheets: readonly { readonly mesh: Mesh; readonly full: Material }[]; hidden: boolean }[] = [];
   const all = track.movers.map((def, k) => {
     const look = looks[k];
     const parts = def.parts.map((_, i) => {
@@ -21,6 +42,7 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
       addProps(b, look?.parts[i % Math.max(1, look.parts.length)] ?? []);
       const g = b.meshes(material);
       group.add(g);
+      seen.push({ g, box: new Box3().setFromObject(g), sheets: g.children.map((o) => ({ mesh: o as Mesh, full: (o as Mesh).material as Material })), hidden: false });
       return g;
     });
     let rope: Mesh | Group | undefined;
@@ -33,8 +55,26 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
     return { def, look, parts, rope };
   });
   const to = new Vector3();
+  const local = new Vector3();
+  const [from, spot] = [new Vector3(), new Vector3()];
+  /** A point as the thing sees it: things only turn about the vertical. */
+  const inside = (g: Group, p: Vector3, out: Vector3) => {
+    local.copy(p).sub(g.position);
+    const [c, s] = [Math.cos(g.rotation.y), Math.sin(g.rotation.y)];
+    return out.set(local.x * c - local.z * s, local.y, local.x * s + local.z * c);
+  };
   return {
     group,
+    // What comes between the camera and the car, or right in front of the camera, turns as clear as glass (its shadow stays).
+    clear(eye, spots) {
+      for (const o of seen) {
+        inside(o.g, eye, from);
+        const hidden = !o.box.isEmpty() && spots.some((p) => between(o.box, from, inside(o.g, p, spot), CLOSE));
+        if (hidden === o.hidden) continue;
+        o.hidden = hidden;
+        for (const { mesh, full } of o.sheets) mesh.material = hidden ? thin(full) : full;
+      }
+    },
     update(tick) {
       for (const { def, look, parts, rope } of all)
         moverAt(def, tick).forEach((p, i) => {

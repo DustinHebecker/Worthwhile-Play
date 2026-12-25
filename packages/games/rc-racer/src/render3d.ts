@@ -600,6 +600,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     }),
     ...glass
   ];
+  const glassy = (full: Material): Material => {
+    let thin = clear.get(full);
+    if (!thin) {
+      thin = full.clone();
+      Object.assign(thin, { transparent: true, opacity: 0.16, depthWrite: false });
+      clear.set(full, thin);
+      owned.push(thin);
+    }
+    return thin;
+  };
   const covers = roofs.map((c) => {
     const roof = c.batch;
     const group = roof.meshes(material);
@@ -607,14 +617,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const sheets = group.children.map((o) => {
       const mesh = o as Mesh;
       const full = mesh.material as Material;
-      let thin = clear.get(full);
-      if (!thin) {
-        thin = full.clone();
-        Object.assign(thin, { transparent: true, opacity: 0.16, depthWrite: false });
-        clear.set(full, thin);
-        owned.push(thin);
-      }
-      return { mesh, full, thin };
+      return { mesh, full, thin: glassy(full) };
     });
     return { ...c, sheets, hidden: false };
   });
@@ -655,7 +658,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   });
 
   // What moves by the race clock, and the foam that runs with moving water.
-  const movers = createMovers(track, makeshift?.movers ?? [], material);
+  const movers = createMovers(track, makeshift?.movers ?? [], material, glassy);
   const streaks = createStreaks(track);
   scene.add(movers.group);
   if (streaks) scene.add(streaks.mesh);
@@ -758,6 +761,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   /* ---------- Camera ---------- */
   const camera = new PerspectiveCamera(60, 1, 0.05, 100);
   const camPos = new Vector3();
+  const [spotA, spotB] = [new Vector3(), new Vector3()];
   const look = new Vector3();
   let camInit = false;
   let eye = 0;
@@ -988,6 +992,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         if (aside > 0) camera.setViewOffset(1000, 1000, portrait ? 0 : 230 * aside, portrait ? 220 * aside : 0, 1000, 1000);
         else camera.clearViewOffset();
       }
+      movers.clear(camera.position, [spotA.set(x, floor + 0.1, -y), spotB.set(x + Math.cos(h) * 0.9, floor + 0.1, -(y + Math.sin(h) * 0.9))]);
       for (const c of covers) {
         const hidden = hides(c, x, y, floor) || hides(c, x + Math.cos(h) * 1.2, y + Math.sin(h) * 1.2, floor);
         if (hidden === c.hidden) continue;
