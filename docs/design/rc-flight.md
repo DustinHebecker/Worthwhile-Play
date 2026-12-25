@@ -60,7 +60,7 @@ the same figure counts less, and the display says so.
 | Castle ruin | gateways, towers, a spiral round the keep; mist on the ground | swirls behind walls |
 | Winter slope | cable-car cabins in motion, a slope that changes every height | snow drift, down the slope |
 
-Everything is at toy scale and invented: no real buildings, skylines or layouts, no airliner shapes, no people in danger, nothing burns
+All places are 380 to 430 m long (section 28). Everything is at toy scale and invented: no real buildings, skylines or layouts, no airliner shapes, no people in danger, nothing burns
 or collapses. In the canyon a crash is a foam model bouncing off a wall. Moving things follow the flight's clock, so a save restores them.
 
 ## 4. Flight model (`physics.ts`, pure)
@@ -426,3 +426,24 @@ With five of ten places and fifteen aircraft the first page had grown to two and
 - **Falling snow** (`PlaceDef.snow`): 900 flakes, 350 in light graphics, in a box that repeats around the camera; only drawn, and none with reduced motion. The same mark gives the
   ground its colour.
 - **Course**: 11 gates, nearly all of it downhill. A first version climbed back through the forest and led into the gallery right after a fast descent; half of the aircraft failed there.
+
+## 28. Larger places with a clear edge; the hover without throttle (2026-12-25)
+
+The owner, after flying the first five places: "Bei den high rises kann ein erreichen des Kartenendes in ein crashen in ein Gebäude führen. Ich denke die Karte muss größer und das Ende
+der Karte sollte ein padding aus efhs haben, damit das optisch klar wird und man nicht in häuser gelenkt wird." - "Der Hoverjet erhält Geschwindigkeit obwohl der throttle auf 0 steht wenn
+man von Hover auf Forward flight stellt." - "Alle Karten sollten größer werden." ("efhs" is a slip of the keys; read as: some strip without buildings.)
+
+- **Why it crashed**: the high-rise canyon ended at 120 m, its houses went on to 172 m; whoever was turned round flew between them.
+- **Every place is about 2.5 to 3.5 times as large** (half sizes 190 to 214 by 150 to 204 m instead of 115 to 130 by 75 to 104). New around the old middles: lower quarters and a park round the
+  high-rises; a second stone bridge, a footbridge, farms and woods at the bridges; a research platform to fly under, islets and boats at the carrier; goods sidings, tanks, a gas holder and
+  houses at the halls; a village and farms at the cliff; more blocks, tanks and a tanker at the port; forest and farms at the winter slope. Gates stay where they were, best times stay valid.
+- **The clear strip** (`BELT`): 40 m inside the edge and 40 m beyond it stand no solid things. Its line is marked by posts with balloons, orange with a white ring and white with an orange
+  ring in turn, over water on buoys (`borderOf`, only drawn).
+- **The way back** leads straight over the edge again instead of towards the middle, climbs at once where the ground ahead comes near, and turns round the lower side where a hillside stands on
+  the other.
+- Tested: nothing solid in the strip at every place; at every post of the border an aircraft flies out, low and higher, straight and slanting, and comes back without touching anything,
+  with a second and a half of free flight after that.
+- **The hover without throttle**: on the way to forward flight the automatic pulled with three quarters of the thrust whatever the lever said. Now it speeds up as hard as the lever asks; with
+  the lever at zero the aircraft stands and sinks, and the thrust does not turn before there is throttle or the wing carries.
+- **Speed**: decks are looked up by squares of the plan; one tick of a race of four in the port takes 0.2 ms instead of 0.36, although it has more containers. The ground is drawn finely up to
+  116 m from the middle, coarser outside.

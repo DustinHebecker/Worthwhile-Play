@@ -2,7 +2,7 @@
 import type { BufferGeometry} from 'three';
 import { BoxGeometry, Color, ExtrudeGeometry, Shape } from 'three';
 import { clamp } from '../math';
-import { floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
+import { borderOf, floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike } from '@wp/scene3d/batch';
 import { hash, noise } from '@wp/scene3d/textures';
@@ -13,14 +13,16 @@ const mix = (a: number, b: number, t: number): number => {
   return c;
 };
 
+/** The ground is drawn finely up to here from the middle, m. */
+const FINE = 116;
 /** Ground as a grid of triangles, coloured by height, slope and chance; it reaches far beyond the flying area. */
 export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
   const step = rich ? 2 : 3.2;
-  const [X, Y] = [place.half[0] + 90, place.half[1] + 90];
-  // Finer inside, coarser towards the horizon.
+  const [X, Y] = [place.half[0] + 150, place.half[1] + 150];
+  // Fine in the middle, where most is flown, coarser towards the edge and the horizon.
   const lines = (half: number, inner: number): number[] => {
     const out: number[] = [];
-    for (let v = 0; v < half; v += v < inner ? step : step * 3) out.push(v);
+    for (let v = 0; v < half; v += v < Math.min(inner, FINE) ? step : v < inner ? step * (rich ? 2 : 2.5) : step * (rich ? 4 : 6)) out.push(v);
     out.push(half);
     return [...out.slice(1).reverse().map((v) => -v), ...out];
   };
@@ -198,6 +200,19 @@ export function addPlants(b: Batch, place: PlaceDef, rich: boolean): void {
     }
   }
   [0xa9a45c, 0x7ea347, 0x95b355, 0xf0d765].forEach((c, k) => b.tris(kinds[k]!, 'plain', c));
+}
+
+/** The edge of the area: a line of posts, each with a balloon and a ring, over water on a buoy. */
+export function addBorder(b: Batch, place: PlaceDef, rich: boolean): void {
+  borderOf(place).forEach(([x, y], k) => {
+    const z = floorAt(place, x, y);
+    const high = z + 9;
+    b.add(bar([x, z - 0.5, -y], [x, z + 1.4, -y], 0.16, 6), 'gloss', 0xf2efe6);
+    if (z === place.water) b.add(ball(0.9, rich ? 14 : 8, rich ? 9 : 6), 'gloss', 0xf2efe6, { at: [x, z + 0.15, -y] });
+    b.add(bar([x, z + 1.4, -y], [x, high - 1.2, -y], 0.03, 4), 'plain', 0xf2efe6);
+    b.add(ball(1.3, rich ? 16 : 9, rich ? 11 : 6), 'gloss', (k >> 1) % 2 ? 0xf2efe6 : 0xe2622c, { at: [x, high, -y], scale: [1, 1.12, 1] });
+    b.add(ball(1.36, rich ? 16 : 9, 4), 'gloss', (k >> 1) % 2 ? 0xe2622c : 0xf2efe6, { at: [x, high, -y], scale: [1, 0.3, 1] });
+  });
 }
 
 /** The pilot with the transmitter, at the edge of the field. Faces the middle of the place. */

@@ -46,7 +46,7 @@ describe('the halls', () => {
 
 describe('a computer pilot that missed a gate in a hall', () => {
   it('comes in through the door before it and follows the line from there', () => {
-    expect(halls.course.map((_, i) => entryOf(halls, i))).toEqual([0, 0, 2, 2, 2, 2, 6, 6, 6, 9, 10, 11]);
+    expect(halls.course.map((_, i) => entryOf(halls, i))).toEqual([0, 0, 2, 2, 2, 5, 6, 6, 6, 9, 10, 11]);
     // Over the roof: back to the door, not down through it.
     const above = flying([-40, 36, 40], Math.PI).body;
     const aim = homeIn(halls, above, 3);

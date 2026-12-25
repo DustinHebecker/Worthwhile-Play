@@ -6,7 +6,8 @@ import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
 import { length, sub, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { along, ball, bar, box, tree } from './build';
+import { along, ball, bar, box, outer, tree, woods } from './build';
+import { houses } from './village';
 
 const BRICK = { look: 'brick', colour: 0xa8604c } as const;
 const LIGHT = { look: 'brick', colour: 0xc9a27e } as const;
@@ -209,6 +210,32 @@ function trees(): Thing[] {
   return out;
 }
 
+/** Around the works: sidings with goods wagons, a tank farm, a gas holder in its frame, rows of small houses, woods. */
+function wider(): Thing[] {
+  const out: Thing[] = [];
+  for (const [y, from] of [[92, -90], [99, -40], [106, -110]] as const)
+    for (let k = 0; k < 9; k++) {
+      const x = from + k * 13;
+      const colour = [0x8c4f3a, 0x4f6f5a, 0x5f6f86, 0x9a7a3c][(k + from) & 3]!;
+      if (k % 4 === 3) out.push(bar({ look: 'metal', colour: 0xaab2b6 }, [x - 4, y, 2.7], [x + 4, y, 2.7], 1.5));
+      else out.push(box({ look: 'boards', colour }, [x - 5.4, x + 5.4], [y - 1.5, y + 1.5], [1.1, 4]));
+      out.push(box({ look: 'metal', colour: 0x33383d }, [x - 5, x + 5], [y - 0.9, y + 0.9], [0.3, 1.1]));
+    }
+  for (const [x, y, r] of [[144, -40, 7], [144, -20, 7], [144, 0, 7], [144, 40, 9]] as const) out.push(bar(GREY, [x, y, -r], [x, y, 6], r), bar(YELLOW, [x, y - r - 0.4, 0], [x, y - r - 0.4, 6 + r * 0.6], 0.15));
+  // The gas holder: a drum that floats in a ring of posts; one flies between them over it.
+  const [gx, gy] = GASHOLDER;
+  out.push(bar({ look: 'metal', colour: 0x4f8f8a }, [gx, gy, -9], [gx, gy, 6], 9.5), bar({ look: 'metal', colour: 0x5f9f9a }, [gx, gy, -9], [gx, gy, 6.5], 8.6));
+  for (let k = 0; k < 8; k++) {
+    const [a, b] = [(k / 8) * 2 * Math.PI, ((k + 1) / 8) * 2 * Math.PI];
+    const at = (t: number, z: number): Vec3 => [gx + 15 * Math.cos(t), gy + 15 * Math.sin(t), z];
+    out.push(bar(STEEL, at(a, 0), at(a, 18), 0.3), bar(STEEL, at(a, 18), at(b, 18), 0.22), bar(STEEL, at(a, 9), at(b, 9), 0.16));
+  }
+  return out;
+}
+const GASHOLDER = [-142, 58] as const;
+const homes = houses(() => 0, Array.from({ length: 16 }, (_, k) => ({ x: -106 + (k % 8) * 27 + (k > 7 ? 12 : 0), y: k > 7 ? -114 : -98, yaw: (k % 3) * 0.12 - 0.1, long: 4.4, wide: 3, high: 3.2 + (k % 2), wall: [0xe6d3a8, 0xf0e4cc, 0xc9d3d0, 0xb4714f][k % 4]!, roof: [0x8f4632, 0x59636b, 0xa8472f][k % 3]! })));
+const around = (): Thing[] => woods(5121, 90, [-154, 154], [-114, 114], () => 0, (x, y) => outer(x, y, [128, 84]) && (y < 84 || y > 112) && (y > -88 || y < -124 || Math.abs(x) > 118) && Math.hypot(x - GASHOLDER[0], y - GASHOLDER[1]) > 24 && (x < 128 || y < -56 || y > 58));
+
 const within = (h: Hall, x: number, y: number): boolean => x > h.x[0] && x < h.x[1] && y > h.y[0] && y < h.y[1];
 /** Under one of the roofs. */
 export const indoors = ([x, y, z]: Vec3): boolean => [BIG, LONG].some((h) => within(h, x, y) && z < (y > h.lantern.y[0] && y < h.lantern.y[1] ? h.lantern.top : h.roof));
@@ -217,6 +244,8 @@ const floor = (h: Hall, colour: number): Strip => ({ look: 'concrete', colour, w
 const lane = (from: readonly [number, number], to: readonly [number, number], width: number): Strip => ({ look: 'asphalt', colour: 0x7a7d80, width, z: 0, points: [from, to] });
 const line = (from: readonly [number, number], to: readonly [number, number], dash?: number): Strip => ({ look: 'plain', colour: 0xe3b02e, width: 0.25, z: 0.012, points: [from, to], ...(dash ? { dash } : {}) });
 const strips: readonly Strip[] = [
+  ...[92, 99, 106].flatMap((y): Strip[] => [{ look: 'gravel', colour: 0x9a948a, width: 3.4, z: 0, points: [[-130, y], [130, y]] }, ...[-0.7, 0.7].map((s): Strip => ({ look: 'metal', colour: 0xb9bec4, width: 0.14, z: 0.05, points: [[-130, y + s], [130, y + s]] }))]),
+  { look: 'asphalt', colour: 0x7a7d80, width: 5, z: 0, points: [[-300, -107], [300, -107]] }, { look: 'asphalt', colour: 0x7a7d80, width: 30, z: 0, points: [[144, -54], [144, 56]] },
   floor(BIG, 0xa9a599), floor(LONG, 0xb0a894),
   lane([-126, -6], [10, -6], 28), lane([10, 14], [70, 14], 68), lane([70, 2], [122, 2], 92), lane([-108, 8], [-108, 64], 36), lane([-93, -20], [-93, -64], 66), lane([70, -54], [122, -54], 20),
   // Ways marked in yellow.
@@ -260,11 +289,11 @@ const steam: Mover = {
 
 export const halls: PlaceDef = {
   id: 'halls',
-  half: [128, 86],
-  ceiling: 80,
+  half: [200, 160],
+  ceiling: 90,
   ground: () => 0,
   water: -5,
-  things: [...hall(BIG), ...hall(LONG), ...inside(), ...outside(), ...trees()],
+  things: [...hall(BIG), ...hall(LONG), ...inside(), ...outside(), ...trees(), ...wider(), ...homes, ...around()],
   movers: [crane, truck, steam],
   strips,
   green: (x, y) => Math.abs(x) > 127 || Math.abs(y) > 66 || (x > 10 && y > 48 && y < 66),

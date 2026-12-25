@@ -443,7 +443,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const { tank, hover } = planeOf(state.plane);
     tankEl.hidden = !tank;
     if (tank) put(tankEl, t('hud.tank', { value: Math.round(state.load * 100) }));
-    const hovers = hover !== undefined && state.on;
+    // Without throttle it does not leave the hover, it sinks.
+    const hovers = hover !== undefined && (state.on || (state.tilt > 0.5 && climbOf(lever) < 0));
     leverEl.classList.toggle('is-hover', hovers);
     if (hovers) put(throttleEl, t(climbOf(lever) > 0 ? 'hud.up' : climbOf(lever) < 0 ? 'hud.down' : 'hud.holding'));
     else put(throttleEl, lever <= 0 ? t('hud.motorOff') : t('hud.throttle', { value: Math.max(1, Math.round(lever * 100)) }));

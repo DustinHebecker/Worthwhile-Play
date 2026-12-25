@@ -216,7 +216,8 @@ describe('setting back', () => {
 
 describe('edge of the area', () => {
   it('turns the aircraft back whatever the player does', () => {
-    for (const [p, h] of [[[112, 30, 22], 0], [[-112, 30, 22], Math.PI], [[20, 72, 24], 1.57], [[0, 0, 78], 0]] as const) {
+    const [X, Y] = bridges.half;
+    for (const [p, h] of [[[X - 3, 30, 22], 0], [[3 - X, 30, 22], Math.PI], [[20, Y - 3, 24], 1.57], [[0, 0, bridges.ceiling - 2], 0]] as const) {
       let s = aloft({ p: p as Vec3, h, assist: 'manual' });
       let was = false;
       for (let i = 0; i < 60 * 25 && !(was && !s.returning); i++) {

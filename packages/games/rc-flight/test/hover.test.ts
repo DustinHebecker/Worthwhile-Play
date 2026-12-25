@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { climbOf, facing, tiltAfter } from '../src/hover';
 import { attitude, axesOf, length, type Vec3 } from '../src/math';
-import { NO_STICKS, START_LEVER, thrustAxis, type Assist, type Sticks } from '../src/physics';
+import { ASSISTS, NO_STICKS, START_LEVER, thrustAxis, type Assist, type Sticks } from '../src/physics';
 import { riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { frameOf } from '../src/sound';
@@ -118,13 +118,31 @@ describe.each(HOVERS)('%s', (plane) => {
     for (let i = 0; i < 6 * 60; i++) lowest = Math.min(lowest, (s = step(s, { ...NO_STICKS, throttle: START_LEVER })).body.p[2]);
     expect(from - lowest).toBeLessThan(2);
   });
+  it('gains no speed on the way to forward flight while the lever is at zero: it stands and sinks', () => {
+    for (const id of HOVERS) {
+      for (const assist of ASSISTS) {
+        let s = go(switched(still(id, assist)), 5, { throttle: 0 });
+        expect(Math.hypot(s.body.v[0], s.body.v[1]), `${id} ${assist}`).toBeLessThan(id === 'tailsitter' ? 2.5 : 1);
+        expect(s.tilt).toBeGreaterThan(0.95);
+        expect(s.body.v[2]).toBeCloseTo(-3, 0);
+        // With throttle it flies on, the more the faster.
+        s = go(s, 5, { throttle: 0.45 });
+        expect(s, `${id} ${assist}`).toMatchObject({ tilt: 0, mishaps: 0 });
+        expect(length(s.body.v)).toBeGreaterThan(planeOf(id).cruise * 0.7);
+      }
+      const reach = (throttle: number) => go(switched(still(id)), 2, { throttle }).body.v[0];
+      expect(reach(0.15)).toBeLessThan(reach(0.45) * 0.7);
+      // Gliding, the wing carries: the thrust turns forward without the motor.
+      expect(go(switched(go(switched(air(id)), 0.4)), 2, { throttle: 0 }).tilt).toBe(0);
+    }
+  });
   it('splashes when it comes down on water, and flies back by itself at the edge', () => {
     let s = still(plane);
     s = { ...s, body: { ...s.body, p: [-60, -50, 4] } };
     for (let i = 0; i < 900 && s.phase === 'flying'; i++) s = step(s, NO_STICKS);
     expect(s).toMatchObject({ phase: 'tumble', lastCrash: 'water' });
     const out = still(plane);
-    const edge = go({ ...out, body: { ...out.body, p: [140, 0, 30] } }, 0.1);
+    const edge = go({ ...out, body: { ...out.body, p: [placeOf('carrier').half[0] + 8, 0, 30] } }, 0.1);
     expect(edge).toMatchObject({ returning: true, on: false });
   });
   it('after a mishap starts in forward flight', () => {

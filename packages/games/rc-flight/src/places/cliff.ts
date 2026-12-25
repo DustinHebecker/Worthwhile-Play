@@ -5,7 +5,7 @@
 import type { Gate } from '../course';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { ball, bar, box, sail, tree } from './build';
+import { ball, bar, box, outer, sail, tree, woods } from './build';
 import { houses } from './village';
 
 const hill = (x: number, at: number, wide: number): number => Math.exp(-(((x - at) / wide) ** 2));
@@ -53,7 +53,7 @@ const PLANKS = { look: 'boards', colour: 0xb08a5c } as const;
 const ROPE = { look: 'plain', colour: 0x5b4c3a } as const;
 
 /** Needles of rock off the coast: foot, radius, height. */
-export const NEEDLES = [[-45, -33, 4.6, 18], [-51, -59, 5, 14], [-104, -44, 5.4, 19], [122, -54, 5, 12]] as const;
+export const NEEDLES = [[-45, -33, 4.6, 18], [-51, -59, 5, 14], [-104, -44, 5.4, 19], [122, -54, 5, 12], [158, -44, 5.6, 17], [-146, -58, 5.2, 14], [-158, -38, 4.4, 20]] as const;
 /** An arch of rock over the water; one flies through it along x. */
 export const ARCH = { x: 20, y: -52, r: 8.2 } as const;
 function rocks(): Thing[] {
@@ -66,7 +66,7 @@ function rocks(): Thing[] {
     out.push(ball(ROCK, [ARCH.x + Math.sin(k * 1.9) * 0.8, ARCH.y + Math.cos(a) * (ARCH.r + 2.4), 1 + Math.sin(a) * (ARCH.r + 3)], 2.7 + 0.4 * Math.sin(k * 2.3)));
   }
   // Boulders at the foot of the cliff, not in the bay nor in the cleft.
-  for (let x = -126, k = 0; x < 128; x += 7.5, k++) {
+  for (let x = -156, k = -4; x < 160; x += 7.5, k++) {
     if (Math.abs(x - 16) < 34 || Math.abs(x + 74) < 14) continue;
     const y = edgeAt(x) - STEEP - 1 - 1.5 * Math.sin(k * 2.7);
     out.push(ball(ROCK, [x, y, Math.max(-0.6, ground(x, y))], 1.6 + 0.9 * Math.sin(k * 1.3 + 1)));
@@ -170,6 +170,18 @@ const cottages = houses(ground, [
   { x: 14, y: 40, yaw: 0, long: 2.6, wide: 2, high: 2.4, wall: 0x7a8f6a, roof: 0x59636b, wood: true }
 ]);
 
+/** The village behind the meadows, farms along the coast, woods; two fishing boats out at sea. */
+const inland = houses(ground, [
+  { x: -8, y: 108, yaw: 0, long: 5.6, wide: 3.4, high: 5, wall: 0xf4f1e8, roof: 0x4f6272, tower: true }, { x: -28, y: 100, yaw: 0.3, long: 4.4, wide: 3, high: 3.2, wall: 0xe9dcc0, roof: 0xa4553f }, { x: -30, y: 116, yaw: -0.2, long: 4.6, wide: 3, high: 3, wall: 0xf4f1e8, roof: 0x4f6272 },
+  { x: 14, y: 98, yaw: -0.3, long: 4.2, wide: 3, high: 3.4, wall: 0xdfe4e0, roof: 0x7a4a3a }, { x: 26, y: 114, yaw: 0.2, long: 4.8, wide: 3.2, high: 3.2, wall: 0xf0e4cc, roof: 0xa4553f }, { x: 42, y: 102, yaw: 0, long: 4, wide: 2.8, high: 3, wall: 0xf4f1e8, roof: 0x4f6272 },
+  { x: 142, y: 44, yaw: 0.5, long: 6, wide: 3.6, high: 3.8, wall: 0x9c5b3f, roof: 0x6d5a4a, wood: true }, { x: 156, y: 56, yaw: -0.2, long: 4.6, wide: 3, high: 3.2, wall: 0xf4f1e8, roof: 0xa4553f }, { x: -148, y: 40, yaw: 0.1, long: 5, wide: 3.2, high: 3.2, wall: 0xe9dcc0, roof: 0x4f6272 }
+]);
+const wider = (): Thing[] => [
+  ...inland,
+  ...woods(771, 80, [-162, 162], [10, 119], ground, (x, y) => outer(x, y, [124, 88]) && y > edgeAt(x) + 12 && !(Math.abs(x - 7) < 48 && y > 90) && Math.hypot(x - 148, y - 50) > 20 && Math.hypot(x + 148, y - 40) > 16 && Math.abs(x - 70) > 8),
+  ...([[-60, -112, 0xb8423a], [120, -112, 0x3f7d5a]] as const).flatMap(([x, y, colour]): Thing[] => [box({ look: 'gloss', colour }, [x - 5, x + 5], [y - 1.8, y + 1.8], [-0.6, 1.5]), box(WHITE, [x - 3.6, x - 0.6], [y - 1.3, y + 1.3], [1.5, 3.8]), bar(STEEL, [x + 1.4, y, 1.5], [x + 1.4, y, 6.5], 0.12)])
+];
+
 /** The light: two bright lenses that turn once in eight seconds. */
 const lamp: Mover = {
   id: 'light',
@@ -221,7 +233,8 @@ const strips: readonly Strip[] = [
   // The path from the pilot along the edge to the lighthouse, and a mown runway.
   { ...SAND, width: 1.5, points: [[-60, 14], [-40, 6], [-18, 14], [-8, 27], [14, 34], [38, 27], [52, 8], [66, -12], [78, -28]] },
   { look: 'grass', colour: 0x9fbf5c, width: 9, points: [[-52, 50], [-8, 50]] },
-  { ...SAND, width: 2.6, points: [[70, 90], [66, 60], [52, 8]] }
+  { ...SAND, width: 2.6, points: [[80, 260], [70, 90], [66, 60], [52, 8]] },
+  { ...SAND, width: 2.6, points: [[70, 90], [30, 106], [-30, 108], [-100, 96], [-290, 110]] }
 ];
 
 const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
@@ -244,12 +257,12 @@ const course: readonly Gate[] = [
 
 export const cliff: PlaceDef = {
   id: 'cliff',
-  half: [130, 90],
-  ceiling: 85,
+  half: [208, 165],
+  ceiling: 95,
   ground,
   water: 0,
   sea: true,
-  things: [...rocks(), ...lighthouse(), ...ropeBridge(), ...bay(), ...meadow(), ...cottages],
+  things: [...rocks(), ...lighthouse(), ...ropeBridge(), ...bay(), ...meadow(), ...cottages, ...wider()],
   movers: [lamp, basket, gull(0, -20, 26, 7, 0.21), gull(1, -30, 20, 10, 0.26), gull(2, 40, 18, 8, 0.24), gull(3, -100, 16, 9, 0.23), gull(4, -10, 34, 12, 0.13), sail('sail-blue', 10, -80, 40, 0.026, 0x3f7fa8)],
   strips,
   green: (x, y) => ground(x, y) > 6,

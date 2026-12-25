@@ -78,6 +78,18 @@ export interface PlaceDef {
   readonly start: { readonly p: Vec3; readonly h: number };
 }
 
+/** Width of the clear strip along the edge of every area, m: whoever is turned round there meets nothing. As wide again it goes on outside. */
+export const BELT = 40;
+/** Posts with a balloon along the edge, so that one sees where the area ends: where they stand. Only drawn. */
+export function borderOf(place: PlaceDef): readonly (readonly [number, number])[] {
+  const [X, Y] = place.half;
+  const side = (half: number): number[] => {
+    const n = Math.round((2 * half) / 28);
+    return Array.from({ length: n }, (_, i) => -half + (2 * half * i) / n);
+  };
+  return [...side(X).flatMap((x) => [[x, -Y], [-x, Y]] as const), ...side(Y).flatMap((y) => [[X, y], [-X, -y]] as const)];
+}
+
 /** A thing that stands still, with its extent: most of what is near in the plan is far above or below. */
 interface Fixed {
   readonly thing: Thing;
@@ -180,25 +192,33 @@ interface Deck {
   readonly c: number;
   readonly n: number;
 }
-const deckLists = new WeakMap<PlaceDef, readonly Deck[]>();
-function decksOf(place: PlaceDef): readonly Deck[] {
-  let list = deckLists.get(place);
-  if (!list) {
-    list = place.things.flatMap(({ deck, solid: box }) => {
-      if (!deck || box.kind !== 'box') return [];
-      const [x, y] = extentOf(box);
-      return [{ box, x, y, top: box.at[2] + box.half[2], c: Math.cos(box.yaw ?? 0), n: Math.sin(box.yaw ?? 0) }];
-    });
-    deckLists.set(place, list);
+const deckMaps = new WeakMap<PlaceDef, ReadonlyMap<string, readonly Deck[]>>();
+/** Decks by squares of the ground plan: a port has hundreds of them, one is never above more than a few. */
+function decksAt(place: PlaceDef, x: number, y: number): readonly Deck[] {
+  let map = deckMaps.get(place) as Map<string, Deck[]> | undefined;
+  if (!map) {
+    map = new Map();
+    for (const { deck, solid: box } of place.things) {
+      if (!deck || box.kind !== 'box') continue;
+      const [ex, ey] = extentOf(box);
+      const d: Deck = { box, x: ex, y: ey, top: box.at[2] + box.half[2], c: Math.cos(box.yaw ?? 0), n: Math.sin(box.yaw ?? 0) };
+      for (let i = Math.floor(ex[0] / CELL); i <= Math.floor(ex[1] / CELL); i++)
+        for (let k = Math.floor(ey[0] / CELL); k <= Math.floor(ey[1] / CELL); k++) {
+          const list = map.get(`${i},${k}`);
+          if (list) list.push(d);
+          else map.set(`${i},${k}`, [d]);
+        }
+    }
+    deckMaps.set(place, map);
   }
-  return list;
+  return map.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
 }
 /** How far below a deck's surface something still counts as standing on it, m. */
 const STEP = 0.25;
 /** Height of the deck under a point, if there is one. */
 export function deckAt(place: PlaceDef, x: number, y: number, z: number): number | null {
   let top: number | null = null;
-  for (const d of decksOf(place)) {
+  for (const d of decksAt(place, x, y)) {
     if (z < d.top - STEP || d.top <= (top ?? -Infinity) || x < d.x[0] || x > d.x[1] || y < d.y[0] || y > d.y[1]) continue;
     const [dx, dy] = [x - d.box.at[0], y - d.box.at[1]];
     if (Math.abs(dx * d.c + dy * d.n) <= d.box.half[0] && Math.abs(dy * d.c - dx * d.n) <= d.box.half[1]) top = d.top;
