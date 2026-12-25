@@ -52,6 +52,7 @@ import type { Environment } from './environments';
 import { bar, Batch, drum, softBox } from '@wp/scene3d/batch';
 import { buildCar } from './gfx/car';
 import { free, Grains, TyreMarks } from './gfx/effects';
+import { CLEARANCE, roadUnder } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
@@ -1013,11 +1014,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       const follow = 1 - Math.exp(-(options.reducedMotion ? v.follow * 0.5 : v.follow) * dt);
       gaze = camInit && dt > 0 ? lerpAngle(gaze, h, 1 - Math.exp(-(mode === 'overhead' ? 5 : 9) * dt)) : h;
       gaze -= Math.round(gaze / (2 * Math.PI)) * 2 * Math.PI;
-      const target = new Vector3(x - Math.cos(gaze) * back, floor + up, -(y - Math.sin(gaze) * back));
+      // Off an edge the camera stays up until it has passed the edge itself.
+      const [own, part] = [trackOn(track, curPoses[0]?.way), curPoses[0]?.g];
+      const under = (px: number, py: number) => (mode === 'overhead' ? floor : roadUnder(own, px, py, part === undefined ? undefined : windowOf(own, part), floor));
+      const [bx, by] = [x - Math.cos(gaze) * back, y - Math.sin(gaze) * back];
+      const target = new Vector3(bx, under(camInit ? camPos.x : bx, camInit ? -camPos.z : by) + up, -by);
       if (!camInit) {
         camPos.copy(target);
         camInit = true;
       } else camPos.lerp(target, follow);
+      if (mode !== 'overhead') camPos.y = Math.max(camPos.y, under(camPos.x, -camPos.z) + CLEARANCE);
       // Up and down slopes the view follows a little later than the car.
       eye += (floor - eye) * (camInit && dt > 0 && drawnOnce ? follow : 1);
       drawnOnce = true;

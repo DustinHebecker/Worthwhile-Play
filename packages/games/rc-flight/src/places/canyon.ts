@@ -7,7 +7,7 @@ import type { Gate } from '../course';
 import { RINGS } from '../figures';
 import type { Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { along, ball, bar, box, tree } from './build';
+import { along, ball, bar, box, outer, tree, woods } from './build';
 
 type Paint = Omit<Thing, 'solid'>;
 type Span = readonly [number, number];
@@ -159,27 +159,41 @@ function streets(): Thing[] {
   return out;
 }
 
-/** The town goes on in the haze; the railway ends in two stations. */
-function beyond(): Thing[] {
-  const rng = createRng(6021);
+/** The railway ends in two stations. */
+function stations(): Thing[] {
   const out: Thing[] = [];
   for (const s of [-1, 1]) {
     const x: Span = s < 0 ? [-172, -132] : [132, 172];
     out.push(box({ look: 'brick', colour: 0xa8604c }, x, [-72, -59.5], [0, 26]), box({ look: 'brick', colour: 0xa8604c }, x, [-50.5, -40], [0, 26]), box({ look: 'brick', colour: 0xa8604c }, x, [-59.5, -50.5], [13, 26]));
     out.push(box({ look: 'plain', colour: 0x15181b, soft: true }, s < 0 ? [-134.2, -134] : [134, 134.2], [-59.5, -50.5], [7.2, 13]));
   }
-  const place = (x: number, y: number) => {
-    const [w, d, high] = [9 + rng.next() * 6, 9 + rng.next() * 6, 22 + rng.next() * 46];
-    const colour = [0xb3bcc2, 0xc2b8a8, 0xa9b4b0, 0xbfae9f][rng.int(0, 3)]!;
-    out.push(box({ look: 'concrete', colour }, [x - w, x + w], [y - d, y + d], [0, high]));
-    for (let z = 6; z < high - 3; z += 8) out.push(box(PANES, [x - w - 0.1, x + w + 0.1], [y - d - 0.1, y + d + 0.1], [z, z + 3]));
-  };
-  for (const s of [-1, 1]) {
-    for (let y = -130; y <= 130; y += 29) if (Math.abs(y) > 14 && Math.abs(y + 55) > 32) place(s * (152 + rng.next() * 10), y);
-    for (let x = -120; x <= 120; x += 30) if ([-60, 0, 60].every((c) => Math.abs(x - c) > 12)) place(x, s * (128 + rng.next() * 8));
-  }
   return out;
 }
+/** Outer blocks, x and y, around the high ones. */
+export const OUTER = 172;
+const RIMS: readonly Span[] = [[-160, -118], [118, 160]];
+/** Lower quarters around the high-rises: houses of four to eight floors with courtyards. Beyond them there is only park. */
+function suburbs(): Thing[] {
+  const rng = createRng(6021);
+  const out: Thing[] = [];
+  const quarter = (x: Span, y: Span) => {
+    out.push(box({ look: 'paving', colour: 0xb7b1a6, deck: true }, [x[0] - 1.6, x[1] + 1.6], [y[0] - 1.6, y[1] + 1.6], [-0.4, 0.15]));
+    const [w, d] = [(x[1] - x[0]) / 2, (y[1] - y[0]) / 2];
+    for (const a of [0, 1]) for (const b of [0, 1]) {
+      const high = 12 + rng.int(0, 4) * 3.4;
+      const colour = [0xc98f6a, 0xd9cbb0, 0xb4714f, 0xc6cdd0, 0xe0c890][rng.int(0, 4)]!;
+      const [u, v]: [Span, Span] = [[x[0] + a * w + 1, x[0] + (a + 1) * w - 3], [y[0] + b * d + 1, y[0] + (b + 1) * d - 3]];
+      if (v[1] - v[0] < 5) continue;
+      out.push(box({ look: a === b ? 'brick' : 'plaster', colour, deck: true }, u, v, [0, high]));
+      for (let z = 4.4; z < high - 2; z += 3.4) out.push(box(PANES, [u[0] - 0.06, u[1] + 0.06], [v[0] - 0.06, v[1] + 0.06], [z, z + 1.6]));
+    }
+  };
+  for (const y of [ROWS[0]!, [-34, -12], ROWS[2]!, ROWS[3]!] as Span[]) for (const x of [[-171, -129], [129, 171]] as Span[]) if (y !== ROWS[0]) quarter(x, y); else quarter(x, [-100, -76]);
+  for (const y of RIMS) for (const x of [[-171, -129], ...COLS, [129, 171]] as Span[]) quarter(x, y);
+  return out;
+}
+/** The park round the town: a clear meadow, trees only low and far apart where the town ends, and woods beyond the edge. */
+const park = (): Thing[] => woods(6022, 56, [-300, 300], [-290, 290], () => 0, (x, y) => outer(x, y, [282, 272]));
 
 const PAINT = { look: 'plain', colour: 0xf2f0e8 } as const;
 /** Dark on the light roof. */
@@ -187,9 +201,11 @@ const INK = { look: 'plain', colour: 0x2f3a44 } as const;
 const asphalt = (from: readonly [number, number], to: readonly [number, number], width: number): Strip[] => [{ look: 'asphalt', colour: 0x6f7478, width, z: 0, points: [from, to] }];
 const ring = (r: number, n = 28): (readonly [number, number])[] => Array.from({ length: n + 1 }, (_, k) => [TARGET[0] + r * Math.cos((k / n) * 2 * Math.PI), TARGET[1] + r * Math.sin((k / n) * 2 * Math.PI)]);
 const strips: readonly Strip[] = [
-  ...asphalt([-210, 0], [210, 0], 360),
-  ...[-55, 0, 55].flatMap((y): Strip[] => [{ ...PAINT, width: 0.25, dash: 3, z: 0.015, points: [[-200, y], [200, y]] }]),
-  ...[-60, 0, 60].flatMap((x): Strip[] => [{ ...PAINT, width: 0.25, dash: 3, z: 0.015, points: [[x, -120], [x, 120]] }]),
+  ...asphalt([-176, 0], [176, 0], 328),
+  // Four roads lead out through the park.
+  ...asphalt([-320, 0], [-176, 0], 9), ...asphalt([176, 0], [320, 0], 9), ...asphalt([0, 164], [0, 320], 9), ...asphalt([0, -320], [0, -164], 9),
+  ...[-55, 0, 55].flatMap((y): Strip[] => [{ ...PAINT, width: 0.25, dash: 3, z: 0.015, points: [[-174, y], [174, y]] }]),
+  ...[-60, 0, 60].flatMap((x): Strip[] => [{ ...PAINT, width: 0.25, dash: 3, z: 0.015, points: [[x, -162], [x, 162]] }]),
   // Crossings for walkers on the main avenue.
   ...[-68, -52, -8, 8, 52, 68].flatMap((x): Strip[] => Array.from({ length: 8 }, (_, k): Strip => ({ ...PAINT, width: 0.7, z: 0.02, points: [[x - 1.4, -8.4 + k * 2.4], [x + 1.4, -8.4 + k * 2.4]] }))),
   // Rails, and the rings on the roof.
@@ -293,21 +309,21 @@ const course: readonly Gate[] = [
 const rng = createRng(88);
 export const canyon: PlaceDef = {
   id: 'canyon',
-  half: [120, 104],
-  ceiling: 110,
+  half: [222, 212],
+  ceiling: 115,
   ground: () => 0,
   water: -5,
   things: [
-    ...streets(), ...list.flatMap((h) => house(h, () => rng.next())), ...site(), ...beyond(),
+    ...streets(), ...list.flatMap((h) => house(h, () => rng.next())), ...site(), ...stations(), ...suburbs(), ...park(),
     // The house over the street: both towers carry a part that joins them.
     box({ look: 'concrete', colour: 0xc6cdd0, deck: true }, [36, 84], [15, 43], [44, 60.4]), ...[47.2, 51.2, 55.2].map((z) => box(PANES, [50, 70], [14.94, 43.06], [z, z + 1.9])),
     ...tube(true, 20, [-10, 10], 24), ...tube(false, -22, [-13, 13], 20), ...tube(true, 80, [-70, -50], 21), ...tube(false, 80, [-13, 13], 34), ...tube(true, -80, [-10, 10], 26)
   ],
   movers: [train, crane, cradle, airship, car('car-red', 0xb8423a, [-65, 5], [-5, 50], 7, 0), car('car-blue', 0x3f6f8f, [-65, 5], [-5, 50], 7, 90), car('car-yellow', 0xe3b02e, [-5, 65], [5 - 10, 50], 6, 40), car('car-white', 0xe8e4d8, [55, 125], [-5, 60], 6.5, 10)],
   strips,
-  green: () => false,
+  green: (x, y) => Math.abs(x) > 177 || Math.abs(y) > 165,
   // Streets along the wind draw it together, houses keep it off the others; above the roofs it blows freely.
-  shelter: ([, y, z]) => (z > 62 ? 1 : [-55, 0, 55].some((s) => Math.abs(y - s) < 11) ? 1.15 : 0.45),
+  shelter: ([x, y, z]) => (z > 62 || Math.abs(x) > OUTER || Math.abs(y) > 160 ? 1 : [-55, 0, 55].some((s) => Math.abs(y - s) < 11) ? 1.15 : 0.45),
   target: TARGET,
   round: [0, 0, 78],
   wind: [-1.7, 0.3, 0],

@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
-import { attitude } from '../src/math';
+import { attitude, length } from '../src/math';
+import { BELT, borderOf, floorAt, nearest } from '../src/place';
 import { planeOf, type PlaneId } from '../src/planes';
 import { isValidState, newFlight, placeOf, step, type FlightState, type PlaceId } from '../src/rules';
 import { CRUISE } from './fly';
@@ -32,4 +33,43 @@ export function checkEdge(place: PlaceId, planes: readonly PlaneId[], ways: read
         expect(beyond, `${plane} ${h} ${throttle}`).toBeLessThan(BEYOND);
         expect(longest / 60, `${plane} ${h} ${throttle}`).toBeLessThan(BACK);
       }
+}
+
+/** The strip along the edge, inside and as wide again outside, holds nothing one could hit. */
+export function checkBelt(place: PlaceId): void {
+  const def = placeOf(place);
+  const still = { ...def, movers: [] };
+  const [X, Y] = def.half;
+  const hit: string[] = [];
+  for (let x = -X - BELT; x <= X + BELT; x += 5)
+    for (let y = -Y - BELT; y <= Y + BELT; y += 5) {
+      if (Math.abs(x) < X - BELT && Math.abs(y) < Y - BELT) continue;
+      const floor = floorAt(def, x, y);
+      for (const over of [2, 6, 11, 18, 27]) if ((nearest(still, [x, y, floor + over])?.d ?? 9) <= 1) hit.push(`${x} ${y} +${over}`);
+    }
+  expect(hit, place).toEqual([]);
+}
+/** Whoever reaches the edge, low or higher, straight or slanting, is brought back without touching anything, and has room when the sticks are free again. */
+export function checkReturn(place: PlaceId, planes: readonly PlaneId[]): void {
+  const def = placeOf(place);
+  borderOf(def).forEach(([x, y], k) => {
+    const plane = planes[k % planes.length]!;
+    const out = Math.abs(x) >= def.half[0] ? (x > 0 ? 0 : Math.PI) : y > 0 ? Math.PI / 2 : -Math.PI / 2;
+    for (const [slant, over] of [[0, 5], [k % 2 ? 0.9 : -0.9, 5], [k % 2 ? -0.5 : 0.5, 16]] as const) {
+      const h = out + slant;
+      const v = planeOf(plane).cruise;
+      const p = [x - Math.cos(h) * 4, y - Math.sin(h) * 4] as const;
+      let s: FlightState = { ...newFlight({ seed: 900 + k, place, plane, assist: 'steady' }), phase: 'flying', since: 9999, air: 9999, clock: k * 97, body: { p: [p[0], p[1], floorAt(def, p[0], p[1]) + over], v: [v * Math.cos(h), v * Math.sin(h), 0], q: attitude(h, 0, 0), w: [0, 0, 0] } };
+      let gone = false;
+      let free = 0;
+      for (let i = 0; i < 30 * 60 && free < 90; i++) {
+        s = step(s, CRUISE);
+        gone ||= s.returning;
+        if (gone && !s.returning) free++;
+        expect(s.mishaps, `${place} ${plane} ${x.toFixed(0)},${y.toFixed(0)} ${h.toFixed(1)} +${over}: ${s.lastCrash} at ${s.body.p.map((c) => c.toFixed(0))}`).toBe(0);
+      }
+      expect(free, `${place} ${plane} ${x.toFixed(0)},${y.toFixed(0)}`).toBe(90);
+      expect(length(s.body.v)).toBeGreaterThan(4);
+    }
+  });
 }

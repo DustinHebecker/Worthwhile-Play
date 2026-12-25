@@ -12,7 +12,7 @@ import {
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
 import { buildPlane } from './gfx/plane';
-import { addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
+import { addBorder, addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
 import { axesOf, clamp, type Quat, type Vec3 } from './math';
@@ -46,9 +46,11 @@ export interface Scenery {
   readonly wind: Vec3;
   /** How far the thrust is turned up, 0 … 1; is water being dropped? */
   readonly tilt?: number;
+  /** How far down the landing gear is, 0 … 1. */
+  readonly wheels?: number;
   readonly pouring?: boolean;
   /** Other aircraft of a race, interpolated like the player's. */
-  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number }[];
+  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number; readonly wheels?: number }[];
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -177,6 +179,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const small = new Batch();
   addPilot(small, place);
   addPlants(small, place, rich);
+  addBorder(small, place, rich);
   for (const g of [land, things.meshes(material), small.meshes(material)]) {
     g.traverse((o) => {
       o.matrixAutoUpdate = false;
@@ -187,7 +190,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Water: a mirror of the sky with ripples that drift slowly.
   const ripples = drawLook('water', size)!;
   const bumps = tiled(drawNormals(ripples, 1.4), false);
-  const [wideWater, deepWater] = place.sea ? [680, 680] : [(place.half[0] + 90) * 2, 90];
+  const [wideWater, deepWater] = place.sea ? [1000, 1000] : [(place.half[0] + 150) * 2, 90];
   bumps.repeat.set(Math.round(wideWater / 4.5), Math.round(deepWater / (place.sea ? 4.5 : 1.5)));
   const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: !place.sea, opacity: place.sea ? 1 : 0.88 });
   const water = new Mesh(new PlaneGeometry(wideWater, deepWater), waterMat);
@@ -339,6 +342,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
       o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
       turn(o, calm ? 0.6 : spin + i, r.throttle > 0);
+      o.move(0, 0, 0, 0, r.wheels ?? 1);
     });
   };
 
@@ -391,7 +395,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const at = plane.root.position;
       at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
-      plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0);
+      plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0, s.wheels ?? 1);
       pour(at, new Vector3(cur.p[0] - prev.p[0], cur.p[2] - prev.p[2], prev.p[1] - cur.p[1]).multiplyScalar(60), s.pouring === true, dt);
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       turn(plane, calm ? 0.6 : spin, s.throttle > 0);

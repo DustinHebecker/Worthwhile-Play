@@ -57,6 +57,12 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Layer[]>> = {
     { wave: 'sine', from: 520, to: 980, at: 0.35, time: 0.09, gain: 0.14 },
     { wave: 'sine', from: 430, to: 800, at: 0.5, time: 0.1, gain: 0.12 }
   ],
+  // A small motor turns the legs, a latch clicks.
+  gear: [
+    { wave: 'triangle', from: 190, to: 260, time: 1.05, gain: 0.12, attack: 0.1 },
+    { wave: 'noise', from: 900, to: 1200, time: 1.05, gain: 0.12, q: 2.5, attack: 0.1 },
+    { wave: 'triangle', from: 320, to: 180, at: 1.05, time: 0.07, gain: 0.2 }
+  ],
   landed: [
     { wave: 'noise', from: 1500, to: 700, time: 0.1, gain: 0.5, q: 1.6 },
     { wave: 'triangle', from: 392, to: 392, at: 0.12, time: 0.2, gain: 0.16 },
@@ -105,7 +111,6 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   seaplane: { low: 36, high: 90, chop: 0.62, hum: 0.14, rough: 0.06, hz: 580, air: 0.52, whistle: 0.02 },
   // Jets: a broad rush that swells, hardly any beat.
   stealth: { low: 150, high: 330, chop: 0.34, hum: 0.02, rough: 0.34, hz: 1500, air: 0.85, whistle: 0.07 },
-  deckjet: { low: 130, high: 290, chop: 0.36, hum: 0.03, rough: 0.3, hz: 1250, air: 0.8, whistle: 0.06 },
   twinjet: { low: 120, high: 240, chop: 0.24, hum: 0.02, rough: 0.12, hz: 1700, air: 0.72, whistle: 0.08 },
   jumbo: { low: 100, high: 210, chop: 0.28, hum: 0.03, rough: 0.14, hz: 1300, air: 0.76, whistle: 0.07 },
   scooper: { low: 40, high: 96, chop: 0.62, hum: 0.15, rough: 0.1, hz: 520, air: 0.55, whistle: 0.02 },

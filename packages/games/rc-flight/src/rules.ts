@@ -2,6 +2,7 @@
 import { createRng, isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
 import { crosses, gateAxis, LINE_STEPS, type Gate } from './course';
+import { gearAfter, LEGS_DOWN, onBelly, type Legs } from './gear';
 import { hovering, tiltAfter } from './hover';
 import { FIGURES, follow, landed, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
 import { add, attitude, axesOf, clamp, dot, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
@@ -15,9 +16,9 @@ import { winter } from './places/winter';
 import { carrier } from './places/carrier';
 import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
-import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
+import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from './planes';
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
@@ -39,7 +40,7 @@ export interface Spot {
   readonly h: number;
 }
 /** One aircraft on its way: the player's or a computer pilot's. */
-export interface Flyer {
+export interface Flyer extends Legs {
   readonly phase: Phase;
   readonly timer: number;
   readonly body: Body;
@@ -109,7 +110,7 @@ const SOON = 8 * HZ;
 export const START_THROTTLE = START_LEVER;
 
 const standing = (p: Vec3, h: number): Body => ({ p, v: [0, 0, 0], q: attitude(h), w: [0, 0, 0] });
-const waiting = (p: Vec3, h: number): Flyer => ({ phase: 'ready', timer: 0, body: standing(p, h), ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, stumbles: 0, lastCrash: null, gates: [], on: false, tilt: 0, load: 0 });
+const waiting = (p: Vec3, h: number): Flyer => ({ phase: 'ready', timer: 0, body: standing(p, h), ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, stumbles: 0, lastCrash: null, gates: [], on: false, tilt: 0, load: 0, ...LEGS_DOWN, self: true });
 
 export interface FlightOptions {
   readonly seed: number;
@@ -128,6 +129,7 @@ export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'tra
   const slots = [1, -1, -2];
   return {
     ...waiting(p, h),
+    self: assist === 'steady',
     v: STATE_VERSION,
     seed: seed >>> 0,
     place,
@@ -148,19 +150,31 @@ export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'tra
 /** The player is ready: the aircraft is thrown after `ticks`. */
 export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.phase === 'ready' ? { ...s, phase: 'held', timer: ticks, rivals: s.rivals.map((r) => ({ ...r, phase: 'held', timer: ticks })) } : s);
 /** Another help in the middle of a flight. */
-export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist });
+export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist, self: assist === 'steady' });
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
+/** The way back leads this far inside the edge, m. */
+const INWARD = 60;
 /** Steepest bank on the way back, rad. */
 const BACK_BANK = 1.12;
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
 export function wayBack(place: PlaceDef, spec: PlaneSpec, b: Body): Sticks {
   const h = headingOf(axesOf(b.q));
-  const off = wrapAngle(Math.atan2(-b.p[1], -b.p[0]) - h);
-  const high = b.p[2] - floorAt(place, ...b.p);
+  // Beyond an edge straight back over it, else (under the ceiling) towards the middle.
+  const inside = b.p.slice(0, 2).map((c, i) => clamp(c, INWARD - place.half[i]!, place.half[i]! - INWARD));
+  const [tx, ty] = inside[0] === b.p[0] && inside[1] === b.p[1] ? [0, 0] : inside;
+  let off = wrapAngle(Math.atan2(ty! - b.p[1], tx! - b.p[0]) - h);
+  if (Math.abs(off) > 2.4) {
+    // Both ways round are about as long: not towards a hillside.
+    const beside = (side: number): number => floorAt(place, b.p[0] - Math.sin(h) * 24 * side, b.p[1] + Math.cos(h) * 24 * side);
+    const [left, right] = [beside(1), beside(-1)];
+    if (Math.abs(left - right) > 4 && Math.max(left, right) > b.p[2] - 14) off = left < right ? Math.PI : -Math.PI;
+  }
+  // Height above the ground here and where it will be in a moment: the land may rise.
+  const high = b.p[2] - Math.max(...[0, 0.8, 1.6, 2.4].map((t) => floorAt(place, b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t, b.p[2])));
   // Not steeper than this: beyond it more of the lift goes into holding height than into the bend.
   const most = Math.min(1, BACK_BANK / spec.bank);
-  return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
+  return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 7 ? 1 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
 }
 
 /** Steepest descent the steady assistance allows: it looks a second ahead and rounds out above the ground. */
@@ -220,7 +234,7 @@ function setBack<F extends Flyer>(f: F, w: World): F {
     spot = { p, h: Math.atan2(q[1] - p[1], q[0] - p[0]) };
   }
   spot = [0, 4, 8, 12, 16, 20].map((up) => ({ p: add(spot.p, [0, 0, up]), h: spot.h })).find((o, i) => keepsClear(w, o) && (i === 0 || clearance(w.place, o.p) > 2)) ?? w.place.start;
-  return { ...f, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), ground: false, spots: [], returning: false, on: false, tilt: 0 };
+  return { ...f, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), ground: false, spots: [], returning: false, on: false, tilt: 0, ...LEGS_DOWN };
 }
 /** Seconds after being thrown again in which nothing that moves may come near. */
 const QUIET = 3;
@@ -282,18 +296,23 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   // Beyond the area it flies back, forwards.
   const on = f.on && !returning;
   const load = tankAfter(f, spec, place);
+  const wet = spec.floats === true && overWater(place, ...body.p);
+  const { gear, wheels } = gearAfter(f, spec, { high: body.p[2] - floorAt(place, ...body.p), air: f.air, throttle: wanted.throttle, hovers: tilt > 0.5, ground, wet, speed: length(body.v), returning });
+  const firm = f.self && !wet ? 1 : wheels;
   const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body, w.clock * DT);
   for (let i = 0; i < SUBSTEPS; i++) {
-    tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS) : 0;
-    const c = tilt > 0 ? hovering(spec, body, wanted, tilt, on, ground ? [0, 0, 0] : wind, body.p[2] - floorAt(place, ...body.p), ground) : assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
-    const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS, tilt), c, place, DT / SUBSTEPS, w.clock * DT);
+    tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS, wanted.throttle) : 0;
+    const wish = tilt > 0 ? hovering(spec, body, wanted, tilt, on, ground ? [0, 0, 0] : wind, body.p[2] - floorAt(place, ...body.p), ground) : assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
+    // On its belly the motor rests until the wheels are down.
+    const c = ground && spec.gear && firm < 0.5 && !overWater(place, ...body.p) ? { ...wish, throttle: 0 } : wish;
+    const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS, tilt, wheels), c, place, DT / SUBSTEPS, w.clock * DT, firm);
     if (t.crash) return crashed(f, t.body, t.crash);
     body = t.body;
     ground = t.ground;
   }
   const gate = course[f.gates.length];
   const passed = gate !== undefined && crosses(gate, f.body.p, body.p);
-  const next: F = { ...f, ...(passed ? { gates: [...f.gates, w.clock], stumbles: 0 } : {}), since: f.since + 1, body, ground, returning, on: on && (spec.hover !== undefined || load > 0), tilt, load, air: ground ? 0 : f.air + 1 };
+  const next: F = { ...f, ...(passed ? { gates: [...f.gates, w.clock], stumbles: 0 } : {}), since: f.since + 1, body, ground, returning, on: on && (spec.hover !== undefined || load > 0), tilt, load, gear, wheels, air: ground ? 0 : f.air + 1 };
   if (next.since % SPOT_EVERY !== 0 || ground || returning) return next;
   const h = headingOf(axesOf(body.q));
   const free = clearance(place, body.p, w.clock * DT) >= 2.5 && wayFree(place, body.p, [Math.cos(h), Math.sin(h), 0], 26, 1.6, w.clock * DT);
@@ -325,6 +344,12 @@ export function surfacesOf(s: FlightState, sticks: Sticks): Surfaces {
   const wind = windAt(place, s.body.p, s.clock * DT, s.seed);
   return s.tilt > 0 ? hovering(spec, s.body, sticks, s.tilt, s.on, wind, s.body.p[2] - floorAt(place, ...s.body.p), s.ground) : assisted(spec, s.body, sticks, s.assist, wind);
 }
+/** What the button for the landing gear does now, if there is one: take it up or put it down. */
+export const gearOf = (s: Pick<FlightState, 'plane' | 'gear' | 'ground' | 'phase'>): 'up' | 'down' | null => (s.phase !== 'flying' || s.ground || !planeOf(s.plane).gear ? null : s.gear ? 'up' : 'down');
+/** That button is pressed: from now on the player works it. */
+export const withGear = (s: FlightState): FlightState => (gearOf(s) ? { ...s, gear: !s.gear, self: false } : s);
+/** It lies on its belly: no landing that counts. */
+export const lying = (s: FlightState): boolean => s.ground && onBelly(s, planeOf(s.plane)) && !overWater(placeOf(s.place), ...s.body.p);
 /** The button is pressed. */
 export const switched = (s: FlightState): FlightState => (deviceOf(s) ? { ...s, on: !s.on } : s);
 
@@ -375,7 +400,7 @@ export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
     clock,
     tick: s.tick + (flown ? 1 : 0),
     throttle: back ? Math.max(s.throttle, START_THROTTLE) : s.phase === 'tumble' ? s.throttle : safe.throttle,
-    landings: s.landings + (flown && f.ground && s.air > 2 * HZ ? 1 : 0),
+    landings: s.landings + (flown && f.ground && s.air > 2 * HZ && !lying({ ...s, ...f }) ? 1 : 0),
     rivals: moveRivals(s, w)
   };
   if (w.course.length && next.gates.length === w.course.length) return { ...next, phase: 'finished', timer: 0 };
@@ -434,13 +459,20 @@ export function circle(s: FlightState): FlightState {
   return { ...f, clock: w.clock, rivals: moveRivals(s, w) };
 }
 
-/** Saves of version 1 (no clock, no gates), 2 (one aircraft, no figures) and 3 (nothing that hovers, no tank) go on as they were. */
+/** Saves of version 1 (no clock, no gates), 2 (one aircraft, no figures), 3 (nothing that hovers, no tank) and 4 (no gear) go on as they were. */
 export function migrateState(state: unknown, from: number): FlightState | undefined {
-  if (!isRecord(state) || state.v !== from || ![1, 2, 3].includes(from)) return undefined;
-  const device = { on: false, tilt: 0, load: 0 };
-  const early = { ...(from === 1 ? { clock: state.tick, gates: [] } : {}), ...state, stumbles: 0, skill: 'medium', rivals: [], figures: [], trace: NO_TRACE };
-  const third = from === 3 ? { ...state, rivals: Array.isArray(state.rivals) ? state.rivals.map((r: unknown) => (isRecord(r) ? { ...r, ...device } : r)) : state.rivals } : early;
-  const next = { ...third, ...device, v: STATE_VERSION };
+  if (!isRecord(state) || state.v !== from || ![1, 2, 3, 4].includes(from)) return undefined;
+  const device = from < 4 ? { on: false, tilt: 0, load: 0 } : {};
+  const early = from < 3 ? { ...(from === 1 ? { clock: state.tick, gates: [] } : {}), stumbles: 0, skill: 'medium', rivals: [], figures: [], trace: NO_TRACE } : {};
+  // In the air the gear is up: they fly on as fast as before.
+  const legs = (f: Record<string, unknown>, self: boolean) => {
+    const up = f.phase === 'flying' && f.ground === false && isOneOf(plane, PLANE_IDS) && planeOf(plane).gear === true;
+    return { gear: !up, wheels: up ? 0 : 1, self };
+  };
+  const plane = successorOf(state.plane);
+  const old = { ...state, ...early };
+  const { rivals } = old as { rivals?: unknown };
+  const next = { ...old, ...device, plane, ...legs(state, state.assist === 'steady'), rivals: Array.isArray(rivals) ? rivals.map((r: unknown) => (isRecord(r) ? { ...r, ...device, ...legs(r, true) } : r)) : rivals, v: STATE_VERSION };
   return isValidState(next) ? next : undefined;
 }
 
@@ -464,7 +496,7 @@ function isFlyer(v: Record<string, unknown>, place: PlaceDef, clock: number, gat
   if (!isRecord(b) || !isPoint(b.p, place) || !isVec(b.v, 200) || !isVec(b.w, 100) || !isVec(b.q, 1.001, 4)) return false;
   if (Math.abs((b.q as readonly number[]).reduce((sum, c) => sum + c * c, 0) - 1) > 0.001) return false;
   if (typeof v.ground !== 'boolean' || typeof v.returning !== 'boolean' || (v.lastCrash !== null && !isOneOf(v.lastCrash, CRASHES))) return false;
-  if (typeof v.on !== 'boolean' || ![v.tilt, v.load].every((n) => isNum(n, 1) && n >= 0)) return false;
+  if (![v.on, v.gear, v.self].every((b) => typeof b === 'boolean') || ![v.tilt, v.load, v.wheels].every((n) => isNum(n, 1) && n >= 0)) return false;
   return isArrayOf(v.spots, (s): s is Spot => isRecord(s) && isPoint(s.p, place) && isNum(s.h, 7)) && v.spots.length <= SPOTS;
 }
 const isFigure = (v: unknown): v is Figure =>

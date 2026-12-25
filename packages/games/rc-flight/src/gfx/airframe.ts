@@ -105,12 +105,15 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
     }
   for (const [from, to, y, z] of f.windows ?? []) for (const side of [-1, 1]) for (let x = from; x <= to; x += 0.036) b.add(new BoxGeometry(0.014, 0.017, 0.004), 'rubber', 0x2c3f50, { at: [x, y, side * z] });
   for (const [a, c] of f.struts ?? []) for (const side of [-1, 1]) b.add(bar([a[0], a[1], side * a[2]], [c[0], c[1], side * c[2]], 0.007), 'metal', 0xc9ced3);
+  const legs = new Group();
+  const under = new Batch();
   for (const [x, z] of f.wheels)
     for (const side of z === 0 ? [1] : [-1, 1]) {
-      b.add(bar([x, -0.05, side * z], [x, -0.165, side * z], 0.006), 'metal', 0x9aa1a8);
-      for (const o of [-0.013, 0.013]) b.add(drum(0.028, 0.014, 14), 'rubber', tint.dark, { at: [x, -0.17, side * z + o], turn: [Math.PI / 2, 0, 0] });
+      under.add(bar([x, -0.05, side * z], [x, -0.165, side * z], 0.006), 'metal', 0x9aa1a8);
+      for (const o of [-0.013, 0.013]) under.add(drum(0.028, 0.014, 14), 'rubber', tint.dark, { at: [x, -0.17, side * z + o], turn: [Math.PI / 2, 0, 0] });
     }
-  root.add(b.meshes(make));
+  if (f.wheels.length) legs.add(under.meshes(make));
+  root.add(legs, b.meshes(make));
   const props = f.props.flatMap((p) => (p.single ? [1] : [-1, 1]).map((side) => {
     const o = { r: p.r, blades: p.blades, push: p.push === true };
     return p.tilts === undefined ? addPropeller(root, make, [p.at[0], p.at[1], side * p.at[2]], o) : addPropeller(pivot(p.at[0] - p.tilts, p.at[1], side * p.at[2]), make, [p.tilts, 0, 0], o);
@@ -131,7 +134,11 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
     root,
     spin: props.map((p) => p.propeller),
     discs: props.map((p) => p.disc),
-    move(roll, pitch, yaw, tilt = 0) {
+    move(roll, pitch, yaw, tilt = 0, wheels = 1) {
+      // The legs slide up into the hull and get shorter on the way.
+      legs.visible = wheels > 0.03;
+      legs.scale.y = 0.35 + 0.65 * wheels;
+      legs.position.y = 0.06 * (1 - wheels);
       for (const g of tilting) g.rotation.z = (tilt * Math.PI) / 2;
       fan.visible = tilt > 0.02;
       // Every hinge line runs from root to tip, so left and right turn the other way round.

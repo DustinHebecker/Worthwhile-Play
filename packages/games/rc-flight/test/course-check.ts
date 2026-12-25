@@ -6,12 +6,16 @@ import { clearance } from '../src/place';
 import { aimOf, flyTo, SKILLS } from '../src/pilot';
 import { planeOf, planesAt } from '../src/planes';
 import { circle, launch, newFlight, placeOf, step, type FlightState, type PlaceId, type Rival } from '../src/rules';
-import { checkEdge } from './edge-check';
+import { checkEdge, checkReturn } from './edge-check';
 import { aloft, CRUISE } from './fly';
 
 export function checkCourse(place: PlaceId): void {
   it('every aircraft comes back from beyond the edge', () => {
     checkEdge(place, planesAt(place));
+  }, 120_000);
+
+  it('nobody is steered into anything at the edge, all around', () => {
+    checkReturn(place, planesAt(place));
   }, 120_000);
 
   // The player circles high above, so that the race goes on until every computer pilot is home.

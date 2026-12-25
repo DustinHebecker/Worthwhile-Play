@@ -6,7 +6,7 @@ import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
-import { along, ball, bar, box } from './build';
+import { along, ball, bar, box, outer, woods } from './build';
 import { houses } from './village';
 
 const smooth = (t: number): number => {
@@ -171,6 +171,17 @@ function forest(): Thing[] {
   return out;
 }
 
+/** More forest all round, a hut on the northern ridge, farms in the valley. */
+const huts = houses(ground, [
+  { x: -132, y: 92, yaw: 0.4, long: 5, wide: 3.2, high: 3.2, wall: 0x9c6b45, roof: 0xeef4f7, wood: true }, { x: 138, y: -74, yaw: 0.3, long: 5, wide: 3.2, high: 3.2, wall: 0xe9dcc0, roof: 0xeef4f7 }, { x: 146, y: -58, yaw: 1.2, long: 6, wide: 3.6, high: 3.8, wall: 0x9c5b3f, roof: 0xeef4f7, wood: true },
+  { x: 144, y: 82, yaw: -0.2, long: 4.4, wide: 3, high: 3, wall: 0xd9b48c, roof: 0xeef4f7 }, { x: 128, y: 98, yaw: 0.6, long: 4.6, wide: 3, high: 3.2, wall: 0xf1ead9, roof: 0xeef4f7 }, { x: -30, y: 102, yaw: 0, long: 4.2, wide: 2.8, high: 2.8, wall: 0x9c6b45, roof: 0xeef4f7, wood: true }
+]);
+const wider = (): Thing[] => [
+  ...huts,
+  ...woods(631, 150, [-154, 154], [-104, 104], ground, (x, y) => outer(x, y, [130, 88]) && [[-132, 92], [142, -66], [136, 90], [-30, 102], [118, 70]].every(([a, b]) => Math.hypot(x - a!, y - b!) > 13) && Math.abs(x - GALLERY.x) > 9, (at, size, _fir, tone) => fir(at, size, tone % 3)),
+  ...woods(632, 90, [-290, 290], [-240, 240], ground, (x, y) => outer(x, y, [255, 205]), (at, size, _fir, tone) => fir(at, size, tone % 3))
+];
+
 /** The middle of the piste, which winds down the hill. */
 const pisteAt = (x: number): number => 12 + 9 * Math.sin((x + 68) * 0.082 - 0.7);
 function piste(): Thing[] {
@@ -213,16 +224,16 @@ const strips: readonly Strip[] = [
   // The ice in rings, the piste, the road through the gallery.
   ...[2.5, 7.5, 12.5, 17.5, 22.5].map((r): Strip => ({ look: 'gloss', colour: 0xa9cbdc, width: 5.1, z: ICE + 0.04, points: disc(r, 28) })),
   { look: 'plaster', colour: 0xe3ecf4, width: 13, points: Array.from({ length: 27 }, (_, k): readonly [number, number] => [-94 + k * 5.4, pisteAt(-94 + k * 5.4)]) },
-  { look: 'asphalt', colour: 0x9aa0a4, width: 5.5, points: Array.from({ length: 36 }, (_, k): readonly [number, number] => [GALLERY.x + 0.6, -88 + k * 5]) }
+  { look: 'asphalt', colour: 0x9aa0a4, width: 5.5, points: Array.from({ length: 96 }, (_, k): readonly [number, number] => [GALLERY.x + 0.6, -238 + k * 5]) }
 ];
 
 export const winter: PlaceDef = {
   id: 'winter',
-  half: [130, 90],
-  ceiling: 110,
+  half: [200, 150],
+  ceiling: 115,
   ground,
   water: -20,
-  things: [...gallery(), ...cableCar(), ...piste(), ...around(), ...village, ...forest()],
+  things: [...gallery(), ...cableCar(), ...piste(), ...around(), ...village, ...forest(), ...wider()],
   movers: [...Array.from({ length: CABINS }, (_, n) => cabin(n)), iceYacht],
   strips,
   green: () => false,
