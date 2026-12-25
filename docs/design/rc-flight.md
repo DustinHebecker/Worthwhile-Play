@@ -337,4 +337,5 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
   next place.
 - **Shapes are data** (`airframes.ts`): hull sections, surfaces with their moving parts, engines, propellers. 3D model and menu picture come from it.
 - All courses are flown by computer pilots with every aircraft offered there, without a mishap.
-
+- **The edge of the area** (found in review: the stealth jet did not come back): the way back is flown with 64° of bank at most and without throttle while it is fast, and fast aircraft are
+  turned round up to a second earlier. Checked for every aircraft, side and speed at every place.
