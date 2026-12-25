@@ -208,6 +208,12 @@ function railway(): Thing[] {
   return out;
 }
 
+/** The station's own ground: a tree that happened to grow there is left out, all others stay where they are. */
+const atStation = ({ solid: s }: Thing): boolean => {
+  const [x, y] = s.kind === 'bar' ? s.a : s.at;
+  return Math.abs(x - (RAILWAY + 9)) < 9 && Math.abs(y - 56) < 9;
+};
+
 const village = houses(ground, [
   { x: 15, y: 60, yaw: 0.5, long: 4, wide: 3, high: 3.2, wall: 0xf0e4cc, roof: 0xa8472f },
   { x: 25, y: 46, yaw: 0.1, long: 4.6, wide: 3.1, high: 3, wall: 0xdcc6a0, roof: 0x8f4632 },
@@ -308,7 +314,7 @@ export const bridges: PlaceDef = {
   ceiling: 80,
   ground,
   water: 0,
-  things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees(), ...extras(), ...railway(), ...village, ...farm],
+  things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees().filter((t) => !atStation(t)), ...extras(), ...railway(), ...village, ...farm],
   movers: [train, balloon, boat],
   strips,
   wind: [1.4, 0.6, 0],

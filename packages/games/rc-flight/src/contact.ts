@@ -38,6 +38,9 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
     const p = add(b.p, o);
     const hit = nearest(place, p, seconds);
     if (!hit || hit.d >= SKIN) continue;
+    // The top of a deck is ground: rolling and hard landings are judged below.
+    const deck = deckAt(place, p[0], p[1], b.p[2]);
+    if (deck !== null && Math.abs(hit.d - (p[2] - deck)) < 0.01) continue;
     const n = hit.normal();
     const into = -dot(b.v, n);
     if (into > SOFT_TOUCH) return { body: b, ground: false, crash: 'thing' };

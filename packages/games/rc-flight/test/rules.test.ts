@@ -7,6 +7,7 @@ import { clearance, floorAt, nearest, overWater, wayFree, windAt } from '../src/
 import { bridges, CROSSINGS, riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { COUNTDOWN, endFlight, HOLD, heightOf, isValidState, launch, newFlight, placeOf, step, TUMBLE, type FlightState } from '../src/rules';
+import { distanceTo } from '../src/solids';
 import { aloft, angles, CRUISE, run, thrown } from './fly';
 
 describe('a flight', () => {
@@ -251,6 +252,10 @@ describe('bridges', () => {
     const crowns = bridges.things.filter((t) => t.draw);
     expect(crowns.length).toBeGreaterThan(70);
     for (const c of crowns) if (c.solid.kind === 'ball') for (const x of Object.values(CROSSINGS)) expect(Math.abs(c.solid.at[0] - x) - c.solid.r).toBeGreaterThan(5);
+  });
+  it('have no tree in a building', () => {
+    const walls = bridges.things.filter((t) => !t.draw && !t.soft && (t.solid.kind === 'box' || t.solid.kind === 'gable'));
+    for (const t of bridges.things) if (t.draw && t.solid.kind === 'ball') for (const w of walls) expect(distanceTo(w.solid, t.solid.at) - t.solid.r, `${t.solid.at.join()} ${w.look}`).toBeGreaterThan(-0.01);
   });
   it('have wind that is weaker at the ground and never stronger than announced', () => {
     for (let t = 0; t < 60; t += 0.7) {
