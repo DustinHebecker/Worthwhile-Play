@@ -797,7 +797,7 @@ jetzt erlaubt sein?" and "Das Sprung Gimmick bietet aktuell keinen relevanten Vo
 Wenn man einmal einen Rückstand hat ist aufholen sehr schwer".
 
 **Measured first** (a driver exactly as quick as the computer cars, `medium`, boosters used soon and sensibly): the spring was worth 0.03 s at its
-best, spikes 0.2 s, the turbo 0.5–0.8 s. Computer drivers never made a mistake, so nobody as quick as they are could make up for one.
+best, spikes 0.2 s, the turbo 0.4–0.7 s on most tracks. Computer drivers never made a mistake, so nobody as quick as they are could make up for one.
 
 | Still gains a place in 5 laps when, after lap 1, … | before | now |
 | --- | --- | --- |
@@ -814,7 +814,7 @@ All of it holds on the tracks since R22 only (`paced`). It never depends on the 
   there; the gates in between count as passed. Never over the start line, not before it has been crossed once, and not half a lap at the crossroads.
   Everybody else is set back as before, but sooner (0.6 instead of 0.9 s) and quicker (3.5 m/s).
 - **How much a cut saves** (search: at every place of the lap five steering angles, three lengths, with and without a spring): at most 2.4 s with a
-  spring, usually around 1 s. Without one there are cuts in two places only: across the railway in the kids' room (1.7 s; a train comes every 14.5 s)
+  spring; most tries lose time. Without one there are cuts in two places only: across the railway in the kids' room (1.7 s; a train comes every 14.5 s)
   and in the garden (1.0 s). The hidden short cuts save up to 1.8 s. The figures contain up to about 1 s of luck with moving things.
 - **Spring**: 0.6 m high and a push forwards; above 0.25 m a car passes over barriers, not over solid things on the road. Places end at an invisible
   wall 1.5 m behind the verge.
