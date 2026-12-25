@@ -464,7 +464,7 @@ The owner: "Ich denke der Carrier Jet ist redundant." - "Wo relevanten wäre Fah
 - **Forgetting it is no mishap**: the aircraft slides to a stop on its belly, the motor rests, the landing does not count and brings no points. When it lies still the gear comes down by
   itself and one can start again. Nobody fails because of a forgotten lever.
 - **With "Steady" it works by itself** (`self`): up a second and a half after the start, down below 8 m when the throttle is closed or the aircraft comes down on the spot. Whoever presses the
-  button takes it over for the rest of the flight; choosing "Steady" again gives it back. Computer pilots leave it to itself.
+  button takes it over for the rest of the flight; choosing "Steady" again gives it back. Computer pilots leave it to itself. Over and on water the amphibian leaves its wheels up.
 - **The carrier jet** (`deckjet`, "Trägerjet WPF 56") flew much like the hover jet and is no longer offered (`RETIRED`). Stored flights with it go on with the hover jet, its rivals too; the
   choice of aircraft and of its help goes over as well. Best times flown with it are kept on the device but not shown, since another aircraft did not fly them. The owner only said "ich denke":
   it can be brought back.

@@ -11,7 +11,7 @@ import { soundsBetween } from '../src/sound';
 const MOVING = PLANE_IDS.filter((id) => planeOf(id).gear);
 const jet = planeOf('stealth');
 const up = { gear: false, self: false, wheels: 0 } as const;
-const now = { high: 30, air: 600, throttle: 0.5, hovers: false, ground: false, speed: 12, returning: false };
+const now = { high: 30, air: 600, throttle: 0.5, hovers: false, ground: false, wet: false, speed: 12, returning: false };
 const air = (plane: PlaneId, assist: Assist, o: { p?: Vec3; place?: FlightState['place']; legs?: Partial<Legs> } = {}): FlightState => {
   const v = planeOf(plane).cruise;
   return { ...newFlight({ seed: 5, place: o.place ?? 'carrier', plane, assist }), phase: 'flying', since: 9999, air: 9999, clock: 100, body: { p: o.p ?? [-60, -50, 30], v: [v, 0, 0], q: attitude(0, 0, 0), w: [0, 0, 0] }, ...o.legs };
@@ -62,6 +62,13 @@ describe('the legs', () => {
     expect(auto(false, { high: LOW - 1, hovers: true })).toBe(true);
     expect(auto(false, { high: LOW - 1, throttle: 0, returning: true })).toBe(false);
     expect(auto(false, { ground: true, speed: 9 })).toBe(true);
+  });
+  it('stay up on water when they work by themselves, and as the player left them otherwise', () => {
+    for (const ground of [true, false]) {
+      const on = (l: Legs) => gearAfter(l, planeOf('scooper'), { ...now, wet: true, ground, high: 0.3, speed: 0, throttle: 0 }).gear;
+      expect([on({ gear: true, self: true, wheels: 1 }), on({ gear: false, self: true, wheels: 0 })]).toEqual([false, false]);
+      expect([on({ gear: true, self: false, wheels: 1 }), on(up)]).toEqual([true, false]);
+    }
   });
 });
 
@@ -170,6 +177,20 @@ describe('a forgotten gear', () => {
       return length(s.body.v);
     };
     expect(on({ gear: true, wheels: 1 })).toBeLessThan(on({ gear: false, wheels: 0 }) - 1);
+    expect(on({ self: true, gear: false, wheels: 0 })).toBeCloseTo(on(up), 9);
+  });
+  it('the amphibian with "Steady" lands on water with its wheels up, and on the deck with its wheels down', () => {
+    let s = air('scooper', 'steady', { p: [-60, -50, 3], legs: { self: true, gear: false, wheels: 0 } });
+    for (let i = 0; i < 900 && !s.ground; i++) s = step(s, NO_STICKS);
+    expect(s).toMatchObject({ ground: true, mishaps: 0, gear: false, wheels: 0 });
+    expect(landing('scooper', 'steady', { self: true, gear: false, wheels: 0 })).toMatchObject({ ground: true, landings: 1, mishaps: 0, gear: true, wheels: 1 });
+  });
+  it('the amphibian gets off the water also with its wheels down', () => {
+    let s = air('scooper', 'helped', { place: 'bridges', p: [90, riverAt(90), GEAR], legs: { self: false, gear: true, wheels: 1 } });
+    s = { ...s, ground: true, body: { ...s.body, v: [0, 0, 0] } };
+    for (let i = 0; i < 480 && s.phase === 'flying' && s.body.p[2] < 3; i++) s = step(s, { ...NO_STICKS, throttle: 1, pitch: 0.4 });
+    expect(s).toMatchObject({ mishaps: 0, gear: true });
+    expect(s.body.p[2]).toBeGreaterThanOrEqual(3);
   });
 });
 

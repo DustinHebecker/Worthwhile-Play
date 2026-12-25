@@ -296,8 +296,9 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   // Beyond the area it flies back, forwards.
   const on = f.on && !returning;
   const load = tankAfter(f, spec, place);
-  const { gear, wheels } = gearAfter(f, spec, { high: body.p[2] - floorAt(place, ...body.p), air: f.air, throttle: wanted.throttle, hovers: tilt > 0.5, ground, speed: length(body.v), returning });
-  const firm = f.self ? 1 : wheels;
+  const wet = spec.floats === true && overWater(place, ...body.p);
+  const { gear, wheels } = gearAfter(f, spec, { high: body.p[2] - floorAt(place, ...body.p), air: f.air, throttle: wanted.throttle, hovers: tilt > 0.5, ground, wet, speed: length(body.v), returning });
+  const firm = f.self && !wet ? 1 : wheels;
   const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body, w.clock * DT);
   for (let i = 0; i < SUBSTEPS; i++) {
     tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS, wanted.throttle) : 0;

@@ -21,12 +21,14 @@ const LANDING = 0.04;
 /** Seconds in the air before it takes the wheels up by itself. */
 const AIRBORNE = 1.5;
 
-/** Its legs a tick later. `high`: height above the floor, m; `air`: ticks in the air; `hovers`: it comes down on the spot. */
-export function gearAfter(l: Legs, s: PlaneSpec, now: { readonly high: number; readonly air: number; readonly throttle: number; readonly hovers: boolean; readonly ground: boolean; readonly speed: number; readonly returning: boolean }): Legs {
+/** Its legs a tick later. `high`: height above the floor, m; `air`: ticks in the air; `hovers`: it comes down on the spot; `wet`: below it is water it can float on. */
+export function gearAfter(l: Legs, s: PlaneSpec, now: { readonly high: number; readonly air: number; readonly throttle: number; readonly hovers: boolean; readonly ground: boolean; readonly wet: boolean; readonly speed: number; readonly returning: boolean }): Legs {
   if (!s.gear) return l;
   let { gear } = l;
+  // Wheels only hold it back in the water: there it leaves them up.
+  if (now.wet) gear &&= !l.self;
   // On its belly it comes to rest and then stands up on its wheels, whoever works them.
-  if (now.ground) gear ||= l.self || now.speed < 0.5;
+  else if (now.ground) gear ||= l.self || now.speed < 0.5;
   else if (l.self) gear = now.high < LOW && !now.returning ? now.throttle <= LANDING || now.hovers || (gear && now.air * DT < AIRBORNE) : gear && now.air * DT < AIRBORNE;
   return { gear, self: l.self, wheels: clamp(l.wheels + ((gear ? 1 : -1) * DT) / TRAVEL, 0, 1) };
 }
