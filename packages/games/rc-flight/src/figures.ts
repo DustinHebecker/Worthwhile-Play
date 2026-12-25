@@ -7,12 +7,12 @@ import { crosses } from './course';
 import { axesOf, bankOf, headingOf, pitchOf, wrapAngle, type Vec3 } from './math';
 import { DT, HZ, type Body } from './physics';
 
-export const FIGURES = ['loop', 'outside', 'roll', 'upturn', 'downturn', 'inverted', 'low', 'passage'] as const;
+export const FIGURES = ['loop', 'outside', 'roll', 'upturn', 'downturn', 'inverted', 'low', 'passage', 'deck'] as const;
 export type FigureKind = (typeof FIGURES)[number];
 /** Points for the figure itself; the reasons below come on top. */
-export const BASE: Readonly<Record<FigureKind, number>> = { loop: 10, outside: 16, roll: 6, upturn: 12, downturn: 12, inverted: 4, low: 3, passage: 8 };
+export const BASE: Readonly<Record<FigureKind, number>> = { loop: 10, outside: 16, roll: 6, upturn: 12, downturn: 12, inverted: 4, low: 3, passage: 8, deck: 10 };
 /** Why points were given: the figure itself, each further turn, seconds held, height or direction kept; shown before counts less. */
-export const REASONS = ['figure', 'more', 'held', 'height', 'heading', 'again'] as const;
+export const REASONS = ['figure', 'more', 'held', 'height', 'heading', 'centre', 'again'] as const;
 export type Reason = (typeof REASONS)[number];
 export interface Figure {
   readonly kind: FigureKind;
@@ -75,6 +75,14 @@ export function judge(t: Trace, z: number, h: number): Omit<Figure, 'at'> | null
     return { kind, points: [['figure', BASE[kind]]] };
   }
   return null;
+}
+
+/** Radii of the rings to land in, m, and what touching down inside them gives. */
+export const RINGS = [[1.5, 10], [3.5, 7], [5.5, 4]] as const;
+/** Touching down on the deck `far` metres from the middle of the rings: the nearer, the more. */
+export function landed(far: number): Omit<Figure, 'at'> {
+  const extra = RINGS.find(([r]) => far <= r)?.[1];
+  return { kind: 'deck', points: [['figure', BASE.deck], ...(extra ? ([['centre', extra]] as const) : [])] };
 }
 
 /** The third time and later a figure counts half: showing something else is worth more. */

@@ -32,6 +32,8 @@ export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
     for (let j = 0; j + 1 < ys.length; j++) {
       const [x0, x1, y0, y1] = [xs[i]!, xs[i + 1]!, ys[j]!, ys[j + 1]!];
       const [a, c, d, e] = [h[i]![j]!, h[i + 1]![j]!, h[i]![j + 1]!, h[i + 1]![j + 1]!];
+      // The bottom of the open sea is out of sight.
+      if (place.sea && Math.max(a, c, d, e) < place.water - 3) continue;
       pos.push(x0, a, -y0, x1, c, -y0, x0, d, -y1, x0, d, -y1, x1, c, -y0, x1, e, -y1);
     }
   b.tris(pos, 'grass', 0xffffff);
@@ -74,6 +76,7 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
       const at = [s.at[0], s.at[2], -s.at[1]] as const;
       const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
       if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
+      else if (t.draw === 'rock') b.add(clump(s.r * 1.02, k, rich ? 3 : 2, 0.16), t.look, t.colour, { at }, shade);
       else if (!t.draw && !t.soft) b.add(ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
       else {
         b.add(clump(s.r * 0.84, k, rich ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
@@ -224,4 +227,4 @@ export function addPilot(b: Batch, place: PlaceDef): void {
   const foot = floorAt(place, sx, sy, z + 1);
   b.add(bar([sx, foot, -sy], [sx, foot + 4, -sy], 0.04), 'gloss', 0xf2efe6);
 }
-export const sockAt = (place: PlaceDef): readonly [number, number] => [place.pilot[0] - 2, place.pilot[1] + 9];
+export const sockAt = (place: PlaceDef): readonly [number, number] => place.sock ?? [place.pilot[0] - 2, place.pilot[1] + 9];
