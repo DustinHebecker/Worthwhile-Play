@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { autopilot } from '../src/ai';
 import { CAR_IDS, type CarId } from '../src/cars';
 import { PARTS, SLOTS, STANDARD_MODS, type Mods } from '../src/garage';
 import { NO_INPUT } from '../src/physics';
-import { COUNTDOWN_TICKS, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
+import { COUNTDOWN_TICKS, newRace, RACE_TRACK_IDS, startCountdown, step } from '../src/rules';
+import { reference, standStill } from './drive';
 
 /** Ticks the reference driver needs for a 3-lap time trial. */
 function raceTicks(track: string, car: CarId, mods: Mods): number {
   let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time', mods }));
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
-  const t = trackById(track);
-  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t));
+  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, reference(r));
   expect(r.phase, `${track} ${car} ${JSON.stringify(mods)}`).toBe('finished');
   return r.tick;
 }
+
+RACE_TRACK_IDS.forEach(standStill);
 
 const ALL: Mods[] = PARTS.tyres.flatMap((tyres) => PARTS.gearing.flatMap((gearing) => PARTS.weight.map((weight) => ({ tyres, gearing, weight }))));
 

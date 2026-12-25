@@ -5,8 +5,8 @@ name: Mutation tests
 # Compute budget (ADR 0021):
 # - Pull requests: only the changed lines of covered files. `git diff -U0` → scripts/mutation-targets.mjs
 #   --lines gives Stryker mutation ranges (`file:start-end`, nearby hunks merged, two lines of context);
-#   one job per file; break threshold 65 % on those mutants. Draft PRs are skipped; a new push cancels
-#   the running check.
+#   one job per file, several for a file with more than about 80 changed lines; break threshold 65 % on
+#   the mutants of each job. Draft PRs are skipped; a new push cancels the running check.
 # - Weekly schedule: a rotating, report-only sample. The covered files, sorted, whose index ≡ ISO week
 #   (mod 8), so every file is mutated once in 8 weeks; 3 jobs; no break threshold
 #   (stryker.report.config.mjs); per-file scores go to the job summary. A broken dry run still fails.

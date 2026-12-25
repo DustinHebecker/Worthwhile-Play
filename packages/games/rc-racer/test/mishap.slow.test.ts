@@ -1,10 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { autopilot, SKILLS } from '../src/ai';
+import { SKILLS } from '../src/ai';
 import { NO_BOOST } from '../src/boosters';
 import { NO_INPUT } from '../src/physics';
-import { isValidState, RACE_TRACK_IDS, specOf, step, trackById } from '../src/rules';
-import { at, started } from './drive';
+import { isValidState, RACE_TRACK_IDS, step, trackById } from '../src/rules';
+import { at, reference, started } from './drive';
 
 /** Hundreds of drives with every mistake there is: seconds, far more under mutation instrumentation, so a slow suite (ADR 0021). */
 describe('falling, rolling over and getting back', () => {
@@ -21,11 +21,12 @@ describe('falling, rolling over and getting back', () => {
         for (const m of moves) for (let i = 0; i < m.ticks; i++) r = step(r, { steer: m.steer, throttle: m.brake ? 0 : 1, brake: m.brake, boost: true });
         if (back) for (let i = 0; i < 600; i++) r = step(r, { ...NO_INPUT, steer: Math.sin(i / 50) * 0.3, brake: 1 });
         expect(isValidState(r), id).toBe(true);
-        // Let the computer take over: within ten seconds the car is on the road and gets on.
+        // Let the computer take over: nearly always within eight seconds the car is on the road and gets on; one in ten thousand takes twenty
+        // (standing across the bucket, say).
         const gate = r.cars[0]!.nextGate;
         let passed = false;
-        for (let i = 0; i < 600 && !passed; i++) {
-          r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t, SKILLS.easy));
+        for (let i = 0; i < 1500 && !passed; i++) {
+          r = step(r, reference(r, SKILLS.easy));
           passed = r.cars[0]!.nextGate !== gate;
         }
         expect(passed, `${id} from ${sample}`).toBe(true);

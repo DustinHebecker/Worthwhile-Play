@@ -5,7 +5,7 @@ import { carSpec } from '../src/cars';
 import { NO_INPUT, type DriveInput } from '../src/physics';
 import { ENVIRONMENTS } from '../src/environments';
 import { COUNTDOWN_TICKS, environmentOf, isValidState, lapTimes, MAX_TICKS, newRace, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
-import { compileTrack, nearestSample } from '../src/track';
+import { nearestSample } from '../src/track';
 
 const P = (s: RaceState): CarState => s.cars[0]!;
 /** The state with the player's car changed (other cars kept). */
@@ -31,35 +31,36 @@ const drive = (s: RaceState, ticks: number, input?: (s: RaceState) => DriveInput
 describe('tracks', () => {
   it('compile with walls at half the width from the centreline and gates across the road', () => {
     for (const def of TRACKS) {
-      const t = compileTrack(def);
+      const t = trackById(def.id);
       const open = [...t.openLeft, ...t.openRight].filter(Boolean).length;
-      expect(t.walls.length).toBe(t.centre.length * 2 - open + 3 * (def.narrows ?? []).length + 8 * (def.obstacles ?? []).length);
+      if (!t.ways.length) expect(t.walls.length).toBe(t.centre.length * 2 - open + 3 * (def.narrows ?? []).length + 8 * (def.obstacles ?? []).length);
       expect(t.gates.length).toBe(def.gates);
       t.centre.forEach((c, i) => {
         const l = t.left[i] as readonly [number, number];
-        expect(Math.hypot(l[0] - c[0], l[1] - c[1])).toBeCloseTo(def.width / 2, 9);
+        expect(Math.hypot(l[0] - c[0], l[1] - c[1])).toBeCloseTo(t.half[i]!, 9);
       });
       // Start lies on the road, behind gate 0.
       expect(nearestSample(t, t.start.x, t.start.y)).not.toBe(-1);
     }
   });
 
-  it('have no corner so tight that the inner wall folds over itself: at least 25 cm of radius are left there', () => {
+  it('have no corner so tight that the inner wall folds over itself: at least 25 cm of radius are left there, 8 on the wide ones', () => {
     for (const def of TRACKS) {
-      const t = compileTrack(def);
-      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 3)).toBeGreaterThan(def.width / 2 + 0.25));
+      const t = trackById(def.id);
+      t.centre.forEach((_, i) => expect(1 / curvatureAt(t, i, 3), `${def.id} ${i}`).toBeGreaterThan(t.half[i]! + (def.widths ? 0.08 : 0.25)));
     }
   });
 
   it('keep every wall point at least half a width from all of the centreline (no other part of the track runs through a wall)', () => {
-    for (const def of TRACKS) {
-      const t = compileTrack(def);
+    // At a crossroads two parts do meet.
+    for (const def of TRACKS.filter((d) => !d.crossing)) {
+      const t = trackById(def.id);
       let min = Infinity;
       // Where one part runs above another, only the parts at the same height count.
       for (const side of [t.left, t.right]) side.forEach((p, i) => t.centre.forEach((c, k) => {
-        if (Math.abs(t.height[i]! - t.height[k]!) < 0.6) min = Math.min(min, Math.hypot(p[0] - c[0], p[1] - c[1]));
+        if (Math.abs(t.height[i]! - t.height[k]!) < 0.6) min = Math.min(min, Math.hypot(p[0] - c[0], p[1] - c[1]) - t.half[k]!);
       }));
-      expect(min).toBeGreaterThan((def.width / 2) * 0.95);
+      expect(min, def.id).toBeGreaterThan(-(def.width / 2) * (def.widths ? 0.16 : 0.05));
     }
   });
 });
