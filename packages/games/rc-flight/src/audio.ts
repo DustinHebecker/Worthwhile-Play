@@ -136,7 +136,9 @@ export const AMBIENCE: Readonly<Record<PlaceId, Ambience>> = {
   // Traffic far below, a bell now and then.
   canyon: { hz: 230, gain: 0.055, now: [chirp(1320, 1310, 2, 0.35, 0.026), chirp(880, 875, 1, 0.3, 0.03), chirp(2600, 3100, 3, 0.15, 0.02)], every: [6, 15] },
   // Surf at the foot of the cliff, and gulls.
-  cliff: { hz: 330, gain: 0.07, now: [chirp(1600, 1100, 4, 0.22, 0.032), chirp(1850, 1250, 2, 0.3, 0.028), chirp(1350, 1650, 3, 0.18, 0.024)], every: [4, 11] }
+  cliff: { hz: 330, gain: 0.07, now: [chirp(1600, 1100, 4, 0.22, 0.032), chirp(1850, 1250, 2, 0.3, 0.028), chirp(1350, 1650, 3, 0.18, 0.024)], every: [4, 11] },
+  // Engines and water at the quay; a crane's warning tone, steel on steel.
+  port: { hz: 210, gain: 0.06, now: [chirp(1180, 1180, 4, 0.5, 0.02), chirp(620, 560, 2, 0.4, 0.034), chirp(1600, 1100, 3, 0.24, 0.024)], every: [6, 15] }
 };
 
 type Ctor = new (options?: AudioContextOptions) => AudioContext;

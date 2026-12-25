@@ -141,6 +141,8 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'place.canyon.about': 'Zwischen hohen Häusern um enge Ecken, unter Stegen und einer Hochbahn vorbei; ein Dach zum Landen.',
   'place.cliff': 'Leuchtturmklippe',
   'place.cliff.about': 'Eine Steilküste im Wind: Vor der Kante trägt die Luft, dort, wo die Möwen segeln. Ein Felsentor, eine Schlucht unter einer Hängebrücke.',
+  'place.port': 'Containerhafen',
+  'place.port.about': 'Gassen zwischen Containerstapeln, ein Schiff am Kai, eine offene Halle. Zwei Kräne versetzen Container, während du fliegst: Einer baut in einer Gasse eine Wand auf und wieder ab.',
   'place.bridges.about': 'Drei Brücken über einen Fluss, dahinter ein Dorf und eine kleine Bahn.',
   'menu.start': 'Zum Flugfeld',
   'menu.assist': 'Hilfe',
