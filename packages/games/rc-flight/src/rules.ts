@@ -287,7 +287,7 @@ function move<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): 
 }
 
 /** Wide circle over the field: where a computer pilot goes after the last gate. */
-function overField(place: PlaceDef, p: Vec3): Vec3 {
+export function overField(place: PlaceDef, p: Vec3): Vec3 {
   const [cx, cy, cz] = place.round ?? place.start.p;
   const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
   return [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, cz + 12];
