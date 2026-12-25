@@ -32,6 +32,19 @@ export const TURBO_TOP = 1.3;
 /** Spring: upward speed (m/s); apex v²/2g ≈ 0.25 m, about 0.45 s in the air. */
 export const SPRING_VZ = 2.2;
 export const GRAVITY = 9.81;
+/**
+ * On the newer tracks (R24; owner: "Das Sprung Gimmick bietet aktuell keinen relevanten Vorteil") a spring throws a car about
+ * 0.6 m up and a little forwards: over cars, things on the road and barriers. Where it comes down is its own risk.
+ */
+export const LEAP_VZ = 3.4;
+export const LEAP_PUSH = 2.2;
+/** There the turbo lasts 2.5 s and helps the tyres a little, so that it is worth something in bends, too; the fan pushes its own car forwards. */
+export const BLAST_TICKS = 150;
+export const BLAST_TOP = 1.35;
+export const BLAST_GRIP = 1.15;
+export const FAN_BACK = 2.5;
+/** Barriers stand about this high, m: a car above it passes over them (not over solid things on the road). */
+export const OVER_BARRIERS = 0.25;
 /** Oil: a puddle that lasts 20 s; crossing it leaves 1 s of very little grip. */
 export const OIL_RADIUS = 0.22;
 export const OIL_TICKS = 1200;
@@ -41,6 +54,16 @@ export const SLICK_GRIP = 0.2;
 export const ROCKET_SPEED = 10;
 export const ROCKET_TICKS = 90;
 export const ROCKET_RADIUS = 0.05;
+/**
+ * On the newer tracks a rocket follows the road for up to 5 s (R24; owner: "Ziele weit vor einem können quasi nicht angegriffen
+ * werden"), about 60 m, and turns towards the first car near it. A bumper, a spring in time or a car in between stops it.
+ */
+export const SEEK_TICKS = 300;
+export const SEEK_SPEED = 12;
+/** How quickly it turns, rad/s, how far ahead on the driving line it aims, in samples, and from where on it aims at a car, m. */
+const SEEK_TURN = 12;
+const SEEK_AHEAD = 9;
+const SEEK_REACH = 2.5;
 /** A rocket hit: the car spins for 0.75 s and keeps 30 % of its speed. */
 export const SPIN_TICKS = 45;
 export const SPIN_RATE = 9;
@@ -84,6 +107,10 @@ export interface Rocket {
   bounced: boolean;
   /** On a track with layers: the next gate on its way. */
   g?: number;
+  /** Follows the road (on the newer tracks). */
+  seeks?: true;
+  /** On another way than the road itself: its number, from 1. */
+  way?: number;
 }
 
 /** Booster state of one car. */
@@ -131,11 +158,12 @@ export function takeOff(b: CarBoost, speed: number, height: number): CarBoost {
 export const bounce = (b: CarBoost, vz: number): CarBoost => (airborne(b) ? b : { ...b, z: 1e-6, vz });
 
 /** The driving modifiers a car's booster state causes right now. */
-export function driveMods(b: CarBoost): DriveMods {
-  const top = (b.turbo > 0 ? TURBO_TOP : 1) * (b.stuck ? STUCK_TOP : 1);
+export function driveMods(b: CarBoost, draft = 0, paced = false): DriveMods {
+  const top = (b.turbo > 0 ? (paced ? BLAST_TOP : TURBO_TOP) : 1) * (b.stuck ? STUCK_TOP : 1) * (1 + DRAFT_TOP * draft);
+  const thrust = (b.turbo > 0 ? TURBO_THRUST : 0) + DRAFT_THRUST * draft;
   return {
-    ...(b.slick > 0 ? { grip: SLICK_GRIP } : b.spikes ? { grip: SPIKES_GRIP } : {}),
-    ...(b.turbo > 0 ? { thrust: TURBO_THRUST } : {}),
+    ...(b.slick > 0 ? { grip: SLICK_GRIP } : b.spikes ? { grip: SPIKES_GRIP } : paced && b.turbo > 0 ? { grip: BLAST_GRIP } : {}),
+    ...(thrust > 0 ? { thrust } : {}),
     ...(top !== 1 ? { top } : {})
   };
 }
@@ -174,23 +202,34 @@ export function tickBoost(b: CarBoost, dt: number, drop = 0, climb = 0): CarBoos
   return next;
 }
 
-/** Uses the held booster: most change the car; oil, tape and rocket return what they leave on the track, the fan is told by `gust`. */
-export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: number): { boost: CarBoost; oil?: Oil; rocket?: Rocket; gust?: true } {
+/**
+ * Uses the held booster: most change the car; oil, tape and rocket return what they leave on the track, the fan is told by `gust`.
+ * `paced`: as on the newer tracks, with the high leap and the rocket that follows the road.
+ */
+export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: number, paced = false): { boost: CarBoost; oil?: Oil; rocket?: Rocket; gust?: true } {
   if (!b.held || b.spin > 0) return { boost: b };
   const fx = Math.cos(car.h);
   const fy = Math.sin(car.h);
   const base = { ...b, held: null };
   switch (b.held) {
     case 'turbo':
-      return { boost: { ...base, turbo: TURBO_TICKS } };
+      return { boost: { ...base, turbo: paced ? BLAST_TICKS : TURBO_TICKS } };
     case 'spring':
       // Only from the ground.
-      return airborne(b) ? { boost: b } : { boost: { ...base, vz: SPRING_VZ, z: 1e-6 } };
+      if (airborne(b)) return { boost: b };
+      if (!paced) return { boost: { ...base, vz: SPRING_VZ, z: 1e-6 } };
+      car.vx += fx * LEAP_PUSH;
+      car.vy += fy * LEAP_PUSH;
+      return { boost: { ...base, vz: LEAP_VZ, z: 1e-6 } };
     case 'spikes':
       return { boost: { ...base, spikes: SPIKES_TICKS, slick: 0 } };
     case 'bumper':
       return { boost: { ...base, bumper: BUMPER_TICKS } };
     case 'fan':
+      if (paced && !airborne(b)) {
+        car.vx += fx * FAN_BACK;
+        car.vy += fy * FAN_BACK;
+      }
       return { boost: { ...base, gust: FAN_TICKS }, gust: true };
     case 'tape':
     case 'oil': {
@@ -200,6 +239,7 @@ export function useBooster(car: CarBody, spec: CarSpec, b: CarBoost, owner: numb
     case 'rocket': {
       // It leaves from the car's centre, never from a point ahead: a car with its nose against a barrier would put that
       // point behind the wall, and the rocket would leave the track. Its own car is safe during the launch grace.
+      if (paced) return { boost: base, rocket: { x: car.x, y: car.y, vx: fx * SEEK_SPEED, vy: fy * SEEK_SPEED, t: SEEK_TICKS, owner, bounced: false, seeks: true } };
       const vf = Math.max(0, car.vx * fx + car.vy * fy);
       return {
         boost: base,
@@ -256,10 +296,45 @@ export function moveRocket(r: Rocket, walls: readonly Segment[], dt: number): Ro
   return next;
 }
 
+/** Turns a rocket that follows the road: towards the driving line ahead of it, or towards the nearest of `targets` in front of it. */
+export function seek(r: Rocket, line: readonly Vec2[], sample: number, targets: readonly { readonly x: number; readonly y: number }[], dt: number): Rocket {
+  const speed = Math.hypot(r.vx, r.vy);
+  let aim = line[(sample + SEEK_AHEAD) % line.length] as Vec2;
+  let near = SEEK_REACH;
+  for (const c of targets) {
+    const [dx, dy] = [c.x - r.x, c.y - r.y];
+    const d = Math.hypot(dx, dy);
+    if (d < near && dx * r.vx + dy * r.vy > 0) [near, aim] = [d, [c.x, c.y]];
+  }
+  const h = Math.atan2(r.vy, r.vx);
+  const err = Math.atan2(aim[1] - r.y, aim[0] - r.x) - h;
+  const most = SEEK_TURN * dt;
+  const turn = h + Math.max(-most, Math.min(most, Math.atan2(Math.sin(err), Math.cos(err))));
+  return { ...r, vx: Math.cos(turn) * speed, vy: Math.sin(turn) * speed };
+}
+
+/** Slipstream: from this far behind another car, nose to centre, m, and this far to its side. */
+export const DRAFT_REACH = 3;
+const DRAFT_SIDE = 0.45;
+/** What it adds at most to the top speed (a share) and to the thrust, m/s². */
+export const DRAFT_TOP = 0.12;
+export const DRAFT_THRUST = 1.6;
+
+/** How much of a slipstream a car drives in behind `o`, 0 … 1: both quick, the same way, close behind. */
+export function draftBehind(car: CarBody, o: CarBody): number {
+  const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
+  const [dx, dy] = [o.x - car.x, o.y - car.y];
+  const ahead = dx * fx + dy * fy;
+  if (ahead < 0.3 || ahead > DRAFT_REACH || Math.abs(-dx * fy + dy * fx) > DRAFT_SIDE) return 0;
+  if (car.vx * fx + car.vy * fy < 2 || o.vx * fx + o.vy * fy < 2) return 0;
+  // Full up to half way, then less and less.
+  return Math.min(1, (2 * (DRAFT_REACH - ahead)) / DRAFT_REACH);
+}
+
 /** Does the rocket hit this car (on the ground, not its own car during the launch grace)? */
 export function rocketHits(r: Rocket, car: CarBody, radius: number, b: CarBoost, index: number): boolean {
   if (airborne(b) || b.spin > 0) return false;
-  if (index === r.owner && ROCKET_TICKS - r.t < OWN_GRACE) return false;
+  if (index === r.owner && (r.seeks ? SEEK_TICKS : ROCKET_TICKS) - r.t < OWN_GRACE) return false;
   return Math.hypot(car.x - r.x, car.y - r.y) < radius + ROCKET_RADIUS;
 }
 

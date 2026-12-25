@@ -8,11 +8,14 @@ import { autopilot, SKILLS, wantsBoost } from './ai';
 import {
   airborne,
   applyHit,
+  BLAST_TICKS,
   blow,
   bounce,
   BOOSTERS,
   type CarBoost,
   crossOil,
+  DRAFT_TOP,
+  draftBehind,
   driveMods,
   EDGE_DROP,
   FAN_RADIUS,
@@ -21,6 +24,7 @@ import {
   type Oil,
   OIL_TICKS,
   onOil,
+  OVER_BARRIERS,
   PAD_RADIUS,
   PAD_RESPAWN,
   padPositions,
@@ -29,6 +33,8 @@ import {
   type Rocket,
   ROCKET_TICKS,
   rocketHits,
+  seek,
+  SEEK_TICKS,
   SLICK_TICKS,
   spiked,
   SPIN_RATE,
@@ -43,7 +49,7 @@ import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
-import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
+import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, softAt, solidParts, touches } from './movers';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
@@ -311,6 +317,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
         return parts;
       }
     : undefined;
+  const drafts = track.paced ? cars.map((_, i) => draftOf(cars, i, levels)) : undefined;
   cars.forEach((c, i) => {
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
@@ -325,20 +332,21 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     }
     const done = hasFinished(state, c) || (i === 0 && rolling);
     // Where there are gaps to jump, rolling on has to stay quick enough for them.
-    const skill = done ? (track.risky ? SKILLS.easy : COOL_DOWN) : SKILLS[state.difficulty];
-    let control = i === 0 && !rolling ? assisted(state, input) : autopilot(c, spec, track, skill, c.lane, ahead);
+    const usual = done ? (track.risky ? SKILLS.easy : COOL_DOWN) : SKILLS[state.difficulty];
+    const skill = i > 0 && !done && track.paced && slipsUp(state, i, c) ? { ...usual, pace: usual.pace * SLIP_PACE, cornerGrip: usual.cornerGrip * SLIP_PACE } : usual;
+    let control = i === 0 && !rolling ? assisted(state, input) : autopilot(c, drafts?.[i] ? { ...spec, topSpeed: spec.topSpeed * (1 + DRAFT_TOP * drafts[i]) } : spec, track, skill, c.lane, ahead);
     if (done && rolling) control = { ...control, brake: Math.min(track.risky ? 3 * COOL_BRAKE : COOL_BRAKE, control.brake) };
     if (i > 0 && state.pickups !== 'off') {
       const view = { held: c.boost.held, airborne: airborne(c.boost), others: cars.filter((_, k) => k !== i), oil };
       control = { ...control, boost: wantsBoost(c, track, view) };
     }
     if (control.boost && c.boost.held) {
-      const used = useBooster(c, spec, c.boost, i);
+      const used = useBooster(c, spec, c.boost, i, track.paced);
       c.boost = used.boost;
       const g = track.windows ? { g: c.nextGate } : {};
       if (used.gust) gusts.push(i);
       if (used.oil) oil = [...oil, { ...used.oil, ...g }];
-      if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g }];
+      if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g, ...(c.way ? { way: c.way } : {}) }];
     }
     if (airborne(c.boost) && c.boost.spin === 0) return;
     // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
@@ -347,7 +355,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
     const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part)), c.boost);
-    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost));
+    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced));
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
     if (track.hilly) {
@@ -379,10 +387,12 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const t = on[i] as CompiledTrack;
     return (t.windows as NonNullable<typeof windows>)[(cars[i] as CarState).nextGate]!.walls;
   };
+  // High in the air a car passes over the barriers, not over what stands on the road.
+  const over = cars.map((c) => track.paced && c.boost.z > OVER_BARRIERS);
   moveAll(
     cars,
     radii,
-    windows ? wallsOf : track.walls,
+    windows ? (i) => (over[i] ? wallsOf(i).filter((w) => w.round) : wallsOf(i)) : track.walls,
     dt,
     cars.map((c) => airborne(c.boost) || Boolean(c.out)),
     specs.map((s) => s.mass),
@@ -495,13 +505,21 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   });
   oil = oil.map((o) => ({ ...o, t: o.t - 1 })).filter((o) => o.t > 0);
   // Rockets fly on, bounce once, and hit the first car in their way.
-  rockets = rockets.flatMap((r) => {
-    const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: track.walls }).walls : track.walls, dt);
+  rockets = rockets.flatMap((fired) => {
+    const own = trackOn(track, fired.way);
+    const windows = own.windows;
+    const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && sameLayer(track, c, fired)), dt) : fired;
+    const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls, dt);
     // Off the track through an opening it is gone, too.
     const b = track.bounds;
     const spare = around(track);
     if (!moved || moved.x < b.minX - spare || moved.x > b.maxX + spare || moved.y < b.minY - spare || moved.y > b.maxY + spare) return [];
-    if (moved.g !== undefined) moved.g = gateAfter(track, nearestSample(track, moved.x, moved.y, windowOf(track, moved.g)));
+    if (moved.g !== undefined) moved.g = gateAfter(own, nearestSample(own, moved.x, moved.y, windowOf(own, moved.g)));
+    if (moved.seeks && moved.g !== undefined) {
+      const way = wayAt(track, moved.way ?? 0, moved.x, moved.y, moved.g);
+      if (way) moved.way = way;
+      else delete moved.way;
+    }
     const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i) && !c.out && sameLayer(track, c, moved));
     if (hit >= 0) {
       const c = cars[hit] as CarState;
@@ -528,6 +546,20 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   const player = cars[0] as CarState;
   const phase: Phase = player.lap > state.laps || tick >= MAX_TICKS ? 'finished' : 'running';
   return { ...state, tick, cars, phase, pads, oil, rockets, rng: rngState };
+}
+
+/** Mistakes of a computer driver per lap, on average, and what is left of its pace while it makes one (two gates long). */
+const SLIPS = { easy: 1.4, medium: 1, hard: 0.6 } as const;
+const SLIP_PACE = 0.6;
+
+/**
+ * Computer drivers misjudge something now and then on the newer tracks: they brake too early and too long. Drawn from the seed for every
+ * driver, lap and pair of gates, the same whoever leads: without it nobody as quick as they are could ever make up for a mistake.
+ */
+export function slipsUp(state: Pick<RaceState, 'seed' | 'difficulty' | 'track'>, i: number, c: Pick<CarState, 'lap' | 'nextGate'>): boolean {
+  if (c.lap === 0) return false;
+  const pairs = Math.ceil(trackById(state.track).gates.length / 2);
+  return createRng((state.seed ^ Math.imul(i * 4099 + c.lap * 131 + (c.nextGate >> 1) + 1, 0x9e3779b1)) >>> 0).next() < SLIPS[state.difficulty] / pairs;
 }
 
 /** Did a car pass its next gate beside the posts, over an open edge, and is it back on the road just behind it? */
@@ -599,10 +631,37 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
       c.w = 0;
     }
   } else if (!((c.out ?? 0) > 0) && !airborne(c.boost) && (landed ? landsBadly(c, landed) : knockedOver(c, c.vx - speed[0], c.vy - speed[1]))) c.tip = TIP_TICKS;
-  if (track.risky && !((c.out ?? 0) > 0) && !airborne(c.boost) && whereIs(track, c.x, c.y, part).place === 'lost') {
-    c.out = OUT_TICKS;
+  if (!track.risky || (c.out ?? 0) > 0 || (airborne(c.boost) && (!track.paced || c.boost.vz > 0))) return;
+  const here = whereIs(track, c.x, c.y, part);
+  if (here.place !== 'lost') return;
+  if (track.paced && goesOnAhead(track, main, c, part, here.level)) return;
+  if (!airborne(c.boost)) {
+    c.out = track.paced ? OUT_SHORT : OUT_TICKS;
     c.falls = (c.falls ?? 0) + 1;
   }
+}
+
+/** A car beside its road that touches the road again a little further on goes on there: the gates it left out count as passed. */
+function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, part: Window | undefined, level: number): boolean {
+  if (c.lap === 0 || c.nextGate === 0) return false;
+  const from = c.way ? (main.ways[c.way - 1] as CompiledTrack['ways'][number]).leaves : nearestSample(track, c.x, c.y, part);
+  const height = level + c.boost.z;
+  const to = landsAhead(main, c.x, c.y, height, from);
+  if (!to) return false;
+  const gate = gateAfter(main, to.sample);
+  if (gate !== 0 && gate <= c.nextGate) return false;
+  c.nextGate = gate;
+  delete c.way;
+  delete c.falls;
+  c.boost = { ...c.boost, z: Math.max(0, height - to.level) };
+  return true;
+}
+
+/** How much of a slipstream car `i` drives in, 0 … 1: behind any car on the same road, not under or over it. */
+export function draftOf(cars: readonly CarState[], i: number, levels: readonly number[]): number {
+  const c = cars[i] as CarState;
+  if (airborne(c.boost) || c.out || c.tip) return 0;
+  return Math.max(0, ...cars.map((o, k) => (k === i || o.out || airborne(o.boost) || apart(levels, i, k) ? 0 : draftBehind(c, o))));
 }
 
 /** Duration of each completed lap of a car in ticks. The first lap starts at the start signal (tick 0). */
@@ -650,10 +709,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const finite = (v: unknown, bound = 1e6): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= bound;
 const int = (v: unknown, min: number, max: number): v is number => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
-function validBoost(b: unknown): boolean {
+function validBoost(b: unknown, paced: boolean): boolean {
   if (!isObj(b)) return false;
   if (b.held !== null && !isOneOf(b.held, BOOSTERS)) return false;
-  if (!int(b.turbo, 0, TURBO_TICKS) || !int(b.slick, 0, SLICK_TICKS) || !int(b.spin, 0, SPIN_TICKS)) return false;
+  if (!int(b.turbo, 0, paced ? BLAST_TICKS : TURBO_TICKS) || !int(b.slick, 0, SLICK_TICKS) || !int(b.spin, 0, SPIN_TICKS)) return false;
   if (!(Object.keys(TIMED) as (keyof typeof TIMED)[]).every((k) => b[k] === undefined || int(b[k], 1, TIMED[k]))) return false;
   return finite(b.z, 4) && b.z >= 0 && finite(b.vz, 10);
 }
@@ -672,7 +731,7 @@ function validCar(p: unknown, track: CompiledTrack, laps: number, tick: number, 
   if (p.way !== undefined && !int(p.way, 1, track.ways.length)) return false;
   if (!finite(p.h, 4) || !finite(p.vx, 100) || !finite(p.vy, 100) || !finite(p.w, 100)) return false;
   if (!finite(p.lane, MAX_LANE) || (isPlayer && p.lane !== 0)) return false;
-  if (!validBoost(p.boost)) return false;
+  if (!validBoost(p.boost, track.paced)) return false;
   if (!int(p.nextGate, 0, track.gates.length - 1) || !int(p.lap, 0, laps + 1)) return false;
   const ends = p.lapEnds;
   if (!Array.isArray(ends) || ends.length > laps) return false;
@@ -718,7 +777,7 @@ export function isValidState(value: unknown): value is RaceState {
     if (!Array.isArray(oil) || oil.length > 64 || !oil.every((o) => isObj(o) && inside(o) && int(o.t, 1, OIL_TICKS) && gateOk(o.g) && (o.tape === undefined || o.tape === true))) return false;
     const rockets = value.rockets;
     if (!Array.isArray(rockets) || rockets.length > 64) return false;
-    if (!rockets.every((r) => isObj(r) && inside(r) && finite(r.vx, 100) && finite(r.vy, 100) && int(r.t, 1, ROCKET_TICKS) && int(r.owner, 0, cars.length - 1) && typeof r.bounced === 'boolean' && gateOk(r.g))) return false;
+    if (!rockets.every((r) => isObj(r) && inside(r) && finite(r.vx, 100) && finite(r.vy, 100) && (r.seeks === undefined || (r.seeks === true && track.paced)) && int(r.t, 1, r.seeks ? SEEK_TICKS : ROCKET_TICKS) && (r.way === undefined || (r.seeks === true && int(r.way, 1, track.ways.length))) && int(r.owner, 0, cars.length - 1) && typeof r.bounced === 'boolean' && gateOk(r.g))) return false;
     if (!int(value.rng, 0, 0xffffffff)) return false;
     return true;
   } catch {

@@ -23,6 +23,9 @@ const RUN_UP = 60;
 const STEP_BACK = 14;
 /** Speed a car is set down with, m/s: enough not to stand in everybody's way. */
 const BACK_SPEED = 2.5;
+/** On the newer tracks a car is back sooner and quicker: a mistake costs time, not the race. */
+export const OUT_SHORT = 36;
+const BACK_QUICK = 3.5;
 
 /** Beside the road: slow, a little slippery and bumpy, whatever the place. */
 export const BESIDE: SurfaceSpec = { ...SURFACES.grass, speed: 0.55, rough: 0.35 };
@@ -91,12 +94,32 @@ export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over 
   return i;
 }
 
+/** So much road may be left out by coming down on it further on, in samples (0.1 m): never the half lap behind a crossroads. */
+export const CUT = 200;
+
+/**
+ * Where a car that has left the road comes down or drives onto it again further on (R24; owner: "Wenn ich z.b. im Kinderzimmer vor der
+ * Steilkurve abkürze, wird das Fahrzeug wieder neu eingesetzt, warum, sollte das nicht jetzt erlaubt sein?"): the sample there, and
+ * the height of the road. `from`: the sample it left at; `height`: its wheels, above the ground of the place. Never over the start line.
+ */
+export function landsAhead(track: CompiledTrack, x: number, y: number, height: number, from: number): { readonly sample: number; readonly level: number } | undefined {
+  const start = from + 5;
+  const length = Math.min(CUT, track.centre.length - 1 - start);
+  if (length < 1) return undefined;
+  const part = [start, length] as const;
+  const { place, level } = whereIs(track, x, y, part);
+  // Touching it, not passing over or under it.
+  if (place === 'lost' || height < level - 0.12 || height > level + 0.05) return undefined;
+  return { sample: besideAt(track, x, y, part).i, level };
+}
+
 /** Stands a car on the driving line at a sample, rolling slowly the way the race goes. */
 export function putDown(track: CompiledTrack, car: CarBody, sample: number): void {
   const m = track.centre.length;
   const i = ((sample % m) + m) % m;
   const [c, t] = [track.path[i] as Vec2, track.tangent[i] as Vec2];
-  Object.assign(car, { x: c[0], y: c[1], h: Math.atan2(t[1], t[0]), vx: t[0] * BACK_SPEED, vy: t[1] * BACK_SPEED, w: 0 });
+  const v = track.paced ? BACK_QUICK : BACK_SPEED;
+  Object.assign(car, { x: c[0], y: c[1], h: Math.atan2(t[1], t[0]), vx: t[0] * v, vy: t[1] * v, w: 0 });
 }
 
 /** Angle between where a car points and where it moves, 0 … π. */

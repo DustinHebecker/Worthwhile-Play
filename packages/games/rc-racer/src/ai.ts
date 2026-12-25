@@ -172,6 +172,10 @@ function clearTo(track: CompiledTrack, spec: CarSpec, i: number, speed: number, 
   return Infinity;
 }
 
+/** How far ahead a driver wants a straight road before it leaps, and somebody to fire at, in samples (0.1 m). */
+const LEAP_SIGHT = 46;
+const ROCKET_SIGHT = 120;
+
 /** What a computer driver can see when deciding whether to use its booster. */
 export interface BoostView {
   readonly held: BoosterKind | null;
@@ -203,11 +207,23 @@ export function wantsBoost(car: CarBody & { readonly nextGate?: number }, track:
       for (let j = 1; j <= 20; j++) k = Math.max(k, curvatureAt(track, (i + j) % m));
       return k < 0.35;
     }
-    case 'spring':
-      return view.oil.some((o) => {
+    case 'spring': {
+      const near = (o: { x: number; y: number }, reach: number) => {
         const r = rel(o);
-        return r.ahead > 0 && r.ahead < 1.2 && Math.abs(r.side) < 0.35;
-      });
+        return r.ahead > 0 && r.ahead < reach && Math.abs(r.side) < 0.35;
+      };
+      if (!track.paced) return view.oil.some((o) => near(o, 1.2));
+      // The leap is long: only where the road goes straight on, over a puddle or the car in front.
+      const m = track.centre.length;
+      const i = nearestSample(track, car.x, car.y, car.nextGate === undefined ? undefined : windowOf(track, car.nextGate));
+      for (let j = 0; j <= LEAP_SIGHT; j += 2) {
+        const k = (i + j) % m;
+        const [p, half] = [track.centre[k] as Vec2, track.half[k] as number];
+        const [dx, dy] = [car.x + fx * j * 0.1 - p[0], car.y + fy * j * 0.1 - p[1]];
+        if (track.pit[k] || Math.hypot(dx, dy) > half - 0.3) return false;
+      }
+      return view.oil.some((o) => near(o, 1.2)) || view.others.some((o) => near(o, 1.4));
+    }
     // Before a tight bend, or as soon as the ground is loose or wet.
     case 'spikes': {
       const m = track.centre.length;
@@ -232,6 +248,18 @@ export function wantsBoost(car: CarBody & { readonly nextGate?: number }, track:
         return r.ahead < 0 && r.ahead > -2.5 && Math.abs(r.side) < 0.5;
       });
     case 'rocket':
+      // It follows the road: whoever is ahead on the next metres of it will do.
+      if (track.paced) {
+        const m = track.centre.length;
+        const i = nearestSample(track, car.x, car.y, car.nextGate === undefined ? undefined : windowOf(track, car.nextGate));
+        return view.others.some((o) => {
+          for (let j = 10; j <= ROCKET_SIGHT; j += 5) {
+            const p = track.centre[(i + j) % m] as Vec2;
+            if (Math.hypot(o.x - p[0], o.y - p[1]) < 0.9) return true;
+          }
+          return false;
+        });
+      }
       return view.others.some((o) => {
         const r = rel(o);
         return r.ahead > 0.3 && r.ahead < 6 && Math.abs(r.side) < r.ahead * Math.tan((12 * Math.PI) / 180);
