@@ -3,7 +3,7 @@ import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
-import { PLANE_IDS, planeOf, planesAt, type PlaneId } from './planes';
+import { PLANE_IDS, planeOf, planesAt, RETIRED, successorOf, type PlaneId } from './planes';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export const STUNT_ASSISTS = ['helped', 'manual'] as const;
@@ -24,13 +24,17 @@ export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane:
 /** Before there was a help per aircraft one choice (`assist`) counted for all. `steady` was its default, so it tells nothing. */
 function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists'] {
   const { assists, assist } = value;
-  if (isRecord(assists)) return Object.fromEntries(PLANE_IDS.flatMap((p) => (isOneOf(assists[p], ASSISTS) ? [[p, assists[p]]] : [])));
+  if (isRecord(assists)) {
+    // The choice for an aircraft that is gone counts for the one that took its place, unless that has one of its own.
+    const all: Record<string, unknown> = { ...Object.fromEntries(Object.entries(RETIRED).map(([old, now]) => [now, assists[old]])), ...assists };
+    return Object.fromEntries(PLANE_IDS.flatMap((p) => (isOneOf(all[p], ASSISTS) ? [[p, all[p]]] : [])));
+  }
   return assist === 'helped' || assist === 'manual' ? Object.fromEntries(PLANE_IDS.map((p) => [p, assist])) : base.assists;
 }
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string | number>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);
-  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(value.plane, PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals) };
+  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(successorOf(value.plane), PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals) };
 }
 /** The help that counts in the chosen mode, the ones to choose from, and the choices with another one. */
 export const assistOf = (s: Setup): Assist => (s.mode === 'stunt' ? s.stunt : (s.assists[s.plane] ?? planeOf(s.plane).help));
@@ -51,13 +55,14 @@ export const setupOf = ({ place, mode, plane, assist, skill, rivals }: FlightSta
 
 /** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place. */
 export type Best = Readonly<Record<string, number>>;
-const keyOf = (s: Pick<Setup, 'place' | 'plane'>): string => `${s.place}@${placeOf(s.place).edition}/${s.plane}`;
+const keyOf = (s: { readonly place: PlaceId; readonly plane: string }): string => `${s.place}@${placeOf(s.place).edition}/${s.plane}`;
 export const bestOf = (best: Best, s: Pick<Setup, 'place' | 'plane'>): number | null => best[keyOf(s)] ?? null;
 export function readBest(value: unknown): Best {
   if (!isRecord(value)) return {};
   const out: Record<string, number> = {};
   for (const place of PLACE_IDS)
-    for (const plane of PLANE_IDS) {
+    // Times of an aircraft that is gone are kept, not shown: another one did not fly them.
+    for (const plane of [...PLANE_IDS, ...Object.keys(RETIRED)]) {
       const t = value[keyOf({ place, plane })];
       if (isInt(t, 1, 1e9)) out[keyOf({ place, plane })] = t;
     }

@@ -6,9 +6,9 @@ import { add, clamp, length, sub, type Vec3 } from './math';
 import { airOf, DT, HZ, stalled } from './physics';
 import { nearest, pilotAt, windAt } from './place';
 import { planeOf } from './planes';
-import { COUNTDOWN, hasFinished, placeOf, type Flyer, type FlightState } from './rules';
+import { COUNTDOWN, hasFinished, lying, placeOf, type Flyer, type FlightState } from './rules';
 
-export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle'] as const;
+export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle', 'gear'] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 export interface Sound {
   readonly id: SoundId;
@@ -66,6 +66,8 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
     const level = hit ? 0.8 * fading(length(sub(r.body.p, ears === 'aircraft' ? b.body.p : pilot)), ears === 'aircraft' ? HALF : HALF_GROUND) : 0;
     if (hit && level > 0.05) out.push({ id: hit, level });
   });
+  if (b.gear !== a.gear && b.phase === 'flying' && planeOf(b.plane).gear) out.push({ id: 'gear', level: own });
+  if (!a.ground && lying(b)) out.push({ id: 'ground', level: own * 0.5 });
   if (b.landings > a.landings) out.push({ id: 'landed', level: own });
   if (b.figures.length > a.figures.length) out.push({ id: 'figure', level: 1 });
   if (hasFinished(b) && !hasFinished(a)) out.push({ id: 'finish', level: 1 });

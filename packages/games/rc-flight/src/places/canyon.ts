@@ -193,7 +193,7 @@ function suburbs(): Thing[] {
   return out;
 }
 /** The park round the town: a clear meadow, trees only low and far apart where the town ends, and woods beyond the edge. */
-const park = (): Thing[] => woods(6022, 56, [-300, 300], [-290, 290], () => 0, (x, y) => outer(x, y, [272, 262]));
+const park = (): Thing[] => woods(6022, 56, [-300, 300], [-290, 290], () => 0, (x, y) => outer(x, y, [282, 272]));
 
 const PAINT = { look: 'plain', colour: 0xf2f0e8 } as const;
 /** Dark on the light roof. */
@@ -309,7 +309,7 @@ const course: readonly Gate[] = [
 const rng = createRng(88);
 export const canyon: PlaceDef = {
   id: 'canyon',
-  half: [214, 204],
+  half: [222, 212],
   ceiling: 115,
   ground: () => 0,
   water: -5,
