@@ -331,8 +331,26 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 | `scooper` | CL-415 | boat hull, two propellers, lands on water | 10 | Steady |
 | `flyingboat` | Do X | twelve propellers, lands on water, the slowest | 9.4 | Steady |
 
-- **Model aircraft after types, not copies**: unarmed, without emblems, liveries or makers' names; the game calls them by names of its own. The owner was asked whether to use the
-  real type names; trademarks speak against it.
+- **Model aircraft after types, not copies**: unarmed, without emblems, liveries or makers' names; the game calls them by names of its own.
+- **Names** (2026-12-25): the owner was asked whether the aircraft keep names of our own or get the real type names, and answered "Andere Typnamen". Read as: no real type names, but
+  designations that sound like a type, made up by us. This reading is ours; the owner can correct it. The nine after real types keep their describing word and get a number of one series,
+  WPF for "Worthwhile Play Flyer"; the first six stay as they are.
+
+  | Aircraft | Designation |
+  | --- | --- |
+  | `stealth` | WPF 73 |
+  | `deckjet` | WPF 56 |
+  | `liftjet` | WPF 43 |
+  | `twinjet` | WPF 230 |
+  | `jumbo` | WPF 610 |
+  | `scooper` | WPF 28 |
+  | `flyingboat` | WPF 912 |
+  | `tiltrotor` | WPF 36 |
+  | `tailsitter` | WPF 11 |
+
+  Web search before choosing: PJ-2 (flying boat of the US Coast Guard), DT-5 (Douglas), GB-12 (glide bomb) and HT-1 (several aircraft) exist, TJ-7 is close to JJ-7 and J-7, RCF stands in the
+  article numbers of a maker of foam model aircraft. For WPF, alone and with these numbers, no aircraft, drone or maker of models was found; one airliner had it in its registration
+  (Z-WPF). A web search, not a trademark search.
 - **Passenger aircraft are not offered in the high-rise canyon** (`PlaneSpec.notAt`), because of the pictures it would bring to mind. The menu says so; the player's choice comes back at the
   next place.
 - **Shapes are data** (`airframes.ts`): hull sections, surfaces with their moving parts, engines, propellers. 3D model and menu picture come from it.
