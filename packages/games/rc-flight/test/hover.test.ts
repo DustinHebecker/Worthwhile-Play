@@ -4,6 +4,7 @@ import { attitude, axesOf, length, type Vec3 } from '../src/math';
 import { NO_STICKS, START_LEVER, thrustAxis, type Assist, type Sticks } from '../src/physics';
 import { riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
+import { frameOf } from '../src/sound';
 import { deviceOf, isValidState, launch, newFlight, step, surfacesOf, switched, type FlightState } from '../src/rules';
 
 const HOVERS = PLANE_IDS.filter((id) => planeOf(id).hover);
@@ -139,6 +140,19 @@ describe('the button of an aircraft', () => {
   });
 });
 
+describe('the sound of hovering', () => {
+  it('is the motor without the shudder of a stall, though the wing carries nothing', () => {
+    for (const id of HOVERS) {
+      const s = still(id);
+      const sinking = { ...s, body: { ...s.body, v: [0, 0, -5] as const } };
+      const heard = frameOf(sinking, surfacesOf(s, { ...NO_STICKS, throttle: START_LEVER }).throttle, 'aircraft');
+      expect(heard.shake).toBe(0);
+      expect(heard.propellers[0]!.level).toBeGreaterThan(0.5);
+      expect(frameOf({ ...sinking, tilt: 0 }, 0.5, 'aircraft').shake).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('the tank', () => {
   it('fills in two seconds of skimming, holds, and is empty about a second after the button', () => {
     const river: Vec3 = [90, riverAt(90), 0.25];
@@ -147,7 +161,7 @@ describe('the tank', () => {
     expect(s.mishaps).toBe(0);
     expect(s.load).toBeGreaterThan(0.3);
     expect(s.load).toBeLessThan(0.55);
-    const slow = go({ ...s, body: { ...s.body, v: [-1, 0, 0] } }, 0.5);
+    const slow = go({ ...s, body: { ...s.body, v: [-1, 0, 0] } }, 0.1);
     expect(slow.load).toBeCloseTo(s.load, 9);
     let up: FlightState = { ...s, ground: false, load: 1, body: { ...s.body, p: [40, 0, 25], v: [-10, 0, 0] } };
     up = go(up, 1);

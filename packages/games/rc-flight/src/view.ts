@@ -421,7 +421,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (deck) return deck;
     const place = placeOf(state.place);
     const air = airOf(state.body, windAt(place, state.body.p, state.clock * DT, state.seed));
-    return !state.ground && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
+    // While the thrust carries it, the wing need not.
+    return !state.ground && state.tilt < 0.5 && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
   };
   const put = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;

@@ -84,3 +84,24 @@ test('a race shows the place, and all aircraft are where they were after a reloa
   await expect(id(page, 'continue-flight')).toBeVisible();
   expect(await flight(page)).toEqual(paused);
 });
+
+test('an aircraft stops in the air by its button and still hovers after a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'choose-place').locator('input[value="carrier"]').check();
+  await id(page, 'menu-planes').click();
+  await id(page, 'choose-plane').locator('input[value="liftjet"]').check();
+  await id(page, 'menu-back').click();
+  await takeOff(page);
+  const { height } = (await id(page, 'device').boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(44);
+  await id(page, 'device').click();
+  await id(page, 'stage').press('p');
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  expect(paused).toMatchObject({ plane: 'liftjet', on: true });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect(await flight(page)).toEqual(paused);
+});

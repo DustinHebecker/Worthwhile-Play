@@ -321,6 +321,10 @@
   background: none;
   pointer-events: none;
 }
+/* The aircraft's own button lies at the lower edge. */
+.wp-rcf__device:not([hidden]) ~ .is-clear {
+  padding-block-end: calc(max(0.7rem, env(safe-area-inset-bottom)) + 48px + 0.7rem);
+}
 .wp-rcf__panel {
   display: grid;
   gap: 0.7rem;

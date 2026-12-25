@@ -108,7 +108,7 @@ export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFram
   // Things flying by close throw the rushing air back.
   const close = flying ? clamp(1 - (nearest(place, s.body.p, s.clock * DT)?.d ?? 9) / 2.5, 0, 1) : 0;
   const near = ears === 'aircraft' ? 1 : 0.35 * fading(length(sub(s.body.p, pilot)), HALF_GROUND);
-  const loose = flying && !s.ground ? stalled(spec, air.attack) * clamp(air.speed / 5, 0, 1) : 0;
+  const loose = flying && !s.ground ? stalled(spec, air.attack) * clamp(air.speed / 5, 0, 1) * (1 - s.tilt) : 0;
   return {
     propellers: [heard(s, throttle, true), ...s.rivals.map((r) => heard(r, 0.5, false))],
     air: { level: flying ? clamp(rush * (1 + 0.8 * close) + 0.12 * Math.abs(air.slip), 0, 1) * near : 0, bright: clamp(air.speed / (spec.cruise * 1.8), 0, 1) },

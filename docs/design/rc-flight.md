@@ -337,4 +337,24 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
   next place.
 - **Shapes are data** (`airframes.ts`): hull sections, surfaces with their moving parts, engines, propellers. 3D model and menu picture come from it.
 - All courses are flown by computer pilots with every aircraft offered there, without a mishap.
+- **The edge of the area** (found in review: the stealth jet did not come back): the way back is flown with 64° of bank at most and without throttle while it is fast, and fast aircraft are
+  turned round up to a second earlier. Checked for every aircraft, side and speed at every place.
 
+## 23. Fifteen aircraft: three that hover, and a tank (2026-12-25, state version 4)
+
+| Aircraft | After | Character | Cruise | Help |
+| --- | --- | --- | --- | --- |
+| `liftjet` | F-35B | turns its nozzle down | 13 m/s | Helped |
+| `tiltrotor` | V-22 | turns both rotors up | 10.5 | Steady |
+| `tailsitter` | XFV-1 | stands on its tail, all of it turns | 12.5 | Helped |
+
+- **One button** on the picture (key E, the lower gamepad button) switches between hovering and flying forward. It is there only for aircraft that have such a device; its label says what it
+  does next.
+- **While hovering** (`hover.ts`) the thrust carries the aircraft. The stick moves it ahead, back and sideways, the rudder turns it, the throttle climbs or sinks: its middle holds the height and
+  is marked on the lever. The sink speed is limited to what the wheels bear. All three helps hover alike: without a controller no model aircraft of this kind stays in the air either.
+- **The change** takes about two seconds up. Down, `tilt` goes only as far as the wing already carries, so little height is lost.
+- **At the edge** it flies back forwards. After a mishap it starts in forward flight. No stall warning and no low pass while hovering.
+- **Computer pilots never hover**; they fly these three like any other.
+- **The tank** of `scooper` (after the CL-415): it fills in two seconds of skimming over water and is empty 1.2 s after the button. There is no fire and no task: it is for the look.
+- **State version 4**: every aircraft has `on` (the button), `tilt` (0 forwards, 1 up) and `load` (0 to 1). Flights of versions 1 to 3 get `false, 0, 0`; the stored examples of all three
+  versions are tested through `interpretSave`.

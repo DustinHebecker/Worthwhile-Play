@@ -148,12 +148,16 @@ export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.pha
 export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist });
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
+/** Steepest bank on the way back, rad. */
+const BACK_BANK = 1.12;
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
-export function wayBack(place: PlaceDef, b: Body): Sticks {
+export function wayBack(place: PlaceDef, spec: PlaneSpec, b: Body): Sticks {
   const h = headingOf(axesOf(b.q));
   const off = wrapAngle(Math.atan2(-b.p[1], -b.p[0]) - h);
   const high = b.p[2] - floorAt(place, ...b.p);
-  return { roll: clamp(-off * 1.5, -1, 1), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 14 ? 0.5 : 0, yaw: 0, throttle: 0.6 };
+  // Not steeper than this: beyond it more of the lift goes into holding height than into the bend.
+  const most = Math.min(1, BACK_BANK / spec.bank);
+  return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
 }
 
 /** Steepest descent the steady assistance allows: it looks a second ahead and rounds out above the ground. */
@@ -183,8 +187,13 @@ export function canDive(place: PlaceDef, s: PlaneSpec, b: Body): boolean {
 }
 
 const FLY_BACK_MARGIN = 14;
-function leaves(place: PlaceDef, p: Vec3, returning: boolean): boolean {
+/** Faster than this it is turned round earlier, m/s, and how much earlier, s. */
+const BRISK = 12;
+const EARLIER = 1.3;
+function leaves(place: PlaceDef, { p: at, v }: Body, returning: boolean): boolean {
   const m = returning ? FLY_BACK_MARGIN : 0;
+  const speed = length(v);
+  const p = returning || speed <= BRISK ? at : add(at, v, (EARLIER * (speed - BRISK)) / speed);
   return Math.abs(p[0]) > place.half[0] - m || Math.abs(p[1]) > place.half[1] - m || p[2] > place.ceiling - m / 3;
 }
 
@@ -262,10 +271,10 @@ const tossFree = (place: PlaceDef, b: Body, seconds: number): boolean => {
 
 function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): F {
   const { place, spec, course } = w;
-  const returning = leaves(place, f.body.p, f.returning);
+  const returning = leaves(place, f.body, f.returning);
   const level: Assist = returning ? 'steady' : assist;
   const wind = windAt(place, f.body.p, w.clock * DT, w.seed);
-  const wanted = returning ? wayBack(place, f.body) : sticks;
+  const wanted = returning ? wayBack(place, spec, f.body) : sticks;
   let { body, ground, tilt } = f;
   // Beyond the area it flies back, forwards.
   const on = f.on && !returning;
@@ -426,7 +435,9 @@ export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - fl
 
 const isNum = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v.length === n && v.every((c) => isNum(c, max));
-const isPoint = (v: unknown, place: PlaceDef): v is Vec3 => isVec(v, 1000) && Math.abs((v as number[])[0]!) <= place.half[0] + 60 && Math.abs((v as number[])[1]!) <= place.half[1] + 60 && Math.abs((v as number[])[2]!) <= place.ceiling + 60;
+/** No aircraft gets farther beyond the area than this, m (tested: less than half of it). */
+const FAR_OUT = 120;
+const isPoint = (v: unknown, place: PlaceDef): v is Vec3 => isVec(v, 1000) && Math.abs((v as number[])[0]!) <= place.half[0] + FAR_OUT && Math.abs((v as number[])[1]!) <= place.half[1] + FAR_OUT && Math.abs((v as number[])[2]!) <= place.ceiling + FAR_OUT;
 const TICKS = 1e9;
 
 function isFlyer(v: Record<string, unknown>, place: PlaceDef, clock: number, gates: number): boolean {
