@@ -93,6 +93,7 @@ export const en = {
   'surface.mud': 'Mud: slippery and slow',
   'surface.belt': 'Conveyor belt: carries you along',
   'setting.track': 'Track',
+  'setting.track.hint': 'Every track has something of its own, and a hidden short cut: quicker, but easier to fail.',
   'track.kids-room-4': "Kids' room",
   'track.garden-4': 'Garden',
   'track.bathroom-4': 'Bathroom',

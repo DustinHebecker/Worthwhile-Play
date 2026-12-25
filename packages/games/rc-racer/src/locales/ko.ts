@@ -93,6 +93,7 @@ export const ko: Catalogue = {
   'surface.mud': '진흙: 미끄럽고 느림',
   'surface.belt': '컨베이어 벨트: 차를 실어 나름',
   'setting.track': '트랙',
+  'setting.track.hint': '트랙마다 고유한 특징과 숨은 지름길이 있습니다. 지름길은 빠르지만 더 위험합니다.',
   'track.kids-room-4': '아이 방',
   'track.garden-4': '정원',
   'track.bathroom-4': '욕실',

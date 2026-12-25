@@ -93,6 +93,7 @@ export const hi: Catalogue = {
   'surface.mud': 'कीचड़: फिसलन और धीमा',
   'surface.belt': 'कन्वेयर बेल्ट: आपको साथ ले जाती है',
   'setting.track': 'ट्रैक',
+  'setting.track.hint': 'हर ट्रैक की अपनी खासियत है और एक छिपा हुआ छोटा रास्ता भी: तेज़, लेकिन ज़्यादा जोखिम भरा।',
   'track.kids-room-4': 'बच्चों का कमरा',
   'track.garden-4': 'बगीचा',
   'track.bathroom-4': 'बाथरूम',

@@ -93,6 +93,7 @@ export const zhHans: Catalogue = {
   'surface.mud': '泥地：又滑又慢',
   'surface.belt': '传送带：会带着你走',
   'setting.track': '赛道',
+  'setting.track.hint': '每条赛道都有自己的特色，还有一条隐藏的近道：更快，但更容易失误。',
   'track.kids-room-4': '儿童房',
   'track.garden-4': '花园',
   'track.bathroom-4': '浴室',

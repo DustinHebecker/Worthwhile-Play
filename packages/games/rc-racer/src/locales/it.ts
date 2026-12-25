@@ -93,6 +93,7 @@ export const it: Catalogue = {
   'surface.mud': 'Fango: scivoloso e lento',
   'surface.belt': 'Nastro trasportatore: ti trascina',
   'setting.track': 'Pista',
+  'setting.track.hint': 'Ogni pista ha qualcosa di speciale e una scorciatoia nascosta: più veloce, ma più rischiosa.',
   'track.kids-room-4': 'Cameretta',
   'track.garden-4': 'Giardino',
   'track.bathroom-4': 'Bagno',

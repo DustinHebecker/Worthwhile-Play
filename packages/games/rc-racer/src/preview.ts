@@ -124,7 +124,7 @@ function body(p: Prop): Part[] {
 }
 
 /** A mown path stands out from the lawn it runs through. */
-const brighter = (colour: number): number => [16, 8, 0].reduce((sum, k) => sum | (Math.min(255, Math.round(((colour >> k) & 255) * 1.28)) << k), 0);
+const brighter = (colour: number): number => [16, 8, 0].reduce((sum, k) => sum | (Math.min(255, Math.round(((colour >> k) & 255) * 1.12)) << k), 0);
 
 /** Samples drawn as one piece of road. */
 const PIECE = 4;

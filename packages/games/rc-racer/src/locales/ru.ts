@@ -93,6 +93,7 @@ export const ru: Catalogue = {
   'surface.mud': 'Грязь: скользко и медленно',
   'surface.belt': 'Конвейер: везёт вас с собой',
   'setting.track': 'Трасса',
+  'setting.track.hint': 'У каждой трассы есть своя особенность и скрытый короткий путь: быстрее, но рискованнее.',
   'track.kids-room-4': 'Детская',
   'track.garden-4': 'Сад',
   'track.bathroom-4': 'Ванная',

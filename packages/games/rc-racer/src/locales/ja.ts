@@ -93,6 +93,7 @@ export const ja: Catalogue = {
   'surface.mud': '泥：滑りやすく遅い',
   'surface.belt': 'ベルトコンベア：車を運ぶ',
   'setting.track': 'コース',
+  'setting.track.hint': 'どのコースにも独自の仕掛けと隠れた近道があります。近道は速い反面、失敗しやすくなります。',
   'track.kids-room-4': '子ども部屋',
   'track.garden-4': '庭',
   'track.bathroom-4': 'お風呂場',

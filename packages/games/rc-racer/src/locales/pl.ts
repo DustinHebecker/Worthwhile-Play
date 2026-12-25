@@ -93,6 +93,7 @@ export const pl: Catalogue = {
   'surface.mud': 'Błoto: ślisko i wolno',
   'surface.belt': 'Taśmociąg: ciągnie Cię ze sobą',
   'setting.track': 'Tor',
+  'setting.track.hint': 'Każdy tor ma coś własnego i ukryty skrót: szybszy, ale bardziej ryzykowny.',
   'track.kids-room-4': 'Pokój dziecięcy',
   'track.garden-4': 'Ogród',
   'track.bathroom-4': 'Łazienka',

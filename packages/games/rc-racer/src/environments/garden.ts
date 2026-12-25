@@ -34,6 +34,8 @@ export const GARDEN: Environment = {
   ...GARDEN_THIRD,
   id: 'garden',
   area: { w: 36, d: 25, h: 0 },
+  // The mown path is lighter than the lawn.
+  colours: { ...GARDEN_THIRD.colours, road: 0x83ae56 },
   scatter: [
     { kind: 'grass', count: 1150, colour: 0x6f9f46 },
     { kind: 'daisy', count: 120, colour: 0xf6f6f0 }
@@ -65,8 +67,8 @@ export const GARDEN: Environment = {
       kicks: [[[23.6, 3.6], 0.85], [[11, 16.4], 0.85]],
       obstacles: [[[17.6, 3.6], 0.9, 0.46], [[19.8, 3.6], -0.8, 0.46], [[15.4, 21], 0.55, 0.46]],
       movers: [
-        { path: circle(4.4), loop: true, period: 430, parts: [{ back: 0, radius: 0.85 }], soft: 'mud' },
-        { path: circle(4.4), loop: true, period: 430, phase: 215, parts: [{ back: 0, radius: 0.85 }], soft: 'mud' },
+        { path: circle(4.4), loop: true, period: 430, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },
+        { path: circle(4.4), loop: true, period: 430, phase: 215, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },
         { path: [[6, 8.2], [6.4, 13.6]], period: 1500, parts: [{ back: 0, radius: 0.36 }] }
       ],
       pads: [[[15, 3.6], 'turbo', 'rocket', 'oil'], [[32, 15.4], 'spikes', 'turbo', 'rocket'], [[17, 21], 'tape', 'spring', 'turbo'], [[3.8, 7.6], 'fan', 'oil', 'bumper']],

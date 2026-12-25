@@ -43,7 +43,7 @@ export const BATHROOM: Environment = {
       pace: 0.95,
       base: 'tiles',
       layered: true,
-      start: [18.6, 2.6],
+      start: [19.2, 2.6],
       corners: [
         [27.2, 2.6, 2.4],
         [27.2, 15.5, 2.5],
@@ -54,7 +54,7 @@ export const BATHROOM: Environment = {
         [15.2, 8.6, 2.45],
         [15.2, 2.6, 2.45]
       ],
-      widths: [[[18.6, 2.6], 3.2], [[24, 2.6], 3.4], [[27.2, 6], 3.6], [[27.2, 10.4], 2.8], [[23.4, 15.5], 3.6], [[20, 15.5], 4.8], [[9.4, 15.5], 4.8], [[7, 15.5], 3.4], [[3, 13], 2.8], [[3, 8], 3], [[6, 2.6], 2.8], [[9.4, 5.6], 2.6], [[12.2, 8.6], 2.8], [[15.2, 5.6], 2.6]],
+      widths: [[[19.2, 2.6], 3.2], [[24, 2.6], 3.4], [[27.2, 6], 3.6], [[27.2, 10.4], 2.8], [[23.4, 15.5], 3.6], [[20, 15.5], 4.8], [[9.4, 15.5], 4.8], [[7, 15.5], 3.4], [[3, 13], 2.8], [[3, 8], 3], [[6, 2.6], 2.8], [[9.4, 5.6], 2.6], [[12.2, 8.6], 2.8], [[15.2, 5.6], 2.6]],
       heights: [[[27.2, 7.4], 0], [[27.2, 11.6], RIM], [[23.6, 15.5], RIM], [[20.4, 15.5], 0.2], [[11, 15.5], 0.2], [[7.4, 15.5], 0.94], [[6.4, 15.5], 0.94], [[6.4, 15.5], 0]],
       bowls: [[[22.6, 15.5], [8.2, 15.5], 0.44]],
       open: [[[27.2, 11.4], [24.6, 15.5], 1], [[6.8, 15.5], [6, 15.5], 0]],
@@ -65,10 +65,10 @@ export const BATHROOM: Environment = {
         // Ducks drift to and fro along both sides of the tub; two jets wander through the shower.
         { path: [[13, 14.2], [20, 14.5]], period: 900, parts: [{ back: 0, radius: 0.36 }], z: 0.4 },
         { path: [[19.4, 16.8], [12.6, 16.6]], period: 780, parts: [{ back: 0, radius: 0.28 }], z: 0.4 },
-        { path: [[25.9, 5], [28.5, 6.4]], period: 300, parts: [{ back: 0, radius: 0.75 }], soft: 'mud' },
-        { path: [[28.4, 4.9], [26, 6.8]], period: 420, phase: 90, parts: [{ back: 0, radius: 0.75 }], soft: 'mud' }
+        { path: [[25.9, 5], [28.5, 6.4]], period: 300, parts: [{ back: 0, radius: 0.75 }], soft: 'water' },
+        { path: [[28.4, 4.9], [26, 6.8]], period: 420, phase: 90, parts: [{ back: 0, radius: 0.75 }], soft: 'water' }
       ],
-      pads: [[[22.4, 2.6], 'turbo', 'rocket', 'oil'], [[27.2, 13], 'spikes', 'turbo', 'rocket'], [[3, 9.4], 'tape', 'spring', 'turbo'], [[9.4, 4.6], 'fan', 'oil', 'bumper']],
+      pads: [[[23, 2.6], 'turbo', 'rocket', 'oil'], [[27.2, 13], 'spikes', 'turbo', 'rocket'], [[3, 9.4], 'tape', 'spring', 'turbo'], [[9.4, 4.6], 'fan', 'oil', 'bumper']],
       ways: [
         {
           // Along the front rim of the tub, as wide as two cars.

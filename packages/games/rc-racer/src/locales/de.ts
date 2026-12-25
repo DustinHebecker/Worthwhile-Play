@@ -94,6 +94,7 @@ export const de: Catalogue = {
   'surface.mud': 'Matsch: rutschig und langsam',
   'surface.belt': 'Förderband: zieht dich mit',
   'setting.track': 'Strecke',
+  'setting.track.hint': 'Jede Strecke hat ihre eigene Besonderheit und eine versteckte Abkürzung: schneller, aber riskanter.',
   'track.kids-room-4': 'Kinderzimmer',
   'track.garden-4': 'Garten',
   'track.bathroom-4': 'Badezimmer',

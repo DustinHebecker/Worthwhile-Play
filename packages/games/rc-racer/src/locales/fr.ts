@@ -93,6 +93,7 @@ export const fr: Catalogue = {
   'surface.mud': 'Boue : glissant et lent',
   'surface.belt': 'Tapis roulant : il t’entraîne',
   'setting.track': 'Piste',
+  'setting.track.hint': 'Chaque piste a sa particularité et un raccourci caché : plus rapide, mais plus risqué.',
   'track.kids-room-4': 'Chambre d’enfant',
   'track.garden-4': 'Jardin',
   'track.bathroom-4': 'Salle de bains',

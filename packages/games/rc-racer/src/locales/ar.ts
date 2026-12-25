@@ -93,6 +93,7 @@ export const ar: Catalogue = {
   'surface.mud': 'طين: زلق وبطيء',
   'surface.belt': 'سير ناقل: يحملك معه',
   'setting.track': 'المضمار',
+  'setting.track.hint': 'لكل مضمار ميزته الخاصة وطريق مختصر مخفي: أسرع لكنه أكثر مجازفة.',
   'track.kids-room-4': 'غرفة الأطفال',
   'track.garden-4': 'الحديقة',
   'track.bathroom-4': 'الحمّام',

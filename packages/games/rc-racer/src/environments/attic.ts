@@ -69,7 +69,7 @@ export const ATTIC: Environment = {
       { from: [15.4, 16.4], to: [3, 14.6], look: 'wood', colour: 0x8a5f38, under: 'none', ledge: 0.03, thick: 0.3, panel: 60, bare: true, glass: true },
       { from: [3, 14.6], to: [3, 5.2], look: 'boards', colour: 0xb58750, under: 'posts', post: 0x7a5636, ledge: 0.05, thick: 0.08, panel: 30, rail: 0x8a5a34, railLook: 'wood', railHeight: 0.14 }
     ],
-    ways: [{ border: [], decks: [{ from: [8, 16.4], to: [6.2, 11.55], look: 'boards', colour: 0xc79a63, under: 'none', ledge: 0.02, thick: 0.08, panel: 40, bare: true }] }],
+    ways: [{ border: [], decks: [{ from: [8, 16.4], to: [6.2, 11.8], look: 'boards', colour: 0xc79a63, under: 'none', ledge: 0.02, thick: 0.08, panel: 40, bare: true }] }],
     movers: [
       {
         still: true,

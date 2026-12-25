@@ -93,6 +93,7 @@ export const tr: Catalogue = {
   'surface.mud': 'Çamur: kaygan ve yavaş',
   'surface.belt': 'Taşıma bandı: seni de taşır',
   'setting.track': 'Pist',
+  'setting.track.hint': 'Her pistin kendine özgü bir yanı ve gizli bir kestirmesi var: daha hızlı ama daha riskli.',
   'track.kids-room-4': 'Çocuk odası',
   'track.garden-4': 'Bahçe',
   'track.bathroom-4': 'Banyo',

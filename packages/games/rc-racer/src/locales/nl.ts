@@ -93,6 +93,7 @@ export const nl: Catalogue = {
   'surface.mud': 'Modder: glad en langzaam',
   'surface.belt': 'Lopende band: trekt je mee',
   'setting.track': 'Baan',
+  'setting.track.hint': 'Elke baan heeft iets eigens en een verborgen sluiproute: sneller, maar riskanter.',
   'track.kids-room-4': 'Kinderkamer',
   'track.garden-4': 'Tuin',
   'track.bathroom-4': 'Badkamer',

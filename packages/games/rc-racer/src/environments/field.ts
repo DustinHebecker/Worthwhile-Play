@@ -83,7 +83,7 @@ export const FIELD: Environment = {
           corners: [[20.2, 22.8, 1.8], [17.6, 21, 1.8], [15, 22.8, 1.8]],
           widths: [[[19, 21.8], 1.1], [[15, 22.6], 1.1], [[12.6, 22.8], 2.4]],
           floors: [[[18.6, 21.7], [14.6, 22.8], 'mud']],
-          kicks: [[[18.4, 21.5], 0.9], [[16, 21.9], 0.9]]
+          kicks: [[[17.9, 21.35], 0.9], [[16, 21.9], 0.9]]
         },
         {
           // Past the scarecrow.
@@ -121,7 +121,7 @@ export const FIELD: Environment = {
     { shape: 'box', x: 27.8, y: 22.8, w: 1, d: 7.4, h: 0.018, colour: 0x5f9fb8, look: 'water' },
     ...row(5, (i) => ({ shape: 'maize', x: 27.8 + (i % 2 ? 0.6 : -0.6), y: 18.7, w: 0.3, d: 0.3, h: 0.7, colour: 0x7f9a4a }), 0, 0.38),
     // Roots across the two short ways.
-    ...[[18.4, 21.5, 0.7], [16, 21.9, -0.7], [4, 13.2, 0], [4, 11.2, 0]].map(([x, y, rot]): Prop => ({ shape: 'cylinder', axis: rot ? 'y' : 'x', x: x as number, y: y as number, z: -0.03, w: rot ? 0.1 : 1.2, d: rot ? 1.2 : 0.1, h: 0.1, colour: 0x7a5636, look: 'wood', rot: (rot as number) * -1 })),
+    ...[[17.9, 21.35, 0.7], [16, 21.9, -0.7], [4, 13.2, 0], [4, 11.2, 0]].map(([x, y, rot]): Prop => ({ shape: 'cylinder', axis: rot ? 'y' : 'x', x: x as number, y: y as number, z: -0.03, w: rot ? 0.1 : 1.1, d: rot ? 1 : 0.1, h: 0.1, colour: 0x7a5636, look: 'wood', rot: (rot as number) * -1 })),
     // The scarecrow, bales, barn, windmill, fence.
     { shape: 'box', x: 5.3, y: 12.1, w: 0.12, d: 0.12, h: 2.4, colour: 0x8f6a44, look: 'wood' },
     { shape: 'box', x: 5.3, y: 12.1, z: 1.5, w: 0.96, d: 0.1, h: 0.1, colour: 0x8f6a44, look: 'wood' },
