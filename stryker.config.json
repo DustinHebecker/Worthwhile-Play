@@ -57,6 +57,7 @@
     "packages/games/rc-flight/src/pilot.ts",
     "packages/games/rc-flight/src/setup.ts",
     "packages/games/rc-flight/src/gamepad.ts",
+    "packages/games/rc-flight/src/hover.ts",
     "packages/games/rc-flight/src/figures.ts",
     "packages/games/rc-flight/src/sound.ts",
     "packages/games/atlas-explorer/src/build/*.ts",
