@@ -10,12 +10,13 @@ import { audioConstructor, createFlightAudio, SOUND_LEVELS, type SoundLevel } fr
 import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
 import { add, length, sub } from './math';
-import { airOf, assisted, DT, HZ, stalled, type Sticks } from './physics';
+import { climbOf } from './hover';
+import { airOf, DT, HZ, stalled, type Sticks } from './physics';
 import { overWater, pilotAt, windAt } from './place';
 import { planeOf } from './planes';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
-import { circle, COUNTDOWN, endFlight, type FlightState, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, offTarget, onTarget, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, withAssist } from './rules';
+import { circle, COUNTDOWN, deviceOf, endFlight, type FlightState, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, offTarget, onTarget, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, surfacesOf, switched, timeOf, withAssist } from './rules';
 import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime, type Best, type Setup } from './setup';
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
@@ -110,6 +111,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const held = new Set<Held>();
   const drags = new Map<number, Drag>();
   let padView = false;
+  let padDevice = false;
   let lever = START_THROTTLE;
   let keys = { roll: 0, pitch: 0, yaw: 0 };
   let sticks: Sticks = { roll: 0, pitch: 0, yaw: 0, throttle: lever };
@@ -131,6 +133,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (pad) lever = Math.max(0, Math.min(1, lever + pad.lever * LEVER_RATE * DT));
     if (pad?.view && !padView) cameraBtn.click();
     padView = pad?.view === true;
+    if (pad?.device && !padDevice) useDevice();
+    padDevice = pad?.device === true;
     const idle = keys.roll === 0 && keys.pitch === 0;
     const fly = right ? flyStick(right, inverted) : pad && idle ? pad : keys;
     if (left) lever = leverOf(left);
@@ -145,6 +149,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   noticeEl.classList.add('wp-rcf__notice');
   const figureEl = h('div', { class: 'wp-rcf__figure', 'data-testid': 'figure', hidden: true });
   const hud = h('div', { class: 'wp-rcf__hud' }, placeEl, gateEl, pointsEl, clockEl, speedEl, heightEl, throttleEl, noticeEl);
+  const tankEl = chip('tank');
+  throttleEl.after(tankEl);
+  /** Hover, fly on, drop water: only for aircraft that can. */
+  const deviceBtn = h('button', { type: 'button', class: 'wp-rcf__device', 'data-testid': 'device', hidden: true });
+  deviceBtn.addEventListener('click', () => useDevice());
   const canvasBox = h('div', { class: 'wp-rcf__canvas' });
   const overlay = h('div', { class: 'wp-rcf__overlay', 'data-testid': 'overlay' });
   const knob = () => h('div', { class: 'wp-rcf__knob' });
@@ -156,7 +165,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const pad = h('div', { class: 'wp-rcf__pad', 'aria-hidden': 'true', 'data-testid': 'pad' }, leverEl, leftStick, rightStick);
   /** Points at the edge of the picture to a gate out of view. The HUD tells its distance in words. */
   const pointer = h('div', { class: 'wp-rcf__pointer', 'aria-hidden': 'true', 'data-testid': 'pointer', hidden: true }, '➤');
-  const stage = h('div', { class: 'wp-rcf__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pointer, pad, hud, figureEl, overlay);
+  const stage = h('div', { class: 'wp-rcf__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pointer, pad, hud, figureEl, deviceBtn, overlay);
 
   function showSticks(): void {
     for (const [side, el, k] of [['left', leftStick, leftKnob], ['right', rightStick, rightKnob]] as const) {
@@ -248,6 +257,21 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     announce(live, t('button.assist', { name: t(`assist.${state.assist}`) }));
     renderAll();
   };
+  /** The aircraft's own button. Hovering begins with the lever where it holds the height. */
+  function useDevice(): void {
+    const device = paused || inMenu ? null : deviceOf(state);
+    if (!device) return;
+    state = switched(state);
+    if (device === 'hover') {
+      lever = START_THROTTLE;
+      for (const [id, d] of drags) if (d.side === 'left') drags.set(id, { ...d, y0: d.y, lever });
+      showSticks();
+    }
+    context.requestSave();
+    announce(live, t(`announce.${device}`));
+    renderHud();
+    stage.focus({ preventScroll: true });
+  }
   const helpName = () => t('button.assist', { name: t(`assist.${state.assist}`) });
   const helpBtn = button('assist', '', nextHelp);
   const setPitch = (v: boolean) => {
@@ -360,15 +384,14 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** The motor's real throttle: the assistance adds to the lever. */
   const pull = (s: FlightState): number => {
     if (s.phase !== 'flying') return 0;
-    const wind = windAt(placeOf(s.place), s.body.p, s.clock * DT, s.seed);
-    return after ? 0.45 : assisted(planeOf(s.plane), s.body, sticks, s.assist, wind).throttle;
+    return after ? 0.45 : surfacesOf(s, sticks).throttle;
   };
   const draw = () => {
     const s = shown();
     const place = placeOf(s.place);
     const wind = windAt(place, add(pilotAt(place), [0, 0, 5]), s.clock * DT, s.seed);
-    const c = s.phase === 'flying' ? assisted(planeOf(s.plane), s.body, sticks, s.assist, wind) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
-    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, seconds: s.clock * DT, wind, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5 })) });
+    const c = s.phase === 'flying' ? surfacesOf(s, sticks) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
+    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, seconds: s.clock * DT, wind, tilt: s.tilt, pouring: planeOf(s.plane).tank === true && s.on && s.load > 0, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5 })) });
     pointAt();
   };
 
@@ -411,7 +434,16 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const renderHud = () => {
     put(speedEl, t('hud.speed', { value: Math.round(length(state.body.v) * 3.6) }));
     put(heightEl, t('hud.height', { value: Math.round(heightOf(state)) }));
-    put(throttleEl, lever <= 0 ? t('hud.motorOff') : t('hud.throttle', { value: Math.max(1, Math.round(lever * 100)) }));
+    const device = paused ? null : deviceOf(state);
+    deviceBtn.hidden = !device;
+    if (device) put(deviceBtn, t(`device.${device}`));
+    const { tank, hover } = planeOf(state.plane);
+    tankEl.hidden = !tank;
+    if (tank) put(tankEl, t('hud.tank', { value: Math.round(state.load * 100) }));
+    const hovers = hover !== undefined && state.on;
+    leverEl.classList.toggle('is-hover', hovers);
+    if (hovers) put(throttleEl, t(climbOf(lever) > 0 ? 'hud.up' : climbOf(lever) < 0 ? 'hud.down' : 'hud.holding'));
+    else put(throttleEl, lever <= 0 ? t('hud.motorOff') : t('hud.throttle', { value: Math.max(1, Math.round(lever * 100)) }));
     const gate = nextGate(state);
     const count = placeOf(state.place).course.length;
     gateEl.hidden = !gate;
@@ -742,6 +774,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       e.preventDefault();
     } else if (letter === 'm') {
       setSound(soundLevel === 'off' ? louder : 'off');
+      e.preventDefault();
+    } else if (letter === 'e') {
+      useDevice();
       e.preventDefault();
     } else if (letter === 'h') {
       if (state.phase !== 'finished') helpBtn.click();

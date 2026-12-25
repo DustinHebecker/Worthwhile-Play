@@ -76,8 +76,23 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
       for (const k of side < 0 ? [0.4, 0.5] : [0.45]) mark(k, 1, s.colour === 'paint' ? tint.light : paint);
       for (const k of [0.3, 0.5]) mark(k, -1, 0x2f4a63);
     }
+  /** Parts that turn up with the thrust. */
+  const tilting: Group[] = [];
+  const pivot = (x: number, y: number, z: number): Group => {
+    const g = new Group();
+    g.position.set(x, y, z);
+    root.add(g);
+    tilting.push(g);
+    return g;
+  };
   for (const p of f.pods)
-    for (const side of p.single ? [1] : [-1, 1])
+    for (const side of p.single ? [1] : [-1, 1]) {
+      if (p.tilts) {
+        const own = new Batch();
+        own.add(hull([...p.ribs], 18), 'gloss', tint[p.colour]);
+        pivot(p.at[0], p.at[1], side * p.at[2]).add(own.meshes(make));
+        continue;
+      }
       b.within({ at: [p.at[0], p.at[1], side * p.at[2]] }, () => {
         b.add(hull([...p.ribs], 14), 'gloss', tint[p.colour]);
         if (!p.jet) return;
@@ -87,6 +102,7 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
         // Pylon to the wing above.
         b.add(softBox(0.12, 0.05, 0.012, 0.003), 'gloss', tint.grey, { at: [-0.03, last.half + 0.012, 0] });
       });
+    }
   for (const [from, to, y, z] of f.windows ?? []) for (const side of [-1, 1]) for (let x = from; x <= to; x += 0.036) b.add(new BoxGeometry(0.014, 0.017, 0.004), 'rubber', 0x2c3f50, { at: [x, y, side * z] });
   for (const [a, c] of f.struts ?? []) for (const side of [-1, 1]) b.add(bar([a[0], a[1], side * a[2]], [c[0], c[1], side * c[2]], 0.007), 'metal', 0xc9ced3);
   for (const [x, z] of f.wheels)
@@ -95,12 +111,29 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
       for (const o of [-0.013, 0.013]) b.add(drum(0.028, 0.014, 14), 'rubber', tint.dark, { at: [x, -0.17, side * z + o], turn: [Math.PI / 2, 0, 0] });
     }
   root.add(b.meshes(make));
-  const props = f.props.flatMap((p) => (p.single ? [1] : [-1, 1]).map((side) => addPropeller(root, make, [p.at[0], p.at[1], side * p.at[2]], { r: p.r, blades: p.blades, push: p.push === true })));
+  const props = f.props.flatMap((p) => (p.single ? [1] : [-1, 1]).map((side) => {
+    const o = { r: p.r, blades: p.blades, push: p.push === true };
+    return p.tilts === undefined ? addPropeller(root, make, [p.at[0], p.at[1], side * p.at[2]], o) : addPropeller(pivot(p.at[0] - p.tilts, p.at[1], side * p.at[2]), make, [p.tilts, 0, 0], o);
+  }));
+  // The fan's opening with its raised lid, seen only while it hovers.
+  const fan = new Group();
+  if (f.fan) {
+    const [x, y, radius] = f.fan;
+    const own = new Batch();
+    own.add(drum(radius, 0.006, 24), 'rubber', tint.dark, { at: [x, y + 0.004, 0] });
+    for (let i = 0; i < 6; i++) own.add(softBox(radius * 1.8, 0.004, 0.012, 0.001), 'metal', 0x6b7278, { at: [x, y + 0.008, 0], turn: [0, (i / 6) * Math.PI, 0] });
+    own.add(softBox(0.008, radius * 1.7, radius * 2, 0.003), 'gloss', paint, { at: [x - radius * 1.25, y + radius * 0.75, 0], turn: [0, 0, 0.45] });
+    fan.add(own.meshes(make));
+    root.add(fan);
+  }
+  fan.visible = false;
   return {
     root,
     spin: props.map((p) => p.propeller),
     discs: props.map((p) => p.disc),
-    move(roll, pitch, yaw) {
+    move(roll, pitch, yaw, tilt = 0) {
+      for (const g of tilting) g.rotation.z = (tilt * Math.PI) / 2;
+      fan.visible = tilt > 0.02;
       // Every hinge line runs from root to tip, so left and right turn the other way round.
       for (const m of moving) m.group.rotation.z = m.by === 'roll' ? -roll * 0.4 : m.by === 'pitch' ? -pitch * 0.4 * m.side : yaw * 0.4;
     }

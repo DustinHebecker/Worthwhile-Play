@@ -4,10 +4,10 @@
  * up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
  */
 import {
-  ACESFilmicToneMapping, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Points, PointsMaterial, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
   HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
-  WebGLRenderer, type BufferGeometry, type Material, type Object3D, type Texture
+  WebGLRenderer, type Material, type Object3D, type Texture
 } from 'three';
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
@@ -44,6 +44,9 @@ export interface Scenery {
   readonly throttle: number;
   readonly seconds: number;
   readonly wind: Vec3;
+  /** How far the thrust is turned up, 0 … 1; is water being dropped? */
+  readonly tilt?: number;
+  readonly pouring?: boolean;
   /** Other aircraft of a race, interpolated like the player's. */
   readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number }[];
   /** Index of the next gate, with a course. */
@@ -259,6 +262,35 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     p.discs.forEach((d) => (d.visible = running));
   };
 
+  /* ---------- Water from a tank: drops that fall and fade, only drawn ---------- */
+  const DROPS = 260;
+  const rain = new Points(new BufferGeometry(), new PointsMaterial({ color: 0xd9ecf2, size: 0.16, transparent: true, opacity: 0.75, depthWrite: false }));
+  const drops = { at: new Float32Array(DROPS * 3).fill(-999), v: new Float32Array(DROPS * 3), next: 0, wet: false };
+  rain.geometry.setAttribute('position', new BufferAttribute(drops.at, 3));
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
+  let n = 0;
+  const pour = (at: Vector3, speed: Vector3, pouring: boolean, dt: number) => {
+    if (!pouring && !drops.wet) return;
+    for (let k = 0; pouring && k < 5; k++) {
+      const i = (drops.next = (drops.next + 1) % DROPS) * 3;
+      const spread = () => (Math.abs(Math.sin(drops.next * 12.9898 + k * 78.233 + (n++ % 97)) * 43758.5453) % 1 - 0.5) * 0.5;
+      drops.at.set([at.x + spread(), at.y - 0.15, at.z + spread()], i);
+      drops.v.set([speed.x * 0.75 + spread() * 2, speed.y - 0.5, speed.z * 0.75 + spread() * 2], i);
+    }
+    drops.wet = pouring;
+    for (let i = 0; i < DROPS * 3; i += 3) {
+      if (drops.at[i + 1]! < -900) continue;
+      drops.v[i + 1]! -= 9.81 * dt;
+      for (const c of [0, 1, 2]) drops.at[i + c]! += drops.v[i + c]! * dt;
+      if (drops.at[i + 1]! < floorAt(place, drops.at[i]!, -drops.at[i + 2]!)) drops.at[i + 1] = -999;
+      else drops.wet = true;
+    }
+    rain.visible = drops.wet;
+    rain.geometry.getAttribute('position').needsUpdate = true;
+  };
+
   /* ---------- The others in a race ---------- */
   const others: ReturnType<typeof buildPlane>[] = [];
   const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
@@ -331,7 +363,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const at = plane.root.position;
       at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
-      plane.move(s.roll, s.pitch, s.yaw);
+      plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0);
+      pour(at, new Vector3(cur.p[0] - prev.p[0], cur.p[2] - prev.p[2], prev.p[1] - cur.p[1]).multiplyScalar(60), s.pouring === true, dt);
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       turn(plane, calm ? 0.6 : spin, s.throttle > 0);
       moment = s.seconds;
@@ -379,6 +412,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         if (!calm || Math.abs(nose.y) > 0.95) upward.set(u[0], u[2], -u[1]);
       } else {
         // Behind the direction of flight, horizon level. Through a loop the view keeps its side.
+        // Standing on its tail it faces away from its upper side.
+        if (spec.hover === 'tail' && f[2] > 0.8) flat.set(-u[0], 0, u[1]);
         if (flat.length() > 0.45 && u[2] > -0.2) {
           flat.normalize();
           gaze = fresh ? flat : gaze.lerp(flat, 1 - Math.exp(-(calm ? 2.2 : 3.6) * dt));

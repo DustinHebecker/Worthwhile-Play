@@ -259,6 +259,35 @@
   border-radius: 5px;
   background: #ffcf4d;
 }
+/* While hovering a line shows where the lever holds the height. */
+.wp-rcf__lever.is-hover::after {
+  position: absolute;
+  inset-inline: -5px;
+  bottom: calc(45% - 1.5px);
+  block-size: 3px;
+  background: #fff;
+  content: '';
+}
+.wp-rcf__device {
+  position: absolute;
+  inset-block-end: max(0.7rem, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  z-index: 2;
+  inline-size: fit-content;
+  min-block-size: 48px;
+  margin-inline: auto;
+  padding: 0.4rem 1.2rem;
+  border: 2px solid var(--wp-text);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wp-surface) 90%, transparent);
+  color: var(--wp-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.wp-rcf__device[hidden] {
+  display: none;
+}
 .wp-rcf__lever-name {
   position: absolute;
   inset-block-end: calc(100% + 4px);

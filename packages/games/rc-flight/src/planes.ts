@@ -1,5 +1,5 @@
 /** The model aircraft (data). Numbers per kilogram of aircraft, so they are accelerations. */
-export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'deckjet', 'twinjet', 'jumbo', 'scooper', 'flyingboat'] as const;
+export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'deckjet', 'twinjet', 'jumbo', 'scooper', 'flyingboat', 'liftjet', 'tiltrotor', 'tailsitter'] as const;
 export type PlaneId = (typeof PLANE_IDS)[number];
 
 export interface PlaneSpec {
@@ -45,6 +45,10 @@ export interface PlaneSpec {
   readonly help: 'steady' | 'helped';
   /** Stands on floats: water carries it. */
   readonly floats?: true;
+  /** Hovers: turns its thrust up, or stands on its tail. */
+  readonly hover?: 'tilt' | 'tail';
+  /** Fills a tank while it skims water, and drops it. */
+  readonly tank?: true;
   /** Places at which it is not offered. */
   readonly notAt?: readonly string[];
 }
@@ -70,8 +74,14 @@ export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
   twinjet: { id: 'twinjet', help: 'steady', paint: 0x2f6fb0, span: 1.5, long: 1.6, wing: 0.2, lift0: 0.28, slope: 4.8, stall: 0.27, drag0: 0.036, induced: 0.042, thrust: 11, pitchSpeed: 29, roll: 3, pitch: 2.2, yaw: 1, bite: 9.2, wash: 0.05, response: 8.5, tail: 5, fin: 4, dihedral: 1.5, cruise: 11.2, bank: 1.14, notAt: ['canyon'] },
   jumbo: { id: 'jumbo', help: 'steady', paint: 0x3f8f7d, span: 1.96, long: 1.83, wing: 0.24, lift0: 0.3, slope: 4.9, stall: 0.27, drag0: 0.034, induced: 0.035, thrust: 10, pitchSpeed: 27, roll: 2.7, pitch: 2, yaw: 0.9, bite: 8.6, wash: 0.05, response: 8, tail: 5, fin: 4, dihedral: 1.6, cruise: 10.4, bank: 1.12, notAt: ['canyon'] },
   // Boats with wings: they carry themselves on water.
-  scooper: { id: 'scooper', help: 'steady', paint: 0xd23a2a, span: 1.68, long: 1.16, wing: 0.22, lift0: 0.3, slope: 4.7, stall: 0.28, drag0: 0.058, induced: 0.048, thrust: 13, pitchSpeed: 21, roll: 2.6, pitch: 2.3, yaw: 1.3, bite: 8.3, wash: 0.3, response: 8, tail: 5, fin: 4, dihedral: 1.4, cruise: 10, bank: 1.05, floats: true },
-  flyingboat: { id: 'flyingboat', help: 'steady', paint: 0xb9c2c9, span: 2.08, long: 1.66, wing: 0.27, lift0: 0.32, slope: 4.8, stall: 0.28, drag0: 0.066, induced: 0.04, thrust: 12, pitchSpeed: 19, roll: 2.5, pitch: 2, yaw: 1, bite: 7.8, wash: 0.25, response: 7.5, tail: 5, fin: 4, dihedral: 1.6, cruise: 9.4, bank: 1.08, floats: true }
+  scooper: { id: 'scooper', help: 'steady', paint: 0xd23a2a, span: 1.68, long: 1.16, wing: 0.22, lift0: 0.3, slope: 4.7, stall: 0.28, drag0: 0.058, induced: 0.048, thrust: 13, pitchSpeed: 21, roll: 2.6, pitch: 2.3, yaw: 1.3, bite: 8.3, wash: 0.3, response: 8, tail: 5, fin: 4, dihedral: 1.4, cruise: 10, bank: 1.05, floats: true, tank: true },
+  flyingboat: { id: 'flyingboat', help: 'steady', paint: 0xb9c2c9, span: 2.08, long: 1.66, wing: 0.27, lift0: 0.32, slope: 4.8, stall: 0.28, drag0: 0.066, induced: 0.04, thrust: 12, pitchSpeed: 19, roll: 2.5, pitch: 2, yaw: 1, bite: 7.8, wash: 0.25, response: 7.5, tail: 5, fin: 4, dihedral: 1.6, cruise: 9.4, bank: 1.08, floats: true },
+  // Turns its jet down and opens a fan behind the cockpit: hovers, starts and lands on the spot.
+  liftjet: { id: 'liftjet', help: 'helped', paint: 0x5f8a72, span: 1, long: 1.2, wing: 0.185, lift0: 0.1, slope: 4.1, stall: 0.36, drag0: 0.04, induced: 0.07, thrust: 19, pitchSpeed: 34, roll: 5.2, pitch: 3.4, yaw: 2, bite: 10, wash: 0.2, response: 12, tail: 4.2, fin: 4, dihedral: 0.4, cruise: 13, bank: 1.28, hover: 'tilt' },
+  // Two large rotors at the wing tips that turn from up to ahead.
+  tiltrotor: { id: 'tiltrotor', help: 'steady', paint: 0x8468a8, span: 1.36, long: 1.15, wing: 0.2, lift0: 0.28, slope: 4.6, stall: 0.27, drag0: 0.06, induced: 0.055, thrust: 18, pitchSpeed: 22, roll: 2.8, pitch: 2.4, yaw: 1.8, bite: 8.8, wash: 0.25, response: 9, tail: 5, fin: 4, dihedral: 1.2, cruise: 10.5, bank: 1.08, hover: 'tilt' },
+  // Stands on its tail, two propellers turning against each other: straight up, then over into forward flight.
+  tailsitter: { id: 'tailsitter', help: 'helped', paint: 0xc98a2b, span: 0.94, long: 1, wing: 0.18, lift0: 0.05, slope: 4.3, stall: 0.32, drag0: 0.05, induced: 0.07, thrust: 19, pitchSpeed: 27, roll: 4.8, pitch: 3.3, yaw: 2.4, bite: 10, wash: 0.5, response: 12, tail: 4, fin: 4, dihedral: 0.3, cruise: 12.5, bank: 1.27, hover: 'tail' }
 };
 /** Aircraft offered at a place. */
 export const planesAt = (place: string): readonly PlaneId[] => PLANE_IDS.filter((id) => !PLANES[id].notAt?.includes(place));

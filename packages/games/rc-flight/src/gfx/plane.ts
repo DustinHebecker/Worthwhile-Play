@@ -11,8 +11,8 @@ export interface PlaneModel {
   /** Propellers, turned about their x axis, and the faint discs shown while they run. */
   readonly spin: readonly Group[];
   readonly discs: readonly Mesh[];
-  /** Moves the control surfaces: roll right, nose up, nose right, −1 … 1. */
-  move(roll: number, pitch: number, yaw: number): void;
+  /** Moves the control surfaces: roll right, nose up, nose right, −1 … 1; and turns the thrust up, 0 … 1. */
+  move(roll: number, pitch: number, yaw: number, tilt?: number): void;
 }
 const DARK = 0x24262b;
 const FOAM = 0xf6f3ea;

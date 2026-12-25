@@ -15,13 +15,19 @@ describe('stored flights', () => {
     expect(game.metadata.stateVersion).toBe(STATE_VERSION);
     expect(newFlight({ seed: 1 }).v).toBe(STATE_VERSION);
   });
+  /** Version 4 brought what hovers and the tank. */
+  const device = { on: false, tilt: 0, load: 0 };
+  const without = (s: FlightState): Record<string, unknown> => {
+    const { on: _on, tilt: _t, load: _l, ...rest } = s;
+    return rest;
+  };
   /** A flight as version 2 wrote it: one aircraft, no figures. */
   const asV2 = (s: FlightState): Record<string, unknown> => {
-    const { stumbles: _s, skill: _k, rivals: _r, figures: _f, trace: _t, ...rest } = s;
+    const { stumbles: _s, skill: _k, rivals: _r, figures: _f, trace: _t, ...rest } = without(s) as unknown as FlightState;
     return { ...rest, v: 2 };
   };
   const stored = (state: unknown, stateVersion: number): unknown => JSON.parse(JSON.stringify({ ...createSave(game, 1, state as FlightState), stateVersion }));
-  const added = { v: 3, stumbles: 0, skill: 'medium', rivals: [], figures: [] };
+  const added = { v: 4, ...device, stumbles: 0, skill: 'medium', rivals: [], figures: [] };
   it('of version 1 (free flight only) go on as free flights', () => {
     const s = run(thrown(), 3);
     const { clock: _c, gates: _g, ...rest } = asV2(s);
@@ -61,7 +67,7 @@ describe('stored flights', () => {
     const file = JSON.parse(readFileSync(new URL('./save-v3.json', import.meta.url), 'utf8')) as { stateVersion: number; state: FlightState };
     expect(file.stateVersion).toBe(3);
     const read = interpretSave(file, game);
-    expect(read).toMatchObject({ status: 'ok', save: { state: file.state } });
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...file.state, v: 4, ...device, rivals: file.state.rivals.map((r) => ({ ...r, ...device })) } } });
     if (read.status !== 'ok') return;
     let s = read.save.state;
     expect(nearest(placeOf('bridges'), s.body.p)!.d).toBeLessThan(0);
