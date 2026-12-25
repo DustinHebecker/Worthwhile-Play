@@ -9,6 +9,8 @@ export interface PadSticks {
   readonly lever: number;
   /** The button that changes the view (Y or triangle). */
   readonly view: boolean;
+  /** The lower button (A or cross): the aircraft's own device. */
+  readonly device: boolean;
 }
 type PadLike = Pick<Gamepad, 'axes' | 'connected'> & { readonly buttons: readonly Pick<GamepadButton, 'pressed'>[] };
 
@@ -18,6 +20,6 @@ export function readPad(pads: readonly (PadLike | null)[], inverted: boolean): P
   if (!p) return null;
   const axis = (i: number) => deflect(Number.isFinite(p.axes[i]) ? p.axes[i]! : 0, 1);
   const up = -axis(3) + 0;
-  return { roll: axis(2), pitch: inverted ? -up + 0 : up, yaw: axis(0), lever: -axis(1) + 0, view: p.buttons[3]?.pressed === true };
+  return { roll: axis(2), pitch: inverted ? -up + 0 : up, yaw: axis(0), lever: -axis(1) + 0, view: p.buttons[3]?.pressed === true, device: p.buttons[0]?.pressed === true };
 }
 export const padsOf = (): readonly (Gamepad | null)[] => (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);

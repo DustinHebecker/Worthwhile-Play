@@ -84,3 +84,51 @@ test('a race shows the place, and all aircraft are where they were after a reloa
   await expect(id(page, 'continue-flight')).toBeVisible();
   expect(await flight(page)).toEqual(paused);
 });
+
+test('an aircraft stops in the air by its button and still hovers after a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'choose-place').locator('input[value="carrier"]').check();
+  await id(page, 'menu-planes').click();
+  await id(page, 'choose-plane').locator('input[value="liftjet"]').check();
+  await id(page, 'menu-back').click();
+  await takeOff(page);
+  const { height } = (await id(page, 'device').boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(44);
+  await id(page, 'device').click();
+  await id(page, 'stage').press('p');
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  // The button saves too: wait until the pause is what is stored.
+  let paused: SavedFlight | undefined;
+  await expect
+    .poll(async () => {
+      const before = paused?.tick;
+      paused = await flight(page);
+      return paused !== undefined && paused.tick === before;
+    }, { intervals: [1000] })
+    .toBe(true);
+  expect(paused).toMatchObject({ plane: 'liftjet', on: true });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect(await flight(page)).toEqual(paused);
+});
+
+test('the button to start stays in view however long the menu is, and hides nothing chosen', async ({ page }) => {
+  await page.goto('/games/rc-flight');
+  await expect(id(page, 'start')).toBeInViewport({ ratio: 1 });
+  const last = id(page, 'choose-place').locator('input').last();
+  await last.focus();
+  await last.press('Space');
+  await expect(last).toBeChecked();
+  await expect(id(page, 'start')).toBeInViewport({ ratio: 1 });
+  await id(page, 'menu-planes').click();
+  const plane = id(page, 'choose-plane').locator('input').last();
+  await plane.focus();
+  await plane.press('Space');
+  await expect(plane).toBeChecked();
+  await expect(id(page, 'start')).toBeInViewport({ ratio: 1 });
+  const [card, bar] = [await plane.boundingBox(), await id(page, 'about-plane').boundingBox()];
+  expect(card!.y + card!.height).toBeLessThanOrEqual(bar!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});

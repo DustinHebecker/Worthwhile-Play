@@ -110,7 +110,11 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   jumbo: { low: 100, high: 210, chop: 0.28, hum: 0.03, rough: 0.14, hz: 1300, air: 0.76, whistle: 0.07 },
   scooper: { low: 40, high: 96, chop: 0.62, hum: 0.15, rough: 0.1, hz: 520, air: 0.55, whistle: 0.02 },
   // Twelve propellers that never beat quite alike.
-  flyingboat: { low: 30, high: 70, chop: 0.62, hum: 0.2, rough: 0.16, hz: 430, air: 0.55, whistle: 0.02 }
+  flyingboat: { low: 30, high: 70, chop: 0.62, hum: 0.2, rough: 0.16, hz: 430, air: 0.55, whistle: 0.02 },
+  liftjet: { low: 140, high: 310, chop: 0.36, hum: 0.03, rough: 0.32, hz: 1300, air: 0.8, whistle: 0.06 },
+  // Two broad rotors: slow, heavy beats.
+  tiltrotor: { low: 18, high: 34, chop: 0.72, hum: 0.16, rough: 0.1, hz: 380, air: 0.5, whistle: 0.02 },
+  tailsitter: { low: 48, high: 116, chop: 0.58, hum: 0.14, rough: 0.22, hz: 760, air: 0.55, whistle: 0.03 }
 };
 
 /** The place itself: a soft bed of noise, and something now and then. */
@@ -130,7 +134,9 @@ export const AMBIENCE: Readonly<Record<PlaceId, Ambience>> = {
   // Fans and transformers; now and then a hammer on steel far away.
   halls: { hz: 190, gain: 0.05, now: [chirp(760, 700, 3, 0.42, 0.03), chirp(980, 930, 2, 0.6, 0.026), chirp(540, 500, 4, 0.36, 0.03)], every: [6, 16] },
   // Traffic far below, a bell now and then.
-  canyon: { hz: 230, gain: 0.055, now: [chirp(1320, 1310, 2, 0.35, 0.026), chirp(880, 875, 1, 0.3, 0.03), chirp(2600, 3100, 3, 0.15, 0.02)], every: [6, 15] }
+  canyon: { hz: 230, gain: 0.055, now: [chirp(1320, 1310, 2, 0.35, 0.026), chirp(880, 875, 1, 0.3, 0.03), chirp(2600, 3100, 3, 0.15, 0.02)], every: [6, 15] },
+  // Surf at the foot of the cliff, and gulls.
+  cliff: { hz: 330, gain: 0.07, now: [chirp(1600, 1100, 4, 0.22, 0.032), chirp(1850, 1250, 2, 0.3, 0.028), chirp(1350, 1650, 3, 0.18, 0.024)], every: [4, 11] }
 };
 
 type Ctor = new (options?: AudioContextOptions) => AudioContext;

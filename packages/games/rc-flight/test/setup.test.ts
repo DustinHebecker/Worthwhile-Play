@@ -30,7 +30,7 @@ describe('help', () => {
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
   it('comes with the aircraft until the player chooses, for each on its own', () => {
-    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['deckjet', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady']]);
+    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['deckjet', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady'], ['liftjet', 'helped'], ['tiltrotor', 'steady'], ['tailsitter', 'helped']]);
     const chosen = withHelp({ ...free, plane: 'wing' }, 'steady');
     expect(assistOf(chosen)).toBe('steady');
     expect(assistOf({ ...chosen, plane: 'aerobat' })).toBe('helped');
@@ -91,11 +91,14 @@ describe('best times', () => {
 describe('gamepad', () => {
   const pad = (axes: number[], pressed: number[] = [], connected = true) => ({ axes, connected, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })) });
   it('flies with the right stick, throttle and rudder on the left', () => {
-    expect(readPad([null, pad([-1, -1, 1, -1])], false)).toEqual({ roll: 1, pitch: 1, yaw: -1, lever: 1, view: false });
-    expect(readPad([pad([0, 0, 0, -1], [3])], true)).toEqual({ roll: 0, pitch: -1, yaw: 0, lever: 0, view: true });
+    expect(readPad([null, pad([-1, -1, 1, -1])], false)).toEqual({ roll: 1, pitch: 1, yaw: -1, lever: 1, view: false, device: false });
+    expect(readPad([pad([0, 0, 0, -1], [3])], true)).toEqual({ roll: 0, pitch: -1, yaw: 0, lever: 0, view: true, device: false });
+    expect(readPad([pad([0, 0, 0, 0], [0])], true)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: true });
+    // A pad with no buttons at all.
+    expect(readPad([{ axes: [0, 0, 0, 0], connected: true, buttons: [] }], false)).toMatchObject({ view: false, device: false });
   });
   it('ignores a trembling middle, missing sticks and pads that left', () => {
-    expect(readPad([pad([0.05, -0.05, 0.08, NaN])], false)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false });
+    expect(readPad([pad([0.05, -0.05, 0.08, NaN])], false)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: false });
     expect(readPad([pad([1, 1]), pad([1, 1, 1, 1], [], false)], false)).toBeNull();
     expect(readPad([], false)).toBeNull();
   });

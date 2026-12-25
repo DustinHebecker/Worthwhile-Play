@@ -51,6 +51,14 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   const wet = overWater(place, ...b.p);
   const axes = axesOf(b.q);
   const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1]);
+  // Standing on its tail.
+  if (s.hover === 'tail' && axes.f[2] > 0.8) {
+    const foot = s.long * 0.5 * axes.f[2];
+    if (b.p[2] > floor + foot) return { body: b, ground: false, crash: null };
+    if (wet || -b.v[2] > SOFT_LANDING || Math.hypot(b.v[0], b.v[1]) > SOFT_LANDING) return { body: b, ground: false, crash: wet ? 'water' : 'ground' };
+    const ease = Math.exp(-8 * dt);
+    return { body: { ...b, p: [b.p[0], b.p[1], floor + foot], v: [b.v[0] * ease, b.v[1] * ease, Math.max(0, b.v[2])] }, ground: true, crash: null };
+  }
   if (b.p[2] > floor + GEAR) {
     // In the air a wing tip or the nose may still scrape along.
     const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1], b.p[2])));

@@ -60,19 +60,33 @@ export function createMenu(o: MenuOptions): Menu {
     back();
   });
 
-  /** Radio cards: arrows choose, Enter starts. */
-  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false): HTMLElement => {
+  /**
+   * Radio cards: arrows choose, Enter starts. `about` belongs to each card but is only heard there; seen is the text of the chosen one, once, in `told`:
+   * so a long list stays short.
+   */
+  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false, told?: HTMLElement): HTMLElement => {
     const box = h('fieldset', { class: `wp-rcf__choices${small ? ' is-small' : ''}`, 'data-testid': `choose-${id}` }, h('legend', {}, legend));
+    const tell = (v: string) => {
+      if (told) told.textContent = values.find((x) => x.value === v)?.about ?? '';
+    };
+    tell(now);
     for (const v of values) {
       const input = h('input', { type: 'radio', name: `rcf-${id}`, value: v.value });
       input.checked = v.value === now;
-      input.addEventListener('change', () => pick(v.value));
+      input.addEventListener('change', () => {
+        tell(v.value);
+        pick(v.value);
+      });
       const picture = v.picture ? h('span', { class: 'wp-rcf__picture' }) : null;
       if (picture && v.picture) picture.append(v.picture);
       box.append(h('label', { class: 'wp-rcf__choice' }, picture, h('span', { class: 'wp-rcf__label' }, input, h('span', {}, h('strong', {}, v.title), v.about ? h('small', {}, v.about) : null))));
     }
     return box;
   };
+  /** Where the text of the chosen card stands; screen readers hear it with the card. */
+  const text = (id: string) => h('p', { class: 'wp-rcf__told', 'data-testid': `about-${id}`, 'aria-hidden': 'true' });
+  /** Stays in view at the lower edge, however long the page is. */
+  const bar = (...parts: HTMLElement[]) => h('div', { class: 'wp-rcf__bar' }, ...parts);
   const go = (to: Page, label: string, now: string) => {
     const b = h('button', { type: 'button', class: 'wp-rcf__tool wp-rcf__sub', 'data-testid': `menu-${to}` }, h('strong', {}, label), h('small', {}, now));
     b.addEventListener('click', () => {
@@ -111,16 +125,19 @@ export function createMenu(o: MenuOptions): Menu {
         mode === 'race'
           ? h('div', { class: 'wp-rcf__extra' }, cards('rivals', t('menu.rivals'), RIVAL_COUNTS.map((n) => ({ value: String(n), title: String(n) })), String(s.rivals), (n) => set({ rivals: Number(n) }), true), cards('skill', t('menu.skill'), SKILLS.map((k) => ({ value: k, title: t(`difficulty.${k}`) })), s.skill, (k) => set({ skill: k as Setup['skill'] }), true))
           : null;
+      const [modeText, placeText] = [text('mode'), text('place')];
       const parts = [
         cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
           set({ mode: mode as Setup['mode'] });
           again('mode', mode);
-        }),
+        }, false, modeText),
+        modeText,
         extra,
         cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: pictureOf(p) })), s.place, (place) => {
           set({ place: place as Setup['place'] });
           again('place', place);
-        }),
+        }, false, placeText),
+        placeText,
         h('div', { class: 'wp-rcf__assist' },
           cards('assist', t('menu.assist'), assistsFor(mode).map((a) => ({ value: a, title: t(`assist.${a}`) })), assistOf(s), (a) => {
             o.change(withHelp(o.setup(), a as Assist));
@@ -130,16 +147,17 @@ export function createMenu(o: MenuOptions): Menu {
         ),
         h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), t('menu.options.about')), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
-        startButton(),
-        h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
+        h('p', { class: 'wp-rcf__honest' }, t('menu.honest')),
+        bar(startButton())
       ];
       el.append(...parts.filter((x) => x !== null));
       return;
     }
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
     backButton.addEventListener('click', back);
-    if (page === 'planes')
-      el.append(cards('plane', t('menu.plane'), planesAt(s.place).map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })), ...(planesAt(s.place).length < PLANE_IDS.length ? [h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere'))] : []));
+    const planeText = page === 'planes' ? text('plane') : null;
+    if (planeText)
+      el.append(cards('plane', t('menu.plane'), planesAt(s.place).map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] }), false, planeText), ...(planesAt(s.place).length < PLANE_IDS.length ? [h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere'))] : []));
     else if (page === 'figures')
       el.append(
         h('h2', {}, t('menu.figures')),
@@ -150,7 +168,7 @@ export function createMenu(o: MenuOptions): Menu {
       for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
       el.append(h('p', { class: 'wp-rcf__honest' }, t('menu.gamepad')));
     }
-    el.append(h('div', { class: 'wp-rcf__tools' }, backButton, startButton()));
+    el.append(bar(...(planeText ? [planeText] : []), h('div', { class: 'wp-rcf__tools' }, backButton, startButton())));
   }
   return { el, show };
 }

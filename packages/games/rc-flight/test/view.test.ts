@@ -128,6 +128,41 @@ describe('start', () => {
     expect(m.q('choose-assist')!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('helped');
     expect(m.instance.serialize()).toMatchObject({ plane: 'wing', assist: 'helped' });
   });
+  it('has a button of its own for aircraft that hover, and the lever begins where it holds the height', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-planes')!.click();
+    m.q('choose-plane')!.querySelector<HTMLInputElement>('input[value="tiltrotor"]')!.click();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 60);
+    m.key('keydown', 'w');
+    m.frames(20);
+    m.key('keyup', 'w');
+    expect(m.q('device')!.textContent).toBe('Hover');
+    m.q('device')!.click();
+    m.frames(200);
+    expect(m.instance.serialize()).toMatchObject({ on: true, tilt: 1, throttle: 0.45 });
+    expect(m.q('device')!.textContent).toBe('Fly forward');
+    expect(m.q('hud-throttle')!.textContent).toBe('holds its height');
+    m.key('keydown', 'e');
+    expect(m.instance.serialize().on).toBe(false);
+    m.key('keydown', 'p');
+    m.key('keydown', 'e');
+    expect(m.instance.serialize().on).toBe(false);
+  });
+  it('shows the tank of the firefighting plane and drops its water', () => {
+    const m = mount();
+    const s = { ...aloft({ p: [0, 0, 30] }), plane: 'scooper' as const, load: 0.6 };
+    m.instance.newGame({ seed: 4 });
+    m.instance.restore(s);
+    m.q('continue-flight')!.click();
+    m.frames(200);
+    expect(m.q('hud-tank')!.textContent).toBe('Tank 60 %');
+    m.q('device')!.click();
+    m.frames(90);
+    expect(m.q('hud-tank')!.textContent).toBe('Tank 0 %');
+    expect(m.q('device')!.hidden).toBe(true);
+  });
   it('leaves the passenger aircraft out between the high-rise houses, and says so', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
@@ -440,6 +475,23 @@ describe('sound', () => {
     expect(m.sound).toMatchObject({ made: 1, resumed: 2 });
     m.instance.dispose();
     expect(m.sound.closed).toBe(1);
+  });
+  it('the menu shows the text of the chosen card once, and each card brings its own for screen readers', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('about-place')!.textContent).toContain('Three bridges');
+    m.q('choose-place')!.querySelector<HTMLInputElement>('input[value="cliff"]')!.click();
+    expect(m.q('about-place')!.textContent).toContain('gulls');
+    expect(m.q('about-place')!.getAttribute('aria-hidden')).toBe('true');
+    m.q('choose-mode')!.querySelector<HTMLInputElement>('input[value="race"]')!.click();
+    expect(m.q('about-mode')!.textContent).toContain('computer pilots');
+    for (const label of m.q('choose-place')!.querySelectorAll('label')) expect(label.querySelector('small')!.textContent!.length).toBeGreaterThan(20);
+    m.q('menu-planes')!.click();
+    expect(m.q('about-plane')!.textContent).toContain('High wing');
+    m.q('choose-plane')!.querySelector<HTMLInputElement>('input[value="glider"]')!.click();
+    expect(m.q('about-plane')!.textContent).not.toContain('High wing');
+    // Text, way back and start stay together in the bar at the lower edge.
+    expect(m.q('about-plane')!.parentElement).toBe(m.q('start')!.closest('.wp-rcf__bar'));
   });
   it('is never made while it is off; M brings back the level before', () => {
     const m = mount();

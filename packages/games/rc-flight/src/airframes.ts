@@ -31,6 +31,7 @@ export interface Surface {
   readonly flap?: { readonly from: number; readonly to: number; readonly share: number; readonly by: 'roll' | 'pitch' | 'yaw' };
   readonly all?: 'pitch';
 }
+
 export type Tint = 'paint' | 'light' | 'grey' | 'dark';
 /** Something along x: an engine, a float, a cabin. */
 export interface Pod {
@@ -40,6 +41,8 @@ export interface Pod {
   readonly single?: true;
   /** Dark opening at the front, glowing or dark end. */
   readonly jet?: true;
+  /** Turns up with the thrust, about its own place. */
+  readonly tilts?: true;
 }
 export interface Prop {
   readonly at: readonly [number, number, number];
@@ -47,6 +50,8 @@ export interface Prop {
   readonly blades: number;
   readonly push?: true;
   readonly single?: true;
+  /** Turns up with the thrust about this place on its axis, m behind it. */
+  readonly tilts?: number;
 }
 export interface Airframe {
   readonly body: readonly Rib[];
@@ -61,6 +66,8 @@ export interface Airframe {
   readonly windows?: readonly (readonly [number, number, number, number])[];
   /** Struts: from, to; both sides. */
   readonly struts?: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[];
+  /** A fan in the hull that opens while it hovers: x, y, radius. */
+  readonly fan?: readonly [number, number, number];
   /** Where wheels stand: x, z. None for boats. */
   readonly wheels: readonly (readonly [number, number])[];
 }
@@ -171,6 +178,58 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     props: [0.14, 0.38, 0.62].flatMap((z): Prop[] => [{ at: [0.26, 0.215, z], r: 0.1, blades: 4 }, { at: [-0.06, 0.215, z], r: 0.1, blades: 4, push: true }]),
     windows: [[-0.4, 0.4, 0.02, 0.0935]],
     struts: [[[0.14, 0.12, 0.14], [0.12, 0.2, 0.14]], [[0.14, 0.12, 0.38], [0.12, 0.2, 0.38]], [[0.14, 0.12, 0.62], [0.12, 0.2, 0.62]], [[0.1, -0.1, 0.25], [0.12, 0.11, 0.5]], [[-0.02, -0.1, 0.25], [0, 0.11, 0.5]]],
+    wheels: []
+  },
+  // As the carrier jet, shorter wings, a hump for the fan behind the cockpit, a nozzle that turns down.
+  liftjet: {
+    body: [
+      { x: -0.4, lo: -0.055, hi: 0.05, half: 0.056 }, { x: -0.25, lo: -0.075, hi: 0.07, half: 0.1, p: 3 }, { x: 0.02, lo: -0.085, hi: 0.095, half: 0.125, p: 3 }, { x: 0.16, lo: -0.085, hi: 0.1, half: 0.118, p: 2.8 },
+      { x: 0.38, lo: -0.055, hi: 0.045, half: 0.06 }, { x: 0.54, lo: -0.03, hi: 0.022, half: 0.034 }, { x: 0.64, lo: -0.008, hi: 0.002, half: 0.006 }
+    ],
+    bodyColour: 'paint',
+    glass: [{ x: 0.2, lo: 0.04, hi: 0.09, half: 0.03 }, { x: 0.27, lo: 0.03, hi: 0.116, half: 0.043 }, { x: 0.36, lo: 0.02, hi: 0.096, half: 0.038 }, { x: 0.47, lo: 0.01, hi: 0.035, half: 0.018 }],
+    surfaces: [
+      { at: [0.12, 0.02, 0.1], to: [-0.29, 0, 0.4], root: 0.45, tip: 0.13, thick: 0.055, colour: 'paint', flap: { from: 0.35, to: 0.92, share: 0.24, by: 'roll' } },
+      { at: [-0.31, 0.005, 0.08], to: [-0.17, 0, 0.23], root: 0.25, tip: 0.1, thick: 0.05, colour: 'grey', all: 'pitch' },
+      { at: [-0.18, 0.04, 0.09], to: [-0.13, 0.18, 0.08], root: 0.23, tip: 0.1, thick: 0.05, colour: 'grey', flap: { from: 0.08, to: 0.85, share: 0.3, by: 'yaw' } }
+    ],
+    pods: [{ at: [-0.4, -0.004, 0], ribs: [{ x: -0.13, lo: -0.036, hi: 0.036, half: 0.036 }, { x: -0.05, lo: -0.05, hi: 0.05, half: 0.05 }, { x: 0.03, lo: -0.05, hi: 0.05, half: 0.05 }], colour: 'dark', single: true, tilts: true }, { at: [0.19, -0.012, 0.112], ribs: [{ x: -0.05, lo: -0.045, hi: 0.04, half: 0.036, p: 4 }, { x: 0.05, lo: -0.036, hi: 0.03, half: 0.028, p: 4 }], colour: 'dark' }],
+    props: [], fan: [0.12, 0.098, 0.062], wheels: [[0.35, 0], [-0.1, 0.16]]
+  },
+  // A box of a body below a straight wing, a large rotor at each tip, twin fins.
+  tiltrotor: {
+    body: [
+      { x: -0.56, lo: 0.03, hi: 0.075, half: 0.03, p: 3 }, { x: -0.3, lo: -0.05, hi: 0.08, half: 0.075, p: 4 }, { x: -0.1, lo: -0.09, hi: 0.08, half: 0.085, p: 5 }, { x: 0.32, lo: -0.09, hi: 0.08, half: 0.085, p: 5 },
+      { x: 0.48, lo: -0.08, hi: 0.03, half: 0.065, p: 3 }, { x: 0.57, lo: -0.05, hi: -0.02, half: 0.025 }
+    ],
+    bodyColour: 'paint',
+    belly: [{ x: -0.1, lo: -0.094, hi: -0.05, half: 0.087, p: 5 }, { x: 0.32, lo: -0.094, hi: -0.05, half: 0.087, p: 5 }, { x: 0.48, lo: -0.084, hi: -0.045, half: 0.067, p: 3 }],
+    glass: [{ x: 0.36, lo: 0.0, hi: 0.074, half: 0.08, p: 3 }, { x: 0.44, lo: -0.01, hi: 0.055, half: 0.074, p: 3 }, { x: 0.515, lo: -0.02, hi: 0.012, half: 0.05 }],
+    surfaces: [
+      { at: [0.13, 0.095, 0], to: [-0.02, 0.02, 0.6], root: 0.24, tip: 0.2, thick: 0.13, colour: 'light', flap: { from: 0.25, to: 0.88, share: 0.26, by: 'roll' } },
+      { at: [-0.42, 0.075, 0], to: [-0.02, 0, 0.27], root: 0.15, tip: 0.14, thick: 0.1, colour: 'light', flap: { from: 0.05, to: 0.96, share: 0.35, by: 'pitch' } },
+      { at: [-0.39, 0.0, 0.27], to: [-0.05, 0.19, 0], root: 0.17, tip: 0.11, thick: 0.08, colour: 'paint', flap: { from: 0.1, to: 0.92, share: 0.32, by: 'yaw' } }
+    ],
+    pods: [{ at: [0.03, 0.115, 0.63], ribs: spindle(0.055, 0.3), colour: 'paint', tilts: true }],
+    props: [{ at: [0.2, 0.115, 0.63], r: 0.32, blades: 3, tilts: 0.17 }],
+    windows: [[-0.05, 0.28, 0.02, 0.0855]], wheels: [[0.42, 0], [-0.08, 0.12]]
+  },
+  // A stout body on four fins, two propellers one behind the other.
+  tailsitter: {
+    body: [
+      { x: -0.48, lo: -0.02, hi: 0.02, half: 0.02 }, { x: -0.3, lo: -0.055, hi: 0.055, half: 0.052 }, { x: 0, lo: -0.085, hi: 0.08, half: 0.075 }, { x: 0.2, lo: -0.085, hi: 0.08, half: 0.076 },
+      { x: 0.36, lo: -0.06, hi: 0.058, half: 0.058 }, { x: 0.43, lo: -0.04, hi: 0.04, half: 0.04 }
+    ],
+    bodyColour: 'light',
+    belly: [{ x: -0.29, lo: -0.058, hi: -0.02, half: 0.053 }, { x: 0, lo: -0.089, hi: -0.03, half: 0.077 }, { x: 0.2, lo: -0.089, hi: -0.03, half: 0.078 }, { x: 0.36, lo: -0.064, hi: -0.02, half: 0.059 }],
+    glass: [{ x: 0.02, lo: 0.05, hi: 0.085, half: 0.024 }, { x: 0.1, lo: 0.04, hi: 0.125, half: 0.04 }, { x: 0.19, lo: 0.03, hi: 0.115, half: 0.038 }, { x: 0.28, lo: 0.03, hi: 0.072, half: 0.025 }],
+    surfaces: [
+      { at: [0.17, 0, 0.05], to: [-0.13, 0, 0.42], root: 0.3, tip: 0.15, thick: 0.09, colour: 'paint', flap: { from: 0.45, to: 0.94, share: 0.25, by: 'roll' } },
+      { at: [-0.22, 0.02, 0.02], to: [-0.14, 0.21, 0.21], root: 0.25, tip: 0.13, thick: 0.08, colour: 'paint', flap: { from: 0.2, to: 0.9, share: 0.3, by: 'yaw' } },
+      { at: [-0.22, -0.02, 0.02], to: [-0.14, -0.13, 0.21], root: 0.25, tip: 0.13, thick: 0.08, colour: 'paint', flap: { from: 0.2, to: 0.9, share: 0.3, by: 'pitch' } }
+    ],
+    pods: [{ at: [0, 0, 0.47], ribs: spindle(0.024, 0.26), colour: 'grey' }],
+    props: [{ at: [0.44, 0, 0], r: 0.22, blades: 3, single: true }, { at: [0.485, 0, 0], r: 0.22, blades: 3, single: true }],
     wheels: []
   }
 };

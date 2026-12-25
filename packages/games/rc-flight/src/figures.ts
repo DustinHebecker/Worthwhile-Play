@@ -4,7 +4,7 @@
  */
 import type { Gate } from './course';
 import { crosses } from './course';
-import { axesOf, bankOf, headingOf, pitchOf, wrapAngle, type Vec3 } from './math';
+import { axesOf, bankOf, headingOf, length, pitchOf, wrapAngle, type Vec3 } from './math';
 import { DT, HZ, type Body } from './physics';
 
 export const FIGURES = ['loop', 'outside', 'roll', 'upturn', 'downturn', 'inverted', 'low', 'passage', 'deck'] as const;
@@ -46,6 +46,8 @@ const LEVEL = 0.35;
 /** How much a turn may miss a whole or half one, rad. */
 const NEAR = 0.95;
 export const LOW = 2;
+/** Slower than this it hovers, m/s: no low pass. */
+const HOVERS = 4;
 export const LOW_TICKS = 2 * HZ;
 export const INVERTED_TICKS = 2 * HZ;
 /** Height within which it counts as kept, m, and heading, rad. */
@@ -107,7 +109,7 @@ export function follow(t: Trace, m: Moment): { readonly trace: Trace; readonly d
   const [z, [rollRate, upRate]] = [m.body.p[2], m.body.w];
   const done: Omit<Figure, 'at'>[] = [];
   for (const g of m.passages) if (crosses(g, m.from, m.body.p) || crosses({ ...g, h: g.h + Math.PI }, m.from, m.body.p)) done.push({ kind: 'passage', points: [['figure', BASE.passage]] });
-  let low = !m.ground && m.height < LOW ? t.low + 1 : 0;
+  let low = !m.ground && m.height < LOW && length(m.body.v) > HOVERS ? t.low + 1 : 0;
   if (low === 0 && t.low >= LOW_TICKS) done.push({ kind: 'low', points: [['figure', BASE.low], ['held', Math.min(8, Math.floor(t.low / HZ))]] });
   if (m.ground) low = 0;
   const quiet = Math.abs(bank) < LEVEL && Math.abs(pitch) < LEVEL && Math.abs(rollRate) < 1 && Math.abs(upRate) < 1;

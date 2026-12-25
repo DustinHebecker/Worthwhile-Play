@@ -52,9 +52,10 @@ describe('aircraft', () => {
   it('are as large as their data say, nose forward', () => {
     for (const id of PLANE_IDS) {
       const s = planeOf(id);
+      // The rotors' discs reach beyond the wing tips.
       const m = buildPlane(s, 0xff0000, () => flat);
       const box = new Box3().setFromObject(m.root);
-      expect(box.max.z - box.min.z).toBeLessThan(s.span * 1.06);
+      expect(box.max.z - box.min.z).toBeLessThan(s.span * (id === 'tiltrotor' ? 1.45 : 1.06));
       expect(box.max.z - box.min.z).toBeGreaterThan(s.span * 0.96);
       expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.93);
       expect(box.max.x - box.min.x).toBeLessThan(s.long * 1.15);

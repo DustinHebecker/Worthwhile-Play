@@ -66,26 +66,35 @@ export const stallSpeed = (s: PlaneSpec): number => Math.sqrt(G / (s.wing * lift
 /** Angle of attack of level flight at the assistance's airspeed: where the tail holds the nose without input. */
 export const trimOf = (s: PlaneSpec): number => (G / (s.wing * s.cruise * s.cruise) - s.lift0) / s.slope;
 
-const bite = (s: PlaneSpec, speed: number, throttle: number): number => Math.min(1.25, (speed / s.bite) ** 2 + s.wash * throttle);
+/** Where the lever stands at first; hovering aircraft hold their height with it there. */
+export const START_LEVER = 0.45;
+/** Effect of the control surfaces: airflow, the propeller's wash, and small nozzles while the thrust is turned up. */
+export const gripOf = (s: PlaneSpec, speed: number, throttle: number, tilt = 0): number => Math.min(1.25, (speed / s.bite) ** 2 + s.wash * throttle + tilt);
+/** Direction of the thrust: along the nose, or turned towards the aircraft's upper side. */
+export const thrustAxis = (s: PlaneSpec, { f, u }: Pick<ReturnType<typeof axesOf>, 'f' | 'u'>, tilt: number): Vec3 => (s.hover === 'tilt' && tilt > 0 ? add(scale(f, Math.cos((tilt * Math.PI) / 2)), u, Math.sin((tilt * Math.PI) / 2)) : f);
+
+/** Drag of the doors and flaps that open while the thrust turns up: it stops in half the way and does not balloon. */
+const BRAKE = 0.2;
 
 /** One force step in the air. */
-export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number): Body {
+export function fly(s: PlaneSpec, b: Body, c: Surfaces, wind: Vec3, dt: number, tilt = 0): Body {
   const { f, l, u } = axesOf(b.q);
   const rel = sub(b.v, wind);
   const { speed, attack, slip } = airOf(b, wind);
-  const ahead = dot(rel, f);
+  const axis = thrustAxis(s, { f, u }, tilt);
+  const ahead = dot(rel, axis);
   let a: Vec3 = [0, 0, -G];
-  a = add(a, f, s.thrust * clamp(c.throttle, 0, 1) * clamp(1 - ahead / s.pitchSpeed, 0, 1));
+  a = add(a, axis, s.thrust * clamp(c.throttle, 0, 1) * clamp(1 - ahead / s.pitchSpeed, 0, 1));
   if (speed > 0.05) {
     // Lift stands on the airflow in the plane of nose and fin; drag points along it.
     const push = s.wing * speed * speed;
     const lift = push * liftOf(s, attack);
     a = add(a, add(scale(f, Math.sin(attack)), scale(u, Math.cos(attack))), lift);
-    a = add(a, rel, (-push * dragOf(s, attack)) / speed);
+    a = add(a, rel, (-push * (dragOf(s, attack) + (s.hover === 'tilt' ? BRAKE * tilt : 0))) / speed);
     a = add(a, l, -push * 1.1 * Math.sin(slip));
   }
-  const grip = bite(s, speed, c.throttle);
-  const broken = stalled(s, attack);
+  const grip = gripOf(s, speed, c.throttle, tilt);
+  const broken = stalled(s, attack) * (1 - tilt);
   const flow = Math.min(1, (speed / s.bite) ** 2);
   // The wing that already hangs lower drops first.
   const drop = broken * Math.min(1, speed / 4) * 1.6 * clamp(bankOf({ f, l, u }) * 3 + slip * 2, -1, 1);
@@ -123,7 +132,7 @@ export function assisted(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, w
   const axes = axesOf(b.q);
   const bank = bankOf(axes);
   const { speed, attack, slip } = airOf(b, wind);
-  const grip = Math.max(0.15, bite(s, speed, sticks.throttle));
+  const grip = Math.max(0.15, gripOf(s, speed, sticks.throttle));
   const flow = Math.min(1, (speed / s.bite) ** 2);
   const v = Math.max(4, length(b.v));
   const climb = Math.asin(clamp(b.v[2] / v, -1, 1));

@@ -61,7 +61,8 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const m = scale(cell.reduce((a, b) => add(a, b)), 0.25);
       const wet = place.ground(m[0], m[1]) < place.water;
       const slope = (cell[1]![2] - cell[0]![2]) / Math.max(1, length(sub(cell[1]!, cell[0]!)));
-      const colour = tone(wet ? 0x5f94a8 : place.green?.(m[0], m[1]) === false ? 0x9a9d9e : groundColour(place, m[0], m[1], m[2], Math.abs(slope)), r1, 1 + slope * 0.35);
+      const steep = Math.hypot(slope, (cell[0]![2] - cell[3]![2]) / Math.max(1, r0 - r1));
+      const colour = tone(wet ? 0x5f94a8 : !place.stone && place.green?.(m[0], m[1]) === false ? 0x9a9d9e : groundColour(place, m[0], m[1], m[2], steep), r1, 1 + slope * 0.35);
       layers.push({ depth: place.sea ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
     }
   const box = (s: { readonly at: Vec3; readonly half: Vec3; readonly yaw?: number }, x: number, y: number, z: number): Vec3 => {

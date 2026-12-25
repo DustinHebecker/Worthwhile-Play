@@ -339,3 +339,43 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 - All courses are flown by computer pilots with every aircraft offered there, without a mishap.
 - **The edge of the area** (found in review: the stealth jet did not come back): the way back is flown with 64° of bank at most and without throttle while it is fast, and fast aircraft are
   turned round up to a second earlier. Checked for every aircraft, side and speed at every place.
+
+## 23. Fifteen aircraft: three that hover, and a tank (2026-12-25, state version 4)
+
+| Aircraft | After | Character | Cruise | Help |
+| --- | --- | --- | --- | --- |
+| `liftjet` | F-35B | turns its nozzle down | 13 m/s | Helped |
+| `tiltrotor` | V-22 | turns both rotors up | 10.5 | Steady |
+| `tailsitter` | XFV-1 | stands on its tail, all of it turns | 12.5 | Helped |
+
+- **One button** on the picture (key E, the lower gamepad button) switches between hovering and flying forward. It is there only for aircraft that have such a device; its label says what it
+  does next.
+- **While hovering** (`hover.ts`) the thrust carries the aircraft. The stick moves it ahead, back and sideways, the rudder turns it, the throttle climbs or sinks: its middle holds the height and
+  is marked on the lever. The sink speed is limited to what the wheels bear. All three helps hover alike: without a controller no model aircraft of this kind stays in the air either.
+- **The change** takes under two seconds up; doors and flaps brake meanwhile, so that they stand still within 15 to 25 m. Down, `tilt` goes only as far as the wing already carries, so little height is lost.
+- **At the edge** it flies back forwards. After a mishap it starts in forward flight. No stall warning and no low pass while hovering.
+- **Computer pilots never hover**; they fly these three like any other.
+- **The tank** of `scooper` (after the CL-415): it fills in two seconds of skimming over water and is empty 1.2 s after the button. There is no fire and no task: it is for the look.
+- **State version 4**: every aircraft has `on` (the button), `tilt` (0 forwards, 1 up) and `load` (0 to 1). Flights of versions 1 to 3 get `false, 0, 0`; the stored examples of all three
+  versions are tested through `interpretSave`.
+
+## 24. Lighthouse cliff (2026-12-25)
+
+- **The coast**: `edgeAt(x)` says where the land ends, with a bay and a headland; from there the ground falls 22 m within 9 m. A cleft cuts in from the sea and climbs to the meadow, a
+  rope bridge hangs over it. In the sea needles and an arch of rock. In the bay a jetty, bathing huts, a goods lift whose basket goes up and down; on the headland the lighthouse, whose
+  lenses turn once in eight seconds. Own design after no real coast.
+- **Rising air** (`PlaceDef.rise`, `riseAt`): up to 2.9 m/s, strongest 4 m in front of the edge and 4 m above it, gone 45 m out, 30 m above and at the water; it sinks a little 20 m behind the edge.
+  The glider stays up without its motor as long as it flies to and fro along the edge, and loses about 15 m a minute above the open sea. Both are tested.
+- **Gulls show where it carries**: five of them sail in the rising air. They are only drawn; nothing can hit them.
+- **Course**: 14 gates: over the meadow, round the lighthouse, down to the arch, between the needles, up over the western cliff and down the cleft below the bridge.
+- `PlaceDef.stone` is the colour of steep ground; the menu picture now takes the slope in both directions.
+- **Hovering stops in half the way** (from the review of #207): the thrust turns up in 1.7 s, the aircraft may lean back more, and doors and flaps brake while it turns. `liftjet` stands after
+  about 24 m instead of 45 and rises 1 m instead of 6.
+
+## 25. A menu that stays short (2026-12-25)
+
+With five of ten places and fifteen aircraft the first page had grown to two and a half phone screens above the button to start.
+
+- **Cards show a picture and a title**, two in a row on a phone, four on a wide screen. The text of the chosen card stands once below them; each card keeps its own for screen readers.
+- **The button to start stays in view** in a bar at the lower edge; on the page of aircraft the text of the chosen one and the way back are in it too. Sideways on a phone they stand side by side.
+- Place and mode stay on the first page (owner's hint from RC-Racer). What gets the keyboard's focus is scrolled clear of the bar.

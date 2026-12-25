@@ -52,6 +52,10 @@ export interface PlaceDef {
   readonly green?: (x: number, y: number) => boolean;
   /** Share of the wind that reaches a point, 0 … 1: walls and streets. */
   readonly shelter?: (p: Vec3) => number;
+  /** Air that rises (or sinks) at a point by the shape of the land, m/s. */
+  readonly rise?: (p: Vec3) => number;
+  /** Colour of steep ground, if it is not earth. */
+  readonly stone?: number;
   /** Middle of the wide circle flown after the last gate, if the start is no free place for it. */
   readonly round?: Vec3;
   /** Mean wind and gust strength, m/s. */
@@ -223,5 +227,5 @@ export function windAt(place: PlaceDef, p: Vec3, seconds: number, seed: number):
   const mean = length(place.wind) || 1;
   const w = scale(place.wind, (0.4 + 0.6 * high) * (1 + (place.gust / mean) * g));
   const open = place.shelter?.(p) ?? 1;
-  return [w[0] * open, w[1] * open, (w[2] + place.gust * lift * high * 0.6) * open];
+  return [w[0] * open, w[1] * open, (w[2] + place.gust * lift * high * 0.6) * open + (place.rise?.(p) ?? 0)];
 }
