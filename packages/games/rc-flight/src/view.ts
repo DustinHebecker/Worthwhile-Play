@@ -468,8 +468,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (gear) put(gearEl, t(state.wheels >= 1 ? 'hud.gear.down' : 'hud.gear.moving'));
     tankEl.hidden = !tank;
     if (tank) put(tankEl, t('hud.tank', { value: Math.round(state.load * 100) }));
-    // Without throttle it does not leave the hover, it sinks.
-    const hovers = hover !== undefined && (state.on || (state.tilt > 0.5 && climbOf(lever) < 0));
+    // With little throttle it does not get on to forward flight: the motor carries it and it sinks.
+    const hovers = hover !== undefined && (state.on || (state.tilt > 0 && climbOf(lever) < 0));
     leverEl.classList.toggle('is-hover', hovers);
     if (hovers) put(throttleEl, t(climbOf(lever) > 0 ? 'hud.up' : climbOf(lever) < 0 ? 'hud.down' : 'hud.holding'));
     else put(throttleEl, lever <= 0 ? t('hud.motorOff') : t('hud.throttle', { value: Math.max(1, Math.round(lever * 100)) }));

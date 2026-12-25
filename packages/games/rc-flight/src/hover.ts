@@ -23,11 +23,15 @@ export function climbOf(lever: number): number {
   return e < -HOLD_BAND ? (HOVER_DOWN * (e + HOLD_BAND)) / (START_LEVER - HOLD_BAND) : 0;
 }
 
-/** Where the thrust is turned to a moment later. On the way to forward flight it turns only as far as the wing carries, and it does not begin without throttle. */
+/** Speed the lever asks for on the way to forward flight, m/s. From half of its first place on it is enough for the wing; below that the aircraft sinks. */
+export const paceOf = (s: PlaneSpec, lever: number): number => 3 * s.cruise * clamp(lever / START_LEVER, 0, 1) ** 2;
+
+/** Where the thrust is turned to a moment later. On the way to forward flight it turns only as far as the wing carries.
+ * Faster than the lever asks for, it turns back up until the wing carries; once it points ahead it stays there, a glide does not become a hover. */
 export function tiltAfter(s: PlaneSpec, tilt: number, hovering: boolean, speed: number, dt: number, lever = START_LEVER): number {
   if (hovering) return Math.min(1, tilt + TILT_RATE * dt);
   const share = speed / (0.75 * s.cruise);
-  if (lever <= 0 && share < 1) return tilt;
+  if (share < 1 && speed >= paceOf(s, lever)) return tilt > 0 ? Math.min(1, tilt + TILT_RATE * dt) : 0;
   const least = clamp(1 - share, 0, 0.92);
   return Math.max(Math.min(tilt, least), tilt - TILT_RATE * dt, 0);
 }
@@ -52,19 +56,20 @@ export function hovering(s: PlaneSpec, b: Body, sticks: Sticks, tilt: number, st
   const ahead = facing(b);
   const right: Vec3 = [ahead[1], -ahead[0], 0];
   // Pulling the nose up slows down and flies backwards, as in forward flight.
-  // On the way to forward flight it speeds up as hard as the lever asks. Lever at zero: it stands and sinks.
+  // On the way to forward flight the turning thrust speeds it up; it brakes when it is faster than the lever asks for. Lever at zero: it stands and sinks.
   const drive = clamp(sticks.throttle / START_LEVER, 0, 1);
-  const wanted = stay ? -clamp(sticks.pitch, -1, 1) * HOVER_AHEAD : s.cruise * drive;
+  const along = dot(b.v, ahead);
+  const wanted = stay ? -clamp(sticks.pitch, -1, 1) * HOVER_AHEAD : clamp(along, 0, paceOf(s, sticks.throttle));
   // Leaning back at speed would lift it: only as far as the thrust already points up, and less while the wing carries.
   const { speed, attack, slip } = airOf(b, wind);
   const carried = s.wing * speed * speed * liftOf(s, attack) * u[2];
   const lean = LEAN[s.hover ?? 'tilt'] * G * tilt ** 2 * clamp(1.5 - carried / G, 0.1, 1);
-  const push = clamp(FIRM * (wanted - dot(b.v, ahead)), -lean, lean);
+  const push = clamp(FIRM * (wanted - along), -lean, lean);
   const aside = clamp(FIRM * (clamp(sticks.roll, -1, 1) * HOVER_SIDE - dot(b.v, right)), -lean, lean);
   // Close to the floor it sinks gently.
   const climb = stay || drive < 0.5 ? Math.max(climbOf(sticks.throttle), -(0.5 + 0.7 * Math.max(0, high))) : 0.4;
   const rise = clamp(3 * (climb - b.v[2]), -5, 6);
-  const up = unit(add(add([0, 0, G + rise], ahead, stay ? push : 0), right, aside));
+  const up = unit(add(add([0, 0, G + rise], ahead, push), right, aside));
 
   const around = -clamp(sticks.yaw, -1, 1) * 1.7;
   let turn: Vec3;
