@@ -841,4 +841,4 @@ Seen on the live site: the load that swings on the building site stood between t
   the camera (`between`, `createMovers().clear`); their shadow stays. Resting things are left as they are.
 - **Found on the live site, fixed here**: whoever leapt from a raised road far beyond the end of its stretch (from the bed in the kids' room to the bend
   behind it) was taken for lost in mid-air, because the ground there still counted as high as the bed (`whereIs`). On the tracks since R22 it is the
-  ground of the place now. In the search of §35 this changes 9 of about 10,000 tries; the best cuts are the same.
+  ground of the place now. In the search of §35 this gives 11 more cuts in about 10,000 tries; the best cuts are the same.
