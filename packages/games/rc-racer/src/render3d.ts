@@ -54,8 +54,9 @@ import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
 import { addMakeshift } from './gfx/makeshift';
+import { createMovers, createStreaks } from './gfx/moving';
 import { whereIs } from './mishap';
-import { groundHeight, heightAt, levelAt, SURFACES, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { groundHeight, heightAt, levelAt, SURFACES, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -81,6 +82,8 @@ export interface Pose {
   readonly z?: number;
   /** The car's next gate (tells the level on a track that crosses over itself). */
   readonly g?: number;
+  /** The way it is on, if not the road itself. */
+  readonly way?: number;
   /** Rolling over: how far, 0 … 1. */
   readonly tip?: number;
   /** Lying off the road (the picture lets it rest there). */
@@ -184,17 +187,17 @@ function addRoad(b: Batch, track: CompiledTrack, look: Look, colour: number): vo
 }
 
 /** Ground by stretch of road, where the road lies on the ground (on decks the deck shows it). */
-function addFloors(b: Batch, track: CompiledTrack, colours: Environment['colours']['surfaces'], looks: Environment['looks']['surfaces']): void {
+function addFloors(b: Batch, track: CompiledTrack, colours: Environment['colours']['surfaces'], looks: Environment['looks']['surfaces'], start = 0, end = Infinity): void {
   const m = track.centre.length;
   for (const f of track.floors) {
     const colour = colours[f.surface];
     if (colour === undefined) continue;
     const loose = LOOSE.has(f.surface);
-    for (let i = f.from; i < f.to; i++) {
+    for (let i = Math.max(start, f.from); i < Math.min(end, f.to); i++) {
       const [j, k] = [i % m, (i + 1) % m];
       if (Math.max(track.height[j] as number, track.height[k] as number) > 0.001) continue;
       // Loose ground ends in an uneven line, laid ground with a clean edge.
-      const reach = (s: number, side: number) => track.width / 2 + (loose ? hash(s, side, 23) * 0.16 - 0.12 + (Math.min(s - f.from, f.to - s) < 4 ? -0.35 * hash(s, side, 29) : 0) : 0.02);
+      const reach = (s: number, side: number) => (track.half[s % m] as number) + (loose ? hash(s, side, 23) * 0.16 - 0.12 + (Math.min(s - f.from, f.to - s) < 4 ? -0.35 * hash(s, side, 29) : 0) : 0.02);
       const at = (s: number, side: 1 | -1) => {
         const [c, t] = [track.centre[s % m] as Vec2, track.tangent[s % m] as Vec2];
         const off = reach(s, side) * side;
@@ -295,7 +298,7 @@ function addRamp(b: Batch, r: CompiledTrack['ramps'][number], look: Look, colour
 /** Direction chevrons painted on the road at every gate after the start (shape shows the way, not colour). */
 function addChevrons(b: Batch, track: CompiledTrack, colour: number): void {
   const pos: number[] = [];
-  const size = Math.min(0.13, track.width * 0.13);
+  const size = Math.min(0.13, track.half[0]! * 0.26);
   track.gateSample.forEach((i, g) => {
     if (g === 0 || track.pit[i]) return;
     const c = track.centre[i] as Vec2;
@@ -550,6 +553,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);
   });
   addFloors(flat, track, colours.surfaces, made_of.surfaces);
+  for (const w of track.ways) addFloors(flat, w.track, colours.surfaces, made_of.surfaces, w.from, w.to);
   addChevrons(flat, track, makeshift?.mark ?? 0xffffff);
   // What lines a makeshift road, by squares of the place, so that only the ones in view cost anything.
   const blocks: Batch[] = [];
@@ -642,6 +646,12 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     scene.add(group);
     return { group, d, speed, step };
   });
+
+  // What moves by the race clock, and the foam that runs with moving water.
+  const movers = createMovers(track, makeshift?.movers ?? [], material);
+  const streaks = createStreaks(track);
+  scene.add(movers.group);
+  if (streaks) scene.add(streaks.mesh);
 
   /* ---------- Cars ---------- */
   const dot = new Uint8Array(32 * 32 * 4);
@@ -821,6 +831,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const run = ((dynamic.time ?? 0) * b.speed) % b.step;
         b.group.position.set(b.d[0] * run, 0, -b.d[1] * run);
       }
+      movers.update((dynamic.time ?? 0) * 60 - ((dynamic.time ?? 0) > 0 ? 1 - alpha : 0));
+      streaks?.update(options.reducedMotion ? 0 : (dynamic.time ?? 0));
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {
         const o = new Mesh<BufferGeometry, MeshStandardMaterial>(oilGeo, oilMat);
@@ -855,8 +867,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const cy = prev.y + (cur.y - prev.y) * alpha;
         const ch = lerpAngle(prev.h, cur.h, alpha);
         const height = dynamic.heights?.[i] ?? 0;
-        const part = cur.g === undefined ? undefined : windowOf(track, cur.g);
-        const { level } = whereIs(track, cx, cy, part);
+        const own = trackOn(track, cur.way);
+        const part = cur.g === undefined ? undefined : windowOf(own, cur.g);
+        const { level } = whereIs(own, cx, cy, part);
         const [ring, gust] = [bumpers[i] as Mesh, gusts[i] as Mesh];
         ring.visible = dynamic.bumpers?.[i] === true && !cur.out;
         ring.position.set(cx, level + 0.07 + height, -cy);
@@ -874,13 +887,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const axles = car.spec.length * 0.35;
         const under = (s: number) => {
           const [px, py] = [cx + Math.cos(ch) * s, cy + Math.sin(ch) * s];
-          return whereIs(track, px, py, part).level + groundHeight(track, px, py);
+          return whereIs(own, px, py, part).level + groundHeight(own, px, py);
         };
         const beside = (s: number) => {
           const [px, py] = [cx - Math.sin(ch) * s, cy + Math.cos(ch) * s];
-          return whereIs(track, px, py, part).level;
+          return whereIs(own, px, py, part).level;
         };
-        const flying = height > groundHeight(track, cx, cy) + 0.02;
+        const flying = height > groundHeight(own, cx, cy) + 0.02;
         const lean = flying ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(under(axles) - under(-axles), 2 * axles)));
         car.tilt += (lean - car.tilt) * (1 - Math.exp(-14 * dt));
         const wide = car.spec.width * 0.4;

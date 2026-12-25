@@ -7,7 +7,8 @@ import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
-import { nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2 } from './track';
+import { touches, type MoverPart } from './movers';
+import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2, type Window } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -53,31 +54,122 @@ export const SKILLS = {
  * Driving input towards a look-ahead point on the track's driving line, shifted sideways by `lane` metres (positive = left of the
  * driving direction; needs the track's tangents), with a speed target from the upcoming curvature.
  */
-export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
+export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0, ahead?: (inTicks: number) => readonly MoverPart[]): DriveInput {
   const m = track.centre.length;
+  const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
   const part = track.windows && car.nextGate !== undefined ? windowOf(track, car.nextGate) : undefined;
   const i = nearestSample(track, car.x, car.y, part);
-  const ti = (i + skill.lookAhead) % m;
+  // On the wide tracks a quick driver looks further ahead, or it would weave on slippery ground.
+  const ti = (i + (track.paced ? Math.max(skill.lookAhead, Math.round(speed * SIGHT)) : skill.lookAhead)) % m;
   const c = track.path[ti] as readonly [number, number];
+  // On a wide road the drivers spread out.
+  if (lane !== 0 && track.half) lane *= Math.max(1, Math.min(4, (track.half[ti] as number) - 0.4));
+  // Something will be in the way: past it on the side with room, else slow down behind it.
+  let free = Infinity;
+  if (ahead) {
+    const wish = lane;
+    free = -1;
+    for (const aside of ASIDE) {
+      const limit = clearTo(track, spec, i, speed, ahead, wish + aside);
+      if (limit > free) [free, lane] = [limit, wish + aside];
+      if (free === Infinity) break;
+    }
+    lane = onRoad(track, ti, lane);
+  }
   const t = lane !== 0 ? (track.tangent[ti] as readonly [number, number]) : ([1, 0] as const);
-  const target = [c[0] - t[1] * lane, c[1] + t[0] * lane] as const;
+  const past = track.paced ? around(track, car, spec, speed) : undefined;
+  const target = past?.aim ?? ([c[0] - t[1] * lane, c[1] + t[0] * lane] as const);
   const desired = Math.atan2(target[1] - car.y, target[0] - car.x);
   const err = wrapAngle(desired - car.h);
   // Positive steer turns right (clockwise), i.e. towards negative angle error.
-  const steer = Math.max(-1, Math.min(1, -err * 2.2));
+  // On the wide tracks it also takes back the wheel in time, instead of swinging through.
+  let steer = Math.max(-1, Math.min(1, -(track.paced ? err - car.w * DAMP : err) * 2.2));
+  if (past?.back) return { steer: Math.sign(err), throttle: 0, brake: 1 };
+  const backwards = track.paced && Math.abs(err) > 1.6;
+  // Facing the wrong way it goes on turning the way it turns: the aim is behind, now left, now right of it.
+  if (backwards && Math.abs(car.w) > 0.4) steer = -Math.sign(car.w);
   let k = 0;
   for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
-  const ground = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part)).grip : 1;
+  const under = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part)) : undefined;
+  const ground = under ? under.grip : 1;
   // A bank carries part of the bend.
   let bank = 0;
   if (track.tilt) for (let j = 1; j <= skill.lookAhead; j++) bank = Math.max(bank, Math.abs(track.tilt[(i + j) % m] as number));
   const lateral = 0.8 * spec.grip * ground * skill.cornerGrip + (bank ? 7 * bank * skill.cornerGrip : 0);
   const cornerSpeed = k > 1e-6 ? Math.sqrt(lateral / k) : Infinity;
-  const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed);
-  const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
+  const targetSpeed = Math.min(spec.topSpeed * (track.paced && under ? under.speed : 1) * skill.pace, cornerSpeed, free);
   if (speed > targetSpeed + 0.3) return { steer, throttle: 0, brake: Math.min(1, (speed - targetSpeed) / 2) };
+  // Round gently: full throttle would only push the car wide. Where it stands or is pushed back, in reverse if there is room: the nose comes round, too.
+  if (backwards && speed > 0.8) return { steer, throttle: 0.25, brake: 0 };
+  if (backwards && (track.half[i] as number) > REVERSE && roomBehind(track, car, spec, part)) return { steer: Math.sign(err), throttle: 0, brake: 1 };
   return { steer, throttle: speed < targetSpeed ? 1 : 0.3, brake: 0 };
+}
+
+/** How far ahead a driver watches for moving things, in samples, and how much room it wants from them, m. */
+const WATCH = 32;
+const ROOM = 0.18;
+
+/** Half a road wide enough to turn round in, m. */
+const REVERSE = 0.9;
+/** Seconds of its own turning a driver counts in when it steers. */
+const DAMP = 0.12;
+/** Samples a driver looks ahead per m/s (0.17 s). */
+const SIGHT = 1.7;
+
+/**
+ * A car that has come off its line right in front of something solid does not push against it: it aims past it on the nearer side,
+ * and if it stands there with its nose against it, it first backs up a little (`back`).
+ */
+function around(track: CompiledTrack, car: CarBody, spec: CarSpec, speed: number): { readonly aim: Vec2; readonly back: boolean } | undefined {
+  const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
+  for (const o of track.obstacles) {
+    const [dx, dy] = [o.x - car.x, o.y - car.y];
+    const [front, left] = [dx * fx + dy * fy, -dx * fy + dy * fx];
+    const reach = o.radius + spec.radius;
+    const gap = Math.hypot(dx, dy) - reach;
+    if (front < 0 || gap > 0.6 || Math.abs(left) > reach + 0.05) continue;
+    const out = (left > 0 ? -1 : 1) * (reach + 0.3);
+    return { aim: [o.x - fy * out, o.y + fx * out], back: (gap < 0.06 && speed < 0.4) || speed < -0.1 };
+  }
+  return undefined;
+}
+
+/** Is there road behind the car, and nothing solid on it? */
+function roomBehind(track: CompiledTrack, car: CarBody, spec: CarSpec, part: Window | undefined): boolean {
+  const [x, y] = [car.x - Math.cos(car.h) * 0.2, car.y - Math.sin(car.h) * 0.2];
+  const { i, off } = besideAt(track, x, y, part);
+  const open = off > 0 ? track.openLeft[i] : track.openRight[i];
+  return (open || Math.abs(off) + spec.radius < (track.half[i] as number)) && track.obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.radius + spec.radius);
+}
+
+/** How far to the side a driver looks for a way past, m: the nearest first. */
+const ASIDE = [0, 0.7, -0.7, 1.4, -1.4] as const;
+/** Room a driver leaves to the edge of the road when it goes past something, m. */
+const EDGE = 0.35;
+
+/** Keeps a lane beside the driving line on the road. */
+function onRoad(track: CompiledTrack, k: number, lane: number): number {
+  const [p, c, t] = [track.path[k] as Vec2, track.centre[k] as Vec2, track.tangent[k] as Vec2];
+  const off = -(p[0] - c[0]) * t[1] + (p[1] - c[1]) * t[0];
+  const most = Math.max(Math.abs(off), (track.half[k] as number) - EDGE);
+  return Math.max(-most, Math.min(most, off + lane)) - off;
+}
+
+/** The speed that keeps a driver clear of whatever will stand or pass on its line by the time it gets there. */
+function clearTo(track: CompiledTrack, spec: CarSpec, i: number, speed: number, ahead: (inTicks: number) => readonly MoverPart[], lane: number): number {
+  const m = track.centre.length;
+  for (let j = 3; j <= WATCH; j += 3) {
+    const k = (i + j) % m;
+    const [q, n] = [track.path[k] as Vec2, track.tangent[k] as Vec2];
+    const side = lane === 0 ? 0 : onRoad(track, k, lane);
+    const p = [q[0] - n[1] * side, q[1] + n[0] * side] as const;
+    const ticks = (j * 6) / Math.max(1.5, speed);
+    // A little earlier or later must do as well.
+    for (const t of [ticks - 8, ticks, ticks + 8])
+      if (ahead(Math.max(0, t)).some((o) => touches(o, track.height[k] as number) && Math.hypot(o.x - p[0], o.y - p[1]) < o.radius + spec.radius + ROOM)) return Math.max(0, (j / 10 - 0.9) * 1.6);
+  }
+  return Infinity;
 }
 
 /** What a computer driver can see when deciding whether to use its booster. */

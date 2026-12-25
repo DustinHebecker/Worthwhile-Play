@@ -253,4 +253,4 @@ export function createMenu({ t, setup, change, start, stats, clearStats, display
 }
 
 /** Choices with an explanation (`setting.<id>.hint`). */
-const HINTS: ReadonlySet<string> = new Set(['difficulty', 'boosters', 'car', 'tyres', 'gearing', 'weight']);
+const HINTS: ReadonlySet<string> = new Set(['track', 'difficulty', 'boosters', 'car', 'tyres', 'gearing', 'weight']);

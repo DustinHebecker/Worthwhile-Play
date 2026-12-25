@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -22,6 +22,8 @@ export interface Prop {
   readonly axis?: 'x' | 'y';
   /** Rotation about the vertical axis, radians. */
   readonly rot?: number;
+  /** Its +x end raised by this angle, radians (arms, planks, things that lean); turned about the middle of its underside. */
+  readonly pitch?: number;
 }
 
 /** One kind of thing that stands in rows along the road; many of them mixed make its border. `w` runs along the road. */
@@ -59,6 +61,14 @@ export interface Deck {
   readonly glass?: boolean;
 }
 
+export interface MoverLook {
+  readonly parts: readonly (readonly Prop[])[];
+  /** A rope (or an arm) from the first part up to this point (x, y, height). */
+  readonly hang?: { readonly from: readonly [number, number, number]; readonly at: number; readonly size: number; readonly colour: number };
+  /** Turns about the upright axis with its direction (default) or keeps its position. */
+  readonly still?: boolean;
+}
+
 /** A track laid out with what lies around in the place, instead of a race track with barriers (drawn only; the driving data is in the track). */
 export interface Makeshift {
   readonly border: readonly BorderItem[];
@@ -71,6 +81,10 @@ export interface Makeshift {
   /** What the jump ramps are made of. */
   readonly ramp?: Exclude<Carrier, 'none'>;
   readonly board?: { readonly look: Look; readonly colour: number };
+  /** What each of the track's movers looks like: things per part, relative to its middle, x pointing where it goes. */
+  readonly movers?: readonly MoverLook[];
+  /** The same decks and bare stretches for the track's other ways, in their order. */
+  readonly ways?: readonly Pick<Makeshift, 'decks' | 'bare' | 'border'>[];
   /** What stands on each of the track's obstacles, in their order; positions relative to the obstacle's centre. */
   readonly obstacles?: readonly (readonly Prop[])[];
   /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */
@@ -80,6 +94,8 @@ export interface Makeshift {
   readonly pennants: readonly number[];
   /** Is the way worn into the ground (drawn in the road's look)? Otherwise it runs over the bare floor of the place. */
   readonly worn?: boolean;
+  /** Painted lines on the ground: a broken one in the middle, one along each open edge. */
+  readonly line?: number;
   /** Tape or chalk on the ground: arrows and the start line. */
   readonly mark: number;
 }

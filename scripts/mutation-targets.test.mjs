@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { coveredFiles, isCovered, lineTargets, mergeRanges, parseUnifiedDiff, roundRobin, sample } from './mutation-targets.mjs';
+import { coveredFiles, isCovered, lineTargets, mergeRanges, parseUnifiedDiff, roundRobin, sample, shareOut } from './mutation-targets.mjs';
 
 const script = fileURLToPath(new URL('./mutation-targets.mjs', import.meta.url));
 const run = (args, input) => execFileSync(process.execPath, [script, ...args], { input, encoding: 'utf8' });
@@ -89,6 +89,22 @@ test('rotating sample covers every file exactly once per cycle', () => {
 test('round-robin groups', () => {
   assert.deepEqual(roundRobin(['a', 'b', 'c', 'd', 'e'], 3), ['a,d', 'b,e', 'c']);
   assert.deepEqual(roundRobin(['a'], 3), ['a']);
+});
+
+test('many changed lines are shared out to several jobs, in order and uncut', () => {
+  assert.deepEqual(shareOut([[1, 10], [20, 29]], 20), [[[1, 10], [20, 29]]]);
+  assert.deepEqual(shareOut([[1, 10], [20, 29], [40, 49], [60, 69]], 20), [[[1, 10], [20, 29]], [[40, 49], [60, 69]]]);
+  // One long range stays whole, and no job is left empty.
+  assert.deepEqual(shareOut([[1, 300]], 100), [[[1, 300]]]);
+  assert.deepEqual(shareOut([], 100), []);
+  for (let n = 1; n < 60; n++) {
+    const ranges = Array.from({ length: n }, (_, i) => [i * 100 + 1, i * 100 + 1 + ((i * 37) % 45)]);
+    const jobs = shareOut(ranges, 120);
+    assert.deepEqual(jobs.flat(), ranges);
+    // At most half a range too many at either end.
+    for (const job of jobs) assert.ok(job.reduce((sum, [s, e]) => sum + e - s + 1, 0) <= 120 + 45);
+  }
+  assert.equal(lineTargets(diff, { lineCount: () => 60, perJob: 8 }).length, 3);
 });
 
 test('command line', () => {

@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
 import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, setBack, TIP_TICKS, VERGE, whereIs } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
 import { layTrack } from '../src/plan';
 import { COUNTDOWN_TICKS, isValidState, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
-import { at, started } from './drive';
-import { compileTrack, heightAt, levelAt, windowOf } from '../src/track';
+import { at, reference, started } from './drive';
+import { compileTrack, heightAt, levelAt, windowOf, type CompiledTrack } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
 
@@ -22,7 +22,11 @@ const plan = {
   banks: [[[12, 8], [6, 8], 0.5]] as const,
   pads: []
 };
-const road = compileTrack(layTrack(plan));
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+let road: CompiledTrack;
+beforeEach(() => {
+  road = compileTrack(layTrack(plan));
+});
 
 describe('a track laid from a drawing', () => {
   it('starts where it should, in the driving direction, with samples every 0.1 m and rounded bends', () => {
@@ -119,9 +123,13 @@ describe('rolling over', () => {
 const KIDS = 'kids-room-3';
 
 describe('in a race', () => {
-  const kids = trackById(KIDS);
-  // On the railway high above the floor, where both sides are open.
-  const bridge = kids.openLeft.findIndex((o, i) => o && kids.openRight[i]) + 12;
+  let kids: CompiledTrack;
+  /** On the railway high above the floor, where both sides are open. */
+  let bridge: number;
+  beforeEach(() => {
+    kids = trackById(KIDS);
+    bridge = kids.openLeft.findIndex((o, i) => o && kids.openRight[i]) + 12;
+  });
 
   it('a car that drives over an open edge falls, lies there and stands on the road again, a little behind', () => {
     let r = started(KIDS, at(KIDS, bridge, 0, 4, Math.PI / 2));
@@ -237,5 +245,42 @@ describe('in a race', () => {
       expect(isValidState(r), id).toBe(true);
       expect(away, id).toBeLessThan(2);
     }
+  });
+});
+
+describe('beside a road that rises', () => {
+  it('a car drives up along its open edge like on the road, not against a flight of steps', () => {
+    // The stepping stones in the garden: from the lawn beside the first one.
+    const w = trackById('garden-4').ways[0]!.track;
+    const s = w.height.findIndex((h, i) => i > 350 && h > 0.05);
+    const [c, g] = [w.centre[s - 6]!, w.tangent[s - 6]!];
+    const off = w.half[s - 6]! + 0.1;
+    let r = started('garden-4', { x: c[0] - g[1] * -off, y: c[1] + g[0] * -off, h: Math.atan2(g[1], g[0]), vx: g[0] * 1.5, vy: g[1] * 1.5, way: 1, lap: 1, nextGate: w.gateSample.findIndex((k) => k > s) });
+    const x = r.cars[0]!.x;
+    for (let i = 0; i < 45; i++) r = step(r, { ...NO_INPUT, throttle: 0.6 });
+    expect(x - r.cars[0]!.x).toBeGreaterThan(0.8);
+  });
+});
+
+describe('falling off another way near the end of a lap', () => {
+  it('sets the gates back, too: the next one lies ahead again, and the car does not fall for ever', () => {
+    // On the last way of the field the line can be the next gate already.
+    const id = 'field-4';
+    const t = trackById(id);
+    const w = t.ways[1]!;
+    const s = w.to - 4;
+    const [c, g] = [w.track.centre[s]!, w.track.tangent[s]!];
+    let r = started(id, { x: c[0], y: c[1], h: Math.atan2(g[1], g[0]), way: 2, lap: 1, nextGate: 0, out: 3, falls: 1 });
+    for (let i = 0; i < 4; i++) r = step(r, NO_INPUT);
+    const car = r.cars[0]!;
+    expect(car.way).toBeUndefined();
+    expect(car.nextGate).toBe(t.gateSample.findIndex((k) => k > w.leaves));
+    let falls = 0;
+    for (let i = 0; i < 400; i++) {
+      r = step(r, reference(r));
+      if (r.cars[0]!.out === 54) falls++;
+    }
+    expect(falls).toBeLessThan(2);
+    expect(r.cars[0]!.nextGate).not.toBe(car.nextGate);
   });
 });

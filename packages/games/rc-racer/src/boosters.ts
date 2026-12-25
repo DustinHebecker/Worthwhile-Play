@@ -127,6 +127,9 @@ export function takeOff(b: CarBoost, speed: number, height: number): CarBoost {
   return { ...b, z: height, vz: Math.min(SPRING_VZ, speed * RAMP_LIFT) };
 }
 
+/** Thrown up by something springy: every car on the ground, however fast it is. */
+export const bounce = (b: CarBoost, vz: number): CarBoost => (airborne(b) ? b : { ...b, z: 1e-6, vz });
+
 /** The driving modifiers a car's booster state causes right now. */
 export function driveMods(b: CarBoost): DriveMods {
   const top = (b.turbo > 0 ? TURBO_TOP : 1) * (b.stuck ? STUCK_TOP : 1);

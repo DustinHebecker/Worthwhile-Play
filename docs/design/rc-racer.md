@@ -738,3 +738,54 @@ nachbessern. Eine Option für Hintergrundmusik wäre auch gut."
 - **Tests**: every bar is reproducible, in key and in range (property); the tune meets the chord on strong beats; music ends with the place and
   the pause; M silences and restores both.
 - **Not checked**: how it sounds to a person; only levels and spectra were measured.
+
+## 34. R22 as built (2026-12-25): eight places that each drive differently
+
+Owner, 2026-12-25: "Ich finde trotz individueller Strecken Themen sind die Strecken noch sehr gleichartig. … Ich möchte, dass jede Strecke
+sich neu anfühlt und nicht nur eine Neuauflage einer anderen im neuen Design ist." In particular: the digger could not be recognised and
+its bucket, attached to it, should be the banked bend; the tracks were cramped; the kids' room had an unexplained banked bend; the bathroom
+did not look like one and could work with water; not every place needs an obstacle in another skin; the width may vary; hidden short cuts with
+a higher risk.
+
+**What was wrong**: every layout followed one recipe (constant width of 1.7–1.9 m, one bank, one gap, one thing to drive round, the same rows of
+small things on both sides). New scenery on the same recipe drives the same.
+
+| Place | Shape | Only here | Width, m | Hidden short cut and its risk |
+| --- | --- | --- | --- | --- |
+| Kids' room | figure of eight with a crossroads on the play carpet | two toy trains that cross four times; a mattress that throws cars up | 2.4–3.4 | under the bed: narrow, dusty, boxes |
+| Garden | wide curves over a lawn, no barrier at all | sprinkler, hedgehog, hose, molehills; long grass beside the path | 2.8–4.6 | stepping stones over the pond |
+| Bathroom | a round through shower, bathtub, round toilet and wash basin | running water: the tub is a gutter with a current and a whirl at its drain | 2.6–4.8 | the rim of the tub, two cars wide |
+| Building site | round and under one digger | between its crawlers, then the inside of its bucket: the only banked bend of all; swinging load; container roofs | 2.2–4.4 | a girder over the excavation |
+| Street | blocks, a square with steps, a half-pipe | three cars that drive their round, over the crossing and round the roundabout with the race | 2.6–4.6 | over the island, jumping its fountain |
+| Attic | a snail twice round the chimney, 2.2 m up | a beam without sides, the pendulum of a clock | 1.6–2.6 | a plank that ends in mid-air |
+| Field | the longest straight, then a maize maze | tractor with trailer, a leap over the ditch at full speed | 2.4–5.6 | two trodden paths with mud and roots |
+| Factory | a loop with a turntable for a corner | two belts side by side, with and against; the turntable; presses in time | 2.6–4.8 | the stamping mill, one press as wide as the way |
+
+- **Track system** (all optional data; the earlier layouts are untouched and drive exactly as before): `widths`, `bowls` (gutters), `flows` and
+  `whirls` (moving ground), `kick` (springs), `movers`, `verge`, `crossing`, `ways`.
+- **Another way round** is a complete track of its own that shares the ground until it leaves (`layTrack` makes it from the corners that differ).
+  Gates keep their numbers, so laps, places and saves need nothing new but `way` in the car. Barriers are taken away where two roads share the
+  ground. Whoever falls off starts again before the fork. Measured with the reference driver, everything moving, a short cut gains about 0.3–1.8 s of
+  a lap of 15–26 s when it goes well; in the bathroom, on the street and in the attic the quick driver even loses up to 1.2 s, because it does not
+  brake before the landing.
+- **Honest about them**: the track choice says that there are hidden short cuts; the mini map does not show them. Computer drivers do not take them on
+  purpose. They only use them if they slide into one.
+- **What moves follows the race clock** (`movers.ts`, pure): nothing about it is saved, a resumed race goes on exactly, and everybody can learn
+  the rhythm. Nothing crushes: things push, and a pinned car is let through. Computer drivers look ahead, go past on the side with room, else
+  brake.
+- **Computer drivers on the new tracks only** (`paced`): they count the ground into their pace, look further ahead the faster they go, take back the
+  wheel in time, back off from what they stand against, and turn round where they face the wrong way. On the earlier layouts they drive bit for bit as
+  before, so races saved there go on unchanged.
+- **Levels stay apart**: easy takes 9–16 % longer than hard on every track. The slow test asks for at least 7 %, and for medium at least 1.5 % away
+  from both. Wide roads had nearly closed the gap, because the drivers wove on them.
+- **Ground notice**: the usual ground of a track is named for the first five seconds, afterwards only where it changes or beside the road.
+- **No waiting games**: a train is over a crossing within two seconds, presses leave a way open beside them; only the short cut through the mill has to
+  be timed.
+- **Pictures for the track choice** draw turned and leaning things, the bucket, toilet and basin, and what moves; the digger is recognisable there too.
+- **Saves**: races on the layouts of 2026-12-24 resume there (`environments/old/third/`). New layouts count as new tracks in the statistics.
+- **Tests**: a prop may stand on no road and on no other way (turned and leaning things by their real outline); no two places share their special
+  features; what moves never pushes a car through a barrier; every short cut can be driven by every car.
+- **Found on the way**: a press could push a car through a barrier (barriers now have the last word); on tracks without anything to fall from, a car
+  that backed out of its stretch could leave the world; a fall right before the finish line could repeat for ever; oil dropped on a wide verge made the
+  saved race invalid.
+- **Not checked**: frame rate on real phones. The kids' room and the field are the heaviest.

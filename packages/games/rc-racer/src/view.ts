@@ -14,12 +14,13 @@ import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
-import { cruise, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, standings, startCountdown, step, trackById, type RaceState } from './rules';
+import { softAt } from './movers';
+import { cruise, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, standings, startCountdown, step, trackById, type CarState, type RaceState } from './rules';
 import { DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from './setup';
 import { frameOf, soundsBetween } from './sound';
 import { addRecord, NO_STATS, readStats, recordOf, type Stats } from './stats';
 import { TIP_TICKS, whereIs } from './mishap';
-import { groundHeight, groundVelocity, levelAt, surfaceAt, windowOf } from './track';
+import { groundHeight, groundVelocity, levelAt, surfaceAt, trackOn, windowOf } from './track';
 import { Fingers, steerCurve, steerTowards, touchZone, type Zone } from './touch';
 import './styles.css';
 
@@ -98,6 +99,9 @@ interface Held {
   brake: boolean;
 }
 
+/** Ticks after which the road's own ground is no longer news. */
+const FAMILIAR = 5 / DT;
+
 export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInstance<RaceState> {
   const { root, t } = context;
   const makeRenderer = deps.createRenderer ?? createRaceRenderer;
@@ -105,14 +109,16 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const cancel = deps.cancel ?? ((id) => (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame(id) : clearTimeout(id)));
 
   let state: RaceState = newRace({ seed: 1 });
+  /** The track as a car sees it: with the way it is on. */
+  const under = (s: RaceState, c: CarState) => trackOn(trackById(s.track), c.way);
   const poses = (s: RaceState): Pose[] => {
-    const track = trackById(s.track);
     return s.cars.map((c) => ({
       x: c.x,
       y: c.y,
       h: c.h,
       g: c.nextGate,
-      z: whereIs(track, c.x, c.y, windowOf(track, c.nextGate)).level + (c.boost.z || groundHeight(track, c.x, c.y)),
+      ...(c.way ? { way: c.way } : {}),
+      z: whereIs(under(s, c), c.x, c.y, windowOf(under(s, c), c.nextGate)).level + (c.boost.z || groundHeight(under(s, c), c.x, c.y)),
       ...(c.tip ? { tip: 1 - c.tip / TIP_TICKS } : {}),
       ...((c.out ?? 0) > 0 ? { out: true } : {})
     }));
@@ -385,7 +391,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, z: levelAt(track, pad.sample, pad.offset), h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = (s: RaceState) => ({ bumpers: s.cars.map((c) => Boolean(c.boost.bumper)), gusts: s.cars.map((c) => (c.boost.gust ? 1 - c.boost.gust / FAN_TICKS : undefined)), heights: s.cars.map((c) => c.boost.z || groundHeight(trackById(s.track), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => surfaceAt(trackById(s.track), c.x, c.y, windowOf(trackById(s.track), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
+  const dynamic = (s: RaceState) => ({ bumpers: s.cars.map((c) => Boolean(c.boost.bumper)), gusts: s.cars.map((c) => (c.boost.gust ? 1 - c.boost.gust / FAN_TICKS : undefined)), heights: s.cars.map((c) => c.boost.z || groundHeight(under(s, c), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => softAt(under(s, c), s.tick, c.x, c.y) ?? surfaceAt(under(s, c), c.x, c.y, windowOf(under(s, c), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
   const draw = () => {
     const s = shown();
     const p = playerOf(s);
@@ -404,9 +410,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     timeEl.textContent = t('hud.time', { time: formatTicks(state.tick) });
     const best = bestLap();
     bestEl.textContent = best === null ? t('hud.bestNone') : t('hud.best', { time: formatTicks(best) });
-    const track = trackById(state.track);
-    const [bx, by] = groundVelocity(track, playerOf(state).x, playerOf(state).y);
-    const ground = bx || by ? 'belt' : surfaceAt(track, playerOf(state).x, playerOf(state).y, windowOf(track, playerOf(state).nextGate));
+    const me = playerOf(state);
+    const track = under(state, me);
+    const part = windowOf(track, me.nextGate);
+    const [bx, by] = track.belts.length ? groundVelocity(track, me.x, me.y, part) : [0, 0];
+    const ground = bx || by ? 'belt' : (softAt(track, state.tick, me.x, me.y) ?? surfaceAt(track, me.x, me.y, part));
+    // What the road is made of all along is named at the start; after that only what differs from it, and the ground beside the road.
+    const usual = ground === track.base && state.tick > FAMILIAR && whereIs(track, me.x, me.y, part).place !== 'beside';
     const holding = playerOf(state).boost.held;
     if ((boosterEl.dataset.kind ?? '') !== (holding ?? '')) {
       boosterEl.dataset.kind = holding ?? '';
@@ -432,7 +442,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     placeEl.textContent = state.mode === 'race' ? t('hud.place', { place: playerPlace(state), count: state.cars.length }) : '';
     // Any surface but the smooth reference floor is named, with how it drives (text, not only its colour).
     surfaceEl.textContent = ground === 'floor' ? '' : t(`surface.${ground}`);
-    surfaceEl.hidden = ground === 'floor';
+    surfaceEl.hidden = ground === 'floor' || usual;
   };
   const renderTools = () => {
     cameraBtn.textContent = t('button.camera', { name: t(`camera.${camera}`) });

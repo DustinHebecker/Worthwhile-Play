@@ -5,6 +5,7 @@
 import type { Deck, Prop } from './environments/types';
 import { svg } from './icons';
 import { sampleOf } from './plan';
+import { moverAt } from './movers';
 import { environmentOf, trackById, type TrackId } from './rules';
 import { levelAt, type Vec2 } from './track';
 
@@ -34,16 +35,69 @@ const path = (d: string, colour: string) => svg('path', { d, fill: colour });
 
 const TRUNK = 0x6b4a2f;
 
+/** Everything flatter than this lies on the ground like paint: under the road and all that stands. */
+const FLAT = 0.03;
+
+/** A box, turned and leaning as it is: the faces that can be seen from the front above. */
+function box(p: Prop): SVGElement[] {
+  const [c, s] = [Math.cos(p.rot ?? 0), Math.sin(p.rot ?? 0)];
+  const [cp, sp] = [Math.cos(p.pitch ?? 0), Math.sin(p.pitch ?? 0)];
+  const corner = (a: number, b: number, up: number): V3 => {
+    const [u, v, w] = [(a * p.w) / 2, (b * p.d) / 2, up * p.h];
+    const [along, z] = [u * cp - w * sp, u * sp + w * cp];
+    return [p.x + along * c - v * s, p.y + along * s + v * c, (p.z ?? 0) + z];
+  };
+  const faces = [
+    [[-1, -1, 0], [1, -1, 0], [1, -1, 1], [-1, -1, 1], 0.72],
+    [[1, 1, 0], [-1, 1, 0], [-1, 1, 1], [1, 1, 1], 0.72],
+    [[1, -1, 0], [1, 1, 0], [1, 1, 1], [1, -1, 1], 0.86],
+    [[-1, 1, 0], [-1, -1, 0], [-1, -1, 1], [-1, 1, 1], 0.6],
+    [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], 1.04]
+  ] as const;
+  return faces.flatMap(([a, b, d, e, light]) => {
+    const quad = [a, b, d, e].map(([x, y, z]) => corner(x, y, z)) as [V3, V3, V3, V3];
+    const [q0, q1, q2] = quad.map(on) as [Vec2, Vec2, Vec2];
+    // On the screen y points down: faces towards the viewer run against the clock there.
+    return (q1[0] - q0[0]) * (q2[1] - q0[1]) - (q1[1] - q0[1]) * (q2[0] - q0[0]) < -1e-6 ? [path(poly(...quad), tone(p.colour, light))] : [];
+  });
+}
+
+/** The shell of a digger's bucket, open to the right: its far side from inside, then the near side from outside. */
+function shell(p: Prop): SVGElement[] {
+  const r = p.d / 2;
+  const at = (a: number, up: number): V3 => [p.x + Math.cos(a) * r * (1 + up * 0.2), p.y + Math.sin(a) * r * (1 + up * 0.2), up * p.h * (0.62 + 0.38 * Math.max(0, -Math.cos(a)))];
+  const n = 14;
+  return Array.from({ length: n }, (_, i) => {
+    const [a, b] = [Math.PI / 2 + (Math.PI * i) / n, Math.PI / 2 + (Math.PI * (i + 1)) / n];
+    return path(poly(at(a, 0), at(b, 0), at(b, 1), at(a, 1)), tone(p.colour, Math.sin((a + b) / 2) > 0 ? 0.62 + 0.03 * (i % 2) : 0.94 + 0.05 * (i % 2)));
+  });
+}
+
+/** Toilet and wash basin: a foot, a round bowl with what is in it. */
+function bowl(p: Prop): SVGElement[] {
+  const high = p.shape === 'toilet' ? p.h * 0.48 : p.h;
+  const r = p.d / 2;
+  const [x, y] = [p.x + (p.shape === 'toilet' ? p.w * 0.14 : 0), p.y];
+  const foot = box({ ...p, shape: 'box', x, y, w: r * 0.7, d: r * 0.7, h: high * 0.8, colour: 0xd9dcdc, rot: 0 });
+  const [cx, cy] = on([x, y, high]);
+  const ring = (f: number, fill: string, down = 0) => svg('ellipse', { cx: n(cx), cy: n(cy + down), rx: n(r * f * 1.15), ry: n(r * f * DEPTH), fill });
+  const tank = p.shape === 'toilet' ? box({ ...p, shape: 'box', x: p.x - p.w * 0.4, z: p.h * 0.45, w: p.w * 0.22, h: p.h * 0.55, rot: 0 }) : [];
+  return [...tank, ...foot, ring(1, tone(0xffffff, 0.8), 0.25), ring(1, '#ffffff'), ring(0.66, tone(0x8ec9de, 1))];
+}
+
 /** One prop as a simple body with a light top and a darker front. */
 function body(p: Prop): Part[] {
   const z = p.z ?? 0;
+  if (p.shape === 'bucket') return [{ near: -p.y + 0.5, el: () => svg('g', {}, ...shell(p)) }];
+  if (p.shape === 'toilet' || p.shape === 'basin') return [{ near: -(p.y - p.d / 2), el: () => svg('g', {}, ...bowl(p)) }];
   const lying = p.axis !== undefined;
   // Turned things stand on their turned footprint, drawn upright.
   const c = Math.abs(Math.cos(p.rot ?? 0));
   const s = Math.abs(Math.sin(p.rot ?? 0));
   const w = (p.w * c + p.d * s) / 2;
   const d = (p.w * s + p.d * c) / 2;
-  const near = -(p.y - d) + z * 0.4;
+  const near = z + p.h < FLAT ? -1000 - p.w * p.d : -(p.y - d) + z * 0.4 + (p.pitch ? 1 : 0);
+  if (p.shape === 'box' || p.shape === 'jersey' || p.shape === 'crawler' || p.shape === 'case' || p.shape === 'carton') return [{ near, el: () => svg('g', {}, ...box(p)) }];
   const [cx, cy] = on([p.x, p.y, z]);
   const top = p.h * RISE;
   const round = (f: number): SVGElement[] => [svg('ellipse', { cx: n(cx), cy: n(cy - top / 2), rx: n(w), ry: n(Math.max(w * 0.9, top / 2)), fill: tone(p.colour, f) })];
@@ -69,6 +123,9 @@ function body(p: Prop): Part[] {
   return [{ near, el: () => svg('g', {}, ...draw()) }];
 }
 
+/** A mown path stands out from the lawn it runs through. */
+const brighter = (colour: number): number => [16, 8, 0].reduce((sum, k) => sum | (Math.min(255, Math.round(((colour >> k) & 255) * 1.12)) << k), 0);
+
 /** Samples drawn as one piece of road. */
 const PIECE = 4;
 
@@ -78,7 +135,6 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   const def = place.tracks.find((t) => t.id === id);
   const { area, colours, makeshift } = place;
   const m = track.centre.length;
-  const half = track.width / 2;
   const decks = (makeshift?.decks ?? []).map((d) => {
     const from = sampleOf(def?.points ?? [], d.from);
     const to = sampleOf(def?.points ?? [], d.to);
@@ -96,12 +152,15 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const mid = i + PIECE / 2;
     if (track.pit[mid % m]) continue;
     const deck = deckAt(mid);
-    const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -half), point(i + PIECE, half)];
+    const [half, next] = [track.half[i % m] as number, track.half[(i + PIECE) % m] as number];
+    const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -next), point(i + PIECE, next)];
     const high = Math.max(a[2], b[2], c[2], d[2]);
     const y = Math.min(a[1], b[1], c[1], d[1]);
-    const colour = deck?.colour ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? colours.road;
+    const wet = Math.abs(track.flow[mid % m] as number) > 0.05 ? colours.surfaces.water : undefined;
+    const colour = wet ?? (deck?.under === 'books' ? 0xb5533c : deck?.colour) ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? (makeshift?.worn && !makeshift.border.length ? brighter(colours.road) : colours.road);
     parts.push({
-      near: -y + high * 0.4 - 0.4,
+      // What lies on the ground is under everything that stands there.
+      near: high < 0.08 ? -500 + i / m : -y + high * 0.4 - 0.4,
       el: () => {
         const g = svg('g', {});
         if (high > 0.08) {
@@ -122,9 +181,19 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const o = track.obstacles[k];
     return o ? group.map((p) => ({ ...p, x: p.x + o.x, y: p.y + o.y })) : [];
   });
+  for (const { rect } of track.belts) parts.push({ near: -400, el: () => path(poly([rect[0], rect[1], 0], [rect[2], rect[1], 0], [rect[2], rect[3], 0], [rect[0], rect[3], 0]), '#33373c') });
   const covers = (makeshift?.covers ?? []).flatMap((c) => c.props);
-  // Lamps and beams high above the road would hide it.
-  for (const p of [...place.props, ...placed, ...covers]) if ((p.z ?? 0) < 2 && p.shape !== 'window') parts.push(...body(p));
+  // Trains, cars and ducks stand where they are at the start.
+  const moving = track.movers.flatMap((def, k) =>
+    moverAt(def, 0).flatMap((q, i) => {
+      const look = makeshift?.movers?.[k];
+      const turn = look?.still ? 0 : Math.atan2(q.dir[1], q.dir[0]);
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      return (look?.parts[i % Math.max(1, look.parts.length)] ?? []).map((p): Prop => ({ ...p, x: q.x + p.x * c - p.y * s, y: q.y + p.x * s + p.y * c, z: q.z + (p.z ?? 0), rot: (p.rot ?? 0) + turn }));
+    })
+  );
+  // Lamps and beams high above a room would hide the road.
+  for (const p of [...place.props, ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && p.shape !== 'window') parts.push(...body(p));
   parts.sort((p, q) => p.near - q.near);
 
   const { gates } = track;
@@ -132,7 +201,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   const back = area.h > 0 ? WALL : 1.6;
   const top = on([0, area.d, back])[1];
   // One shape for all pictures; what is missing in width is more of the ground beside the place.
-  const width = Math.max(area.w + 0.6, (-top * 16) / 9);
+  const width = Math.max(area.w * 1.06, (-top * 16) / 9);
   const left = (area.w - width) / 2;
   return svg(
     'svg',

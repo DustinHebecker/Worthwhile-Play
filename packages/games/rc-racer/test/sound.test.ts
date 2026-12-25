@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AMBIENCE, SOUNDS, type Layer } from '../src/audio';
 import { BOOSTERS, NO_BOOST, type CarBoost } from '../src/boosters';
 import { carSpec } from '../src/cars';
@@ -9,12 +9,17 @@ import { frameOf, GROUND_SOUND, heard, KNOCK, soundsBetween, type SoundId } from
 import { SURFACES, surfaceAt } from '../src/track';
 import { at } from './drive';
 
-const running = (opponents = 1): RaceState => ({ ...newRace({ seed: 1, track: 'kids-room-3', laps: 3, opponents, pickups: 'off' }), phase: 'running' });
+const running = (opponents = 1): RaceState => ({ ...newRace({ seed: 1, laps: 3, opponents, pickups: 'off' }), track: 'kids-room-3', phase: 'running' });
 const put = (s: RaceState, i: number, patch: Partial<CarState>): RaceState => ({ ...s, cars: s.cars.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
 const boost = (o: Partial<CarBoost>): CarBoost => ({ ...NO_BOOST, ...o });
 /** The player at sample 60 heading 0-ish, the other car far away. */
-const base = put(put(running(), 0, { ...at('kids-room-3', 60, 0, 3) }), 1, at('kids-room-3', 420, 0, 0));
-const me = base.cars[0]!;
+let base: RaceState;
+let me: CarState;
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+beforeEach(() => {
+  base = put(put(running(), 0, { ...at('kids-room-3', 60, 0, 3) }), 1, at('kids-room-3', 420, 0, 0));
+  me = base.cars[0]!;
+});
 const ids = (a: Partial<CarState>, b: Partial<CarState>, i = 0, s = base) => soundsBetween(put(s, i, a), put(s, i, b)).map((x) => x.id);
 
 describe('what happened in a tick', () => {

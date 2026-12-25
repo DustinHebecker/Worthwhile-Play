@@ -4,7 +4,7 @@
  * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
  */
 import type { CarBody } from './physics';
-import { besideAt, heightAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
+import { besideAt, heightAt, middleAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
 
 /** A car that fell lies there for this long, then it stands on the road again. */
 export const OUT_TICKS = 54;
@@ -12,7 +12,7 @@ export const OUT_TICKS = 54;
 export const BACK_TICKS = 75;
 /** Rolling over takes this long. */
 export const TIP_TICKS = 66;
-/** So far beside the road the ground still carries a car, m. */
+/** So far beside the road the ground still carries a car, m (times the track's `verge`). */
 export const VERGE = 1;
 /** A road higher than this above the ground around it is something to fall from, m. */
 export const FALL_HEIGHT = 0.15;
@@ -33,7 +33,7 @@ export type Place = 'road' | 'beside' | 'lost';
 export function whereIs(track: CompiledTrack, x: number, y: number, part?: Window): { readonly place: Place; readonly level: number } {
   if (!track.risky) return { place: 'road', level: heightAt(track, x, y, part) };
   const { i, off } = besideAt(track, x, y, part);
-  const over = Math.abs(off) - track.width / 2;
+  const over = Math.abs(off) - (track.half[i] as number);
   if (part) {
     // Past the end of the stretch that counts (backing up for three gates): there is no road and no barrier for it there.
     const [c, t] = [track.centre[i] as Vec2, track.tangent[i] as Vec2];
@@ -44,8 +44,9 @@ export function whereIs(track: CompiledTrack, x: number, y: number, part?: Windo
   const level = track.height[i] as number;
   const open = (off > 0 ? track.openLeft : track.openRight)[i];
   // Below a raised road, behind a barrier or far away nobody gets back alone.
-  if (level > FALL_HEIGHT || !open || over > VERGE) return { place: 'lost', level: level > FALL_HEIGHT ? 0 : level };
-  return { place: 'beside', level };
+  if (level > FALL_HEIGHT || !open || over > track.verge * VERGE) return { place: 'lost', level: level > FALL_HEIGHT ? 0 : level };
+  // Smoothly along a slope: from sample to sample it would be a flight of steps nobody gets up. (Earlier layouts keep theirs.)
+  return { place: 'beside', level: track.paced ? middleAt(track, x, y, part) : level };
 }
 
 /** Length of road before the next gate on which a car can be set down, in samples (0.1 m). */
@@ -86,9 +87,16 @@ export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over 
     if (part && wrap(i - part[0]) >= part[1]) i = wrap(part[0] + 4);
     while (track.pit[i]) i = wrap(i - 1);
   }
+  putDown(track, car, i);
+  return i;
+}
+
+/** Stands a car on the driving line at a sample, rolling slowly the way the race goes. */
+export function putDown(track: CompiledTrack, car: CarBody, sample: number): void {
+  const m = track.centre.length;
+  const i = ((sample % m) + m) % m;
   const [c, t] = [track.path[i] as Vec2, track.tangent[i] as Vec2];
   Object.assign(car, { x: c[0], y: c[1], h: Math.atan2(t[1], t[0]), vx: t[0] * BACK_SPEED, vy: t[1] * BACK_SPEED, w: 0 });
-  return i;
 }
 
 /** Angle between where a car points and where it moves, 0 … π. */

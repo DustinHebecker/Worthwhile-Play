@@ -504,14 +504,21 @@ describe('view', () => {
 
   it('starts on the chosen track and names the surface under the car', () => {
     const { instance, q } = mount();
-    instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-3', mode: 'time' } });
-    expect(instance.serialize().track).toBe('bathroom-3');
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-4', mode: 'time' } });
+    expect(instance.serialize().track).toBe('bathroom-4');
     expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
-    instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-3', mode: 'time' } });
-    // The garden's start straight is the paved patio (the smooth reference floor): nothing to name.
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-4', mode: 'time' } });
+    expect(q('hud-surface')!.textContent).toContain('Grass');
+    // Once that is known, only other ground and the long grass beside the path are named.
+    const rolling = { ...instance.serialize(), phase: 'running' as const, countdown: 0, tick: 400 };
+    instance.restore(rolling);
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
+    const [c, g] = [trackById('garden-4').centre[60]!, trackById('garden-4').half[60]! + 0.5];
+    instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-4').gateSample.findIndex((s) => s > 60) }] });
+    expect(q<HTMLElement>('hud-surface')!.hidden).toBe(false);
     instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-1-r1', mode: 'time' } });
-    expect(instance.serialize().track).toBe('kids-room-3');
+    expect(instance.serialize().track).toBe('kids-room-4');
+    // The road on the play carpet is the smooth reference floor: nothing to name.
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
   });
 
@@ -584,7 +591,7 @@ describe('pictures in the HUD', () => {
     expect(y).toBeLessThan(-bounds.maxY);
     expect(y + d).toBeGreaterThan(-bounds.minY);
     // Another track, another map.
-    instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-3', mode: 'time' } });
+    instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-4', mode: 'time' } });
     expect(q('minimap')!.querySelectorAll('g')).toHaveLength(1);
   });
 });
