@@ -57,6 +57,7 @@ describe('stored races', () => {
   });
 
   it.each([
+    ['version 4 race', () => ({ ...running('race'), v: 4 }), 4],
     ['version 3 race', () => asV3(running('race')), 3],
     ['version 2 race', () => asV2(running('race')), 2],
     ['version 2 time trial', () => asV2(running('time')), 2],

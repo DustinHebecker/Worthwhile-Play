@@ -77,7 +77,7 @@ export function environmentOf(id: TrackId): Environment {
   return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
 }
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
 export const LAP_CHOICES = [3, 5, 8] as const;
@@ -508,7 +508,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   rockets = rockets.flatMap((fired) => {
     const own = trackOn(track, fired.way);
     const windows = own.windows;
-    const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && sameLayer(track, c, fired)), dt) : fired;
+    const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && !c.boost.safe && sameLayer(track, c, fired)), dt) : fired;
     const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls, dt);
     // Off the track through an opening it is gone, too.
     const b = track.bounds;
@@ -523,7 +523,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i) && !c.out && sameLayer(track, c, moved));
     if (hit >= 0) {
       const c = cars[hit] as CarState;
-      c.boost = applyHit(c, c.boost);
+      c.boost = applyHit(c, c.boost, track.paced);
       return [];
     }
     return [moved];
@@ -546,6 +546,33 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   const player = cars[0] as CarState;
   const phase: Phase = player.lap > state.laps || tick >= MAX_TICKS ? 'finished' : 'running';
   return { ...state, tick, cars, phase, pads, oil, rockets, rng: rngState };
+}
+
+/** How far behind a car a rocket that follows the road is announced, in samples (0.1 m): about two seconds before it arrives. */
+const WARN = 150;
+
+/** Is somebody's rocket on its way to the player's car, close behind and with nobody in between? */
+export function rocketComing(state: RaceState): boolean {
+  const track = trackById(state.track);
+  const at = (o: { readonly x: number; readonly y: number; readonly way?: number }, g: number) => nearestSample(trackOn(track, o.way), o.x, o.y, windowOf(trackOn(track, o.way), g));
+  const me = state.cars[0] as CarState;
+  if (state.phase !== 'running' || me.out || me.boost.safe) return false;
+  return state.rockets.some((r) => {
+    if (!r.seeks || r.owner === 0 || r.g === undefined) return false;
+    const m = trackOn(track, me.way).centre.length;
+    const from = at(r, r.g);
+    const far = (c: CarState) => (c.way === r.way ? (at(c, c.nextGate) - from + m) % m : Infinity);
+    const mine = far(me);
+    return mine < WARN && !state.cars.some((c, i) => i > 0 && i !== r.owner && !c.out && !airborne(c.boost) && !c.boost.safe && far(c) < mine);
+  });
+}
+
+/** The slipstream each car drives in, 0 … 1 (none on the earlier layouts). */
+export function draftsOf(state: RaceState): number[] {
+  const track = trackById(state.track);
+  if (!track.paced) return state.cars.map(() => 0);
+  const levels = state.cars.map((c) => (track.hilly ? whereIs(trackOn(track, c.way), c.x, c.y, windowOf(trackOn(track, c.way), c.nextGate)).level : 0));
+  return state.cars.map((_, i) => draftOf(state.cars, i, levels));
 }
 
 /** Mistakes of a computer driver per lap, on average, and what is left of its pace while it makes one (two gates long). */
@@ -658,7 +685,7 @@ function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, par
 }
 
 /** How much of a slipstream car `i` drives in, 0 … 1: behind any car on the same road, not under or over it. */
-export function draftOf(cars: readonly CarState[], i: number, levels: readonly number[]): number {
+function draftOf(cars: readonly CarState[], i: number, levels: readonly number[]): number {
   const c = cars[i] as CarState;
   if (airborne(c.boost) || c.out || c.tip) return 0;
   return Math.max(0, ...cars.map((o, k) => (k === i || o.out || airborne(o.boost) || apart(levels, i, k) ? 0 : draftBehind(c, o))));
@@ -786,13 +813,14 @@ export function isValidState(value: unknown): value is RaceState {
 }
 
 /**
- * Older saves → version 4. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
- * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts.
+ * Older saves → version 5. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
+ * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts;
+ * version 4 (R7–R22) only lacks what may be absent: rockets that follow the road and the time after a hit.
  * Each continues exactly as it was.
  */
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
-    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3] as const)) return undefined;
+    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4] as const)) return undefined;
     let s: Record<string, unknown> = state;
     if (fromVersion === 1) {
       if (!isObj(state.player)) return undefined;
@@ -805,7 +833,7 @@ export function migrateState(state: unknown, fromVersion: number): RaceState | u
       const cars = Array.isArray(s.cars) ? s.cars.map((c: unknown) => (isObj(c) ? { ...c, boost: { ...NO_BOOST } } : c)) : s.cars;
       s = { ...s, cars, pickups: 'off', pads: [], oil: [], rockets: [], rng: typeof s.seed === 'number' ? s.seed : 0 };
     }
-    const next = { ...s, v: STATE_VERSION, mods: { ...STANDARD_MODS } };
+    const next = { ...s, v: STATE_VERSION, ...(fromVersion < 4 ? { mods: { ...STANDARD_MODS } } : {}) };
     return isValidState(next) ? next : undefined;
   } catch {
     return undefined;

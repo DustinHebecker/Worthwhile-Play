@@ -107,6 +107,8 @@ export interface Dynamic {
   /** What each car drives on and whether it drives its turbo (traces and particles). */
   readonly grounds?: readonly SurfaceId[];
   readonly turbo?: readonly boolean[];
+  /** How much of a slipstream each car drives in, 0 … 1. */
+  readonly drafts?: readonly number[];
   readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number; readonly g?: number }[];
 }
 
@@ -764,7 +766,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   setQuality(options.quality);
 
   /** Wheels, springs and traces of one car for `dt` seconds of drawing. */
-  const animate = (i: number, x: number, y: number, h: number, vx: number, vy: number, dt: number, height: number, level: number, ground: SurfaceId | undefined, turbo: boolean) => {
+  const animate = (i: number, x: number, y: number, h: number, vx: number, vy: number, dt: number, height: number, level: number, ground: SurfaceId | undefined, turbo: boolean, draft: number) => {
     const c = cars[i]!;
     const [fx, fy] = [Math.cos(h), Math.sin(h)];
     const ahead = vx * fx + vy * fy;
@@ -810,6 +812,11 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const [bx, by] = [x - fx * c.spec.length * 0.36, y - fy * c.spec.length * 0.36];
     if (grounded && loose && Math.abs(ahead) + slide > 1.2 && rate(24 + slide * 14)) grains.emit(bx, level + 0.02, -by, -vx * 0.15, loose.wet ? 0.9 : 0.35, vy * 0.15, { colour: tint.set(loose.colour), size: loose.wet ? 0.03 : 0.1, life: loose.wet ? 0.45 : 0.8, fall: loose.wet ? 4 : 0, grow: loose.wet ? 0 : 0.22, alpha: loose.wet ? 0.75 : 0.34, spread: 0.5, floor: level });
     else if (grounded && !loose && slide > 0.9 && rate(slide * 16)) grains.emit(bx, level + 0.02, -by, -vx * 0.1, 0.25, vy * 0.1, { colour: tint.set(0xe9e9ea), size: 0.09, life: 0.7, grow: 0.3, alpha: 0.28, spread: 0.3, floor: level });
+    // Slipstream: pale streaks that run past on both sides.
+    if (draft > 0.2 && rate(70 * draft)) {
+      const lane = (hash(Math.floor(performance.now()), i, 21) > 0.5 ? 1 : -1) * c.spec.width * (0.6 + 0.35 * hash(Math.floor(performance.now()), i, 22));
+      grains.emit(x + fx * 0.45 - fy * lane, level + 0.06 + 0.12 * hash(Math.floor(performance.now()), i, 23), -(y + fy * 0.45 + fx * lane), -fx * 2.2, 0, fy * 2.2, { colour: tint.set(0xf4fbff), size: 0.045, life: 0.32, grow: 0.05, alpha: 0.75, spread: 0.06, floor: level });
+    }
     if (turbo && rate(90)) grains.emit(bx - fx * 0.05, level + 0.07 + height, -(by - fy * 0.05), -fx * 1.6 + vx * 0.6, 0.1, fy * 1.6 - vy * 0.6, { colour: tint.set(hash(Math.floor(performance.now()), 3, 9) > 0.5 ? 0xffb43a : 0xff6a2a), size: 0.075, life: 0.22, grow: -0.2, alpha: 0.95, spread: 0.25, floor: level });
   };
 
@@ -902,7 +909,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         car.root.rotation.set(car.slant + over + car.fall, ch, car.tilt, 'YZX');
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
         const hop = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5;
-        animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
+        animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false, dynamic.drafts?.[i] ?? 0);
         if (i === 0) {
           x = cx;
           y = cy;

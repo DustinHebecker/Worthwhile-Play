@@ -79,6 +79,10 @@
   align-items: center;
   gap: 0.35rem;
 }
+.wp-rcr__warn {
+  background: #b3261e;
+  color: #fff;
+}
 .wp-rcr__booster > svg {
   inline-size: 1.6rem;
   block-size: 1.6rem;

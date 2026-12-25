@@ -6,7 +6,7 @@
 import { airborne, type BoosterKind } from './boosters';
 import { carSpec } from './cars';
 import { HZ } from './physics';
-import { COUNTDOWN_TICKS, hasFinished, playerOf, trackById, type CarState, type RaceState } from './rules';
+import { COUNTDOWN_TICKS, hasFinished, playerOf, rocketComing, trackById, type CarState, type RaceState } from './rules';
 import { surfaceAt, trackOn, windowOf, type SurfaceId } from './track';
 
 export type SoundId =
@@ -17,6 +17,7 @@ export type SoundId =
   | 'pickup'
   | `use-${BoosterKind}`
   | 'hit'
+  | 'warn'
   | 'slip'
   | 'stick'
   | 'absorb'
@@ -126,6 +127,7 @@ export function soundsBetween(before: RaceState, after: RaceState): Sound[] {
     const at = i === 0 ? { level: 1, pan: 0 } : heard(me, b.x, b.y);
     for (const [id, level] of carSounds(a, b, other)) if (level * at.level > 0.04) say(id, level * at.level, at.pan);
   });
+  if (after.rockets.length && rocketComing(after) && !rocketComing(before)) say('warn');
   const mine = playerOf(before);
   if (hasFinished(after, me) && !hasFinished(before, mine)) say('finish');
   else if (me.lap > mine.lap && mine.lap > 0) say('lap');

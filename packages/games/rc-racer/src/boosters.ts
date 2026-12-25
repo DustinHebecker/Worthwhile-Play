@@ -76,6 +76,8 @@ export const BUMPER_TICKS = 600;
 /** Fan: a gust that pushes other cars away (m/s, less with distance) and clears what lies on the road around. */
 export const FAN_RADIUS = 1.7;
 export const FAN_PUSH = 3;
+/** On the newer tracks nobody is hit again before this time after a hit is over (the spin included): 1.5 s to get going. */
+export const SAFE_TICKS = 135;
 /** The gust is drawn for so long. */
 export const FAN_TICKS = 18;
 /** Tape: a sticky strip; the first car to cross it keeps 45 % of its speed and drives at half its top speed for 0.8 s. */
@@ -126,10 +128,12 @@ export interface CarBoost {
   bumper?: number;
   stuck?: number;
   gust?: number;
+  /** Ticks left in which no rocket hits it again. */
+  safe?: number;
 }
 
 /** The effects that come and go with their time, and how long each can last. */
-export const TIMED = { spikes: SPIKES_TICKS, bumper: BUMPER_TICKS, stuck: STUCK_TICKS, gust: FAN_TICKS } as const;
+export const TIMED = { spikes: SPIKES_TICKS, bumper: BUMPER_TICKS, stuck: STUCK_TICKS, gust: FAN_TICKS, safe: SAFE_TICKS } as const;
 
 export const NO_BOOST: CarBoost = { held: null, turbo: 0, z: 0, vz: 0, slick: 0, spin: 0 };
 
@@ -333,7 +337,7 @@ export function draftBehind(car: CarBody, o: CarBody): number {
 
 /** Does the rocket hit this car (on the ground, not its own car during the launch grace)? */
 export function rocketHits(r: Rocket, car: CarBody, radius: number, b: CarBoost, index: number): boolean {
-  if (airborne(b) || b.spin > 0) return false;
+  if (airborne(b) || b.spin > 0 || b.safe) return false;
   if (index === r.owner && (r.seeks ? SEEK_TICKS : ROCKET_TICKS) - r.t < OWN_GRACE) return false;
   return Math.hypot(car.x - r.x, car.y - r.y) < radius + ROCKET_RADIUS;
 }
@@ -344,12 +348,12 @@ function used({ bumper: _gone, ...rest }: CarBoost): CarBoost {
 }
 
 /** A rocket hit: the car spins and loses most of its speed, unless a bumper takes it. */
-export function applyHit(car: CarBody, b: CarBoost): CarBoost {
+export function applyHit(car: CarBody, b: CarBoost, paced = false): CarBoost {
   if (b.bumper) return used(b);
   car.vx *= HIT_KEEP;
   car.vy *= HIT_KEEP;
   car.w = SPIN_RATE;
-  return { ...b, spin: SPIN_TICKS, turbo: 0 };
+  return { ...b, spin: SPIN_TICKS, turbo: 0, ...(paced ? { safe: SAFE_TICKS } : {}) };
 }
 
 /** Is a car on the ground over this oil puddle? */

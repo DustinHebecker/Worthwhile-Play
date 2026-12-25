@@ -3,7 +3,7 @@ import { messages } from './messages';
 
 export const metadata: GameMetadata = {
   id: 'rc-racer',
-  stateVersion: 4,
+  stateVersion: 5,
   skills: ['spatial', 'attention', 'planning'],
   typicalMinutes: [2, 10],
   inputMethods: ['pointer', 'touch', 'keyboard'],
