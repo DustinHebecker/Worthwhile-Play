@@ -305,3 +305,15 @@ Trainer and glider come with "Steady", the aerobat with "Helped".
   up by their edges.
 - Pictures of places in the menu are images made once, not hundreds of live SVG parts.
 - `PlaceDef` got `green` (where grass grows), `shelter`, `round` (circle after the last gate where the start is too tight).
+
+## 21. High-rise canyon as built (2026-12-25)
+
+- **Place**: an invented town. Three avenues and three streets between 23 houses of 24 to 66 m, and more of them in the haze. Footbridges of glass, an elevated railway that
+  passes every 38 s, a house over a street, a building site one flies through between the floors, its crane turning, an alley with washing lines,
+  roof gardens. Four small cars, an airship, a cradle for cleaning windows. Nobody is to be seen but the pilot in the park.
+- **A roof with rings** to land on. The figure is called "Spot landing" now, as it counts here and on the aircraft carrier.
+- **Wind**: along the avenues a little stronger, in the streets across less than half, free above the roofs.
+- **Course**: 13 gates round eight corners, rising from 8 to 38 m.
+- **Lost computer pilots**: between houses hardly a gate can be reached from outside. One that has lost its way and would have to go back more than two gates is
+  set down on the way to its gate (`stranded`), as after two mishaps.
+
