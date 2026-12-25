@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BELLY, GEAR } from '../src/contact';
+import { BELLY, GEAR, touch } from '../src/contact';
 import { gearAfter, LOW, onBelly, TRAVEL, type Legs } from '../src/gear';
 import { attitude, length, type Vec3 } from '../src/math';
 import { NO_STICKS, type Assist, type Sticks } from '../src/physics';
 import { riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
-import { gearOf, isValidState, launch, lying, newFlight, step, withAssist, withGear, type FlightState } from '../src/rules';
+import { gearOf, isValidState, launch, lying, newFlight, placeOf, step, withAssist, withGear, type FlightState } from '../src/rules';
 import { soundsBetween } from '../src/sound';
 
 const MOVING = PLANE_IDS.filter((id) => planeOf(id).gear);
@@ -82,6 +82,17 @@ describe('the button', () => {
     expect(soundsBetween(s, withGear(s), 'aircraft').map((x) => x.id)).toEqual(['gear']);
     const t = air('trainer', 'helped');
     expect(soundsBetween(t, { ...t, gear: false }, 'aircraft')).toEqual([]);
+    expect(soundsBetween(s, s, 'aircraft')).toEqual([]);
+    // After a mishap it stands on its wheels again, which is not heard.
+    expect(soundsBetween({ ...s, ...up, phase: 'tumble' }, { ...s, phase: 'held' }, 'aircraft').map((x) => x.id)).not.toContain('gear');
+  });
+  it('is heard softly when it touches down on its belly, once', () => {
+    const s = air('jumbo', 'helped', { p: [-58, 0, 12.1], legs: up });
+    const down = { ...s, ground: true };
+    expect(lying(down)).toBe(true);
+    expect(soundsBetween(s, down, 'aircraft')).toEqual([{ id: 'ground', level: 0.5 }]);
+    expect(soundsBetween(down, down, 'aircraft')).toEqual([]);
+    expect(soundsBetween({ ...s, gear: true, wheels: 1 }, { ...down, gear: true, wheels: 1 }, 'aircraft')).toEqual([]);
   });
 });
 
@@ -131,6 +142,16 @@ describe('a forgotten gear', () => {
       expect(s, plane).toMatchObject({ mishaps: 0 });
       expect(length(s.body.v), plane).toBeGreaterThan(5);
     }
+  });
+  it('rubs harder than wheels, and only on land and with legs that move', () => {
+    const rub = (plane: PlaneId, wheels: number, throttle = 0) => {
+      const s = air(plane, 'helped', { p: [-58, 0, 12] });
+      return (6 - touch(planeOf(plane), { ...s.body, v: [6, 0, 0] }, { ...NO_STICKS, throttle }, placeOf('carrier'), 1 / 120, 0, wheels).body.v[0]) * 120;
+    };
+    for (const throttle of [0, 1]) expect(rub('stealth', 0.4, throttle)).toBeCloseTo(7, 6);
+    expect(rub('stealth', 0.5, 1)).toBeCloseTo(0.5, 6);
+    expect(rub('stealth', 0.5)).toBeCloseTo(2.2, 6);
+    expect(rub('trainer', 0)).toBeCloseTo(2.2, 6);
   });
   it('stops it sooner than wheels do', () => {
     const slide = (legs: Partial<Legs>) => {
