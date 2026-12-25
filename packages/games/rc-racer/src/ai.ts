@@ -7,6 +7,7 @@ import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import type { CarBody, DriveInput } from './physics';
+import { touches, type MoverPart } from './movers';
 import { nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2 } from './track';
 
 export interface DriverSkill {
@@ -53,12 +54,14 @@ export const SKILLS = {
  * Driving input towards a look-ahead point on the track's driving line, shifted sideways by `lane` metres (positive = left of the
  * driving direction; needs the track's tangents), with a speed target from the upcoming curvature.
  */
-export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0): DriveInput {
+export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: CarSpec, track: CompiledTrack, skill: DriverSkill = DEFAULT_SKILL, lane = 0, ahead?: (inTicks: number) => readonly MoverPart[]): DriveInput {
   const m = track.centre.length;
   const part = track.windows && car.nextGate !== undefined ? windowOf(track, car.nextGate) : undefined;
   const i = nearestSample(track, car.x, car.y, part);
   const ti = (i + skill.lookAhead) % m;
   const c = track.path[ti] as readonly [number, number];
+  // On a wide road the drivers spread out.
+  if (lane !== 0 && track.half) lane *= Math.max(1, Math.min(4, (track.half[ti] as number) - 0.4));
   const t = lane !== 0 ? (track.tangent[ti] as readonly [number, number]) : ([1, 0] as const);
   const target = [c[0] - t[1] * lane, c[1] + t[0] * lane] as const;
   const desired = Math.atan2(target[1] - car.y, target[0] - car.x);
@@ -74,10 +77,28 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
   if (track.tilt) for (let j = 1; j <= skill.lookAhead; j++) bank = Math.max(bank, Math.abs(track.tilt[(i + j) % m] as number));
   const lateral = 0.8 * spec.grip * ground * skill.cornerGrip + (bank ? 7 * bank * skill.cornerGrip : 0);
   const cornerSpeed = k > 1e-6 ? Math.sqrt(lateral / k) : Infinity;
-  const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed);
   const speed = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
+  const targetSpeed = Math.min(spec.topSpeed * skill.pace, cornerSpeed, ahead ? clearTo(track, spec, i, speed, ahead) : Infinity);
   if (speed > targetSpeed + 0.3) return { steer, throttle: 0, brake: Math.min(1, (speed - targetSpeed) / 2) };
   return { steer, throttle: speed < targetSpeed ? 1 : 0.3, brake: 0 };
+}
+
+/** How far ahead a driver watches for moving things, in samples, and how much room it wants from them, m. */
+const WATCH = 32;
+const ROOM = 0.18;
+
+/** The speed that keeps a driver clear of whatever will stand or pass on its line by the time it gets there. */
+function clearTo(track: CompiledTrack, spec: CarSpec, i: number, speed: number, ahead: (inTicks: number) => readonly MoverPart[]): number {
+  const m = track.centre.length;
+  for (let j = 3; j <= WATCH; j += 3) {
+    const k = (i + j) % m;
+    const p = track.path[k] as Vec2;
+    const ticks = (j * 6) / Math.max(1.5, speed);
+    // A little earlier or later must do as well.
+    for (const t of [ticks - 8, ticks, ticks + 8])
+      if (ahead(Math.max(0, t)).some((o) => touches(o, track.height[k] as number) && Math.hypot(o.x - p[0], o.y - p[1]) < o.radius + spec.radius + ROOM)) return Math.max(0, (j / 10 - 0.9) * 1.6);
+  }
+  return Infinity;
 }
 
 /** What a computer driver can see when deciding whether to use its booster. */

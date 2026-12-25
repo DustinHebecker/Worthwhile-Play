@@ -3,12 +3,12 @@
  * otherwise bare place. Never offered for new races.
  */
 import { ATTIC } from '../attic';
-import { BATHROOM } from '../bathroom';
-import { BUILDING_SITE } from '../building-site';
+import { BATHROOM_THIRD } from './third/bathroom';
+import { BUILDING_SITE_THIRD } from './third/building-site';
 import { FACTORY } from '../factory';
 import { FIELD } from '../field';
 import { GARDEN } from '../garden';
-import { KIDS_ROOM } from '../kids-room';
+import { KIDS_ROOM_THIRD } from './third/kids-room';
 import { STREET } from '../street';
 import { layTrack, type Plan } from '../../plan';
 import type { TrackDef } from '../../track';
@@ -27,9 +27,9 @@ function second(now: Environment, first: Environment, area: Environment['area'],
   const { border, post, pennants, mark, obstacles, worn } = now.makeshift as Makeshift;
   return {
     ...first,
-    id: `${now.id}-second`,
+    id: `${now.id.replace('-third', '')}-second`,
     area,
-    colours: { ...first.colours, ...(now.id === 'kids-room' ? { ground: 0xc9a06e } : {}) },
+    colours: { ...first.colours, ...(now.id.startsWith('kids-room') ? { ground: 0xc9a06e } : {}) },
     tracks: [{ ...layTrack({ ...plan, pads: [] }), ...on, legacy: true }],
     makeshift: { border, post, pennants, mark, ...(obstacles ? { obstacles } : {}), ...(worn ? { worn } : {}) },
     props: []
@@ -37,7 +37,7 @@ function second(now: Environment, first: Environment, area: Environment['area'],
 }
 
 export const SECOND: readonly Environment[] = [
-  second(KIDS_ROOM, KIDS_ROOM_OLD, { w: 18, d: 13.4, h: 4 }, { id: 'kids-room-2', width: 1.8, gates: 16, pace: 0.82, base: 'floor', start: [4.8, 1.45], corners: [[16.4, 1.45, 1.6], [16.4, 11.4, 1.6], [12.5, 11.4, 1.5], [12.5, 4.4, 1.5], [9, 4.4, 1.5], [9, 11.3, 1.5], [1.6, 11.3, 1.5], [1.6, 7, 1.5], [5.6, 7, 1.4], [5.6, 4.2, 1.35], [1.6, 4.2, 1.35], [1.6, 1.45, 1.35]] }, {
+  second(KIDS_ROOM_THIRD, KIDS_ROOM_OLD, { w: 18, d: 13.4, h: 4 }, { id: 'kids-room-2', width: 1.8, gates: 16, pace: 0.82, base: 'floor', start: [4.8, 1.45], corners: [[16.4, 1.45, 1.6], [16.4, 11.4, 1.6], [12.5, 11.4, 1.5], [12.5, 4.4, 1.5], [9, 4.4, 1.5], [9, 11.3, 1.5], [1.6, 11.3, 1.5], [1.6, 7, 1.5], [5.6, 7, 1.4], [5.6, 4.2, 1.35], [1.6, 4.2, 1.35], [1.6, 1.45, 1.35]] }, {
     surfaces: [{ surface: 'carpet', rect: [0.35, 3.0, 7.1, 8.2] }],
     ramps: [{ sample: 56, length: 1.2, height: 0.15 }],
     profile: [[336, 0], [378, 0.9], [428, 0.9], [484, 0]],
@@ -51,14 +51,14 @@ export const SECOND: readonly Environment[] = [
     obstacles: [{ sample: 528, offset: 0.12, radius: 0.28 }],
     pads: [...pads(22, ['rocket', 'turbo', 'spring']), ...pads(236, ['turbo', 'oil', 'rocket']), ...pads(464, ['oil', 'spring', 'turbo'])]
   }),
-  second(BATHROOM, BATHROOM_OLD, { w: 16.5, d: 13, h: 4 }, { id: 'bathroom-2', width: 1.7, gates: 14, pace: 0.8, base: 'tiles', start: [11.8, 1.5], corners: [[1.6, 1.5, 1.6], [1.6, 11.4, 1.6], [6.2, 11.4, 1.6], [6.2, 4.9, 1.6], [10.4, 4.9, 1.6], [10.4, 11.4, 1.6], [14.9, 11.4, 1.7], [14.9, 1.5, 1.6]] }, {
+  second(BATHROOM_THIRD, BATHROOM_OLD, { w: 16.5, d: 13, h: 4 }, { id: 'bathroom-2', width: 1.7, gates: 14, pace: 0.8, base: 'tiles', start: [11.8, 1.5], corners: [[1.6, 1.5, 1.6], [1.6, 11.4, 1.6], [6.2, 11.4, 1.6], [6.2, 4.9, 1.6], [10.4, 4.9, 1.6], [10.4, 11.4, 1.6], [14.9, 11.4, 1.7], [14.9, 1.5, 1.6]] }, {
     surfaces: [ { surface: 'carpet', rect: [6.9, 3.9, 9.7, 5.9] }, { surface: 'water', rect: [11.4, 10.6, 13.2, 12.2] }, { surface: 'water', rect: [0.8, 8.0, 2.2, 9.3] } ],
     ramps: [{ sample: 52, length: 1.1, height: 0.14 }],
     profile: [[236, 0], [254, 0.36], [262, 0.36], [280, 0]],
     obstacles: [{ sample: 140, offset: 0.1, radius: 0.27 }],
     pads: [...pads(14, ['turbo', 'spring', 'rocket'], 0.47), ...pads(200, ['oil', 'turbo', 'spring'], 0.47), ...pads(364, ['rocket', 'oil', 'turbo'], 0.47)]
   }),
-  second(BUILDING_SITE, BUILDING_SITE_OLD, { w: 18, d: 17, h: 0 }, { id: 'building-site-2', width: 1.8, gates: 16, pace: 0.88, base: 'sand', start: [4.6, 1.6], corners: [[16.3, 1.6, 1.8], [16.3, 6.4, 1.7], [10.6, 6.4, 1.7], [10.6, 10.3, 1.7], [16.3, 10.3, 1.7], [16.3, 15.2, 1.8], [1.7, 15.2, 1.8], [1.7, 10, 1.6], [6.6, 10, 1.6], [6.6, 5.4, 1.6], [1.7, 5.4, 1.6], [1.7, 1.6, 1.5]] }, {
+  second(BUILDING_SITE_THIRD, BUILDING_SITE_OLD, { w: 18, d: 17, h: 0 }, { id: 'building-site-2', width: 1.8, gates: 16, pace: 0.88, base: 'sand', start: [4.6, 1.6], corners: [[16.3, 1.6, 1.8], [16.3, 6.4, 1.7], [10.6, 6.4, 1.7], [10.6, 10.3, 1.7], [16.3, 10.3, 1.7], [16.3, 15.2, 1.8], [1.7, 15.2, 1.8], [1.7, 10, 1.6], [6.6, 10, 1.6], [6.6, 5.4, 1.6], [1.7, 5.4, 1.6], [1.7, 1.6, 1.5]] }, {
     surfaces: [ { surface: 'floor', rect: [2.8, 0.55, 14.6, 2.65] }, { surface: 'floor', rect: [12.2, 5.35, 15.0, 7.45] }, { surface: 'gravel', rect: [9.5, 7.3, 11.9, 9.6] }, { surface: 'floor', rect: [3.4, 14.15, 15.0, 16.25] }, { surface: 'floor', rect: [5.55, 6.2, 7.65, 9.0] } ],
     profile: [[340, 0], [360, 0.42], [378, 0.42], [379, 0]],
     obstacles: [{ sample: 428, offset: -0.12, radius: 0.28 }],

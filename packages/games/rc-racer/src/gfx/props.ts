@@ -271,6 +271,91 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(bar([-w * 0.09, h * 0.97, 0], [w * 0.09, h * 0.97, 0], h * 0.028, 6), 'plain', 0x2f241c);
       return;
     }
+    case 'jersey': {
+      // A concrete barrier: a wide foot, a narrow top.
+      const [f, t] = [d / 2, d * 0.2];
+      const ring = [[-f, 0], [-f, h * 0.18], [-t * 1.5, h * 0.42], [-t, h], [t, h], [t * 1.5, h * 0.42], [f, h * 0.18], [f, 0]] as const;
+      const pos: number[] = [];
+      const x = w / 2;
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const [[z0, y0], [z1, y1]] = [ring[i], ring[i + 1]] as [readonly [number, number], readonly [number, number]];
+        pos.push(-x, y0, z0, x, y0, z0, -x, y1, z1, -x, y1, z1, x, y0, z0, x, y1, z1);
+        for (const e of [-x, x]) pos.push(e, 0, 0, e, y0, z0, e, y1, z1, e, 0, 0, e, y1, z1, e, y0, z0);
+      }
+      b.tris(pos, 'concrete', colour);
+      return;
+    }
+    case 'crawler': {
+      // A chain round two big wheels: its plates, and the rollers inside.
+      const r = h / 2;
+      const long = w - h;
+      const around = 2 * long + Math.PI * h;
+      const n = Math.round(around / 0.32);
+      for (let i = 0; i < n; i++) {
+        const s = (i / n) * around;
+        const [x, y, turn] =
+          s < long ? [s - long / 2, h, 0] : s < long + Math.PI * r ? [long / 2 + Math.sin((s - long) / r) * r, r + Math.cos((s - long) / r) * r, -(s - long) / r] : s < 2 * long + Math.PI * r ? [long / 2 - (s - long - Math.PI * r), 0, 0] : [-long / 2 - Math.sin((s - 2 * long - Math.PI * r) / r) * r, r - Math.cos((s - 2 * long - Math.PI * r) / r) * r, -(s - 2 * long - Math.PI * r) / r];
+        b.add(softBox(0.27, 0.12, d, 0.02), 'metal', i % 2 ? colour : shade(colour, 1.35), { at: [x, y, 0], turn: [0, 0, turn] });
+      }
+      for (const x of [-long / 2, long / 2]) b.add(drum(r * 0.82, d * 0.8, 28), 'plain', 0x565c64, { at: [x, r, 0], turn: [Math.PI / 2, 0, 0] });
+      for (let i = 1; i < 6; i++) b.add(drum(r * 0.34, d * 0.84, 18), 'plain', 0x767d85, { at: [-long / 2 + (long * i) / 6, r * 0.42, 0], turn: [Math.PI / 2, 0, 0] });
+      return;
+    }
+    case 'bucket': {
+      // A digger's bucket lying on the ground, its mouth towards +x: a round back that leans outwards, side plates, teeth.
+      const r = d / 2;
+      const back = w - r;
+      const out = 0.24;
+      const pos: number[] = [];
+      const rim: number[] = [];
+      const wall = (px: number, pz: number, nx: number, nz: number, high: number) => ({ low: [px, 0, pz] as const, top: [px + nx * 0.35 * high, high, pz + nz * 0.35 * high] as const, lowOut: [px + nx * out, 0, pz + nz * out] as const, topOut: [px + nx * (0.35 * high + out), high, pz + nz * (0.35 * high + out)] as const });
+      const n = 26;
+      const posts = [wall(back * 0.9, r, 0, 1, h * 0.34), ...Array.from({ length: n + 1 }, (_, i) => {
+        const a = Math.PI / 2 + (Math.PI * i) / n;
+        return wall(Math.cos(a) * r, Math.sin(a) * r, Math.cos(a), Math.sin(a), h * (0.62 + 0.38 * Math.sin((Math.PI * i) / n)));
+      }), wall(back * 0.9, -r, 0, -1, h * 0.34)];
+      for (let i = 0; i + 1 < posts.length; i++) {
+        const [p, q] = [posts[i], posts[i + 1]] as [(typeof posts)[number], (typeof posts)[number]];
+        for (const [e, f, g, k] of [[p.low, q.low, p.top, q.top], [p.lowOut, q.lowOut, p.topOut, q.topOut]] as const) pos.push(...e, ...f, ...g, ...g, ...f, ...k, ...e, ...g, ...f, ...g, ...k, ...f);
+        rim.push(...p.top, ...q.top, ...p.topOut, ...p.topOut, ...q.top, ...q.topOut);
+      }
+      b.tris(pos, 'gloss', colour);
+      b.tris(rim, 'metal', shade(colour, 0.55));
+      // Ribs round the back, eyes for the arm, the lip and its teeth.
+      for (let i = 3; i < n; i += 5) {
+        const a = Math.PI / 2 + (Math.PI * i) / n;
+        b.add(bar([Math.cos(a) * (r + out), 0.02, Math.sin(a) * (r + out)], [Math.cos(a) * (r + out + 0.3 * h), h * 0.9, Math.sin(a) * (r + out + 0.3 * h)], 0.09, 8), 'metal', shade(colour, 0.6));
+      }
+      for (const z of [-0.42, 0.42]) b.add(softBox(1.5, 1.3, 0.16, 0.03), 'gloss', shade(colour, 0.85), { at: [-r - 0.3, h * 0.92, z], turn: [0, 0, -0.35] });
+      b.add(softBox(0.5, 0.03, d + 0.3, 0.01), 'metal', 0x8d949b, { at: [back * 0.9, 0.006, 0] });
+      for (let i = 0; i < 9; i++) b.add(new BoxGeometry(0.62, 0.05, 0.3), 'metal', 0x4a4f56, { at: [back * 0.9 + 0.5, 0.014, ((i + 0.5) / 9 - 0.5) * d] });
+      return;
+    }
+    case 'toilet': {
+      // A toilet looking along +x: foot, bowl, seat, lid leaning on the cistern.
+      const n = 28;
+      const half = d / 2;
+      b.add(hull([{ x: -w * 0.18, lo: 0, hi: h * 0.46, half: half * 0.45 }, { x: w * 0.1, lo: 0, hi: h * 0.46, half: half * 0.62 }, { x: w * 0.24, lo: 0, hi: h * 0.46, half: half * 0.4, p: 2.2 }], 20), 'gloss', colour);
+      b.within({ at: [w * 0.14, 0, 0], scale: [1.28, 1, 1] }, () => {
+        b.add(turned([[half * 0.5, h * 0.2], [half * 0.86, h * 0.34], [half * 0.95, h * 0.46], [half * 0.6, h * 0.46], [half * 0.45, h * 0.3], [0, h * 0.26]], n), 'gloss', colour);
+        b.add(turned([[half * 0.55, h * 0.465], [half * 0.98, h * 0.465], [half, h * 0.485], [half * 0.98, h * 0.505], [half * 0.55, h * 0.505], [half * 0.55, h * 0.465]], n), 'gloss', shade(colour, 0.94));
+        b.add(drum(half * 0.5, 0.01, n), 'water', 0x8ec9de, { at: [0, h * 0.32, 0] });
+      });
+      b.add(softBox(w * 0.2, h * 0.46, d, 0.05), 'gloss', colour, { at: [-w * 0.4, h * 0.72, 0] });
+      b.add(softBox(w * 0.23, h * 0.05, d * 1.05, 0.03), 'gloss', shade(colour, 0.97), { at: [-w * 0.4, h * 0.975, 0] });
+      b.add(softBox(w * 0.08, h * 0.02, d * 0.2, 0.01), 'metal', 0xc7ccd1, { at: [-w * 0.4, h, 0] });
+      b.within({ at: [-w * 0.22, h * 0.52, 0], turn: [0, 0, 1.72] }, () => b.add(drum(half * 0.95, 0.06, n), 'gloss', shade(colour, 0.98), { at: [half, 0, 0], scale: [1.1, 1, 1] }));
+      return;
+    }
+    case 'basin': {
+      // A wash basin on its column, the tap at −x.
+      b.add(turned([[d * 0.24, 0], [d * 0.2, h * 0.06], [d * 0.13, h * 0.3], [d * 0.15, h * 0.72], [d * 0.24, h * 0.82]], 24), 'gloss', colour);
+      b.within({ scale: [w / d, 1, 1] }, () => b.add(turned([[0, h * 0.78], [d * 0.3, h * 0.8], [d * 0.47, h * 0.9], [d * 0.5, h], [d * 0.42, h], [d * 0.36, h * 0.92], [0, h * 0.87]], 32), 'gloss', colour));
+      b.add(drum(d * 0.035, h * 0.24, 14), 'metal', 0xd5dadd, { at: [-w * 0.42, h * 1.1, 0] });
+      b.add(bar([-w * 0.42, h * 1.2, 0], [-w * 0.12, h * 1.16, 0], d * 0.03, 12), 'metal', 0xd5dadd);
+      for (const s of [-1, 1]) b.add(drum(d * 0.05, h * 0.06, 14), 'gloss', s < 0 ? 0xd9534f : 0x3f7fc0, { at: [-w * 0.42, h * 1.03, s * d * 0.16] });
+      return;
+    }
     case 'pumpkin': {
       const r = w / 2;
       const ribs = 9;
@@ -316,7 +401,14 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
 }
 
 export function addProps(b: Batch, props: readonly Prop[]): void {
-  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, 0] }, () => put(b, p, i * 13 + 7)));
+  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, p.pitch ?? 0] }, () => put(b, p, i * 13 + 7)));
+}
+
+/** How far beside the road a point lies, m (negative on it). */
+function apartFrom(track: CompiledTrack, x: number, y: number): number {
+  const i = nearestSample(track, x, y);
+  const c = track.centre[i] as readonly [number, number];
+  return Math.hypot(c[0] - x, c[1] - y) - (track.half[i] as number);
 }
 
 /** Strewn things, beside the road only (leaves also on it): the same places every time. */
@@ -328,8 +420,10 @@ export function addScatter(b: Batch, env: Environment, track: CompiledTrack, sha
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
       const x = -margin + hash(tries, 20 + k, 3) * (w + 2 * margin);
       const y = -margin + hash(tries, 40 + k, 5) * (d + 2 * margin);
-      const c = track.centre[nearestSample(track, x, y)] as readonly [number, number];
-      if (Math.hypot(c[0] - x, c[1] - y) < track.width / 2 + 0.1) continue;
+      const near = nearestSample(track, x, y);
+      const c = track.centre[near] as readonly [number, number];
+      if (Math.hypot(c[0] - x, c[1] - y) < (track.half[near] as number) + 0.1) continue;
+      if (track.ways.some((o) => apartFrom(o.track, x, y) < 0.1)) continue;
       if (env.props.some((p) => p.h > 0.05 && Math.abs(p.x - x) < p.w / 2 && Math.abs(p.y - y) < p.d / 2)) continue;
       i++;
       const turn = hash(tries, 60 + k, 7) * Math.PI * 2;

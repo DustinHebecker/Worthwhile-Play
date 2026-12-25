@@ -37,6 +37,13 @@ const TRUNK = 0x6b4a2f;
 /** One prop as a simple body with a light top and a darker front. */
 function body(p: Prop): Part[] {
   const z = p.z ?? 0;
+  if (p.pitch) {
+    // Something that leans: its front from end to end.
+    const [ux, uy] = [Math.cos(p.rot ?? 0) * Math.cos(p.pitch) * (p.w / 2), Math.sin(p.rot ?? 0) * Math.cos(p.pitch) * (p.w / 2)];
+    const uz = Math.sin(p.pitch) * (p.w / 2);
+    const end = (s: number, up: number): V3 => [p.x + ux * s - Math.sin(p.pitch ?? 0) * up * Math.cos(p.rot ?? 0), p.y + uy * s, z + uz * s + up * Math.cos(p.pitch ?? 0)];
+    return [{ near: -p.y + z * 0.4 + 1, el: () => path(poly(end(-1, 0), end(1, 0), end(1, p.h), end(-1, p.h)), tone(p.colour, 0.9)) }];
+  }
   const lying = p.axis !== undefined;
   // Turned things stand on their turned footprint, drawn upright.
   const c = Math.abs(Math.cos(p.rot ?? 0));
@@ -78,7 +85,6 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   const def = place.tracks.find((t) => t.id === id);
   const { area, colours, makeshift } = place;
   const m = track.centre.length;
-  const half = track.width / 2;
   const decks = (makeshift?.decks ?? []).map((d) => {
     const from = sampleOf(def?.points ?? [], d.from);
     const to = sampleOf(def?.points ?? [], d.to);
@@ -96,7 +102,8 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const mid = i + PIECE / 2;
     if (track.pit[mid % m]) continue;
     const deck = deckAt(mid);
-    const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -half), point(i + PIECE, half)];
+    const [half, next] = [track.half[i % m] as number, track.half[(i + PIECE) % m] as number];
+    const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -next), point(i + PIECE, next)];
     const high = Math.max(a[2], b[2], c[2], d[2]);
     const y = Math.min(a[1], b[1], c[1], d[1]);
     const colour = deck?.colour ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? colours.road;

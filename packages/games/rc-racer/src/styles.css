@@ -104,6 +104,11 @@
 .wp-rcr__map-road {
   stroke: rgb(28 32 38 / 82%);
 }
+.wp-rcr__map-area {
+  fill: rgb(28 32 38 / 82%);
+  fill-rule: evenodd;
+  stroke: none;
+}
 .wp-rcr__map-start {
   stroke: #fff;
 }
