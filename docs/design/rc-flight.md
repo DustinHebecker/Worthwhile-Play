@@ -292,3 +292,16 @@ Trainer and glider come with "Steady", the aerobat with "Helped".
   elevator as buttons that change them. The throttle bar has its name above it.
 - **Floats** (`PlaneSpec.floats`): water carries them, with the same limits for a hard landing as wheels on land. Water brakes a fast float more than a slow one.
 - Slow course checks are one file per place (`race-<place>.slow.test.ts`), so that they run side by side; a test makes sure none is missing.
+
+## 20. Factory halls as built (2026-12-25)
+
+- **Place**: two large halls of brick and steel with a yard between them. The big one (100 × 56 m, 22 m to the roof, 28 below its raised middle) has columns in
+  two rows, trusses, a crane that goes up and down, presses and tanks at the sides, and a hole in the roof to climb out of. The long one (130 × 44 m) has
+  shelves and a small truck that drives round. Doors at the ends and towards the yard, all with yellow frames. Outside a chimney, round tanks, silos, wagons.
+- One can land on the roofs. Inside there is no wind (`PlaceDef.shelter`). The course of 12 gates leads through both halls and ends above the roof.
+- **A gate inside a hall** cannot be reached from above. A computer pilot that missed one flies to the last gate before it that can (`entryOf`) and follows the line
+  through the door from there.
+- **Speed**: a tick with four aircraft took 0.50 ms with 1,350 things, now 0.16 ms: things are sorted by their extent instead of a ball around them, decks are looked
+  up by their edges.
+- Pictures of places in the menu are images made once, not hundreds of live SVG parts.
+- `PlaceDef` got `green` (where grass grows), `shelter`, `round` (circle after the last gate where the start is too tight).

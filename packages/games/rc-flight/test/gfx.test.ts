@@ -2,10 +2,10 @@ import { Box3, Mesh, MeshBasicMaterial, type Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
-import { addGround, addPilot, addPlants, addThings } from '../src/gfx/scenery';
+import { addGround, addPilot, addPlants, addStrips, addThings } from '../src/gfx/scenery';
 import { length, sub, type Vec3 } from '../src/math';
 import { distanceTo } from '../src/solids';
-import { bridges } from '../src/places/bridges';
+import { PLACE_IDS, placeOf } from '../src/rules';
 import { PLANE_IDS, planeOf } from '../src/planes';
 
 const flat = new MeshBasicMaterial();
@@ -24,13 +24,15 @@ const built = (fill: (b: Batch) => void): Group => {
 
 describe('scenery', () => {
   it('stays within its budget of triangles', () => {
-    const all = (rich: boolean) => triangles(built((b) => (addGround(b, bridges, rich), addThings(b, bridges.things, rich), addPlants(b, bridges, rich), addPilot(b, bridges))));
-    expect(all(false)).toBeLessThan(90_000);
-    expect(all(true)).toBeLessThan(260_000);
+    for (const place of PLACE_IDS.map(placeOf)) {
+      const all = (rich: boolean) => triangles(built((b) => (addGround(b, place, rich), addThings(b, place.things, rich), addStrips(b, place, rich), addPlants(b, place, rich), addPilot(b, place))));
+      expect(all(false), place.id).toBeLessThan(90_000);
+      expect(all(true), place.id).toBeLessThan(260_000);
+    }
   });
-  it('draws bridges where one hits them', () => {
+  it.each(PLACE_IDS)('draws %s where one hits it', (id) => {
     // Every corner drawn for an arch, a box or a bar lies on (or within a hand of) its solid.
-    for (const t of bridges.things.filter((x) => !x.draw)) {
+    for (const t of placeOf(id).things.filter((x) => !x.draw)) {
       const g = built((b) => addThings(b, [t], true));
       g.traverse((o) => {
         if (!(o instanceof Mesh)) return;

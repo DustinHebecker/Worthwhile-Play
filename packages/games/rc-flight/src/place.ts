@@ -1,6 +1,6 @@
 /** A place as data (pure): ground, solids, wind, and what is only drawn. */
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
-import { boundOf, distanceTo, normalAt, type Box, type Solid } from './solids';
+import { boundOf, distanceTo, extentOf, normalAt, type Box, type Solid } from './solids';
 import type { Gate } from './course';
 import type { Look } from '@wp/scene3d/textures';
 
@@ -48,6 +48,12 @@ export interface PlaceDef {
   readonly sea?: true;
   /** Middle of the rings on a deck in which one is asked to land. */
   readonly target?: Vec3;
+  /** Where grass grows, if not everywhere on land. */
+  readonly green?: (x: number, y: number) => boolean;
+  /** Share of the wind that reaches a point, 0 … 1: walls and streets. */
+  readonly shelter?: (p: Vec3) => number;
+  /** Middle of the wide circle flown after the last gate, if the start is no free place for it. */
+  readonly round?: Vec3;
   /** Mean wind and gust strength, m/s. */
   readonly wind: Vec3;
   readonly gust: number;
@@ -66,22 +72,28 @@ export interface PlaceDef {
   readonly start: { readonly p: Vec3; readonly h: number };
 }
 
+/** A thing that stands still, with its extent: most of what is near in the plan is far above or below. */
+interface Fixed {
+  readonly thing: Thing;
+  readonly box: ReturnType<typeof extentOf>;
+}
 interface Entry {
   readonly thing: Thing;
   readonly at: Vec3;
   readonly r: number;
 }
 const CELL = 12;
-const cache = new WeakMap<PlaceDef, { readonly all: readonly Entry[]; readonly cells: ReadonlyMap<string, readonly Entry[]> }>();
+const cache = new WeakMap<PlaceDef, { readonly all: readonly Fixed[]; readonly cells: ReadonlyMap<string, readonly Fixed[]> }>();
 /** Solids by squares of the ground plan, so that only what is near is looked at. */
 function indexOf(place: PlaceDef) {
   const known = cache.get(place);
   if (known) return known;
-  const all = place.things.filter((t) => !t.soft).map((thing) => ({ thing, ...boundOf(thing.solid) }));
-  const cells = new Map<string, Entry[]>();
+  const all = place.things.filter((t) => !t.soft).map((thing): Fixed => ({ thing, box: extentOf(thing.solid) }));
+  const cells = new Map<string, Fixed[]>();
   for (const e of all) {
-    const [i0, i1] = [Math.floor((e.at[0] - e.r - REACH) / CELL), Math.floor((e.at[0] + e.r + REACH) / CELL)];
-    const [j0, j1] = [Math.floor((e.at[1] - e.r - REACH) / CELL), Math.floor((e.at[1] + e.r + REACH) / CELL)];
+    const [[x0, x1], [y0, y1]] = e.box;
+    const [i0, i1] = [Math.floor((x0 - REACH) / CELL), Math.floor((x1 + REACH) / CELL)];
+    const [j0, j1] = [Math.floor((y0 - REACH) / CELL), Math.floor((y1 + REACH) / CELL)];
     for (let i = i0; i <= i1; i++)
       for (let j = j0; j <= j1; j++) {
         const key = `${i},${j}`;
@@ -118,8 +130,9 @@ export interface Near {
 export function nearest(place: PlaceDef, p: Vec3, seconds = 0): Near | null {
   let best: Near | null = null;
   for (const e of indexOf(place).cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? []) {
-    const far = length(sub(p, e.at)) - e.r;
-    if (far > (best?.d ?? REACH)) continue;
+    const reach = best?.d ?? REACH;
+    const [[x0, x1], [y0, y1], [z0, z1]] = e.box;
+    if (p[2] < z0 - reach || p[2] > z1 + reach || p[0] < x0 - reach || p[0] > x1 + reach || p[1] < y0 - reach || p[1] > y1 + reach) continue;
     const d = distanceTo(e.thing.solid, p);
     if (d < (best?.d ?? REACH)) best = { d, normal: () => normalAt(e.thing.solid, p) };
   }
@@ -151,11 +164,24 @@ export function nearestMover(place: PlaceDef, p: Vec3, seconds: number, than: Ne
   return best;
 }
 
-const deckLists = new WeakMap<PlaceDef, readonly Box[]>();
-function decksOf(place: PlaceDef): readonly Box[] {
+interface Deck {
+  readonly box: Box;
+  /** Extent in the plan, height of the top, cosine and sine of its turn. */
+  readonly x: readonly [number, number];
+  readonly y: readonly [number, number];
+  readonly top: number;
+  readonly c: number;
+  readonly n: number;
+}
+const deckLists = new WeakMap<PlaceDef, readonly Deck[]>();
+function decksOf(place: PlaceDef): readonly Deck[] {
   let list = deckLists.get(place);
   if (!list) {
-    list = place.things.flatMap((t) => (t.deck && t.solid.kind === 'box' ? [t.solid] : []));
+    list = place.things.flatMap(({ deck, solid: box }) => {
+      if (!deck || box.kind !== 'box') return [];
+      const [x, y] = extentOf(box);
+      return [{ box, x, y, top: box.at[2] + box.half[2], c: Math.cos(box.yaw ?? 0), n: Math.sin(box.yaw ?? 0) }];
+    });
     deckLists.set(place, list);
   }
   return list;
@@ -165,12 +191,10 @@ const STEP = 0.25;
 /** Height of the deck under a point, if there is one. */
 export function deckAt(place: PlaceDef, x: number, y: number, z: number): number | null {
   let top: number | null = null;
-  for (const b of decksOf(place)) {
-    const [dx, dy] = [x - b.at[0], y - b.at[1]];
-    const [c, n] = [Math.cos(b.yaw ?? 0), Math.sin(b.yaw ?? 0)];
-    if (Math.abs(dx * c + dy * n) > b.half[0] || Math.abs(dy * c - dx * n) > b.half[1]) continue;
-    const h = b.at[2] + b.half[2];
-    if (z >= h - STEP && h > (top ?? -Infinity)) top = h;
+  for (const d of decksOf(place)) {
+    if (z < d.top - STEP || d.top <= (top ?? -Infinity) || x < d.x[0] || x > d.x[1] || y < d.y[0] || y > d.y[1]) continue;
+    const [dx, dy] = [x - d.box.at[0], y - d.box.at[1]];
+    if (Math.abs(dx * d.c + dy * d.n) <= d.box.half[0] && Math.abs(dy * d.c - dx * d.n) <= d.box.half[1]) top = d.top;
   }
   return top;
 }
@@ -198,5 +222,6 @@ export function windAt(place: PlaceDef, p: Vec3, seconds: number, seed: number):
   const lift = 0.5 * Math.sin(seconds * 0.93 + a * 1.7 + p[0] * 0.05);
   const mean = length(place.wind) || 1;
   const w = scale(place.wind, (0.4 + 0.6 * high) * (1 + (place.gust / mean) * g));
-  return [w[0], w[1], w[2] + place.gust * lift * high * 0.6];
+  const open = place.shelter?.(p) ?? 1;
+  return [w[0] * open, w[1] * open, (w[2] + place.gust * lift * high * 0.6) * open];
 }

@@ -102,3 +102,18 @@ export function moved(s: Solid, p: Vec3, h: number): Solid {
   if (s.kind === 'bar') return { ...s, a: at(s.a), b: at(s.b) };
   return s.kind === 'box' || s.kind === 'gable' ? { ...s, at: at(s.at), yaw: (s.yaw ?? 0) + h } : { ...s, at: at(s.at) };
 }
+
+/** Its extent along x, y and z: [from, to] each. Turned boxes and roofs get the extent of their corners. */
+export function extentOf(s: Solid): readonly [readonly [number, number], readonly [number, number], readonly [number, number]] {
+  if (s.kind === 'bar') {
+    const side = (i: 0 | 1 | 2) => [Math.min(s.a[i], s.b[i]) - s.r, Math.max(s.a[i], s.b[i]) + s.r] as const;
+    return [side(0), side(1), side(2)];
+  }
+  const [x, y, z] = s.at;
+  if (s.kind === 'ball') return [[x - s.r, x + s.r], [y - s.r, y + s.r], [z - s.r, z + s.r]];
+  const yaw = s.kind === 'arches' ? 0 : (s.yaw ?? 0);
+  const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+  const [hx, hy, hz] = s.half;
+  const [ex, ey] = [hx * c + hy * n, hx * n + hy * c];
+  return [[x - ex, x + ex], [y - ey, y + ey], s.kind === 'gable' ? [z, z + hz] : [z - hz, z + hz]];
+}

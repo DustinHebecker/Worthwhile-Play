@@ -439,7 +439,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     viewIcon.setAttribute('aria-label', cameraBtn.textContent);
     viewIcon.title = cameraBtn.textContent;
     helpBtn.textContent = helpName();
-    helpBtn.hidden = state.phase === 'finished';
+    // While the panel over the picture offers it, it is not shown twice.
+    helpBtn.hidden = state.phase === 'finished' || state.phase === 'ready' || paused;
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
     soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
     pauseIcon.hidden = !canPause() || paused;

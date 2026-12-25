@@ -1,3 +1,4 @@
+import { entryOf } from '../src/pilot';
 import { describe, expect, it } from 'vitest';
 import { gateAxis } from '../src/course';
 import { add, dot, length, sub, type Vec3 } from '../src/math';
@@ -14,8 +15,12 @@ describe('approach to a missed gate', () => {
   it('is a circle that is free, inside the area, and leads into the axis of its gate', () => {
     for (const id of PLACE_IDS) {
       const at = placeOf(id);
-      at.course.forEach((g, i) => {
+      at.course.forEach((_, n) => {
+        // A gate in a hall is reached through the door before it.
+        const i = entryOf(at, n);
+        const g = at.course[i]!;
         const c = approachOf(at, i);
+        expect(c.open, `${id} ${n + 1}`).toBe(true);
         expect(approachOf(at, i)).toBe(c);
         const from = add(g.p, gateAxis(g), -c.run);
         const r = Math.hypot(from[0] - c.at[0], from[1] - c.at[1]);

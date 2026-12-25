@@ -9,6 +9,6 @@ it('draws every place and aircraft from finite numbers, without files', () => {
     expect(svg.outerHTML).not.toMatch(/NaN|Infinity|undefined|href/);
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.childElementCount).toBeGreaterThan(3);
-    expect(svg.childElementCount).toBeLessThan(900);
+    expect(svg.childElementCount).toBeLessThan(1200);
   }
 });

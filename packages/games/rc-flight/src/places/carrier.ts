@@ -6,6 +6,7 @@ import type { Gate } from '../course';
 import { RINGS } from '../figures';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
+import { along, ball, bar, box } from './build';
 
 /** Height of the flight deck; floor and ceiling of the hall below it, m. The bow points east. */
 export const DECK = 12;
@@ -31,15 +32,6 @@ const PLATING = { look: 'asphalt', colour: 0x7f888c, deck: true } as const;
 const DARK = { look: 'gloss', colour: 0x24384a, soft: true } as const;
 const STEEL = { look: 'metal', colour: 0x8d979d } as const;
 const ROCK = { look: 'gravel', colour: 0x9c8f7c } as const;
-const box = (paint: Omit<Thing, 'solid'>, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], yaw?: number): Thing => ({
-  ...paint,
-  solid: { kind: 'box', at: [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], half: [(x[1] - x[0]) / 2, (y[1] - y[0]) / 2, (z[1] - z[0]) / 2], ...(yaw ? { yaw } : {}) }
-});
-const bar = (paint: Omit<Thing, 'solid'>, a: Vec3, b: Vec3, r: number): Thing => ({ ...paint, solid: { kind: 'bar', a, b, r } });
-const ball = (paint: Omit<Thing, 'solid'>, at: Vec3, r: number): Thing => ({ ...paint, solid: { kind: 'ball', at, r } });
-
-/** A stretch in equal pieces: plates of a ship, and near and far ends sort well in its picture. */
-const along = (from: number, to: number, n: number): (readonly [number, number])[] => Array.from({ length: n }, (_, i) => [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n]);
 
 function ship(): Thing[] {
   const { floor, top, half, from, to } = HALL;

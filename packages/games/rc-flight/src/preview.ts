@@ -74,7 +74,8 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const far = Math.max(2, depthOf(round.at));
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
-    if (seen < 0.8 || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    // Nor what stands under a roof.
+    if (place.shelter?.(round.at) === 0 || seen < 1.2 || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -134,7 +135,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   }
   for (const s of place.strips ?? []) {
     const [a, b] = [s.points[0]!, s.points[s.points.length - 1]!];
-    if (s.z === undefined || s.dash) continue;
+    if (s.z === undefined || s.dash || place.shelter?.([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1]) === 0) continue;
     const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => (v / Math.hypot(b[0] - a[0], b[1] - a[1])) * (s.width / 2)) as [number, number];
     const flat: Vec3[] = [[a[0] - uy, a[1] + ux, s.z], [b[0] - uy, b[1] + ux, s.z], [b[0] + uy, b[1] - ux, s.z], [a[0] + uy, a[1] - ux, s.z]];
     if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });

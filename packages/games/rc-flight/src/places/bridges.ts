@@ -7,6 +7,7 @@ import { lineOf, type Gate } from '../course';
 import { clamp, length, sub, type Vec3 } from '../math';
 import { noise } from '@wp/scene3d/textures';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
+import { tree } from './build';
 import { houses } from './village';
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -148,9 +149,7 @@ function trees(): Thing[] {
     // Room for the course.
     if (line.some((p) => length(sub(p, [x, y, Math.min(p[2], z + size * 3)])) < size + 5.5)) continue;
     left--;
-    out.push({ ...WOOD, solid: { kind: 'bar', a: [x, y, z - 0.4], b: [x, y, z + size * 1.6], r: 0.16 + size * 0.05 } });
-    if (fir) for (const [h, r] of [[1.1, 0.75], [1.9, 0.55], [2.6, 0.34]] as const) out.push({ look: 'foliage', colour: [0x3f6b3c, 0x4a7746, 0x37603e, 0x55804a][tone] as number, draw: 'fir', solid: { kind: 'ball', at: [x, y, z + size * h], r: size * r } });
-    else out.push({ look: 'foliage', colour: [0x6f9a3f, 0x83a848, 0x5f8d3d, 0x94a94a][tone] as number, draw: 'crown', solid: { kind: 'ball', at: [x, y, z + size * 2.1], r: size } });
+    out.push(...tree([x, y, z], size, fir, tone));
   }
   return out;
 }
