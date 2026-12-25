@@ -233,3 +233,24 @@ to the end; all pilots come home with every aircraft at every skill, and quicker
 - The ceiling of the bridges is 80 m instead of 50.
 - **Tests**: vertical climb and dive for every aircraft, pull-out over water from 30 to 70 m, rolling while climbing vertically, help per mode and
   in flight.
+
+## 17. Behind the bridges as built (2026-12-25)
+
+The owner: "Erweiterte die Brückenkarte gerne noch etwas. Z.b. mit etwas gebauten im Hinterland, einem Zug der regelmäßig über eine Brücke fährt
+und ähnliches".
+
+- **Place**: a village with a church, fields, a farm with barn and silo, roads between the bridges, a station. The stone bridge carries a railway
+  that comes out of a tunnel and vanishes in another. All own design.
+- **The train**, a small steam engine with three coaches, crosses every 46 s, once each way; the first about ten seconds after the throw. It
+  whistles before the viaduct, is heard from near and can be hit. A **balloon** rises and sinks behind the village, a **motor boat** circles on the river.
+- **Movers** (`PlaceDef.movers`) are a function of the flight's clock and nothing else. So a saved flight finds the train where it was, the pause stops
+  it, it waits for the first throw, and the save format is unchanged.
+- **Setting back** looks four seconds ahead: if anything that moves would come near the free spot or the first way from it, the aircraft starts up to
+  20 m higher, else at the field.
+- **Decks** (`Thing.deck`) are boxes one can land on: the roads of all three bridges and the platform.
+- **Strips** are flat things on the ground (roads, fields, rails), `soft` things are only drawn (smoke, windows).
+- **Course, edition 3**: the gate at the viaduct lies above the train, its neighbours moved a little. Same number and order, so old saves stay valid.
+  Best times of edition 2 are kept but not compared.
+- The assistance does not mind the train, as it does not mind trees.
+- **Tests**: `movers.test.ts` (timetable, hits, whistle, nobody set back in front of the train, landing on a bridge); a real save of the published
+  version 3 at a spot where a house stands now loads and flies its race to the end.

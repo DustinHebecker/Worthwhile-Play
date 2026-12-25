@@ -32,7 +32,14 @@ export interface Arches {
   /** Middle (y), radius and height of the centre of each opening's round top (world). */
   readonly openings: readonly { readonly y: number; readonly r: number; readonly z: number }[];
 }
-export type Solid = Box | Ball | Bar | Arches;
+/** A roof: a prism with its ridge along its own x. `at` is the middle of its base, `half` = half length, half width, height. */
+export interface Gable {
+  readonly kind: 'gable';
+  readonly at: Vec3;
+  readonly half: Vec3;
+  readonly yaw?: number;
+}
+export type Solid = Box | Ball | Bar | Arches | Gable;
 
 const boxDistance = (x: number, y: number, z: number, h: Vec3): number => {
   const [dx, dy, dz] = [Math.abs(x) - h[0], Math.abs(y) - h[1], Math.abs(z) - h[2]];
@@ -40,7 +47,7 @@ const boxDistance = (x: number, y: number, z: number, h: Vec3): number => {
   return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(dx, dy, dz), 0);
 };
 
-/** Distance from a point to a solid's surface, m. For `arches` it is a lower bound near the edges of openings. */
+/** Distance from a point to a solid's surface, m. For `arches` and `gable` it is a lower bound near edges. */
 export function distanceTo(s: Solid, p: Vec3): number {
   if (s.kind === 'ball') return length(sub(p, s.at)) - s.r;
   if (s.kind === 'bar') {
@@ -53,6 +60,13 @@ export function distanceTo(s: Solid, p: Vec3): number {
   if (s.kind === 'box') {
     const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
     return boxDistance(x * c + y * n, y * c - x * n, z, s.half);
+  }
+  if (s.kind === 'gable') {
+    const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+    const [hx, hy, high] = s.half;
+    const across = Math.abs(y * c - x * n);
+    // The farthest of its planes: a lower bound of the distance beside edges, exact beside faces.
+    return Math.max(Math.abs(x * c + y * n) - hx, (across * high + (z - high) * hy) / Math.sqrt(high * high + hy * hy), -z);
   }
   let d = boxDistance(x, y, z, s.half);
   for (const o of s.openings) {
@@ -79,4 +93,12 @@ export function boundOf(s: Solid): { readonly at: Vec3; readonly r: number } {
   if (s.kind === 'ball') return s;
   if (s.kind === 'bar') return { at: scale(add(s.a, s.b), 0.5), r: length(sub(s.a, s.b)) / 2 + s.r };
   return { at: s.at, r: length(s.half) };
+}
+
+/** The same solid elsewhere: turned by `h` about the upright axis and moved by `p`. Arches keep their direction. */
+export function moved(s: Solid, p: Vec3, h: number): Solid {
+  const [c, n] = [Math.cos(h), Math.sin(h)];
+  const at = (q: Vec3): Vec3 => [p[0] + q[0] * c - q[1] * n, p[1] + q[0] * n + q[1] * c, p[2] + q[2]];
+  if (s.kind === 'bar') return { ...s, a: at(s.a), b: at(s.b) };
+  return s.kind === 'box' || s.kind === 'gable' ? { ...s, at: at(s.at), yaw: (s.yaw ?? 0) + h } : { ...s, at: at(s.at) };
 }

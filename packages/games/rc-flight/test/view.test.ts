@@ -289,7 +289,7 @@ describe('timed flight', () => {
     expect(document.activeElement).toBe(m.q('again'));
     expect(m.calls.renders).toBeGreaterThan(drawn + 60);
     expect(m.instance.serialize()).toEqual(s);
-    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': s.gates[12] });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@3/glider': s.gates[12] });
   });
   it('compares with the best time and keeps the better one', () => {
     const m = mount();
@@ -299,7 +299,7 @@ describe('timed flight', () => {
     m.q('continue-flight')!.click();
     m.frames(RESUME_SECONDS * 60 + 200);
     expect(m.q('result')!.textContent).toContain(`Your best time here: ${formatClock(first)}`);
-    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': first });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@3/glider': first });
   });
 });
 

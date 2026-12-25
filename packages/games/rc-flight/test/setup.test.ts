@@ -34,10 +34,10 @@ describe('best times', () => {
   const flown = (time: number): FlightState => ({ ...newFlight({ seed: 1, mode: 'timed' }), phase: 'finished', clock: time, gates: placeOf('bridges').course.map((_, i, all) => time - all.length + 1 + i) });
   it('keep the quickest whole flight per place and aircraft', () => {
     const one = withTime({}, flown(3000));
-    expect(one).toEqual({ 'bridges@2/trainer': 3000 });
+    expect(one).toEqual({ 'bridges@3/trainer': 3000 });
     expect(withTime(one, flown(3000))).toBe(one);
     expect(withTime(one, flown(3100))).toBe(one);
-    expect(withTime(one, flown(2900))).toEqual({ 'bridges@2/trainer': 2900 });
+    expect(withTime(one, flown(2900))).toEqual({ 'bridges@3/trainer': 2900 });
     expect(bestOf(one, { place: 'bridges', plane: 'trainer' })).toBe(3000);
     expect(bestOf(one, { place: 'bridges', plane: 'glider' })).toBeNull();
   });
@@ -58,7 +58,7 @@ describe('best times', () => {
     expect(readBest({ 'bridges/stunt': 0 })).toEqual({});
   });
   it('read only what they can be', () => {
-    expect(readBest({ 'bridges@2/trainer': 12, 'bridges@2/glider': -1, 'bridges@2/aerobat': '5', 'moon/jet': 4 })).toEqual({ 'bridges@2/trainer': 12 });
+    expect(readBest({ 'bridges@3/trainer': 12, 'bridges@3/glider': -1, 'bridges@3/aerobat': '5', 'moon/jet': 4 })).toEqual({ 'bridges@3/trainer': 12 });
     expect(readBest([1])).toEqual({});
     // Flown before the first gate moved.
     expect(readBest({ 'bridges/trainer': 3000 })).toEqual({});

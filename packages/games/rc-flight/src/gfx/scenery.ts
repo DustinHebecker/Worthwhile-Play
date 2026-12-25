@@ -2,7 +2,7 @@
 import type { BufferGeometry} from 'three';
 import { BoxGeometry, Color, ExtrudeGeometry, Shape } from 'three';
 import { clamp } from '../math';
-import type { PlaceDef } from '../place';
+import { floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike } from '@wp/scene3d/batch';
 import { hash, noise } from '@wp/scene3d/textures';
@@ -65,8 +65,8 @@ export function smoothGround(g: BufferGeometry, place: PlaceDef): void {
   }
 }
 
-export function addThings(b: Batch, place: PlaceDef, rich: boolean): void {
-  place.things.forEach((t, k) => {
+export function addThings(b: Batch, things: readonly Thing[], rich: boolean): void {
+  things.forEach((t, k) => {
     const s = t.solid;
     if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
     else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
@@ -74,6 +74,7 @@ export function addThings(b: Batch, place: PlaceDef, rich: boolean): void {
       const at = [s.at[0], s.at[2], -s.at[1]] as const;
       const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
       if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
+      else if (!t.draw && !t.soft) b.add(ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
       else {
         b.add(clump(s.r * 0.84, k, rich ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
         // Smaller lumps make a crown of it.
@@ -84,6 +85,16 @@ export function addThings(b: Batch, place: PlaceDef, rich: boolean): void {
           b.add(clump(r, k + i, rich ? 2 : 1, 0.2), t.look, mix(t.colour, 0xd6d86a, hash(k, i, 4) * 0.22), { at: [at[0] + Math.cos(a) * out * 0.9, at[1] + (hash(k, i, 3) - 0.45) * s.r * 0.9, at[2] + Math.sin(a) * out * 0.9] }, shade);
         }
       }
+    } else if (s.kind === 'gable') {
+      const [hx, hy, high] = s.half;
+      const roof = new Shape();
+      roof.moveTo(-hy, 0);
+      roof.lineTo(hy, 0);
+      roof.lineTo(0, high);
+      const g = new ExtrudeGeometry(roof, { depth: hx * 2, bevelEnabled: false });
+      g.translate(0, 0, -hx);
+      g.rotateY(Math.PI / 2);
+      b.add(g, t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
     } else {
       const [hx, hy, hz] = s.half;
       const [y0, y1, z0, z1] = [s.at[1] - hy, s.at[1] + hy, s.at[2] - hz, s.at[2] + hz];
@@ -117,6 +128,50 @@ export function addThings(b: Batch, place: PlaceDef, rich: boolean): void {
   });
 }
 
+/** To the left at a point of a line, long enough that both pieces meet without a gap. */
+function mitre(points: Strip['points'], i: number): readonly [number, number] {
+  const left = (k: number): readonly [number, number] => {
+    const [[x0, y0], [x1, y1]] = [points[k]!, points[k + 1]!];
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    return [-(y1 - y0) / long, (x1 - x0) / long];
+  };
+  const [a, b] = [left(Math.max(0, i - 1)), left(Math.min(points.length - 2, i))];
+  const k = 1 + a[0] * b[0] + a[1] * b[1];
+  return [(a[0] + b[0]) / k, (a[1] + b[1]) / k];
+}
+
+/** Roads, fields and rails: bands that follow the ground a hand above it. */
+export function addStrips(b: Batch, place: PlaceDef, rich: boolean): void {
+  for (const s of place.strips ?? []) {
+    const pos: number[] = [];
+    let run = 0;
+    const over = rich ? 0.1 : 0.16;
+    for (let i = 0; i + 1 < s.points.length; i++) {
+      const [[x0, y0], [x1, y1]] = [s.points[i]!, s.points[i + 1]!];
+      const long = Math.hypot(x1 - x0, y1 - y0);
+      const [m0, m1] = [mitre(s.points, i), mitre(s.points, i + 1)];
+      const n = Math.max(1, Math.round(long / (s.dash ?? (s.z === undefined ? 2 : long))));
+      // Wide fields in several lanes, so that they lie on uneven ground.
+      const lanes = s.z === undefined ? Math.max(1, Math.round(s.width / 3)) : 1;
+      for (let k = 0; k < n; k++, run++) {
+        if (s.dash && run % 2) continue;
+        const [a, c] = [(k / n) * long, ((k + 1) / n) * long];
+        for (let j = 0; j < lanes; j++) {
+          const corner = (along: number, side: number): [number, number, number] => {
+            const t = along / long;
+            const [x, y] = [x0 + (x1 - x0) * t + (m0[0] * (1 - t) + m1[0] * t) * side, y0 + (y1 - y0) * t + (m0[1] * (1 - t) + m1[1] * t) * side];
+            return [x, (s.z ?? Math.max(place.water, place.ground(x, y))) + (s.z === undefined ? over : 0.03), -y];
+          };
+          const [l, r] = [-s.width / 2 + ((j + 1) / lanes) * s.width, -s.width / 2 + (j / lanes) * s.width];
+          const [p, q, u, v] = [corner(a, r), corner(c, r), corner(a, l), corner(c, l)];
+          pos.push(...p, ...q, ...u, ...u, ...q, ...v);
+        }
+      }
+    }
+    b.tris(pos, s.look, s.colour);
+  }
+}
+
 /** Tufts of grass, reeds at the water and flowers: single triangles, more of them where one flies low. */
 export function addPlants(b: Batch, place: PlaceDef, rich: boolean): void {
   const n = rich ? 9000 : 2600;
@@ -142,8 +197,8 @@ export function addPlants(b: Batch, place: PlaceDef, rich: boolean): void {
 
 /** The pilot with the transmitter, at the edge of the field. Faces the middle of the place. */
 export function addPilot(b: Batch, place: PlaceDef): void {
-  const [x, y] = place.pilot;
-  b.within({ at: [x, place.ground(x, y), -y], turn: [0, Math.atan2(-y, -x), 0] }, () => {
+  const [x, y, z] = pilotAt(place);
+  b.within({ at: [x, z, -y], turn: [0, Math.atan2(-y, -x), 0] }, () => {
     for (const s of [-1, 1]) {
       b.add(bar([0, 0.08, s * 0.11], [0, 0.82, s * 0.09], 0.075, 10), 'fabric', 0x3d4c66);
       b.add(softBox(0.27, 0.1, 0.11, 0.04), 'rubber', 0x5b4033, { at: [0.05, 0.05, s * 0.11] });
@@ -159,13 +214,14 @@ export function addPilot(b: Batch, place: PlaceDef): void {
   });
   // A bench with a second model's box, the pole of the wind sock.
   const [bx, by] = [x - 3, y - 4];
-  b.within({ at: [bx, place.ground(bx, by), -by] }, () => {
+  b.within({ at: [bx, floorAt(place, bx, by, z + 1), -by] }, () => {
     b.add(softBox(1.8, 0.06, 0.7, 0.02), 'wood', 0xa97d4f, { at: [0, 0.75, 0] });
     for (const [u, v] of [[-0.8, -0.25], [0.8, -0.25], [-0.8, 0.25], [0.8, 0.25]] as const) b.add(bar([u, 0, v], [u, 0.74, v], 0.03), 'wood', 0x8a6340);
     b.add(softBox(0.45, 0.26, 0.3, 0.02), 'plywood', 0xd8b47c, { at: [0.45, 0.91, 0] });
     b.add(drum(0.05, 0.16, 12), 'metal', 0xb24b3a, { at: [-0.4, 0.86, 0.1] });
   });
   const [sx, sy] = sockAt(place);
-  b.add(bar([sx, place.ground(sx, sy), -sy], [sx, place.ground(sx, sy) + 4, -sy], 0.04), 'gloss', 0xf2efe6);
+  const foot = floorAt(place, sx, sy, z + 1);
+  b.add(bar([sx, foot, -sy], [sx, foot + 4, -sy], 0.04), 'gloss', 0xf2efe6);
 }
 export const sockAt = (place: PlaceDef): readonly [number, number] => [place.pilot[0] - 2, place.pilot[1] + 9];

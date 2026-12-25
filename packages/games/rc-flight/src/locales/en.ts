@@ -88,7 +88,7 @@ export const en = {
   'option.off': 'off',
   'menu.place': 'Place',
   'place.bridges': 'Bridges',
-  'place.bridges.about': 'A river valley with three crossings: under the arches, through the steel truss, between the cables.',
+  'place.bridges.about': 'A river valley with three crossings: under the arches, through the steel truss, between the cables. Behind it a village, and a small train passes by.',
   'menu.start': 'To the flying field',
   'menu.assist': 'Help',
   'assist.steady': 'Steady',
