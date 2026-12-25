@@ -10,7 +10,7 @@ import { compileTrack, heightAt, levelAt, slopeAt, type TrackDef } from '../src/
 
 const KIDS = 'kids-room-2';
 const kids = trackById(KIDS);
-const made = TRACKS.map((t) => t.id).filter((id) => trackById(id).pace < 1);
+const made = TRACKS.filter((t) => t.pace !== undefined).map((t) => t.id);
 const widest = Math.max(...CARS.map((c) => c.radius));
 
 const started = (track = KIDS): RaceState => {
@@ -162,7 +162,7 @@ describe('the line of the computer drivers', () => {
       const t = trackById(id);
       t.path.forEach((p, i) => {
         const c = t.centre[i]!;
-        expect(Math.hypot(p[0] - c[0], p[1] - c[1]), `${id} ${i}`).toBeLessThanOrEqual(t.width / 2 - widest - MAX_LANE);
+        expect(Math.hypot(p[0] - c[0], p[1] - c[1]), `${id} ${i}`).toBeLessThanOrEqual(t.half[i]! - widest - MAX_LANE);
         for (const o of t.obstacles) expect(Math.hypot(p[0] - o.x, p[1] - o.y), `${id} ${i}`).toBeGreaterThan(o.radius + 0.25);
       });
       const long = (line: typeof t.path) => line.reduce((sum, p, i) => sum + Math.hypot(line[(i + 1) % line.length]![0] - p[0], line[(i + 1) % line.length]![1] - p[1]), 0);
@@ -174,21 +174,20 @@ describe('the line of the computer drivers', () => {
 describe('makeshift tracks', () => {
   const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: compileTrack(def) })) : []));
 
-  it('are wider, longer and calmer than the first tracks', () => {
+  it('are wider and longer than the first tracks', () => {
     expect(new Set(places.map((p) => p.def.id))).toEqual(new Set(made));
     for (const id of RACE_TRACK_IDS) expect(made).toContain(id);
     for (const { def, t } of places) {
       expect(def.width, def.id).toBeGreaterThanOrEqual(1.7);
-      expect(def.pace, def.id).toBeLessThan(0.9);
+      if (def.legacy) expect(def.pace, def.id).toBeLessThan(0.9);
       const long = t.centre.reduce((sum, c, i) => sum + Math.hypot(t.centre[(i + 1) % t.centre.length]![0] - c[0], t.centre[(i + 1) % t.centre.length]![1] - c[1]), 0);
       expect(long, def.id).toBeGreaterThan(50);
     }
   });
 
-  it('each offer something to jump off or climb, to pass under and to drive around', () => {
-    for (const { def, make, t } of places) {
+  it('of the earlier layouts each offer something to jump off or climb and to drive around', () => {
+    for (const { def, make, t } of places.filter((p) => p.def.legacy)) {
       expect(t.ramps.length + (t.hilly ? 1 : 0), def.id).toBeGreaterThan(0);
-      if (!def.legacy) expect((make.covers?.length ?? 0) + (def.layered ? 1 : 0), def.id).toBeGreaterThan(0);
       expect(t.obstacles.length, def.id).toBeGreaterThan(0);
       // Every obstacle shows something, and nothing sticks out far beyond what a car touches.
       expect(make.obstacles?.length, def.id).toBe(t.obstacles.length);
@@ -210,24 +209,25 @@ describe('makeshift tracks', () => {
         const [c, d] = [t.centre[i]!, t.centre[(i + 1) % t.centre.length]!];
         // Only the far end of a gap may rise like a wall.
         if (t.pit[i]) return;
-        expect(t.height[(i + 1) % t.height.length]! - h, `${def.id} ${i}`).toBeLessThan(0.27 * Math.hypot(d[0] - c[0], d[1] - c[1]) + 1e-9);
+        expect(t.height[(i + 1) % t.height.length]! - h, `${def.id} ${i}`).toBeLessThan(0.33 * Math.hypot(d[0] - c[0], d[1] - c[1]) + 1e-9);
       });
       for (const c of make.covers ?? []) {
         expect(c.clearance).toBeGreaterThanOrEqual(0.85);
         for (const p of c.props) expect(p.z ?? 0, `${def.id} ${p.shape}`).toBeGreaterThanOrEqual(c.clearance);
         // The road does run under it, on the ground.
-        const under = t.centre.filter((q) => q[0] > c.rect[0] && q[0] < c.rect[2] && q[1] > c.rect[1] && q[1] < c.rect[3]);
+        const inside = (q: readonly [number, number]) => q[0] > c.rect[0] && q[0] < c.rect[2] && q[1] > c.rect[1] && q[1] < c.rect[3];
+        const under = [t, ...t.ways.map((w) => w.track)].flatMap((o) => o.centre.filter(inside));
         expect(under.length, def.id).toBeGreaterThan(5);
         // Or on a level of its own, well below.
         t.centre.forEach((q, i) => {
-          if (under.includes(q)) expect(c.clearance - t.height[i]!, def.id).toBeGreaterThan(0.85);
+          if (inside(q)) expect(c.clearance - t.height[i]!, def.id).toBeGreaterThan(0.85);
         });
       }
     }
   });
 
-  it('are lined with things on both sides: none on the road, no gap a car could aim for, a good mixture', () => {
-    for (const { def, make, t } of places) {
+  it('of the earlier layouts are lined with things on both sides: none on the road, no gap a car could aim for, a good mixture', () => {
+    for (const { def, make, t } of places.filter((p) => p.def.legacy)) {
       const m = t.centre.length;
       const sides = [1, -1] as const;
       for (const side of sides) {

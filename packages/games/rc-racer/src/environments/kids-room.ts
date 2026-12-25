@@ -9,7 +9,8 @@ import type { BorderItem, Environment, Prop } from './types';
  * trains really run, and over the bed, whose mattress throws every car up. No banked bend, no water. Who dares drives under the bed
  * instead of over it: shorter, but narrow, dark and full of forgotten boxes (see docs/design/rc-racer.md §34).
  */
-const BED = [8.2, 15.3, 23.2, 19.5] as const;
+/** Where the bed's legs stand: clear of the way under it. */
+const LEGS = [10.4, 15.35, 20.7, 19.5] as const;
 /** The railway: a round of rails through the two loops of the eight, a train every fifteen seconds or so at each crossing. */
 const RAILS: readonly Vec2[] = along([[5.4, 4.75, 1.2], [21.4, 4.75, 1.2], [21.4, 13.85, 1.2], [5.4, 13.85, 1.2]]);
 const TRAIN = [
@@ -90,11 +91,11 @@ export const KIDS_ROOM: Environment = {
         [2.7, 6.9, 2],
         [2.7, 2.4, 2]
       ],
-      widths: [[[9, 2.4], 3.4], [[20, 2.4], 3.4], [[24.6, 5], 2.6], [[12, 10.14], 2.4], [[2.7, 14.2], 2.5], [[4.6, 17.4], 2.6], [[8.4, 17.4], 3], [[23, 17.4], 3.2], [[25, 13.6], 2.8], [[12, 8.46], 2.4], [[4, 6.9], 2.6]],
+      widths: [[[9, 2.4], 3.4], [[20, 2.4], 3.4], [[24.6, 5], 2.6], [[12, 10.14], 2.4], [[2.7, 14.2], 2.5], [[4.6, 17.4], 2.6], [[8.4, 17.4], 3], [[23, 17.4], 3], [[25, 13.6], 2.8], [[12, 8.46], 2.4], [[4, 6.9], 2.6]],
       // A pile of books up to the bed; at its end the mattress simply stops.
       heights: [[[4.6, 17.4], 0], [[8.4, 17.4], 0.95], [[23, 17.4], 0.95], [[23, 17.4], 0]],
       kicks: [[[11.2, 17.4], 1.7], [[15, 17.4], 2], [[18.8, 17.4], 1.7]],
-      open: [[[9, 17.4], [23.3, 17.4], -1], [[4.4, 2.4], [22.6, 2.4], 0], [[22.9, 6.9], [17.6, 6.9], 0], [[9, 11.7], [4.4, 11.7], -1], [[22.9, 11.7], [17.6, 11.7], 0], [[9, 6.9], [4.4, 6.9], 0]],
+      open: [[[9, 17.4], [23.3, 17.4], -1], [[4.4, 2.4], [22.6, 2.4], 1], [[22.9, 6.9], [17.6, 6.9], 0], [[9, 11.7], [4.4, 11.7], -1], [[22.9, 11.7], [17.6, 11.7], 0], [[9, 6.9], [4.4, 6.9], 0]],
       floors: [[[9, 2.4], [2.7, 13.8], 'floor'], [[25, 13.8], [8.8, 2.4], 'floor']],
       obstacles: [[[17.6, 2.4], 0.35, 0.42]],
       movers: [
@@ -142,12 +143,12 @@ export const KIDS_ROOM: Environment = {
     ...tower(7.2, 9.3, [0x2f9e5a, 0xd23c3c, 0xe8b020, 0x2f7fd1]),
     ...tower(19.6, 9.3, [0x2f7fd1, 0xe8b020, 0x2f9e5a]),
     // The bed: legs, frame, head and foot board, pillow, blanket hanging down.
-    ...legs(BED, 0.62, 0.24, { colour: 0x7a5a3c, look: 'wood' }),
+    ...legs(LEGS, 0.62, 0.24, { colour: 0x7a5a3c, look: 'wood' }),
     { shape: 'box', x: 7.98, y: 17.4, z: 0.2, w: 0.14, d: 0.3, h: 0.1, colour: 0x8a6a4a, look: 'wood' },
     { shape: 'box', x: 15.7, y: 19.5, z: 0.3, w: 15.2, d: 0.14, h: 1.7, colour: 0x8a6a4a, look: 'wood' },
-    { shape: 'box', x: 20.6, y: 18.95, z: 0.96, w: 2.6, d: 0.6, h: 0.34, colour: 0xffffff, look: 'fabric' },
-    { shape: 'box', x: 12.2, y: 19, z: 0.96, w: 2, d: 0.5, h: 0.3, colour: 0xf3c9d2, look: 'fabric' },
-    { shape: 'teddy', x: 16.4, y: 19, z: 0.96, w: 0.8, d: 0.6, h: 1, colour: 0xd9c3a0, rot: -1.6 },
+    { shape: 'box', x: 20.6, y: 19.21, z: 0.96, w: 2.6, d: 0.5, h: 0.34, colour: 0xffffff, look: 'fabric' },
+    { shape: 'box', x: 12.2, y: 19.21, z: 0.96, w: 2, d: 0.5, h: 0.3, colour: 0xf3c9d2, look: 'fabric' },
+    { shape: 'teddy', x: 16.4, y: 19.23, z: 0.96, w: 0.56, d: 0.5, h: 0.72, colour: 0xd9c3a0, rot: -1.6 },
     ...group(KIDS_ROOM_THIRD.props, [19.3, 15.1, 22, 15.6], [2.2, 19.75], 1),
     { shape: 'window', x: 6, y: 20.06, z: 2.2, w: 3.2, d: 0.08, h: 2, colour: 0xdff0fb, look: 'wood' },
     { shape: 'window', x: 27.56, y: 9, z: 1.6, w: 0.08, d: 3.4, h: 2.2, colour: 0xdff0fb, look: 'wood' },

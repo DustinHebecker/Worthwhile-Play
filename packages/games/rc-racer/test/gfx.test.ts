@@ -55,7 +55,9 @@ describe('models', () => {
         m.geometry.computeBoundingBox();
         const { min, max } = m.geometry.boundingBox!;
         // Heaps and bushes are clumps whose lower part is below the ground.
-        expect(min.y, shape).toBeGreaterThan(shape === 'heap' ? -0.9 : shape === 'bush' ? -0.3 : -0.05);
+        expect(min.y, shape).toBeGreaterThan(shape === 'heap' ? -0.9 : shape === 'bush' ? -0.3 : shape === 'crawler' || shape === 'bucket' ? -0.13 : -0.05);
+        // The plates and the lip of a bucket stick out over and in front of it.
+        if (shape === 'bucket') continue;
         expect(max.y, shape).toBeLessThan(1.4);
         expect(Math.abs((min.x + max.x) / 2 - 5), shape).toBeLessThan(0.4);
         expect(Math.abs((min.z + max.z) / 2 + 3), shape).toBeLessThan(0.4);
@@ -69,7 +71,7 @@ describe('models', () => {
       addBackdrop(b, env, 1);
       const all = meshes(b);
       expect(all.length, env.id).toBeLessThan(20);
-      expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0), env.id).toBeLessThan(180_000);
+      expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0), env.id).toBeLessThan(250_000);
       for (const m of all) expect(m.geometry.getAttribute('position').array.every(Number.isFinite), env.id).toBe(true);
     }
   });

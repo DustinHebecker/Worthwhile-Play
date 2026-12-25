@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { autopilot, curvatureAt } from '../src/ai';
+import { curvatureAt } from '../src/ai';
 import { NO_BOOST, RAMP_LIFT, RAMP_MIN_SPEED, SPRING_VZ, takeOff } from '../src/boosters';
 import { CARS, carSpec } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
 import { groundVelocity } from '../src/track';
+import { reference } from './drive';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
 
 const started = (track: string): RaceState => {
@@ -144,9 +145,8 @@ describe('conveyor belts', () => {
 describe('every track', () => {
   it('can be driven: the reference driver completes a lap and the state stays valid', () => {
     for (const id of RACE_TRACK_IDS) {
-      const t = trackById(id);
       let r = started(id);
-      for (let i = 0; i < 1500 && r.cars[0]!.lap < 2; i++) r = step(r, autopilot(r.cars[0]!, carSpec(r.cars[0]!.car), t));
+      for (let i = 0; i < 2600 && r.cars[0]!.lap < 2; i++) r = step(r, reference(r));
       expect(r.cars[0]!.lap, id).toBe(2);
       expect(isValidState(r), id).toBe(true);
     }

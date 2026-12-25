@@ -63,6 +63,11 @@ export function outline(corners: Plan['corners']): Vec2[] {
     const lb = Math.hypot(qx - x, qy - y);
     const a = [(px - x) / la, (py - y) / la] as const;
     const b = [(qx - x) / lb, (qy - y) / lb] as const;
+    // A corner on a straight line bends nothing.
+    if (Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-9) {
+      cuts.push([0, lb]);
+      return [[x, y] as Vec2];
+    }
     const angle = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
     const cut = r / Math.tan(angle / 2);
     if (cut > Math.min(la, lb)) throw new Error(`corner ${i}: radius ${r} does not fit`);

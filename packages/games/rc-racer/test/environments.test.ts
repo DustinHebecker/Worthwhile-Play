@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
-import { ENVIRONMENTS } from '../src/environments';
+import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
 
-/** Distance from point (px, py) to an axis-aligned rectangle centred at (x, y) with size w × d (0 inside). */
-const rectDistance = (px: number, py: number, x: number, y: number, w: number, d: number): number =>
-  Math.hypot(Math.max(0, Math.abs(px - x) - w / 2), Math.max(0, Math.abs(py - y) - d / 2));
+/** Heights between which a prop fills the air over a point, or null beside it. Round things count as round, leaning ones lean. */
+function under(p: Prop, x: number, y: number): { readonly low: number; readonly high: number } | null {
+  const [c, s] = [Math.cos(p.rot ?? 0), Math.sin(p.rot ?? 0)];
+  const pitch = p.pitch ?? 0;
+  const [u, v] = [(x - p.x) * c + (y - p.y) * s, -(x - p.x) * s + (y - p.y) * c];
+  const z = p.z ?? 0;
+  if (p.shape === 'bucket') {
+    // Open towards +x; its shell stands round the road and leans outwards.
+    const r = Math.hypot(u, v);
+    return u < 0 && r > p.d / 2 && r < p.d / 2 + 0.24 ? { low: 0, high: p.h } : null;
+  }
+  const w = p.w * Math.cos(pitch);
+  if (Math.abs(u) > w / 2 || Math.abs(v) > p.d / 2) return null;
+  if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
+  // Of a tree only the trunk stands in anybody's way.
+  if (p.shape === 'tree' && Math.hypot(u, v) > p.w * 0.12) return null;
+  const lift = pitch ? u * Math.tan(pitch) : 0;
+  return { low: z + lift, high: z + lift + p.h / Math.cos(pitch) };
+}
 
 describe('environments', () => {
   it('have unique ids and unique track ids', () => {
@@ -28,27 +44,30 @@ describe('environments', () => {
     }
   });
 
-  it('keep every prop off the road and its barrier (footprint, rotation ignored with a margin)', () => {
+  it('keep every prop off the road, its barrier and every other way round', () => {
     const inTheWay = new Set<string>();
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks) {
-        const t = compileTrack(def);
-        for (const p of env.props) {
-          const margin = (p.rot ? Math.max(p.w, p.d) * 0.25 : 0) + 0.04;
-          t.centre.forEach((c, i) => {
-            // Nobody drives through a gap, and a film of water or a painted key is no obstacle.
-            if (t.pit[i] || (p.z ?? 0) + p.h < 0.025 || rectDistance(c[0], c[1], p.x, p.y, p.w, p.d) > def.width) return;
-            const g = t.tangent[i]!;
-            for (let k = -6; k <= 6; k++) {
-              const off = (k / 6) * (def.width / 2 + 0.06);
-              const [x, y] = [c[0] - g[1] * off, c[1] + g[0] * off];
-              if (rectDistance(x, y, p.x, p.y, p.w + margin, p.d + margin) > 0) continue;
-              // Below a raised road (a table and what stands under it) or well above the road is not in the way.
-              const level = levelAt(t, i, 0);
-              const [low, high] = [p.z ?? 0, (p.z ?? 0) + p.h];
-              if (!((level > 0 && high <= level + 0.025) || low >= level + 0.85)) inTheWay.add(`${def.id} ${p.shape} at ${p.x}, ${p.y}`);
+        const main = compileTrack(def);
+        for (const { t, from, to } of [{ t: main, from: 0, to: main.centre.length }, ...main.ways.map((w) => ({ t: w.track, from: w.from, to: w.to }))]) {
+          for (const p of env.props) {
+            const reach = Math.hypot(p.w, p.d) / 2;
+            for (let i = from; i < to; i++) {
+              const [c, g, half] = [t.centre[i]!, t.tangent[i]!, t.half[i]!];
+              // Nobody drives through a gap, and a film of water or a painted key is no obstacle.
+              // A hose lies across the road where it makes the cars hop.
+              if (p.axis && p.h < 0.13 && t.ramps.some((r) => r.kick && Math.abs(r.sample - i) < 8)) continue;
+              if (t.pit[i] || (p.z ?? 0) + p.h < 0.034 || Math.hypot(c[0] - p.x, c[1] - p.y) > reach + half + 0.1) continue;
+              for (let k = -6; k <= 6; k++) {
+                const off = (k / 6) * (half + 0.03);
+                const at = under(p, c[0] - g[1] * off, c[1] + g[0] * off);
+                if (!at) continue;
+                // Below a raised road (a table and what stands under it) or well above the road is not in the way.
+                const [level, side] = [levelAt(t, i, 0), levelAt(t, i, off)];
+                if (!((side > 0 && at.high <= side + (def.legacy ? 0.25 : 0.03)) || at.low >= level + 0.8)) inTheWay.add(`${t.id} ${p.shape} at ${p.x}, ${p.y}`);
+              }
             }
-          });
+          }
         }
       }
     }
@@ -58,19 +77,25 @@ describe('environments', () => {
   it('keep every prop inside the area', () => {
     for (const env of ENVIRONMENTS) {
       for (const p of env.props) {
-        expect(p.x - p.w / 2).toBeGreaterThanOrEqual(0);
-        expect(p.y - p.d / 2).toBeGreaterThanOrEqual(0);
-        expect(p.x + p.w / 2).toBeLessThanOrEqual(env.area.w);
-        expect(p.y + p.d / 2).toBeLessThanOrEqual(env.area.d);
+        // Turned and leaning things by their real outline; a street or a ditch may lead on out of an open place.
+        const [c, s] = [Math.abs(Math.cos(p.rot ?? 0)), Math.abs(Math.sin(p.rot ?? 0))];
+        const long = p.w * Math.cos(p.pitch ?? 0);
+        const [w, d] = [long * c + p.d * s, long * s + p.d * c];
+        const spare = env.area.h > 0 ? 1e-6 : 5;
+        const where = `${env.id} ${p.shape} ${p.x}, ${p.y}`;
+        expect(p.x - w / 2, where).toBeGreaterThanOrEqual(-spare);
+        expect(p.y - d / 2, where).toBeGreaterThanOrEqual(-spare);
+        expect(p.x + w / 2, where).toBeLessThanOrEqual(env.area.w + spare);
+        expect(p.y + d / 2, where).toBeLessThanOrEqual(env.area.d + spare);
       }
     }
   });
 
-  it('give every surface a colour and put carpet on part of the kids-room track', () => {
-    for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of def.surfaces ?? []) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface]).toBeDefined();
+  it('give every surface a colour; under the bed lies dust', () => {
+    for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of [...(def.surfaces ?? []), ...(def.legacy ? [] : (def.floors ?? []))]) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface], `${def.id} ${s.surface}`).toBeDefined();
     const t = compileTrack(ENVIRONMENTS[0]!.tracks[0]!);
-    const kinds = new Set(t.centre.map((c) => surfaceAt(t, c[0], c[1])));
-    expect(kinds).toEqual(new Set(['floor', 'carpet']));
+    expect(new Set(t.ways[0]!.track.floors.map((f) => f.surface))).toContain('dust');
+    expect(surfaceAt(t, t.centre[40]![0], t.centre[40]![1])).toBe('floor');
   });
 });
 
@@ -97,10 +122,10 @@ describe('surfaces', () => {
       for (const def of env.tracks.filter((t) => !t.legacy)) {
         const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface), ...(def.floors ?? []).map((p) => p.surface)]);
         kinds.delete('floor');
-        expect(kinds.size + (def.belts ?? []).length, def.id).toBeGreaterThan(0);
+        expect(kinds.size + (def.belts ?? []).length + (def.movers ?? []).length, def.id).toBeGreaterThan(0);
         const t = compileTrack(def);
         expect(t.pads.length, def.id).toBeGreaterThanOrEqual(6);
-        padPositions(t, t.pads).forEach((_, k) => expect(Math.abs(t.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(def.width / 2));
+        padPositions(t, t.pads).forEach((_, k) => expect(Math.abs(t.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(t.half[t.pads[k]!.sample]!));
         // The start/finish line has a straight run-up for the grid: no bend within 1 m behind it.
         for (let i = 1; i <= 10; i++) expect(curvatureAt(t, t.centre.length - i), def.id).toBeLessThan(0.2);
       }

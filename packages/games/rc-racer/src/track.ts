@@ -440,9 +440,10 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
   const gateSample = gateAt ? gateAt({ centre }) : Array.from({ length: def.gates }, (_, g) => Math.floor((g * m) / def.gates));
   const gates: Segment[] = [];
   for (const i of gateSample) {
-    const l = at(left, i);
-    const r = at(right, i);
-    gates.push({ ax: l[0], ay: l[1], bx: r[0], by: r[1] });
+    const [l, r, t] = [at(left, i), at(right, i), at(tangent, i)];
+    // Where a wide verge can be driven on, the gate reaches over it.
+    const [u, v] = [openLeft[i] ? (def.verge ?? 0) : 0, openRight[i] ? (def.verge ?? 0) : 0];
+    gates.push({ ax: l[0] - t[1] * u, ay: l[1] + t[0] * u, bx: r[0] + t[1] * v, by: r[1] - t[0] * v });
   }
   // Around the stretch before the next gate: three gates back (room to be set back), one gate on.
   const windows = def.layered ? windowsOf(gateSample, walls, m) : undefined;
@@ -603,9 +604,10 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
   const b = [main, ...tracks].map((t) => t.bounds);
   return {
     ...dress(main, 0),
-    risky: main.risky || tracks.some((t) => t.risky),
+    // Where ways part, a car can always end up beside its own.
+    risky: true,
     hilly: main.hilly || tracks.some((t) => t.hilly),
-    ways: lines.map((l, k) => ({ ...l, track: { ...(tracks[k] as CompiledTrack), risky: main.risky || (tracks[k] as CompiledTrack).risky, hilly: main.hilly || (tracks[k] as CompiledTrack).hilly } })),
+    ways: lines.map((l, k) => ({ ...l, track: { ...(tracks[k] as CompiledTrack), risky: true, hilly: main.hilly || (tracks[k] as CompiledTrack).hilly } })),
     bounds: { minX: Math.min(...b.map((o) => o.minX)), minY: Math.min(...b.map((o) => o.minY)), maxX: Math.max(...b.map((o) => o.maxX)), maxY: Math.max(...b.map((o) => o.maxY)) }
   };
 }

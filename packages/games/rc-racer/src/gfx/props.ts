@@ -324,7 +324,7 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       // Ribs round the back, eyes for the arm, the lip and its teeth.
       for (let i = 3; i < n; i += 5) {
         const a = Math.PI / 2 + (Math.PI * i) / n;
-        b.add(bar([Math.cos(a) * (r + out), 0.02, Math.sin(a) * (r + out)], [Math.cos(a) * (r + out + 0.3 * h), h * 0.9, Math.sin(a) * (r + out + 0.3 * h)], 0.09, 8), 'metal', shade(colour, 0.6));
+        b.add(bar([Math.cos(a) * (r + out), 0.12, Math.sin(a) * (r + out)], [Math.cos(a) * (r + out + 0.3 * h), h * 0.9, Math.sin(a) * (r + out + 0.3 * h)], 0.09, 8), 'metal', shade(colour, 0.6));
       }
       for (const z of [-0.42, 0.42]) b.add(softBox(1.5, 1.3, 0.16, 0.03), 'gloss', shade(colour, 0.85), { at: [-r - 0.3, h * 0.92, z], turn: [0, 0, -0.35] });
       b.add(softBox(0.5, 0.03, d + 0.3, 0.01), 'metal', 0x8d949b, { at: [back * 0.9, 0.006, 0] });

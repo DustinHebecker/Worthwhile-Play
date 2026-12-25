@@ -43,31 +43,32 @@ export const BATHROOM: Environment = {
       pace: 0.95,
       base: 'tiles',
       layered: true,
-      start: [17, 2.6],
+      start: [18.6, 2.6],
       corners: [
         [27.2, 2.6, 2.4],
         [27.2, 15.5, 2.5],
         [3, 15.5, 2.3],
         [3, 2.6, 2.3],
-        [9.4, 2.6, 2.1],
-        [9.4, 8.6, 2.1],
-        [15.2, 8.6, 2.1],
-        [15.2, 2.6, 2.1]
+        [9.4, 2.6, 2.45],
+        [9.4, 8.6, 2.45],
+        [15.2, 8.6, 2.45],
+        [15.2, 2.6, 2.45]
       ],
-      widths: [[[17.4, 2.6], 3.2], [[24, 2.6], 3.4], [[27.2, 6], 3.6], [[27.2, 10.4], 2.8], [[23.4, 15.5], 3.6], [[20, 15.5], 4.8], [[9.4, 15.5], 4.8], [[7, 15.5], 3.4], [[3, 13], 2.8], [[3, 8], 3], [[6, 2.6], 2.8], [[9.4, 5.6], 2.6], [[12.2, 8.6], 2.8], [[15.2, 5.6], 2.6]],
-      heights: [[[27.2, 7.4], 0], [[27.2, 11.6], RIM], [[23.6, 15.5], RIM], [[20.4, 15.5], 0.2], [[10.6, 15.5], 0.2], [[7.4, 15.5], RIM], [[6.4, 15.5], RIM], [[6.4, 15.5], 0]],
+      widths: [[[18.6, 2.6], 3.2], [[24, 2.6], 3.4], [[27.2, 6], 3.6], [[27.2, 10.4], 2.8], [[23.4, 15.5], 3.6], [[20, 15.5], 4.8], [[9.4, 15.5], 4.8], [[7, 15.5], 3.4], [[3, 13], 2.8], [[3, 8], 3], [[6, 2.6], 2.8], [[9.4, 5.6], 2.6], [[12.2, 8.6], 2.8], [[15.2, 5.6], 2.6]],
+      heights: [[[27.2, 7.4], 0], [[27.2, 11.6], RIM], [[23.6, 15.5], RIM], [[20.4, 15.5], 0.2], [[11, 15.5], 0.2], [[7.4, 15.5], 0.94], [[6.4, 15.5], 0.94], [[6.4, 15.5], 0]],
       bowls: [[[22.6, 15.5], [8.2, 15.5], 0.44]],
       open: [[[27.2, 11.4], [24.6, 15.5], 1], [[6.8, 15.5], [6, 15.5], 0]],
-      flows: [[[21.4, 15.5], [10, 15.5], 1.5], [[9.4, 7], [14.6, 8.6], -1.3]],
-      whirls: [{ x: 11, y: 15.5, r: 1.5, spin: 2.2, pull: 1 }],
-      floors: [[[27.2, 4.4], [27.2, 7.2], 'water'], [[27.2, 7.4], [27.2, 11.4], 'carpet'], [[21, 15.5], [10.4, 15.5], 'water'], [[5.8, 15.5], [3, 11.6], 'carpet'], [[9.4, 7], [14.4, 8.6], 'water']],
+      flows: [[[21.4, 15.5], [10, 15.5], 1.5], [[10.2, 8.4], [14.2, 8.4], -0.9]],
+      whirls: [{ x: 11, y: 15.5, r: 1.5, spin: 1.5, pull: 0.6 }],
+      floors: [[[27.2, 4.4], [27.2, 7.2], 'water'], [[27.2, 7.4], [27.2, 11.4], 'carpet'], [[21, 15.5], [10.4, 15.5], 'water'], [[5.8, 15.5], [3, 11.6], 'carpet'], [[10.2, 8.4], [14, 8.4], 'water']],
       movers: [
-        // Ducks drift round in the tub; two jets wander through the shower.
-        { path: [[20, 14.5], [13.4, 14.4], [12.9, 15.5], [13.4, 16.5], [20, 16.6], [20.6, 15.5]], loop: true, period: 1100, parts: [{ back: 0, radius: 0.36 }, { back: 6.8, radius: 0.28 }], z: 0.3 },
+        // Ducks drift to and fro along both sides of the tub; two jets wander through the shower.
+        { path: [[13, 14.2], [20, 14.5]], period: 900, parts: [{ back: 0, radius: 0.36 }], z: 0.4 },
+        { path: [[19.4, 16.8], [12.6, 16.6]], period: 780, parts: [{ back: 0, radius: 0.28 }], z: 0.4 },
         { path: [[25.9, 5], [28.5, 6.4]], period: 300, parts: [{ back: 0, radius: 0.75 }], soft: 'mud' },
         { path: [[28.4, 4.9], [26, 6.8]], period: 420, phase: 90, parts: [{ back: 0, radius: 0.75 }], soft: 'mud' }
       ],
-      pads: [[[21, 2.6], 'turbo', 'rocket', 'oil'], [[27.2, 13], 'spikes', 'turbo', 'rocket'], [[3, 9.4], 'tape', 'spring', 'turbo'], [[9.4, 4.6], 'fan', 'oil', 'bumper']],
+      pads: [[[22.4, 2.6], 'turbo', 'rocket', 'oil'], [[27.2, 13], 'spikes', 'turbo', 'rocket'], [[3, 9.4], 'tape', 'spring', 'turbo'], [[9.4, 4.6], 'fan', 'oil', 'bumper']],
       ways: [
         {
           // Along the front rim of the tub, as wide as two cars.
@@ -88,7 +89,7 @@ export const BATHROOM: Environment = {
       { from: [23.2, 15.5], to: [6.4, 15.5], look: 'gloss', colour: WHITE, under: 'none', ledge: 0.06, panel: 400, bare: true }
     ],
     ways: [{ border: [], decks: [{ from: [27.2, 11.6], to: [6.4, 12.45], look: 'gloss', colour: WHITE, under: 'none', ledge: 0.02, panel: 400 }] }],
-    movers: [{ parts: [[duck(0.76)], [duck(0.58)]] }, { still: true, parts: [JET] }, { still: true, parts: [JET] }],
+    movers: [{ parts: [[duck(0.76)]] }, { parts: [[duck(0.58)]] }, { still: true, parts: [JET] }, { still: true, parts: [JET] }],
     post: { shape: 'cylinder', w: 0.09, d: 0.09, h: 1.7, colour: 0xe06a8f, look: 'gloss' },
     pennants: [0x7fb7d9, 0xf4f1ea, 0xe58f65, 0x8a6fb0, 0x7fbf9a],
     mark: 0x3b6f86
@@ -97,7 +98,7 @@ export const BATHROOM: Environment = {
     // The tub: front and back, both ends, its rounded rim, taps, and the drain.
     { shape: 'box', x: (TUB[0] + TUB[2]) / 2, y: 12.2, w: TUB[2] - TUB[0], d: 0.34, h: RIM - 0.03, colour: WHITE, look: 'gloss' },
     { shape: 'box', x: (TUB[0] + TUB[2]) / 2, y: 18.5, w: TUB[2] - TUB[0], d: 0.8, h: RIM, colour: WHITE, look: 'gloss' },
-    { shape: 'box', x: 6.62, y: 15.4, w: 0.36, d: 6.2, h: RIM - 0.04, colour: WHITE, look: 'gloss' },
+    { shape: 'box', x: 6.62, y: 15.4, w: 0.36, d: 6.2, h: 0.9, colour: WHITE, look: 'gloss' },
     { shape: 'cylinder', axis: 'x', x: (TUB[0] + TUB[2]) / 2, y: 12.06, z: RIM - 0.17, w: TUB[2] - TUB[0], d: 0.18, h: 0.18, colour: 0xffffff, look: 'gloss' },
     { shape: 'cylinder', x: 11, y: 15.5, z: 0.19, w: 0.7, d: 0.7, h: 0.025, colour: 0x6b7178, look: 'metal' },
     { shape: 'cylinder', x: 17, y: 18.4, z: RIM, w: 0.3, d: 0.3, h: 1.3, colour: STEEL, look: 'metal' },
@@ -106,11 +107,11 @@ export const BATHROOM: Environment = {
     { shape: 'cylinder', x: 16, y: 18.4, z: RIM, w: 0.5, d: 0.5, h: 0.4, colour: 0xd9534f, look: 'gloss' },
     { shape: 'cylinder', x: 18, y: 18.4, z: RIM, w: 0.5, d: 0.5, h: 0.4, colour: 0x3f7fc0, look: 'gloss' },
     ...row(4, (i) => ({ shape: 'bottle', x: 20, y: 18.5, z: RIM, w: 0.5, d: 0.4, h: 1.1 + (i % 2) * 0.2, colour: [0x5aa469, 0xf0a03c, 0x7b5ea7, 0x3aa6a0][i] as number }), 0.75, 0),
-    ...row(9, (i) => ({ shape: 'sphere', x: 8.6, y: 17.75 + (i % 2) * 0.2, z: 0.85 + (i % 3) * 0.1, w: 0.6 + (i % 3) * 0.2, d: 0.6, h: 0.6, colour: 0xffffff, look: 'gloss' }), 0.62, 0),
+    ...row(9, (i) => ({ shape: 'sphere', x: 8.6, y: 18.45 + (i % 2) * 0.1, z: RIM - 0.1 + (i % 3) * 0.06, w: 0.6 + (i % 3) * 0.14, d: 0.6 + (i % 3) * 0.14, h: 0.6 + (i % 3) * 0.14, colour: 0xffffff, look: 'gloss' }), 0.62, 0),
     // The shower: tray, glass, pole, head.
     { shape: 'box', x: 27.2, y: 5.9, z: -0.004, w: 4.6, d: 4, h: 0.006, colour: 0xbfd0d6, look: 'tiles' },
-    { shape: 'box', x: 25.1, y: 6, w: 0.08, d: 3.6, h: 4.2, colour: 0xd3e8ee, look: 'glass' },
-    ...row(2, () => ({ shape: 'box', x: 25.1, y: 4.2, w: 0.14, d: 0.14, h: 4.3, colour: STEEL, look: 'metal' }), 0, 3.6),
+    { shape: 'box', x: 25.1, y: 6.7, w: 0.08, d: 2.6, h: 4.2, colour: 0xd3e8ee, look: 'glass' },
+    ...row(2, () => ({ shape: 'box', x: 25.1, y: 5.4, w: 0.14, d: 0.14, h: 4.3, colour: STEEL, look: 'metal' }), 0, 2.6),
     { shape: 'cylinder', x: 29.75, y: 5.8, w: 0.14, d: 0.14, h: 4.9, colour: STEEL, look: 'metal' },
     { shape: 'cylinder', axis: 'x', x: 28.5, y: 5.8, z: 4.6, w: 2.6, d: 0.14, h: 0.14, colour: STEEL, look: 'metal' },
     { shape: 'cylinder', x: 27.2, y: 5.8, z: 4.34, w: 1.8, d: 1.8, h: 0.14, colour: STEEL, look: 'metal' },

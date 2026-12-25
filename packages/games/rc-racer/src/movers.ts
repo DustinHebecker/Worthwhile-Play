@@ -41,8 +41,14 @@ function lineOf(def: MoverDef): Line {
 /** The point `s` metres along a line (a loop goes on for ever) and the direction there. */
 function along(line: Line, s: number, loop: boolean): { readonly p: Vec2; readonly dir: Vec2 } {
   const at = loop ? ((s % line.total) + line.total) % line.total : Math.max(0, Math.min(line.total, s));
+  // Halving finds the piece quickly on long lines.
   let k = 0;
-  while (k + 2 < line.points.length && (line.run[k + 1] as number) <= at) k++;
+  let hi = Math.max(1, line.points.length - 1);
+  while (k + 1 < hi) {
+    const mid = (k + hi) >> 1;
+    if ((line.run[mid] as number) <= at) k = mid;
+    else hi = mid;
+  }
   const [a, b] = [line.points[k] as Vec2, (line.points[k + 1] ?? line.points[k]) as Vec2];
   const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const dir: Vec2 = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];

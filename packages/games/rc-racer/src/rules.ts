@@ -42,7 +42,7 @@ import {
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
-import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wantsDrift, type CarBody, type DriveInput } from './physics';
+import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, softAt, solidParts, touches } from './movers';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
@@ -301,7 +301,16 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   let rockets = state.rockets.map((r) => ({ ...r }));
   const gusts: number[] = [];
   // Drivers see what will be in their way when they get there.
-  const ahead = track.movers.length ? (inTicks: number) => solidParts(track, state.tick + inTicks) : undefined;
+  const seen = new Map<number, ReturnType<typeof solidParts>>();
+  const ahead = track.movers.length
+    ? (inTicks: number) => {
+        // Looked up once for everyone, in steps of a twentieth of a second.
+        const t = Math.round(inTicks / 3) * 3;
+        let parts = seen.get(t);
+        if (!parts) seen.set(t, (parts = solidParts(track, state.tick + t)));
+        return parts;
+      }
+    : undefined;
   cars.forEach((c, i) => {
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
@@ -382,7 +391,11 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   );
   for (const p of track.movers.length ? solidParts(track, state.tick + 1) : [])
     cars.forEach((c, i) => {
-      if (!((c.out ?? 0) > 0) && touches(p, (levels[i] as number) + c.boost.z)) bump(c, radii[i] as number, p);
+      if (!((c.out ?? 0) > 0) && touches(p, (levels[i] as number) + c.boost.z) && bump(c, radii[i] as number, p)) {
+        // Whatever pushes a car, the barriers have the last word.
+        const r = radii[i] as number;
+        collide(c, r, wallsNear(windows ? wallsOf(i) : track.walls, c.x, c.y, r));
+      }
     });
   if (track.ways.length)
     cars.forEach((c, i) => {
@@ -516,7 +529,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
 
 /** Did a car pass its next gate beside the posts, over an open edge, and is it back on the road just behind it? */
 function flewPast(track: CompiledTrack, c: CarState): boolean {
-  if (!track.risky || c.lap === 0 || (c.out ?? 0) > 0 || airborne(c.boost)) return false;
+  if (!(track.risky || c.way) || c.lap === 0 || (c.out ?? 0) > 0 || airborne(c.boost)) return false;
   const part = windowOf(track, c.nextGate);
   const m = track.centre.length;
   const past = (((nearestSample(track, c.x, c.y, part) - (track.gateSample[c.nextGate] as number)) % m) + m) % m;

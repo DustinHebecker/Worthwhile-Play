@@ -9,7 +9,7 @@ import { frameOf, GROUND_SOUND, heard, KNOCK, soundsBetween, type SoundId } from
 import { SURFACES, surfaceAt } from '../src/track';
 import { at } from './drive';
 
-const running = (opponents = 1): RaceState => ({ ...newRace({ seed: 1, track: 'kids-room-3', laps: 3, opponents, pickups: 'off' }), phase: 'running' });
+const running = (opponents = 1): RaceState => ({ ...newRace({ seed: 1, laps: 3, opponents, pickups: 'off' }), track: 'kids-room-3', phase: 'running' });
 const put = (s: RaceState, i: number, patch: Partial<CarState>): RaceState => ({ ...s, cars: s.cars.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
 const boost = (o: Partial<CarBoost>): CarBoost => ({ ...NO_BOOST, ...o });
 /** The player at sample 60 heading 0-ish, the other car far away. */

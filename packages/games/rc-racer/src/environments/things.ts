@@ -52,6 +52,15 @@ export function along(corners: readonly (readonly [number, number, number])[], s
 
 /** A tower of building blocks, each a little turned, with a pointed roof. */
 export const tower = (x: number, y: number, colours: readonly number[]): Prop[] => [
-  ...colours.map((colour, i): Prop => ({ shape: 'brick', x: x + (i % 2) * 0.06, y, z: i * 0.42, w: 0.96 - i * 0.08, d: 0.6, h: 0.42, colour, rot: i * 0.35 })),
+  ...colours.map((colour, i): Prop => ({ shape: 'box', x: x + (i % 2) * 0.06, y, z: i * 0.42, w: 0.96 - i * 0.08, d: 0.7, h: 0.41, colour, look: 'wood', rot: i * 0.35 })),
   { shape: 'cone', x, y, z: colours.length * 0.42, w: 0.7, d: 0.7, h: 0.6, colour: 0xc9384a, look: 'wood' }
 ];
+
+/** An arm between two points (x, y, z), as a leaning box. */
+export function beam([ax, ay, az]: readonly [number, number, number], [bx, by, bz]: readonly [number, number, number], d: number, h: number, look: Pick<Prop, 'colour' | 'look'>): Prop {
+  const flat = Math.hypot(bx - ax, by - ay);
+  const pitch = Math.atan2(bz - az, flat);
+  const rot = Math.atan2(by - ay, bx - ax);
+  // The box leans about the middle of its underside.
+  return { shape: 'box', x: (ax + bx) / 2 + Math.sin(pitch) * Math.cos(rot) * (h / 2), y: (ay + by) / 2 + Math.sin(pitch) * Math.sin(rot) * (h / 2), z: (az + bz) / 2 - Math.cos(pitch) * (h / 2), w: Math.hypot(flat, bz - az), d, h, rot, pitch, ...look };
+}

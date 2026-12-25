@@ -1,5 +1,6 @@
 /** What moves by itself: trains, swinging loads, presses, floating things (`movers.ts` says where), and foam that runs with moving water. */
-import { DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
+import type { Mesh} from 'three';
+import { DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
 import type { MoverLook } from '../environments';
 import { moverAt } from '../movers';
 import { type CompiledTrack, type Vec2 } from '../track';

@@ -2,14 +2,14 @@
  * The second layouts (released for a few hours on 2026-12-24), kept for races saved there: the same roads, lined like today's, in an
  * otherwise bare place. Never offered for new races.
  */
-import { ATTIC } from '../attic';
+import { ATTIC_THIRD } from './third/attic';
 import { BATHROOM_THIRD } from './third/bathroom';
 import { BUILDING_SITE_THIRD } from './third/building-site';
-import { FACTORY } from '../factory';
-import { FIELD } from '../field';
-import { GARDEN } from '../garden';
+import { FACTORY_THIRD } from './third/factory';
+import { FIELD_THIRD } from './third/field';
+import { GARDEN_THIRD } from './third/garden';
 import { KIDS_ROOM_THIRD } from './third/kids-room';
-import { STREET } from '../street';
+import { STREET_THIRD } from './third/street';
 import { layTrack, type Plan } from '../../plan';
 import type { TrackDef } from '../../track';
 import { pads } from '../things';
@@ -44,7 +44,7 @@ export const SECOND: readonly Environment[] = [
     obstacles: [{ sample: 270, offset: -0.12, radius: 0.3 }],
     pads: [...pads(20, ['turbo', 'rocket', 'oil']), ...pads(168, ['spring', 'turbo', 'rocket']), ...pads(416, ['oil', 'spring', 'turbo'])]
   }),
-  second(GARDEN, GARDEN_OLD, { w: 19, d: 15, h: 0 }, { id: 'garden-2', width: 1.8, gates: 16, pace: 0.88, base: 'grass', start: [5.4, 1.5], corners: [[17.2, 1.5, 2], [17.2, 13.2, 2.2], [12.8, 13.2, 1.9], [12.8, 5.3, 1.8], [8.6, 5.3, 1.8], [8.6, 10.2, 1.7], [5.4, 13.2, 1.9], [1.7, 13.2, 1.5], [1.7, 1.5, 1.9]] }, {
+  second(GARDEN_THIRD, GARDEN_OLD, { w: 19, d: 15, h: 0 }, { id: 'garden-2', width: 1.8, gates: 16, pace: 0.88, base: 'grass', start: [5.4, 1.5], corners: [[17.2, 1.5, 2], [17.2, 13.2, 2.2], [12.8, 13.2, 1.9], [12.8, 5.3, 1.8], [8.6, 5.3, 1.8], [8.6, 10.2, 1.7], [5.4, 13.2, 1.9], [1.7, 13.2, 1.5], [1.7, 1.5, 1.9]] }, {
     surfaces: [ { surface: 'floor', rect: [2.2, 0.25, 16.0, 2.75] }, { surface: 'gravel', rect: [9.3, 4.1, 12.1, 6.5] } ],
     ramps: [{ sample: 68, length: 1.2, height: 0.15 }],
     profile: [[134, 0], [156, 0.42], [174, 0.42], [196, 0]],
@@ -64,27 +64,27 @@ export const SECOND: readonly Environment[] = [
     obstacles: [{ sample: 428, offset: -0.12, radius: 0.28 }],
     pads: [...pads(18, ['spring', 'turbo', 'rocket']), ...pads(306, ['oil', 'rocket', 'turbo']), ...pads(570, ['turbo', 'oil', 'spring'])]
   }),
-  second(STREET, STREET_OLD, { w: 20, d: 15.4, h: 0 }, { id: 'street-2', width: 1.9, gates: 16, pace: 0.82, base: 'floor', start: [15.2, 1.7], corners: [[1.8, 1.7, 1.7], [1.8, 5.9, 1.7], [7.4, 5.9, 1.6], [7.4, 9.5, 1.6], [1.8, 9.5, 1.6], [1.8, 13.3, 1.7], [18.2, 13.3, 2], [18.2, 9, 1.9], [12.2, 9, 1.7], [12.2, 5.2, 1.7], [18.2, 5.2, 1.6], [18.2, 1.7, 1.5]] }, {
+  second(STREET_THIRD, STREET_OLD, { w: 20, d: 15.4, h: 0 }, { id: 'street-2', width: 1.9, gates: 16, pace: 0.82, base: 'floor', start: [15.2, 1.7], corners: [[1.8, 1.7, 1.7], [1.8, 5.9, 1.7], [7.4, 5.9, 1.6], [7.4, 9.5, 1.6], [1.8, 9.5, 1.6], [1.8, 13.3, 1.7], [18.2, 13.3, 2], [18.2, 9, 1.9], [12.2, 9, 1.7], [12.2, 5.2, 1.7], [18.2, 5.2, 1.6], [18.2, 1.7, 1.5]] }, {
     surfaces: [ { surface: 'water', rect: [6.5, 7.0, 8.3, 8.5] }, { surface: 'leaves', rect: [11.1, 5.8, 13.4, 8.5] } ],
     profile: [[28, 0], [42, 0.26], [70, 0.26], [71, 0]],
     obstacles: [{ sample: 446, offset: 0.12, radius: 0.3 }],
     pads: [...pads(12, ['turbo', 'rocket', 'spring'], 0.55), ...pads(268, ['spring', 'oil', 'turbo'], 0.55), ...pads(540, ['rocket', 'turbo', 'oil'], 0.55)]
   }),
-  second(ATTIC, ATTIC_OLD, { w: 15, d: 14.8, h: 3.8 }, { id: 'attic-2', width: 1.8, gates: 14, pace: 0.8, base: 'floor', start: [4.8, 1.6], corners: [[13.3, 1.6, 1.7], [13.3, 5.5, 1.7], [5.4, 5.5, 1.7], [5.4, 9.3, 1.7], [13.3, 9.3, 1.7], [13.3, 13.2, 1.7], [1.7, 13.2, 1.8], [1.7, 1.6, 1.7]] }, {
+  second(ATTIC_THIRD, ATTIC_OLD, { w: 15, d: 14.8, h: 3.8 }, { id: 'attic-2', width: 1.8, gates: 14, pace: 0.8, base: 'floor', start: [4.8, 1.6], corners: [[13.3, 1.6, 1.7], [13.3, 5.5, 1.7], [5.4, 5.5, 1.7], [5.4, 9.3, 1.7], [13.3, 9.3, 1.7], [13.3, 13.2, 1.7], [1.7, 13.2, 1.8], [1.7, 1.6, 1.7]] }, {
     surfaces: [ { surface: 'dust', rect: [11.6, 2.8, 14.5, 5.0] }, { surface: 'dust', rect: [0.6, 10.4, 3.0, 14.3] }, { surface: 'dust', rect: [4.4, 5.8, 6.6, 9.0] } ],
     ramps: [{ sample: 34, length: 1.1, height: 0.14 }],
     profile: [[452, 0], [476, 0.52], [490, 0.52], [514, 0]],
     obstacles: [{ sample: 372, offset: -0.12, radius: 0.28 }],
     pads: [...pads(12, ['turbo', 'spring', 'oil']), ...pads(144, ['rocket', 'turbo', 'spring']), ...pads(340, ['oil', 'rocket', 'turbo'])]
   }),
-  second(FIELD, FIELD_OLD, { w: 21, d: 16.8, h: 0 }, { id: 'field-2', width: 1.9, gates: 16, pace: 0.86, base: 'earth', start: [6.4, 1.9], corners: [[18.9, 1.9, 2.4], [18.9, 14.8, 2.2], [14.2, 14.8, 1.9], [10.6, 6.2, 2], [6.8, 14.8, 1.9], [2, 14.8, 1.9], [2, 1.9, 2.3]] }, {
+  second(FIELD_THIRD, FIELD_OLD, { w: 21, d: 16.8, h: 0 }, { id: 'field-2', width: 1.9, gates: 16, pace: 0.86, base: 'earth', start: [6.4, 1.9], corners: [[18.9, 1.9, 2.4], [18.9, 14.8, 2.2], [14.2, 14.8, 1.9], [10.6, 6.2, 2], [6.8, 14.8, 1.9], [2, 14.8, 1.9], [2, 1.9, 2.3]] }, {
     surfaces: [ { surface: 'mud', rect: [9.2, 7.9, 12.2, 10.6] }, { surface: 'mud', rect: [2.9, 13.6, 5.5, 16.0] } ],
     ramps: [{ sample: 58, length: 1.2, height: 0.16 }],
     profile: [[484, 0], [508, 0.55], [526, 0.55], [550, 0]],
     obstacles: [{ sample: 302, offset: 0.12, radius: 0.32 }],
     pads: [...pads(22, ['turbo', 'rocket', 'spring'], 0.55), ...pads(196, ['oil', 'turbo', 'rocket'], 0.55), ...pads(400, ['spring', 'oil', 'turbo'], 0.55)]
   }),
-  second(FACTORY, FACTORY_OLD, { w: 20, d: 16, h: 5 }, { id: 'factory-2', width: 1.8, gates: 16, pace: 0.82, base: 'floor', start: [15.2, 1.6], corners: [[1.7, 1.6, 1.7], [1.7, 14.2, 1.8], [6, 14.2, 1.8], [6, 8.6, 1.7], [10.2, 8.6, 1.7], [10.2, 14.2, 1.7], [18.2, 14.2, 1.8], [18.2, 9.4, 1.7], [13.8, 9.4, 1.6], [13.8, 5.4, 1.6], [18.2, 5.4, 1.6], [18.2, 1.6, 1.5]] }, {
+  second(FACTORY_THIRD, FACTORY_OLD, { w: 20, d: 16, h: 5 }, { id: 'factory-2', width: 1.8, gates: 16, pace: 0.82, base: 'floor', start: [15.2, 1.6], corners: [[1.7, 1.6, 1.7], [1.7, 14.2, 1.8], [6, 14.2, 1.8], [6, 8.6, 1.7], [10.2, 8.6, 1.7], [10.2, 14.2, 1.7], [18.2, 14.2, 1.8], [18.2, 9.4, 1.7], [13.8, 9.4, 1.6], [13.8, 5.4, 1.6], [18.2, 5.4, 1.6], [18.2, 1.6, 1.5]] }, {
     ramps: [{ sample: 442, length: 1.1, height: 0.14 }],
     profile: [[150, 0], [174, 0.5], [192, 0.5], [193, 0]],
     obstacles: [{ sample: 94, offset: 0.12, radius: 0.28 }],

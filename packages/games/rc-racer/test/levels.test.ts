@@ -11,7 +11,7 @@ const kids = trackById(KIDS);
 const over = 273;
 const under = 678;
 const duel = (a: Partial<CarState>, b: Partial<CarState>, extra: Partial<RaceState> = {}, track = KIDS): RaceState => {
-  let r = startCountdown(newRace({ seed: 1, track, laps: 3, opponents: 1, pickups: 'off' }));
+  let r = startCountdown({ ...newRace({ seed: 1, track, laps: 3, opponents: 1, pickups: 'off' }), track });
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
   return { ...r, cars: [{ ...r.cars[0]!, ...a }, { ...r.cars[1]!, ...b }], ...extra };
 };

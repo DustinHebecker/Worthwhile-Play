@@ -380,7 +380,7 @@ describe('boosters in a race', () => {
       const under = t.centre.findIndex((d, k) => Math.abs(k - over) > 100 && t.height[k]! < 0.05 && Math.hypot(d[0] - t.centre[over]![0], d[1] - t.centre[over]![1]) < 0.1);
       const next = (i: number) => Math.max(0, t.gateSample.findIndex((s) => s > i));
       const at = (i: number, ahead: number): Partial<CarState> => ({ x: t.centre[i + ahead]![0], y: t.centre[i + ahead]![1], h: Math.atan2(t.tangent[i]![1], t.tangent[i]![0]), vx: 0, vy: 0, lap: 1, nextGate: next(i + ahead) });
-      const s = toGo(newRace({ seed: 1, track: id, opponents: 1, pickups: 'off' }));
+      const s = toGo({ ...newRace({ seed: 1, track: id, opponents: 1, pickups: 'off' }), track: id });
       const push = (other: Partial<CarState>) => {
         const r = step(withCar(withCar(s, 0, { ...at(over, 0), boost: boost({ held: 'fan' }) }), 1, other), { ...NO_INPUT, boost: true });
         return Math.hypot(r.cars[1]!.vx, r.cars[1]!.vy);
