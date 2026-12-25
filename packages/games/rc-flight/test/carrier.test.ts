@@ -28,8 +28,8 @@ describe('landing on the deck', () => {
         const s = settle(near(plane, [TARGET[0] - 60, y, DECK + 5]), (q) => ({ ...(q.ground ? {} : flyTo(planeOf(plane), q.body, [Math.max(TARGET[0] + 2, q.body.p[0] + 10), 0, DECK])), throttle: 0 }));
         expect(s, `${plane} ${y}`).toMatchObject({ phase: 'flying', ground: true, landings: 1, mishaps: 0 });
         expect(decks(s)).toHaveLength(1);
-        // Inside the rings from this distance; the biplane, which sinks quicker, just before them.
-        if (plane !== 'biplane') expect(decks(s)[0]!.points.some(([why]) => why === 'centre'), plane).toBe(true);
+        // Inside the rings from this distance; the biplane, which sinks quicker, just before them, as does the flying boat.
+        if (plane !== 'biplane' && plane !== 'flyingboat') expect(decks(s)[0]!.points.some(([why]) => why === 'centre'), plane).toBe(true);
         expect(onTarget(s)).toBe(true);
         expect(isValidState(s)).toBe(true);
       }

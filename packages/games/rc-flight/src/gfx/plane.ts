@@ -1,17 +1,18 @@
 /** The model aircraft, built from cross-sections, bars and turned shapes. Nose along +x, up along +y, right wing along +z. */
 import { CircleGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, DoubleSide, type Material } from 'three';
+import { AIRFRAMES, isFrame, type FrameId } from '../airframes';
 import type { PlaneId, PlaneSpec } from '../planes';
+import { buildFrame } from './airframe';
 import { ball, bar, Batch, drum, hull, softBox, spike } from '@wp/scene3d/batch';
 import type { Look } from '@wp/scene3d/textures';
 
 export interface PlaneModel {
   readonly root: Group;
-  readonly propeller: Group;
-  readonly disc: Mesh;
-  /** Hinged about the wing's axis (left, right) and the tail's. */
-  readonly ailerons: readonly [Group, Group];
-  readonly elevator: Group;
-  readonly rudder: Group;
+  /** Propellers, turned about their x axis, and the faint discs shown while they run. */
+  readonly spin: readonly Group[];
+  readonly discs: readonly Mesh[];
+  /** Moves the control surfaces: roll right, nose up, nose right, −1 … 1. */
+  move(roll: number, pitch: number, yaw: number): void;
 }
 const DARK = 0x24262b;
 const FOAM = 0xf6f3ea;
@@ -31,7 +32,7 @@ interface Build {
   /** Height of a second wing below. */
   readonly second?: number;
 }
-const BUILD: Readonly<Record<Exclude<PlaneId, 'wing'>, Build>> = {
+const BUILD: Readonly<Record<Exclude<PlaneId, 'wing' | FrameId>, Build>> = {
   trainer: { wing: 0.095, root: 0.21, tip: 0.2, rise: 0.06, struts: true, slim: 1, tail: 0.03, wheels: 'two' },
   aerobat: { wing: -0.03, root: 0.27, tip: 0.17, rise: 0.02, struts: false, slim: 1.12, tail: 0.025, wheels: 'two' },
   glider: { wing: 0.05, root: 0.16, tip: 0.09, rise: 0.07, struts: false, slim: 0.72, tail: 0.17, wheels: 'one' },
@@ -58,16 +59,19 @@ const hinge = (root: Group, make: (look: Look) => Material): Hinged => (w, d, h,
   }
   return g;
 };
-function addPropeller(root: Group, make: (look: Look) => Material, x: number, y: number): Pick<PlaneModel, 'propeller' | 'disc'> {
+/** A propeller at a point, pulling or pushing. */
+export function addPropeller(root: Group, make: (look: Look) => Material, [x, y, z]: readonly [number, number, number], { r = 0.12, blades = 2, push = false } = {}): { readonly propeller: Group; readonly disc: Mesh } {
   const propeller = new Group();
+  const k = r / 0.12;
+  const way = push ? -1 : 1;
   const p = new Batch();
-  p.add(spike(0.028, 0.055, 16), 'gloss', 0xd8dce0, { at: [Math.sign(x) * 0.02, 0, 0], turn: [0, 0, (-Math.sign(x) * Math.PI) / 2] });
-  for (const side of [-1, 1]) p.add(softBox(0.008, 0.115, 0.024, 0.003), 'rubber', DARK, { at: [0, side * 0.06, 0], turn: [0, side * 0.35, 0] });
+  p.add(spike(0.028 * k, 0.055 * k, 16), 'gloss', 0xd8dce0, { at: [way * 0.02 * k, 0, 0], turn: [0, 0, (-way * Math.PI) / 2] });
+  for (let i = 0; i < blades; i++) p.within({ turn: [(i / blades) * 2 * Math.PI, 0, 0] }, () => p.add(softBox(0.008, 0.115 * k, 0.024 * k, 0.003), 'rubber', DARK, { at: [0, 0.06 * k, 0], turn: [0, 0.35, 0] }));
   propeller.add(p.meshes(make));
-  propeller.position.set(x, y, 0);
+  propeller.position.set(x, y, z);
   root.add(propeller);
   // A spinning propeller is a faint disc.
-  const disc = new Mesh(new CircleGeometry(0.12, 28), new MeshBasicMaterial({ color: 0x9fa8b0, transparent: true, opacity: 0.22, side: DoubleSide, depthWrite: false }));
+  const disc = new Mesh(new CircleGeometry(r, 28), new MeshBasicMaterial({ color: 0x9fa8b0, transparent: true, opacity: 0.22, side: DoubleSide, depthWrite: false }));
   disc.rotation.y = Math.PI / 2;
   disc.position.copy(propeller.position);
   root.add(disc);
@@ -114,13 +118,21 @@ function buildWing(s: PlaneSpec, paint: number, make: (look: Look) => Material):
   root.add(b.meshes(make));
   const hinged = hinge(root, make);
   const flap = (side: number) => hinged(0.045, half * 0.62, 0.012, paint, edge(0.55) - chordAt(0.55) * 0.82, 0, side * half * 0.56, [-0.02, 0, 0], -side * 0.3);
-  // Its two flaps do the work of ailerons and elevator; the view moves them as ailerons, elevator and rudder have no parts.
-  const [elevator, rudder] = [new Group(), new Group()];
-  root.add(elevator, rudder);
-  return { root, ...addPropeller(root, make, -0.17, 0.005), ailerons: [flap(-1), flap(1)], elevator, rudder };
+  const flaps = [flap(-1), flap(1)] as const;
+  const { propeller, disc } = addPropeller(root, make, [-0.17, 0.005, 0], { push: true });
+  return {
+    root,
+    spin: [propeller],
+    discs: [disc],
+    // Without a tail the two flaps do the work of ailerons and elevator.
+    move(roll, pitch) {
+      flaps.forEach((f, i) => (f.rotation.z = (i ? -1 : 1) * roll * 0.4 - pitch * 0.4));
+    }
+  };
 }
 
 export function buildPlane(s: PlaneSpec, paint: number, make: (look: Look) => Material): PlaneModel {
+  if (isFrame(s.id)) return buildFrame(AIRFRAMES[s.id], paint, make);
   if (s.id === 'wing') return buildWing(s, paint, make);
   const root = new Group();
   const c = BUILD[s.id];
@@ -195,6 +207,15 @@ export function buildPlane(s: PlaneSpec, paint: number, make: (look: Look) => Ma
   const elevator = hinged(0.05, 0.4, 0.01, paint, -L * 0.4 - 0.045, c.tail, 0, [-0.025, 0, 0]);
   const rudder = hinged(0.055, 0.01, 0.16, FOAM, -L * 0.41 - 0.05, 0.095, 0, [-0.028, 0, 0]);
 
-  const { propeller, disc } = addPropeller(root, make, L * 0.45, -0.012);
-  return { root, propeller, disc, ailerons, elevator, rudder };
+  const { propeller, disc } = addPropeller(root, make, [L * 0.45, -0.012, 0]);
+  return {
+    root,
+    spin: [propeller],
+    discs: [disc],
+    move(roll, pitch, yaw) {
+      ailerons.forEach((f, i) => (f.rotation.z = (i ? -1 : 1) * roll * 0.4));
+      elevator.rotation.z = -pitch * 0.45;
+      rudder.rotation.y = -yaw * 0.45;
+    }
+  };
 }

@@ -1,4 +1,5 @@
 /** Small pictures for the menu, drawn as SVG from the same data as the 3D scene. */
+import { AIRFRAMES, isFrame, type Airframe } from './airframes';
 import type { FigureKind } from './figures';
 import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
@@ -145,10 +146,37 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   return svg;
 }
 
+/** From above, from the same data as the 3D model: surfaces, body, engines, propellers. */
+function framePicture(svg: SVGSVGElement, f: Airframe, s: PlaneSpec): SVGSVGElement {
+  const k = Math.max(1, s.long / 1.2, s.span / 2.05);
+  svg.setAttribute('viewBox', `${-1.1 * k} ${-0.65 * k} ${2.2 * k} ${1.3 * k}`);
+  const ink = { stroke: '#2f3a44', 'stroke-width': 0.016 * k, 'stroke-linejoin': 'round' };
+  const tint = { paint: hex(s.paint), light: '#f6f3ea', grey: '#c3cace', dark: '#3a4249' };
+  const shape = (points: readonly (readonly [number, number])[], fill: string) => el('path', { d: `M${points.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join('L')}Z`, fill, ...ink });
+  const ribs = (list: Airframe['body'], x: number, z: number, fill: string) => shape([...list.map((r) => [z + r.half, -(x + r.x)] as const), ...[...list].reverse().map((r) => [z - r.half, -(x + r.x)] as const)], fill);
+  const both = (single: true | undefined) => (single ? [1] : [-1, 1]);
+  for (const w of [...f.surfaces].sort((a, b) => a.at[1] - b.at[1])) {
+    const across = Math.abs(w.to[2]);
+    for (const side of both(w.single)) {
+      const [z0, z1] = [side * w.at[2], side * (w.at[2] + Math.max(across, 0.008))];
+      svg.append(shape([[z0, -w.at[0]], [z1, -(w.at[0] + w.to[0])], [z1, -(w.at[0] + w.to[0] - w.tip)], [z0, -(w.at[0] - w.root)]], tint[w.colour]));
+    }
+  }
+  const high = f.surfaces[0]!.at[1] > 0.08;
+  const body = [ribs(f.body, 0, 0, tint[f.bodyColour]), ribs(f.glass, 0, 0, '#36536b')];
+  // Under a high wing the body is drawn first.
+  if (high) svg.prepend(...body);
+  else svg.append(...body);
+  for (const p of f.pods) if (p.at[1] > -0.2) for (const side of both(p.single)) (high || !p.jet ? svg.append.bind(svg) : svg.prepend.bind(svg))(ribs(p.ribs, p.at[0], side * p.at[2], tint[p.colour]));
+  for (const p of f.props) for (const side of both(p.single)) svg.append(el('line', { x1: side * p.at[2] - p.r, x2: side * p.at[2] + p.r, y1: -p.at[0], y2: -p.at[0], stroke: '#2f3a44', 'stroke-width': 0.018 * k }));
+  return svg;
+}
+
 /** An aircraft from above, to scale with the others: outline first, colour second. */
 export function planePicture(s: PlaneSpec): SVGSVGElement {
   const svg = el('svg', { viewBox: '-1.1 -0.65 2.2 1.3', 'aria-hidden': 'true', focusable: 'false' }) as SVGSVGElement;
   const [half, L] = [s.span / 2, s.long];
+  if (isFrame(s.id)) return framePicture(svg, AIRFRAMES[s.id], s);
   if (s.id === 'wing') {
     const ink = { stroke: '#2f3a44', 'stroke-width': 0.018, 'stroke-linejoin': 'round' };
     svg.append(

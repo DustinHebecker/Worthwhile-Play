@@ -4,11 +4,11 @@ import { clear, h } from '@wp/ui';
 import type { Assist } from './physics';
 import type { PlaceId } from './rules';
 import { figurePicture, placePicture, planePicture } from './preview';
-import { PLANE_IDS, planeOf } from './planes';
+import { PLANE_IDS, planeOf, planesAt } from './planes';
 import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
-import { assistOf, assistsFor, bestOf, bestShow, withHelp, type Best, type Setup } from './setup';
+import { assistOf, assistsFor, bestOf, bestShow, withHelp, type Best, type Setup, flownBy } from './setup';
 
 /** A choice that belongs to the device, not to the flight. */
 export interface DisplayChoice {
@@ -96,7 +96,7 @@ export function createMenu(o: MenuOptions): Menu {
   function show(next: Page = 'home'): void {
     page = next;
     clear(el);
-    const s = o.setup();
+    const s = flownBy(o.setup());
     const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
     if (page === 'home') {
       const { mode } = s;
@@ -139,7 +139,7 @@ export function createMenu(o: MenuOptions): Menu {
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
     backButton.addEventListener('click', back);
     if (page === 'planes')
-      el.append(cards('plane', t('menu.plane'), PLANE_IDS.map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })));
+      el.append(cards('plane', t('menu.plane'), planesAt(s.place).map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })), ...(planesAt(s.place).length < PLANE_IDS.length ? [h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere'))] : []));
     else if (page === 'figures')
       el.append(
         h('h2', {}, t('menu.figures')),

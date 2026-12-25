@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readPad } from '../src/gamepad';
-import { PLANE_IDS } from '../src/planes';
+import { PLANE_IDS, planesAt } from '../src/planes';
 import { endFlight, newFlight, placeOf, type FlightState } from '../src/rules';
-import { assistOf, assistsFor, bestOf, bestShow, DEFAULT_SETUP, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime } from '../src/setup';
+import { assistOf, assistsFor, bestOf, bestShow, DEFAULT_SETUP, flownBy, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime } from '../src/setup';
 
 describe('remembered choices', () => {
   it('are read back, and junk is replaced one by one', () => {
@@ -30,12 +30,21 @@ describe('help', () => {
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
   it('comes with the aircraft until the player chooses, for each on its own', () => {
-    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady']]);
+    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['deckjet', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady']]);
     const chosen = withHelp({ ...free, plane: 'wing' }, 'steady');
     expect(assistOf(chosen)).toBe('steady');
     expect(assistOf({ ...chosen, plane: 'aerobat' })).toBe('helped');
     // Back to the aircraft's own help: nothing to remember.
     expect(withHelp(chosen, 'helped').assists).toEqual({});
+  });
+  it('goes with the aircraft that flies: passenger aircraft are not offered in the canyon', () => {
+    const jumbo = { ...free, plane: 'jumbo' as const };
+    expect(planesAt('canyon')).toEqual(PLANE_IDS.filter((p) => p !== 'jumbo' && p !== 'twinjet'));
+    expect(planesAt('bridges')).toEqual(PLANE_IDS);
+    expect(flownBy(jumbo)).toBe(jumbo);
+    expect(optionsOf({ ...jumbo, place: 'canyon' })).toMatchObject({ place: 'canyon', plane: 'trainer', assist: 'steady' });
+    // The choice comes back at the next place.
+    expect(optionsOf({ ...{ ...jumbo, place: 'canyon' }, place: 'halls' })).toMatchObject({ plane: 'jumbo' });
   });
   it('chosen before it belonged to an aircraft still counts', () => {
     expect(readSetup({ assist: 'manual' }).assists).toEqual(Object.fromEntries(PLANE_IDS.map((p) => [p, 'manual'])));

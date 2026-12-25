@@ -244,7 +244,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   /* ---------- Aircraft ---------- */
   const plane = buildPlane(spec, spec.paint, material);
   plane.root.traverse((o) => (o.castShadow = true));
-  plane.disc.castShadow = false;
+  plane.discs.forEach((d) => (d.castShadow = false));
   scene.add(plane.root);
   // A dark spot straight below: how high it flies and over what.
   const spotMat = new MeshBasicMaterial({ color: 0x10140c, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: false });
@@ -253,13 +253,19 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   spot.renderOrder = 2;
   scene.add(spot);
 
+  const turn = (p: ReturnType<typeof buildPlane>, angle: number, running: boolean) => {
+    // Neighbours stand at different angles.
+    p.spin.forEach((g, i) => (g.rotation.x = angle + i * 0.7));
+    p.discs.forEach((d) => (d.visible = running));
+  };
+
   /* ---------- The others in a race ---------- */
   const others: ReturnType<typeof buildPlane>[] = [];
   const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
     while (others.length < list.length) {
       const o = buildPlane(spec, RIVAL_COLOURS[others.length % RIVAL_COLOURS.length]!, material);
       o.root.traverse((x) => (x.castShadow = true));
-      o.disc.castShadow = false;
+      o.discs.forEach((d) => (d.castShadow = false));
       scene.add(o.root);
       others.push(o);
     }
@@ -272,8 +278,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const from = jump ? r.cur : r.prev;
       o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
       o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
-      o.propeller.rotation.x = calm ? 0.6 : spin + i;
-      o.disc.visible = r.throttle > 0;
+      turn(o, calm ? 0.6 : spin + i, r.throttle > 0);
     });
   };
 
@@ -326,15 +331,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const at = plane.root.position;
       at.set(prev.p[0] + (cur.p[0] - prev.p[0]) * alpha, prev.p[2] + (cur.p[2] - prev.p[2]) * alpha, -(prev.p[1] + (cur.p[1] - prev.p[1]) * alpha));
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
-      // Without a tail the wing's flaps are the elevator, too.
-      const both = spec.id === 'wing' ? -s.pitch * 0.4 : 0;
-      plane.ailerons[0].rotation.z = s.roll * 0.4 + both;
-      plane.ailerons[1].rotation.z = -s.roll * 0.4 + both;
-      plane.elevator.rotation.z = -s.pitch * 0.45;
-      plane.rudder.rotation.y = -s.yaw * 0.45;
+      plane.move(s.roll, s.pitch, s.yaw);
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
-      plane.propeller.rotation.x = calm ? 0.6 : spin;
-      plane.disc.visible = s.throttle > 0;
+      turn(plane, calm ? 0.6 : spin, s.throttle > 0);
       moment = s.seconds;
       for (const { m, group } of movers) {
         const pose = m.pose(moment + (alpha - 1) / 60);

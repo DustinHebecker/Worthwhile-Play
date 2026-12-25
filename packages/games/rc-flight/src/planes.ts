@@ -1,5 +1,5 @@
 /** The model aircraft (data). Numbers per kilogram of aircraft, so they are accelerations. */
-export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane'] as const;
+export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'deckjet', 'twinjet', 'jumbo', 'scooper', 'flyingboat'] as const;
 export type PlaneId = (typeof PLANE_IDS)[number];
 
 export interface PlaneSpec {
@@ -45,6 +45,8 @@ export interface PlaneSpec {
   readonly help: 'steady' | 'helped';
   /** Stands on floats: water carries it. */
   readonly floats?: true;
+  /** Places at which it is not offered. */
+  readonly notAt?: readonly string[];
 }
 
 export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
@@ -59,6 +61,18 @@ export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
   // A swept wing without a tail, the propeller behind it: slippery and fast, hardly any rudder.
   wing: { id: 'wing', help: 'helped', paint: 0xd9468f, span: 1.1, long: 0.62, wing: 0.19, lift0: 0.08, slope: 4.2, stall: 0.28, drag0: 0.028, induced: 0.06, thrust: 15, pitchSpeed: 31, roll: 5.6, pitch: 3, yaw: 0.6, bite: 10.5, wash: 0.05, response: 12, tail: 4, fin: 3, dihedral: 0.5, cruise: 14, bank: 1.34 },
   // A high wing on two floats: starts from water and lands on it; calm, a little heavy.
-  seaplane: { id: 'seaplane', help: 'steady', paint: 0x2c8c9c, span: 1.35, long: 1.05, wing: 0.19, lift0: 0.27, slope: 4.6, stall: 0.27, drag0: 0.062, induced: 0.055, thrust: 12, pitchSpeed: 21, roll: 2.7, pitch: 2.3, yaw: 1.3, bite: 8.7, wash: 0.25, response: 8, tail: 5, fin: 4, dihedral: 1.5, cruise: 10.5, bank: 1.05, floats: true }
+  seaplane: { id: 'seaplane', help: 'steady', paint: 0x2c8c9c, span: 1.35, long: 1.05, wing: 0.19, lift0: 0.27, slope: 4.6, stall: 0.27, drag0: 0.062, induced: 0.055, thrust: 12, pitchSpeed: 21, roll: 2.7, pitch: 2.3, yaw: 1.3, bite: 8.7, wash: 0.25, response: 8, tail: 5, fin: 4, dihedral: 1.5, cruise: 10.5, bank: 1.05, floats: true },
+  // Two jets whose blast helps to steer: flies steeper to the air than any other, fast and very quick.
+  stealth: { id: 'stealth', help: 'helped', paint: 0x6b7a86, span: 0.96, long: 1.27, wing: 0.17, lift0: 0.04, slope: 3.9, stall: 0.42, drag0: 0.032, induced: 0.11, thrust: 21, pitchSpeed: 38, roll: 7, pitch: 4.2, yaw: 1.5, bite: 10.5, wash: 0.4, response: 15, tail: 3.6, fin: 4, dihedral: 0.3, cruise: 14, bank: 1.38 },
+  // One jet and a broad wing: slow enough for a deck.
+  deckjet: { id: 'deckjet', help: 'helped', paint: 0x4f7f97, span: 1.2, long: 1.24, wing: 0.21, lift0: 0.1, slope: 4.2, stall: 0.36, drag0: 0.038, induced: 0.065, thrust: 17, pitchSpeed: 33, roll: 4.8, pitch: 3.3, yaw: 1.4, bite: 9.6, wash: 0.2, response: 11, tail: 4.2, fin: 4, dihedral: 0.5, cruise: 12.5, bank: 1.27 },
+  // Passenger aircraft: heavy, calm, everything takes its time.
+  twinjet: { id: 'twinjet', help: 'steady', paint: 0x2f6fb0, span: 1.5, long: 1.6, wing: 0.2, lift0: 0.28, slope: 4.8, stall: 0.27, drag0: 0.036, induced: 0.042, thrust: 11, pitchSpeed: 29, roll: 3, pitch: 2.2, yaw: 1, bite: 9.2, wash: 0.05, response: 8.5, tail: 5, fin: 4, dihedral: 1.5, cruise: 11.2, bank: 1.14, notAt: ['canyon'] },
+  jumbo: { id: 'jumbo', help: 'steady', paint: 0x3f8f7d, span: 1.96, long: 1.83, wing: 0.24, lift0: 0.3, slope: 4.9, stall: 0.27, drag0: 0.034, induced: 0.035, thrust: 10, pitchSpeed: 27, roll: 2.7, pitch: 2, yaw: 0.9, bite: 8.6, wash: 0.05, response: 8, tail: 5, fin: 4, dihedral: 1.6, cruise: 10.4, bank: 1.12, notAt: ['canyon'] },
+  // Boats with wings: they carry themselves on water.
+  scooper: { id: 'scooper', help: 'steady', paint: 0xd23a2a, span: 1.68, long: 1.16, wing: 0.22, lift0: 0.3, slope: 4.7, stall: 0.28, drag0: 0.058, induced: 0.048, thrust: 13, pitchSpeed: 21, roll: 2.6, pitch: 2.3, yaw: 1.3, bite: 8.3, wash: 0.3, response: 8, tail: 5, fin: 4, dihedral: 1.4, cruise: 10, bank: 1.05, floats: true },
+  flyingboat: { id: 'flyingboat', help: 'steady', paint: 0xb9c2c9, span: 2.08, long: 1.66, wing: 0.27, lift0: 0.32, slope: 4.8, stall: 0.28, drag0: 0.066, induced: 0.04, thrust: 12, pitchSpeed: 19, roll: 2.5, pitch: 2, yaw: 1, bite: 7.8, wash: 0.25, response: 7.5, tail: 5, fin: 4, dihedral: 1.6, cruise: 9.4, bank: 1.08, floats: true }
 };
+/** Aircraft offered at a place. */
+export const planesAt = (place: string): readonly PlaneId[] => PLANE_IDS.filter((id) => !PLANES[id].notAt?.includes(place));
 export const planeOf = (id: PlaneId): PlaneSpec => PLANES[id];
