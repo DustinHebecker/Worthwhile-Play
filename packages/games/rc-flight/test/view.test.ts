@@ -11,7 +11,35 @@ import { aloft } from './fly';
 const mounted: GameInstance<FlightState>[] = [];
 afterEach(() => mounted.splice(0).forEach((m) => m.dispose()));
 
+/** An audio context that only counts: every node takes every connection and value. */
+function fakeAudio() {
+  const log = { made: 0, resumed: 0, suspended: 0, closed: 0, started: 0 };
+  const param = () => ({ value: 0, setTargetAtTime: () => undefined, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), detune: param(), pan: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: () => undefined, disconnect: () => undefined, start: () => void log.started++, stop: () => undefined });
+  class Context {
+    currentTime = 0;
+    sampleRate = 800;
+    state = 'running';
+    destination = node();
+    createGain = node;
+    createBiquadFilter = node;
+    createOscillator = node;
+    createBufferSource = node;
+    createStereoPanner = node;
+    createDynamicsCompressor = node;
+    createBuffer = (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) });
+    constructor() {
+      log.made++;
+    }
+    resume = () => Promise.resolve(void log.resumed++);
+    suspend = () => Promise.resolve(void log.suspended++);
+    close = () => Promise.resolve(void log.closed++);
+  }
+  return { log, ctor: Context as never };
+}
+
 function mount(slow = false) {
+  const sound = fakeAudio();
   const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0, at: { x: 0, y: 0, ahead: true } };
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
@@ -26,7 +54,7 @@ function mount(slow = false) {
     dispose: () => void calls.disposed++
   };
   const ctx = createTestContext(game as never);
-  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []), audio: sound.ctor });
   mounted.push(instance);
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -39,7 +67,7 @@ function mount(slow = false) {
   const q = <T extends HTMLElement = HTMLElement>(id: string) => ctx.context.root.querySelector<T>(`[data-testid="${id}"]`);
   const key = (type: 'keydown' | 'keyup', k: string) => q('stage')!.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
   const pointer = (type: string, id: number, x: number, y: number) => q('pad')!.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }));
-  return { ctx, calls, instance, frames, q, key, pointer, pending: () => queue.length };
+  return { ctx, sound: sound.log, calls, instance, frames, q, key, pointer, pending: () => queue.length };
 }
 const flying = (slow = false) => {
   const m = mount(slow);
@@ -320,6 +348,50 @@ describe('race and stunt flying', () => {
     expect(m.q('figures')!.children).toHaveLength(1);
     expect(m.ctx.results[0]!.stats).toMatchObject({ points: 8 });
     expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/stunt': 8 });
+  });
+});
+
+describe('sound', () => {
+  it('is made by a press only, silenced by a pause, closed with the game', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.instance.restore(aloft());
+    expect(m.sound.made).toBe(0);
+    m.q('continue-flight')!.click();
+    expect(m.sound).toMatchObject({ made: 1, resumed: 1, suspended: 0 });
+    m.frames(RESUME_SECONDS * 60 + 30);
+    m.key('keydown', 'p');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(m.sound.suspended).toBe(1);
+    m.q('continue-flight')!.click();
+    expect(m.sound).toMatchObject({ made: 1, resumed: 2 });
+    m.instance.dispose();
+    expect(m.sound.closed).toBe(1);
+  });
+  it('is never made while it is off; M brings back the level before', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-options')!.click();
+    m.q('choose-sound')!.querySelector<HTMLInputElement>('input[value="off"]')!.click();
+    expect(m.ctx.preferences.get('sound')).toBe('off');
+    m.q('menu-back')!.click();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 30);
+    expect(m.sound.made).toBe(0);
+    m.key('keydown', 'm');
+    expect(m.ctx.preferences.get('sound')).toBe('normal');
+    expect(m.sound.made).toBe(1);
+    expect(m.q('sound')!.textContent).toBe('Sound: normal');
+    m.key('keydown', 'm');
+    expect(m.ctx.preferences.get('sound')).toBe('off');
+  });
+  it('is not needed: without Web Audio everything goes on', () => {
+    const m = mount();
+    const bare = createRcFlight(m.ctx.context, { audio: class { constructor() { throw new Error('none'); } } as never });
+    bare.newGame({ seed: 1 });
+    m.ctx.context.root.querySelectorAll<HTMLButtonElement>('[data-testid="start"]').forEach((b) => b.click());
+    expect(bare.serialize().phase).toBe('held');
+    bare.dispose();
   });
 });
 
