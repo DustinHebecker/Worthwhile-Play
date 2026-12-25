@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { layTrack, sampleOf, type Plan } from '../src/plan';
-import { compileTrack, type Vec2 } from '../src/track';
+import { compileTrack, type TrackDef, type Vec2 } from '../src/track';
 
 /** An oblong of 10 × 6 m, against the clock, with corners of 1 m: 32 − 8 + 2π = 30.28 m round. */
 const plan: Plan = { id: 'p', width: 2, gates: 8, start: [2, 0], corners: [[10, 0, 1], [10, 6, 1], [0, 6, 1], [0, 0, 1]], pads: [] };
@@ -9,8 +9,13 @@ const N = Math.round(LONG / 0.4);
 /** Samples (0.1 m) from the start to a place `metres` further on. */
 const after = (metres: number) => Math.round((metres / LONG) * N * 4);
 
+// Plans are laid inside the tests, never while the file loads: a plan that cannot be laid must fail a test, not the whole file.
 describe('the line of a plan', () => {
-  const { points, samplesPerSpan } = layTrack(plan);
+  let points: TrackDef['points'];
+  let samplesPerSpan: number | undefined;
+  beforeEach(() => {
+    ({ points, samplesPerSpan } = layTrack(plan));
+  });
 
   it('starts at the start, runs through straights and arcs in even steps, in whole millimetres', () => {
     expect(points).toHaveLength(N);
@@ -56,6 +61,18 @@ describe('the line of a plan', () => {
     for (const p of bend) expect(Math.hypot(p[0] - cx, p[1] - cy)).toBeCloseTo(1.2, 2);
   });
 
+  it('a plan turned by any angle is the same track, turned: also its corner on a straight side', () => {
+    for (const turn of [0.5, 2, -1.1]) {
+      const by = (x: number, y: number): [number, number] => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)];
+      const turned = layTrack({ ...plan, start: by(2, 0), corners: [[6, 0, 0.7] as const, ...plan.corners].map(([x, y, r]) => [...by(x, y), r] as const) }).points;
+      expect(turned).toHaveLength(N);
+      turned.forEach((p, i) => {
+        const [x, y] = by(...(points[i] as [number, number]));
+        expect(Math.hypot(p[0] - x, p[1] - y)).toBeLessThan(0.015);
+      });
+    }
+  });
+
   it('refuses bends for which there is no room', () => {
     expect(() => layTrack({ ...plan, corners: [[10, 0, 7], [10, 6, 1], [0, 6, 1], [0, 0, 1]] })).toThrow('corner 0');
     expect(() => layTrack({ ...plan, corners: [[10, 0, 3.5], [10, 6, 3.5], [0, 6, 1], [0, 0, 1]] })).toThrow('corners 0 and 1');
@@ -63,21 +80,25 @@ describe('the line of a plan', () => {
 });
 
 describe('places on it', () => {
-  const all = layTrack({
-    ...plan,
-    heights: [[[4, 0], 0], [[6, 0], 0.5], [[6, 0], 0], [[8, 6], 0.2]],
-    open: [[[3, 0], [5, 0], 1], [[1, 0], [3, 0], -1]],
-    pits: [[[6, 0], [7, 0]]],
-    banks: [[[9, 6], [4, 6], 0.3]],
-    bowls: [[[8, 6], [5, 6], 0.4]],
-    flows: [[[7, 6], [3, 6], -1]],
-    floors: [[[3, 0], [4, 0], 'sand']],
-    ramps: [[[8, 0], 1.2, 0.3]],
-    kicks: [[[5, 6], 1.7]],
-    obstacles: [[[3, 6], 0.4, 0.25]],
-    widths: [[[2, 0], 2], [[8, 0], 3]],
-    pads: [[[4, 0], 'turbo', 'oil', 'rocket']]
+  let all: TrackDef;
+  beforeEach(() => {
+    all = layTrack({
+      ...plan,
+      heights: [[[4, 0], 0], [[6, 0], 0.5], [[6, 0], 0], [[8, 6], 0.2]],
+      open: [[[3, 0], [5, 0], 1], [[1, 0], [3, 0], -1]],
+      pits: [[[6, 0], [7, 0]]],
+      banks: [[[9, 6], [4, 6], 0.3]],
+      bowls: [[[8, 6], [5, 6], 0.4]],
+      flows: [[[7, 6], [3, 6], -1]],
+      floors: [[[3, 0], [4, 0], 'sand']],
+      ramps: [[[8, 0], 1.2, 0.3]],
+      kicks: [[[5, 6], 1.7]],
+      obstacles: [[[3, 6], 0.4, 0.25]],
+      widths: [[[2, 0], 2], [[8, 0], 3]],
+      pads: [[[4, 0], 'turbo', 'oil', 'rocket']]
+    });
   });
+
 
   it('become samples of the line; the same place twice is a step', () => {
     expect(all.profile!.map(([, z]) => z)).toEqual([0, 0.5, 0, 0.2]);
@@ -128,22 +149,27 @@ describe('places on it', () => {
 });
 
 describe('another way in a plan', () => {
-  const way = layTrack({
-    ...plan,
-    widths: [[[2, 0], 2], [[10, 3], 3]],
-    heights: [[[4, 0], 0.1], [[10, 3], 0.7], [[2, 6], 0.2]],
-    open: [[[3, 0], [4, 0], 1], [[10, 2], [10, 4], 0]],
-    pits: [[[10, 2.5], [10, 3]]],
-    banks: [[[4, 6], [2, 6], 0.2]],
-    bowls: [[[4, 6], [3, 6], 0.1]],
-    flows: [[[4, 6], [2.4, 6], 1]],
-    floors: [[[3, 0], [4, 0], 'sand'], [[10, 2], [10, 3], 'mud']],
-    ramps: [[[4, 6], 1, 0.2], [[10, 4], 1, 0.4]],
-    kicks: [[[3, 6], 1.1]],
-    obstacles: [[[3.4, 6], 0, 0.2], [[10, 3], 0, 0.3]],
-    ways: [{ instead: [0, 1], corners: [[7, 0, 1], [7, 6, 1]], widths: [[[7, 3], 1]], heights: [[[7, 2], 0], [[7, 3], 0.4]], floors: [[[7, 2], [7, 3], 'dust']], obstacles: [[[7, 4], 0.1, 0.1]], ramps: [[[7, 4.4], 0.5, 0.1]], kicks: [[[7, 1.6], 0.9]], pits: [[[7, 3.4], [7, 3.6]]] }]
+  let way: TrackDef;
+  let t: Omit<TrackDef, 'ways'>;
+  beforeEach(() => {
+    way = layTrack({
+      ...plan,
+      widths: [[[2, 0], 2], [[10, 3], 3]],
+      heights: [[[4, 0], 0.1], [[10, 3], 0.7], [[2, 6], 0.2]],
+      open: [[[3, 0], [4, 0], 1], [[10, 2], [10, 4], 0]],
+      pits: [[[10, 2.5], [10, 3]]],
+      banks: [[[4, 6], [2, 6], 0.2]],
+      bowls: [[[4, 6], [3, 6], 0.1]],
+      flows: [[[4, 6], [2.4, 6], 1]],
+      floors: [[[3, 0], [4, 0], 'sand'], [[10, 2], [10, 3], 'mud']],
+      ramps: [[[4, 6], 1, 0.2], [[10, 4], 1, 0.4]],
+      kicks: [[[3, 6], 1.1]],
+      obstacles: [[[3.4, 6], 0, 0.2], [[10, 3], 0, 0.3]],
+      ways: [{ instead: [0, 1], corners: [[7, 0, 1], [7, 6, 1]], widths: [[[7, 3], 1]], heights: [[[7, 2], 0], [[7, 3], 0.4]], floors: [[[7, 2], [7, 3], 'dust']], obstacles: [[[7, 4], 0.1, 0.1]], ramps: [[[7, 4.4], 0.5, 0.1]], kicks: [[[7, 1.6], 0.9]], pits: [[[7, 3.4], [7, 3.6]]] }]
+    });
+    t = way.ways![0]!;
   });
-  const t = way.ways![0]!;
+
   const at = (x: number, y: number) => sampleOf(t.points, [x, y]);
 
   it('is a whole track with other corners: shorter by what it cuts off', () => {
