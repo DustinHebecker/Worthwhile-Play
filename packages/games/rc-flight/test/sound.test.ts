@@ -11,7 +11,8 @@ function hear(s: FlightState, seconds: number, sticks = CRUISE): SoundId[] {
   const out: SoundId[] = [];
   for (let i = 0; i < seconds * 60; i++) {
     const b = step(s, sticks);
-    out.push(...ids(s, b));
+    // The train has its own test.
+    out.push(...ids(s, b).filter((id) => id !== 'whistle'));
     s = b;
   }
   return out;

@@ -4,6 +4,7 @@ import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import type { PlaceDef, Thing } from './place';
 import type { PlaneSpec } from './planes';
+import { boundOf, moved } from './solids';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
@@ -21,6 +22,8 @@ function tone(c: number, depth: number, light = 1): string {
   return hex(out);
 }
 const [W, H] = [320, 180];
+/** The moment of the flight's clock a picture shows, for what moves, s. */
+const MOMENT = 10;
 
 /** The place as seen from its own viewpoint. */
 export function placePicture(place: PlaceDef): SVGSVGElement {
@@ -58,7 +61,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const wet = place.ground(m[0], m[1]) < place.water;
       const slope = (cell[1]![2] - cell[0]![2]) / Math.max(1, length(sub(cell[1]!, cell[0]!)));
       const colour = tone(wet ? 0x5f94a8 : groundColour(place, m[0], m[1], m[2], Math.abs(slope)), r1, 1 + slope * 0.35);
-      layers.push({ depth: r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
+      layers.push({ depth: place.sea ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
     }
   const box = (s: { readonly at: Vec3; readonly half: Vec3; readonly yaw?: number }, x: number, y: number, z: number): Vec3 => {
     const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
@@ -66,6 +69,12 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   };
   const draw = (t: Thing) => {
     const s = t.solid;
+    // What would be a speck, or lies beside the picture, is left out.
+    const round = boundOf(s);
+    const far = Math.max(2, depthOf(round.at));
+    const [cx, cy] = at(round.at);
+    const seen = (round.r / far) * zoom;
+    if (seen < 0.8 || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -76,6 +85,19 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const d = depthOf(scale(add(s.a, s.b), 0.5));
       const [[x1, y1], [x2, y2]] = [at(s.a), at(s.b)];
       if (depthOf(s.a) > 2 && depthOf(s.b) > 2) put(d, el('line', { x1, y1, x2, y2, stroke: tone(t.colour, d), 'stroke-width': Math.max(0.5, ((2 * s.r) / d) * zoom), 'stroke-linecap': 'round' }));
+    } else if (s.kind === 'gable') {
+      const [hx, hy, high] = s.half;
+      const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+      const own = (x: number, y: number, z: number): Vec3 => add(s.at, [x * c - y * n, x * n + y * c, z]);
+      const ridge = [own(-hx, 0, high), own(hx, 0, high)] as const;
+      const d = depthOf(s.at);
+      for (const side of [-1, 1]) {
+        const eaves = [own(hx, side * hy, 0), own(-hx, side * hy, 0)] as const;
+        const front = own(0, side * hy, 0);
+        // The slope away from the viewer first.
+        put(d + (length(sub(front, from)) < length(sub(s.at, from)) ? -0.1 : 0.1), el('path', { d: path([...ridge, ...eaves]), fill: tone(t.colour, d, side > 0 ? 0.9 : 1.05) }));
+      }
+      for (const side of [-1, 1]) put(d - 0.05, el('path', { d: path([own(side * hx, -hy, 0), own(side * hx, hy, 0), own(side * hx, 0, high)]), fill: tone(t.colour, d, 0.75) }));
     } else if (s.kind === 'box') {
       // Its faces towards the viewer, the far ones first.
       const faces: readonly (readonly [Vec3, number])[] = [[[1, 0, 0], 0.88], [[-1, 0, 0], 0.88], [[0, 1, 0], 0.74], [[0, -1, 0], 0.74], [[0, 0, 1], 1.12], [[0, 0, -1], 0.55]];
@@ -104,7 +126,19 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       put(d, el('path', { d: wall(face), fill: tone(t.colour, d, 0.92) }));
     }
   };
-  for (const t of place.things) draw(t);
+  // What lies under the open sea does not show through it.
+  for (const t of place.things) if (!t.soft && !(place.sea && t.solid.kind === 'box' && t.solid.at[2] + t.solid.half[2] < place.water + 1)) draw(t);
+  for (const m of place.movers ?? []) {
+    const pose = m.pose(MOMENT);
+    if (pose) for (const t of m.things) draw({ ...t, solid: moved(t.solid, pose.p, pose.h) });
+  }
+  for (const s of place.strips ?? []) {
+    const [a, b] = [s.points[0]!, s.points[s.points.length - 1]!];
+    if (s.z === undefined || s.dash) continue;
+    const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => (v / Math.hypot(b[0] - a[0], b[1] - a[1])) * (s.width / 2)) as [number, number];
+    const flat: Vec3[] = [[a[0] - uy, a[1] + ux, s.z], [b[0] - uy, b[1] + ux, s.z], [b[0] + uy, b[1] - ux, s.z], [a[0] + uy, a[1] - ux, s.z]];
+    if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });
+  }
   layers.sort((a, b) => b.depth - a.depth);
   svg.append(...layers.map((l) => l.node));
   return svg;
@@ -135,15 +169,17 @@ const WAYS: Readonly<Record<FigureKind, string>> = {
   downturn: 'M4 10H36C44 4 50 16 58 10C86 10 86 42 58 42H6',
   inverted: 'M4 28H20C26 20 30 20 34 28H64C70 36 74 36 78 28H92',
   low: 'M4 14C24 14 24 42 40 42H64C76 42 78 26 92 20',
-  passage: 'M4 32H92'
+  passage: 'M4 32H92',
+  deck: 'M4 10C24 12 38 38 54 38H80'
 };
 export function figurePicture(kind: FigureKind): SVGSVGElement {
   const svg = el('svg', { viewBox: '0 0 100 52', 'aria-hidden': 'true', focusable: 'false' }) as SVGSVGElement;
   if (kind === 'low') svg.append(el('path', { d: 'M4 48H96', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
   if (kind === 'passage') svg.append(el('path', { d: 'M34 48V14H66V48M28 14H72', stroke: 'currentColor', 'stroke-width': 3, fill: 'none' }));
+  if (kind === 'deck') svg.append(el('path', { d: 'M34 42H96M46 47H70', stroke: 'currentColor', 'stroke-width': 3, fill: 'none' }));
   // Direction at the end of the way: some lead back to the left.
   const back = kind === 'upturn' || kind === 'downturn';
-  const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [94, kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
+  const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [kind === 'deck' ? 82 : 94, kind === 'deck' ? 38 : kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
   svg.append(el('path', { d: WAYS[kind], stroke: 'currentColor', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }), el('path', { d: back ? `M${x - 3} ${y}l8 -4.5v9Z` : `M${x + 3} ${y}l-8 -4.5v9Z`, fill: 'currentColor' }));
   return svg;
 }

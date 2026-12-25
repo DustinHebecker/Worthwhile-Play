@@ -2,17 +2,17 @@
 import { createRng, isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
 import { crosses, LINE_STEPS, type Gate } from './course';
-import { FIGURES, follow, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
+import { FIGURES, follow, landed, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
 import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
-import { assisted, ASSISTS, DT, fly, HZ, NO_STICKS, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
-import { clearance, floorAt, nearest, wayFree, windAt, type PlaceDef } from './place';
+import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
+import { clearance, floorAt, nearest, nearestMover, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
+import { carrier } from './places/carrier';
 import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
-import { normalAt } from './solids';
 
 export const STATE_VERSION = 3;
-export const PLACES = { bridges } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -136,28 +136,42 @@ export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'tra
 
 /** The player is ready: the aircraft is thrown after `ticks`. */
 export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.phase === 'ready' ? { ...s, phase: 'held', timer: ticks, rivals: s.rivals.map((r) => ({ ...r, phase: 'held', timer: ticks })) } : s);
+/** Another help in the middle of a flight. */
+export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist });
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
 export function wayBack(place: PlaceDef, b: Body): Sticks {
   const h = headingOf(axesOf(b.q));
   const off = wrapAngle(Math.atan2(-b.p[1], -b.p[0]) - h);
-  const high = b.p[2] - floorAt(place, b.p[0], b.p[1]);
+  const high = b.p[2] - floorAt(place, ...b.p);
   return { roll: clamp(-off * 1.5, -1, 1), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 14 ? 0.5 : 0, yaw: 0, throttle: 0.6 };
 }
 
 /** Steepest descent the steady assistance allows: it looks a second ahead and rounds out above the ground. */
 export function gentlest(place: PlaceDef, b: Body, motor: boolean): number {
   const v = Math.max(4, length(b.v));
-  const here = b.p[2] - floorAt(place, b.p[0], b.p[1]) - GEAR;
+  const here = b.p[2] - floorAt(place, ...b.p) - GEAR;
   const flare = -(0.5 + Math.max(0, here) * 0.7) / v;
-  if (!motor) return Math.max(-0.5, flare);
-  let need = -0.5;
+  if (!motor) return Math.max(-STEADY_CLIMB, flare);
+  let need = -STEADY_CLIMB;
   for (const t of [0.6, 1.2, 1.8]) {
     const [x, y] = [b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t];
-    need = Math.max(need, (floorAt(place, x, y) + 1.1 - b.p[2]) / (v * t));
+    need = Math.max(need, (floorAt(place, x, y, b.p[2]) + 1.1 - b.p[2]) / (v * t));
   }
-  return clamp(need, -0.5, 0.6);
+  return clamp(need, -STEADY_CLIMB, 0.6);
+}
+
+/** Is there height enough below to go on diving and still pull out? */
+export function canDive(place: PlaceDef, s: PlaneSpec, b: Body): boolean {
+  const v = Math.max(4, length(b.v));
+  const steep = Math.asin(clamp(-b.v[2] / v, 0, 1));
+  // Tightest pull-out with some lift in reserve, plus the way until it begins.
+  const load = Math.max(1.2, (0.7 * s.wing * v * v * liftOf(s, s.stall)) / 9.81);
+  // Fast aircraft are limited by how quickly the nose comes round, not by the wing.
+  const radius = Math.max((v * v) / (9.81 * (load - 0.6)), v / 1.9);
+  const need = radius * (1 - Math.cos(steep)) + v * Math.sin(steep) * 0.45 + 3;
+  return b.p[2] - floorAt(place, b.p[0] + b.v[0] * 0.8, b.p[1] + b.v[1] * 0.8, b.p[2]) > need;
 }
 
 const FLY_BACK_MARGIN = 14;
@@ -185,7 +199,20 @@ function setBack<F extends Flyer>(f: F, w: World): F {
     const [p, q] = [line[i]!, line[i + 1]!];
     spot = { p, h: Math.atan2(q[1] - p[1], q[0] - p[0]) };
   }
+  spot = [0, 4, 8, 12, 16, 20].map((up) => ({ p: add(spot.p, [0, 0, up]), h: spot.h })).find((o, i) => keepsClear(w, o) && (i === 0 || clearance(w.place, o.p) > 2)) ?? w.place.start;
   return { ...f, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), ground: false, spots: [], returning: false };
+}
+/** Seconds after being thrown again in which nothing that moves may come near. */
+const QUIET = 3;
+/** Will nothing that moves come near while the aircraft is held there and on its first way ahead? */
+function keepsClear(w: World, o: Spot): boolean {
+  if (!w.place.movers) return true;
+  const hold = HOLD * DT;
+  for (let t = 0; t <= hold + QUIET; t += 0.1) {
+    const way = Math.max(0, t - hold) * w.spec.cruise;
+    if (nearestMover(w.place, add(o.p, [Math.cos(o.h), Math.sin(o.h), 0], way), w.clock * DT + t) !== null) return false;
+  }
+  return true;
 }
 
 /** After a crash: a harmless tumble, then set back. */
@@ -194,16 +221,16 @@ function tumble<F extends Flyer>(f: F, world: World): F {
   const { place } = world;
   let v = add(f.body.v, [0, 0, -9.81], DT);
   let p = add(f.body.p, v, DT);
-  const floor = floorAt(place, p[0], p[1]) + 0.12;
+  const floor = floorAt(place, ...p) + 0.12;
   let w = f.body.w;
   if (p[2] < floor) {
     p = [p[0], p[1], floor];
     v = [v[0] * 0.75, v[1] * 0.75, v[2] < -1 ? -v[2] * 0.3 : 0];
     w = scale(w, 0.8);
   }
-  const hit = nearest(place, p);
+  const hit = nearest(place, p, world.clock * DT);
   if (hit && hit.d < 0.15) {
-    const n = normalAt(hit.solid, p);
+    const n = hit.normal();
     p = add(p, n, 0.15 - hit.d);
     const into = -(v[0] * n[0] + v[1] * n[1] + v[2] * n[2]);
     if (into > 0) v = add(v, n, into * 1.3);
@@ -220,9 +247,9 @@ function crashed<F extends Flyer>(f: F, body: Body, kind: Crash): F {
 /** After a throw the assistance climbs for a moment if the way up is free and the player leaves the stick alone. */
 const TOSS = 2.6 * HZ;
 const TOSS_CLIMB = 0.32;
-const tossFree = (place: PlaceDef, b: Body): boolean => {
+const tossFree = (place: PlaceDef, b: Body, seconds: number): boolean => {
   const h = headingOf(axesOf(b.q));
-  return wayFree(place, b.p, [Math.cos(h) * 0.95, Math.sin(h) * 0.95, 0.31], 20, 1.6);
+  return wayFree(place, b.p, [Math.cos(h) * 0.95, Math.sin(h) * 0.95, 0.31], 20, 1.6, seconds);
 };
 
 function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): F {
@@ -232,10 +259,10 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   const wind = windAt(place, f.body.p, w.clock * DT, w.seed);
   const wanted = returning ? wayBack(place, f.body) : sticks;
   let { body, ground } = f;
-  const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body);
+  const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body, w.clock * DT);
   for (let i = 0; i < SUBSTEPS; i++) {
-    const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : undefined);
-    const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS);
+    const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
+    const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS, w.clock * DT);
     if (t.crash) return crashed(f, t.body, t.crash);
     body = t.body;
     ground = t.ground;
@@ -245,7 +272,7 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   const next: F = { ...f, ...(passed ? { gates: [...f.gates, w.clock], stumbles: 0 } : {}), since: f.since + 1, body, ground, returning, air: ground ? 0 : f.air + 1 };
   if (next.since % SPOT_EVERY !== 0 || ground || returning) return next;
   const h = headingOf(axesOf(body.q));
-  const free = clearance(place, body.p) >= 2.5 && wayFree(place, body.p, [Math.cos(h), Math.sin(h), 0], 26, 1.6);
+  const free = clearance(place, body.p, w.clock * DT) >= 2.5 && wayFree(place, body.p, [Math.cos(h), Math.sin(h), 0], 26, 1.6, w.clock * DT);
   return free ? { ...next, spots: [...f.spots, { p: body.p, h }].slice(-SPOTS) } : next;
 }
 
@@ -301,7 +328,8 @@ function showing(before: FlightState, s: FlightState): FlightState {
     const place = placeOf(s.place);
     const r = follow(trace, { from: before.body.p, body: s.body, height: heightOf(s), ground: s.ground, passages: place.passages });
     trace = r.trace;
-    for (const f of r.done) figures = [...figures, noted(figures, f, s.clock)];
+    const touched = s.landings > before.landings && onTarget(s) ? landed(offTarget(s)) : null;
+    for (const f of touched ? [...r.done, touched] : r.done) figures = [...figures, noted(figures, f, s.clock)];
   }
   const over = s.clock >= STUNT_TICKS;
   return { ...s, figures, trace, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
@@ -313,6 +341,14 @@ export const nextGate = (s: FlightState): Gate | undefined => (hasCourse(s) ? pl
 export const hasFinished = (s: FlightState): boolean => hasCourse(s) && s.gates.length === placeOf(s.place).course.length;
 /** Time of a finished timed flight, ticks. */
 export const timeOf = (s: FlightState): number => s.gates[s.gates.length - 1] ?? 0;
+
+/** Distance from the middle of the rings to land in, m, if the place has any. */
+export const offTarget = (s: Pick<FlightState, 'place' | 'body'>): number => {
+  const { target } = placeOf(s.place);
+  return target ? length(sub(s.body.p, target)) : Infinity;
+};
+/** On the deck with the rings? */
+export const onTarget = (s: FlightState): boolean => s.ground && Math.abs(s.body.p[2] - (placeOf(s.place).target?.[2] ?? Infinity)) < 1;
 
 /** Everybody's place in a race, first to last: 0 is the player, 1 … the computer pilots. */
 export function ranking(s: FlightState): number[] {
@@ -343,7 +379,7 @@ export function migrateState(state: unknown, from: number): FlightState | undefi
 }
 
 /** Height above ground or water below the wheels, m. */
-export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), s.body.p[0], s.body.p[1]) - GEAR);
+export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), ...s.body.p) - GEAR);
 
 const isNum = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v.length === n && v.every((c) => isNum(c, max));

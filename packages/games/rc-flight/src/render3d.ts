@@ -12,11 +12,11 @@ import {
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
 import { buildPlane } from './gfx/plane';
-import { addGround, addPilot, addPlants, addThings, smoothGround, sockAt } from './gfx/scenery';
+import { addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
 import { axesOf, clamp, type Quat, type Vec3 } from './math';
-import { floorAt, nearest, type PlaceDef } from './place';
+import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
 export const CAMERAS = ['chase', 'board', 'pilot'] as const;
@@ -169,7 +169,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     if (m.geometry) smoothGround(m.geometry as BufferGeometry, place);
   });
   const things = new Batch(3);
-  addThings(things, place, rich);
+  addThings(things, place.things, rich);
+  addStrips(things, place, rich);
   const small = new Batch();
   addPilot(small, place);
   addPlants(small, place, rich);
@@ -183,9 +184,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Water: a mirror of the sky with ripples that drift slowly.
   const ripples = drawLook('water', size)!;
   const bumps = tiled(drawNormals(ripples, 1.4), false);
-  bumps.repeat.set(90, 60);
-  const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: true, opacity: 0.88 });
-  const water = new Mesh(new PlaneGeometry((place.half[0] + 90) * 2, 90), waterMat);
+  const [wideWater, deepWater] = place.sea ? [680, 680] : [(place.half[0] + 90) * 2, 90];
+  bumps.repeat.set(Math.round(wideWater / 4.5), Math.round(deepWater / (place.sea ? 4.5 : 1.5)));
+  const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: !place.sea, opacity: place.sea ? 1 : 0.88 });
+  const water = new Mesh(new PlaneGeometry(wideWater, deepWater), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = place.water;
   water.receiveShadow = true;
@@ -199,8 +201,18 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   cone.rotation.z = -Math.PI / 2;
   cone.position.x = 0.65;
   sock.add(cone);
-  sock.position.set(sx, place.ground(sx, sy) + 3.9, -sy);
+  sock.position.set(sx, floorAt(place, sx, sy, pilotAt(place)[2] + 1) + 3.9, -sy);
   scene.add(sock);
+
+  /* ---------- What moves by the flight's clock ---------- */
+  const movers = (place.movers ?? []).map((m) => {
+    const b = new Batch(1.5);
+    addThings(b, m.things, rich);
+    const group = b.meshes(material);
+    scene.add(group);
+    return { m, group };
+  });
+  let moment = 0;
 
   /* ---------- Gates: hoops under balloons. The next one is thick with arrows, the one after thin and plain. ---------- */
   const hoop = (g: Gate, next: boolean): Group => {
@@ -298,11 +310,11 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     let ok = 0;
     for (let s = 0.5; s <= long; s += 0.35) {
       const [x, y, z] = [from.x + (d.x * s) / long, -(from.z + (d.z * s) / long), from.y + (d.y * s) / long];
-      if ((nearest(place, [x, y, z])?.d ?? 9) < 0.25) break;
+      if ((nearest(place, [x, y, z], moment)?.d ?? 9) < 0.25) break;
       ok = s;
     }
     to.copy(from).addScaledVector(d, Math.min(1, Math.max(0.9, ok + 0.35) / long));
-    to.y = Math.max(to.y, floorAt(place, to.x, -to.z) + 0.45);
+    to.y = Math.max(to.y, floorAt(place, to.x, -to.z, to.y) + 0.45);
   };
 
   return {
@@ -321,8 +333,16 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       plane.propeller.rotation.x = calm ? 0.6 : spin;
       plane.disc.visible = s.throttle > 0;
+      moment = s.seconds;
+      for (const { m, group } of movers) {
+        const pose = m.pose(moment + (alpha - 1) / 60);
+        group.visible = pose !== null;
+        if (!pose) continue;
+        group.position.set(pose.p[0], pose.p[2], -pose.p[1]);
+        group.rotation.y = pose.h;
+      }
       drawOthers(s.others ?? [], alpha);
-      const floor = floorAt(place, at.x, -at.z);
+      const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);
       spot.position.set(at.x, floor + 0.06, at.z);
       spot.scale.setScalar(1 + high * 0.05);
@@ -344,8 +364,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       let fov = portrait ? 74 : 62;
       upward.set(0, 1, 0);
       if (mode === 'pilot') {
-        const [px, py] = place.pilot;
-        eye.set(px, place.ground(px, py) + 1.75, -py);
+        const [px, py, pz] = pilotAt(place);
+        eye.set(px, pz + 1.75, -py);
         // Zooms with the distance, so the aircraft stays readable.
         const away = Math.max(2, eye.distanceTo(at));
         const zoom = clamp((2 * Math.atan((spec.span * 4.5) / away) * 180) / Math.PI, 13, 62);
