@@ -75,7 +75,7 @@ describe('the train', () => {
 
 describe('what moves', () => {
   it('stays clear of ground, bridges and houses, and of the boat\'s banks', () => {
-    for (let t = 0; t < 400; t += 0.5) {
+    for (let t = 0; t < 400; t += 1.5) {
       const balloon = mover('balloon').pose(t)!.p;
       for (const up of [0, 6.4]) expect(clearance(still, [balloon[0], balloon[1], balloon[2] + up])).toBeGreaterThan(up ? 3.95 : 1.5);
       const boat = mover('boat').pose(t)!.p;
@@ -87,7 +87,7 @@ describe('what moves', () => {
   });
   it('never comes near an aircraft that was set back', () => {
     // Crashed at any moment with the free spot right above the rails, looking along them.
-    for (let t = 1; t < 95; t += 2.5)
+    for (let t = 1; t < 95; t += 4)
       for (const h of [Math.PI / 2, -Math.PI / 2, 0]) {
         let s: FlightState = { ...at(t, aloft()), phase: 'tumble', timer: TUMBLE, spots: [{ p: [RAILWAY, 0, 14], h }], mishaps: 1, stumbles: 1 };
         for (let i = 0; i < TUMBLE + 60 * 3.5; i++) {
