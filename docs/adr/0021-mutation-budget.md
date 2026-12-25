@@ -21,3 +21,6 @@ Mutation testing (Stryker, `.github/workflows/mutation.yml`) mutated every chang
 
 ## Amendment (2026-10-24)
 The `*.slow.test.ts` suites no longer run in the CI coverage job: under coverage instrumentation the job reached about 14 of its 20 minutes and a slow relay-command generator test hit its 20-second timeout (main at 424239f). They now run with the `*.long.test.ts` suites in the `long` job, without coverage (the chess puzzle data file keeps its own job). `pnpm test`/`pnpm check` still run every test locally, and the deploy still needs the `long` job, so the gate is unchanged; only the coverage report no longer counts lines that only slow suites reach.
+
+## Amendment (2026-12-25)
+A file with very many changed lines gets several jobs: its ranges are shared out, uncut and in order, at about 80 lines per job (`shareOut` in `scripts/mutation-targets.mjs`). One job per file had reached the 90-minute limit on #200 (rc-racer's `track.ts`: 732 mutants, 500 tested). The 65 % threshold applies to each job.
