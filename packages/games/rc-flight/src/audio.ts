@@ -102,7 +102,15 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   biplane: { low: 34, high: 88, chop: 0.62, hum: 0.16, rough: 0.12, hz: 540, air: 0.58, whistle: 0.05 },
   // A small propeller behind the wing, high and thin.
   wing: { low: 62, high: 150, chop: 0.5, hum: 0.1, rough: 0.1, hz: 1150, air: 0.66, whistle: 0.05 },
-  seaplane: { low: 36, high: 90, chop: 0.62, hum: 0.14, rough: 0.06, hz: 580, air: 0.52, whistle: 0.02 }
+  seaplane: { low: 36, high: 90, chop: 0.62, hum: 0.14, rough: 0.06, hz: 580, air: 0.52, whistle: 0.02 },
+  // Jets: a broad rush that swells, hardly any beat.
+  stealth: { low: 150, high: 330, chop: 0.34, hum: 0.02, rough: 0.34, hz: 1500, air: 0.85, whistle: 0.07 },
+  deckjet: { low: 130, high: 290, chop: 0.36, hum: 0.03, rough: 0.3, hz: 1250, air: 0.8, whistle: 0.06 },
+  twinjet: { low: 120, high: 240, chop: 0.24, hum: 0.02, rough: 0.12, hz: 1700, air: 0.72, whistle: 0.08 },
+  jumbo: { low: 100, high: 210, chop: 0.28, hum: 0.03, rough: 0.14, hz: 1300, air: 0.76, whistle: 0.07 },
+  scooper: { low: 40, high: 96, chop: 0.62, hum: 0.15, rough: 0.1, hz: 520, air: 0.55, whistle: 0.02 },
+  // Twelve propellers that never beat quite alike.
+  flyingboat: { low: 30, high: 70, chop: 0.62, hum: 0.2, rough: 0.16, hz: 430, air: 0.55, whistle: 0.02 }
 };
 
 /** The place itself: a soft bed of noise, and something now and then. */

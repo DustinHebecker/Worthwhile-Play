@@ -317,3 +317,25 @@ Trainer and glider come with "Steady", the aerobat with "Helped".
 - **Lost computer pilots**: between houses hardly a gate can be reached from outside. One that has lost its way and would have to go back more than two gates is
   set down on the way to its gate (`stranded`), as after two mishaps.
 
+## 22. Twelve aircraft: jets, passenger aircraft, flying boats (2026-12-25)
+
+The owner: "Die Flugzeugvorschläge finde ich gut, ergänze bitte noch eine F22, F35b/C, A320, A380, v22, cl 415, Dornier do X, xfv 1". This first half flies like
+the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition to the flight model and follow.
+
+| Aircraft | After | Character | Cruise | Help |
+| --- | --- | --- | --- | --- |
+| `stealth` | F-22 | two jets, steers with its blast, stalls late | 14 m/s | Helped |
+| `deckjet` | F-35C | one jet, broad wing, slow enough for a deck | 12.5 | Helped |
+| `twinjet` | A320 | calm, heavy | 11.2 | Steady |
+| `jumbo` | A380 | two decks, four engines, slow in bends | 10.4 | Steady |
+| `scooper` | CL-415 | boat hull, two propellers, lands on water | 10 | Steady |
+| `flyingboat` | Do X | twelve propellers, lands on water, the slowest | 9.4 | Steady |
+
+- **Model aircraft after types, not copies**: unarmed, without emblems, liveries or makers' names; the game calls them by names of its own. The owner was asked whether to use the
+  real type names; trademarks speak against it.
+- **Passenger aircraft are not offered in the high-rise canyon** (`PlaneSpec.notAt`), because of the pictures it would bring to mind. The menu says so; the player's choice comes back at the
+  next place.
+- **Shapes are data** (`airframes.ts`): hull sections, surfaces with their moving parts, engines, propellers. 3D model and menu picture come from it.
+- All courses are flown by computer pilots with every aircraft offered there, without a mishap.
+- **The edge of the area** (found in review: the stealth jet did not come back): the way back is flown with 64° of bank at most and without throttle while it is fast, and fast aircraft are
+  turned round up to a second earlier. Checked for every aircraft, side and speed at every place.

@@ -128,6 +128,23 @@ describe('start', () => {
     expect(m.q('choose-assist')!.querySelector<HTMLInputElement>('input:checked')!.value).toBe('helped');
     expect(m.instance.serialize()).toMatchObject({ plane: 'wing', assist: 'helped' });
   });
+  it('leaves the passenger aircraft out between the high-rise houses, and says so', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-planes')!.click();
+    expect(m.q('not-here')).toBeNull();
+    m.q('choose-plane')!.querySelector<HTMLInputElement>('input[value="jumbo"]')!.click();
+    m.q('menu-back')!.click();
+    m.q('choose-place')!.querySelector<HTMLInputElement>('input[value="canyon"]')!.click();
+    expect(m.instance.serialize()).toMatchObject({ place: 'canyon', plane: 'trainer' });
+    expect(m.q('menu-planes')!.textContent).toContain('Trainer');
+    m.q('menu-planes')!.click();
+    expect(m.q('choose-plane')!.querySelector('input[value="jumbo"]')).toBeNull();
+    expect(m.q('not-here')!.textContent).toContain('high-rise');
+    m.q('menu-back')!.click();
+    m.q('choose-place')!.querySelector<HTMLInputElement>('input[value="halls"]')!.click();
+    expect(m.instance.serialize()).toMatchObject({ place: 'halls', plane: 'jumbo' });
+  });
   it('shows help and elevator before the throw and in the pause, where both can be changed', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
     const m = mount();

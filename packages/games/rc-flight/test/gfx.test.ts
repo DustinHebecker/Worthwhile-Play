@@ -58,9 +58,9 @@ describe('aircraft', () => {
       expect(box.max.z - box.min.z).toBeGreaterThan(s.span * 0.96);
       expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.93);
       expect(box.max.x - box.min.x).toBeLessThan(s.long * 1.15);
-      // The flying wing is pushed, all others are pulled.
-      expect(Math.sign(m.propeller.position.x), id).toBe(id === 'wing' ? -1 : 1);
-      expect(triangles(m.root)).toBeLessThan(9000);
+      // The flying wing is pushed, all others with one propeller are pulled.
+      if (m.spin.length === 1) expect(Math.sign(m.spin[0]!.position.x), id).toBe(id === 'wing' ? -1 : 1);
+      expect(triangles(m.root)).toBeLessThan(11_000);
     }
   });
 });

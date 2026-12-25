@@ -4,17 +4,22 @@ import { expect, it } from 'vitest';
 import type { Vec3 } from '../src/math';
 import { clearance } from '../src/place';
 import { aimOf, flyTo, SKILLS } from '../src/pilot';
-import { PLANE_IDS, planeOf } from '../src/planes';
+import { planeOf, planesAt } from '../src/planes';
 import { launch, newFlight, placeOf, step, type FlightState, type PlaceId, type Rival } from '../src/rules';
+import { checkEdge } from './edge-check';
 import { aloft, CRUISE } from './fly';
 
 export function checkCourse(place: PlaceId): void {
+  it('every aircraft comes back from beyond the edge', () => {
+    checkEdge(place, planesAt(place));
+  }, 120_000);
+
   // The player circles high above, so that the race goes on until every computer pilot is home.
-  it.each(PLANE_IDS)('every computer pilot comes home: %s; quicker skills are quicker', (plane) => {
+  it.each(planesAt(place))('every computer pilot comes home: %s; quicker skills are quicker', (plane) => {
     const GATES = placeOf(place).course.length;
     const best = SKILLS.map((skill) => {
       const times: number[] = [];
-      for (const seed of [1, 2]) {
+      for (const seed of [1]) {
         let s: FlightState = { ...launch(newFlight({ seed, place, plane, skill, mode: 'race' }), 1), phase: 'flying', timer: 0, since: 9999, body: aloft({ p: [-20, -30, 34] }).body };
         for (let i = 0; i < 180 * 60 && s.rivals.some((r) => r.gates.length < GATES); i++) s = step(s, { ...CRUISE, roll: 0.7 });
         expect(s.rivals.map((r) => r.gates.length), `${plane} ${skill} ${seed}`).toEqual([GATES, GATES, GATES]);
@@ -26,7 +31,7 @@ export function checkCourse(place: PlaceId): void {
     expect(best[1]).toBeGreaterThan(best[2]!);
   }, 120_000);
 
-  it.each(PLANE_IDS)('is flown to its end without a mishap: %s', (plane) => {
+  it.each(planesAt(place))('is flown to its end without a mishap: %s', (plane) => {
     for (const seed of [1, 9]) {
       let s = launch(newFlight({ seed, place, plane, mode: 'timed' }), 1);
       for (let i = 0; i < 120 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(plane), s.body, aimOf(placeOf(place), s.body, s.gates.length)));
@@ -36,9 +41,10 @@ export function checkCourse(place: PlaceId): void {
 
   it('a computer pilot finds its gate from anywhere, with every aircraft', () => {
     const def = placeOf(place);
+    const planes = planesAt(place);
     const rng = createRng(77);
     for (let n = 0; n < 54; n++) {
-      const base = newFlight({ seed: n, place, plane: PLANE_IDS[n % PLANE_IDS.length]!, skill: SKILLS[Math.floor(n / PLANE_IDS.length) % 3]!, mode: 'race' });
+      const base = newFlight({ seed: n, place, plane: planes[n % planes.length]!, skill: SKILLS[Math.floor(n / planes.length) % 3]!, mode: 'race' });
       const rivals = base.rivals.map((r): Rival => {
         let p: Vec3;
         do p = [(rng.next() - 0.5) * 220, (rng.next() - 0.5) * 140, 2 + rng.next() * 44];

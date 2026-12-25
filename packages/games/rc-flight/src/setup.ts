@@ -3,7 +3,7 @@ import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
-import { PLANE_IDS, planeOf, type PlaneId } from './planes';
+import { PLANE_IDS, planeOf, planesAt, type PlaneId } from './planes';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export const STUNT_ASSISTS = ['helped', 'manual'] as const;
@@ -40,8 +40,11 @@ export function withHelp(s: Setup, assist: Assist): Setup {
   const { [s.plane]: _, ...others } = s.assists;
   return { ...s, assists: assist === planeOf(s.plane).help ? others : { ...others, [s.plane]: assist } };
 }
+/** The aircraft that flies: the chosen one, or the trainer where that one is not offered. The choice itself stays. */
+export const flownBy = (s: Setup): Setup => (planesAt(s.place).includes(s.plane) ? s : { ...s, plane: 'trainer' });
 /** What `newFlight` needs of the choices. */
-export const optionsOf = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals });
+export const optionsOf = (chosen: Setup) => optionsAs(flownBy(chosen));
+const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals });
 
 /** The choices a flight was started with; what it cannot tell comes from `base`. */
 export const setupOf = ({ place, mode, plane, assist, skill, rivals }: FlightState, base: Setup = DEFAULT_SETUP): Setup => withHelp({ ...base, place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
