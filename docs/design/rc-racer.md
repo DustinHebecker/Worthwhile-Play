@@ -856,3 +856,12 @@ Gimmicks sind nicht selbsterklärend (teilweise weiß ich bis jetzt nicht was Za
 - **Boosters**: spikes are a car's wheel with rim and tread (it was taken for a cog), the fan stands on a foot and blows a car away; the same as
   figures on the pads. While a booster is held, its effect stands beside its name in a few words ("Spikes – grip on any ground"), in all 16 languages.
 - **Not checked**: the short texts by native speakers (14 of 16 machine-drafted).
+
+## 38. R28 as built (2026-12-25): the camera stays out of the road
+
+Seen while checking §37 on the live site, the other half of the owner's "wall" at the end of the bathtub: when the car dropped 0.66 m onto the mat,
+the camera, still above the tub, sank with it into the end of the tub, and for a moment the picture was all white.
+
+- **Measured** (the camera's path behind the reference driver, one lap on the road and one on the short cut of every track): it was inside the road on
+  five tracks, up to 0.3 s a lap: tub, containers, ditch in the field, bed, plank in the attic. Now never.
+- **The camera** keeps its usual height above the road under itself, not only above the car's (`roadUnder`), and is at least 0.35 m above it.
