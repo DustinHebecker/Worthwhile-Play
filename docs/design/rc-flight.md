@@ -447,3 +447,6 @@ man von Hover auf Forward flight stellt." - "Alle Karten sollten größer werden
   the lever at zero the aircraft stands and sinks, and the thrust does not turn before there is throttle or the wing carries.
 - **Speed**: decks are looked up by squares of the plan; one tick of a race of four in the port takes 0.2 ms instead of 0.36, although it has more containers. The ground is drawn finely up to
   116 m from the middle, coarser outside.
+- **Picture**: triangles in light graphics before and after: bridges 45,000 to 77,000, carrier 14,000 to 23,000, halls 50,000 to 51,000, high-rises 52,000 to 53,000, cliff 36,000 to 60,000,
+  port 56,000 to 90,000, winter 44,000 to 71,000; draw calls stay the same within three. Trees far from the middle have simpler crowns, level ground has few triangles.
+- **Edge measured** the way the review did (1,000 tries for each place, starting 20 to 32 m inside, low, heading out): 0 mishaps of 6,997 while the game steers, before 26 % in the high-rises.

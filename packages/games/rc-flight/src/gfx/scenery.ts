@@ -17,7 +17,9 @@ const mix = (a: number, b: number, t: number): number => {
 const FINE = 116;
 /** Ground as a grid of triangles, coloured by height, slope and chance; it reaches far beyond the flying area. */
 export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
-  const step = rich ? 2 : 3.2;
+  // Level ground needs few triangles.
+  const level = Array.from({ length: 80 }, (_, k) => place.ground(((k * 37) % 400) - 200, ((k * 53) % 320) - 160)).every((z, _k, all) => z === all[0]);
+  const step = (rich ? 2 : 3.2) * (level ? 3 : 1);
   const [X, Y] = [place.half[0] + 150, place.half[1] + 150];
   // Fine in the middle, where most is flown, coarser towards the edge and the horizon.
   const lines = (half: number, inner: number): number[] => {
@@ -79,17 +81,19 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
     else if (s.kind === 'ball') {
       const at = [s.at[0], s.at[2], -s.at[1]] as const;
       const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
-      if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
+      if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : Math.max(Math.abs(at[0]), Math.abs(at[2])) > FINE ? 6 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
       else if (t.draw === 'rock') b.add(clump(s.r * 1.02, k, rich ? 3 : 2, 0.16), t.look, t.colour, { at }, shade);
       else if (!t.draw && !t.soft) b.add(ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
       else {
-        b.add(clump(s.r * 0.84, k, rich ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
+        // Far from the middle a crown is one lump, and rounder for it.
+        const far = Math.max(Math.abs(at[0]), Math.abs(at[2])) > FINE;
+        b.add(clump(s.r * (far ? 0.96 : 0.84), k, rich && !far ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
         // Smaller lumps make a crown of it.
-        for (let i = 0; i < (rich ? 5 : 3); i++) {
+        for (let i = 0; i < (rich ? (far ? 2 : 5) : far ? 0 : 3); i++) {
           const a = hash(k, i, 1) * 6.28;
           const r = s.r * (0.42 + hash(k, i, 2) * 0.14);
           const out = s.r - r;
-          b.add(clump(r, k + i, rich ? 2 : 1, 0.2), t.look, mix(t.colour, 0xd6d86a, hash(k, i, 4) * 0.22), { at: [at[0] + Math.cos(a) * out * 0.9, at[1] + (hash(k, i, 3) - 0.45) * s.r * 0.9, at[2] + Math.sin(a) * out * 0.9] }, shade);
+          b.add(clump(r, k + i, rich && !far ? 2 : 1, 0.2), t.look, mix(t.colour, 0xd6d86a, hash(k, i, 4) * 0.22), { at: [at[0] + Math.cos(a) * out * 0.9, at[1] + (hash(k, i, 3) - 0.45) * s.r * 0.9, at[2] + Math.sin(a) * out * 0.9] }, shade);
         }
       }
     } else if (s.kind === 'gable') {
@@ -207,11 +211,11 @@ export function addBorder(b: Batch, place: PlaceDef, rich: boolean): void {
   borderOf(place).forEach(([x, y], k) => {
     const z = floorAt(place, x, y);
     const high = z + 9;
-    b.add(bar([x, z - 0.5, -y], [x, z + 1.4, -y], 0.16, 6), 'gloss', 0xf2efe6);
-    if (z === place.water) b.add(ball(0.9, rich ? 14 : 8, rich ? 9 : 6), 'gloss', 0xf2efe6, { at: [x, z + 0.15, -y] });
-    b.add(bar([x, z + 1.4, -y], [x, high - 1.2, -y], 0.03, 4), 'plain', 0xf2efe6);
-    b.add(ball(1.3, rich ? 16 : 9, rich ? 11 : 6), 'gloss', (k >> 1) % 2 ? 0xf2efe6 : 0xe2622c, { at: [x, high, -y], scale: [1, 1.12, 1] });
-    b.add(ball(1.36, rich ? 16 : 9, 4), 'gloss', (k >> 1) % 2 ? 0xe2622c : 0xf2efe6, { at: [x, high, -y], scale: [1, 0.3, 1] });
+    b.add(bar([x, z - 0.5, -y], [x, z + 1.4, -y], 0.16, rich ? 6 : 4), 'gloss', 0xf2efe6);
+    if (z === place.water) b.add(ball(0.9, rich ? 12 : 6, rich ? 8 : 4), 'gloss', 0xf2efe6, { at: [x, z + 0.15, -y] });
+    b.add(bar([x, z + 1.4, -y], [x, high - 1.2, -y], 0.03, 3), 'plain', 0xf2efe6);
+    b.add(ball(1.3, rich ? 14 : 8, rich ? 9 : 5), 'gloss', (k >> 1) % 2 ? 0xf2efe6 : 0xe2622c, { at: [x, high, -y], scale: [1, 1.12, 1] });
+    b.add(ball(1.36, rich ? 14 : 8, 3), 'gloss', (k >> 1) % 2 ? 0xe2622c : 0xf2efe6, { at: [x, high, -y], scale: [1, 0.3, 1] });
   });
 }
 
