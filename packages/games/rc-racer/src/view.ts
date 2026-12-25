@@ -178,13 +178,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const boosterEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-booster' });
   const effectsEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-effects' });
   const draftEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-draft', hidden: true }, draftIcon(), t('hud.draft'));
-  const warnEl = h('strong', { class: 'wp-rcr__booster wp-rcr__warn', 'data-testid': 'hud-warning', hidden: true }, boosterIcon('rocket'), t('hud.rocketBehind'));
+  const warnEl = h('strong', { class: 'wp-rcr__warn', 'data-testid': 'hud-warning', hidden: true }, boosterIcon('rocket'), t('hud.rocketBehind'));
   const mapBox = h('div', { class: 'wp-rcr__mapbox' });
   // What comes and goes stands beside the map, so nothing moves or covers it.
-  const hud = h('div', { class: 'wp-rcr__hud' }, h('div', { class: 'wp-rcr__chips' }, lapEl, placeEl, timeEl, bestEl), h('div', { class: 'wp-rcr__beside' }, mapBox, h('div', { class: 'wp-rcr__chips wp-rcr__chips--now' }, warnEl, boosterEl, effectsEl, draftEl, surfaceEl)));
+  const hud = h('div', { class: 'wp-rcr__hud' }, h('div', { class: 'wp-rcr__chips' }, lapEl, placeEl, timeEl, bestEl), h('div', { class: 'wp-rcr__beside' }, mapBox, h('div', { class: 'wp-rcr__chips wp-rcr__chips--now' }, boosterEl, effectsEl, draftEl, surfaceEl)));
   const overlay = h('div', { class: 'wp-rcr__overlay', 'data-testid': 'overlay' });
   const canvasBox = h('div', { class: 'wp-rcr__canvas' });
-  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, overlay);
+  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, warnEl, overlay);
 
   const pauseBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'pause' }, t('button.pause'));
   const cameraBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'camera' });
