@@ -399,6 +399,17 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     cars.map((c, i) => (on[i] as CompiledTrack).tangent[nearestSample(on[i] as CompiledTrack, c.x, c.y, parts[i])] as Vec2),
     levels
   );
+  // Leaps end at the walls and fences around the place.
+  if (track.paced) {
+    const { minX, maxX, minY, maxY } = track.bounds;
+    const out = around(track);
+    for (const c of cars) {
+      if (c.x < minX - out || c.x > maxX + out) c.vx *= -0.3;
+      if (c.y < minY - out || c.y > maxY + out) c.vy *= -0.3;
+      c.x = Math.max(minX - out, Math.min(maxX + out, c.x));
+      c.y = Math.max(minY - out, Math.min(maxY + out, c.y));
+    }
+  }
   for (const p of track.movers.length ? solidParts(track, state.tick + 1) : [])
     cars.forEach((c, i) => {
       // Behind the results the player's car rolls on undisturbed.

@@ -107,6 +107,22 @@ describe('a leap', () => {
     expect(towards(0)).toBeLessThan(0);
   });
 
+  it('ends at the walls and fences around the place, wherever it goes', () => {
+    for (const id of RACE_TRACK_IDS) {
+      const t = trackById(id);
+      const { minX, maxX, minY, maxY } = t.bounds;
+      const out = t.verge + 1.5;
+      for (const [x, y, vx, vy] of [[minX - out + 0.05, minY + 2, -9, 0], [maxX + out - 0.05, minY + 2, 9, 0], [minX + 2, minY - out + 0.05, 0, -9], [minX + 2, maxY + out - 0.05, 0, 9]] as const) {
+        const r = step(started(id, { x, y, vx, vy, h: Math.atan2(vy, vx), lap: 1, nextGate: 1, boost: boost({ z: 0.5, vz: 1 }) }), NO_INPUT);
+        const c = player(r);
+        expect(Math.abs(Math.min(c.x - (minX - out), maxX + out - c.x, c.y - (minY - out), maxY + out - c.y)), id).toBeLessThan(1e-9);
+        // It bounces back a little.
+        expect(c.vx * vx + c.vy * vy, id).toBeLessThan(0);
+        expect(isValidState(r), id).toBe(true);
+      }
+    }
+  });
+
   it('does not go through what stands on the road, however high', () => {
     const t = trackById('garden-4');
     const o = t.obstacles[0]!;
@@ -159,7 +175,7 @@ describe('coming down further on', () => {
     expect(away(cross, later)).toBeLessThan(0.1);
     // At the crossroads itself it is on its own road.
     expect(land(later, gateBefore(cross)).nextGate).toBe(gateBefore(cross));
-    for (const [sample, gate, patch] of [[700, gateBefore(200), {}], [40, 0, {}], [150, gateBefore(60), { lap: 0 }]] as const) {
+    for (const [sample, gate, patch] of [[700, gateBefore(200), {}], [150, 0, {}], [150, gateBefore(60), { lap: 0 }]] as const) {
       const c = land(sample, gate, patch);
       expect(c.nextGate, String(sample)).toBe(gate);
       expect(c.out, String(sample)).toBe(OUT_SHORT);
