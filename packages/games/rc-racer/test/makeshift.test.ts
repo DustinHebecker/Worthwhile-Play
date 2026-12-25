@@ -172,7 +172,7 @@ describe('the line of the computer drivers', () => {
 });
 
 describe('makeshift tracks', () => {
-  const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: compileTrack(def) })) : []));
+  const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: trackById(def.id) })) : []));
 
   it('are wider and longer than the first tracks', () => {
     expect(new Set(places.map((p) => p.def.id))).toEqual(new Set(made));

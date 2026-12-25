@@ -3,7 +3,7 @@ import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
-import { assisted, environmentOf, newRace, TRACK_IDS } from '../src/rules';
+import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
 
 /** Heights between which a prop fills the air over a point, or null beside it. Round things count as round, leaning ones lean. */
 function under(p: Prop, x: number, y: number): { readonly low: number; readonly high: number } | null {
@@ -35,7 +35,7 @@ describe('environments', () => {
   it('keep every track (walls included) inside the area', () => {
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks) {
-        const b = compileTrack(def).bounds;
+        const b = trackById(def.id).bounds;
         expect(b.minX).toBeGreaterThan(0.1);
         expect(b.minY).toBeGreaterThan(0.1);
         expect(b.maxX).toBeLessThan(env.area.w - 0.1);
@@ -48,7 +48,7 @@ describe('environments', () => {
     const inTheWay = new Set<string>();
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks) {
-        const main = compileTrack(def);
+        const main = trackById(def.id);
         for (const { t, from, to } of [{ t: main, from: 0, to: main.centre.length }, ...main.ways.map((w) => ({ t: w.track, from: w.from, to: w.to }))]) {
           for (const p of env.props) {
             const reach = Math.hypot(p.w, p.d) / 2;
@@ -93,7 +93,7 @@ describe('environments', () => {
 
   it('give every surface a colour; under the bed lies dust', () => {
     for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of [...(def.surfaces ?? []), ...(def.legacy ? [] : (def.floors ?? []))]) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface], `${def.id} ${s.surface}`).toBeDefined();
-    const t = compileTrack(ENVIRONMENTS[0]!.tracks[0]!);
+    const t = trackById(ENVIRONMENTS[0]!.tracks[0]!.id);
     expect(new Set(t.ways[0]!.track.floors.map((f) => f.surface))).toContain('dust');
     expect(surfaceAt(t, t.centre[40]![0], t.centre[40]![1])).toBe('floor');
   });
@@ -123,7 +123,7 @@ describe('surfaces', () => {
         const kinds = new Set([def.base ?? 'floor', ...(def.surfaces ?? []).map((p) => p.surface), ...(def.floors ?? []).map((p) => p.surface)]);
         kinds.delete('floor');
         expect(kinds.size + (def.belts ?? []).length + (def.movers ?? []).length, def.id).toBeGreaterThan(0);
-        const t = compileTrack(def);
+        const t = trackById(def.id);
         expect(t.pads.length, def.id).toBeGreaterThanOrEqual(6);
         padPositions(t, t.pads).forEach((_, k) => expect(Math.abs(t.pads[k]!.offset) + PAD_RADIUS).toBeLessThanOrEqual(t.half[t.pads[k]!.sample]!));
         // The start/finish line has a straight run-up for the grid: no bend within 1 m behind it.

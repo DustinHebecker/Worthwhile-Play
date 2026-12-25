@@ -147,6 +147,8 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
   const thick = deck.thick ?? (books ? 0.045 : 0.035);
   const z = (j: number, off: number) => levelAt(track, j, off) + lift(j) + 0.004;
   for (let i = from; i < to; i++) {
+    // Boards end where the road breaks off; there is nothing upright to see.
+    if (deck.under !== 'solid' && Math.abs((track.height[(i + 1) % m] as number) - (track.height[i % m] as number)) > 0.25) continue;
     const n = Math.floor((i - from) / panel);
     const seam = (i - from) % panel === 0;
     const corner = (j: number, off: number, down = 0, out = 0) => {
