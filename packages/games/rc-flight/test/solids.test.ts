@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { add, length, type Vec3 } from '../src/math';
-import { boundOf, distanceTo, normalAt, type Solid } from '../src/solids';
+import { boundOf, distanceTo, moved, normalAt, type Solid } from '../src/solids';
 
 const box: Solid = { kind: 'box', at: [1, 2, 3], half: [2, 1, 0.5] };
 const turned: Solid = { ...box, yaw: Math.PI / 2 };
@@ -28,6 +28,23 @@ describe('distance', () => {
     expect(distanceTo(arches, [0, 5, 6.5])).toBeCloseTo(0.5, 9);
     expect(distanceTo(arches, [0, 5, 8])).toBeLessThan(0);
     expect(distanceTo(arches, [0, 10, 0])).toBeLessThan(0);
+  });
+  it('to a pitched roof: gable ends, slopes, eaves', () => {
+    const roof: Solid = { kind: 'gable', at: [0, 0, 5], half: [4, 3, 3] };
+    expect(distanceTo(roof, [6, 0, 6])).toBeCloseTo(2, 9);
+    expect(distanceTo(roof, [0, 0, 4])).toBeCloseTo(1, 9);
+    expect(distanceTo(roof, [0, 1.5 + Math.SQRT1_2, 6.5 + Math.SQRT1_2])).toBeCloseTo(1, 9);
+    expect(distanceTo(roof, [0, 0, 7.9])).toBeLessThan(0);
+    expect(distanceTo({ ...roof, yaw: Math.PI / 2 }, [0, 6, 6])).toBeCloseTo(2, 9);
+    normalAt(roof, [0, -2.5, 7]).forEach((n, i) => expect(n).toBeCloseTo([0, -Math.SQRT1_2, Math.SQRT1_2][i]!, 3));
+  });
+  it('goes along when the solid is moved and turned', () => {
+    const roof: Solid = { kind: 'gable', at: [1, 0, 5], half: [4, 3, 3], yaw: 0.3 };
+    for (const s of [box, turned, ball, bar, roof])
+      for (const p of [[4, 1, 6], [-2, 3, 2], [0.5, -6, 9]] as Vec3[]) {
+        const [c, n] = [Math.cos(0.8), Math.sin(0.8)];
+        expect(distanceTo(moved(s, [7, -4, 2], 0.8), [7 + p[0] * c - p[1] * n, -4 + p[0] * n + p[1] * c, 2 + p[2]])).toBeCloseTo(distanceTo(s, p), 9);
+      }
   });
   it('has normals that point away', () => {
     const near = (n: Vec3, m: Vec3) => n.forEach((c, i) => expect(c).toBeCloseTo(m[i]!, 3));

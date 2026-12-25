@@ -3,7 +3,8 @@ import { createSave, interpretSave } from '@wp/persistence';
 import { describe, expect, it } from 'vitest';
 import game from '../src/index';
 import { length, sub } from '../src/math';
-import { aimOf, flyTo } from '../src/pilot';
+import { aimOf, flyTo, steer } from '../src/pilot';
+import { nearest } from '../src/place';
 import { planeOf } from '../src/planes';
 import { hasFinished, isValidState, newFlight, placeOf, STATE_VERSION, step, type FlightState } from '../src/rules';
 import { run, thrown } from './fly';
@@ -53,6 +54,21 @@ describe('stored flights', () => {
     if (read.status !== 'ok') return;
     let s = read.save.state;
     for (let i = 0; i < 90 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(s.plane), s.body, aimOf(placeOf(s.place), s.body, s.gates.length)));
+    expect(hasFinished(s)).toBe(true);
+  });
+  it('of a race go on where a house stands now', () => {
+    // Made by the published code of #196 (version 3) through `createSave`, at a spot that was a meadow then. Never regenerate it.
+    const file = JSON.parse(readFileSync(new URL('./save-v3.json', import.meta.url), 'utf8')) as { stateVersion: number; state: FlightState };
+    expect(file.stateVersion).toBe(3);
+    const read = interpretSave(file, game);
+    expect(read).toMatchObject({ status: 'ok', save: { state: file.state } });
+    if (read.status !== 'ok') return;
+    let s = read.save.state;
+    expect(nearest(placeOf('bridges'), s.body.p)!.d).toBeLessThan(0);
+    for (let i = 0; i < 180 * 60 && s.phase !== 'finished'; i++) {
+      s = step(s, steer(placeOf(s.place), planeOf(s.plane), s, s.clock));
+      if (i % 120 === 0) expect(isValidState(s)).toBe(true);
+    }
     expect(hasFinished(s)).toBe(true);
   });
   it('go on exactly where they were', () => {
