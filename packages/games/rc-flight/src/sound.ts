@@ -4,11 +4,11 @@
  */
 import { add, clamp, length, sub, type Vec3 } from './math';
 import { airOf, DT, HZ, stalled } from './physics';
-import { nearest, windAt } from './place';
+import { nearest, pilotAt, windAt } from './place';
 import { planeOf } from './planes';
 import { COUNTDOWN, hasFinished, placeOf, type Flyer, type FlightState } from './rules';
 
-export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge'] as const;
+export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle'] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 export interface Sound {
   readonly id: SoundId;
@@ -33,6 +33,8 @@ export interface SoundFrame {
   readonly air: { readonly level: number; readonly bright: number };
   /** The shudder of a stall, 0 … 1. */
   readonly shake: number;
+  /** A train on its rails, 0 … 1. */
+  readonly rails: number;
 }
 /** Where the ears are: with the aircraft, or on the ground with the pilot. */
 export type Ears = 'aircraft' | 'pilot';
@@ -49,7 +51,7 @@ export const fading = (d: number, half: number): number => 1 / (1 + (d / half) *
 export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound[] {
   const out: Sound[] = [];
   const place = placeOf(b.place);
-  const pilot: Vec3 = [...place.pilot, place.ground(...place.pilot) + 1.7];
+  const pilot = add(pilotAt(place), [0, 0, 1.7]);
   const own = ears === 'aircraft' ? 1 : Math.max(0.25, fading(length(sub(b.body.p, pilot)), HALF_GROUND));
   if (b.phase === 'held' && b.mishaps === 0) {
     const number = (s: FlightState) => (s.phase === 'held' && s.timer > HZ / 2 && s.timer < COUNTDOWN ? Math.ceil(s.timer / HZ) : 0);
@@ -69,6 +71,10 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
   if (hasFinished(b) && !hasFinished(a)) out.push({ id: 'finish', level: 1 });
   else if (b.gates.length > a.gates.length) out.push({ id: 'gate', level: 1 });
   else if (b.phase === 'finished' && a.phase === 'flying') out.push({ id: 'finish', level: 1 });
+  for (const m of place.movers ?? []) {
+    const at = m.rail && b.clock > a.clock && m.rail(b.clock * DT) !== m.rail(a.clock * DT) ? m.pose(b.clock * DT) : null;
+    if (at) out.push({ id: 'whistle', level: 0.25 + 0.75 * fading(length(sub(at.p, ears === 'aircraft' ? b.body.p : pilot)), 45) });
+  }
   if (b.returning && !a.returning) out.push({ id: 'edge', level: 1 });
   return out;
 }
@@ -77,7 +83,7 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
 export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFrame {
   const place = placeOf(s.place);
   const spec = planeOf(s.plane);
-  const pilot: Vec3 = [...place.pilot, place.ground(...place.pilot) + 1.7];
+  const pilot = add(pilotAt(place), [0, 0, 1.7]);
   const me = ears === 'pilot' ? { p: pilot, v: [0, 0, 0] as Vec3 } : s.body;
   const nose = Math.atan2(s.body.v[1], s.body.v[0]);
   const heard = (f: Flyer, pull: number, own: boolean): PropellerSound => {
@@ -100,12 +106,16 @@ export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFram
   const flying = s.phase === 'flying';
   const rush = clamp((air.speed / (spec.cruise * 1.7)) ** 2, 0, 1);
   // Things flying by close throw the rushing air back.
-  const close = flying ? clamp(1 - (nearest(place, s.body.p)?.d ?? 9) / 2.5, 0, 1) : 0;
+  const close = flying ? clamp(1 - (nearest(place, s.body.p, s.clock * DT)?.d ?? 9) / 2.5, 0, 1) : 0;
   const near = ears === 'aircraft' ? 1 : 0.35 * fading(length(sub(s.body.p, pilot)), HALF_GROUND);
   const loose = flying && !s.ground ? stalled(spec, air.attack) * clamp(air.speed / 5, 0, 1) : 0;
   return {
     propellers: [heard(s, throttle, true), ...s.rivals.map((r) => heard(r, 0.5, false))],
     air: { level: flying ? clamp(rush * (1 + 0.8 * close) + 0.12 * Math.abs(air.slip), 0, 1) * near : 0, bright: clamp(air.speed / (spec.cruise * 1.8), 0, 1) },
-    shake: loose * near
+    shake: loose * near,
+    rails: (place.movers ?? []).reduce((loud, m) => {
+      const at = m.rail ? m.pose(s.clock * DT) : null;
+      return at && s.clock > 0 ? Math.max(loud, fading(length(sub(at.p, me.p)), 22)) : loud;
+    }, 0)
   };
 }

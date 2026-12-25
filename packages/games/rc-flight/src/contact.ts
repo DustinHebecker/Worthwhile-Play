@@ -1,9 +1,8 @@
 /** Touching the ground and solid things (pure): rolling, landing, glancing off, crashing. */
 import { add, attitude, axesOf, bankOf, clamp, dot, headingOf, length, pitchOf, scale, type Vec3 } from './math';
 import type { Body, Surfaces } from './physics';
-import { floorAt, nearest, overWater, type PlaceDef } from './place';
+import { deckAt, floorAt, nearest, overWater, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
-import { normalAt } from './solids';
 
 /** Height of the aircraft's middle above the ground when it stands on its wheels, m. */
 export const GEAR = 0.2;
@@ -33,29 +32,29 @@ function slopeAt(place: PlaceDef, x: number, y: number): Vec3 {
   return [-dx / n, -dy / n, 1 / n];
 }
 
-export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt: number): Touch {
+export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt: number, seconds = 0): Touch {
   let b = body;
   for (const o of hullPoints(s, b)) {
     const p = add(b.p, o);
-    const hit = nearest(place, p);
+    const hit = nearest(place, p, seconds);
     if (!hit || hit.d >= SKIN) continue;
-    const n = normalAt(hit.solid, p);
+    const n = hit.normal();
     const into = -dot(b.v, n);
     if (into > SOFT_TOUCH) return { body: b, ground: false, crash: 'thing' };
     b = { ...b, p: add(b.p, n, SKIN - hit.d), v: into > 0 ? add(b.v, n, into * 1.3) : b.v };
   }
-  const floor = floorAt(place, b.p[0], b.p[1]);
+  const floor = floorAt(place, ...b.p);
   const axes = axesOf(b.q);
-  const n = slopeAt(place, b.p[0], b.p[1]);
+  const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1]);
   if (b.p[2] > floor + GEAR) {
     // In the air a wing tip or the nose may still scrape along.
-    const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1])));
+    const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1], b.p[2])));
     if (deep >= 0) return { body: b, ground: false, crash: null };
-    if (overWater(place, b.p[0], b.p[1])) return { body: b, ground: false, crash: 'water' };
+    if (overWater(place, ...b.p)) return { body: b, ground: false, crash: 'water' };
     if (axes.u[2] < 0.8 || axes.f[2] < -0.4) return { body: b, ground: false, crash: 'ground' };
     return { body: { ...b, p: [b.p[0], b.p[1], b.p[2] - deep] }, ground: false, crash: null };
   }
-  if (overWater(place, b.p[0], b.p[1])) return { body: b, ground: false, crash: 'water' };
+  if (overWater(place, ...b.p)) return { body: b, ground: false, crash: 'water' };
   const into = -dot(b.v, n);
   if (into > SOFT_LANDING || dot(axes.u, n) < 0.75 || dot(axes.f, n) < -0.4) return { body: b, ground: false, crash: 'ground' };
   // On its wheels: level, no sliding sideways, the tail wheel steers.

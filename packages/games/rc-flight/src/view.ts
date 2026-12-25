@@ -9,9 +9,9 @@ import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { audioConstructor, createFlightAudio, SOUND_LEVELS, type SoundLevel } from './audio';
 import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
-import { length, sub } from './math';
+import { add, length, sub } from './math';
 import { airOf, assisted, DT, HZ, stalled, type Sticks } from './physics';
-import { windAt } from './place';
+import { pilotAt, windAt } from './place';
 import { planeOf } from './planes';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
@@ -348,9 +348,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const draw = () => {
     const s = shown();
     const place = placeOf(s.place);
-    const wind = windAt(place, [place.pilot[0], place.pilot[1], place.ground(...place.pilot) + 5], s.tick * DT, s.seed);
+    const wind = windAt(place, add(pilotAt(place), [0, 0, 5]), s.clock * DT, s.seed);
     const c = s.phase === 'flying' ? assisted(planeOf(s.plane), s.body, sticks, s.assist, wind) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
-    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, seconds: s.tick * DT, wind, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5 })) });
+    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, seconds: s.clock * DT, wind, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5 })) });
     pointAt();
   };
 
@@ -376,7 +376,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (state.returning) return t('hud.returning');
     if (state.ground && length(state.body.v) < 1) return t('hud.ground');
     const place = placeOf(state.place);
-    const air = airOf(state.body, windAt(place, state.body.p, state.tick * DT, state.seed));
+    const air = airOf(state.body, windAt(place, state.body.p, state.clock * DT, state.seed));
     return !state.ground && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
   };
   const put = (el: HTMLElement, text: string) => {

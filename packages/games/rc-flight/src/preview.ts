@@ -4,6 +4,7 @@ import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import type { PlaceDef, Thing } from './place';
 import type { PlaneSpec } from './planes';
+import { boundOf, moved } from './solids';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
@@ -21,6 +22,8 @@ function tone(c: number, depth: number, light = 1): string {
   return hex(out);
 }
 const [W, H] = [320, 180];
+/** The moment of the flight's clock a picture shows, for what moves, s. */
+const MOMENT = 10;
 
 /** The place as seen from its own viewpoint. */
 export function placePicture(place: PlaceDef): SVGSVGElement {
@@ -66,6 +69,12 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   };
   const draw = (t: Thing) => {
     const s = t.solid;
+    // What would be a speck, or lies beside the picture, is left out.
+    const round = boundOf(s);
+    const far = Math.max(2, depthOf(round.at));
+    const [cx, cy] = at(round.at);
+    const seen = (round.r / far) * zoom;
+    if (seen < 0.8 || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -76,6 +85,19 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const d = depthOf(scale(add(s.a, s.b), 0.5));
       const [[x1, y1], [x2, y2]] = [at(s.a), at(s.b)];
       if (depthOf(s.a) > 2 && depthOf(s.b) > 2) put(d, el('line', { x1, y1, x2, y2, stroke: tone(t.colour, d), 'stroke-width': Math.max(0.5, ((2 * s.r) / d) * zoom), 'stroke-linecap': 'round' }));
+    } else if (s.kind === 'gable') {
+      const [hx, hy, high] = s.half;
+      const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+      const own = (x: number, y: number, z: number): Vec3 => add(s.at, [x * c - y * n, x * n + y * c, z]);
+      const ridge = [own(-hx, 0, high), own(hx, 0, high)] as const;
+      const d = depthOf(s.at);
+      for (const side of [-1, 1]) {
+        const eaves = [own(hx, side * hy, 0), own(-hx, side * hy, 0)] as const;
+        const front = own(0, side * hy, 0);
+        // The slope away from the viewer first.
+        put(d + (length(sub(front, from)) < length(sub(s.at, from)) ? -0.1 : 0.1), el('path', { d: path([...ridge, ...eaves]), fill: tone(t.colour, d, side > 0 ? 0.9 : 1.05) }));
+      }
+      for (const side of [-1, 1]) put(d - 0.05, el('path', { d: path([own(side * hx, -hy, 0), own(side * hx, hy, 0), own(side * hx, 0, high)]), fill: tone(t.colour, d, 0.75) }));
     } else if (s.kind === 'box') {
       // Its faces towards the viewer, the far ones first.
       const faces: readonly (readonly [Vec3, number])[] = [[[1, 0, 0], 0.88], [[-1, 0, 0], 0.88], [[0, 1, 0], 0.74], [[0, -1, 0], 0.74], [[0, 0, 1], 1.12], [[0, 0, -1], 0.55]];
@@ -104,7 +126,18 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       put(d, el('path', { d: wall(face), fill: tone(t.colour, d, 0.92) }));
     }
   };
-  for (const t of place.things) draw(t);
+  for (const t of place.things) if (!t.soft) draw(t);
+  for (const m of place.movers ?? []) {
+    const pose = m.pose(MOMENT);
+    if (pose) for (const t of m.things) draw({ ...t, solid: moved(t.solid, pose.p, pose.h) });
+  }
+  for (const s of place.strips ?? []) {
+    const [a, b] = [s.points[0]!, s.points[s.points.length - 1]!];
+    if (s.z === undefined || s.dash) continue;
+    const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => (v / Math.hypot(b[0] - a[0], b[1] - a[1])) * (s.width / 2)) as [number, number];
+    const flat: Vec3[] = [[a[0] - uy, a[1] + ux, s.z], [b[0] - uy, b[1] + ux, s.z], [b[0] + uy, b[1] - ux, s.z], [a[0] + uy, a[1] - ux, s.z]];
+    if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });
+  }
   layers.sort((a, b) => b.depth - a.depth);
   svg.append(...layers.map((l) => l.node));
   return svg;

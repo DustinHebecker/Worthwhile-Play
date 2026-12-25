@@ -67,6 +67,12 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Layer[]>> = {
     { wave: 'triangle', from: 659, to: 659, at: 0.08, time: 0.18, gain: 0.2 },
     { wave: 'triangle', from: 784, to: 784, at: 0.16, time: 0.4, gain: 0.2 }
   ],
+  // A small steam whistle, two notes at once.
+  whistle: [
+    { wave: 'triangle', from: 740, to: 720, time: 0.9, gain: 0.11, attack: 0.06 },
+    { wave: 'triangle', from: 932, to: 905, time: 0.9, gain: 0.09, attack: 0.06 },
+    { wave: 'noise', from: 2600, to: 2300, time: 0.8, gain: 0.12, q: 2, attack: 0.05 }
+  ],
   edge: [{ wave: 'sine', from: 440, to: 330, time: 0.4, gain: 0.2 }]
 };
 
@@ -154,6 +160,7 @@ interface Graph {
   readonly air: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
   readonly whistle: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
   readonly shake: GainNode;
+  readonly rails: GainNode;
   readonly bed: { readonly filter: BiquadFilterNode; readonly gain: GainNode };
 }
 
@@ -271,7 +278,16 @@ export function createFlightAudio(ctor: Ctor | undefined, first: SoundLevel): Fl
     beats.connect(beat.gain);
     shudder.gain.connect(beat);
     beat.connect(input);
-    return { ctx, noise, input, volume, main, propellers, air, whistle, shake: shudder.gain, bed };
+    // Wheels over the joints of the rails: dull noise in a steady rhythm.
+    const rolling = layer(0.7, 'bandpass', 330, 0.7);
+    rolling.gain.disconnect();
+    const joints = gain(0.55);
+    const jolt = gain(0.45);
+    osc('sawtooth', 3.4).connect(jolt);
+    jolt.connect(joints.gain);
+    rolling.gain.connect(joints);
+    joints.connect(input);
+    return { ctx, noise, input, volume, main, propellers, air, whistle, shake: shudder.gain, rails: rolling.gain, bed };
   };
 
   const glide = (p: AudioParam, v: number, time = GLIDE) => {
@@ -381,6 +397,7 @@ export function createFlightAudio(ctor: Ctor | undefined, first: SoundLevel): Fl
       glide(g.whistle.gain.gain, voice.whistle * f.air.level * 4);
       glide(g.whistle.filter.frequency, 1300 + 1500 * f.air.bright);
       glide(g.shake.gain, 0.9 * f.shake);
+      glide(g.rails.gain, 0.9 * f.rails);
       const now = g.ctx.currentTime;
       if (now >= next) {
         strike(g, rng.pick(place.now), 1);
