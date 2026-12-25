@@ -4,7 +4,7 @@ import { GEAR, touch } from './contact';
 import { crosses, LINE_STEPS, type Gate } from './course';
 import { FIGURES, follow, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
 import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
-import { assisted, ASSISTS, DT, fly, HZ, NO_STICKS, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
+import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
 import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
@@ -136,6 +136,8 @@ export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'tra
 
 /** The player is ready: the aircraft is thrown after `ticks`. */
 export const launch = (s: FlightState, ticks = COUNTDOWN): FlightState => (s.phase === 'ready' ? { ...s, phase: 'held', timer: ticks, rivals: s.rivals.map((r) => ({ ...r, phase: 'held', timer: ticks })) } : s);
+/** Another help in the middle of a flight. */
+export const withAssist = (s: FlightState, assist: Assist): FlightState => (s.phase === 'finished' ? s : { ...s, assist });
 export const endFlight = (s: FlightState): FlightState => (s.phase === 'finished' ? s : { ...s, phase: 'finished', timer: 0 });
 
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
@@ -151,13 +153,25 @@ export function gentlest(place: PlaceDef, b: Body, motor: boolean): number {
   const v = Math.max(4, length(b.v));
   const here = b.p[2] - floorAt(place, b.p[0], b.p[1]) - GEAR;
   const flare = -(0.5 + Math.max(0, here) * 0.7) / v;
-  if (!motor) return Math.max(-0.5, flare);
-  let need = -0.5;
+  if (!motor) return Math.max(-STEADY_CLIMB, flare);
+  let need = -STEADY_CLIMB;
   for (const t of [0.6, 1.2, 1.8]) {
     const [x, y] = [b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t];
     need = Math.max(need, (floorAt(place, x, y) + 1.1 - b.p[2]) / (v * t));
   }
-  return clamp(need, -0.5, 0.6);
+  return clamp(need, -STEADY_CLIMB, 0.6);
+}
+
+/** Is there height enough below to go on diving and still pull out? */
+export function canDive(place: PlaceDef, s: PlaneSpec, b: Body): boolean {
+  const v = Math.max(4, length(b.v));
+  const steep = Math.asin(clamp(-b.v[2] / v, 0, 1));
+  // Tightest pull-out with some lift in reserve, plus the way until it begins.
+  const load = Math.max(1.2, (0.7 * s.wing * v * v * liftOf(s, s.stall)) / 9.81);
+  // Fast aircraft are limited by how quickly the nose comes round, not by the wing.
+  const radius = Math.max((v * v) / (9.81 * (load - 0.6)), v / 1.9);
+  const need = radius * (1 - Math.cos(steep)) + v * Math.sin(steep) * 0.45 + 3;
+  return b.p[2] - floorAt(place, b.p[0] + b.v[0] * 0.8, b.p[1] + b.v[1] * 0.8) > need;
 }
 
 const FLY_BACK_MARGIN = 14;
@@ -234,7 +248,7 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   let { body, ground } = f;
   const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body);
   for (let i = 0; i < SUBSTEPS; i++) {
-    const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : undefined);
+    const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
     const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS);
     if (t.crash) return crashed(f, t.body, t.crash);
     body = t.body;

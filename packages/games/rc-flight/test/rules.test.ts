@@ -1,11 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { hullPoints } from '../src/contact';
-import { add, length, type Vec3 } from '../src/math';
+import { add, axesOf, length, type Vec3 } from '../src/math';
 import { ASSISTS, NO_STICKS } from '../src/physics';
 import { clearance, floorAt, nearest, overWater, wayFree, windAt } from '../src/place';
 import { bridges, CROSSINGS, riverAt } from '../src/places/bridges';
-import { planeOf } from '../src/planes';
+import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { COUNTDOWN, endFlight, HOLD, heightOf, isValidState, launch, newFlight, placeOf, step, TUMBLE, type FlightState } from '../src/rules';
 import { aloft, angles, CRUISE, run, thrown } from './fly';
 
@@ -96,11 +96,58 @@ describe('helped', () => {
   });
 });
 
+describe('steep flight', () => {
+  /** Nose straight up or down, then hands off. */
+  const steep = (plane: PlaneId, pitch: number, z: number, speed: number): FlightState => ({ ...aloft({ p: [-20, 0, z], assist: 'helped', pitch, speed }), plane });
+  const nose = (s: FlightState) => axesOf(s.body.q).f[2];
+  it('"helped" holds a vertical climb: the aerobat as long as one likes, the others until they get slow', () => {
+    const up = run(steep('aerobat', 1.35, 25, 14), 4, { throttle: 1 });
+    expect(nose(up)).toBeGreaterThan(0.99);
+    expect(up.body.v[2]).toBeGreaterThan(7);
+    for (const plane of ['trainer', 'glider'] as const) {
+      const start = steep(plane, 1.35, 25, 14);
+      expect(nose(run(start, 0.7, { throttle: 1 })), plane).toBeGreaterThan(0.98);
+      const later = run(start, 6, { throttle: 1 });
+      expect(Math.abs(nose(later)), plane).toBeLessThan(0.5);
+      expect(later.mishaps, plane).toBe(0);
+    }
+  });
+  it('"helped" holds a vertical dive and pulls out before the water, from any height', () => {
+    for (const plane of PLANE_IDS) {
+      expect(nose(run(steep(plane, -1.35, 70, 14), 1.2)), plane).toBeLessThan(-0.99);
+      for (const z of [70, 55, 40, 30]) {
+        let s = steep(plane, -1.45, z, 14);
+        // Over the river, clear of the bridges.
+        s = { ...s, body: { ...s.body, p: [-32, riverAt(-32), z] } };
+        let low = z;
+        // Until it flies level again; farther on stands a bridge.
+        for (let i = 0; i < 300 && (i < 30 || Math.abs(nose(s)) > 0.15); i++) {
+          s = step(s, CRUISE);
+          low = Math.min(low, heightOf(s));
+        }
+        expect(s.mishaps, `${plane} from ${z}`).toBe(0);
+        expect(low, `${plane} from ${z}`).toBeLessThan(z - 12);
+        expect(Math.abs(nose(s)), `${plane} from ${z}`).toBeLessThan(0.15);
+      }
+    }
+  });
+  it('can be rolled while it climbs straight up', () => {
+    const s = run(steep('aerobat', 1.4, 25, 15), 1.5, { throttle: 1, roll: 1 });
+    expect(nose(s)).toBeGreaterThan(0.97);
+    expect(s.body.w[0]).toBeGreaterThan(3);
+  });
+  it('"steady" climbs and dives at about fifty degrees with enough speed', () => {
+    const climb = (s: FlightState) => Math.asin(s.body.v[2] / length(s.body.v));
+    expect(climb(run({ ...aloft({ p: [-20, 0, 25], speed: 16 }), plane: 'aerobat' }, 1.5, { pitch: 1, throttle: 1 }))).toBeGreaterThan(0.75);
+    expect(climb(run(aloft({ p: [-20, 0, 70] }), 1.5, { pitch: -1 }))).toBeLessThan(-0.75);
+  });
+});
+
 describe('steady', () => {
   it('flies bends by bank, holds height and returns to level', () => {
     const right = run(aloft({ p: [-20, 0, 32] }), 3, { roll: 1 });
-    expect(angles(right).bank).toBeGreaterThan(0.75);
-    expect(angles(right).bank).toBeLessThan(0.95);
+    expect(angles(right).bank).toBeGreaterThan(1);
+    expect(angles(right).bank).toBeLessThan(1.2);
     expect(Math.abs(right.body.p[2] - 32)).toBeLessThan(1.5);
     expect(angles(run(aloft(), 1, { roll: 0.5 })).heading).toBeLessThan(-0.1);
     expect(angles(run(aloft(), 1, { roll: -0.5 })).heading).toBeGreaterThan(0.1);
@@ -168,7 +215,7 @@ describe('setting back', () => {
 
 describe('edge of the area', () => {
   it('turns the aircraft back whatever the player does', () => {
-    for (const [p, h] of [[[112, 30, 22], 0], [[-112, 30, 22], Math.PI], [[20, 72, 24], 1.57], [[0, 0, 48], 0]] as const) {
+    for (const [p, h] of [[[112, 30, 22], 0], [[-112, 30, 22], Math.PI], [[20, 72, 24], 1.57], [[0, 0, 78], 0]] as const) {
       let s = aloft({ p: p as Vec3, h, assist: 'manual' });
       let was = false;
       for (let i = 0; i < 60 * 25 && !(was && !s.returning); i++) {

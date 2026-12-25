@@ -12,6 +12,11 @@ Decision record: `docs/adr/0023-rc-flight.md`.
 Name check (web search, not a legal or trademark search): no game with exactly this name was found. The term is descriptive and the
 field is crowded with similar names (RC Plane 3, RC-AirSim, Real RC Flight Simulator), so confusion is the main risk.
 
+- 2026-12-25, after testing on a phone: "Die Steuerung ist schon ganz gut, aber die Winkel sind beschränkt, gerade für den Kunstflug wäre es ja
+  wichtig, dass auch Sturzflug und Denkrechtes steigen möglich sind. Auch Loopings und rollen sollte möglich sein." "Es sollte ein Karte mit
+  einem Flugzeugträger geben. Erweiterte die Brückenkarte gerne noch etwas. Z.b. mit etwas gebauten im Hinterland, einem Zug der regelmäßig
+  über eine Brücke fährt und ähnliches"
+
 ## 1. Concept
 
 Small foam model aircraft (span about 1.2 m, 40–60 km/h) fly through places that are large for them. Everything ships available from the
@@ -74,8 +79,8 @@ Six degrees of freedom at 60 Hz with two force steps per tick. World: x east, y 
 
 | Level | Stick means | Let go |
 | --- | --- | --- |
-| Steady (default) | bank up to 49°, climb up to 29°; rounds out above the ground | flies level |
-| Helped | rates; loops and rolls possible | rights itself |
+| Steady (default) | bank up to 54–72° by aircraft, climb and dive up to 49°; rounds out above the ground | flies level |
+| Helped (default for stunts) | rates; everything possible | rights itself; holds a steep climb or dive, see §16 |
 | Manual | control surfaces, can stall | nothing helps |
 
 The first two coordinate bends, keep clear of the stall and hold airspeed. Throttle at zero means motor off in every level, for landing.
@@ -187,7 +192,7 @@ still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, au
 - Kept height (3 m) and direction (23°) give 3 points each. From its third time a figure counts half.
 - The line in the picture, the live region and the results name the figure and every part of its points. Nothing is multiplied, nothing
   taken away; a mishap ends only the figure under way.
-- With the help "Steady" no figure is possible except low passes and bridges; the menu says so and offers "Helped".
+- Stunt flying has its own choice of help, "Helped" or "Manual" (§16).
 - **Help page** in the menu of stunt flying: every figure with a drawing of its way, its points and how to fly it. The recipes for the six figures
   in the air are flown by tests as they are written there.
 - Measured from the height and heading of the throw if a figure begins right after it (at first from height 0, so that a half loop down
@@ -213,3 +218,18 @@ to the end; all pilots come home with every aircraft at every skill, and quicker
 - **Measured** on rendered flights in Chromium: no sample clipped (highest peak 0.64 at "loud"); spectral flatness 0.43–0.81 for the ears with the
   aircraft (RC-Racer's rejected motor: 0.02).
 - **Not checked**: how it sounds to a person and on a phone's speaker.
+
+## 16. Steep flight as built (2026-12-25)
+
+- **Why it felt limited**: the default help "Steady" stopped at 49° bank and 29° climb and allows no figure, in stunt flying too, unless one
+  followed a hint in the menu.
+- **Stunt flying** never uses "Steady" any more; its help is remembered on its own. In every mode the help can be changed in flight (H, a button
+  under the picture and in the pause).
+- **"Steady"** goes further: about 50° up and down, 54° (glider) to 72° (aerobat) of bank. Near the stall a climb flattens by itself.
+- **"Helped"** holds its line when the stick is let go with the nose steeper than 50°, and finds the vertical when it is close to it. Up it does so
+  while there is speed (the aerobat climbs vertically as long as one likes), down while there is height: `canDive` reckons the height a pull-out
+  needs and starts it in time. It minds ground and water, not trees or bridges. The player's stick always comes first.
+- **Computer pilots** still bank to eight tenths of what the help allows, about as before.
+- The ceiling of the bridges is 80 m instead of 50.
+- **Tests**: vertical climb and dive for every aircraft, pull-out over water from 30 to 70 m, rolling while climbing vertically, help per mode and
+  in flight.

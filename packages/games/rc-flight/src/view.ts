@@ -15,8 +15,8 @@ import { windAt } from './place';
 import { planeOf } from './planes';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
-import { circle, COUNTDOWN, endFlight, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, type FlightState } from './rules';
-import { bestOf, bestShow, readBest, readSetup, setupOf, withShow, withTime, type Best, type Setup } from './setup';
+import { circle, COUNTDOWN, endFlight, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, withAssist, type FlightState } from './rules';
+import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime, type Best, type Setup } from './setup';
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import './styles.css';
@@ -237,8 +237,18 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (!shouldRun()) setTimeout(() => !shouldRun() && audio.rest(), 700);
     if (!inMenu) renderTools();
   };
+  /** More or less help, also in the middle of a flight. */
+  const helpBtn = button('assist', '', () => {
+    const all = assistsFor(state.mode);
+    state = withAssist(state, all[(all.indexOf(state.assist) + 1) % all.length] ?? state.assist);
+    setup = withHelp(setup.mode === state.mode ? setup : { ...setup, mode: state.mode }, state.assist);
+    context.preferences?.set('setup', setup);
+    context.requestSave();
+    announce(live, t('button.assist', { name: t(`assist.${state.assist}`) }));
+    renderAll();
+  });
   const soundBtn = button('sound', '', () => setSound(SOUND_LEVELS[(SOUND_LEVELS.indexOf(soundLevel) + 1) % SOUND_LEVELS.length] as SoundLevel));
-  const tools = h('div', { class: 'wp-rcf__tools' }, cameraBtn, qualityBtn, soundBtn);
+  const tools = h('div', { class: 'wp-rcf__tools' }, helpBtn, cameraBtn, qualityBtn, soundBtn);
   const full = createFullScreen(stage, (active, byBrowser) => {
     const label = t(active ? 'button.exitFullscreen' : 'button.fullscreen');
     fullIcon.setAttribute('aria-label', label);
@@ -281,7 +291,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       context.preferences?.set('setup', setup);
       context.setDifficulty?.(setup.skill);
       // Always a flight that can be saved and started.
-      state = newFlight({ seed: state.seed, ...setup });
+      state = newFlight({ seed: state.seed, ...optionsOf(setup) });
       context.requestSave();
     },
     start: () => takeOff(),
@@ -407,6 +417,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     cameraBtn.textContent = t('button.view', { name: t(`camera.${camera}`) });
     viewIcon.setAttribute('aria-label', cameraBtn.textContent);
     viewIcon.title = cameraBtn.textContent;
+    helpBtn.textContent = t('button.assist', { name: t(`assist.${state.assist}`) });
+    helpBtn.hidden = state.phase === 'finished';
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
     soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
     pauseIcon.hidden = !canPause() || paused;
@@ -475,11 +487,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
         ...results(),
         h('p', { 'data-testid': 'result' }, ...outcome(), t('finished.landings', { count: state.landings }), h('br', {}), t('finished.mishaps', { count: state.mishaps })),
         h('div', { class: 'wp-rcf__tools' }, button('again', t('finished.again'), () => {
-          show(newFlight({ seed: (state.seed + 1) >>> 0, ...setupOf(state, setup) }), { menu: false });
+          show(newFlight({ seed: (state.seed + 1) >>> 0, ...optionsOf(setupOf(state, setup)) }), { menu: false });
           takeOff();
         }, 'wp-rcf__primary'), button('to-menu', t('finished.menu'), () => {
           full.leave();
-          show(newFlight({ seed: state.seed, ...setup }), { menu: true });
+          show(newFlight({ seed: state.seed, ...optionsOf(setup) }), { menu: true });
           context.requestSave();
           menu.querySelector<HTMLElement>('[data-testid="start"]')?.focus();
         }))
@@ -708,6 +720,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     } else if (letter === 'm') {
       setSound(soundLevel === 'off' ? louder : 'off');
       e.preventDefault();
+    } else if (letter === 'h') {
+      if (state.phase !== 'finished') helpBtn.click();
+      e.preventDefault();
     } else if (letter === 'f') {
       fullIcon.click();
       e.preventDefault();
@@ -769,7 +784,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   return {
     newGame(o: NewGameOptions) {
       setup = readSetup({ skill: o.difficulty }, setup);
-      show(newFlight({ seed: o.seed, ...setup }), { menu: true });
+      show(newFlight({ seed: o.seed, ...optionsOf(setup) }), { menu: true });
     },
     restore(saved: FlightState) {
       const next = isValidState(saved) ? clone(saved) : newFlight({ seed: 1 });
@@ -783,7 +798,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       renderAll();
     },
     reset() {
-      show(newFlight({ seed: state.seed, ...setupOf(state, setup) }), { menu: true });
+      show(newFlight({ seed: state.seed, ...optionsOf(setupOf(state, setup)) }), { menu: true });
       context.requestSave();
     },
     dispose() {

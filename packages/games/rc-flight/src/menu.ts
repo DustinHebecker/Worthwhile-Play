@@ -1,13 +1,13 @@
 /** The start menu (owner's hint from RC-Racer): first page place and mode, behind it aircraft and settings. Plain form controls. */
 import type { Translator } from '@wp/game-core';
 import { clear, h } from '@wp/ui';
-import { ASSISTS } from './physics';
+import type { Assist } from './physics';
 import { figurePicture, placePicture, planePicture } from './preview';
 import { PLANE_IDS, planeOf } from './planes';
 import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
-import { bestOf, bestShow, type Best, type Setup } from './setup';
+import { assistOf, assistsFor, bestOf, bestShow, withHelp, type Best, type Setup } from './setup';
 
 /** A choice that belongs to the device, not to the flight. */
 export interface DisplayChoice {
@@ -72,15 +72,6 @@ export function createMenu(o: MenuOptions): Menu {
     show('home');
     el.querySelector<HTMLElement>(`[data-testid="menu-${from}"]`)?.focus();
   };
-  const helped = () => {
-    const b = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'use-helped' }, t('menu.useHelped'));
-    b.addEventListener('click', () => {
-      o.change({ ...o.setup(), assist: 'helped' });
-      show();
-      el.querySelector<HTMLElement>('[data-testid="start"]')?.focus();
-    });
-    return b;
-  };
   const figureItem = (f: (typeof FIGURES)[number]) => {
     const picture = h('span', { class: 'wp-rcf__way' });
     picture.append(figurePicture(f));
@@ -94,7 +85,7 @@ export function createMenu(o: MenuOptions): Menu {
     const s = o.setup();
     const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
     if (page === 'home') {
-      const { mode, assist } = s;
+      const { mode } = s;
       const [time, points] = [bestOf(o.best(), s), bestShow(o.best(), s.place)];
       const best = mode === 'free' ? '' : mode === 'stunt' ? (points === null ? t('menu.noPoints') : t('menu.points', { points })) : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
       const again = (id: string, value: string) => {
@@ -105,9 +96,7 @@ export function createMenu(o: MenuOptions): Menu {
       const extra =
         mode === 'race'
           ? h('div', { class: 'wp-rcf__extra' }, cards('rivals', t('menu.rivals'), RIVAL_COUNTS.map((n) => ({ value: String(n), title: String(n) })), String(s.rivals), (n) => set({ rivals: Number(n) }), true), cards('skill', t('menu.skill'), SKILLS.map((k) => ({ value: k, title: t(`difficulty.${k}`) })), s.skill, (k) => set({ skill: k as Setup['skill'] }), true))
-          : mode === 'stunt' && assist === 'steady'
-            ? h('div', { class: 'wp-rcf__extra', 'data-testid': 'stunt-help' }, h('p', {}, t('menu.stuntHelp')), helped())
-            : null;
+          : null;
       const parts = [
         cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
           set({ mode: mode as Setup['mode'] });
@@ -118,7 +107,7 @@ export function createMenu(o: MenuOptions): Menu {
           set({ place: place as Setup['place'] });
           again('place', place);
         }),
-        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${s.assist}`)}`), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
+        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${assistOf(s)}`)}`), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
         startButton(),
         h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
@@ -137,7 +126,7 @@ export function createMenu(o: MenuOptions): Menu {
         h('p', {}, t('how.points'))
       );
     else {
-      el.append(cards('assist', t('menu.assist'), ASSISTS.map((a) => ({ value: a, title: t(`assist.${a}`), about: t(`assist.${a}.about`) })), s.assist, (assist) => set({ assist: assist as Setup['assist'] })));
+      el.append(cards('assist', t('menu.assist'), assistsFor(s.mode).map((a) => ({ value: a, title: t(`assist.${a}`), about: t(`assist.${a}.about`) })), assistOf(s), (a) => o.change(withHelp(o.setup(), a as Assist))));
       for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
       el.append(h('p', { class: 'wp-rcf__honest' }, t('menu.gamepad')));
     }

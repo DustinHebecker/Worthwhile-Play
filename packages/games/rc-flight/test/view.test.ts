@@ -106,7 +106,7 @@ describe('start', () => {
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3 });
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped', stunt: 'helped', skill: 'medium', rivals: 3 });
     expect(m.ctx.preferences.get('invert')).toBe(true);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
@@ -157,6 +157,17 @@ describe('controls', () => {
     m.pointer('pointerup', 1, 112, 100);
     m.frames(5);
     expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 2);
+  });
+  it('changes the help in the middle of a flight and remembers it', () => {
+    const m = flying();
+    expect(m.q('assist')!.textContent).toBe('Help: Steady');
+    m.key('keydown', 'h');
+    expect(m.instance.serialize()).toMatchObject({ phase: 'flying', assist: 'helped' });
+    m.q('assist')!.click();
+    expect(m.instance.serialize().assist).toBe('manual');
+    expect(m.ctx.preferences.get('setup')).toMatchObject({ assist: 'manual', stunt: 'helped' });
+    m.key('keydown', 'h');
+    expect(m.instance.serialize().assist).toBe('steady');
   });
   it('changes and remembers the view', () => {
     const m = flying();
@@ -340,12 +351,10 @@ describe('race and stunt flying', () => {
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-figures'));
   });
-  it('offers more help for stunt flying and explains what was recognised', async () => {
+  it('flies stunts without the limits of "Steady" and explains what was recognised', async () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
     pick(m, 'stunt');
-    m.q('use-helped')!.click();
-    expect(m.q('stunt-help')).toBeNull();
     expect(m.instance.serialize()).toMatchObject({ mode: 'stunt', assist: 'helped' });
     const { passages } = placeOf('bridges');
     const p = passages[1]!.p;
