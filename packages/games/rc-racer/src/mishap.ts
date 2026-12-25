@@ -40,7 +40,11 @@ export function whereIs(track: CompiledTrack, x: number, y: number, part?: Windo
   if (part) {
     // Past the end of the stretch that counts (backing up for three gates): there is no road and no barrier for it there.
     const [c, t] = [track.centre[i] as Vec2, track.tangent[i] as Vec2];
-    if (Math.abs((x - c[0]) * t[0] + (y - c[1]) * t[1]) > PAST_END) return { place: 'lost', level: track.height[i] as number };
+    if (Math.abs((x - c[0]) * t[0] + (y - c[1]) * t[1]) > PAST_END) {
+      // Beside a raised road there is only the ground of the place, also past its end. (Earlier layouts keep theirs.)
+      const level = track.height[i] as number;
+      return { place: 'lost', level: track.paced && level > FALL_HEIGHT ? 0 : level };
+    }
   }
   if (track.pit[i]) return { place: 'lost', level: 0 };
   if (over <= 0) return { place: 'road', level: heightAt(track, x, y, part) };
