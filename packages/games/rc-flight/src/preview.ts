@@ -61,7 +61,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const wet = place.ground(m[0], m[1]) < place.water;
       const slope = (cell[1]![2] - cell[0]![2]) / Math.max(1, length(sub(cell[1]!, cell[0]!)));
       const colour = tone(wet ? 0x5f94a8 : groundColour(place, m[0], m[1], m[2], Math.abs(slope)), r1, 1 + slope * 0.35);
-      layers.push({ depth: r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
+      layers.push({ depth: place.sea ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
     }
   const box = (s: { readonly at: Vec3; readonly half: Vec3; readonly yaw?: number }, x: number, y: number, z: number): Vec3 => {
     const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
@@ -126,7 +126,8 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       put(d, el('path', { d: wall(face), fill: tone(t.colour, d, 0.92) }));
     }
   };
-  for (const t of place.things) if (!t.soft) draw(t);
+  // What lies under the open sea does not show through it.
+  for (const t of place.things) if (!t.soft && !(place.sea && t.solid.kind === 'box' && t.solid.at[2] + t.solid.half[2] < place.water + 1)) draw(t);
   for (const m of place.movers ?? []) {
     const pose = m.pose(MOMENT);
     if (pose) for (const t of m.things) draw({ ...t, solid: moved(t.solid, pose.p, pose.h) });
@@ -168,15 +169,17 @@ const WAYS: Readonly<Record<FigureKind, string>> = {
   downturn: 'M4 10H36C44 4 50 16 58 10C86 10 86 42 58 42H6',
   inverted: 'M4 28H20C26 20 30 20 34 28H64C70 36 74 36 78 28H92',
   low: 'M4 14C24 14 24 42 40 42H64C76 42 78 26 92 20',
-  passage: 'M4 32H92'
+  passage: 'M4 32H92',
+  deck: 'M4 10C24 12 38 38 54 38H80'
 };
 export function figurePicture(kind: FigureKind): SVGSVGElement {
   const svg = el('svg', { viewBox: '0 0 100 52', 'aria-hidden': 'true', focusable: 'false' }) as SVGSVGElement;
   if (kind === 'low') svg.append(el('path', { d: 'M4 48H96', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
   if (kind === 'passage') svg.append(el('path', { d: 'M34 48V14H66V48M28 14H72', stroke: 'currentColor', 'stroke-width': 3, fill: 'none' }));
+  if (kind === 'deck') svg.append(el('path', { d: 'M34 42H96M46 47H70', stroke: 'currentColor', 'stroke-width': 3, fill: 'none' }));
   // Direction at the end of the way: some lead back to the left.
   const back = kind === 'upturn' || kind === 'downturn';
-  const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [94, kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
+  const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [kind === 'deck' ? 82 : 94, kind === 'deck' ? 38 : kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
   svg.append(el('path', { d: WAYS[kind], stroke: 'currentColor', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }), el('path', { d: back ? `M${x - 3} ${y}l8 -4.5v9Z` : `M${x + 3} ${y}l-8 -4.5v9Z`, fill: 'currentColor' }));
   return svg;
 }

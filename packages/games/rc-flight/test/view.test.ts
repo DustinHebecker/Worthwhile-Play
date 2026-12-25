@@ -361,10 +361,10 @@ describe('race and stunt flying', () => {
     m.instance.restore({ ...m.instance.serialize(), ...aloft({ p: [p[0] - 5, p[1], 6], assist: 'helped' }), mode: 'stunt' });
     m.q('continue-flight')!.click();
     m.frames(RESUME_SECONDS * 60 + 60);
-    expect(m.q('figure')!.textContent).toBe('Through the bridge: 8 points (figure 8)');
+    expect(m.q('figure')!.textContent).toBe('Fly-through: 8 points (figure 8)');
     expect(m.q('hud-points')!.textContent).toBe('8 points');
     await said();
-    expect(m.q('live')!.textContent).toBe('Through the bridge, 8 points');
+    expect(m.q('live')!.textContent).toBe('Fly-through, 8 points');
     m.key('keydown', 'p');
     m.q('end-flight')!.click();
     expect(m.q('figures')!.children).toHaveLength(1);

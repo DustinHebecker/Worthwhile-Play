@@ -254,3 +254,20 @@ und ähnliches".
 - The assistance does not mind the train, as it does not mind trees.
 - **Tests**: `movers.test.ts` (timetable, hits, whistle, nobody set back in front of the train, landing on a bridge); a real save of the published
   version 3 at a spot where a house stands now loads and flies its race to the end.
+
+## 18. Aircraft carrier as built (2026-12-25)
+
+The owner: "Es sollte ein Karte mit einem Flugzeugträger geben." It comes in addition to the ten places planned first.
+
+- **Place**: an old ship at anchor, kept as a museum: dressed with small flags, unarmed, three covered propeller aircraft on deck. Rocky islets, a
+  lighthouse, buoys; a tug and two sailing boats go round, the antenna on the mast turns. Own design after no real ship, without name or number.
+- **Landing**: the flight starts on the deck, into the wind. Rings with a cross mark where to land; form, not colour, tells where. In stunt flying a deck
+  landing gives 10 points and 4, 7 or 10 more inside the three rings. In every mode the text under the picture says how far one stands from the middle.
+  Proven by tests for every aircraft: with "Steady" by steering at the rings with the motor off, with "Helped" as the help page says.
+- A deck's top is ground for contact: hard landings are judged like those on a field (3 m/s), its edges stay solid.
+- **Ways through**: the hall under the deck, open from bow to stern and at the sides, and an arch of rock. Both count as fly-throughs; the
+  figure is called so now instead of "Through the bridge".
+- **Course**: 12 gates, through the arch and once through the whole hall. All computer pilots come home with every aircraft at every skill (slow test).
+- `PlaceDef` got `sea` (open water to the horizon), `target` (the rings) and `sock` (where the wind sock stands). The save format is unchanged; the new figure
+  `deck` and the reason `centre` are additions.
+- **Not checked**: how hard the landing feels on a phone; frame rate there.

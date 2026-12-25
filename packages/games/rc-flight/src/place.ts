@@ -8,7 +8,7 @@ export type Paint = { readonly look: Look; readonly colour: number };
 export interface Thing extends Paint {
   readonly solid: Solid;
   /** Drawn elsewhere (tree crowns, bark) or as itself. */
-  readonly draw?: 'crown' | 'fir';
+  readonly draw?: 'crown' | 'fir' | 'rock';
   /** A box whose top one can land on. */
   readonly deck?: true;
   /** Only drawn, nothing to hit: smoke. */
@@ -44,6 +44,10 @@ export interface PlaceDef {
   readonly things: readonly Thing[];
   readonly movers?: readonly Mover[];
   readonly strips?: readonly Strip[];
+  /** Open water to the horizon instead of a river. */
+  readonly sea?: true;
+  /** Middle of the rings on a deck in which one is asked to land. */
+  readonly target?: Vec3;
   /** Mean wind and gust strength, m/s. */
   readonly wind: Vec3;
   readonly gust: number;
@@ -57,6 +61,8 @@ export interface PlaceDef {
   readonly view: { readonly from: Vec3; readonly to: Vec3 };
   /** Where the pilot stands, and where the aircraft is thrown: position and heading. */
   readonly pilot: readonly [number, number];
+  /** Foot of the wind sock, if not beside the pilot. */
+  readonly sock?: readonly [number, number];
   readonly start: { readonly p: Vec3; readonly h: number };
 }
 

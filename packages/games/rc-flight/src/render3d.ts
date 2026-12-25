@@ -184,9 +184,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Water: a mirror of the sky with ripples that drift slowly.
   const ripples = drawLook('water', size)!;
   const bumps = tiled(drawNormals(ripples, 1.4), false);
-  bumps.repeat.set(90, 60);
-  const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: true, opacity: 0.88 });
-  const water = new Mesh(new PlaneGeometry((place.half[0] + 90) * 2, 90), waterMat);
+  const [wideWater, deepWater] = place.sea ? [680, 680] : [(place.half[0] + 90) * 2, 90];
+  bumps.repeat.set(Math.round(wideWater / 4.5), Math.round(deepWater / (place.sea ? 4.5 : 1.5)));
+  const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: !place.sea, opacity: place.sea ? 1 : 0.88 });
+  const water = new Mesh(new PlaneGeometry(wideWater, deepWater), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = place.water;
   water.receiveShadow = true;

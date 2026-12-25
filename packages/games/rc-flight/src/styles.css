@@ -72,6 +72,19 @@
   inline-size: 100%;
   max-block-size: 13rem;
 }
+/* On a narrow screen pictures stand beside their text, so that the button to start stays near. */
+@media (max-width: 32rem) {
+  .wp-rcf__choice:has(.wp-rcf__picture) {
+    flex-direction: row;
+  }
+  .wp-rcf__choice .wp-rcf__picture {
+    flex: 0 0 36%;
+  }
+  .wp-rcf__picture svg {
+    block-size: 100%;
+    min-block-size: 5rem;
+  }
+}
 .wp-rcf__subs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

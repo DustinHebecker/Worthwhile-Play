@@ -2,16 +2,17 @@
 import { createRng, isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
 import { crosses, LINE_STEPS, type Gate } from './course';
-import { FIGURES, follow, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
+import { FIGURES, follow, landed, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
 import { add, attitude, axesOf, clamp, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
 import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, nearestMover, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
+import { carrier } from './places/carrier';
 import { courseLine, flyTo, PACE, SKILLS, steer, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 3;
-export const PLACES = { bridges } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -327,7 +328,8 @@ function showing(before: FlightState, s: FlightState): FlightState {
     const place = placeOf(s.place);
     const r = follow(trace, { from: before.body.p, body: s.body, height: heightOf(s), ground: s.ground, passages: place.passages });
     trace = r.trace;
-    for (const f of r.done) figures = [...figures, noted(figures, f, s.clock)];
+    const touched = s.landings > before.landings && onTarget(s) ? landed(offTarget(s)) : null;
+    for (const f of touched ? [...r.done, touched] : r.done) figures = [...figures, noted(figures, f, s.clock)];
   }
   const over = s.clock >= STUNT_TICKS;
   return { ...s, figures, trace, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
@@ -339,6 +341,14 @@ export const nextGate = (s: FlightState): Gate | undefined => (hasCourse(s) ? pl
 export const hasFinished = (s: FlightState): boolean => hasCourse(s) && s.gates.length === placeOf(s.place).course.length;
 /** Time of a finished timed flight, ticks. */
 export const timeOf = (s: FlightState): number => s.gates[s.gates.length - 1] ?? 0;
+
+/** Distance from the middle of the rings to land in, m, if the place has any. */
+export const offTarget = (s: Pick<FlightState, 'place' | 'body'>): number => {
+  const { target } = placeOf(s.place);
+  return target ? length(sub(s.body.p, target)) : Infinity;
+};
+/** On the deck with the rings? */
+export const onTarget = (s: FlightState): boolean => s.ground && Math.abs(s.body.p[2] - (placeOf(s.place).target?.[2] ?? Infinity)) < 1;
 
 /** Everybody's place in a race, first to last: 0 is the player, 1 … the computer pilots. */
 export function ranking(s: FlightState): number[] {

@@ -15,7 +15,7 @@ import { pilotAt, windAt } from './place';
 import { planeOf } from './planes';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
-import { circle, COUNTDOWN, endFlight, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, withAssist, type FlightState } from './rules';
+import { circle, COUNTDOWN, endFlight, type FlightState, hasCourse, hasFinished, heightOf, isValidState, launch, newFlight, nextGate, offTarget, onTarget, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, timeOf, withAssist } from './rules';
 import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime, type Best, type Setup } from './setup';
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
@@ -374,7 +374,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (state.phase === 'held' && state.mishaps > 0) return t('crash.again');
     if (state.phase !== 'flying') return '';
     if (state.returning) return t('hud.returning');
-    if (state.ground && length(state.body.v) < 1) return t('hud.ground');
+    const deck = onTarget(state) ? t('hud.deck', { far: Math.round(offTarget(state)) }) : '';
+    if (state.ground && length(state.body.v) < 1) return deck ? `${deck}. ${t('hud.ground')}` : t('hud.ground');
+    if (deck) return deck;
     const place = placeOf(state.place);
     const air = airOf(state.body, windAt(place, state.body.p, state.clock * DT, state.seed));
     return !state.ground && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
@@ -558,7 +560,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     }
     if (state.phase === 'flying' && before.phase === 'held') announce(live, t('announce.flying'));
     if (state.phase === 'tumble' && before.phase !== 'tumble' && state.lastCrash) announce(live, t(`crash.${state.lastCrash}`));
-    if (state.landings > before.landings) announce(live, t('announce.landed'));
+    if (state.landings > before.landings) announce(live, onTarget(state) ? t('announce.deck', { far: Math.round(offTarget(state)) }) : t('announce.landed'));
     if (state.figures.length > before.figures.length) {
       const f = state.figures[state.figures.length - 1]!;
       announce(live, t('announce.figure', { name: t(`figure.${f.kind}`), points: worth(f) }));
