@@ -169,6 +169,22 @@ describe('coming down further on', () => {
     expect(c).not.toHaveProperty('out');
   });
 
+  it('also far beyond the raised road it leapt from: it falls to the ground of the place and drives on', () => {
+    // From the mattress, 0.95 m up, to the bend behind the bed.
+    const up = 520;
+    const down = 680;
+    expect(t.height[up]).toBeGreaterThan(0.9);
+    expect(t.height[down]).toBe(0);
+    let r = started(ID, { ...at(ID, down, 0, 2), nextGate: gateBefore(up), boost: boost({ z: 0.6, vz: 0 }) });
+    for (let i = 0; i < 40 && player(r).boost.z > 0; i++) {
+      r = step(r, NO_INPUT);
+      expect(player(r).out, `tick ${i}`).toBeUndefined();
+    }
+    r = step(r, NO_INPUT);
+    expect(player(r)).toMatchObject({ nextGate: gateBefore(down) });
+    expect(player(r)).not.toHaveProperty('out');
+  });
+
   it('is not a way round half a lap, a lap line or the first line; then the car is set back as before', () => {
     // The two places that lie on each other in the crossroads, more than half a lap apart.
     const away = (i: number, k: number) => Math.hypot(t.centre[i]![0] - t.centre[k]![0], t.centre[i]![1] - t.centre[k]![1]);
