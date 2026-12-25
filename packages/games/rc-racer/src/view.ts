@@ -9,13 +9,13 @@ import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boos
 import { CAR_COLOURS, carSpec } from './cars';
 import { audioConstructor, createRaceAudio, SAMPLE_MS, SOUND_LEVELS, type SoundLevel } from './audio';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
-import { boosterIcon } from './icons';
+import { boosterIcon, draftIcon } from './icons';
 import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
 import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
 import { softAt } from './movers';
-import { cruise, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, standings, startCountdown, step, trackById, type CarState, type RaceState } from './rules';
+import { cruise, draftsOf, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, rocketComing, standings, startCountdown, step, trackById, type CarState, type RaceState } from './rules';
 import { DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from './setup';
 import { frameOf, soundsBetween } from './sound';
 import { addRecord, NO_STATS, readStats, recordOf, type Stats } from './stats';
@@ -177,12 +177,14 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const surfaceEl = h('span', { class: 'wp-rcr__surface', 'data-testid': 'hud-surface' });
   const boosterEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-booster' });
   const effectsEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-effects' });
+  const draftEl = h('span', { class: 'wp-rcr__booster', 'data-testid': 'hud-draft', hidden: true }, draftIcon(), t('hud.draft'));
+  const warnEl = h('strong', { class: 'wp-rcr__warn', 'data-testid': 'hud-warning', hidden: true }, boosterIcon('rocket'), t('hud.rocketBehind'));
   const mapBox = h('div', { class: 'wp-rcr__mapbox' });
   // What comes and goes stands beside the map, so nothing moves or covers it.
-  const hud = h('div', { class: 'wp-rcr__hud' }, h('div', { class: 'wp-rcr__chips' }, lapEl, placeEl, timeEl, bestEl), h('div', { class: 'wp-rcr__beside' }, mapBox, h('div', { class: 'wp-rcr__chips wp-rcr__chips--now' }, boosterEl, effectsEl, surfaceEl)));
+  const hud = h('div', { class: 'wp-rcr__hud' }, h('div', { class: 'wp-rcr__chips' }, lapEl, placeEl, timeEl, bestEl), h('div', { class: 'wp-rcr__beside' }, mapBox, h('div', { class: 'wp-rcr__chips wp-rcr__chips--now' }, boosterEl, effectsEl, draftEl, surfaceEl)));
   const overlay = h('div', { class: 'wp-rcr__overlay', 'data-testid': 'overlay' });
   const canvasBox = h('div', { class: 'wp-rcr__canvas' });
-  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, overlay);
+  const stage = h('div', { class: 'wp-rcr__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-autofocus': '', 'data-testid': 'stage' }, canvasBox, hud, warnEl, overlay);
 
   const pauseBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'pause' }, t('button.pause'));
   const cameraBtn = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'camera' });
@@ -391,7 +393,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       return { x, y, z: levelAt(track, pad.sample, pad.offset), h: Math.atan2(tg[1], tg[0]), kind: state.pickups === 'random' ? null : pad.kind };
     });
   };
-  const dynamic = (s: RaceState) => ({ bumpers: s.cars.map((c) => Boolean(c.boost.bumper)), gusts: s.cars.map((c) => (c.boost.gust ? 1 - c.boost.gust / FAN_TICKS : undefined)), heights: s.cars.map((c) => c.boost.z || groundHeight(under(s, c), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => softAt(under(s, c), s.tick, c.x, c.y) ?? surfaceAt(under(s, c), c.x, c.y, windowOf(under(s, c), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), aside: after !== null && rolled >= BANNER_SECONDS });
+  const dynamic = (s: RaceState) => ({ bumpers: s.cars.map((c) => Boolean(c.boost.bumper)), gusts: s.cars.map((c) => (c.boost.gust ? 1 - c.boost.gust / FAN_TICKS : undefined)), heights: s.cars.map((c) => c.boost.z || groundHeight(under(s, c), c.x, c.y)), padsReady: s.pads.map((p) => p === 0), oil: s.oil, rockets: s.rockets, time: s.tick * DT, grounds: s.cars.map((c) => softAt(under(s, c), s.tick, c.x, c.y) ?? surfaceAt(under(s, c), c.x, c.y, windowOf(under(s, c), c.nextGate))), turbo: s.cars.map((c) => c.boost.turbo > 0), drafts: draftsOf(s), aside: after !== null && rolled >= BANNER_SECONDS });
   const draw = () => {
     const s = shown();
     const p = playerOf(s);
@@ -404,6 +406,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     const times = lapTimes(state);
     return times.length ? Math.min(...times) : null;
   };
+  let drafted: number | null = null;
   const renderHud = () => {
     const lap = Math.min(Math.max(playerOf(state).lap, 1), state.laps);
     lapEl.textContent = t('hud.lap', { lap, laps: state.laps });
@@ -434,6 +437,10 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       effectsEl.append(...working.flatMap((k) => [boosterIcon(k), t(`booster.${k}`)]));
     }
     effectsEl.hidden = !working.length;
+    warnEl.hidden = !rocketComing(state);
+    // It stays for half a second after the last moment in the slipstream: no flicker.
+    if (state.phase === 'running' && draftsOf(state)[0]! > 0.2) drafted = state.tick;
+    draftEl.hidden = state.phase !== 'running' || drafted === null || state.tick < drafted || state.tick - drafted > 30;
     boosterEl.hidden = !holding || state.phase === 'finished';
     boostBtn.hidden = state.pickups === 'off' || state.phase === 'finished';
     boostBtn.setAttribute('aria-label', holding ? t('control.boostWith', { name: t(`booster.${holding}`) }) : t('control.boost'));

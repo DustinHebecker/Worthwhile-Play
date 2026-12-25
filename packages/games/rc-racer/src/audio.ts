@@ -86,6 +86,11 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Layer[]>> = {
     { wave: 'sine', from: 170, to: 48, time: 0.4, gain: 0.6 },
     { wave: 'triangle', from: 760, to: 240, at: 0.08, time: 0.6, gain: 0.14 }
   ],
+  // Two quick high notes, twice: something comes from behind.
+  warn: [0, 0.22].flatMap((at) => [
+    { wave: 'square' as const, from: 1180, to: 1180, at, time: 0.07, gain: 0.13 },
+    { wave: 'square' as const, from: 1480, to: 1480, at: at + 0.09, time: 0.08, gain: 0.13 }
+  ]),
   slip: [{ wave: 'sine', from: 900, to: 380, time: 0.34, gain: 0.2 }],
   stick: [
     { wave: 'noise', from: 1200, to: 420, time: 0.26, gain: 0.45, q: 2 },

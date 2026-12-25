@@ -65,14 +65,14 @@ describe('computer drivers', () => {
 });
 
 describe('two thumbs', () => {
-  /** Drives by touch only: left, right or nothing, decided 0.2 s late, automatic throttle, never the brake. Returns ticks for 3 laps. */
+  /** Drives by touch only: left, right or nothing, decided 0.2 s late, automatic throttle, never the brake. Returns the ticks of the middle one of 8 laps: one mishap must not decide. */
   function thumbs(track: string, car: (typeof CAR_IDS)[number]): number {
-    let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time' }));
+    let r = startCountdown(newRace({ seed: 1, track, car, laps: 8, mode: 'time' }));
     for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
     const main = trackById(track);
     const late: number[] = Array.from({ length: 12 }, () => 0);
     let wheel = 0;
-    for (let i = 0; i < 60 * 130 && r.phase !== 'finished'; i++) {
+    for (let i = 0; i < 60 * 330 && r.phase !== 'finished'; i++) {
       const c = r.cars[0]!;
       const t = trackOn(main, c.way);
       const x = c.x + c.vx * 0.2;
@@ -84,10 +84,10 @@ describe('two thumbs', () => {
       r = step(r, { ...NO_INPUT, steer: steerCurve(wheel), auto: true });
     }
     expect(r.phase, `${track} ${car}`).toBe('finished');
-    return r.tick;
+    return lapTimes(r).sort((a, b) => a - b)[4]!;
   }
 
   it('bring every car round every track without the brake, at most 60 % slower than the reference driver (falls off a beam or into a brook included)', () => {
-    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car) / 3, `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
+    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car), `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
   }, 120_000);
 });

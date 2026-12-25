@@ -174,7 +174,7 @@ describe('isValidState', () => {
       { ...s, v: 1 },
       { ...s, v: 2 },
       { ...s, v: 3 },
-      { ...s, v: 5 },
+      { ...s, v: 99 },
       { ...s, mode: 'cup' },
       { ...s, difficulty: 'insane' },
       { ...s, cars: [] },

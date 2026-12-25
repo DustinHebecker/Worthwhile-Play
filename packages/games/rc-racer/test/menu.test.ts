@@ -145,7 +145,8 @@ describe('start menu', () => {
     expect(document.activeElement).toBe(q('menu-garage'));
     q('menu-options')!.click();
     expect(fields()).toEqual(['choose-opponents', 'choose-difficulty', 'choose-boosters', 'choose-laps', 'choose-sound', 'choose-music', 'choose-camera', 'choose-quality', 'choose-fullscreen']);
-    expect(q('about-boosters')!.querySelectorAll('li svg')).toHaveLength(BOOSTERS.length);
+    // Every booster, and the slipstream.
+    expect(q('about-boosters')!.querySelectorAll('li svg')).toHaveLength(BOOSTERS.length + 1);
     q('menu')!.querySelector('h2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(q('menu-options'));
     q('menu-stats')!.click();

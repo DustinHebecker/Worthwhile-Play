@@ -789,3 +789,43 @@ small things on both sides). New scenery on the same recipe drives the same.
   that backed out of its stretch could leave the world; a fall right before the finish line could repeat for ever; oil dropped on a wide verge made the
   saved race invalid.
 - **Not checked**: frame rate on real phones. The kids' room and the field are the heaviest.
+
+## 35. R24 as built (2026-12-25): cutting, stronger boosters, catching up
+
+Owner, 2026-12-25: "Wenn ich z.b. im Kinderzimmer vor der Steilkurve abkürze, wird das Fahrzeug wieder neu eingesetzt, warum, sollte das nicht
+jetzt erlaubt sein?" and "Das Sprung Gimmick bietet aktuell keinen relevanten Vorteil. Ziele weit vor einem können quasi nicht angegriffen werden.
+Wenn man einmal einen Rückstand hat ist aufholen sehr schwer".
+
+**Measured first** (a driver exactly as quick as the computer cars, `medium`, boosters used soon and sensibly): the spring was worth 0.03 s at its
+best, spikes 0.2 s, the turbo 0.4–0.7 s on most tracks. Computer drivers never made a mistake, so nobody as quick as they are could make up for one.
+
+| Still gains a place in 5 laps when, after lap 1, … | before | now |
+| --- | --- | --- |
+| 3 s behind the last car, random boosters | 23 % | 65 % |
+| 6 s behind, random boosters | 2 % | 42 % |
+| 3 s behind, no boosters | 10 % | 46 % |
+| 6 s behind, no boosters | 2 % | 15 % |
+
+(48 races each, six per track: about ±7 points. The player is hit by about 0.4 rockets in a race of three laps.)
+
+All of it holds on the tracks since R22 only (`paced`). It never depends on the place in the race: §6 "no catch-up" stands.
+
+- **Coming down further on** (`landsAhead`, `goesOnAhead`): whoever leaves the road and touches it, or its verge, again up to 20 m further on goes on
+  there; the gates in between count as passed. Never over the start line, not before it has been crossed once, and not half a lap at the crossroads.
+  Everybody else is set back as before, but sooner (0.6 instead of 0.9 s) and quicker (3.5 m/s).
+- **How much a cut saves** (search: at every place of the lap five steering angles, three lengths, with and without a spring): at most 2.4 s with a
+  spring; most tries lose time. Without one there are cuts in two places only: across the railway in the kids' room (1.7 s; a train comes every 14.5 s)
+  and in the garden (1.0 s). The hidden short cuts save up to 1.8 s. The figures contain up to about 1 s of luck with moving things.
+- **Spring**: 0.6 m high and a push forwards; above 0.25 m a car passes over barriers, not over solid things on the road. Places end at an invisible
+  wall 1.5 m behind the verge.
+- **Rocket**: follows the driving line for 5 s (about 60 m) and turns towards the first car within 2.5 m. It takes the way it is fired on, flies over
+  gaps and does not leave the road at open edges. Warning in words and sound about two seconds before it arrives (`rocketComing`); bumper, a leap in
+  time or another car in between help. After a hit nobody is hit again for 1.5 s (`safe`).
+- **Turbo**: 2.5 s, 135 % top speed, a little more grip. **Fan**: also pushes its own car.
+- **Slipstream** (`draftBehind`): up to 12 % more top speed close behind a quick car; by distance and direction only. Streaks of air and a word show it.
+- **Mistakes**: computer drivers brake too early now and then (per lap 1.4 / 1 / 0.6 on easy / medium / hard), drawn from the seed.
+- **Saves**: version 5 with a migration from 4 (new optional fields: `safe`, `seeks`, `way` of a rocket). 100 races on all 25 earlier layouts end in the
+  same states as on `main`. A race saved on a track of R22 goes on under the new rules.
+- **Tests**: `chase.test.ts`, `chase.slow.test.ts` (the table above, at least 50 % and 25 %). The two-thumb test takes the middle one of eight laps now:
+  with three laps a single mishap decided it.
+- **Not checked**: how it feels to people; frame rate on real phones; the 14 machine-drafted translations.

@@ -79,6 +79,29 @@
   align-items: center;
   gap: 0.35rem;
 }
+.wp-rcr__warn {
+  position: absolute;
+  inset-block-start: 24%;
+  pointer-events: none;
+  inset-inline: 0;
+  inline-size: fit-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #b3261e;
+  color: #fff;
+}
+.wp-rcr__warn[hidden] {
+  display: none;
+}
+.wp-rcr__warn > svg {
+  inline-size: 1.8rem;
+  block-size: 1.8rem;
+}
 .wp-rcr__booster > svg {
   inline-size: 1.6rem;
   block-size: 1.6rem;

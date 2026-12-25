@@ -9,6 +9,8 @@ import {
   ACESFilmicToneMapping,
   BoxGeometry,
   BufferGeometry,
+  InstancedMesh,
+  Object3D,
   CircleGeometry,
   Color,
   ConeGeometry,
@@ -107,6 +109,8 @@ export interface Dynamic {
   /** What each car drives on and whether it drives its turbo (traces and particles). */
   readonly grounds?: readonly SurfaceId[];
   readonly turbo?: readonly boolean[];
+  /** How much of a slipstream each car drives in, 0 … 1. */
+  readonly drafts?: readonly number[];
   readonly rockets?: readonly { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number; readonly g?: number }[];
 }
 
@@ -119,6 +123,9 @@ export interface PadLook {
   readonly z?: number;
   readonly kind: BoosterKind | null;
 }
+
+/** Streaks of air round a car in a slipstream: side, height, m, and where they start on their way (0 … 1). */
+const AIR = [[1, 0.05, 0], [-1, 0.07, 0.45], [1.25, 0.12, 0.62], [-1.2, 0.14, 0.12], [0.5, 0.2, 0.3], [-0.5, 0.21, 0.78]] as const;
 
 export interface RaceRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -715,7 +722,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const ringMat = new MeshStandardMaterial({ color: 0x3f9be0, roughness: 0.7 });
   const gustGeo = new TorusGeometry(1, 0.03, 6, 40);
   const gustMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
-  owned.push(bands, oilGeo, oilMat, tapeGeo, tapeMat, ringGeo, ringMat, gustGeo, gustMat);
+  // Slipstream: thin streaks of air that run past a car on both sides.
+  const airGeo = new BoxGeometry(0.34, 0.007, 0.007);
+  const airMat = new MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.75, depthWrite: false });
+  owned.push(airGeo, airMat, bands, oilGeo, oilMat, tapeGeo, tapeMat, ringGeo, ringMat, gustGeo, gustMat);
   const lying = (geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial) => {
     const o = new Mesh(geo, mat);
     o.rotation.x = -Math.PI / 2;
@@ -725,6 +735,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   };
   const bumpers = looks.map(() => lying(ringGeo, ringMat));
   const gusts = looks.map(() => lying(gustGeo, gustMat));
+  const airs = looks.map(() => {
+    const o = new InstancedMesh(airGeo, airMat, AIR.length);
+    o.frustumCulled = false;
+    o.visible = false;
+    scene.add(o);
+    return o;
+  });
+  const airAt = new Object3D();
   const oilPool: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   const rocketPool: Group[] = [];
   const pooled = <T extends Mesh | Group>(pool: T[], make: () => T, n: number): T[] => {
@@ -876,6 +894,22 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const spread = dynamic.gusts?.[i];
         gust.visible = spread !== undefined;
         gust.position.set(cx, level + 0.08, -cy);
+        const air = airs[i] as InstancedMesh;
+        const draft = dynamic.drafts?.[i] ?? 0;
+        air.visible = draft > 0.2 && !cur.out;
+        if (air.visible) {
+          air.position.set(cx, level + 0.02, -cy);
+          air.rotation.y = ch;
+          AIR.forEach(([side, up, start], k) => {
+            // From the car in front to behind the own one, again and again; at rest with reduced motion.
+            const run = options.reducedMotion ? start : (start + (dynamic.time ?? 0) * 2.6) % 1;
+            airAt.position.set(0.75 - 1.3 * run, up, side * (0.13 + 0.05 * Math.sin(Math.PI * run)));
+            airAt.scale.set(draft * (options.reducedMotion ? 1 : Math.sin(Math.PI * run)) + 0.001, 1, 1);
+            airAt.updateMatrix();
+            air.setMatrixAt(k, airAt.matrix);
+          });
+          air.instanceMatrix.needsUpdate = true;
+        }
         gust.scale.setScalar(0.25 + (options.reducedMotion ? 1 : (spread ?? 0)) * (FAN_RADIUS - 0.25));
         const lift = prev.z !== undefined && cur.z !== undefined ? prev.z + (cur.z - prev.z) * alpha : level + height;
         // Rolling over once about its length; a car that fell comes to rest on its side.

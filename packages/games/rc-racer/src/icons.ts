@@ -16,6 +16,14 @@ const spoke = (angle: number, a: number, b: number, half: number): string => {
   const at = (r: number, t: number) => `${(24 + r * Math.cos(t)).toFixed(1)} ${(24 + r * Math.sin(t)).toFixed(1)}`;
   return `M${at(a, angle - half)}L${at(b, angle)}L${at(a, angle + half)}Z`;
 };
+/** A car close behind another one, with the air that runs round both. */
+const DRAFT = (): SVGElement[] => [
+  svg('path', { ...line, stroke: '#1b1c20', 'stroke-width': 7, d: 'M4 12h30c6 0 8 3 10 6M4 36h30c6 0 8-3 10-6' }),
+  svg('path', { ...line, stroke: '#9fd3ff', 'stroke-width': 3.5, d: 'M4 12h30c6 0 8 3 10 6M4 36h30c6 0 8-3 10-6' }),
+  svg('path', { ...line, fill: '#ffd23f', d: 'M5 19h11l4 3v4l-4 3H5z' }),
+  svg('path', { ...line, fill: '#f4f3ee', d: 'M26 19h11l4 3v4l-4 3H26z' })
+];
+
 /** Drawings on a 48 × 48 field, dark outline, so they read on light and dark ground. */
 const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
   turbo: () => [
@@ -64,6 +72,9 @@ const DRAWINGS: Readonly<Record<BoosterKind, () => SVGElement[]>> = {
     svg('circle', { ...line, fill: '#f4f3ee', cx: 20, cy: 24, r: 8 })
   ]
 };
+
+/** What is no booster but has a picture as well: driving in the slipstream. */
+export const draftIcon = (): SVGSVGElement => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true', focusable: 'false' }, ...DRAFT());
 
 /** The picture of a booster (decoration: its name always stands beside it or in the button's label). */
 export function boosterIcon(kind: BoosterKind): SVGSVGElement {

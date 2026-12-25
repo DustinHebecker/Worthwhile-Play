@@ -522,6 +522,35 @@ describe('view', () => {
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
   });
 
+  it('says when a rocket comes from behind, and when the car drives in a slipstream', () => {
+    const { instance, q } = mount();
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'field-4', mode: 'race', opponents: 1 } });
+    const t = trackById('field-4');
+    const spot = (sample: number, v: number) => {
+      const [c, g] = [t.centre[sample]!, t.tangent[sample]!];
+      return { x: c[0], y: c[1], h: Math.atan2(g[1], g[0]), vx: g[0] * v, vy: g[1] * v, lap: 1, nextGate: t.gateSample.findIndex((s) => s > sample) };
+    };
+    const race = { ...instance.serialize(), phase: 'running' as const, countdown: 0, tick: 400 };
+    const show = (other: number, rocket?: number, tick = 400) => {
+      const r = rocket === undefined ? undefined : spot(rocket, 12);
+      instance.restore({
+        ...race,
+        tick,
+        cars: [{ ...race.cars[0]!, ...spot(200, 5) }, { ...race.cars[1]!, ...spot(other, 5) }],
+        rockets: r ? [{ x: r.x, y: r.y, vx: r.vx, vy: r.vy, t: 200, owner: 1, bounced: false, seeks: true, g: r.nextGate }] : []
+      });
+      return [q('hud-warning')!.hidden, q('hud-draft')!.hidden];
+    };
+    expect(show(300)).toEqual([true, true]);
+    expect(show(300, 100)).toEqual([false, true]);
+    expect(q('hud-warning')!.textContent).toBe('Rocket behind you');
+    expect(show(212)).toEqual([true, false]);
+    expect(q('hud-draft')!.textContent).toBe('Slipstream');
+    // Shown a moment longer, then it goes.
+    expect(show(300, undefined, 425)).toEqual([true, false]);
+    expect(show(300, undefined, 435)).toEqual([true, true]);
+  });
+
   it('shows an honest message when WebGL is unavailable', () => {
     const ctx = createTestContext(game as never);
     const instance = createRcRacer(ctx.context, {
