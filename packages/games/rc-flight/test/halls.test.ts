@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { attitude, length, type Vec3 } from '../src/math';
-import { entryOf, homeIn } from '../src/pilot';
+import { attitude, length, sub, type Vec3 } from '../src/math';
+import { courseLine, entryOf, homeIn } from '../src/pilot';
 import { clearance, deckAt, nearestMover, wayFree, windAt, type PlaceDef } from '../src/place';
 import { BIG, halls, indoors, LONG } from '../src/places/halls';
 import { newFlight, type FlightState } from '../src/rules';
@@ -59,5 +59,32 @@ describe('a computer pilot that missed a gate in a hall', () => {
     expect(on[2]).toBeLessThan(11);
     // Flying the wrong way in there: not along the line.
     expect(homeIn(halls, flying([0, 36, 9], 0).body, 3)[0]).toBeGreaterThan(0);
+  });
+  it('looks as far ahead on the line as it flies in 0.85 s, from up to six metres beside it', () => {
+    const line = courseLine(halls);
+    // Straight through the big hall, from the door at x = 24 to the gate at x = −40.
+    const at = (x: number, y: number, o: { speed?: number; h?: number } = {}) => {
+      const h = o.h ?? Math.PI;
+      const v = o.speed ?? 11;
+      return { p: [x, y, 8.8] as Vec3, v: [v * Math.cos(h), v * Math.sin(h), 0] as Vec3 };
+    };
+    const onLine = (p: Vec3) => line.some((q) => length(sub(p, q)) < 1e-9);
+    for (const speed of [4, 11, 20]) {
+      const aim = homeIn(halls, at(0, 36, { speed }), 3);
+      expect(onLine(aim), `${speed}`).toBe(true);
+      // The line has a point every two to four metres.
+      const far = 0 - aim[0];
+      expect(far, `${speed}`).toBeGreaterThan(Math.max(6, speed * 0.85) - 4);
+      expect(far, `${speed}`).toBeLessThan(Math.max(6, speed * 0.85) + 7);
+    }
+    expect(onLine(homeIn(halls, at(0, 40.5), 3))).toBe(true);
+    expect(onLine(homeIn(halls, at(0, 43.5), 3))).toBe(false);
+    // Up to about fifty degrees off its direction.
+    expect(onLine(homeIn(halls, at(0, 36, { h: Math.PI - 0.8 }), 3))).toBe(true);
+    expect(onLine(homeIn(halls, at(0, 36, { h: Math.PI - 1.1 }), 3))).toBe(false);
+    // Not yet through the door: not on the line behind it.
+    expect(onLine(homeIn(halls, at(50, 36), 3))).toBe(false);
+    // Beyond the gate the line ends for it.
+    expect(onLine(homeIn(halls, at(-52, 36), 3))).toBe(false);
   });
 });
