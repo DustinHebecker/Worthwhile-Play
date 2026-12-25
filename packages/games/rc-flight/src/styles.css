@@ -257,6 +257,23 @@
   border-radius: 5px;
   background: #ffcf4d;
 }
+.wp-rcf__lever-name {
+  position: absolute;
+  inset-block-end: calc(100% + 4px);
+  left: 0;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-shadow: 0 0 4px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
+.wp-rcf__assist {
+  display: grid;
+  gap: 0.35rem;
+}
+.wp-rcf__assist p {
+  margin: 0;
+}
 .wp-rcf__overlay {
   position: absolute;
   inset: 0;

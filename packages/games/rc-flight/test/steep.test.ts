@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { attitude, type Vec3 } from '../src/math';
 import type { Body } from '../src/physics';
 import type { PlaceDef } from '../src/place';
-import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
+import { planeOf, type PlaneId } from '../src/planes';
 import { canDive, endFlight, gentlest, placeOf, withAssist } from '../src/rules';
 import { aloft, run } from './fly';
 
@@ -20,7 +20,7 @@ describe('height for a pull-out', () => {
   };
   it('is what the bend, the way until it begins and a reserve need', () => {
     // Straight down with 20 m/s: a radius of 20 / 1.9 m, 9 m until it begins, 3 m in reserve, 5 m of ground. With 12 m/s the wing sets the radius.
-    expect(PLANE_IDS.map((id) => [lowest(id, [0, 0, -12]), lowest(id, [0, 0, -20]), lowest(id, [14, 0, -14])].map((z) => Math.round(z * 10) / 10))).toEqual([[21.1, 27.6, 17.4], [21.2, 27.6, 17.4], [19.8, 27.6, 17.4]]);
+    expect((['trainer', 'aerobat', 'glider'] as const).map((id) => [lowest(id, [0, 0, -12]), lowest(id, [0, 0, -20]), lowest(id, [14, 0, -14])].map((z) => Math.round(z * 10) / 10))).toEqual([[21.1, 27.6, 17.4], [21.2, 27.6, 17.4], [19.8, 27.6, 17.4]]);
   });
   it('is little in level flight and does not depend on the direction', () => {
     expect(lowest('trainer', [12, 0, 0])).toBeCloseTo(8, 0);

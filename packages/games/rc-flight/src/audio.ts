@@ -97,7 +97,12 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   // A small strong motor that growls when it pulls.
   aerobat: { low: 52, high: 128, chop: 0.55, hum: 0.12, rough: 0.2, hz: 900, air: 0.55, whistle: 0.03 },
   // Mostly wind; the folding propeller whispers.
-  glider: { low: 44, high: 84, chop: 0.26, hum: 0.05, rough: 0.02, hz: 1100, air: 0.72, whistle: 0.09 }
+  glider: { low: 44, high: 84, chop: 0.26, hum: 0.05, rough: 0.02, hz: 1100, air: 0.72, whistle: 0.09 },
+  // A broad propeller and wires that hum in the wind.
+  biplane: { low: 34, high: 88, chop: 0.62, hum: 0.16, rough: 0.12, hz: 540, air: 0.58, whistle: 0.05 },
+  // A small propeller behind the wing, high and thin.
+  wing: { low: 62, high: 150, chop: 0.5, hum: 0.1, rough: 0.1, hz: 1150, air: 0.66, whistle: 0.05 },
+  seaplane: { low: 36, high: 90, chop: 0.62, hum: 0.14, rough: 0.06, hz: 580, air: 0.52, whistle: 0.02 }
 };
 
 /** The place itself: a soft bed of noise, and something now and then. */
