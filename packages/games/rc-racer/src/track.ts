@@ -320,21 +320,22 @@ function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: re
     });
   }
   const off = centre.map((_, i) => Math.min(hi[i] as number, Math.max(lo[i] as number, 0)));
-  const point = (i: number): Vec2 => {
-    const k = ((i % m) + m) % m;
-    const [c, t, o] = [centre[k] as Vec2, tangent[k] as Vec2, off[k] as number];
-    return [c[0] - t[1] * o, c[1] + t[0] * o];
-  };
+  // The line's points, kept beside the offsets: this runs a million times.
+  const px = centre.map((c, i) => c[0] - (tangent[i] as Vec2)[1] * (off[i] as number));
+  const py = centre.map((c, i) => c[1] + (tangent[i] as Vec2)[0] * (off[i] as number));
   for (const [step, rounds] of [[12, 60], [6, 80], [3, 120], [1, 60]] as const)
     for (let r = 0; r < rounds; r++)
       for (let i = 0; i < m; i++) {
-        const [a, b, c, d, p] = [point(i - 2 * step), point(i - step), point(i + step), point(i + 2 * step), point(i)];
+        const [a, b, c, d] = [(i - 2 * step + 2 * m) % m, (i - step + m) % m, (i + step) % m, (i + 2 * step) % m];
         const [tx, ty] = tangent[i] as Vec2;
-        const dx = (4 * (b[0] + c[0]) - a[0] - d[0]) / 6 - p[0];
-        const dy = (4 * (b[1] + c[1]) - a[1] - d[1]) / 6 - p[1];
-        off[i] = Math.min(hi[i] as number, Math.max(lo[i] as number, (off[i] as number) + 0.8 * (-dx * ty + dy * tx)));
+        const dx = (4 * ((px[b] as number) + (px[c] as number)) - (px[a] as number) - (px[d] as number)) / 6 - (px[i] as number);
+        const dy = (4 * ((py[b] as number) + (py[c] as number)) - (py[a] as number) - (py[d] as number)) / 6 - (py[i] as number);
+        const o = Math.min(hi[i] as number, Math.max(lo[i] as number, (off[i] as number) + 0.8 * (-dx * ty + dy * tx)));
+        off[i] = o;
+        px[i] = (centre[i] as Vec2)[0] - ty * o;
+        py[i] = (centre[i] as Vec2)[1] + tx * o;
       }
-  return centre.map((_, i) => point(i));
+  return centre.map((_, i): Vec2 => [px[i] as number, py[i] as number]);
 }
 
 /** Road width per sample: from place to place, slowly in and out. */

@@ -269,9 +269,9 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   // Nothing is wider than the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.
-  await expect(id(page, 'choose-track').locator('input[value="kids-room-3"]')).toBeFocused();
+  await expect(id(page, 'choose-track').locator('input[value="kids-room-4"]')).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(id(page, 'choose-track').locator('input[value="garden-3"]')).toBeChecked();
+  await expect(id(page, 'choose-track').locator('input[value="garden-4"]')).toBeChecked();
   await id(page, 'menu-options').focus();
   await page.keyboard.press('Enter');
   await id(page, 'choose-laps').locator('input[value="3"]').check();
@@ -286,7 +286,7 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   const start = page.getByTestId('continue').or(id(page, 'menu'));
   await expect(start.first()).toBeVisible();
   if (await page.getByTestId('continue').isVisible()) await page.getByTestId('continue').click();
-  await expect(id(page, 'choose-track').locator('input[value="garden-3"]')).toBeChecked();
+  await expect(id(page, 'choose-track').locator('input[value="garden-4"]')).toBeChecked();
 });
 
 test('rc-racer: sound begins with the press on Start only, rests in a pause, and stays off when switched off', async ({ page }) => {
