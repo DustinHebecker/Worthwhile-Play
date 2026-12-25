@@ -9,6 +9,7 @@ export default defineGame<FlightState>({
   metadata,
   // ADR 0017 opt-out: place, help and controls are chosen in the game's own menu.
   settings: [],
+  settingsOf: (state) => (metadata.difficulties?.includes(state?.skill) ? { difficulty: state.skill } : {}),
   create: (context) => createRcFlight(context),
   isValidState,
   migrateState

@@ -90,7 +90,7 @@ export const CROSSINGS = { stone: -72, truss: 4, suspension: 78 } as const;
 const [E, N, W, S] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 /** Down to the river, under the arches and back over them, below truss and suspension bridge, through the truss, home. */
 const course: readonly Gate[] = [
-  { p: [-37, -18, 17], h: 1.75, r: 3.6 },
+  { p: [-37, -25, 16], h: 1.6, r: 4.4 },
   { p: [CROSSINGS.stone, riverAt(CROSSINGS.stone), 5.4], h: W, r: 3.4 },
   { p: [-101, 8, 11], h: N, r: 3.6 },
   { p: [CROSSINGS.stone, 32, 17], h: -0.35, r: 3.6 },
@@ -155,6 +155,13 @@ export const bridges: PlaceDef = {
   wind: [1.4, 0.6, 0],
   gust: 0.8,
   course,
+  edition: 2,
+  passages: [
+    ...[-16, 0, 16].map((d) => ({ p: [CROSSINGS.stone, riverAt(CROSSINGS.stone) + d, 4.4], h: 0, r: 6 }) as const),
+    { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 5], h: 0, r: 11 },
+    { p: [CROSSINGS.truss, riverAt(CROSSINGS.truss), 14.8], h: Math.PI / 2, r: 4.2 },
+    { p: [CROSSINGS.suspension, riverAt(CROSSINGS.suspension), 4], h: 0, r: 13 }
+  ],
   view: { from: [-116, -14, 21], to: [-40, 2, 8] },
   pilot: [-46, -52],
   start

@@ -4,8 +4,9 @@ import { clear, h } from '@wp/ui';
 import { ASSISTS } from './physics';
 import { placePicture, planePicture } from './preview';
 import { PLANE_IDS, planeOf } from './planes';
-import { MODES, PLACE_IDS, placeOf } from './rules';
-import { bestOf, type Best, type Setup } from './setup';
+import { SKILLS } from './pilot';
+import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
+import { bestOf, bestShow, type Best, type Setup } from './setup';
 
 /** A choice that belongs to the device, not to the flight. */
 export interface DisplayChoice {
@@ -70,6 +71,15 @@ export function createMenu(o: MenuOptions): Menu {
     show('home');
     el.querySelector<HTMLElement>(`[data-testid="menu-${from}"]`)?.focus();
   };
+  const helped = () => {
+    const b = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'use-helped' }, t('menu.useHelped'));
+    b.addEventListener('click', () => {
+      o.change({ ...o.setup(), assist: 'helped' });
+      show();
+      el.querySelector<HTMLElement>('[data-testid="start"]')?.focus();
+    });
+    return b;
+  };
   const startButton = () => h('button', { type: 'submit', class: 'wp-rcf__primary', 'data-testid': 'start', 'data-autofocus': '' }, t('menu.start'));
 
   function show(next: Page = 'home'): void {
@@ -78,25 +88,36 @@ export function createMenu(o: MenuOptions): Menu {
     const s = o.setup();
     const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
     if (page === 'home') {
-      const best = () => {
-        const b = bestOf(o.best(), o.setup());
-        return o.setup().mode === 'timed' ? (b === null ? t('menu.noBest') : t('menu.best', { time: o.time(b) })) : '';
+      const { mode, assist } = s;
+      const [time, points] = [bestOf(o.best(), s), bestShow(o.best(), s.place)];
+      const best = mode === 'free' ? '' : mode === 'stunt' ? (points === null ? t('menu.noPoints') : t('menu.points', { points })) : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
+      const again = (id: string, value: string) => {
+        show();
+        el.querySelector<HTMLElement>(`input[name="rcf-${id}"][value="${value}"]`)?.focus();
       };
-      const bestLine = h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best());
-      el.append(
+      // Race and stunt flying bring a line of their own.
+      const extra =
+        mode === 'race'
+          ? h('div', { class: 'wp-rcf__extra' }, cards('rivals', t('menu.rivals'), RIVAL_COUNTS.map((n) => ({ value: String(n), title: String(n) })), String(s.rivals), (n) => set({ rivals: Number(n) }), true), cards('skill', t('menu.skill'), SKILLS.map((k) => ({ value: k, title: t(`difficulty.${k}`) })), s.skill, (k) => set({ skill: k as Setup['skill'] }), true))
+          : mode === 'stunt' && assist === 'steady'
+            ? h('div', { class: 'wp-rcf__extra', 'data-testid': 'stunt-help' }, h('p', {}, t('menu.stuntHelp')), helped())
+            : null;
+      const parts = [
         cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
           set({ mode: mode as Setup['mode'] });
-          bestLine.textContent = best();
+          again('mode', mode);
         }),
+        extra,
         cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: placePicture(placeOf(p)) })), s.place, (place) => {
           set({ place: place as Setup['place'] });
-          bestLine.textContent = best();
+          again('place', place);
         }),
         h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${s.assist}`)}`)),
-        bestLine,
+        best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
         startButton(),
         h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
-      );
+      ];
+      el.append(...parts.filter((x) => x !== null));
       return;
     }
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));

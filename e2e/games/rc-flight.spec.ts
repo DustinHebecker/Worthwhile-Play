@@ -66,3 +66,20 @@ test('a timed flight with another aircraft shows its first gate and survives a r
   await expect(id(page, 'continue-flight')).toBeVisible();
   expect(await flight(page)).toEqual(paused);
 });
+
+test('a race shows the place, and all aircraft are where they were after a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'choose-mode').locator('input[value="race"]').check();
+  await id(page, 'choose-rivals').locator('input[value="2"]').check();
+  await takeOff(page);
+  await expect(id(page, 'hud-place')).toHaveText(/[123]\/3/);
+  await id(page, 'stage').press('p');
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  expect((paused as unknown as { rivals: unknown[] }).rivals).toHaveLength(2);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect(await flight(page)).toEqual(paused);
+});

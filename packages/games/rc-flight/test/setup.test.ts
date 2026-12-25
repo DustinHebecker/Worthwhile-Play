@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readPad } from '../src/gamepad';
 import { endFlight, newFlight, placeOf, type FlightState } from '../src/rules';
-import { bestOf, DEFAULT_SETUP, readBest, readSetup, setupOf, withTime } from '../src/setup';
+import { bestOf, bestShow, DEFAULT_SETUP, readBest, readSetup, setupOf, withShow, withTime } from '../src/setup';
 
 describe('remembered choices', () => {
   it('are read back, and junk is replaced one by one', () => {
-    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assist: 'manual' };
+    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assist: 'manual', skill: 'hard', rivals: 1 };
     expect(readSetup(s)).toEqual(s);
-    expect(readSetup({ ...s, plane: 'jet', mode: 3 })).toEqual({ ...s, plane: 'trainer', mode: 'free' });
+    expect(readSetup({ ...s, plane: 'jet', mode: 3, rivals: 9 })).toEqual({ ...s, plane: 'trainer', mode: 'free', rivals: 3 });
     for (const junk of [null, 'x', [], undefined]) expect(readSetup(junk)).toEqual(DEFAULT_SETUP);
-    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'helped' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assist: 'helped' });
+    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'helped' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assist: 'helped', skill: 'medium', rivals: 3 });
+    expect(setupOf(newFlight({ seed: 1, mode: 'race', rivals: 2, skill: 'easy' }))).toMatchObject({ mode: 'race', skill: 'easy', rivals: 2 });
   });
 });
 
@@ -17,10 +18,10 @@ describe('best times', () => {
   const flown = (time: number): FlightState => ({ ...newFlight({ seed: 1, mode: 'timed' }), phase: 'finished', clock: time, gates: placeOf('bridges').course.map((_, i, all) => time - all.length + 1 + i) });
   it('keep the quickest whole flight per place and aircraft', () => {
     const one = withTime({}, flown(3000));
-    expect(one).toEqual({ 'bridges/trainer': 3000 });
+    expect(one).toEqual({ 'bridges@2/trainer': 3000 });
     expect(withTime(one, flown(3000))).toBe(one);
     expect(withTime(one, flown(3100))).toBe(one);
-    expect(withTime(one, flown(2900))).toEqual({ 'bridges/trainer': 2900 });
+    expect(withTime(one, flown(2900))).toEqual({ 'bridges@2/trainer': 2900 });
     expect(bestOf(one, { place: 'bridges', plane: 'trainer' })).toBe(3000);
     expect(bestOf(one, { place: 'bridges', plane: 'glider' })).toBeNull();
   });
@@ -29,9 +30,22 @@ describe('best times', () => {
     expect(withTime({}, { ...s, gates: s.gates.slice(1) })).toEqual({});
     expect(withTime({}, endFlight(newFlight({ seed: 1 })))).toEqual({});
   });
+  it('keep the best stunt flight per place', () => {
+    const s: FlightState = { ...newFlight({ seed: 1, mode: 'stunt' }), figures: [{ kind: 'loop', points: [['figure', 10]], at: 5 }] };
+    const one = withShow({}, s);
+    expect(one).toEqual({ 'bridges/stunt': 10 });
+    expect(bestShow(one, 'bridges')).toBe(10);
+    expect(withShow(one, s)).toBe(one);
+    expect(withShow({}, { ...s, figures: [] })).toEqual({});
+    expect(withShow({}, { ...s, mode: 'free' })).toEqual({});
+    expect(readBest(one)).toEqual(one);
+    expect(readBest({ 'bridges/stunt': 0 })).toEqual({});
+  });
   it('read only what they can be', () => {
-    expect(readBest({ 'bridges/trainer': 12, 'bridges/glider': -1, 'bridges/aerobat': '5', 'moon/jet': 4 })).toEqual({ 'bridges/trainer': 12 });
+    expect(readBest({ 'bridges@2/trainer': 12, 'bridges@2/glider': -1, 'bridges@2/aerobat': '5', 'moon/jet': 4 })).toEqual({ 'bridges@2/trainer': 12 });
     expect(readBest([1])).toEqual({});
+    // Flown before the first gate moved.
+    expect(readBest({ 'bridges/trainer': 3000 })).toEqual({});
   });
 });
 
