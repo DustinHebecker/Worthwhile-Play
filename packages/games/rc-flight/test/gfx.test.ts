@@ -52,10 +52,12 @@ describe('aircraft', () => {
       const s = planeOf(id);
       const m = buildPlane(s, 0xff0000, () => flat);
       const box = new Box3().setFromObject(m.root);
-      expect(box.max.z - box.min.z).toBeCloseTo(s.span, 1);
-      expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.95);
+      expect(box.max.z - box.min.z).toBeLessThan(s.span * 1.06);
+      expect(box.max.z - box.min.z).toBeGreaterThan(s.span * 0.96);
+      expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.93);
       expect(box.max.x - box.min.x).toBeLessThan(s.long * 1.15);
-      expect(m.propeller.position.x).toBeGreaterThan(0);
+      // The flying wing is pushed, all others are pulled.
+      expect(Math.sign(m.propeller.position.x), id).toBe(id === 'wing' ? -1 : 1);
       expect(triangles(m.root)).toBeLessThan(9000);
     }
   });

@@ -1,9 +1,10 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { length, sub } from '../src/math';
 import { aimOf, flyTo } from '../src/pilot';
 import { clearance } from '../src/place';
 import { planeOf } from '../src/planes';
-import { circle, isValidState, launch, newFlight, placeOf, ranking, step, type FlightState } from '../src/rules';
+import { circle, isValidState, launch, newFlight, PLACE_IDS, placeOf, ranking, step, type FlightState } from '../src/rules';
 import { CRUISE } from './fly';
 
 const GATES = placeOf('bridges').course.length;
@@ -75,4 +76,8 @@ describe('race', () => {
     expect(isValidState({ ...show, figures: [{ kind: 'loop', points: [['figure', 10]], at: 3 }] })).toBe(true);
     for (const f of [{ kind: 'x', points: [['figure', 1]], at: 3 }, { kind: 'loop', points: [], at: 3 }, { kind: 'loop', points: [['luck', 1]], at: 3 }, { kind: 'loop', points: [['figure', 1.5]], at: 3 }, { kind: 'loop', points: [['figure', 1]], at: -3 }]) expect(isValidState({ ...show, figures: [f] })).toBe(false);
   }, 30_000);
+});
+
+it('every place has its slow check', () => {
+  expect(readdirSync(new URL('.', import.meta.url)).filter((f) => /^race-.*\.slow\.test\.ts$/.test(f)).sort()).toEqual(PLACE_IDS.map((id) => `race-${id}.slow.test.ts`).sort());
 });

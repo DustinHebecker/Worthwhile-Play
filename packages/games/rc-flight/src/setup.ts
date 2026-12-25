@@ -3,7 +3,7 @@ import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
-import { PLANE_IDS, type PlaneId } from './planes';
+import { PLANE_IDS, planeOf, type PlaneId } from './planes';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export const STUNT_ASSISTS = ['helped', 'manual'] as const;
@@ -12,23 +12,34 @@ export interface Setup {
   readonly place: PlaceId;
   readonly mode: Mode;
   readonly plane: PlaneId;
-  readonly assist: Assist;
+  /** Help chosen for an aircraft; without an entry the aircraft's own (`PlaneSpec.help`). */
+  readonly assists: Readonly<Partial<Record<PlaneId, Assist>>>;
   /** Help in stunt flying, where `steady` would forbid every figure. */
   readonly stunt: StuntAssist;
   readonly skill: Skill;
   readonly rivals: number;
 }
-export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assist: 'steady', stunt: 'helped', skill: 'medium', rivals: 3 };
+export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assists: {}, stunt: 'helped', skill: 'medium', rivals: 3 };
 
+/** Before there was a help per aircraft one choice (`assist`) counted for all. `steady` was its default, so it tells nothing. */
+function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists'] {
+  const { assists, assist } = value;
+  if (isRecord(assists)) return Object.fromEntries(PLANE_IDS.flatMap((p) => (isOneOf(assists[p], ASSISTS) ? [[p, assists[p]]] : [])));
+  return assist === 'helped' || assist === 'manual' ? Object.fromEntries(PLANE_IDS.map((p) => [p, assist])) : base.assists;
+}
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string | number>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);
-  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(value.plane, PLANE_IDS, base.plane), assist: pick(value.assist, ASSISTS, base.assist), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals) };
+  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(value.plane, PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals) };
 }
 /** The help that counts in the chosen mode, the ones to choose from, and the choices with another one. */
-export const assistOf = (s: Setup): Assist => (s.mode === 'stunt' ? s.stunt : s.assist);
+export const assistOf = (s: Setup): Assist => (s.mode === 'stunt' ? s.stunt : (s.assists[s.plane] ?? planeOf(s.plane).help));
 export const assistsFor = (mode: Mode): readonly Assist[] => (mode === 'stunt' ? STUNT_ASSISTS : ASSISTS);
-export const withHelp = (s: Setup, assist: Assist): Setup => (s.mode === 'stunt' ? { ...s, stunt: assist === 'manual' ? 'manual' : 'helped' } : { ...s, assist });
+export function withHelp(s: Setup, assist: Assist): Setup {
+  if (s.mode === 'stunt') return { ...s, stunt: assist === 'manual' ? 'manual' : 'helped' };
+  const { [s.plane]: _, ...others } = s.assists;
+  return { ...s, assists: assist === planeOf(s.plane).help ? others : { ...others, [s.plane]: assist } };
+}
 /** What `newFlight` needs of the choices. */
 export const optionsOf = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals });
 

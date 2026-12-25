@@ -4,7 +4,9 @@ import { attitude, axesOf, pitchOf, type Vec3 } from '../src/math';
 import { NO_STICKS } from '../src/physics';
 import type { PlaceDef } from '../src/place';
 import { planeOf } from '../src/planes';
-import { placeOf } from '../src/rules';
+import { riverAt } from '../src/places/bridges';
+import { placeOf, type FlightState } from '../src/rules';
+import { aloft, run } from './fly';
 
 const plane = planeOf('trainer');
 const DT = 1 / 120;
@@ -80,6 +82,35 @@ describe('landing', () => {
       expect(at(p, { h: h + Math.PI, v: [v[0] * -12, v[1] * -12, 0] }).crash).toBe(null);
     }
     expect(at([125, 0, 15.1], { v: [12, 0, 0] })).toMatchObject({ ground: true, crash: null });
+  });
+});
+
+describe('floats', () => {
+  const sea = planeOf('seaplane');
+  const on = (p: Vec3, v: Vec3, o: { bank?: number; throttle?: number } = {}): Touch => touch(sea, { p, v, q: attitude(0, 0, o.bank ?? 0), w: [0, 0, 0] }, { ...NO_STICKS, throttle: o.throttle ?? 0 }, place, DT);
+  it('land on water as softly as wheels on land, and glide on it', () => {
+    const t = on([0, -60, 0.15], [8, 0, -2.9]);
+    expect(t).toMatchObject({ ground: true, crash: null, body: { p: [0, -60, GEAR] } });
+    // Water brakes a fast float more than a slow one, a pulling motor wins against it.
+    expect(t.body.v[0]).toBeCloseTo(8 - (0.6 + 0.22 * 8) * DT, 9);
+    expect(on([0, -60, 0.15], [1, 0, 0]).body.v[0]).toBeCloseTo(1 - 0.82 * DT, 9);
+    expect(on([0, -60, 0.15], [8, 0, 0], { throttle: 1 }).body.v[0]).toBeCloseTo(8 - 0.5 * DT, 9);
+    expect(on([0, 0, 5.15], [8, 0, 0]).body.v[0]).toBeCloseTo(8 - 3.4 * DT, 9);
+  });
+  it('splash when they come down hard or on a wing; a wing tip may touch', () => {
+    expect(on([0, -60, 0.15], [8, 0, -3.1])).toMatchObject({ ground: false, crash: 'water' });
+    expect(on([0, -60, 0.15], [8, 0, 0], { bank: 0.9 }).crash).toBe('water');
+    expect(on([0, -60, 0.21], [8, 0, 0], { bank: 0.8 }).crash).toBe('water');
+    expect(on([0, -60, 0.21], [8, 0, 0], { bank: 0.5 })).toMatchObject({ ground: false, crash: null });
+  });
+  it('take off from the river again', () => {
+    const river: Vec3 = [84, riverAt(84), 0.2];
+    let s: FlightState = { ...aloft({ p: river, h: Math.PI, speed: 0 }), plane: 'seaplane', ground: true, air: 0 };
+    s = run(s, 1, { throttle: 0 });
+    expect(s).toMatchObject({ phase: 'flying', ground: true, mishaps: 0 });
+    s = run(s, 6, { throttle: 1, pitch: 0.6 });
+    expect(s).toMatchObject({ phase: 'flying', ground: false, mishaps: 0 });
+    expect(s.body.p[2]).toBeGreaterThan(3);
   });
 });
 

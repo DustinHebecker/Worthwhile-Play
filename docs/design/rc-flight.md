@@ -271,3 +271,24 @@ The owner: "Es sollte ein Karte mit einem Flugzeugträger geben." It comes in ad
 - `PlaceDef` got `sea` (open water to the horizon), `target` (the rings) and `sock` (where the wind sock stands). The save format is unchanged; the new figure
   `deck` and the reason `centre` are additions.
 - **Not checked**: how hard the landing feels on a phone; frame rate there.
+
+## 19. Six aircraft, and help that comes with them (2026-12-25)
+
+The owner: "Der Default für die Steuerung sollte auch vom Flugzeug abhängen und das höhenruder standardmäßig invertiert." and "ich hatte nur nicht gesehen,
+dass es verschiedene Einstellungen gibt".
+
+| New aircraft | Character | Cruise | Help it comes with |
+| --- | --- | --- | --- |
+| Biplane | two short wings with struts and wires; slow, very nimble, small loops | 10 m/s | Helped |
+| Flying wing | swept, no tail, propeller behind; the fastest, hardly any rudder | 14 | Helped |
+| Seaplane | high wing on two floats; lands on water and takes off from it | 10.5 | Steady |
+
+Trainer and glider come with "Steady", the aerobat with "Helped".
+
+- **Help per aircraft** (`PlaneSpec.help`, `Setup.assists`): the player's own choice counts more and is remembered for each aircraft. Stunt flying keeps its one
+  choice. A help other than "Steady" chosen before this change counts for all aircraft.
+- **Elevator**: stick down climbs, as on a real transmitter, for thumbs, keys and gamepad. Whoever chose the other way before keeps it.
+- **To be seen**: help is on the menu's first page with a sentence on what it means. The panel before the throw and the pause show help and
+  elevator as buttons that change them. The throttle bar has its name above it.
+- **Floats** (`PlaneSpec.floats`): water carries them, with the same limits for a hard landing as wheels on land. Water brakes a fast float more than a slow one.
+- Slow course checks are one file per place (`race-<place>.slow.test.ts`), so that they run side by side; a test makes sure none is missing.

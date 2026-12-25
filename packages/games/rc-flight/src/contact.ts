@@ -47,19 +47,21 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
     b = { ...b, p: add(b.p, n, SKIN - hit.d), v: into > 0 ? add(b.v, n, into * 1.3) : b.v };
   }
   const floor = floorAt(place, ...b.p);
+  // Floats ride on water; everything else sinks in.
+  const wet = overWater(place, ...b.p);
   const axes = axesOf(b.q);
   const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1]);
   if (b.p[2] > floor + GEAR) {
     // In the air a wing tip or the nose may still scrape along.
     const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1], b.p[2])));
     if (deep >= 0) return { body: b, ground: false, crash: null };
-    if (overWater(place, ...b.p)) return { body: b, ground: false, crash: 'water' };
-    if (axes.u[2] < 0.8 || axes.f[2] < -0.4) return { body: b, ground: false, crash: 'ground' };
+    if (wet && !s.floats) return { body: b, ground: false, crash: 'water' };
+    if (axes.u[2] < 0.8 || axes.f[2] < -0.4) return { body: b, ground: false, crash: wet ? 'water' : 'ground' };
     return { body: { ...b, p: [b.p[0], b.p[1], b.p[2] - deep] }, ground: false, crash: null };
   }
-  if (overWater(place, ...b.p)) return { body: b, ground: false, crash: 'water' };
+  if (wet && !s.floats) return { body: b, ground: false, crash: 'water' };
   const into = -dot(b.v, n);
-  if (into > SOFT_LANDING || dot(axes.u, n) < 0.75 || dot(axes.f, n) < -0.4) return { body: b, ground: false, crash: 'ground' };
+  if (into > SOFT_LANDING || dot(axes.u, n) < 0.75 || dot(axes.f, n) < -0.4) return { body: b, ground: false, crash: wet ? 'water' : 'ground' };
   // On its wheels: level, no sliding sideways, the tail wheel steers.
   const speed = length(b.v);
   const steer = clamp(c.roll + c.yaw, -1, 1) * 1.6 * Math.min(1, speed / 2);
@@ -69,7 +71,9 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   const pitch = rise + Math.max(0, pitchOf(axes) - rise);
   const v = add(b.v, n, Math.max(0, into));
   const along = v[0] * Math.cos(h) + v[1] * Math.sin(h);
-  const slow = (c.throttle > 0.05 ? 0.5 : 2.2) * dt;
+  // Water brakes a fast float more than a slow one; on land floats scrape.
+  const rub = !s.floats ? 2.2 : wet ? 0.6 + 0.22 * Math.abs(along) : 3.4;
+  const slow = (c.throttle > 0.05 ? 0.5 : rub) * dt;
   const rolling = Math.sign(along) * Math.max(0, Math.abs(along) - slow);
   return {
     body: { p: [b.p[0], b.p[1], floor + GEAR], v: [Math.cos(h) * rolling, Math.sin(h) * rolling, Math.max(0, v[2])], q: attitude(h, pitch, bankOf(axes) * ease), w: [0, b.w[1], 0] },

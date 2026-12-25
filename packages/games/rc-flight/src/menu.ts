@@ -107,7 +107,14 @@ export function createMenu(o: MenuOptions): Menu {
           set({ place: place as Setup['place'] });
           again('place', place);
         }),
-        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), `${t('menu.assist')}: ${t(`assist.${assistOf(s)}`)}`), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
+        h('div', { class: 'wp-rcf__assist' },
+          cards('assist', t('menu.assist'), assistsFor(mode).map((a) => ({ value: a, title: t(`assist.${a}`) })), assistOf(s), (a) => {
+            o.change(withHelp(o.setup(), a as Assist));
+            again('assist', a);
+          }, true),
+          h('p', { class: 'wp-rcf__honest', 'data-testid': 'assist-about' }, t(`assist.${assistOf(s)}.about`))
+        ),
+        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), t('menu.options.about')), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
         startButton(),
         h('p', { class: 'wp-rcf__honest' }, t('menu.honest'))
@@ -118,7 +125,7 @@ export function createMenu(o: MenuOptions): Menu {
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
     backButton.addEventListener('click', back);
     if (page === 'planes')
-      el.append(cards('plane', t('menu.plane'), PLANE_IDS.map((p) => ({ value: p, title: t(`plane.${p}`), about: t(`plane.${p}.about`), picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })));
+      el.append(cards('plane', t('menu.plane'), PLANE_IDS.map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] })));
     else if (page === 'figures')
       el.append(
         h('h2', {}, t('menu.figures')),
@@ -126,7 +133,6 @@ export function createMenu(o: MenuOptions): Menu {
         h('p', {}, t('how.points'))
       );
     else {
-      el.append(cards('assist', t('menu.assist'), assistsFor(s.mode).map((a) => ({ value: a, title: t(`assist.${a}`), about: t(`assist.${a}.about`) })), assistOf(s), (a) => o.change(withHelp(o.setup(), a as Assist))));
       for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
       el.append(h('p', { class: 'wp-rcf__honest' }, t('menu.gamepad')));
     }

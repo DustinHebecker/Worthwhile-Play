@@ -11,7 +11,7 @@ import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
 import { add, length, sub } from './math';
 import { airOf, assisted, DT, HZ, stalled, type Sticks } from './physics';
-import { pilotAt, windAt } from './place';
+import { overWater, pilotAt, windAt } from './place';
 import { planeOf } from './planes';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
@@ -95,7 +95,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** Where the computer pilots were a tick ago. */
   let prevRivals = state.rivals;
   const shown = (): FlightState => after ?? state;
-  let inverted = context.preferences?.get('invert') === true;
+  // As on a real transmitter, pulling the stick back climbs, unless the player chose the other way.
+  let inverted = context.preferences?.get('invert') !== false;
   let camera: CameraMode = pref('camera', CAMERAS, 'chase');
   let quality: QualityPref = pref('quality', QUALITIES, 'auto');
   let touch = coarse();
@@ -151,7 +152,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const leftStick = h('div', { class: 'wp-rcf__stick wp-rcf__stick--left' }, leftKnob);
   const rightStick = h('div', { class: 'wp-rcf__stick wp-rcf__stick--right' }, rightKnob);
   const leverFill = h('div', { class: 'wp-rcf__lever-fill' });
-  const leverEl = h('div', { class: 'wp-rcf__lever' }, leverFill);
+  const leverEl = h('div', { class: 'wp-rcf__lever' }, leverFill, h('span', { class: 'wp-rcf__lever-name' }, t('hud.lever')));
   const pad = h('div', { class: 'wp-rcf__pad', 'aria-hidden': 'true', 'data-testid': 'pad' }, leverEl, leftStick, rightStick);
   /** Points at the edge of the picture to a gate out of view. The HUD tells its distance in words. */
   const pointer = h('div', { class: 'wp-rcf__pointer', 'aria-hidden': 'true', 'data-testid': 'pointer', hidden: true }, '➤');
@@ -238,7 +239,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (!inMenu) renderTools();
   };
   /** More or less help, also in the middle of a flight. */
-  const helpBtn = button('assist', '', () => {
+  const nextHelp = () => {
     const all = assistsFor(state.mode);
     state = withAssist(state, all[(all.indexOf(state.assist) + 1) % all.length] ?? state.assist);
     setup = withHelp(setup.mode === state.mode ? setup : { ...setup, mode: state.mode }, state.assist);
@@ -246,7 +247,27 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     context.requestSave();
     announce(live, t('button.assist', { name: t(`assist.${state.assist}`) }));
     renderAll();
-  });
+  };
+  const helpName = () => t('button.assist', { name: t(`assist.${state.assist}`) });
+  const helpBtn = button('assist', '', nextHelp);
+  const setPitch = (v: boolean) => {
+    inverted = v;
+    context.preferences?.set('invert', inverted);
+  };
+  const pitchName = () => t('button.pitch', { name: t(`option.pitch.${inverted ? 'inverted' : 'normal'}`) });
+  /** How it flies, to be seen and changed before the throw and in the pause. */
+  const controls = () => {
+    const again = (id: string) => overlay.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus();
+    return h('div', { class: 'wp-rcf__tools' }, button('overlay-assist', helpName(), () => {
+      nextHelp();
+      again('overlay-assist');
+    }), button('overlay-pitch', pitchName(), () => {
+      setPitch(!inverted);
+      announce(live, pitchName());
+      renderAll();
+      again('overlay-pitch');
+    }));
+  };
   const soundBtn = button('sound', '', () => setSound(SOUND_LEVELS[(SOUND_LEVELS.indexOf(soundLevel) + 1) % SOUND_LEVELS.length] as SoundLevel));
   const tools = h('div', { class: 'wp-rcf__tools' }, helpBtn, cameraBtn, qualityBtn, soundBtn);
   const full = createFullScreen(stage, (active, byBrowser) => {
@@ -271,12 +292,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     {
       id: 'pitch',
       legend: t('option.pitch'),
-      values: (['normal', 'inverted'] as const).map((value) => ({ value, label: t(`option.pitch.${value}`) })),
+      values: (['inverted', 'normal'] as const).map((value) => ({ value, label: t(`option.pitch.${value}`) })),
       get: () => (inverted ? 'inverted' : 'normal'),
-      set: (v) => {
-        inverted = v === 'inverted';
-        context.preferences?.set('invert', inverted);
-      }
+      set: (v) => setPitch(v === 'inverted')
     },
     { id: 'camera', legend: t('option.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('option.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
@@ -375,7 +393,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (state.phase !== 'flying') return '';
     if (state.returning) return t('hud.returning');
     const deck = onTarget(state) ? t('hud.deck', { far: Math.round(offTarget(state)) }) : '';
-    if (state.ground && length(state.body.v) < 1) return deck ? `${deck}. ${t('hud.ground')}` : t('hud.ground');
+    const still = t(overWater(placeOf(state.place), ...state.body.p) ? 'hud.afloat' : 'hud.ground');
+    if (state.ground && length(state.body.v) < 1) return deck ? `${deck}. ${still}` : still;
     if (deck) return deck;
     const place = placeOf(state.place);
     const air = airOf(state.body, windAt(place, state.body.p, state.clock * DT, state.seed));
@@ -419,7 +438,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     cameraBtn.textContent = t('button.view', { name: t(`camera.${camera}`) });
     viewIcon.setAttribute('aria-label', cameraBtn.textContent);
     viewIcon.title = cameraBtn.textContent;
-    helpBtn.textContent = t('button.assist', { name: t(`assist.${state.assist}`) });
+    helpBtn.textContent = helpName();
     helpBtn.hidden = state.phase === 'finished';
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
     soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
@@ -462,7 +481,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   const renderOverlay = () => {
     if (inMenu) return;
-    const key = [state.phase, after !== null && circled < BANNER_SECONDS, after?.rivals.map((r) => r.gates.length).join(), paused, restored, count(), upright(), full.active, touch, webglFailed].join('|');
+    const key = [state.phase, after !== null && circled < BANNER_SECONDS, after?.rivals.map((r) => r.gates.length).join(), paused, restored, count(), upright(), full.active, touch, webglFailed, state.assist, inverted].join('|');
     if (key === overlayKey) return;
     overlayKey = key;
     // Which button had the focus before the overlay is drawn anew.
@@ -507,9 +526,10 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
         t('paused.title'),
         restored ? h('p', {}, t('paused.restored')) : null,
         h('div', { class: 'wp-rcf__tools' }, button('continue-flight', t('paused.continue'), () => unpause(), 'wp-rcf__primary'), button('end-flight', t('paused.end'), () => finish())),
+        controls(),
         help()
       );
-    if (state.phase === 'ready') return panel(t('ready.title'), button('throw', t('ready.throw'), () => throwIt(), 'wp-rcf__primary'), help());
+    if (state.phase === 'ready') return panel(t('ready.title'), button('throw', t('ready.throw'), () => throwIt(), 'wp-rcf__primary'), controls(), help());
     const n = count();
     if (n > 0) {
       overlay.classList.add('is-clear');
