@@ -47,3 +47,22 @@ test('draws the place in 3D', async ({ page }) => {
   await expect(id(page, 'stage').locator('canvas')).toBeVisible();
   await expect(id(page, 'no-webgl')).toHaveCount(0);
 });
+
+test('a timed flight with another aircraft shows its first gate and survives a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'choose-mode').locator('input[value="timed"]').check();
+  await id(page, 'menu-planes').click();
+  await id(page, 'choose-plane').locator('input[value="glider"]').check();
+  await id(page, 'menu-back').click();
+  await takeOff(page);
+  await expect(id(page, 'hud-gate')).toContainText('1/13');
+  await id(page, 'stage').press('p');
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  expect(paused).toMatchObject({ mode: 'timed', plane: 'glider' });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect(await flight(page)).toEqual(paused);
+});

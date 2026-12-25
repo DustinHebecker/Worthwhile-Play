@@ -1,24 +1,26 @@
 /** A flight as plain JSON and its fixed step (pure). */
 import { isArrayOf, isInt, isOneOf, isRecord, isUint32 } from '@wp/game-core';
 import { GEAR, touch } from './contact';
+import { crosses, type Gate } from './course';
 import { add, attitude, axesOf, clamp, headingOf, length, scale, turn, wrapAngle, type Vec3 } from './math';
 import { assisted, ASSISTS, DT, fly, HZ, NO_STICKS, SUBSTEPS, type Assist, type Body, type Sticks } from './physics';
 import { clearance, floorAt, nearest, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
+import { flyTo } from './pilot';
 import { PLANE_IDS, planeOf, type PlaneId } from './planes';
 import { normalAt } from './solids';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 export const PLACES = { bridges } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
 
-export const MODES = ['free'] as const;
+export const MODES = ['free', 'timed'] as const;
 export type Mode = (typeof MODES)[number];
 /**
  * ready: in the pilot's hand, waiting for the player. held: thrown after `timer` ticks. flying. tumble: after a crash, for
- * `timer` ticks, then held where the way is free. finished: the player ended the flight.
+ * `timer` ticks, then held where the way is free. finished: the player ended the flight, or flew the last gate.
  */
 export const PHASES = ['ready', 'held', 'flying', 'tumble', 'finished'] as const;
 export type Phase = (typeof PHASES)[number];
@@ -40,6 +42,10 @@ export interface FlightState {
   readonly timer: number;
   /** Ticks flown (held and tumbling do not count). */
   readonly tick: number;
+  /** Ticks since the first throw, mishaps included: the time of a timed flight. */
+  readonly clock: number;
+  /** Clock at each gate flown so far, in order. Empty in free flight. */
+  readonly gates: readonly number[];
   readonly body: Body;
   /** The throttle lever. */
   readonly throttle: number;
@@ -71,12 +77,13 @@ const standing = (p: Vec3, h: number): Body => ({ p, v: [0, 0, 0], q: attitude(h
 export interface FlightOptions {
   readonly seed: number;
   readonly place?: PlaceId;
+  readonly mode?: Mode;
   readonly plane?: PlaneId;
   readonly assist?: Assist;
 }
-export function newFlight({ seed, place = 'bridges', plane = 'trainer', assist = 'steady' }: FlightOptions): FlightState {
+export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'trainer', assist = 'steady' }: FlightOptions): FlightState {
   const { p, h } = placeOf(place).start;
-  return { v: STATE_VERSION, seed: seed >>> 0, place, mode: 'free', plane, assist, phase: 'ready', timer: 0, tick: 0, body: standing(p, h), throttle: START_THROTTLE, ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, landings: 0, lastCrash: null };
+  return { v: STATE_VERSION, seed: seed >>> 0, place, mode, plane, assist, phase: 'ready', timer: 0, tick: 0, clock: 0, gates: [], body: standing(p, h), throttle: START_THROTTLE, ground: false, since: 0, air: 0, returning: false, spots: [], mishaps: 0, landings: 0, lastCrash: null };
 }
 
 /** The player is ready: the aircraft is thrown after `ticks`. */
@@ -146,7 +153,7 @@ function crashed(s: FlightState, body: Body, kind: Crash): FlightState {
   return { ...s, phase: 'tumble', timer: TUMBLE, mishaps: s.mishaps + 1, lastCrash: kind, returning: false, ground: false, body: { ...body, v: scale(body.v, -0.25), w: [side * 5, 6, side * 2] } };
 }
 
-/** After a throw the assistance climbs for a moment if the way up is free. */
+/** After a throw the assistance climbs for a moment if the way up is free and the player leaves the stick alone. */
 const TOSS = 2.6 * HZ;
 const TOSS_CLIMB = 0.32;
 const tossFree = (place: PlaceDef, b: Body): boolean => {
@@ -163,7 +170,7 @@ function flying(s: FlightState, sticks: Sticks): FlightState {
   const wanted = returning ? wayBack(place, s.body) : sticks;
   let body = s.body;
   let ground = s.ground;
-  const rising = s.since < TOSS && tossFree(place, body);
+  const rising = s.since < TOSS && wanted.pitch === 0 && tossFree(place, body);
   for (let i = 0; i < SUBSTEPS; i++) {
     const c = assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : undefined);
     const t = touch(spec, fly(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS);
@@ -172,7 +179,11 @@ function flying(s: FlightState, sticks: Sticks): FlightState {
     ground = t.ground;
   }
   const landed = ground && s.air > 2 * HZ;
-  const next: FlightState = { ...s, tick: s.tick + 1, since: s.since + 1, body, ground, returning, throttle: sticks.throttle, air: ground ? 0 : s.air + 1, landings: s.landings + (landed ? 1 : 0) };
+  const { course } = place;
+  const gate = course[s.gates.length];
+  const passed = s.mode === 'timed' && gate !== undefined && crosses(gate, s.body.p, body.p);
+  const next: FlightState = { ...s, ...(passed ? { gates: [...s.gates, s.clock] } : {}), tick: s.tick + 1, since: s.since + 1, body, ground, returning, throttle: sticks.throttle, air: ground ? 0 : s.air + 1, landings: s.landings + (landed ? 1 : 0) };
+  if (passed && next.gates.length === course.length) return { ...next, phase: 'finished' };
   if (next.tick % SPOT_EVERY !== 0 || ground || returning) return next;
   const h = headingOf(axesOf(body.q));
   const free = clearance(place, body.p) >= 2.5 && wayFree(place, body.p, [Math.cos(h), Math.sin(h), 0], 26, 1.6);
@@ -181,14 +192,38 @@ function flying(s: FlightState, sticks: Sticks): FlightState {
 
 export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
   const safe: Sticks = { roll: stick(sticks.roll), pitch: stick(sticks.pitch), yaw: stick(sticks.yaw), throttle: Number.isFinite(sticks.throttle) ? clamp(sticks.throttle, 0, 1) : s.throttle };
-  if (s.phase === 'tumble') return tumble(s);
-  if (s.phase === 'flying') return flying(s, safe);
+  if (s.phase === 'tumble') return tumble({ ...s, clock: s.clock + 1 });
+  if (s.phase === 'flying') return flying({ ...s, clock: s.clock + 1 }, safe);
   if (s.phase !== 'held') return s;
-  if (s.timer > 1) return { ...s, timer: s.timer - 1, throttle: safe.throttle };
+  if (s.timer > 1) return { ...s, timer: s.timer - 1, clock: s.mishaps ? s.clock + 1 : 0, throttle: safe.throttle };
   const { f } = axesOf(s.body.q);
   return { ...s, phase: 'flying', timer: 0, throttle: safe.throttle, since: 0, air: 0, body: { ...s.body, v: scale(f, planeOf(s.plane).cruise) } };
 }
 const stick = (v: number): number => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
+
+/** The next gate of a timed flight, if any. */
+export const nextGate = (s: FlightState): Gate | undefined => (s.mode === 'timed' ? placeOf(s.place).course[s.gates.length] : undefined);
+export const hasFinished = (s: FlightState): boolean => s.mode === 'timed' && s.gates.length === placeOf(s.place).course.length;
+/** Time of a finished timed flight, ticks. */
+export const timeOf = (s: FlightState): number => s.gates[s.gates.length - 1] ?? 0;
+
+/** Behind the results the aircraft flies on in a wide circle over the field, by itself. For the picture only. */
+export function circle(s: FlightState): FlightState {
+  const place = placeOf(s.place);
+  const { p } = s.body;
+  const [cx, cy] = place.start.p;
+  const a = Math.atan2(p[1] - cy, p[0] - cx) + 0.7;
+  const aim: Vec3 = [cx + Math.cos(a) * 24, cy + Math.sin(a) * 24, place.start.p[2] + 12];
+  const next = step({ ...s, mode: 'free', gates: [], assist: 'steady', phase: s.phase === 'finished' ? 'flying' : s.phase }, flyTo(planeOf(s.plane), s.body, aim));
+  return next;
+}
+
+/** Saves of the first prototype: free flights without a clock. */
+export function migrateState(state: unknown, from: number): FlightState | undefined {
+  if (from !== 1 || !isRecord(state) || state.v !== 1) return undefined;
+  const next = { ...state, v: STATE_VERSION, clock: state.tick, gates: [] };
+  return isValidState(next) ? next : undefined;
+}
 
 /** Height above ground or water below the wheels, m. */
 export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), s.body.p[0], s.body.p[1]) - GEAR);
@@ -204,7 +239,9 @@ export function isValidState(value: unknown): value is FlightState {
   const place = placeOf(value.place);
   const timed = value.phase === 'held' || value.phase === 'tumble';
   if (!isInt(value.timer, timed ? 1 : 0, timed ? Math.max(COUNTDOWN, TUMBLE) : 0)) return false;
-  if (![value.tick, value.since, value.air, value.mishaps, value.landings].every((n) => isInt(n, 0, TICKS))) return false;
+  if (!isArrayOf(value.gates, (n): n is number => isInt(n, 1, TICKS)) || value.gates.some((n, i, all) => n > (value.clock as number) || (i > 0 && n <= all[i - 1]!))) return false;
+  if (value.gates.length > (value.mode === 'timed' ? place.course.length : 0) || (value.gates.length === place.course.length && value.phase !== 'finished')) return false;
+  if (![value.tick, value.clock, value.since, value.air, value.mishaps, value.landings].every((n) => isInt(n, 0, TICKS))) return false;
   const b = value.body;
   if (!isRecord(b) || !isPoint(b.p, place) || !isVec(b.v, 200) || !isVec(b.w, 100) || !isVec(b.q, 1.001, 4)) return false;
   const q = b.q as readonly number[];

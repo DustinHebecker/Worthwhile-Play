@@ -4,15 +4,15 @@ import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
-import { COUNTDOWN, type FlightState } from '../src/rules';
-import { createRcFlight, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
+import { COUNTDOWN, placeOf, type FlightState } from '../src/rules';
+import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
 import { aloft } from './fly';
 
 const mounted: GameInstance<FlightState>[] = [];
 afterEach(() => mounted.splice(0).forEach((m) => m.dispose()));
 
 function mount(slow = false) {
-  const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0 };
+  const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0, at: { x: 0, y: 0, ahead: true } };
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
   const renderer: FlightRenderer = {
@@ -22,6 +22,7 @@ function mount(slow = false) {
     setQuality: (q) => void calls.levels.push(q.resolution),
     setCamera: (m) => void calls.cameras.push(m),
     cut: () => void calls.cuts++,
+    where: () => calls.at,
     dispose: () => void calls.disposed++
   };
   const ctx = createTestContext(game as never);
@@ -70,10 +71,13 @@ describe('start', () => {
   it('uses and remembers the chosen help and stick direction', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
+    m.q('menu-options')!.click();
     m.q('menu')!.querySelector<HTMLInputElement>('input[value="helped"]')!.click();
-    m.q<HTMLInputElement>('invert')!.click();
+    m.q('menu')!.querySelector<HTMLInputElement>('input[value="inverted"]')!.click();
+    m.q('menu-back')!.click();
+    expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('assist')).toBe('helped');
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped' });
     expect(m.ctx.preferences.get('invert')).toBe(true);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
@@ -97,6 +101,19 @@ describe('controls', () => {
     expect(s.throttle).toBeCloseTo(0.45 + 0.35, 1);
     m.frames(20);
     expect(m.instance.serialize().throttle).toBeCloseTo(s.throttle, 2);
+  });
+  it('leave the arrow keys to the page while nothing flies', () => {
+    const m = flying();
+    const taken = () => {
+      const e = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      m.q('stage')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(taken()).toBe(true);
+    m.key('keydown', 'p');
+    expect(taken()).toBe(false);
+    m.q('end-flight')!.click();
+    expect(taken()).toBe(false);
   });
   it('fly with two thumbs at once; the lever stays where it was left', () => {
     const m = flying();
@@ -179,6 +196,72 @@ describe('pause, save and resume', () => {
   });
 });
 
+describe('timed flight', () => {
+  /** A timed flight right before its last gate. */
+  const almost = (): FlightState => {
+    const { course } = placeOf('bridges');
+    const g = course[course.length - 1]!;
+    const s = aloft({ p: [g.p[0] - Math.cos(g.h) * 6, g.p[1] - Math.sin(g.h) * 6, g.p[2]], h: g.h });
+    return { ...s, mode: 'timed', plane: 'glider', clock: 3000, gates: course.slice(1).map((_, i) => (i + 1) * 100) };
+  };
+  const go = (m: ReturnType<typeof mount>) => {
+    m.instance.restore(almost());
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60);
+  };
+  it('is chosen in the menu and shows gate, distance and time', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('menu-best')!.textContent).toBe('');
+    m.q('menu')!.querySelector<HTMLInputElement>('input[value="timed"]')!.click();
+    expect(m.q('menu-best')!.textContent).toContain('No time');
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 70);
+    expect(m.instance.serialize().mode).toBe('timed');
+    expect(m.q('hud-gate')!.textContent).toMatch(/^Gate 1\/13 · \d+ m$/);
+    expect(m.q('hud-clock')!.textContent).toBe('Time 0:01');
+  });
+  it('points to a gate out of view', () => {
+    const m = mount();
+    m.instance.restore(almost());
+    expect(m.q('pointer')!.hidden).toBe(true);
+    m.calls.at = { x: 2, y: 0, ahead: true };
+    m.q('camera')!.click();
+    expect(m.q('pointer')!.hidden).toBe(false);
+    expect(m.q('pointer')!.style.left).toBe('93%');
+    m.calls.at = { x: -0.2, y: 0, ahead: false };
+    m.q('camera')!.click();
+    expect(m.q('pointer')!.style.left).toBe('7%');
+  });
+  it('ends at the last gate: news first, results later, saved flight unchanged', async () => {
+    const m = mount();
+    go(m);
+    const s = m.instance.serialize();
+    expect(s).toMatchObject({ phase: 'finished', mode: 'timed' });
+    expect(m.ctx.results).toHaveLength(1);
+    expect(m.ctx.results[0]!.stats!.timeMs).toBe(Math.round((s.gates[12]! * 1000) / 60));
+    expect(m.q('banner')!.textContent).toBe(formatClock(s.gates[12]!));
+    await said();
+    expect(m.q('live')!.textContent).toContain('All gates flown');
+    const drawn = m.calls.renders;
+    m.frames(BANNER_SECONDS * 60 + 5);
+    expect(m.q('result')!.textContent).toContain('Your first time here');
+    expect(m.calls.renders).toBeGreaterThan(drawn + 60);
+    expect(m.instance.serialize()).toEqual(s);
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/glider': s.gates[12] });
+  });
+  it('compares with the best time and keeps the better one', () => {
+    const m = mount();
+    go(m);
+    const first = m.instance.serialize().gates[12]!;
+    m.instance.restore({ ...almost(), clock: 4000 });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 200);
+    expect(m.q('result')!.textContent).toContain(`Your best time here: ${formatClock(first)}`);
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/glider': first });
+  });
+});
+
 describe('graphics', () => {
   it('steps down when frames come too slowly', () => {
     expect(flying(true).calls.levels).toContain(0.75);
@@ -194,4 +277,6 @@ describe('graphics', () => {
 it('formats time', () => {
   expect(formatTime(0)).toBe('0:00');
   expect(formatTime(60 * 75)).toBe('1:15');
+  expect(formatClock(60 * 75 + 30)).toBe('1:15.50');
+  expect(formatClock(1)).toBe('0:00.02');
 });

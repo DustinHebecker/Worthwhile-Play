@@ -36,6 +36,33 @@ describe('a flight', () => {
   });
 });
 
+describe('the clock', () => {
+  it('starts with the throw and runs on through mishaps', () => {
+    let s = launch(newFlight({ seed: 1, mode: 'timed', assist: 'manual' }), 10);
+    while (s.phase === 'held') s = step(s, CRUISE);
+    expect(s.clock).toBe(0);
+    s = run(s, 1);
+    expect(s).toMatchObject({ clock: 60, tick: 60 });
+    s = { ...s, body: aloft({ p: [-40, -52, 12], pitch: -1.2 }).body };
+    while (s.phase === 'flying') s = step(s, CRUISE);
+    const { clock, tick } = s;
+    s = run(s, 1);
+    expect(s).toMatchObject({ phase: 'tumble', clock: clock + 60, tick });
+    s = run(s, 1);
+    expect(s).toMatchObject({ phase: 'held', clock: clock + 120, tick });
+  });
+  it('is noted at each gate, in timed flights only', () => {
+    const g = placeOf('bridges').course[0]!;
+    const before = aloft({ p: [g.p[0] - Math.cos(g.h) * 3, g.p[1] - Math.sin(g.h) * 3, g.p[2]], h: g.h });
+    const s = run({ ...before, mode: 'timed', clock: 100 }, 1);
+    expect(s.gates).toHaveLength(1);
+    expect(s.gates[0]).toBeGreaterThan(110);
+    expect(s.gates[0]).toBeLessThan(125);
+    expect(s.phase).toBe('flying');
+    expect(run(before, 1).gates).toEqual([]);
+  });
+});
+
 describe('without touching anything', () => {
   it('nobody crashes in the first seconds after the throw', () => {
     for (const [a, seconds] of [['steady', 10], ['helped', 10], ['manual', 6]] as const) for (const seed of [1, 2, 3, 77]) expect(run(thrown(a, seed), seconds).mishaps, `${a} ${seed}`).toBe(0);
@@ -218,6 +245,7 @@ describe('isValidState', () => {
   it('rejects what a flight cannot be', () => {
     const bad: Record<string, unknown>[] = [
       { v: 0 }, { seed: -1 }, { place: 'moon' }, { mode: 'war' }, { plane: 'jet' }, { assist: '' }, { phase: 'x' }, { timer: 1 }, { timer: 0, phase: 'held' }, { timer: 9999, phase: 'tumble' },
+      { clock: -1 }, { gates: [5] }, { gates: null }, { mode: 'timed', gates: [9, 9] }, { mode: 'timed', gates: [1e6] }, { mode: 'timed', gates: [0] }, { mode: 'timed', clock: 99, gates: Array.from({ length: 13 }, (_, i) => i + 1) },
       { tick: -1 }, { since: 0.5 }, { air: null }, { mishaps: '1' }, { landings: NaN }, { throttle: 1.1 }, { throttle: -0.1 }, { ground: 0 }, { returning: 1 }, { lastCrash: 'fire' }, { spots: [{ p: [0, 0], h: 0 }] },
       { spots: new Array(6).fill({ p: [0, 0, 9], h: 0 }) }, { spots: null }, { body: null }, { body: { ...ok.body, p: [999, 0, 0] } }, { body: { ...ok.body, p: [0, 999, 0] } }, { body: { ...ok.body, p: [0, 0, 999] } },
       { body: { ...ok.body, v: [0, NaN, 0] } }, { body: { ...ok.body, w: [0, 0, 101] } }, { body: { ...ok.body, q: [0, 0, 0, 0.5] } }, { body: { ...ok.body, q: [0, 0, 1] } }

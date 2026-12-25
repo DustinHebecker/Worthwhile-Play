@@ -1,6 +1,6 @@
 /** The model aircraft, built from cross-sections, bars and turned shapes. Nose along +x, up along +y, right wing along +z. */
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial, DoubleSide, type Material } from 'three';
-import type { PlaneSpec } from '../planes';
+import type { PlaneId, PlaneSpec } from '../planes';
 import { ball, bar, Batch, drum, hull, softBox, spike } from '@wp/scene3d/batch';
 import type { Look } from '@wp/scene3d/textures';
 
@@ -16,40 +16,71 @@ export interface PlaneModel {
 const DARK = 0x24262b;
 const FOAM = 0xf6f3ea;
 
+/** What makes the silhouettes differ: told apart by shape, not by colour alone. */
+interface Build {
+  /** Height of the wing, its depth at the root and at the tip, upward angle. */
+  readonly wing: number;
+  readonly root: number;
+  readonly tip: number;
+  readonly rise: number;
+  readonly struts: boolean;
+  readonly slim: number;
+  /** Height of the tailplane. */
+  readonly tail: number;
+  readonly wheels: 'two' | 'one';
+}
+const BUILD: Readonly<Record<PlaneId, Build>> = {
+  trainer: { wing: 0.095, root: 0.21, tip: 0.2, rise: 0.06, struts: true, slim: 1, tail: 0.03, wheels: 'two' },
+  aerobat: { wing: -0.03, root: 0.27, tip: 0.17, rise: 0.02, struts: false, slim: 1.12, tail: 0.025, wheels: 'two' },
+  glider: { wing: 0.05, root: 0.16, tip: 0.09, rise: 0.07, struts: false, slim: 0.72, tail: 0.17, wheels: 'one' }
+};
+
 export function buildPlane(s: PlaneSpec, paint: number, make: (look: Look) => Material): PlaneModel {
   const root = new Group();
+  const c = BUILD[s.id];
   const [L, half] = [s.long, s.span / 2];
   const b = new Batch();
+  const fat = c.slim;
+  const body = (x: number, lo: number, hi: number, w: number, p?: number) => ({ x: x * L, lo: lo * fat, hi: hi * fat, half: w * fat, ...(p ? { p } : {}) });
   // Fuselage with canopy and cowling.
-  b.add(hull([{ x: -L * 0.5, lo: 0.0, hi: 0.035, half: 0.012 }, { x: -L * 0.2, lo: -0.03, hi: 0.05, half: 0.034, p: 4 }, { x: 0, lo: -0.06, hi: 0.06, half: 0.052, p: 4 }, { x: L * 0.2, lo: -0.066, hi: 0.056, half: 0.054, p: 4 }, { x: L * 0.36, lo: -0.056, hi: 0.03, half: 0.048, p: 3.4 }, { x: L * 0.44, lo: -0.044, hi: 0.018, half: 0.036 }]), 'gloss', paint);
-  b.add(hull([{ x: -L * 0.02, lo: 0.03, hi: 0.088, half: 0.042, p: 4 }, { x: L * 0.12, lo: 0.03, hi: 0.088, half: 0.044, p: 4 }, { x: L * 0.24, lo: 0.03, hi: 0.05, half: 0.038 }]), 'glass', 0x36536b);
-  b.add(hull([{ x: -L * 0.42, lo: 0.004, hi: 0.03, half: 0.0145 }, { x: -L * 0.2, lo: -0.004, hi: 0.028, half: 0.0355, p: 4 }, { x: L * 0.3, lo: -0.02, hi: 0.004, half: 0.0535, p: 4 }]), 'gloss', FOAM);
-  // High wing in two slightly raised halves, coloured tips with stripes that show which way up it flies.
-  const chord = 0.21;
+  b.add(hull([body(-0.5, 0, 0.035, 0.012), body(-0.2, -0.03, 0.05, 0.034, 4), body(0, -0.06, 0.06, 0.052, 4), body(0.2, -0.066, 0.056, 0.054, 4), body(0.36, -0.056, 0.03, 0.048, 3.4), body(0.44, -0.044, 0.018, 0.036)]), 'gloss', paint);
+  b.add(hull(s.id === 'trainer' ? [body(-0.02, 0.03, 0.088, 0.042, 4), body(0.12, 0.03, 0.088, 0.044, 4), body(0.24, 0.03, 0.05, 0.038)] : [body(-0.16, 0.03, 0.06, 0.02), body(-0.04, 0.03, 0.115, 0.036), body(0.1, 0.03, 0.12, 0.042), body(0.26, 0.02, 0.055, 0.034)]), 'glass', 0x36536b);
+  b.add(hull([body(-0.42, 0.004, 0.03, 0.0145), body(-0.2, -0.004, 0.028, 0.0355, 4), body(0.3, -0.02, 0.004, 0.0535, 4)]), 'gloss', FOAM);
   const wx = L * 0.1;
-  const wy = 0.095;
-  const rise = 0.06;
+  const wy = c.wing;
+  const panels = 4;
+  const chordAt = (k: number) => c.root + (c.tip - c.root) * k;
   for (const side of [-1, 1]) {
-    b.within({ at: [wx, wy, 0], turn: [-side * rise, 0, 0] }, () => {
-      b.add(softBox(chord * 0.74, 0.026, half * 0.86, 0.011), 'gloss', FOAM, { at: [chord * 0.13, 0, side * half * 0.43] });
-      b.add(softBox(chord * 0.3, 0.018, half * 0.36, 0.007), 'gloss', FOAM, { at: [-chord * 0.37, -0.002, side * half * 0.18] });
-      b.add(softBox(chord * 0.96, 0.028, half * 0.15, 0.012), 'gloss', paint, { at: [0, 0, side * half * 0.925] });
-      // Two bars on top of the left wing, one on the right: told apart without colour.
-      for (const k of side < 0 ? [0.55, 0.7] : [0.62]) b.add(softBox(chord * 0.6, 0.004, 0.035, 0.001), 'gloss', paint, { at: [chord * 0.12, 0.014, side * half * k] });
-      // Dark underside stripes: from below one sees the belly, not the top.
-      for (const k of [0.3, 0.5, 0.7]) b.add(softBox(chord * 0.66, 0.004, 0.045, 0.001), 'rubber', 0x2f4a63, { at: [chord * 0.12, -0.014, side * half * k] });
+    b.within({ at: [wx, wy, 0], turn: [-side * c.rise, 0, 0] }, () => {
+      for (let i = 0; i < panels; i++) {
+        const [k0, k1] = [(i / panels) * 0.86, ((i + 1) / panels) * 0.86];
+        const chord = chordAt((k0 + k1) / 2);
+        // Behind the outer panels sit the ailerons.
+        const deep = i < 2 ? chord : chord * 0.76;
+        b.add(softBox(deep, chord * 0.125, half * (k1 - k0) + 0.004, chord * 0.055), 'gloss', FOAM, { at: [(chord - deep) / 2, 0, side * half * ((k0 + k1) / 2)] });
+      }
+      const end = chordAt(0.93);
+      b.add(softBox(end * 0.96, end * 0.13, half * 0.14, end * 0.055), 'gloss', paint, { at: [0, 0, side * half * 0.93] });
+      // Glider: tips turned up.
+      if (s.id === 'glider') b.add(softBox(end * 0.8, 0.09, 0.012, 0.005), 'gloss', paint, { at: [-0.01, 0.045, side * (half - 0.006)] });
+      // Two bars on top of the left wing, one on the right; dark bars below: which side and which way up, without colour.
+      for (const k of side < 0 ? [0.5, 0.64] : [0.57]) b.add(softBox(chordAt(k) * 0.6, 0.004, 0.035, 0.001), 'gloss', paint, { at: [chordAt(k) * 0.12, chordAt(k) * 0.066, side * half * k] });
+      for (const k of [0.3, 0.5, 0.7]) b.add(softBox(chordAt(k) * 0.6, 0.004, 0.045, 0.001), 'rubber', 0x2f4a63, { at: [chordAt(k) * 0.1, -chordAt(k) * 0.066, side * half * k] });
     });
-    b.add(bar([wx + 0.03, -0.03, side * 0.05], [wx + 0.03, wy + half * 0.42 * rise - 0.012, side * half * 0.45], 0.005), 'metal', 0xc9ced3);
-    b.add(bar([L * 0.17, -0.05, side * 0.03], [L * 0.2, -0.155, side * 0.13], 0.005), 'metal', 0x9aa1a8);
-    b.add(drum(0.042, 0.024, 18), 'rubber', DARK, { at: [L * 0.2, -0.158, side * 0.14], turn: [Math.PI / 2, 0, 0] });
-    b.add(drum(0.02, 0.027, 12), 'gloss', FOAM, { at: [L * 0.2, -0.158, side * 0.14], turn: [Math.PI / 2, 0, 0] });
-    b.add(softBox(0.09, 0.012, 0.2, 0.005), 'gloss', FOAM, { at: [-L * 0.4, 0.03, side * 0.105] });
+    if (c.struts) b.add(bar([wx + 0.03, -0.03, side * 0.05], [wx + 0.03, wy + half * 0.42 * c.rise - 0.012, side * half * 0.45], 0.005), 'metal', 0xc9ced3);
+    if (c.wheels === 'two') {
+      b.add(bar([L * 0.17, -0.05, side * 0.03], [L * 0.2, -0.155, side * 0.13], 0.005), 'metal', 0x9aa1a8);
+      b.add(drum(0.042, 0.024, 18), 'rubber', DARK, { at: [L * 0.2, -0.158, side * 0.14], turn: [Math.PI / 2, 0, 0] });
+      b.add(drum(0.02, 0.027, 12), 'gloss', FOAM, { at: [L * 0.2, -0.158, side * 0.14], turn: [Math.PI / 2, 0, 0] });
+    }
+    b.add(softBox(0.09, 0.012, 0.2, 0.005), 'gloss', FOAM, { at: [-L * 0.4, c.tail, side * 0.105] });
   }
-  b.add(softBox(0.1, 0.15, 0.012, 0.005), 'gloss', paint, { at: [-L * 0.41, 0.1, 0], turn: [0, 0, 0.12] });
+  if (c.wheels === 'one') b.add(drum(0.045, 0.026, 18), 'rubber', DARK, { at: [L * 0.1, -0.06, 0], turn: [Math.PI / 2, 0, 0] });
+  b.add(softBox(0.1, 0.17, 0.012, 0.005), 'gloss', paint, { at: [-L * 0.41, 0.095, 0], turn: [0, 0, 0.12] });
   b.add(bar([-L * 0.46, 0, 0], [-L * 0.49, -0.045, 0], 0.004), 'metal', 0x9aa1a8);
   b.add(ball(0.015, 10, 8), 'rubber', DARK, { at: [-L * 0.49, -0.05, 0] });
   // Aerial of the receiver.
-  b.add(bar([-L * 0.02, 0.1, 0.02], [-L * 0.16, 0.2, 0.02], 0.0018), 'rubber', DARK);
+  b.add(bar([-L * 0.2, 0.03, 0.01], [-L * 0.32, 0.13, 0.01], 0.0018), 'rubber', DARK);
   root.add(b.meshes(make));
 
   const hinged = (w: number, d: number, h: number, look: number, x: number, y: number, z: number, offset: readonly [number, number, number]): Group => {
@@ -62,12 +93,12 @@ export function buildPlane(s: PlaneSpec, paint: number, make: (look: Look) => Ma
     return g;
   };
   const flap = (side: number) => {
-    const g = hinged(chord * 0.28, half * 0.48, 0.015, paint, wx - chord * 0.24, wy + half * 0.61 * rise, side * half * 0.61, [-chord * 0.14, 0, 0]);
-    return g;
+    const chord = chordAt(0.65);
+    return hinged(chord * 0.24, half * 0.4, chord * 0.07, paint, wx - chord * 0.26, wy + half * 0.645 * c.rise, side * half * 0.645, [-chord * 0.12, 0, 0]);
   };
   const ailerons = [flap(-1), flap(1)] as const;
-  const elevator = hinged(0.05, 0.4, 0.01, paint, -L * 0.4 - 0.045, 0.03, 0, [-0.025, 0, 0]);
-  const rudder = hinged(0.055, 0.01, 0.15, FOAM, -L * 0.41 - 0.05, 0.1, 0, [-0.028, 0, 0]);
+  const elevator = hinged(0.05, 0.4, 0.01, paint, -L * 0.4 - 0.045, c.tail, 0, [-0.025, 0, 0]);
+  const rudder = hinged(0.055, 0.01, 0.16, FOAM, -L * 0.41 - 0.05, 0.095, 0, [-0.028, 0, 0]);
 
   const propeller = new Group();
   const p = new Batch();
