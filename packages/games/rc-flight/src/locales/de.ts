@@ -90,7 +90,7 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'option.off': 'aus',
   'menu.place': 'Ort',
   'place.bridges': 'Brücken',
-  'place.bridges.about': 'Ein Flusstal mit drei Übergängen: unter den Bögen durch, durchs Stahlfachwerk, zwischen den Seilen.',
+  'place.bridges.about': 'Ein Flusstal mit drei Übergängen: unter den Bögen durch, durchs Stahlfachwerk, zwischen den Seilen. Dahinter ein Dorf, und eine kleine Bahn fährt vorbei.',
   'menu.start': 'Zum Flugfeld',
   'menu.assist': 'Hilfe',
   'assist.steady': 'Stabil',
