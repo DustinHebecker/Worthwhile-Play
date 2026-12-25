@@ -28,11 +28,13 @@ import {
   useBooster
 } from '../src/boosters';
 import { carSpec } from '../src/cars';
+import { compileTrack, type CompiledTrack, type Vec2 } from '../src/track';
+import { layTrack } from '../src/plan';
+import { wantsBoost } from '../src/ai';
 import { CUT, landsAhead, OUT_SHORT } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
 import { draftsOf, isValidState, migrateState, newRace, RACE_TRACK_IDS, rocketComing, slipsUp, step, trackById, type CarState, type RaceState } from '../src/rules';
 import { soundsBetween } from '../src/sound';
-import type { CompiledTrack, Vec2 } from '../src/track';
 import { at, started } from './drive';
 
 const buggy = carSpec('buggy');
@@ -192,7 +194,7 @@ describe('coming down further on', () => {
 
   it('never saves more than 20 m of road, whatever anybody does (property)', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...RACE_TRACK_IDS), fc.double({ min: 0, max: 0.95, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.double({ min: 0, max: 9, noNaN: true }), (id, share, off, h, v) => {
+      fc.property(fc.constantFrom(...RACE_TRACK_IDS), fc.double({ min: 0, max: 0.95, noNaN: true }), fc.double({ min: -1, max: 1, noNaN: true }), fc.double({ min: -3.14, max: 3.14, noNaN: true }), fc.double({ min: 0, max: 9, noNaN: true }), (id, share, off, h, v) => {
         const track = trackById(id);
         const s = Math.floor(share * track.centre.length);
         let r = started(id, { ...at(id, s, off * track.half[s]!, 0), h, vx: Math.cos(h) * v, vy: Math.sin(h) * v, boost: boost({ z: 0.3, vz: 3 }) });
@@ -288,6 +290,47 @@ describe('a rocket that follows the road', () => {
     const [before, after] = [race({}, 400, flying(60)), race({}, 400, flying(120))];
     expect(soundsBetween(before, after).map((s) => s.id)).toContain('warn');
     expect(soundsBetween(after, after).map((s) => s.id)).not.toContain('warn');
+  });
+});
+
+describe('computer drivers on the newer tracks', () => {
+  /** A straight road 2 m wide and 20 m long at y = 0, back along y = 8. */
+  let oblong: CompiledTrack;
+  beforeEach(() => {
+    oblong = compileTrack(layTrack({ id: 'o', width: 2, gates: 8, pace: 1, widths: [[[2, 0], 2]], start: [2, 0], corners: [[24, 0, 2], [24, 8, 2], [0, 8, 2], [0, 0, 2]], pads: [] }));
+  });
+  const view = (held: 'spring' | 'rocket', o: { others?: { x: number; y: number }[]; oil?: { x: number; y: number }[]; airborne?: boolean } = {}) => ({ held, airborne: false, others: [], oil: [], ...o });
+  const car = (x: number, y = 0, h = 0) => body({ x, y, h, vx: 5 });
+
+  it('leap over a puddle or the car in front, where the road goes straight on', () => {
+    const leaps = (c: CarBody, o: Parameters<typeof view>[1]) => wantsBoost(c, oblong, view('spring', o));
+    expect(leaps(car(6), { oil: [{ x: 7, y: 0 }] })).toBe(true);
+    expect(leaps(car(6), { others: [{ x: 7.3, y: 0.2 }] })).toBe(true);
+    expect(leaps(car(6), {})).toBe(false);
+    // Too far, behind, beside.
+    for (const p of [{ x: 7.5, y: 0 }, { x: 5, y: 0 }, { x: 7, y: 0.4 }]) expect(leaps(car(6), { others: [p] }), JSON.stringify(p)).toBe(false);
+    expect(leaps(car(6), { oil: [{ x: 7.3, y: 0 }] })).toBe(false);
+    // A bend ahead, or its nose towards the edge: it would come down beside the road.
+    expect(leaps(car(19), { oil: [{ x: 20, y: 0 }] })).toBe(true);
+    expect(leaps(car(20.8), { oil: [{ x: 21.8, y: 0 }] })).toBe(false);
+    expect(leaps(car(6, 0, 0.3), { oil: [{ x: 6.95, y: 0.29 }] })).toBe(false);
+    expect(leaps(car(6, 0.75), { oil: [{ x: 7, y: 0.75 }] })).toBe(false);
+    expect(leaps(car(6), { oil: [{ x: 7, y: 0 }], airborne: true })).toBe(false);
+    const gap = { ...oblong, pit: oblong.pit.map((_, i) => i > 60 && i < 70) };
+    expect(wantsBoost(car(6), gap, view('spring', { oil: [{ x: 7, y: 0 }] }))).toBe(false);
+  });
+
+  it('fire a rocket at whoever is ahead on the next 12 m of road, also round a bend', () => {
+    const fires = (c: CarBody, p: { x: number; y: number }) => wantsBoost(c, oblong, view('rocket', { others: [p] }));
+    expect(fires(car(6), { x: 10, y: 0.5 })).toBe(true);
+    expect(fires(car(6), { x: 17, y: 0 })).toBe(true);
+    expect(fires(car(6), { x: 20, y: 0 })).toBe(false);
+    expect(fires(car(6), { x: 3, y: 0 })).toBe(false);
+    expect(fires(car(6), { x: 10, y: 1.5 })).toBe(false);
+    expect(fires(car(20), { x: 24, y: 5 })).toBe(true);
+    // On the other side of the track, however near it is as the crow flies.
+    expect(fires(car(10), { x: 10, y: 8 })).toBe(false);
+    expect(wantsBoost(car(6), oblong, view('rocket'))).toBe(false);
   });
 });
 
