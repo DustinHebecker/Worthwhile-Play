@@ -18,11 +18,16 @@ export function createMiniMap(track: CompiledTrack, colours: readonly number[]):
   const at = (x: number, y: number) => `${n(x)} ${n(-y)}`;
   const d = `${track.centre.filter((_, i) => i % 4 === 0).map((c, i) => `${i ? 'L' : 'M'}${at(c[0], c[1])}`).join('')}Z`;
   const g = track.gates[0];
+  // The road as wide as it is, drawn as its outline (every other sample is enough).
+  const side = (line: readonly (readonly [number, number])[]) => line.filter((_, i) => i % 2 === 0).map((c, i) => `${i ? 'L' : 'M'}${at(c[0], c[1])}`).join('');
+  const area = `${side(track.left)}Z${side(track.right)}Z`;
+  const even = track.half.every((h) => h === track.half[0]);
   const el = svg(
     'svg',
     { viewBox: `${n(minX - pad)} ${n(-maxY - pad)} ${n(maxX - minX + 2 * pad)} ${n(maxY - minY + 2 * pad)}`, class: 'wp-rcr__map', 'aria-hidden': 'true', focusable: 'false', 'data-testid': 'minimap' },
-    svg('path', { d, class: 'wp-rcr__map-edge', 'stroke-width': n(track.width + 0.5) }),
-    svg('path', { d, class: 'wp-rcr__map-road', 'stroke-width': n(track.width) }),
+    ...(even
+      ? [svg('path', { d, class: 'wp-rcr__map-edge', 'stroke-width': n(track.width + 0.5) }), svg('path', { d, class: 'wp-rcr__map-road', 'stroke-width': n(track.width) })]
+      : [svg('path', { d: area, class: 'wp-rcr__map-edge', 'stroke-width': 0.5 }), svg('path', { d: area, class: 'wp-rcr__map-road wp-rcr__map-area' })]),
     ...(g ? [svg('path', { d: `M${at(g.ax, g.ay)}L${at(g.bx, g.by)}`, class: 'wp-rcr__map-start', 'stroke-width': 0.45 })] : [])
   );
   const marks = colours.map((c, i) => {

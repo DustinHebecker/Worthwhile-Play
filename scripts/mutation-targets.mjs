@@ -11,7 +11,8 @@
 //   git diff -U0 … | … --lines [--json]                 changed lines only: per covered file the
 //                                                       Stryker mutation ranges (`file:12-30`) of its
 //                                                       added or changed lines; `--json` gives one
-//                                                       matrix entry per file
+//                                                       matrix entry per file, several for a file with
+//                                                       very many changed lines
 //
 // Pull requests use `--lines`, so mutation testing covers the changed logic instead of whole files.
 import { readFileSync } from 'node:fs';
@@ -22,6 +23,8 @@ import { pathToFileURL } from 'node:url';
 export const MERGE_GAP = 5;
 /** Lines of context added on each side of a range (a changed line inside a multi-line expression). */
 export const CONTEXT = 2;
+/** About this many lines per job; more would run into the time limit of a job (rc-racer's track.ts, 2026-12-25). */
+export const LINES_PER_JOB = 80;
 
 const config = JSON.parse(readFileSync(new URL('../stryker.config.json', import.meta.url), 'utf8'));
 const include = config.mutate.filter((p) => !p.startsWith('!'));
@@ -103,6 +106,24 @@ export function mergeRanges(ranges, { gap = MERGE_GAP, context = CONTEXT, lineCo
   });
 }
 
+/**
+ * Shares ranges out, in order, to as few jobs as `perJob` lines each allow, of about the same size. A range is never cut:
+ * Stryker leaves out mutants that reach over its edge.
+ */
+export function shareOut(ranges, perJob = LINES_PER_JOB) {
+  const size = ([s, e]) => e - s + 1;
+  const total = ranges.reduce((sum, r) => sum + size(r), 0);
+  const jobs = Math.max(1, Math.ceil(total / perJob));
+  const out = Array.from({ length: jobs }, () => []);
+  let before = 0;
+  for (const r of ranges) {
+    // By where the middle of the range lies in all lines.
+    out[Math.min(jobs - 1, Math.floor(((before + size(r) / 2) * jobs) / total))].push(r);
+    before += size(r);
+  }
+  return out.filter((job) => job.length > 0);
+}
+
 function lineCountOf(file) {
   try {
     return readFileSync(file, 'utf8').split('\n').length;
@@ -113,18 +134,14 @@ function lineCountOf(file) {
 
 /**
  * Stryker mutate specs (`file:start-end`, comma-joined) per covered file of a `git diff -U0`.
- * @returns {string[]} one entry per file, sorted by file
+ * @returns {string[]} one entry per file, sorted by file; several for a file with more than `perJob` changed lines
  */
-export function lineTargets(diffText, { lineCount = lineCountOf } = {}) {
+export function lineTargets(diffText, { lineCount = lineCountOf, perJob = LINES_PER_JOB } = {}) {
   const perFile = parseUnifiedDiff(diffText);
   return [...perFile.keys()]
     .filter(isCovered)
     .sort()
-    .map((file) =>
-      mergeRanges(perFile.get(file), { lineCount: lineCount(file) })
-        .map(([s, e]) => `${file}:${s}-${e}`)
-        .join(',')
-    );
+    .flatMap((file) => shareOut(mergeRanges(perFile.get(file), { lineCount: lineCount(file) }), perJob).map((job) => job.map(([s, e]) => `${file}:${s}-${e}`).join(',')));
 }
 
 function main(argv) {

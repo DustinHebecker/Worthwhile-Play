@@ -57,11 +57,12 @@ describe('stored races', () => {
   });
 
   it.each([
-    ['version 3 race', asV3(running('race')), 3],
-    ['version 2 race', asV2(running('race')), 2],
-    ['version 2 time trial', asV2(running('time')), 2],
-    ['version 1 time trial', asV1(running('time')), 1]
-  ] as const)('of an older version load and continue: %s', (_, old, version) => {
+    ['version 3 race', () => asV3(running('race')), 3],
+    ['version 2 race', () => asV2(running('race')), 2],
+    ['version 2 time trial', () => asV2(running('time')), 2],
+    ['version 1 time trial', () => asV1(running('time')), 1]
+  ] as const)('of an older version load and continue: %s', (_, write, version) => {
+    const old = write();
     const r = interpretSave(stored(old, version), game);
     expect(r).toMatchObject({ status: 'ok', migrated: true, save: { stateVersion: STATE_VERSION, state: { mods: STANDARD_MODS } } });
     if (r.status !== 'ok') return;

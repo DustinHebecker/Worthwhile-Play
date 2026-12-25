@@ -3,7 +3,7 @@ import { crosses, lineOf, LINE_STEPS, type Gate } from '../src/course';
 import { add, length, sub, wrapAngle, type Vec3 } from '../src/math';
 import { aimOf, courseLine, flyTo } from '../src/pilot';
 import { clearance } from '../src/place';
-import { PLANE_IDS, planeOf } from '../src/planes';
+import { planeOf } from '../src/planes';
 import { circle, hasFinished, nextGate, PLACE_IDS, placeOf, step, launch, newFlight, timeOf, type FlightState } from '../src/rules';
 
 const gate: Gate = { p: [10, 0, 5], h: 0, r: 2 };
@@ -66,11 +66,10 @@ describe('every course', () => {
           expect(clearance(placeOf(id), add(g.p, [-Math.sin(g.h) * Math.cos(a) * g.r, Math.cos(g.h) * Math.cos(a) * g.r, Math.sin(a) * g.r])), `${id} ${g.p.join()}`).toBeGreaterThan(0.15);
         }
   });
-  it('can be flown by the computer pilot with every aircraft, without a mishap', () => {
-    for (const place of PLACE_IDS)
-      for (const plane of PLANE_IDS)
-        for (const seed of [1, 9]) {
-          const s = fly(newFlight({ seed, place, plane, mode: 'timed' }));
+  // With every aircraft: in the slow check of each place.
+  it.each(PLACE_IDS)('can be flown by the computer pilot without a mishap: %s', (place) => {
+        for (const plane of ['glider', 'aerobat'] as const) {
+          const s = fly(newFlight({ seed: 9, place, plane, mode: 'timed' }));
           expect(`${plane} ${s.phase} ${s.mishaps} ${s.gates.length}`).toBe(`${plane} finished 0 ${placeOf(place).course.length}`);
           expect(hasFinished(s)).toBe(true);
           expect(timeOf(s)).toBe(s.clock);

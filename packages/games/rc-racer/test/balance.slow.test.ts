@@ -1,28 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { autopilot, wrapAngle } from '../src/ai';
+import { wrapAngle } from '../src/ai';
 import { CAR_IDS } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
-import { nearestSample, windowOf } from '../src/track';
+import { nearestSample, trackOn, windowOf } from '../src/track';
 import { steerCurve, steerTowards } from '../src/touch';
-import { COUNTDOWN_TICKS, isValidState, lapTimes, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
+import { COUNTDOWN_TICKS, isValidState, lapTimes, newRace, RACE_TRACK_IDS, startCountdown, step, trackById } from '../src/rules';
+import { reference, standStill } from './drive';
 
 /** Best lap of the reference driver over 3 laps (the first lap starts from standstill). */
 function bestLap(track: string, car: (typeof CAR_IDS)[number]): number {
   let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time' }));
   for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
-  const t = trackById(track);
-  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, autopilot(r.cars[0]!, specOf(r, 0), t));
+  for (let i = 0; i < 60 * 240 && r.phase !== 'finished'; i++) r = step(r, reference(r));
   expect(r.phase).toBe('finished');
   return Math.min(...lapTimes(r));
 }
 
 describe('balance (reference driver)', () => {
   it('every car finishes every track, and best laps stay within ±5 % of their mean (design §3)', () => {
+    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) bestLap(track, car);
+    // Compared on the road alone; the others below need their trains and presses back.
+    const movers = RACE_TRACK_IDS.map((id) => trackById(id).movers);
+    RACE_TRACK_IDS.forEach(standStill);
     for (const track of RACE_TRACK_IDS) {
       const laps = CAR_IDS.map((car) => bestLap(track, car));
       const mean = laps.reduce((a, b) => a + b, 0) / laps.length;
-      for (const l of laps) expect(Math.abs(l - mean) / mean).toBeLessThan(0.05);
+      for (const l of laps) expect(Math.abs(l - mean) / mean, track).toBeLessThan(0.05);
     }
+    RACE_TRACK_IDS.forEach((id, i) => ((trackById(id) as { movers: unknown }).movers = movers[i]));
   }, 120_000);
 });
 
@@ -51,8 +56,10 @@ describe('computer drivers', () => {
       const easy = mean('easy');
       const medium = mean('medium');
       const hard = mean('hard');
-      expect(hard, track).toBeLessThan(medium);
-      expect(medium, track).toBeLessThan(easy);
+      // A choice one can feel: hard is at least 7 % quicker than easy, medium clearly apart from both.
+      expect(easy / hard, `${track} ${easy} ${medium} ${hard}`).toBeGreaterThan(1.07);
+      expect(medium / hard, track).toBeGreaterThan(1.015);
+      expect(easy / medium, track).toBeGreaterThan(1.015);
     }
   }, 300_000);
 });
@@ -62,11 +69,12 @@ describe('two thumbs', () => {
   function thumbs(track: string, car: (typeof CAR_IDS)[number]): number {
     let r = startCountdown(newRace({ seed: 1, track, car, laps: 3, mode: 'time' }));
     for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
-    const t = trackById(track);
+    const main = trackById(track);
     const late: number[] = Array.from({ length: 12 }, () => 0);
     let wheel = 0;
-    for (let i = 0; i < 60 * 90 && r.phase !== 'finished'; i++) {
+    for (let i = 0; i < 60 * 130 && r.phase !== 'finished'; i++) {
       const c = r.cars[0]!;
+      const t = trackOn(main, c.way);
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
       const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;

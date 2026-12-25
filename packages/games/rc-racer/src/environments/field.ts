@@ -1,117 +1,151 @@
 import { layTrack } from '../plan';
-import { FIELD_BORDER } from './borders';
-import { FIELD_OLD } from './old/field';
-import { group, row } from './things';
-import type { Environment, Prop } from './types';
+import type { Vec2 } from '../track';
+import { FIELD_THIRD } from './old/third/field';
+import { fence, row } from './things';
+import type { BorderItem, Environment, Prop } from './types';
 
 /**
- * Field, an adventure along the brook: between the wheels of the tractor, over the water four ways (a leap from a log ramp, a
- * plank bridge, a ford and the hay wagon that stands in it) and round a bowl of straw (see docs/design/rc-racer.md §29).
+ * Field: the fastest and widest course. A long straight of beaten earth, twice as wide as anywhere else, with a tractor and its
+ * trailer trundling along it; a leap over the ditch at full speed; then suddenly the maize, taller than any car, and in it a maze: the
+ * way round is broad, two paths trodden through the stalks are short, narrow and full of surprises (see docs/design/rc-racer.md §34).
  */
-const TRACTOR = [11.4, 0.2, 15.2, 3.6] as const;
-const old = FIELD_OLD.props;
-const GREEN = 0x3f8a4a;
-/** A wheel whose axle runs along y, with a coloured hub. */
-const wheel = (x: number, y: number, size: number): Prop => ({ shape: 'wheel', x, y, w: size, d: size * 0.3, h: size, colour: 0x24272b });
+const MAIZE: readonly BorderItem[] = [
+  { shape: 'maize', w: 0.42, d: 0.42, h: 1.5, colours: [0x6f9a3f, 0x7ea648, 0x648d38], often: 3 },
+  { shape: 'maize', w: 0.38, d: 0.38, h: 1.25, colours: [0x86ab4c, 0x739c42], often: 1 }
+];
+/** The tractor goes up the straight on one side and comes back on the other. */
+const LAP: readonly Vec2[] = [[8, 2.6], [31, 2.6], [32.6, 3.6], [32.6, 5.4], [31, 6.4], [8, 6.4], [6.6, 5.4], [6.6, 3.6]];
+const GREEN = 0x3f7f3a;
+const TRACTOR: readonly Prop[] = [
+  { shape: 'box', x: 0.2, y: 0, z: 0.42, w: 1.2, d: 0.5, h: 0.5, colour: GREEN, look: 'gloss' },
+  { shape: 'box', x: 0.82, y: 0, z: 0.5, w: 0.05, d: 0.4, h: 0.34, colour: 0x24262b },
+  { shape: 'cylinder', x: 0.4, y: 0.16, z: 0.9, w: 0.08, d: 0.08, h: 0.5, colour: 0x24262b, look: 'metal' },
+  { shape: 'box', x: -0.55, y: 0, z: 0.9, w: 0.62, d: 0.64, h: 0.55, colour: 0x2f4655, look: 'glass' },
+  { shape: 'box', x: -0.55, y: 0, z: 1.44, w: 0.78, d: 0.78, h: 0.08, colour: GREEN, look: 'gloss' },
+  { shape: 'box', x: -0.5, y: 0, z: 0.4, w: 0.7, d: 0.6, h: 0.5, colour: GREEN, look: 'gloss' },
+  ...[-0.44, 0.44].flatMap((y): Prop[] => [
+    { shape: 'wheel', x: -0.5, y, w: 1, d: 0.26, h: 1, colour: 0x24262b },
+    { shape: 'wheel', x: 0.55, y: y * 0.85, w: 0.56, d: 0.18, h: 0.56, colour: 0x24262b }
+  ])
+];
+const TRAILER: readonly Prop[] = [
+  { shape: 'box', x: 0.95, y: 0, z: 0.34, w: 0.7, d: 0.08, h: 0.07, colour: 0x3b4046, look: 'metal' },
+  { shape: 'box', x: -0.1, y: 0, z: 0.36, w: 1.6, d: 1, h: 0.1, colour: 0x8f6a44, look: 'wood' },
+  ...[-0.5, 0.5].map((y): Prop => ({ shape: 'box', x: -0.1, y, z: 0.44, w: 1.6, d: 0.05, h: 0.3, colour: 0xb4442e, look: 'wood' })),
+  ...[-0.42, 0.42].flatMap((y) => [-0.55, 0.35].map((x): Prop => ({ shape: 'wheel', x, y: y * 1.2, w: 0.46, d: 0.14, h: 0.46, colour: 0x24262b }))),
+  ...[-0.55, 0, 0.5].map((x): Prop => ({ shape: 'bale', axis: 'y', x: x - 0.08, y: 0, z: 0.46, w: 0.5, d: 0.86, h: 0.5, colour: 0xe0c566 }))
+];
 
 export const FIELD: Environment = {
-  ...FIELD_OLD,
+  ...FIELD_THIRD,
   id: 'field',
-  area: { w: 24, d: 18, h: 0 },
-  colours: { ...FIELD_OLD.colours, surfaces: { ...FIELD_OLD.colours.surfaces, water: 0x5f9fb8 } },
+  area: { w: 40, d: 26.4, h: 0 },
   scatter: [
-    { kind: 'straw', count: 800, colour: 0xe3cc78 },
-    { kind: 'grass', count: 320, colour: 0xa3a852 },
-    { kind: 'stone', count: 120, colour: 0x9a8a70 }
+    { kind: 'straw', count: 1100, colour: 0xe3cc78 },
+    { kind: 'grass', count: 700, colour: 0xa3a852 },
+    { kind: 'stone', count: 160, colour: 0x9a8a70 }
   ],
   tracks: [
     layTrack({
-      id: 'field-3',
-      width: 1.9,
-      gates: 20,
-      pace: 0.87,
+      id: 'field-4',
+      width: 4,
+      gates: 32,
+      pace: 1.16,
       base: 'earth',
-      start: [6.6, 1.9],
+      layered: true,
+      verge: 1.6,
+      start: [10, 4.5],
       corners: [
-        [21.9, 1.9, 2.4],
-        [21.9, 15.9, 2.4],
-        [16, 15.9, 2.1],
-        [13, 6, 2],
-        [7.4, 6, 2],
-        [7.4, 15.9, 2.1],
-        [1.95, 15.9, 2.1],
-        [1.95, 1.9, 2.2]
+        [36.4, 4.5, 5],
+        [36.4, 22.8, 5],
+        [19.6, 22.8, 2.2],
+        [19.6, 17.4, 2.1],
+        [13.6, 17.4, 2.1],
+        [13.6, 22.8, 2.2],
+        [4, 22.8, 2.4],
+        [4, 15.2, 2.2],
+        [9.4, 12, 2],
+        [4, 9, 2],
+        [4, 4.5, 2.2]
       ],
-      heights: [
-        [[21.9, 7.8], 0], [[21.9, 9.8], 0.48], [[21.9, 9.8], 0],
-        [[15.12, 13], 0], [[14.7, 11.6], 0.24], [[14.28, 10.2], 0.24], [[13.86, 8.8], 0],
-        [[4, 15.9], 0], [[1.95, 12], 1], [[1.95, 9.3], 1], [[1.95, 8.6], 1.1], [[1.95, 8.6], 0]
-      ],
-      open: [[[21.9, 9.7], [21.9, 11.2], 0], [[14.85, 12.1], [14.1, 9.6], 0], [[1.95, 12], [1.95, 8.4], 0]],
-      pits: [[[21.9, 9.9], [21.9, 11]]],
-      // Right-hand bends: the outer side is on the left.
-      banks: [[[13.4, 7.5], [7.4, 8], 0.5]],
-      floors: [
-        [[21.9, 7.8], [21.9, 9.9], 'floor'], [[21.9, 14], [18.6, 15.9], 'mud'], [[15.12, 13], [13.86, 8.8], 'floor'], [[13.2, 6.9], [7.4, 8], 'earth'],
-        [[7.4, 9.9], [7.4, 11.4], 'water'], [[7.4, 12.2], [7.4, 13.6], 'mud'], [[4, 15.9], [1.95, 8.5], 'floor']
-      ],
-      obstacles: [[[17.8, 1.9], 0.12, 0.32]],
-      pads: [[[9.4, 1.9], 'turbo', 'rocket', 'spring'], [[21.9, 5.4], 'spikes', 'turbo', 'rocket'], [[10.2, 6], 'spring', 'tape', 'turbo'], [[5, 15.9], 'fan', 'bumper', 'oil']]
+      widths: [[[10, 4.5], 5.6], [[30, 4.5], 5.6], [[36.4, 13], 4.2], [[27, 22.8], 4.2], [[22.6, 22.8], 2.8], [[16.6, 17.4], 2.4], [[9, 22.8], 2.6], [[4, 18.6], 2.4], [[9, 12], 2.4], [[4.6, 4.5], 4]],
+      // A bank of earth in front of the ditch, a lower one behind it.
+      heights: [[[31.6, 22.8], 0], [[28.6, 22.8], 0.78], [[28.6, 22.8], 0], [[27.1, 22.8], 0], [[27.1, 22.8], 0.16], [[25, 22.8], 0]],
+      pits: [[[28.5, 22.8], [27.1, 22.8]]],
+      open: [[[4, 5.4], [36.4, 9], 0], [[36.4, 15], [36.2, 18.4], 0]],
+      floors: [[[36.4, 10], [36.4, 12.6], 'mud'], [[4, 14.4], [4.4, 14], 'mud']],
+      movers: [{ path: LAP, loop: true, period: 2900, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
+      pads: [[[14, 4.5], 'turbo', 'rocket', 'oil'], [[36.4, 16], 'spikes', 'turbo', 'rocket'], [[16.6, 17.4], 'tape', 'spring', 'turbo'], [[4, 19], 'fan', 'oil', 'bumper']],
+      ways: [
+        {
+          // Straight on through the stalks, over the roots.
+          instead: [2, 5],
+          corners: [[20.2, 22.8, 1.8], [17.6, 21, 1.8], [15, 22.8, 1.8]],
+          widths: [[[19, 21.8], 1.1], [[15, 22.6], 1.1], [[12.6, 22.8], 2.4]],
+          floors: [[[18.6, 21.7], [14.6, 22.8], 'mud']],
+          kicks: [[[17.9, 21.35], 0.9], [[16, 21.9], 0.9]]
+        },
+        {
+          // Past the scarecrow.
+          instead: [8, 8],
+          corners: [],
+          widths: [[[4, 13.6], 1.1], [[4, 10.6], 1.1]],
+          kicks: [[[4, 13.2], 0.9], [[4, 11.2], 0.9]],
+          floors: [[[4, 13.4], [4, 10.8], 'mud']]
+        }
+      ]
     })
   ],
   makeshift: {
-    border: FIELD_BORDER,
+    border: MAIZE,
     worn: true,
+    post: { shape: 'box', w: 0.12, d: 0.12, h: 2.2, colour: 0x8f6a44, look: 'wood' },
+    pennants: [0xe8772a, 0xf4f1ea, 0xe0b53a],
+    mark: 0xf4f1ea,
+    movers: [{ parts: [TRACTOR, [], TRAILER, []] }],
     decks: [
-      { from: [21.9, 7.8], to: [21.9, 9.9], look: 'boards', colour: 0x8f6a44, under: 'posts', ledge: 0.06, thick: 0.1, panel: 3 },
-      { from: [15.12, 13], to: [13.86, 8.8], look: 'boards', colour: 0xa8804e, under: 'posts', ledge: 0.03, thick: 0.07, panel: 3 },
-      { from: [13.4, 7.5], to: [7.4, 8], look: 'straw', colour: 0xd8bb58, under: 'solid', ledge: 0.04, panel: 9, rail: 0xe0c566, railLook: 'straw', railHeight: 0.24 },
-      { from: [4, 15.9], to: [1.95, 12.1], look: 'straw', colour: 0xe0c566, under: 'solid', ledge: 0.36, panel: 9 },
-      { from: [1.95, 12.1], to: [1.95, 8.4], look: 'boards', colour: 0x9a7248, under: 'none', ledge: 0.1, thick: 0.16, panel: 4 }
+      { from: [31.6, 22.8], to: [28.6, 22.8], look: 'earth', colour: 0x9a7448, under: 'solid', ledge: 0.4, panel: 400, bare: true },
+      { from: [27.1, 22.8], to: [25, 22.8], look: 'earth', colour: 0x9a7448, under: 'solid', ledge: 0.4, panel: 400, bare: true }
     ],
-    obstacles: [[{ shape: 'pumpkin', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.56, colour: 0xe8772a }]],
-    covers: [
-      {
-        // The tractor over the start straight: belly, bonnet, cab, exhaust, lamps.
-        rect: TRACTOR,
-        clearance: 1,
-        props: [
-          { shape: 'box', x: 13.2, y: 1.9, z: 1, w: 3.8, d: 0.9, h: 0.3, colour: 0x2f363b, look: 'metal' },
-          { shape: 'box', x: 14.3, y: 1.9, z: 1.28, w: 1.9, d: 1.1, h: 0.85, colour: GREEN, look: 'gloss' },
-          { shape: 'box', x: 15.26, y: 1.9, z: 1.36, w: 0.05, d: 0.9, h: 0.65, colour: 0x24272b, look: 'rubber' },
-          { shape: 'box', x: 12.5, y: 1.9, z: 1.28, w: 1.7, d: 1.4, h: 0.6, colour: GREEN, look: 'gloss' },
-          { shape: 'box', x: 12.4, y: 1.9, z: 1.88, w: 1.4, d: 1.3, h: 1.2, colour: 0x2c3a46, look: 'glass' },
-          { shape: 'box', x: 12.4, y: 1.9, z: 3.08, w: 1.7, d: 1.6, h: 0.13, colour: GREEN, look: 'gloss' },
-          { shape: 'cylinder', x: 14.4, y: 1.5, z: 2.1, w: 0.12, d: 0.12, h: 1, colour: 0x3b4248, look: 'metal' },
-          ...row(2, () => ({ shape: 'sphere', x: 15.26, y: 1.6, z: 1.9, w: 0.2, d: 0.2, h: 0.2, colour: 0xfff3c4, look: 'glow' }), 0, 0.6),
-          { shape: 'cylinder', axis: 'y', x: 12.4, y: 1.9, z: 1, w: 0.2, d: 3.2, h: 0.2, colour: 0x3b4248, look: 'metal' },
-          { shape: 'cylinder', axis: 'y', x: 14.6, y: 1.9, z: 1, w: 0.16, d: 3, h: 0.16, colour: 0x3b4248, look: 'metal' }
-        ]
-      }
-    ],
-    post: { shape: 'box', w: 0.07, d: 0.07, h: 1.4, colour: 0x8f6a44, look: 'wood' },
-    pennants: [0xe8772a, 0xf4f1ea, 0x7f9a3a, 0xc8382e],
-    mark: 0xf3e6c0
+    ways: [{ border: MAIZE }, { border: MAIZE }]
   },
   props: [
-    wheel(12.4, 0.42, 1.9), wheel(12.4, 3.38, 1.9), wheel(14.6, 0.46, 1.2), wheel(14.6, 3.34, 1.2),
-    // The brook through the whole field, stones on its banks.
-    { shape: 'box', x: 12, y: 10.6, w: 24, d: 1.3, h: 0.0005, colour: 0x5f9fb8, look: 'water' },
-    ...row(12, (i) => ({ shape: 'heap', x: 3.9 + (i > 5 ? 0.7 : 0) + (i > 8 ? 1.6 : 0), y: 9.8 + (i % 2) * 1.6, w: 0.5 + (i % 3) * 0.12, d: 0.4, h: 0.22, colour: [0x9a8a70, 0xa8a49a, 0x8f8c84][i % 3] as number, look: 'concrete' }), 1.35, 0).filter((p) => Math.abs(p.x - 7.4) > 1.5 && Math.abs(p.x - 14.4) > 1.7 && Math.abs(p.x - 21.9) > 1.6),
-    // Wheels, side rails and shaft of the hay wagon in the water.
-    ...[0.62, 3.28].flatMap((x) => [9.2, 11.4].flatMap((y): Prop[] => [
-      { shape: 'cylinder', axis: 'x', x, y, w: 0.2, d: 1, h: 1, colour: 0x8f6a44, look: 'wood' },
-      { shape: 'cylinder', axis: 'x', x, y, z: 0.36, w: 0.24, d: 0.28, h: 0.28, colour: 0xc8382e, look: 'gloss' }
-    ])),
-    // Maize, scarecrow, bales, pumpkins.
-    ...[0, 1, 2].flatMap((k) => row(8, (i) => ({ shape: 'maize', x: 16.6 + (k % 2) * 0.2, y: 4.8 + k * 0.7, w: 0.45, d: 0.45, h: 1.7 + ((i * 5 + k * 3) % 5) * 0.12, colour: [0x7f9a3a, 0x9aa84a, 0x8ca544][(i + k) % 3] as number }), 0.52, 0)),
-    ...group(old, [6.8, 3.8, 8.4, 4.2], [4.7, 5], 1.3),
-    { shape: 'bale', axis: 'x', x: 18.6, y: 13, w: 1.6, d: 1.5, h: 1.5, colour: 0xe0c566 },
-    { shape: 'bale', axis: 'y', x: 10.8, y: 13.2, w: 1.5, d: 1.5, h: 1.5, colour: 0xd8bb58 },
-    { shape: 'bale', axis: 'x', x: 11, y: 15.6, w: 1.6, d: 1.4, h: 1.4, colour: 0xe0c566 },
-    { shape: 'bale', axis: 'x', x: 4.7, y: 8, w: 1.5, d: 1.4, h: 1.4, colour: 0xd8bb58 },
-    { shape: 'pumpkin', x: 10.4, y: 4, w: 0.7, d: 0.7, h: 0.55, colour: 0xe8772a },
-    { shape: 'pumpkin', x: 11.2, y: 4.1, w: 0.5, d: 0.5, h: 0.4, colour: 0xd9952b },
-    { shape: 'pumpkin', x: 4.6, y: 13, w: 0.8, d: 0.8, h: 0.62, colour: 0xe8772a },
+    // The maize: rows and rows in every loop of the maze and behind it.
+    ...Array.from({ length: 330 }, (_, i): Prop => {
+      const x = 6 + (i % 22) * 0.66;
+      const y = 9 + Math.floor(i / 22) * 1.05;
+      return { shape: 'maize', x: x + ((i * 7) % 5) * 0.05, y: y + ((i * 11) % 7) * 0.05, w: 0.44, d: 0.44, h: 1.3 + ((i * 13) % 6) * 0.07, colour: [0x6f9a3f, 0x7ea648, 0x648d38][i % 3] as number };
+    }).filter(({ x, y }) => clear(x, y)),
+    // The ditch with its water and reeds.
+    { shape: 'box', x: 27.8, y: 22.8, w: 1.5, d: 7.4, h: 0.012, colour: 0x5a4330, look: 'mud' },
+    { shape: 'box', x: 27.8, y: 22.8, w: 1, d: 7.4, h: 0.018, colour: 0x5f9fb8, look: 'water' },
+    ...row(5, (i) => ({ shape: 'maize', x: 27.8 + (i % 2 ? 0.6 : -0.6), y: 18.7, w: 0.3, d: 0.3, h: 0.7, colour: 0x7f9a4a }), 0, 0.38),
+    // Roots across the two short ways.
+    ...[[17.9, 21.35, 0.7], [16, 21.9, -0.7], [4, 13.2, 0], [4, 11.2, 0]].map(([x, y, rot]): Prop => ({ shape: 'cylinder', axis: rot ? 'y' : 'x', x: x as number, y: y as number, z: -0.03, w: rot ? 0.1 : 1.1, d: rot ? 1 : 0.1, h: 0.1, colour: 0x7a5636, look: 'wood', rot: (rot as number) * -1 })),
+    // The scarecrow, bales, barn, windmill, fence.
+    { shape: 'box', x: 5.3, y: 12.1, w: 0.12, d: 0.12, h: 2.4, colour: 0x8f6a44, look: 'wood' },
+    { shape: 'box', x: 5.3, y: 12.1, z: 1.5, w: 0.96, d: 0.1, h: 0.1, colour: 0x8f6a44, look: 'wood' },
+    { shape: 'box', x: 5.3, y: 12.1, z: 1, w: 0.5, d: 0.3, h: 0.8, colour: 0x3f5f8c, look: 'fabric' },
+    { shape: 'sphere', x: 5.3, y: 12.1, z: 1.85, w: 0.5, d: 0.5, h: 0.5, colour: 0xe0c566, look: 'straw' },
+    { shape: 'cone', x: 5.3, y: 12.1, z: 2.26, w: 0.8, d: 0.8, h: 0.5, colour: 0x8a5a34, look: 'fabric' },
+    ...row(4, (i) => ({ shape: 'bale', axis: i % 2 ? 'x' : 'y', x: 24, y: 9.4 + (i % 2) * 2.4, w: 1.5, d: 1.5, h: 1.5, colour: i % 2 ? 0xe0c566 : 0xd8bb58 }), 2.1, 0),
+    { shape: 'box', x: 28.6, y: 15.4, w: 5, d: 3.6, h: 3, colour: 0xa83f2e, look: 'boards' },
+    { shape: 'box', x: 28.6, y: 14.4, z: 3.15, w: 2.6, d: 5.6, h: 0.16, colour: 0x5a4a42, look: 'wood', rot: Math.PI / 2, pitch: 0.55 },
+    { shape: 'box', x: 28.6, y: 16.4, z: 3.15, w: 2.6, d: 5.6, h: 0.16, colour: 0x5a4a42, look: 'wood', rot: -Math.PI / 2, pitch: 0.55 },
+    { shape: 'box', x: 28.6, y: 13.57, w: 1.8, d: 0.06, h: 2.2, colour: 0xf4f1ea, look: 'wood' },
+    ...fence(1, 26, 38, 'x')
   ]
 };
+
+/** Is a stalk clear of the roads through the maize? */
+function clear(x: number, y: number): boolean {
+  const roads: readonly (readonly [number, number, number, number, number])[] = [
+    [36, 22.8, 19.6, 22.8, 2.4], [19.6, 22.8, 19.6, 17.4, 1.75], [19.6, 17.4, 13.6, 17.4, 1.75], [13.6, 17.4, 13.6, 22.8, 1.75], [13.6, 22.8, 4, 22.8, 1.8], [4, 22.8, 4, 9, 1.75], [4, 15.2, 9.4, 12, 1.9], [9.4, 12, 4, 9, 1.9],
+    [19.6, 22.8, 17.6, 21, 1.1], [17.6, 21, 15.2, 22.8, 1.1], [5.4, 12.1, 6.8, 12.1, 0.7]
+  ];
+  return roads.every(([ax, ay, bx, by, r]) => {
+    const [ex, ey] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+    return Math.hypot(x - ax - ex * t, y - ay - ey * t) > r;
+  });
+}

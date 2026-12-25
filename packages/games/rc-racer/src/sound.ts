@@ -7,7 +7,7 @@ import { airborne, type BoosterKind } from './boosters';
 import { carSpec } from './cars';
 import { HZ } from './physics';
 import { COUNTDOWN_TICKS, hasFinished, playerOf, trackById, type CarState, type RaceState } from './rules';
-import { surfaceAt, windowOf, type SurfaceId } from './track';
+import { surfaceAt, trackOn, windowOf, type SurfaceId } from './track';
 
 export type SoundId =
   | 'count'
@@ -147,7 +147,7 @@ export function frameOf(before: RaceState, after: RaceState): SoundFrame {
     const rev = clamp(ahead / spec.topSpeed, 0, 1.4) * (airborne(c.boost) ? 1.15 : 1) + (c.boost.turbo > 0 ? 0.12 : 0);
     return { rev, load: quiet || (ahead < 0.05 && was < 0.05) ? 0 : clamp(0.45 + ((ahead - was) * HZ) / spec.accel, 0, 1), level: quiet || !moving ? 0 : at.level, pan: at.pan };
   });
-  const track = trackById(after.track);
+  const track = trackOn(trackById(after.track), after.cars[0]?.way);
   const speed = Math.hypot(me.vx, me.vy);
   const side = Math.abs(-me.vx * Math.sin(me.h) + me.vy * Math.cos(me.h));
   const grounded = !airborne(me.boost) && !((me.out ?? 0) > 0);
