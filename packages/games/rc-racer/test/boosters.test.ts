@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { curvatureAt, wantsBoost } from '../src/ai';
 import {
@@ -44,7 +44,7 @@ import {
 import { carSpec } from '../src/cars';
 import { DEFAULT_SURFACE, drive, DT, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceOptions, type RaceState } from '../src/rules';
-import { surfaceAt, type Segment } from '../src/track';
+import { surfaceAt, type CompiledTrack, type Segment } from '../src/track';
 
 /** A plain track without levels or gaps, so that only the boosters matter. */
 const HERE = 'kids-room-2';
@@ -177,7 +177,11 @@ describe('rockets', () => {
 });
 
 describe('pads in a race', () => {
-  const track = trackById(HERE);
+  let track: CompiledTrack;
+  // Not while the file loads: else mutation testing runs every test for every change in track.ts.
+  beforeEach(() => {
+    track = trackById(HERE);
+  });
 
   it('lie on the road, fully inside the barriers', () => {
     expect(track.pads.length).toBeGreaterThan(0);
@@ -241,7 +245,11 @@ describe('pads in a race', () => {
 });
 
 describe('boosters in a race', () => {
-  const track = trackById(HERE);
+  let track: CompiledTrack;
+  // Not while the file loads: else mutation testing runs every test for every change in track.ts.
+  beforeEach(() => {
+    track = trackById(HERE);
+  });
   const solo = (patch: Partial<CarState>, extra: Partial<RaceState> = {}) => {
     const s = toGo(raceHere({ seed: 3, opponents: 1, pickups: 'off' }));
     return { ...withCar(withCar(s, 0, patch), 1, { x: track.start.x - 2.5, y: track.start.y }), ...extra };

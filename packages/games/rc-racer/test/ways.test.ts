@@ -1,13 +1,13 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
 import { bounce, NO_BOOST } from '../src/boosters';
 import { CAR_IDS, carSpec } from '../src/cars';
 import { whereIs } from '../src/mishap';
-import { NO_INPUT } from '../src/physics';
+import { NO_INPUT, type CarBody } from '../src/physics';
 import { layTrack, type Plan } from '../src/plan';
 import { isValidState, progress, RACE_TRACK_IDS, step, trackById } from '../src/rules';
-import { compileTrack, groundVelocity, heightAt, levelAt, slopeAt, trackOn, wayAt, windowOf } from '../src/track';
+import { compileTrack, groundVelocity, heightAt, levelAt, slopeAt, trackOn, wayAt, windowOf, type CompiledTrack, type CompiledWay } from '../src/track';
 import { at, reference, started } from './drive';
 
 /** A rectangle of 12 × 6 m with a way across it, one metre wide. */
@@ -24,11 +24,19 @@ const plan: Plan = {
   pads: [[[6, 0], 'turbo', 'oil', 'rocket']],
   ways: [{ instead: [0, 1], corners: [[9, 0, 1.2], [9, 6, 1.2]], widths: [[[9, 2.4], 1], [[9, 3.6], 1]], floors: [[[9, 2.4], [9, 3.6], 'mud']], obstacles: [[[9, 3], 0, 0.1]] }]
 };
-const short = compileTrack(layTrack(plan));
-const way = short.ways[0]!;
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+let short: CompiledTrack;
+let way: CompiledWay;
+beforeEach(() => {
+  short = compileTrack(layTrack(plan));
+  way = short.ways[0]!;
+});
 
 describe('width that changes', () => {
-  const t = compileTrack(layTrack({ ...plan, ways: [], widths: [[[4, 0], 2], [[8, 0], 3], [[8, 6], 1.4]] }));
+  let t: CompiledTrack;
+  beforeEach(() => {
+    t = compileTrack(layTrack({ ...plan, ways: [], widths: [[[4, 0], 2], [[8, 0], 3], [[8, 6], 1.4]] }));
+  });
 
   it('goes from place to place without a jump, and gates, walls and pads go with it', () => {
     const near = (x: number, y: number) => t.centre.findIndex((c) => Math.hypot(c[0] - x, c[1] - y) < 0.06);
@@ -187,7 +195,10 @@ describe('coming off another way', () => {
 });
 
 describe('a road that crosses itself on the ground', () => {
-  const t = trackById('kids-room-4');
+  let t: CompiledTrack;
+  beforeEach(() => {
+    t = trackById('kids-room-4');
+  });
   it('has no barriers in the crossing, for whichever stretch a car is on', () => {
     const [x, y] = [13.4, 9.3];
     const near = t.walls.filter((w) => Math.hypot((w.ax + w.bx) / 2 - x, (w.ay + w.by) / 2 - y) < 0.9);
@@ -209,7 +220,10 @@ describe('a road that crosses itself on the ground', () => {
 });
 
 describe('gutters, currents, whirls and springs', () => {
-  const bent = compileTrack(layTrack({ ...plan, ways: [], pads: [], bowls: [[[5, 0], [9, 0], 0.4]], flows: [[[10, 6], [2, 6], -1.2]], whirls: [{ x: 12, y: 3, r: 1.2, spin: 2, pull: 1 }] }));
+  let bent: CompiledTrack;
+  beforeEach(() => {
+    bent = compileTrack(layTrack({ ...plan, ways: [], pads: [], bowls: [[[5, 0], [9, 0], 0.4]], flows: [[[10, 6], [2, 6], -1.2]], whirls: [{ x: 12, y: 3, r: 1.2, spin: 2, pull: 1 }] }));
+  });
 
   it('a gutter is flat in the middle and rises to both sides, steeper and steeper', () => {
     const i = bent.centre.findIndex((c) => Math.abs(c[0] - 7) < 0.06);
@@ -276,8 +290,12 @@ describe('gutters, currents, whirls and springs', () => {
 });
 
 describe('computer drivers and moving things', () => {
-  const t = trackById('factory-4');
-  const car = { x: t.centre[100]![0], y: t.centre[100]![1], h: Math.atan2(t.tangent[100]![1], t.tangent[100]![0]), vx: t.tangent[100]![0] * 5, vy: t.tangent[100]![1] * 5, w: 0, nextGate: t.gateSample.findIndex((s) => s > 100) };
+  let t: CompiledTrack;
+  let car: CarBody & { nextGate: number };
+  beforeEach(() => {
+    t = trackById('factory-4');
+    car = { x: t.centre[100]![0], y: t.centre[100]![1], h: Math.atan2(t.tangent[100]![1], t.tangent[100]![0]), vx: t.tangent[100]![0] * 5, vy: t.tangent[100]![1] * 5, w: 0, nextGate: t.gateSample.findIndex((s) => s > 100) };
+  });
   const thing = (sample: number, z = 0) => [{ x: t.path[sample]![0], y: t.path[sample]![1], z, dir: [1, 0] as const, v: [0, 0] as const, radius: 0.5 }];
 
   /** Something as wide as the road there. */
@@ -363,10 +381,15 @@ describe('beside two roads', () => {
 });
 
 describe('computer drivers in trouble', () => {
-  const t = trackById('garden-4');
-  const hill = t.obstacles[0]!;
+  let t: CompiledTrack;
+  let hill: CompiledTrack['obstacles'][number];
+  let nextGate: number;
   const spec = carSpec('buggy');
-  const nextGate = t.gateSample.findIndex((s) => s > hill.sample);
+  beforeEach(() => {
+    t = trackById('garden-4');
+    hill = t.obstacles[0]!;
+    nextGate = t.gateSample.findIndex((s) => s > hill.sample);
+  });
   /** In front of the molehill, `gap` m away from it and `side` m to its left, looking along the road (towards +x). */
   const before = (gap: number, side: number, vx = 0, h = 0) => ({ x: hill.x - hill.radius - spec.radius - gap, y: hill.y + side, h, vx, vy: 0, w: 0, nextGate });
 

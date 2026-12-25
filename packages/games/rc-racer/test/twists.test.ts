@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { curvatureAt } from '../src/ai';
 import { NO_BOOST, RAMP_LIFT, RAMP_MIN_SPEED, SPRING_VZ, takeOff } from '../src/boosters';
 import { CARS, carSpec } from '../src/cars';
 import { NO_INPUT } from '../src/physics';
-import { groundVelocity } from '../src/track';
+import { groundVelocity, type CompiledTrack } from '../src/track';
 import { reference } from './drive';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
 
@@ -17,10 +17,17 @@ const started = (track: string): RaceState => {
 const place = (s: RaceState, patch: Partial<CarState>): RaceState => ({ ...s, cars: [{ ...s.cars[0]!, ...patch }] });
 
 describe('ramps', () => {
-  const site = trackById('building-site-1');
-  const ramp = site.ramps[0]!;
-  const mid = [(ramp.edge.ax + ramp.edge.bx) / 2, (ramp.edge.ay + ramp.edge.by) / 2] as const;
-  const h = Math.atan2(ramp.dir[1], ramp.dir[0]);
+  let site: CompiledTrack;
+  let ramp: CompiledTrack['ramps'][number];
+  let mid: readonly [number, number];
+  let h: number;
+  // Not while the file loads: else mutation testing runs every test for every change in track.ts.
+  beforeEach(() => {
+    site = trackById('building-site-1');
+    ramp = site.ramps[0]!;
+    mid = [(ramp.edge.ax + ramp.edge.bx) / 2, (ramp.edge.ay + ramp.edge.by) / 2];
+    h = Math.atan2(ramp.dir[1], ramp.dir[0]);
+  });
   /** A car `behind` metres before the top edge, moving along the track at `v` (backwards if negative). */
   const at = (behind: number, v: number) =>
     place(started('building-site-1'), { x: mid[0] - ramp.dir[0] * behind, y: mid[1] - ramp.dir[1] * behind, h, vx: ramp.dir[0] * v, vy: ramp.dir[1] * v });
@@ -108,8 +115,13 @@ describe('narrowings', () => {
 });
 
 describe('conveyor belts', () => {
-  const t = trackById('factory-1');
-  const [along, across] = [t.belts[0]!, t.belts[1]!];
+  let t: CompiledTrack;
+  let along: CompiledTrack['belts'][number];
+  let across: CompiledTrack['belts'][number];
+  beforeEach(() => {
+    t = trackById('factory-1');
+    [along, across] = [t.belts[0]!, t.belts[1]!];
+  });
   const centreOf = (r: readonly number[]) => ({ x: (r[0]! + r[2]!) / 2, y: (r[1]! + r[3]!) / 2 });
 
   it('are moving ground exactly inside their rectangle', () => {

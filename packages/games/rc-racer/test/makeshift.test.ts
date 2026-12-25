@@ -1,15 +1,19 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { EDGE_DROP, NO_BOOST, tickBoost } from '../src/boosters';
 import { CARS } from '../src/cars';
 import { ENVIRONMENTS } from '../src/environments';
 import { borderOf, pick, placeOf } from '../src/gfx/makeshift';
 import { DT, NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
-import { compileTrack, heightAt, levelAt, slopeAt, type TrackDef } from '../src/track';
+import { compileTrack, heightAt, levelAt, slopeAt, type CompiledTrack, type TrackDef } from '../src/track';
 
 const KIDS = 'kids-room-2';
-const kids = trackById(KIDS);
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+let kids: CompiledTrack;
+beforeEach(() => {
+  kids = trackById(KIDS);
+});
 const made = TRACKS.filter((t) => t.pace !== undefined).map((t) => t.id);
 const widest = Math.max(...CARS.map((c) => c.radius));
 
@@ -123,7 +127,10 @@ describe('driving up and down', () => {
 });
 
 describe('things to drive around', () => {
-  const plush = kids.obstacles[0]!;
+  let plush: CompiledTrack['obstacles'][number];
+  beforeEach(() => {
+    plush = kids.obstacles[0]!;
+  });
 
   it('are solid from every side, at any speed (property)', () => {
     fc.assert(
@@ -172,12 +179,12 @@ describe('the line of the computer drivers', () => {
 });
 
 describe('makeshift tracks', () => {
-  const places = ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: trackById(def.id) })) : []));
+  const laid = () => ENVIRONMENTS.flatMap((env) => (env.makeshift ? env.tracks.map((def) => ({ env, make: env.makeshift!, def, t: trackById(def.id) })) : []));
 
   it('are wider and longer than the first tracks', () => {
-    expect(new Set(places.map((p) => p.def.id))).toEqual(new Set(made));
+    expect(new Set(laid().map((p) => p.def.id))).toEqual(new Set(made));
     for (const id of RACE_TRACK_IDS) expect(made).toContain(id);
-    for (const { def, t } of places) {
+    for (const { def, t } of laid()) {
       expect(def.width, def.id).toBeGreaterThanOrEqual(1.7);
       if (def.legacy) expect(def.pace, def.id).toBeLessThan(0.9);
       const long = t.centre.reduce((sum, c, i) => sum + Math.hypot(t.centre[(i + 1) % t.centre.length]![0] - c[0], t.centre[(i + 1) % t.centre.length]![1] - c[1]), 0);
@@ -186,7 +193,7 @@ describe('makeshift tracks', () => {
   });
 
   it('of the earlier layouts each offer something to jump off or climb and to drive around', () => {
-    for (const { def, make, t } of places.filter((p) => p.def.legacy)) {
+    for (const { def, make, t } of laid().filter((p) => p.def.legacy)) {
       expect(t.ramps.length + (t.hilly ? 1 : 0), def.id).toBeGreaterThan(0);
       expect(t.obstacles.length, def.id).toBeGreaterThan(0);
       // Every obstacle shows something, and nothing sticks out far beyond what a car touches.
@@ -204,7 +211,7 @@ describe('makeshift tracks', () => {
   });
 
   it('have slopes a car can climb and headroom under everything', () => {
-    for (const { def, make, t } of places) {
+    for (const { def, make, t } of laid()) {
       t.height.forEach((h, i) => {
         const [c, d] = [t.centre[i]!, t.centre[(i + 1) % t.centre.length]!];
         // Only the far end of a gap may rise like a wall.
@@ -227,7 +234,7 @@ describe('makeshift tracks', () => {
   });
 
   it('of the earlier layouts are lined with things on both sides: none on the road, no gap a car could aim for, a good mixture', () => {
-    for (const { def, make, t } of places.filter((p) => p.def.legacy)) {
+    for (const { def, make, t } of laid().filter((p) => p.def.legacy)) {
       const m = t.centre.length;
       const sides = [1, -1] as const;
       for (const side of sides) {

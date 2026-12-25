@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
 import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, setBack, TIP_TICKS, VERGE, whereIs } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
 import { layTrack } from '../src/plan';
 import { COUNTDOWN_TICKS, isValidState, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
 import { at, reference, started } from './drive';
-import { compileTrack, heightAt, levelAt, windowOf } from '../src/track';
+import { compileTrack, heightAt, levelAt, windowOf, type CompiledTrack } from '../src/track';
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
 
@@ -22,7 +22,11 @@ const plan = {
   banks: [[[12, 8], [6, 8], 0.5]] as const,
   pads: []
 };
-const road = compileTrack(layTrack(plan));
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+let road: CompiledTrack;
+beforeEach(() => {
+  road = compileTrack(layTrack(plan));
+});
 
 describe('a track laid from a drawing', () => {
   it('starts where it should, in the driving direction, with samples every 0.1 m and rounded bends', () => {
@@ -119,9 +123,13 @@ describe('rolling over', () => {
 const KIDS = 'kids-room-3';
 
 describe('in a race', () => {
-  const kids = trackById(KIDS);
-  // On the railway high above the floor, where both sides are open.
-  const bridge = kids.openLeft.findIndex((o, i) => o && kids.openRight[i]) + 12;
+  let kids: CompiledTrack;
+  /** On the railway high above the floor, where both sides are open. */
+  let bridge: number;
+  beforeEach(() => {
+    kids = trackById(KIDS);
+    bridge = kids.openLeft.findIndex((o, i) => o && kids.openRight[i]) + 12;
+  });
 
   it('a car that drives over an open edge falls, lies there and stands on the road again, a little behind', () => {
     let r = started(KIDS, at(KIDS, bridge, 0, 4, Math.PI / 2));

@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { NO_BOOST, OIL_TICKS, ROCKET_TICKS } from '../src/boosters';
 import { BACK_TICKS, MAX_FALLS, OUT_TICKS, TIP_TICKS } from '../src/mishap';
 import { NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, newRace, progress, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
+import type { CompiledTrack } from '../src/track';
 import { at, started } from './drive';
 
 /** Two crossings: the road above at sample `over`, below it at `under`. */
 const KIDS = 'kids-room-3';
-const kids = trackById(KIDS);
+// Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.
+let kids: CompiledTrack;
+beforeEach(() => {
+  kids = trackById(KIDS);
+});
 const over = 273;
 const under = 678;
 const duel = (a: Partial<CarState>, b: Partial<CarState>, extra: Partial<RaceState> = {}, track = KIDS): RaceState => {
@@ -223,10 +228,15 @@ describe('computer drivers and boosters', () => {
 });
 
 describe('a damaged save', () => {
-  const s = duel(at(KIDS, 40, 0, 1), at(KIDS, 60, 0, 1));
-  const b = kids.bounds;
+  let s: RaceState;
+  let b: CompiledTrack['bounds'];
+  let none: RaceState;
+  beforeEach(() => {
+    s = duel(at(KIDS, 40, 0, 1), at(KIDS, 60, 0, 1));
+    b = kids.bounds;
+    none = { ...s };
+  });
   const withCar = (o: object) => ({ ...s, cars: [{ ...player(s), ...o }, s.cars[1]!] });
-  const none = { ...s };
 
   it('is refused for a car with impossible values and accepted at the limits', () => {
     expect(isValidState(none)).toBe(true);
