@@ -2,17 +2,46 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
+import { FIGURES } from '../src/figures';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
-import { COUNTDOWN, type FlightState } from '../src/rules';
-import { createRcFlight, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
+import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
+import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
 import { aloft } from './fly';
 
 const mounted: GameInstance<FlightState>[] = [];
 afterEach(() => mounted.splice(0).forEach((m) => m.dispose()));
 
+/** An audio context that only counts: every node takes every connection and value. */
+function fakeAudio() {
+  const log = { made: 0, resumed: 0, suspended: 0, closed: 0, started: 0 };
+  const param = () => ({ value: 0, setTargetAtTime: () => undefined, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), detune: param(), pan: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: () => undefined, disconnect: () => undefined, start: () => void log.started++, stop: () => undefined });
+  class Context {
+    currentTime = 0;
+    sampleRate = 800;
+    state = 'running';
+    destination = node();
+    createGain = node;
+    createBiquadFilter = node;
+    createOscillator = node;
+    createBufferSource = node;
+    createStereoPanner = node;
+    createDynamicsCompressor = node;
+    createBuffer = (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) });
+    constructor() {
+      log.made++;
+    }
+    resume = () => Promise.resolve(void log.resumed++);
+    suspend = () => Promise.resolve(void log.suspended++);
+    close = () => Promise.resolve(void log.closed++);
+  }
+  return { log, ctor: Context as never };
+}
+
 function mount(slow = false) {
-  const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0 };
+  const sound = fakeAudio();
+  const calls = { renders: 0, cuts: 0, cameras: [] as string[], levels: [] as number[], disposed: 0, at: { x: 0, y: 0, ahead: true } };
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
   const renderer: FlightRenderer = {
@@ -22,10 +51,11 @@ function mount(slow = false) {
     setQuality: (q) => void calls.levels.push(q.resolution),
     setCamera: (m) => void calls.cameras.push(m),
     cut: () => void calls.cuts++,
+    where: () => calls.at,
     dispose: () => void calls.disposed++
   };
   const ctx = createTestContext(game as never);
-  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []), audio: sound.ctor });
   mounted.push(instance);
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -38,7 +68,7 @@ function mount(slow = false) {
   const q = <T extends HTMLElement = HTMLElement>(id: string) => ctx.context.root.querySelector<T>(`[data-testid="${id}"]`);
   const key = (type: 'keydown' | 'keyup', k: string) => q('stage')!.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
   const pointer = (type: string, id: number, x: number, y: number) => q('pad')!.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }));
-  return { ctx, calls, instance, frames, q, key, pointer, pending: () => queue.length };
+  return { ctx, sound: sound.log, calls, instance, frames, q, key, pointer, pending: () => queue.length };
 }
 const flying = (slow = false) => {
   const m = mount(slow);
@@ -70,10 +100,13 @@ describe('start', () => {
   it('uses and remembers the chosen help and stick direction', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });
+    m.q('menu-options')!.click();
     m.q('menu')!.querySelector<HTMLInputElement>('input[value="helped"]')!.click();
-    m.q<HTMLInputElement>('invert')!.click();
+    m.q('menu')!.querySelector<HTMLInputElement>('input[value="inverted"]')!.click();
+    m.q('menu-back')!.click();
+    expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('assist')).toBe('helped');
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3 });
     expect(m.ctx.preferences.get('invert')).toBe(true);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
@@ -97,6 +130,19 @@ describe('controls', () => {
     expect(s.throttle).toBeCloseTo(0.45 + 0.35, 1);
     m.frames(20);
     expect(m.instance.serialize().throttle).toBeCloseTo(s.throttle, 2);
+  });
+  it('leave the arrow keys to the page while nothing flies', () => {
+    const m = flying();
+    const taken = () => {
+      const e = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      m.q('stage')!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(taken()).toBe(true);
+    m.key('keydown', 'p');
+    expect(taken()).toBe(false);
+    m.q('end-flight')!.click();
+    expect(taken()).toBe(false);
   });
   it('fly with two thumbs at once; the lever stays where it was left', () => {
     const m = flying();
@@ -179,6 +225,189 @@ describe('pause, save and resume', () => {
   });
 });
 
+describe('timed flight', () => {
+  /** A timed flight right before its last gate. */
+  const almost = (): FlightState => {
+    const { course } = placeOf('bridges');
+    const g = course[course.length - 1]!;
+    const s = aloft({ p: [g.p[0] - Math.cos(g.h) * 6, g.p[1] - Math.sin(g.h) * 6, g.p[2]], h: g.h });
+    return { ...s, mode: 'timed', plane: 'glider', clock: 3000, gates: course.slice(1).map((_, i) => (i + 1) * 100) };
+  };
+  const go = (m: ReturnType<typeof mount>) => {
+    m.instance.restore(almost());
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60);
+  };
+  it('is chosen in the menu and shows gate, distance and time', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('menu-best')).toBeNull();
+    m.q('menu')!.querySelector<HTMLInputElement>('input[value="timed"]')!.click();
+    expect(m.q('menu-best')!.textContent).toContain('No time');
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 70);
+    expect(m.instance.serialize().mode).toBe('timed');
+    expect(m.q('hud-gate')!.textContent).toMatch(/^Gate 1\/13 · \d+ m$/);
+    expect(m.q('hud-clock')!.textContent).toBe('Time 0:01');
+  });
+  it('points to a gate out of view', () => {
+    const m = mount();
+    m.instance.restore(almost());
+    expect(m.q('pointer')!.hidden).toBe(true);
+    m.calls.at = { x: 2, y: 0, ahead: true };
+    m.q('camera')!.click();
+    expect(m.q('pointer')!.hidden).toBe(false);
+    expect(m.q('pointer')!.style.left).toBe('93%');
+    m.calls.at = { x: -0.2, y: 0, ahead: false };
+    m.q('camera')!.click();
+    expect(m.q('pointer')!.style.left).toBe('7%');
+  });
+  it('ends at the last gate: news first, results later, saved flight unchanged', async () => {
+    const m = mount();
+    go(m);
+    const s = m.instance.serialize();
+    expect(s).toMatchObject({ phase: 'finished', mode: 'timed' });
+    expect(m.ctx.results).toHaveLength(1);
+    expect(m.ctx.results[0]!.stats!.timeMs).toBe(Math.round((s.gates[12]! * 1000) / 60));
+    expect(m.q('banner')!.textContent).toBe(formatClock(s.gates[12]!));
+    await said();
+    expect(m.q('live')!.textContent).toContain('All gates flown');
+    const drawn = m.calls.renders;
+    m.frames(BANNER_SECONDS * 60 + 5);
+    expect(m.q('result')!.textContent).toContain('Your first time here');
+    expect(document.activeElement).toBe(m.q('again'));
+    expect(m.calls.renders).toBeGreaterThan(drawn + 60);
+    expect(m.instance.serialize()).toEqual(s);
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': s.gates[12] });
+  });
+  it('compares with the best time and keeps the better one', () => {
+    const m = mount();
+    go(m);
+    const first = m.instance.serialize().gates[12]!;
+    m.instance.restore({ ...almost(), clock: 4000 });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 200);
+    expect(m.q('result')!.textContent).toContain(`Your best time here: ${formatClock(first)}`);
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges@2/glider': first });
+  });
+});
+
+describe('race and stunt flying', () => {
+  const pick = (m: ReturnType<typeof mount>, value: string) => m.q('menu')!.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click();
+  it('a race is set up in the menu, tells the host its skill, and shows the place', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4, difficulty: 'easy' });
+    expect(m.q('choose-rivals')).toBeNull();
+    pick(m, 'race');
+    pick(m, '2');
+    pick(m, 'hard');
+    expect(m.ctx.difficulties.at(-1)).toBe('hard');
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 30);
+    expect(m.instance.serialize()).toMatchObject({ mode: 'race', skill: 'hard' });
+    expect(m.instance.serialize().rivals).toHaveLength(2);
+    expect(m.q('hud-place')!.textContent).toMatch(/^Place [123]\/3$/);
+  });
+  it('a finished race shows everybody and lets the others come home', () => {
+    const m = mount();
+    const { course } = placeOf('bridges');
+    const g = course[course.length - 1]!;
+    const r = newFlight({ seed: 2, mode: 'race', rivals: 1 });
+    const body = aloft({ p: [g.p[0] - Math.cos(g.h) * 6, g.p[1] - Math.sin(g.h) * 6, g.p[2]], h: g.h }).body;
+    const back = aloft({ p: [g.p[0], g.p[1] + 40, g.p[2] + 3], h: g.h }).body;
+    const gates = course.slice(1).map((_, i) => (i + 1) * 100);
+    m.instance.restore({ ...r, phase: 'flying', since: 900, clock: 3000, gates, body, rivals: [{ ...r.rivals[0]!, phase: 'flying', since: 900, gates, body: back }] });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60 + BANNER_SECONDS * 60);
+    expect(m.q('result-place')!.textContent).toBe('Place 1 of 2');
+    expect(m.q('table')!.textContent).toContain('still flying, gate 13');
+    expect(m.ctx.results[0]!.stats).toMatchObject({ place: 1, pilots: 2 });
+    m.q('to-menu')!.focus();
+    m.frames(400);
+    expect(m.q('table')!.textContent).not.toContain('still flying');
+    // The table was drawn anew; the focus stays on the button chosen.
+    expect(document.activeElement).toBe(m.q('to-menu'));
+  });
+  it('explains every figure on a page of its own', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('menu-figures')).toBeNull();
+    pick(m, 'stunt');
+    m.q('menu-figures')!.click();
+    expect(document.activeElement).toBe(m.q('menu-back'));
+    expect(m.q('figure-list')!.children).toHaveLength(FIGURES.length);
+    expect(m.q('figure-list')!.textContent).toContain('Loop: 10 points');
+    m.q('menu-back')!.click();
+    expect(document.activeElement).toBe(m.q('menu-figures'));
+  });
+  it('offers more help for stunt flying and explains what was recognised', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    pick(m, 'stunt');
+    m.q('use-helped')!.click();
+    expect(m.q('stunt-help')).toBeNull();
+    expect(m.instance.serialize()).toMatchObject({ mode: 'stunt', assist: 'helped' });
+    const { passages } = placeOf('bridges');
+    const p = passages[1]!.p;
+    m.instance.restore({ ...m.instance.serialize(), ...aloft({ p: [p[0] - 5, p[1], 6], assist: 'helped' }), mode: 'stunt' });
+    m.q('continue-flight')!.click();
+    m.frames(RESUME_SECONDS * 60 + 60);
+    expect(m.q('figure')!.textContent).toBe('Through the bridge: 8 points (figure 8)');
+    expect(m.q('hud-points')!.textContent).toBe('8 points');
+    await said();
+    expect(m.q('live')!.textContent).toBe('Through the bridge, 8 points');
+    m.key('keydown', 'p');
+    m.q('end-flight')!.click();
+    expect(m.q('figures')!.children).toHaveLength(1);
+    expect(m.ctx.results[0]!.stats).toMatchObject({ points: 8 });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'bridges/stunt': 8 });
+  });
+});
+
+describe('sound', () => {
+  it('is made by a press only, silenced by a pause, closed with the game', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.instance.restore(aloft());
+    expect(m.sound.made).toBe(0);
+    m.q('continue-flight')!.click();
+    expect(m.sound).toMatchObject({ made: 1, resumed: 1, suspended: 0 });
+    m.frames(RESUME_SECONDS * 60 + 30);
+    m.key('keydown', 'p');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(m.sound.suspended).toBe(1);
+    m.q('continue-flight')!.click();
+    expect(m.sound).toMatchObject({ made: 1, resumed: 2 });
+    m.instance.dispose();
+    expect(m.sound.closed).toBe(1);
+  });
+  it('is never made while it is off; M brings back the level before', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-options')!.click();
+    m.q('choose-sound')!.querySelector<HTMLInputElement>('input[value="off"]')!.click();
+    expect(m.ctx.preferences.get('sound')).toBe('off');
+    m.q('menu-back')!.click();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 30);
+    expect(m.sound.made).toBe(0);
+    m.key('keydown', 'm');
+    expect(m.ctx.preferences.get('sound')).toBe('normal');
+    expect(m.sound.made).toBe(1);
+    expect(m.q('sound')!.textContent).toBe('Sound: normal');
+    m.key('keydown', 'm');
+    expect(m.ctx.preferences.get('sound')).toBe('off');
+  });
+  it('is not needed: without Web Audio everything goes on', () => {
+    const m = mount();
+    const bare = createRcFlight(m.ctx.context, { audio: class { constructor() { throw new Error('none'); } } as never });
+    bare.newGame({ seed: 1 });
+    m.ctx.context.root.querySelectorAll<HTMLButtonElement>('[data-testid="start"]').forEach((b) => b.click());
+    expect(bare.serialize().phase).toBe('held');
+    bare.dispose();
+  });
+});
+
 describe('graphics', () => {
   it('steps down when frames come too slowly', () => {
     expect(flying(true).calls.levels).toContain(0.75);
@@ -194,4 +423,6 @@ describe('graphics', () => {
 it('formats time', () => {
   expect(formatTime(0)).toBe('0:00');
   expect(formatTime(60 * 75)).toBe('1:15');
+  expect(formatClock(60 * 75 + 30)).toBe('1:15.50');
+  expect(formatClock(1)).toBe('0:00.02');
 });

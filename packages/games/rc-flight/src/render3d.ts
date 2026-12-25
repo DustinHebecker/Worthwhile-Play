@@ -6,10 +6,11 @@
 import {
   ACESFilmicToneMapping, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
   HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
   WebGLRenderer, type BufferGeometry, type Material, type Object3D, type Texture
 } from 'three';
-import { Batch } from '@wp/scene3d/batch';
+import { ball, bar, Batch } from '@wp/scene3d/batch';
+import type { Gate } from './course';
 import { buildPlane } from './gfx/plane';
 import { addGround, addPilot, addPlants, addThings, smoothGround, sockAt } from './gfx/scenery';
 import { drawSky } from '@wp/scene3d/sky';
@@ -43,10 +44,21 @@ export interface Scenery {
   readonly throttle: number;
   readonly seconds: number;
   readonly wind: Vec3;
+  /** Other aircraft of a race, interpolated like the player's. */
+  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number }[];
+  /** Index of the next gate, with a course. */
+  readonly gate?: number;
+}
+/** A point in the picture: −1 … 1 from the middle to the right and to the top; `ahead` false = behind the camera. */
+export interface OnScreen {
+  readonly x: number;
+  readonly y: number;
+  readonly ahead: boolean;
 }
 export interface FlightRenderer {
   readonly canvas: HTMLCanvasElement;
   render(prev: Pose, cur: Pose, alpha: number, scenery: Scenery): void;
+  where(p: Vec3): OnScreen;
   resize(width: number, height: number): void;
   setQuality(q: RenderQuality): void;
   setCamera(mode: CameraMode): void;
@@ -60,7 +72,8 @@ export interface RendererOptions {
   readonly camera: CameraMode;
 }
 
-const PAINT = 0xd6452f;
+/** Computer pilots' colours; the HUD and the results name them by number. */
+export const RIVAL_COLOURS: readonly number[] = [0x7b5ea7, 0x2a9d8f, 0xf2c230];
 /** Where the light comes from. */
 const SUN = new Vector3(0.55, 0.75, 0.4).normalize();
 
@@ -189,8 +202,35 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   sock.position.set(sx, place.ground(sx, sy) + 3.9, -sy);
   scene.add(sock);
 
+  /* ---------- Gates: hoops under balloons. The next one is thick with arrows, the one after thin and plain. ---------- */
+  const hoop = (g: Gate, next: boolean): Group => {
+    const b = new Batch();
+    const [r, tube] = [g.r + (next ? 0.2 : 0.1), next ? 0.2 : 0.09];
+    // Local x is the direction of flight.
+    b.add(new TorusGeometry(r, tube, 10, rich ? 48 : 32), 'glow', next ? 0xff8a1f : 0xf4f4ee, { turn: [0, Math.PI / 2, 0] });
+    if (next)
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * 2 * Math.PI;
+        const at = [0, Math.sin(a) * r, Math.cos(a) * r] as const;
+        b.add(new ConeGeometry(0.42, 1.1, 4), 'glow', 0x1d2730, { at, turn: [0, 0, -Math.PI / 2] });
+      }
+    for (const side of [-0.5, 0.5]) {
+      const [y, z] = [Math.cos(side) * r, Math.sin(side) * r];
+      b.add(bar([0, y, z], [0, y + 1.5, z * 1.15], 0.02, 4), 'plain', 0xf2efe6);
+      b.add(ball(0.62, 14, 10), 'gloss', next ? 0xd6452f : 0xe8e4d8, { at: [0, y + 2.1, z * 1.15], scale: [1, 1.15, 1] });
+    }
+    const group = b.meshes(material);
+    group.traverse((o) => (o.castShadow = false));
+    group.position.set(g.p[0], g.p[2], -g.p[1]);
+    group.rotation.y = g.h;
+    group.visible = false;
+    scene.add(group);
+    return group;
+  };
+  let hoops: { readonly next: Group; readonly later: Group }[] = [];
+
   /* ---------- Aircraft ---------- */
-  const plane = buildPlane(spec, PAINT, material);
+  const plane = buildPlane(spec, spec.paint, material);
   plane.root.traverse((o) => (o.castShadow = true));
   plane.disc.castShadow = false;
   scene.add(plane.root);
@@ -200,6 +240,30 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   spot.rotation.x = -Math.PI / 2;
   spot.renderOrder = 2;
   scene.add(spot);
+
+  /* ---------- The others in a race ---------- */
+  const others: ReturnType<typeof buildPlane>[] = [];
+  const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
+    while (others.length < list.length) {
+      const o = buildPlane(spec, RIVAL_COLOURS[others.length % RIVAL_COLOURS.length]!, material);
+      o.root.traverse((x) => (x.castShadow = true));
+      o.disc.castShadow = false;
+      scene.add(o.root);
+      others.push(o);
+    }
+    others.forEach((o, i) => {
+      const r = list[i];
+      o.root.visible = r !== undefined;
+      if (!r) return;
+      // Set back after a mishap: a jump, not a flight there.
+      const jump = Math.hypot(r.cur.p[0] - r.prev.p[0], r.cur.p[1] - r.prev.p[1]) > 2;
+      const from = jump ? r.cur : r.prev;
+      o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
+      o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
+      o.propeller.rotation.x = calm ? 0.6 : spin + i;
+      o.disc.visible = r.throttle > 0;
+    });
+  };
 
   /* ---------- Camera ---------- */
   const camera = new PerspectiveCamera(62, 1, 0.08, 700);
@@ -257,6 +321,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       plane.propeller.rotation.x = calm ? 0.6 : spin;
       plane.disc.visible = s.throttle > 0;
+      drawOthers(s.others ?? [], alpha);
       const floor = floorAt(place, at.x, -at.z);
       const high = Math.max(0, at.y - floor);
       spot.position.set(at.x, floor + 0.06, at.z);
@@ -266,6 +331,12 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       if (!calm) bumps.offset.set(s.seconds * 0.02, s.seconds * 0.011);
       const blow = Math.hypot(s.wind[0], s.wind[1]);
       sock.rotation.set(0, Math.atan2(s.wind[1], s.wind[0]), -0.9 + Math.min(0.85, blow * 0.32), 'YXZ');
+
+      if (s.gate !== undefined && !hoops.length) hoops = place.course.map((g) => ({ next: hoop(g, true), later: hoop(g, false) }));
+      hoops.forEach((o, i) => {
+        o.next.visible = i === s.gate;
+        o.later.visible = s.gate !== undefined && i === s.gate + 1;
+      });
 
       const { f, u } = axesOf(cur.q);
       const nose = new Vector3(f[0], f[2], -f[1]);
@@ -322,6 +393,13 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       sun.target.position.set(Math.round((at.x + nose.x * 10) / texel) * texel, Math.round((floor + high * 0.4) / texel) * texel, Math.round((at.z + nose.z * 10) / texel) * texel);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 60);
       renderer.render(scene, camera);
+    },
+    where(p) {
+      camera.updateMatrixWorld();
+      const v = goal.set(p[0], p[2], -p[1]).applyMatrix4(camera.matrixWorldInverse);
+      const ahead = v.z < -0.1;
+      const tall = Math.tan((camera.fov * Math.PI) / 360) * Math.max(0.1, Math.abs(v.z));
+      return { x: v.x / (tall * camera.aspect), y: v.y / tall, ahead };
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

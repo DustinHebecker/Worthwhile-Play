@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: P0 (concept, flight model, flyable prototype) done (#192), in the catalogue as a preview (en/de). Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound in review. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)
@@ -31,8 +31,8 @@ left and right swapped when the aircraft comes towards one. That is hard, so the
 | Race (P2) | the same gates against 1–3 computer pilots, laps | player crosses the line |
 | Stunt (P2) | figures are recognised, named and scored | after the chosen time or by the player |
 
-**Gates** are flown through in order. Shape tells them apart, never colour alone: next gate = ring with an arrow, the one after = plain
-ring; an arrow at the edge of the picture and the distance in metres point to a gate out of view. A missed gate stays the next one;
+**Gates** are flown through in order. Shape tells them apart, never colour alone: next gate = thick hoop with dark points under red balloons, the one
+after = thin plain hoop; an arrow at the edge of the picture and the distance in metres point to a gate out of view. A missed gate stays the next one;
 there is no penalty beside the time lost.
 
 **Stunt scoring** must be explainable. A figure is recognised from the attitude's history (accumulated roll and pitch angle, height,
@@ -68,7 +68,7 @@ Six degrees of freedom at 60 Hz with two force steps per tick. World: x east, y 
   about 0.1 s instead of through moments of inertia — the main simplification.
 - **Tail** turns the nose into the airflow, **dihedral** rights a sideslip, a stalled wing drops on the lower side.
 - **Wind** is data of the place; gusts are sines whose phases come from the seed and whose time is the flight's clock.
-- Trainer: stall 6.3 m/s, cruise 11 m/s. Aircraft are data (`planes.ts`). Planned for P1: an aerobatic low-wing and a glider.
+- Trainer: stall 6.3 m/s, cruise 11 m/s. Aircraft are data (`planes.ts`), see §13.
 
 **Help** (`assisted`) moves the same control surfaces a player has; there is no second flight model.
 
@@ -103,7 +103,7 @@ view from behind is farther away and slower, propeller and ripples stand still. 
 
 ## 8. Save format
 
-`FlightState` version 1: seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
+`FlightState` version 3 (1: no gates, no running clock; 2: one aircraft, no figures; `migrateState` goes on with both as they were): seed, place, mode, aircraft, help, phase (`ready`, `held`, `flying`, `tumble`, `finished`), timer, clock, body
 (position, velocity, attitude, rates), throttle lever, ground contact, the last free spots, counts. Saved on pause, hidden page, after a
 mishap or landing and every 2 s. A restored flight is identical and paused; continuing counts down three seconds. Exact on the same
 browser engine, plausible elsewhere (`Math.sin` differs), as for RC-Racer.
@@ -132,3 +132,84 @@ gusts carry more information than a motor. A drone-like whine was rejected for R
 
 Textures, sky, batching and full screen are in `packages/scene3d` and serve both games (ADR 0023). Alike but not equal, and therefore
 still in each game: renderer set-up (materials, sky, quality steps), `keyOf`, automatic graphics.
+
+## 13. P1 as built (2026-12-24)
+
+| Aircraft | Character | Stall | Cruise | Bank with help | Course, computer pilot |
+| --- | --- | --- | --- | --- | --- |
+| Trainer | high wing, rights itself | 6.3 m/s | 11 m/s | 49° | 60 s |
+| Aerobat | low symmetric wing, strong motor, does not right itself | 6.4 | 13.5 | 60° | 48 s |
+| Glider | span 2 m, small motor, sinks little | 5.0 | 9 | 43° | 68 s |
+
+- **Times are kept per place and aircraft**, so no aircraft is the only sensible choice. Only flights through every gate count. The clock
+  starts with the throw and runs on during mishaps, which cost about 2.4 s and the way back.
+- **Course** (`course.ts`): gates with place, direction and radius; one counts when the middle of the aircraft goes through in its direction.
+  Between them runs a line whose bends are as round as circles. Trees keep away from it.
+- **Computer pilot** (`pilot.ts`): follows the line with the steady help and a player's sticks. In P1 it only tests courses (every aircraft,
+  no mishap) and will fly the races of P2.
+- **After the last gate** the time stands alone for 1.6 s, then results beside the aircraft, which circles over the field for 25 s.
+- **Menu**: mode and place with a picture drawn from the place's own data; aircraft and settings on pages of their own.
+- **Gamepad**: right stick flies, left stick moves the lever and the rudder, upper button changes the view; losing it pauses. Tested with
+  made-up gamepad data only, not with a real one.
+- **Tests per course**: room along the line, no bend tighter than 9 m, hoops touch nothing solid, flown by every aircraft.
+
+## 14. P2 as built (2026-12-24)
+
+**Race**
+- 1–3 computer pilots, same aircraft type for everybody, same gates as the timed flight, once through. It ends when the player is through the
+  last gate; the others fly on behind the results and the table follows.
+- Computer pilots get the steady help and a player's sticks (`flyTo`), see the same wind and have mishaps by the same rules. Skill changes only
+  the speed they hold (0.84 / 0.93 / 1.02 of the cruising speed); their line lies up to 0.8 m beside the course, drawn from the seed.
+  No catching up by gifts.
+- **Nobody gets stuck.** Aiming at a point of the line fails when it lies inside the tightest bend: the aircraft circles round it for ever
+  (2 of 675 pilots, found in review). After 11 s without a gate the pilot therefore flies an approach (`homeIn`): round a free circle that leads
+  into the gate's axis, then through. The course round the circle leads onto it from everywhere. Measured afterwards: 1 041 pilots in 347 races
+  and 1 095 starts from random places, headings and banks, none stuck; the slowest needed 50 s to its next gate.
+- Aircraft do not touch each other. At this scale contact would mostly be bad luck.
+- After two mishaps before the same gate an aircraft is set down half-way to it, the player's too, so that nobody gets stuck.
+- Of a race only the time is kept; it counts together with timed flights.
+- The first gate moved 7 m towards the start, so that four aircraft reach it. `PlaceDef.edition` is part of the key of best times: those from
+  before are not compared any more. Number and order of the gates are unchanged, so saved timed flights go on.
+
+**Stunt flying** (`figures.ts`)
+- Two minutes. Between two moments of calm flight (0.3 s nearly level) the turning is summed up: nose-up angle and roll angle. What comes near
+  to whole or half turns and was upside down is a figure. A bend is none.
+
+| Figure | Points | For it |
+| --- | --- | --- |
+| Loop / outside loop | 10 / 16 | +6 per further one |
+| Roll | 6 | +4 per further one |
+| Half loop up with half roll; half roll and half loop down | 12 | |
+| Inverted flight from 2 s | 4 | +2 per second, 8 at most |
+| Low pass under 2 m from 2 s | 3 | +1 per second, 8 at most |
+| Through or under a bridge | 8 | |
+
+- Kept height (3 m) and direction (23°) give 3 points each. From its third time a figure counts half.
+- The line in the picture, the live region and the results name the figure and every part of its points. Nothing is multiplied, nothing
+  taken away; a mishap ends only the figure under way.
+- With the help "Steady" no figure is possible except low passes and bridges; the menu says so and offers "Helped".
+- **Help page** in the menu of stunt flying: every figure with a drawing of its way, its points and how to fly it. The recipes for the six figures
+  in the air are flown by tests as they are written there.
+- Measured from the height and heading of the throw if a figure begins right after it (at first from height 0, so that a half loop down
+  counted as one up).
+- **Limits**: a roll to one side and back without a calm moment in between cancels out; stall turns and spins are not known.
+
+**Tests**: figures by numbers and flown by hand, bends and waves give none, points never fall (property); start line, ranking, set-down, race flown
+to the end; all pilots come home with every aircraft at every skill, and quicker skills are quicker (slow test).
+
+## 15. Sound as built (2026-12-25)
+
+- **All computed** with Web Audio, no recordings. `sound.ts` (pure) tells from two ticks what happened and how propellers and air sound;
+  `audio.ts` makes it audible. Rules and saves know nothing of it.
+- **Not a drone.** A propeller is noise that swells with every blade, with a soft hum under it, one per aircraft, wavering a little. Trainer: slow
+  soft flutter. Aerobat: growls when it pulls. Glider: mostly wind, a whistle, a whispering propeller. With the lever at zero the propeller
+  is silent in every aircraft.
+- **Air tells something**: louder and brighter with speed, louder close to a wall, a shudder in a stall.
+- **Others** are heard by side and distance, higher when coming and lower when going. In the view of the pilot on the ground the ears stand there, too.
+- **Events**: countdown, throw, gate, last gate, figure, landing, edge of the area, the three kinds of mishap. Hollow foam, nothing bursts.
+- **Never needed**: each has its text or picture.
+- **Off, quiet, normal (default), loud**: settings, a button under the picture and in the pause, M switches off and back. Only made after a press,
+  silent in menu, pause and on a hidden page, suspended then to save the battery.
+- **Measured** on rendered flights in Chromium: no sample clipped (highest peak 0.64 at "loud"); spectral flatness 0.43–0.81 for the ears with the
+  aircraft (RC-Racer's rejected motor: 0.02).
+- **Not checked**: how it sounds to a person and on a phone's speaker.

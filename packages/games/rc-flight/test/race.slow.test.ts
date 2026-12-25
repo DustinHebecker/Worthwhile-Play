@@ -1,0 +1,58 @@
+import { createRng } from '@wp/game-core';
+import { expect, it } from 'vitest';
+import type { Vec3 } from '../src/math';
+import { clearance } from '../src/place';
+import { SKILLS } from '../src/pilot';
+import { PLANE_IDS } from '../src/planes';
+import { launch, newFlight, placeOf, step, type FlightState, type Rival } from '../src/rules';
+import { aloft, CRUISE } from './fly';
+
+// The player circles high above, so that the race goes on until every computer pilot is home.
+it('every computer pilot comes home with every aircraft; quicker skills are quicker', () => {
+  const GATES = placeOf('bridges').course.length;
+  for (const plane of PLANE_IDS) {
+    const best = SKILLS.map((skill) => {
+      const times: number[] = [];
+      for (const seed of [1, 2, 3, 4]) {
+        let s: FlightState = { ...launch(newFlight({ seed, plane, skill, mode: 'race' }), 1), phase: 'flying', timer: 0, since: 9999, body: aloft({ p: [-20, -30, 34] }).body };
+        for (let i = 0; i < 180 * 60 && s.rivals.some((r) => r.gates.length < GATES); i++) s = step(s, { ...CRUISE, roll: 0.7 });
+        expect(s.rivals.map((r) => r.gates.length), `${plane} ${skill} ${seed}`).toEqual([GATES, GATES, GATES]);
+        times.push(...s.rivals.map((r) => r.gates[GATES - 1]!));
+      }
+      return times.sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
+    });
+    expect(best[0]).toBeGreaterThan(best[1]!);
+    expect(best[1]).toBeGreaterThan(best[2]!);
+  }
+}, 120_000);
+
+// Two of 675 pilots circled for ever around a point inside their tightest bend (found in the review of #194).
+it('no computer pilot gets stuck: the two races in which one did', () => {
+  for (const [skill, seed] of [['easy', 71271], ['hard', 102947]] as const) {
+    let s = launch(newFlight({ seed, plane: 'trainer', skill, mode: 'race' }));
+    for (let i = 0; i < 120 * 60 && s.rivals.some((r) => r.gates.length < 13); i++) s = step(s, { ...CRUISE, roll: 0.7 });
+    expect(s.rivals.map((r) => r.gates.length), `${skill} ${seed}`).toEqual([13, 13, 13]);
+  }
+}, 60_000);
+
+it('a computer pilot finds its gate from anywhere, with every aircraft', () => {
+  const place = placeOf('bridges');
+  const rng = createRng(77);
+  for (let n = 0; n < 45; n++) {
+    const base = newFlight({ seed: n, plane: PLANE_IDS[n % 3]!, skill: SKILLS[Math.floor(n / 3) % 3]!, mode: 'race' });
+    const rivals = base.rivals.map((r): Rival => {
+      let p: Vec3;
+      do p = [(rng.next() - 0.5) * 220, (rng.next() - 0.5) * 140, 2 + rng.next() * 44];
+      while (clearance(place, p) < 3);
+      const gates = rng.int(0, place.course.length - 1);
+      return { ...r, phase: 'flying', since: 900, air: 900, gates: Array.from({ length: gates }, (_, i) => 1990 + i - gates), body: aloft({ p, h: rng.next() * 6.28, bank: (rng.next() - 0.5) * 2 }).body };
+    });
+    let s: FlightState = { ...base, phase: 'flying', since: 9999, clock: 2000, body: aloft({ p: [-20, -30, 40] }).body, rivals };
+    const done = new Set<number>();
+    for (let i = 0; i < 90 * 60 && done.size < 3; i++) {
+      s = step(s, { ...CRUISE, roll: 0.7 });
+      s.rivals.forEach((r, k) => r.gates.length > rivals[k]!.gates.length && done.add(k));
+    }
+    expect(done.size, `${base.plane} ${base.skill} ${JSON.stringify(rivals.map((r) => [r.gates.length + 1, r.body.p]))}`).toBe(3);
+  }
+}, 120_000);

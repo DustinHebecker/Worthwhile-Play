@@ -1,0 +1,125 @@
+/** Computer pilot (pure): follows the course's line with the steady assistance and the sticks a player has. */
+import { gateAxis, lineOf, LINE_STEPS, type Gate } from './course';
+import { add, axesOf, clamp, dot, headingOf, length, scale, sub, wrapAngle, type Vec3 } from './math';
+import { HZ, STEADY_CLIMB, type Body, type Sticks } from './physics';
+import { clearance, wayFree, type PlaceDef } from './place';
+import type { PlaneSpec } from './planes';
+
+const lines = new WeakMap<PlaceDef, readonly Vec3[]>();
+export function courseLine(place: PlaceDef): readonly Vec3[] {
+  const known = lines.get(place);
+  if (known) return known;
+  const line = lineOf(place.start, place.course);
+  lines.set(place, line);
+  return line;
+}
+
+/** Seconds of flight the pilot looks ahead. */
+export const AHEAD = 0.85;
+
+export const SKILLS = ['easy', 'medium', 'hard'] as const;
+export type Skill = (typeof SKILLS)[number];
+/** Computer pilots differ in the speed they hold, as a share of the aircraft's cruising speed. Aircraft and air are the same. */
+export const PACE: Readonly<Record<Skill, number>> = { easy: 0.84, medium: 0.93, hard: 1.02 };
+
+/** The point to fly towards: ahead on the line (`side` m to the left of it), never far beyond the next gate. */
+export function aimOf(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number, side = 0): Vec3 {
+  const line = courseLine(place);
+  const end = Math.min(line.length - 1, (gate + 1) * LINE_STEPS);
+  let near = Math.max(0, gate * LINE_STEPS - LINE_STEPS / 2);
+  for (let i = near; i <= end; i++) if (length(sub(line[i]!, b.p)) < length(sub(line[near]!, b.p))) near = i;
+  let left = Math.max(6, length(b.v) * AHEAD);
+  let i = near;
+  while (i < Math.min(line.length - 1, end + LINE_STEPS / 2) && left > 0) {
+    left -= length(sub(line[i + 1]!, line[i]!));
+    i++;
+  }
+  const [p, q] = [line[Math.max(0, i - 1)]!, line[i]!];
+  const long = Math.max(1e-6, Math.hypot(q[0] - p[0], q[1] - p[1]));
+  return [q[0] - ((q[1] - p[1]) / long) * side, q[1] + ((q[0] - p[0]) / long) * side, q[2]];
+}
+
+/** Sticks towards a point, for the steady assistance. */
+export function flyTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
+  const way = sub(aim, b.p);
+  const flat = Math.max(1, Math.hypot(way[0], way[1]));
+  const course = length(b.v) > 2 ? Math.atan2(b.v[1], b.v[0]) : headingOf(axesOf(b.q));
+  const off = wrapAngle(Math.atan2(way[1], way[0]) - course);
+  // The bank whose bend leads to the point: v² / r = g · tan(bank), r from the chord.
+  const v = length(b.v);
+  const bank = Math.atan((2 * v * v * Math.sin(clamp(off, -1.5, 1.5))) / (9.81 * flat));
+  return { roll: clamp((-bank / s.bank) * 1.15, -1, 1), pitch: clamp(Math.atan2(way[2], flat) / STEADY_CLIMB, -1, 1), yaw: 0, throttle: v > s.cruise * 1.1 ? 0.05 : 0.4 };
+}
+
+/** Without a gate for this long the pilot has lost the line and starts a proper approach, ticks. Between two gates lie 8 s at most. */
+export const LOST = 11 * HZ;
+/** Radius of the approach circle, m: wider than the tightest bend of every aircraft. Ways from the circle to the gate to choose from, m. */
+const WIDE = 15;
+const RUN_INS = [18, 24, 30, 38] as const;
+const LEAD = 0.45;
+
+/** A circle that leads into the axis of a gate: whoever flies round it comes out in front of the gate in its direction. */
+interface Approach {
+  readonly at: Vec3;
+  /** 1 = anticlockwise. */
+  readonly turn: 1 | -1;
+  /** Height that is free all round, m. */
+  readonly z: number;
+  readonly run: number;
+}
+const approaches = new WeakMap<Gate, Approach>();
+/** Worked out when a gate is first missed: inside the area, free, with a way down to the gate that an aircraft can follow. */
+export function approachOf(place: PlaceDef, gate: number): Approach {
+  const g = place.course[gate]!;
+  const known = approaches.get(g);
+  if (known) return known;
+  const axis = gateAxis(g);
+  let best: Approach | undefined;
+  let least = Infinity;
+  for (const run of RUN_INS)
+    for (const turn of [1, -1] as const) {
+      const from = add(g.p, axis, -run);
+      const at: Vec3 = [from[0] - axis[1] * WIDE * turn, from[1] + axis[0] * WIDE * turn, g.p[2]];
+      const ring = Array.from({ length: 24 }, (_, k): Vec3 => [at[0] + Math.cos((k / 12) * Math.PI) * WIDE, at[1] + Math.sin((k / 12) * Math.PI) * WIDE, 0]);
+      const beyond = ring.reduce((m, p) => Math.max(m, Math.abs(p[0]) - place.half[0], Math.abs(p[1]) - place.half[1]), -99);
+      let z = g.p[2];
+      while (z < place.ceiling - 8 && ring.some((p) => clearance(place, [p[0], p[1], z]) < 2.5)) z += 1;
+      const down: Vec3 = [g.p[0] - from[0], g.p[1] - from[1], g.p[2] - z];
+      const long = length(down);
+      const blocked = wayFree(place, [from[0], from[1], z], scale(down, 1 / long), long, 1) ? 0 : 1;
+      const steep = Math.max(0, z - g.p[2] - run * 0.4);
+      const cost = Math.max(0, beyond + 8) * 100 + blocked * 60 + steep * 20 + z + run * 0.2;
+      if (cost < least) {
+        least = cost;
+        best = { at, turn, z, run };
+      }
+    }
+  approaches.set(g, best!);
+  return best!;
+}
+
+/** Where to fly from anywhere to get through the gate: round the approach circle until the gate lies ahead, then through. */
+export function homeIn(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number): Vec3 {
+  const g = place.course[gate]!;
+  const axis = gateAxis(g);
+  const way = sub(g.p, b.p);
+  const ahead = dot(way, axis);
+  const beside = Math.abs(way[0] * axis[1] - way[1] * axis[0]);
+  const speed = Math.max(1, length(b.v));
+  const c = approachOf(place, gate);
+  if (ahead > 0 && ahead < c.run + 12 && beside < 2.5 + ahead * 0.3 && dot(b.v, axis) / speed > 0.65) return add(g.p, axis, 3);
+  // Where it will be in a moment: rolling into a bend takes time.
+  const [x, y] = [b.p[0] + b.v[0] * LEAD - c.at[0], b.p[1] + b.v[1] * LEAD - c.at[1]];
+  const d = Math.max(0.1, Math.hypot(x, y));
+  // Course along the circle, turned towards it from outside and away from its middle from inside: from everywhere it leads onto it.
+  const off = Math.atan((d - WIDE) / 7);
+  const course = Math.atan2(y, x) + c.turn * (Math.PI / 2 + off);
+  return [b.p[0] + Math.cos(course) * 10, b.p[1] + Math.sin(course) * 10, b.p[2] + clamp(c.z - b.p[2], -4, 4)];
+}
+
+/** What a computer pilot does with the sticks. `clock` and `gates` tell how long the last gate is ago, `since` the last throw. */
+export function steer(place: PlaceDef, s: PlaneSpec, f: { readonly body: Body; readonly gates: readonly number[]; readonly since: number }, clock: number, side = 0): Sticks {
+  const gate = f.gates.length;
+  const lost = Math.min(clock - (f.gates[gate - 1] ?? 0), f.since) > LOST;
+  return flyTo(s, f.body, lost ? homeIn(place, f.body, gate) : aimOf(place, f.body, gate, side));
+}

@@ -17,42 +17,97 @@
 .wp-rcf__panel p {
   margin: 0;
 }
-.wp-rcf__place {
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--wp-border);
-  border-radius: var(--wp-radius);
-  background: var(--wp-surface);
-}
 .wp-rcf__choices {
   display: grid;
-  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.wp-rcf__choices legend {
-  font-weight: 700;
-  padding: 0 0 0.3rem;
+.wp-rcf__choices.is-small {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
-.wp-rcf__choice,
-.wp-rcf__check {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  min-block-size: 44px;
-  cursor: pointer;
+.wp-rcf__choices legend {
+  padding: 0 0 0.3rem;
+  font-weight: 700;
 }
 .wp-rcf__choice {
-  padding: 0.5rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 44px;
+  overflow: hidden;
   border: 1px solid var(--wp-border);
   border-radius: var(--wp-radius);
   background: var(--wp-surface);
+  cursor: pointer;
 }
 .wp-rcf__choice:has(input:checked) {
-  outline: 2px solid var(--wp-focus);
+  border-color: var(--wp-accent);
+  box-shadow: 0 0 0 2px var(--wp-accent);
 }
-.wp-rcf__choice small {
+.wp-rcf__choice:has(input:focus-visible) {
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 3px;
+}
+.wp-rcf__label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex: 1;
+  padding: 0.5rem 0.8rem;
+}
+.wp-rcf__choice small,
+.wp-rcf__sub small {
   display: block;
+  font-weight: 400;
+}
+.wp-rcf__picture {
+  display: block;
+  background: color-mix(in srgb, #9fc3e6 45%, var(--wp-surface));
+}
+.wp-rcf__picture svg {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 13rem;
+}
+.wp-rcf__subs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+}
+.wp-rcf__sub {
+  text-align: start;
+}
+.wp-rcf__best:empty {
+  display: none;
+}
+.wp-rcf__pointer {
+  position: absolute;
+  inline-size: 48px;
+  block-size: 48px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #1d2730;
+  border-radius: 50%;
+  background: #ff8a1f;
+  color: #1d2730;
+  font-size: 1.5rem;
+  line-height: 1;
+  pointer-events: none;
+}
+.wp-rcf__banner {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcf__time {
+  font-size: 1.3rem;
+}
+/* Results beside the aircraft that circles on. */
+.wp-rcf__overlay.is-aside {
+  justify-items: end;
+  background: none;
 }
 .wp-rcf__honest {
   font-size: 0.9rem;
@@ -256,4 +311,72 @@
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+.wp-rcf__extra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: center;
+  gap: 0.7rem;
+}
+.wp-rcf__extra .wp-rcf__choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+.wp-rcf__extra .wp-rcf__choice {
+  flex: 1 0 auto;
+}
+/* A recognised figure, below the HUD and away from thumbs and aircraft. */
+.wp-rcf__figure {
+  position: absolute;
+  inset-block-start: 22%;
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: min(34rem, 90%);
+  margin-inline: auto;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid var(--wp-text);
+  border-radius: var(--wp-radius);
+  background: color-mix(in srgb, var(--wp-surface) 92%, transparent);
+  color: var(--wp-text);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+.wp-rcf__table {
+  max-block-size: 11rem;
+  margin: 0;
+  padding-inline-start: 1.6rem;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.wp-rcf__table .is-you {
+  font-weight: 700;
+}
+.wp-rcf__figures {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-rcf__figures li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.wp-rcf__figures small {
+  display: block;
+  font-size: 0.95em;
+}
+.wp-rcf__way {
+  flex: none;
+  inline-size: 6.5rem;
+  color: var(--wp-accent);
+}
+.wp-rcf__way svg {
+  display: block;
 }
