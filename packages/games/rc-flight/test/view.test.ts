@@ -476,6 +476,23 @@ describe('sound', () => {
     m.instance.dispose();
     expect(m.sound.closed).toBe(1);
   });
+  it('the menu shows the text of the chosen card once, and each card brings its own for screen readers', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('about-place')!.textContent).toContain('Three bridges');
+    m.q('choose-place')!.querySelector<HTMLInputElement>('input[value="cliff"]')!.click();
+    expect(m.q('about-place')!.textContent).toContain('gulls');
+    expect(m.q('about-place')!.getAttribute('aria-hidden')).toBe('true');
+    m.q('choose-mode')!.querySelector<HTMLInputElement>('input[value="race"]')!.click();
+    expect(m.q('about-mode')!.textContent).toContain('computer pilots');
+    for (const label of m.q('choose-place')!.querySelectorAll('label')) expect(label.querySelector('small')!.textContent!.length).toBeGreaterThan(20);
+    m.q('menu-planes')!.click();
+    expect(m.q('about-plane')!.textContent).toContain('High wing');
+    m.q('choose-plane')!.querySelector<HTMLInputElement>('input[value="glider"]')!.click();
+    expect(m.q('about-plane')!.textContent).not.toContain('High wing');
+    // Text, way back and start stay together in the bar at the lower edge.
+    expect(m.q('about-plane')!.parentElement).toBe(m.q('start')!.closest('.wp-rcf__bar'));
+  });
   it('is never made while it is off; M brings back the level before', () => {
     const m = mount();
     m.instance.newGame({ seed: 4 });

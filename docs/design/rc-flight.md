@@ -371,3 +371,11 @@ the others; the ones that hover (after F-35B, V-22 and XFV-1) need an addition t
 - `PlaceDef.stone` is the colour of steep ground; the menu picture now takes the slope in both directions.
 - **Hovering stops in half the way** (from the review of #207): the thrust turns up in 1.7 s, the aircraft may lean back more, and doors and flaps brake while it turns. `liftjet` stands after
   about 24 m instead of 45 and rises 1 m instead of 6.
+
+## 25. A menu that stays short (2026-12-25)
+
+With five of ten places and fifteen aircraft the first page had grown to two and a half phone screens above the button to start.
+
+- **Cards show a picture and a title**, two in a row on a phone, four on a wide screen. The text of the chosen card stands once below them; each card keeps its own for screen readers.
+- **The button to start stays in view** in a bar at the lower edge; on the page of aircraft the text of the chosen one and the way back are in it too. Sideways on a phone they stand side by side.
+- Place and mode stay on the first page (owner's hint from RC-Racer). What gets the keyboard's focus is scrolled clear of the bar.

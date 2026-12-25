@@ -74,17 +74,70 @@
   object-fit: cover;
   max-block-size: 13rem;
 }
-/* On a narrow screen pictures stand beside their text, so that the button to start stays near. */
-@media (max-width: 32rem) {
-  .wp-rcf__choice:has(.wp-rcf__picture) {
-    flex-direction: row;
+/* Cards show their title; the text of the chosen one stands once below them (screen readers hear each card's own). */
+.wp-rcf__choices:not(.is-small) {
+  grid-template-columns: repeat(auto-fill, minmax(max(8.5rem, 23%), 1fr));
+}
+.wp-rcf__choices:not(.is-small) .wp-rcf__label {
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.wp-rcf__choices .wp-rcf__label small {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wp-rcf__choice {
+  position: relative;
+}
+.wp-rcf__choice input {
+  flex: none;
+  scroll-margin-block: 9rem;
+}
+.wp-rcf__picture :is(svg, img) {
+  aspect-ratio: 2 / 1;
+}
+.wp-rcf__menu .wp-rcf__told {
+  margin-block-start: -0.4rem;
+  min-block-size: 3em;
+}
+.wp-rcf__menu [data-testid='about-mode'] {
+  min-block-size: 1.5em;
+}
+/* What gets the keyboard's focus is not hidden behind the bar. */
+.wp-rcf__menu .wp-rcf__sub {
+  scroll-margin-block: 9rem;
+}
+.wp-rcf__bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.6rem max(0.6rem, env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--wp-border);
+  background: var(--wp-bg);
+}
+.wp-rcf__bar .wp-rcf__told {
+  margin: 0;
+}
+.wp-rcf__bar .wp-rcf__primary {
+  flex: 1;
+}
+/* A phone held sideways: text and buttons side by side. */
+@media (max-height: 30rem) and (min-width: 34rem) {
+  .wp-rcf__bar:has(.wp-rcf__told) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
   }
-  .wp-rcf__choice .wp-rcf__picture {
-    flex: 0 0 36%;
-  }
-  .wp-rcf__picture :is(svg, img) {
-    block-size: 100%;
-    min-block-size: 5rem;
+  .wp-rcf__bar .wp-rcf__told {
+    min-block-size: 0;
+    font-size: 0.9rem;
   }
 }
 .wp-rcf__subs {
