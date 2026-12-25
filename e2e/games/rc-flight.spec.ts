@@ -97,8 +97,16 @@ test('an aircraft stops in the air by its button and still hovers after a reload
   expect(height).toBeGreaterThanOrEqual(44);
   await id(page, 'device').click();
   await id(page, 'stage').press('p');
-  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
-  const paused = await flight(page);
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  // The button saves too: wait until the pause is what is stored.
+  let paused: SavedFlight | undefined;
+  await expect
+    .poll(async () => {
+      const before = paused?.tick;
+      paused = await flight(page);
+      return paused !== undefined && paused.tick === before;
+    }, { intervals: [1000] })
+    .toBe(true);
   expect(paused).toMatchObject({ plane: 'liftjet', on: true });
   await page.reload();
   await page.getByTestId('continue').click();

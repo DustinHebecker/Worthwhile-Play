@@ -257,9 +257,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     announce(live, t('button.assist', { name: t(`assist.${state.assist}`) }));
     renderAll();
   };
+  /** What the aircraft's own button does now; nothing while the clock stands. */
+  const deviceNow = () => (paused || inMenu || count() > 0 ? null : deviceOf(state));
   /** The aircraft's own button. Hovering begins with the lever where it holds the height. */
   function useDevice(): void {
-    const device = paused || inMenu ? null : deviceOf(state);
+    const device = deviceNow();
     if (!device) return;
     state = switched(state);
     if (device === 'hover') {
@@ -435,7 +437,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const renderHud = () => {
     put(speedEl, t('hud.speed', { value: Math.round(length(state.body.v) * 3.6) }));
     put(heightEl, t('hud.height', { value: Math.round(heightOf(state)) }));
-    const device = paused ? null : deviceOf(state);
+    const device = deviceNow();
     deviceBtn.hidden = !device;
     if (device) put(deviceBtn, t(`device.${device}`));
     const { tank, hover } = planeOf(state.plane);
