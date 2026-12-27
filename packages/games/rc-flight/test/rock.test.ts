@@ -67,7 +67,7 @@ describe('distance to the rock', () => {
     const near = nearRock(slope, [0, 0, 22])!;
     expect(near.d).toBeCloseTo(Math.SQRT2, 5);
     near.normal.forEach((c, i) => expect(c).toBeCloseTo([-Math.SQRT1_2, 0, Math.SQRT1_2][i]!, 5));
-    const rising = rockOf([20, 20], (x, y) => 10 + 2 * y, (x, y) => 60 - 3 * y);
+    const rising = rockOf([20, 20], (_x, y) => 10 + 2 * y, (_x, y) => 60 - 3 * y);
     const n = nearRock(rising, [1, 2, 60])!.normal;
     [0, 3, 1].forEach((c, i) => expect(n[i]).toBeCloseTo(c / Math.sqrt(10), 5));
     const m = nearRock(rising, [1, 2, 9])!.normal;
