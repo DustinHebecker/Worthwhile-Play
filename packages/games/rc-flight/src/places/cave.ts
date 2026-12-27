@@ -45,9 +45,11 @@ export const PASSAGES: readonly Passage[] = [
 export const SHAFT = { x: 6, y: 30, r: 12 } as const;
 export const HILL = { a: 154, b: 116, high: 50 } as const;
 
+/** As Math.hypot, but many times as fast: it is asked for some hundred thousand times when the hill is made. */
+const far = (a: number, b: number): number => Math.sqrt(a * a + b * b);
 /** Top of the hill. */
 export function over(x: number, y: number): number {
-  const e = Math.hypot(x / HILL.a, y / HILL.b) + 0.035 * rough(x * 0.5, y * 0.5);
+  const e = far(x / HILL.a, y / HILL.b) + 0.035 * rough(x * 0.5, y * 0.5);
   // Steep at its foot, so that the caves come out through a short way.
   return HILL.high * (0.45 * smooth((1 - e) * 5.5) + 0.55 * smooth((1 - e) * 1.7)) + (e < 1 ? 2 * rough(x, y) * smooth((1 - e) * 3) : 0);
 }
@@ -57,7 +59,7 @@ export function under(x: number, y: number): number {
   const bump = rough(x * 1.7, y * 1.7);
   let z = 0;
   for (const h of Object.values(HALLS)) {
-    const e = Math.hypot((x - h.x) / h.a, (y - h.y) / h.b);
+    const e = far((x - h.x) / h.a, (y - h.y) / h.b);
     z = Math.max(z, round((1 - e) * Math.min(h.a, h.b) + bump * 0.9, Math.min(h.a, h.b), h.high + bump * 0.8));
   }
   for (const [line, wide, high] of PASSAGES)
@@ -65,10 +67,10 @@ export function under(x: number, y: number): number {
       const [[ax, ay], [bx, by]] = [line[i]!, line[i + 1]!];
       const [ux, uy] = [bx - ax, by - ay];
       const t = clamp(((x - ax) * ux + (y - ay) * uy) / (ux * ux + uy * uy), 0, 1);
-      z = Math.max(z, round(wide - Math.hypot(x - ax - ux * t, y - ay - uy * t) + bump * 0.6, wide, high + bump * 0.5));
+      z = Math.max(z, round(wide - far(x - ax - ux * t, y - ay - uy * t) + bump * 0.6, wide, high + bump * 0.5));
     }
   // The shaft: its walls lead up to the open.
-  const out = Math.hypot(x - SHAFT.x, y - SHAFT.y) - SHAFT.r - bump * 0.6;
+  const out = far(x - SHAFT.x, y - SHAFT.y) - SHAFT.r - bump * 0.6;
   return out < 3 ? Math.max(z, z + (over(x, y) + 40 - z) * clamp(1 - out / 3, 0, 1)) : z;
 }
 export const HALF = [214, 180] as const;

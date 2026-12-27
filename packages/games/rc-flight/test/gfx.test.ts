@@ -1,8 +1,8 @@
-import { Box3, Mesh, MeshBasicMaterial, type Group } from 'three';
+import { Box3, Mesh, MeshBasicMaterial, type BufferGeometry, type Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
-import { addGround, addPilot, addPlants, addRock, addStrips, addThings } from '../src/gfx/scenery';
+import { addGround, addPilot, addPlants, addRock, addStrips, addThings, sortSunlit } from '../src/gfx/scenery';
 import { length, sub, type Vec3 } from '../src/math';
 import { distanceTo } from '../src/solids';
 import { PLACE_IDS, placeOf } from '../src/rules';
@@ -46,6 +46,29 @@ describe('scenery', () => {
       });
     }
   });
+});
+
+it('the sun reaches only what is not under rock, and no triangle is lost in sorting', () => {
+  const cave = placeOf('cave');
+  const box = (x: number, y: number, z: number) => ({ look: 'plaster', colour: 0xffffff, solid: { kind: 'box', at: [x, y, z], half: [0.5, 0.5, 0.5] } }) as const;
+  const dark = [box(-80, -26, 4), box(90, 30, 6)];
+  const lit = [box(-190, 0, 2), box(-20, -20, 80), box(6, 30, 8)];
+  const mesh = (things: Parameters<typeof addThings>[1]) => {
+    let g: BufferGeometry | undefined;
+    built((b) => addThings(b, things, false)).traverse((o) => void (o instanceof Mesh && (g = o.geometry as BufferGeometry)));
+    return g!;
+  };
+  const g = mesh([dark[0]!, lit[0]!, dark[1]!, lit[1]!, lit[2]!]);
+  const sum = (a: ArrayLike<number>) => Array.from(a).reduce((s, v) => s + v, 0);
+  const before = Object.values(g.attributes).map((a) => sum(a.array));
+  const count = sortSunlit(g, cave);
+  expect(count).toBe(3 * 36);
+  expect(Object.values(g.attributes).map((a) => sum(a.array))).toEqual(before.map((v) => expect.closeTo(v, 1)));
+  // Whole triangles, in their old order: first the three in the open.
+  expect(Array.from(g.getAttribute('position').array.slice(0, count * 3))).toEqual(Array.from(mesh(lit).getAttribute('position').array));
+  expect(Array.from(g.getAttribute('normal').array.slice(count * 3))).toEqual(Array.from(mesh(dark).getAttribute('normal').array));
+  const other = mesh(dark);
+  expect(sortSunlit(other, placeOf('halls'))).toBe(other.getAttribute('position').count);
 });
 
 it('the leaves of a palm hang about the ball one can hit', () => {

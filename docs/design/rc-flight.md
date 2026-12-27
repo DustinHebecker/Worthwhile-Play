@@ -504,6 +504,8 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Halls**: dripstones with a small train, a lake below an opening to the sky, crystals, a southern hall. Passages of 20 to 22 m join them; four mouths lead outside.
 - **Light**: 23 lamps on posts, 13 coloured ones, daylight at the mouths and below the shaft. It is worked into the colours once (`lightAt`, `dim`), so it costs nothing in flight. What no lamp
   reaches keeps a fifth of the light: walls can always be seen. Inside, the exposure goes up a little and the haze goes away. Aircraft and hoops stay bright.
+- **No sun under the rock**: the shadow map covers only 52 m around the aircraft, beyond it the sun shone on the floor (found in the review of #222). What lies under the rock is drawn with the
+  same materials without that light (`sortSunlit`), in every quality.
 - **The way out**: green arrows on both walls of the passages that lead outside (shape and place tell it, not colour alone).
 - **No wind inside.** The course of 15 gates leads through all halls but one side passage and out in the north; 14 aircraft are offered.
 - **Menu picture**: the hill counts as ground there, mouths are dark holes.

@@ -148,6 +148,25 @@ export function dim(g: BufferGeometry, place: PlaceDef): void {
   }
 }
 
+/** Puts the triangles under the rock behind all others and tells how many corners come before them: the sun lights only those. */
+export function sortSunlit(g: BufferGeometry, place: PlaceDef): number {
+  const pos = g.getAttribute('position');
+  if (!place.rock) return pos.count;
+  const [out, dark]: [number[], number[]] = [[], []];
+  for (let i = 0; i < pos.count; i += 3) {
+    const mid = (of: (k: number) => number): number => (of(i) + of(i + 1) + of(i + 2)) / 3;
+    (underRock(place.rock, [mid((k) => pos.getX(k)), -mid((k) => pos.getZ(k)), mid((k) => pos.getY(k)) - 0.4]) ? dark : out).push(i, i + 1, i + 2);
+  }
+  const order = [...out, ...dark];
+  for (const a of Object.values(g.attributes)) {
+    const from = a.array.slice();
+    order.forEach((k, i) => {
+      for (let c = 0; c < a.itemSize; c++) a.array[i * a.itemSize + c] = from[k * a.itemSize + c]!;
+    });
+  }
+  return out.length;
+}
+
 /** Smooth normals and colours across the ground's triangles, from the ground function itself. */
 export function smoothGround(g: BufferGeometry, place: PlaceDef): void {
   const pos = g.getAttribute('position');

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { attitude, length, sub, type Vec3 } from '../src/math';
+import { NO_STICKS } from '../src/physics';
 import { courseLine } from '../src/pilot';
-import { BELLY, GEAR } from '../src/contact';
-import { clearance, floorAt, hillAt, nearestMover, overWater, wayFree, type PlaceDef } from '../src/place';
+import { planeOf } from '../src/planes';
+import { BELLY, GEAR, touch } from '../src/contact';
+import { clearance, floorAt, hillAt, nearest, nearestMover, overWater, wayFree, type PlaceDef } from '../src/place';
 import { cave, ground, HALLS, LAMPS, MOUTHS, over, PASSAGES, ROCK, SHAFT, under, WATER } from '../src/places/cave';
 import { heightOf, isValidState, newFlight, type FlightState } from '../src/rules';
-import { GLOOM, lightAt, underRock } from '../src/rock';
+import { GLOOM, lightAt, rockOf, underRock } from '../src/rock';
 import { run } from './fly';
 
 const still: PlaceDef = { ...cave, movers: [] };
@@ -73,6 +75,31 @@ describe('the top of the hill', () => {
     expect(above).toBeGreaterThan(BELLY - 0.02);
     expect(above).toBeLessThan(GEAR + 0.05);
     expect(isValidState(s)).toBe(true);
+  });
+});
+
+describe('a hillside', () => {
+  /** Rises to the east with 45 degrees from x = 0; the aircraft flies north along it, its right wing tip in the slope. */
+  const slope: PlaceDef = { ...cave, movers: [], things: [], rock: rockOf([40, 40], () => 0, (x) => Math.max(0, x)) };
+  const plane = planeOf('trainer');
+  const graze = (east: number, over = 0.45) => touch(plane, { p: [10, 0, 10 + over], v: [east, 6, 0], q: attitude(Math.PI / 2, 0, 0), w: [0, 0, 0] }, { ...NO_STICKS, throttle: 0.5 }, slope, 1 / 120);
+  it('is near from above as ground, and as a thing once one is in it', () => {
+    expect(nearest(slope, [10, 0, 11])).toMatchObject({ d: expect.closeTo(Math.SQRT1_2, 5), top: true });
+    expect(nearest(slope, [10, 0, 9.9])?.top).toBe(true);
+    expect(nearest(slope, [10, 0, 9.4])?.top).toBeUndefined();
+    expect(nearest(slope, [10, 0, 17])).toBeNull();
+  });
+  it('may be grazed gently, which lifts the aircraft a little; flying into it is a crash', () => {
+    const soft = graze(0.5);
+    expect(soft).toMatchObject({ crash: null, ground: false });
+    expect(soft.body.p[2]).toBeGreaterThan(10.45);
+    expect(graze(9)).toMatchObject({ crash: 'ground', ground: false });
+    expect(graze(9, 3)).toMatchObject({ crash: null });
+  });
+  it('is too steep to stand on, a gentle one is not', () => {
+    const land = (steep: number) => touch(plane, { p: [10, 0, 10 * steep + 0.15], v: [0, 0, -1], q: attitude(Math.PI / 2, 0, 0), w: [0, 0, 0] }, { ...NO_STICKS, throttle: 0 }, { ...slope, rock: rockOf([40, 40], () => 0, (x) => Math.max(0, x * steep)) }, 1 / 120);
+    expect(land(0.1)).toMatchObject({ ground: true, crash: null });
+    expect(land(0.95).ground).toBe(false);
   });
 });
 
