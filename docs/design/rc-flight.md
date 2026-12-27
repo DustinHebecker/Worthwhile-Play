@@ -471,3 +471,16 @@ The owner: "Ich denke der Carrier Jet ist redundant." - "Wo relevanten wäre Fah
 - **State version 5**: every aircraft has `gear` (meant to be down), `wheels` (how far, 0 to 1) and `self`. Flights of version 4 go on in the air with the wheels up, so as fast as before.
   `save-v4.json` was written by the published code: a race with the carrier jet.
 - **The high-rises** got 8 m more on every side: the quickest jet came within a second and a half after the turn close to the first house.
+
+## 30. Palm house (2026-12-27)
+
+The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei mir" - so the detail of the larger places stays, and the four remaining ones follow one after the other.
+
+- **The house**: a hall of 80 x 60 m, 38 m high, with a round roof, and two wings of 80 x 32 m. One flies through it from end to end and across, below a gallery on slim columns, and climbs out
+  where the roof stands open over the fountain. Palms up to 23 m, hanging baskets; cacti on sand in the west wing, a basin with lilies in the east wing, a gantry that waters. Doors have
+  brass frames. Around it a garden: a lake with a bridge of three arches, clipped hedges with flowers, a maze, a nursery, a pavilion. Own design after no real house.
+- **Warm air** rises over the beds with up to 1.5 m/s and comes down over the ways, weaker towards the glass. A glider that circles over a bed without its motor keeps its height; outside it
+  loses 5 to 8 m in twenty seconds. No wind inside.
+- **New pieces**: `Pane`, a flat plate at any angle (curved roofs, slopes); `Thing.clear`, glass one sees through; `draw: 'palm'`; `PlaceDef.lake`, water away from the middle.
+- **Course**: 16 gates, along the lake, through both wings and the hall, round the garden and once more across the hall, finish above the roof.
+- **Drawing**: bands of level ground get fewer triangles also where a place is not level everywhere. The menu picture shows what stands under glass.
