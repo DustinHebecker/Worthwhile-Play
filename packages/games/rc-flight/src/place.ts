@@ -1,6 +1,7 @@
 /** A place as data (pure): ground, solids, wind, and what is only drawn. */
 import { add, attitude, axesOf, clamp, dot, length, scale, sub, type Vec3 } from './math';
 import { boundOf, distanceTo, extentOf, normalAt, type Box, type Solid } from './solids';
+import { heightAt, nearRock, type Lamp, type Rock } from './rock';
 import type { Gate } from './course';
 import type { Look } from '@wp/scene3d/textures';
 
@@ -8,13 +9,20 @@ export type Paint = { readonly look: Look; readonly colour: number };
 export interface Thing extends Paint {
   readonly solid: Solid;
   /** Drawn elsewhere (tree crowns, bark) or as itself. */
-  readonly draw?: 'crown' | 'fir' | 'rock' | 'palm';
+  readonly draw?: 'crown' | 'fir' | 'rock' | 'palm' | 'cone';
   /** One sees through it: panes of a glass house. */
   readonly clear?: true;
   /** A box whose top one can land on. */
   readonly deck?: true;
   /** Only drawn, nothing to hit: smoke. */
   readonly soft?: true;
+}
+/** The opening of a cave: its foot, the way in, half its width and its height. */
+export interface Mouth {
+  readonly p: Vec3;
+  readonly h: number;
+  readonly half: number;
+  readonly high: number;
 }
 /** Where a mover is: its middle, heading, and if it leans its pitch (nose up) and roll about its own front. */
 export interface Pose {
@@ -68,6 +76,12 @@ export interface PlaceDef {
   readonly shelter?: (p: Vec3) => number;
   /** Air that rises (or sinks) at a point by the shape of the land, m/s. */
   readonly rise?: (p: Vec3) => number;
+  /** A hill with caves in it, standing on the ground, and what lights them. */
+  readonly rock?: Rock;
+  readonly lamps?: readonly Lamp[];
+  readonly mouths?: readonly Mouth[];
+  /** Patches of mist, only drawn: middle, height, radius. */
+  readonly mist?: readonly (readonly [number, number, number, number])[];
   /** The ground is covered with snow, and more is falling. */
   readonly snow?: true;
   /** Colour of steep ground, if it is not earth. */
@@ -164,10 +178,14 @@ export interface Near {
   readonly d: number;
   /** Direction away from its surface. */
   readonly normal: () => Vec3;
+  /** Ground on top of a hill: touching it is a landing. */
+  readonly top?: true;
 }
 /** The nearest solid within `REACH` of a point, if any. `seconds`: the flight's clock, for what moves. */
 export function nearest(place: PlaceDef, p: Vec3, seconds = 0): Near | null {
   let best: Near | null = null;
+  const rock = place.rock ? nearRock(place.rock, p) : null;
+  if (rock && rock.d < REACH) best = { d: rock.d, normal: () => rock.normal, ...(rock.top && rock.d > -STEP ? { top: true as const } : {}) };
   for (const e of indexOf(place).cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? []) {
     const reach = best?.d ?? REACH;
     const [[x0, x1], [y0, y1], [z0, z1]] = e.box;
@@ -253,10 +271,17 @@ export function deckAt(place: PlaceDef, x: number, y: number, z: number): number
   }
   return top;
 }
-/** Height of ground or water, and with a height `z` also of the deck below it. */
-export const floorAt = (place: PlaceDef, x: number, y: number, z?: number): number => Math.max(place.water, place.ground(x, y), z === undefined ? -Infinity : (deckAt(place, x, y, z) ?? -Infinity));
+/** Height of the hill's top under a point, if it is not below or inside it. */
+export function hillAt(place: PlaceDef, x: number, y: number, z: number): number | null {
+  const top = place.rock ? heightAt(place.rock, 'over', x, y) : null;
+  if (!top || top[0] <= 0.05 || z < top[0] - STEP) return null;
+  // Not where a cave comes out into the open.
+  return (heightAt(place.rock!, 'under', x, y)?.[0] ?? 0) >= top[0] ? null : top[0];
+}
+/** Height of ground or water, and with a height `z` also of the deck or the hill below it. */
+export const floorAt = (place: PlaceDef, x: number, y: number, z?: number): number => Math.max(place.water, place.ground(x, y), z === undefined ? -Infinity : Math.max(deckAt(place, x, y, z) ?? -Infinity, hillAt(place, x, y, z) ?? -Infinity));
 /** Water right below, no deck between. */
-export const overWater = (place: PlaceDef, x: number, y: number, z?: number): boolean => place.ground(x, y) < place.water && (z === undefined || deckAt(place, x, y, z) === null);
+export const overWater = (place: PlaceDef, x: number, y: number, z?: number): boolean => place.ground(x, y) < place.water && (z === undefined || (deckAt(place, x, y, z) === null && hillAt(place, x, y, z) === null));
 /** Where the pilot's feet are. */
 export const pilotAt = (place: PlaceDef): Vec3 => [...place.pilot, floorAt(place, ...place.pilot, 999)];
 

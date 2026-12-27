@@ -3,6 +3,7 @@
  * a cleft below a rope bridge, needles and an arch of rock in the sea. Own design, after no real coast.
  */
 import type { Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { ball, bar, box, outer, sail, tree, woods } from './build';
@@ -255,6 +256,7 @@ const course: readonly Gate[] = [
   { p: [-14, 24, 32], h: N, r: 4.2 }
 ];
 
+const everything = once((): Thing[] => [...rocks(), ...lighthouse(), ...ropeBridge(), ...bay(), ...meadow(), ...cottages, ...wider()]);
 export const cliff: PlaceDef = {
   id: 'cliff',
   half: [208, 165],
@@ -262,7 +264,9 @@ export const cliff: PlaceDef = {
   ground,
   water: 0,
   sea: true,
-  things: [...rocks(), ...lighthouse(), ...ropeBridge(), ...bay(), ...meadow(), ...cottages, ...wider()],
+  get things() {
+    return everything();
+  },
   movers: [lamp, basket, gull(0, -20, 26, 7, 0.21), gull(1, -30, 20, 10, 0.26), gull(2, 40, 18, 8, 0.24), gull(3, -100, 16, 9, 0.23), gull(4, -10, 34, 12, 0.13), sail('sail-blue', 10, -80, 40, 0.026, 0x3f7fa8)],
   strips,
   green: (x, y) => ground(x, y) > 6,

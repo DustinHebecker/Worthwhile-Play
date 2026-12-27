@@ -1,7 +1,7 @@
 /** Touching the ground and solid things (pure): rolling, landing, glancing off, crashing. */
 import { add, attitude, axesOf, bankOf, clamp, dot, headingOf, length, pitchOf, scale, type Vec3 } from './math';
 import type { Body, Surfaces } from './physics';
-import { deckAt, floorAt, nearest, overWater, type PlaceDef } from './place';
+import { deckAt, floorAt, hillAt, nearest, overWater, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
 /** Height of the aircraft's middle above the ground when it stands on its wheels, m. */
@@ -27,9 +27,10 @@ export function hullPoints(s: PlaneSpec, b: Pick<Body, 'q'>): Vec3[] {
   return [scale(f, s.long * 0.45), scale(f, -s.long * 0.5), scale(l, w), scale(l, -w), scale(l, w / 2), scale(l, -w / 2), [0, 0, 0]];
 }
 
-function slopeAt(place: PlaceDef, x: number, y: number): Vec3 {
+/** `z`: on a hill its top counts, not the ground below. */
+function slopeAt(place: PlaceDef, x: number, y: number, z?: number): Vec3 {
   const e = 0.4;
-  const [dx, dy] = [(floorAt(place, x + e, y) - floorAt(place, x - e, y)) / (2 * e), (floorAt(place, x, y + e) - floorAt(place, x, y - e)) / (2 * e)];
+  const [dx, dy] = [(floorAt(place, x + e, y, z) - floorAt(place, x - e, y, z)) / (2 * e), (floorAt(place, x, y + e, z) - floorAt(place, x, y - e, z)) / (2 * e)];
   const n = Math.sqrt(dx * dx + dy * dy + 1);
   return [-dx / n, -dy / n, 1 / n];
 }
@@ -39,7 +40,7 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   for (const o of hullPoints(s, b)) {
     const p = add(b.p, o);
     const hit = nearest(place, p, seconds);
-    if (!hit || hit.d >= SKIN) continue;
+    if (!hit || hit.d >= SKIN || hit.top) continue;
     // The top of a deck is ground: rolling and hard landings are judged below.
     const deck = deckAt(place, p[0], p[1], b.p[2]);
     if (deck !== null && Math.abs(hit.d - (p[2] - deck)) < 0.01) continue;
@@ -53,7 +54,7 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   const wet = overWater(place, ...b.p);
   const axes = axesOf(b.q);
   const foot = s.gear && !wet ? BELLY + (GEAR - BELLY) * wheels : GEAR;
-  const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1]);
+  const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1], hillAt(place, ...b.p) === floor ? floor + 2 : undefined);
   // Standing on its tail.
   if (s.hover === 'tail' && axes.f[2] > 0.8) {
     const tail = s.long * 0.5 * axes.f[2];
@@ -67,6 +68,8 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
     const deep = Math.min(...hullPoints(s, b).map((o) => b.p[2] + o[2] - floorAt(place, b.p[0] + o[0], b.p[1] + o[1], b.p[2])));
     if (deep >= 0) return { body: b, ground: false, crash: null };
     if (wet && !s.floats) return { body: b, ground: false, crash: 'water' };
+    // A hillside is not climbed by sliding up on it.
+    if (place.rock && -dot(b.v, slopeAt(place, b.p[0], b.p[1], hillAt(place, ...b.p) === null ? undefined : 999)) > SOFT_LANDING) return { body: b, ground: false, crash: 'ground' };
     if (axes.u[2] < 0.8 || axes.f[2] < -0.4) return { body: b, ground: false, crash: wet ? 'water' : 'ground' };
     return { body: { ...b, p: [b.p[0], b.p[1], b.p[2] - deep] }, ground: false, crash: null };
   }

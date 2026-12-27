@@ -3,7 +3,7 @@ import { AIRFRAMES, isFrame, type Airframe } from './airframes';
 import type { FigureKind } from './figures';
 import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
-import { axesAt, type PlaceDef, type Thing } from './place';
+import { axesAt, hillAt, type PlaceDef, type Thing } from './place';
 import type { PlaneSpec } from './planes';
 import { acrossOf, boundOf, leaned, moved } from './solids';
 
@@ -52,7 +52,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   const ahead: Vec3 = [f[0] / flat, f[1] / flat, 0];
   const spot = (r: number, c: number): Vec3 => {
     const p = add(add(from, ahead, r), right, (c / cols - 0.5) * r * 1.5);
-    return [p[0], p[1], Math.max(place.water, place.ground(p[0], p[1]))];
+    return [p[0], p[1], Math.max(place.water, place.ground(p[0], p[1]), hillAt(place, p[0], p[1], 999) ?? -99)];
   };
   // Nothing on level ground is hidden by it: it comes first, then what lies flat on it.
   const level = rows.every((r) => Array.from({ length: cols + 1 }, (_, c) => spot(r, c)[2]).every((z) => z === 0));
@@ -81,7 +81,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.8) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -153,6 +153,11 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => (v / Math.hypot(b[0] - a[0], b[1] - a[1])) * (s.width / 2)) as [number, number];
     const flat: Vec3[] = [[a[0] - uy, a[1] + ux, s.z], [b[0] - uy, b[1] + ux, s.z], [b[0] + uy, b[1] - ux, s.z], [a[0] + uy, a[1] - ux, s.z]];
     if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: level && s.z < 0.5 ? 9e3 - i : Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });
+  }
+  // Mouths of caves are dark holes.
+  for (const m of place.mouths ?? []) {
+    const rim = Array.from({ length: 13 }, (_, k): Vec3 => add(m.p, [-Math.sin(m.h) * Math.cos((k / 12) * Math.PI) * m.half, Math.cos(m.h) * Math.cos((k / 12) * Math.PI) * m.half, Math.sin((k / 12) * Math.PI) * m.high]));
+    if (rim.every((p) => depthOf(p) > 2) && Math.cos(m.h) * f[0] + Math.sin(m.h) * f[1] > 0.2) layers.push({ depth: depthOf(m.p) - 14, node: el('path', { d: path(rim), fill: '#2a2826' }) });
   }
   layers.sort((a, b) => b.depth - a.depth);
   svg.append(...layers.map((l) => l.node));

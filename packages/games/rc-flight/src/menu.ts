@@ -29,15 +29,49 @@ export interface MenuOptions {
 }
 /** Pictures of places have hundreds of parts: drawn once and shown as images, so that the menu stays light. */
 const pictures = new Map<PlaceId, string>();
-function pictureOf(id: PlaceId): HTMLElement {
-  let src = pictures.get(id);
-  if (!src) {
+const waiting: { readonly id: PlaceId; readonly frame: HTMLElement }[] = [];
+let drawing = false;
+const put = (id: PlaceId, frame: HTMLElement): void => void frame.append(h('img', { src: pictures.get(id)!, alt: '', width: 320, height: 180, decoding: 'async' }));
+/** What a picture needs, in steps of their own: each may take a while on a phone, and between them the menu answers. */
+const steps = (id: PlaceId): readonly (() => void)[] => [
+  () => void placeOf(id).rock,
+  () => void placeOf(id).things,
+  () => {
     const svg = placePicture(placeOf(id));
     svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    src = `data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`;
-    pictures.set(id, src);
+    pictures.set(id, `data:image/svg+xml,${encodeURIComponent(svg.outerHTML)}`);
   }
-  return h('img', { src, alt: '', width: 320, height: 180, decoding: 'async' });
+];
+/** What is being drawn, and which of its steps comes next. */
+let work: { readonly id: PlaceId; readonly step: number } | null = null;
+/** Draws what is waiting, one step at a time; stops when the menu is gone, for example in flight. */
+function drawNext(): void {
+  drawing = true;
+  setTimeout(() => {
+    drawing = false;
+    while (waiting[0] && !waiting[0].frame.isConnected) waiting.shift();
+    const next = waiting[0];
+    if (!next || next.frame.closest('[hidden]')) return;
+    const todo = steps(next.id);
+    const step = work?.id === next.id ? work.step : 0;
+    todo[step]!();
+    work = { id: next.id, step: step + 1 };
+    if (work.step === todo.length) {
+      work = null;
+      put(next.id, next.frame);
+      waiting.shift();
+    }
+    if (waiting.length) drawNext();
+  });
+}
+/** Fills the frames of place cards: at once with pictures drawn before, else later, the chosen place first. */
+function fill(frames: ReadonlyMap<PlaceId, HTMLElement>, chosen: PlaceId): void {
+  waiting.length = 0;
+  for (const [id, frame] of [...frames].sort(([p], [q]) => Number(q === chosen) - Number(p === chosen))) {
+    if (pictures.has(id)) put(id, frame);
+    else waiting.push({ id, frame });
+  }
+  if (waiting.length && !drawing) drawNext();
 }
 
 export type Page = 'home' | 'planes' | 'options' | 'figures';
@@ -126,6 +160,12 @@ export function createMenu(o: MenuOptions): Menu {
           ? h('div', { class: 'wp-rcf__extra' }, cards('rivals', t('menu.rivals'), RIVAL_COUNTS.map((n) => ({ value: String(n), title: String(n) })), String(s.rivals), (n) => set({ rivals: Number(n) }), true), cards('skill', t('menu.skill'), SKILLS.map((k) => ({ value: k, title: t(`difficulty.${k}`) })), s.skill, (k) => set({ skill: k as Setup['skill'] }), true))
           : null;
       const [modeText, placeText] = [text('mode'), text('place')];
+      const frames = new Map<PlaceId, HTMLElement>();
+      const frameOf = (id: PlaceId): HTMLElement => {
+        const frame = h('span', { class: 'wp-rcf__frame' });
+        frames.set(id, frame);
+        return frame;
+      };
       const parts = [
         cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
           set({ mode: mode as Setup['mode'] });
@@ -133,7 +173,7 @@ export function createMenu(o: MenuOptions): Menu {
         }, false, modeText),
         modeText,
         extra,
-        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: pictureOf(p) })), s.place, (place) => {
+        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: frameOf(p) })), s.place, (place) => {
           set({ place: place as Setup['place'] });
           again('place', place);
         }, false, placeText),
@@ -151,6 +191,7 @@ export function createMenu(o: MenuOptions): Menu {
         bar(startButton())
       ];
       el.append(...parts.filter((x) => x !== null));
+      fill(frames, s.place);
       return;
     }
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));

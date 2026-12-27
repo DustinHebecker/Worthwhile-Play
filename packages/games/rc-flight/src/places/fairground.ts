@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { add, clamp, cross, length, scale, sub, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Pose, Strip, Thing } from '../place';
 import { along, ball, bar, box, woods } from './build';
@@ -389,13 +390,16 @@ const strips: readonly Strip[] = [
   lot([-132, 104], [LANE.y - 8.6, LANE.y + 8.6], 'paving', 0xcfc3ab, 0.02), { look: 'asphalt', colour: 0x7a7d80, width: 7, z: 0.01, points: [[-206, LANE.y], [-132, LANE.y]] }, { look: 'asphalt', colour: 0x7a7d80, width: 6, z: 0.01, points: [[-139, 60], [-139, -110], [100, -110]] }
 ];
 
+const everything = once((): Thing[] => [...wheelStand(), ...oldStand(), ...coaster(), ...tent(), ...lane(), ...rides(), ...yard(), ...trees()]);
 export const fairground: PlaceDef = {
   id: 'fairground',
   half: [208, 172],
   ceiling: 95,
   ground: () => 0,
   water: -5,
-  things: [...wheelStand(), ...oldStand(), ...coaster(), ...tent(), ...lane(), ...rides(), ...yard(), ...trees()],
+  get things() {
+    return everything();
+  },
   movers: [
     lattice, ...Array.from({ length: WHEEL.cabins }, (_, k) => cabin(`cabin-${k}`, WHEEL.p, WHEEL.r, WHEEL.pace, (k / WHEEL.cabins) * 2 * Math.PI, GAY[k % 6]!, 1)), ...oldWheel,
     ...train, carousel, chairs, ship, drop
