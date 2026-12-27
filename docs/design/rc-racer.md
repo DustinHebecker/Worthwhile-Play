@@ -459,7 +459,7 @@ unlocked or collected.
   layouts (AZERTY, QWERTZ) still the label. Shortcuts with Ctrl, Cmd or Alt are left to the browser.
 - **Layout check** (Chromium, 412 and 320 px wide, all 16 locales: start screen, race, pause): nothing overflows or is cut
   off, no console errors. In Arabic the panels mirror; the steering arrows keep pointing where they steer.
-- The game stays a preview (`status: 'preview'`).
+- The game stays a preview (`status: 'preview'`; taken off on 2026-12-27, after the four places of R29 and R30).
 
 ## 23. R9 as built (2026-12-23): full screen and touch driving
 
