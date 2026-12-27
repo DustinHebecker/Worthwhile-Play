@@ -156,7 +156,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -next), point(i + PIECE, next)];
     const high = Math.max(a[2], b[2], c[2], d[2]);
     const y = Math.min(a[1], b[1], c[1], d[1]);
-    const wet = Math.abs(track.flow[mid % m] as number) > 0.05 ? colours.surfaces.water : undefined;
+    const wet = Math.abs(track.flow[mid % m] as number) > 0.05 ? (makeshift?.band === undefined ? colours.surfaces.water : 0x2b2e33) : undefined;
     const colour = wet ?? (deck?.under === 'books' ? 0xb5533c : deck?.colour) ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? (makeshift?.worn && !makeshift.border.length ? brighter(colours.road) : colours.road);
     parts.push({
       // What lies on the ground is under everything that stands there.

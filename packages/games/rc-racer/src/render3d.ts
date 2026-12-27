@@ -59,6 +59,7 @@ import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/text
 import { addMakeshift, type Glass } from './gfx/makeshift';
 import { createFires } from './gfx/fire';
 import { createMovers, createStreaks, leaning } from './gfx/moving';
+import type { LoopPose } from './loops';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
@@ -92,6 +93,8 @@ export interface Pose {
   readonly tip?: number;
   /** Lying off the road (the picture lets it rest there). */
   readonly out?: boolean;
+  /** Inside a looping. */
+  readonly loop?: LoopPose;
 }
 
 /** Things on the track that change during a race (boosters). */
@@ -717,7 +720,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
 
   // What moves by the race clock, and the foam that runs with moving water.
   const movers = createMovers(track, makeshift?.movers ?? [], material, glassy);
-  const streaks = createStreaks(track);
+  const streaks = makeshift?.band === undefined ? createStreaks(track) : null;
   scene.add(movers.group);
   if (streaks) scene.add(streaks.mesh);
   const fires = createFires(makeshift?.fires ?? []);
@@ -831,6 +834,11 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   /** Where the view points: it turns into a bend a little later than the car, so steering looks as soft as it feels. */
   let gaze = 0;
   let aside = 0;
+  /** The loop the player's car is in (its radius), how far the view has stood back for it, and the last one's radius. */
+  let looping = 0;
+  let aloof = 0;
+  let ring0 = 1;
+  const stand = new Vector3();
   let drawnOnce = false;
   let drawn = 0;
   let mode: CameraMode = options.camera;
@@ -1007,14 +1015,23 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const slant = flying || !track.hilly ? 0 : Math.max(-0.8, Math.min(0.8, Math.atan2(beside(wide) - beside(-wide), 2 * wide) + sway));
         car.slant += (slant - car.slant) * (1 - Math.exp(-14 * dt));
         car.root.rotation.set(car.slant + over + car.fall, ch, car.tilt, 'YZX');
+        if (cur.loop) {
+          // Round the loop with it: up the front, head down at the top. The next tick begins where the last ended.
+          const from = prev.loop ?? { z: 0, pitch: 0 };
+          const turn = from.pitch + (cur.loop.pitch - from.pitch) * alpha;
+          car.root.position.set(cx, level + from.z + (cur.loop.z - from.z) * alpha, -cy);
+          car.root.rotation.set(0, ch, turn, 'YZX');
+          car.tilt = car.slant = 0;
+          ring.visible = false;
+        }
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
         const hop = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5;
         animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
         if (i === 0) {
-          x = cx;
-          y = cy;
+          [x, y] = cur.loop ? cur.loop.foot : [cx, cy];
           h = ch;
           floor = level;
+          looping = cur.loop?.radius ?? 0;
         }
       });
       grains.update(dt);
@@ -1050,7 +1067,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       eye += (floor - eye) * (camInit && dt > 0 && drawnOnce ? follow : 1);
       drawnOnce = true;
       look.set(x + Math.cos(gaze) * ahead, eye, -(y + Math.sin(gaze) * ahead));
+      // Beside a loop the view stands back and to the side, so that all of it is in the picture, and comes after when the car is out. With reduced motion it stays where it is.
+      aloof += ((looping && mode !== 'overhead' && !options.reducedMotion ? 1 : 0) - aloof) * (dt > 0 ? 1 - Math.exp(-(looping ? 7 : 4) * dt) : 0);
+      if (looping) ring0 = looping;
       camera.position.copy(camPos);
+      if (aloof > 0.002) {
+        const [fx, fy] = [Math.cos(gaze), Math.sin(gaze)];
+        const [away, side] = [1.5 * ring0, 3.5 * ring0];
+        camera.position.lerp(stand.set(x - fx * away + fy * side, floor + 1.25 * ring0, -(y - fy * away - fx * side)), aloof);
+        look.lerp(stand.set(x, floor + ring0 * 0.95, -y), aloof);
+      }
       // Overhead: the screen's "up" is the car's heading, so steering left still turns left on screen.
       if (mode === 'overhead') camera.up.set(Math.cos(gaze), 0, -Math.sin(gaze));
       else camera.up.set(0, 1, 0);

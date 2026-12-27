@@ -236,6 +236,12 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     case 'hollow':
       trunk(b, w / 2, h, colour, seed, p.shape === 'hollow');
       return;
+    case 'pipe': {
+      // A pipe one can drive through: open at both ends, lying along x.
+      const r = h / 2;
+      b.add(turned([[r, -w / 2], [r, w / 2], [r * 0.87, w / 2], [r * 0.87, -w / 2], [r, -w / 2]], fine ? 30 : 16), look, colour, { at: [0, r, 0], turn: [0, 0, Math.PI / 2] });
+      return;
+    }
     case 'bin': {
       // A dustbin on two wheels: wider at the top, a lid with its grip.
       b.add(hull([{ x: -d / 2, lo: h * 0.06, hi: h * 0.86, half: w * 0.42, p: 6 }, { x: d * 0.42, lo: h * 0.06, hi: h * 0.86, half: w * 0.42, p: 6 }], 14), look === 'plain' ? 'rubber' : look, colour, { turn: [0, Math.PI / 2, 0] });

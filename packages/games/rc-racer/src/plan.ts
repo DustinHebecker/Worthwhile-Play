@@ -26,6 +26,8 @@ interface Features {
   readonly flows?: readonly (readonly [Pos, Pos, number])[];
   /** Hanging bridges: how far they lean, and in how many ticks to and fro. */
   readonly sways?: readonly (readonly [Pos, Pos, number, number])[];
+  /** Loopings: place of the foot, radius. */
+  readonly loops?: readonly (readonly [Pos, number])[];
   /** Place, length, height. */
   readonly ramps?: readonly (readonly [Pos, number, number])[];
   /** Places that throw a car up at a speed, m/s. */
@@ -171,6 +173,7 @@ function features(plan: Features, points: readonly Vec2[]) {
     ...(plan.bowls ? { bowls: plan.bowls.map(([a, b, tan]) => ({ ...stretch(a, b), tan })) } : {}),
     ...(plan.flows ? { flows: plan.flows.map(([a, b, v]) => ({ ...stretch(a, b), v })) } : {}),
     ...(plan.sways ? { sways: plan.sways.map(([a, b, tan, period]) => ({ ...stretch(a, b), tan, period })) } : {}),
+    ...(plan.loops ? { loops: plan.loops.map(([pos, radius]) => ({ sample: at(pos), radius })) } : {}),
     floors: (plan.floors ?? []).map(([a, b, surface]) => ({ ...stretch(a, b), surface })),
     ramps: [...(plan.ramps ?? []).map(([pos, length, height]) => ({ sample: at(pos), length, height })), ...(plan.kicks ?? []).map(([pos, kick]) => ({ sample: at(pos), length: 0, height: 0, kick }))],
     obstacles: (plan.obstacles ?? []).map(([pos, offset, radius]) => ({ sample: at(pos), offset, radius }))
@@ -201,6 +204,7 @@ function together(plan: Plan, way: WayPlan, points: readonly Vec2[]): Features {
     bowls: pair(plan.bowls, way.bowls),
     flows: pair(plan.flows, way.flows),
     sways: pair(plan.sways, way.sways),
+    loops: single(plan.loops, way.loops),
     floors: pair(plan.floors, way.floors),
     ramps: single(plan.ramps, way.ramps),
     kicks: single(plan.kicks, way.kicks),
@@ -210,7 +214,7 @@ function together(plan: Plan, way: WayPlan, points: readonly Vec2[]): Features {
 
 export function layTrack(plan: Plan): TrackDef {
   const points = pointsOf(plan.corners, plan.start);
-  const { corners, start, ways, pads, heights: _h, widths: _w, open: _o, pits: _p, banks: _b, bowls: _g, flows: _f, sways: _s, floors: _l, ramps: _r, kicks: _k, obstacles: _t, ...rest } = plan;
+  const { corners, start, ways, pads, heights: _h, widths: _w, open: _o, pits: _p, banks: _b, bowls: _g, flows: _f, sways: _s, loops: _u, floors: _l, ramps: _r, kicks: _k, obstacles: _t, ...rest } = plan;
   const base = { ...rest, samplesPerSpan: PER };
   const own = features(plan, points);
   const width = (s: number): number => {
