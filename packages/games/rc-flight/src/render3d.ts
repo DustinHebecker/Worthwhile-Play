@@ -12,7 +12,8 @@ import {
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
 import { buildPlane } from './gfx/plane';
-import { addBorder, addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
+import { addBorder, addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, smoothGround, sockAt } from './gfx/scenery';
+import { nearRock, underRock } from './rock';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
@@ -122,7 +123,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   dome.scale.x = -1;
   dome.renderOrder = -1;
   scene.add(dome);
-  scene.fog = new Fog(new Color(HAZE), 90, 270);
+  const haze = new Fog(new Color(HAZE), 90, 270);
+  scene.fog = haze;
+  const black = new Color(0x0b0e14);
+  let dark = 0;
 
   const size = rich ? 256 : 128;
   const sharp = Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy());
@@ -178,6 +182,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const panes = new Batch();
   addThings(panes, place.things.filter((t) => t.clear), rich);
   addStrips(things, place, rich);
+  const stone = new Batch(3);
+  addRock(stone, place);
   const small = new Batch();
   addPilot(small, place);
   addPlants(small, place, rich);
@@ -185,8 +191,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Panes one sees through: they mirror the sky a little, whichever side one looks at.
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMap: around.texture, envMapIntensity: 1, transparent: true, opacity: 0.26, depthWrite: false });
   owned.push(pane);
-  for (const g of [land, things.meshes(material), small.meshes(material), panes.meshes(() => pane)]) {
+  for (const g of [land, stone.meshes(material), things.meshes(material), small.meshes(material), panes.meshes(() => pane)]) {
     g.traverse((o) => {
+      const m = o as Mesh;
+      if (m.geometry && m.material !== made.get('glow')) dim(m.geometry as BufferGeometry, place);
       o.matrixAutoUpdate = false;
       o.updateMatrix();
     });
@@ -389,6 +397,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     }
     to.copy(from).addScaledVector(d, Math.min(1, Math.max(0.9, ok + 0.35) / long));
     to.y = Math.max(to.y, floorAt(place, to.x, -to.z, to.y) + 0.45);
+    // Never behind the wall of a cave: out of it at right angles.
+    const rock = place.rock ? nearRock(place.rock, [to.x, -to.z, to.y]) : null;
+    if (rock && rock.d < 0.3) to.add(goal.set(rock.normal[0], rock.normal[2], -rock.normal[1]).multiplyScalar(0.3 - rock.d));
   };
 
   return {
@@ -480,6 +491,17 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       if (Math.abs(camera.fov - fov) > 0.02) {
         camera.fov = fov;
         camera.updateProjectionMatrix();
+      }
+      // In the dark what is far away fades into black, not into haze.
+      if (place.rock) {
+        const inside = underRock(place.rock, [camera.position.x, -camera.position.z, camera.position.y]);
+        dark = dt > 0.09 ? Number(inside) : clamp(dark + (inside ? dt : -dt) * 2.5, 0, 1);
+        haze.color.set(HAZE).lerp(black, dark);
+        haze.near = 90 + 70 * dark;
+        haze.far = 270 + 700 * dark;
+        renderer.toneMappingExposure = 1.05 + 0.2 * dark;
+        waterMat.envMapIntensity = 1 - 0.75 * dark;
+        waterMat.color.set(0x3f6f78).multiplyScalar(1 - 0.6 * dark);
       }
       dome.position.copy(camera.position);
       snowfall(s.seconds, place.wind);

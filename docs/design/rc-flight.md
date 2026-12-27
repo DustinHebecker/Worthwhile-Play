@@ -496,3 +496,14 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Movers may lean** (`Pose.pitch`, `Pose.roll`): cars in the loop, the swing boat, wheels. Where a mover is gets worked out once for each moment, and parts too far away are left out early.
 - **Course**: 15 gates. All 14 aircraft are offered.
 - **Menu pictures** draw level ground and what lies flat on it first.
+
+## 32. Show cave (2026-12-27)
+
+- **A hill with caves in it** (`rock.ts`): two surfaces over the plan, the hill's top and the roof of the caves, in squares of 2 m; between them is rock. The same triangles are drawn and hit, so
+  what one sees is what one hits. The hill's top counts as ground from above: one can land on it; whoever flies into the slope crashes.
+- **Halls**: dripstones with a small train, a lake below an opening to the sky, crystals, a southern hall. Passages of 20 to 22 m join them; four mouths lead outside.
+- **Light**: 23 lamps on posts, 13 coloured ones, daylight at the mouths and below the shaft. It is worked into the colours once (`lightAt`, `dim`), so it costs nothing in flight. What no lamp
+  reaches keeps a fifth of the light: walls can always be seen. Inside, the exposure goes up a little and the haze goes away. Aircraft and hoops stay bright.
+- **The way out**: green arrows on both walls of the passages that lead outside (shape and place tell it, not colour alone).
+- **No wind inside.** The course of 15 gates leads through all halls but one side passage and out in the north; 14 aircraft are offered.
+- **Menu picture**: the hill counts as ground there, mouths are dark holes.

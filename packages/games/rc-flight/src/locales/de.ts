@@ -154,6 +154,8 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'place.palmhouse.about': 'Eine hohe Halle aus Glas mit Palmen, Galerie und Springbrunnen, zwei Flügel, draußen ein Garten mit See. Über den Beeten steigt warme Luft auf, sie trägt.',
   'place.fairground': 'Jahrmarkt',
   'place.fairground.about': 'Am Tag vor der Eröffnung laufen die Fahrgeschäfte leer zur Probe: durch das große Riesenrad, durch den Looping der Achterbahn, durch das Zirkuszelt und unter Lichterketten hindurch.',
+  'place.cave': 'Schauhöhle',
+  'place.cave.about': 'Durch einen Berg: Tropfsteine, Kristalle und ein See unter einem Loch zum Himmel. Lampen zeigen den Weg, grüne Pfeile führen hinaus.',
   'place.bridges.about': 'Drei Brücken über einen Fluss, dahinter ein Dorf und eine kleine Bahn.',
   'menu.start': 'Zum Flugfeld',
   'menu.assist': 'Hilfe',

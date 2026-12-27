@@ -152,6 +152,8 @@ export const en = {
   'place.palmhouse.about': 'A tall hall of glass with palms, a gallery and a fountain, two wings, a garden with a lake outside. Warm air rises over the beds and carries.',
   'place.fairground': 'Fairground',
   'place.fairground.about': 'On the day before it opens the rides run empty to try them out: through the big wheel, the loop of the roller coaster and the circus tent, and below strings of lights.',
+  'place.cave': 'Show cave',
+  'place.cave.about': 'Through a hill: dripstones, crystals and a lake below an opening to the sky. Lamps show the way, green arrows lead out.',
   'place.bridges.about': 'Three bridges over a river, behind them a village and a small railway.',
   'menu.start': 'To the flying field',
   'menu.assist': 'Help',
