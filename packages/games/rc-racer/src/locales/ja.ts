@@ -114,6 +114,8 @@ export const ja: Catalogue = {
   'track.attic-4': '屋根裏',
   'track.field-4': '畑',
   'track.factory-4': '工場',
+  'track.tree-house-4': 'ツリーハウス',
+  'track.car-park-4': '立体駐車場',
   'menu.back': '戻る',
   'menu.garage': '車とパーツ',
   'menu.options': '設定',

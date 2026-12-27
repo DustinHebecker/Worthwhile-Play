@@ -15,7 +15,7 @@ const PLANK = 0xc08d56;
 const LEAF = 0x4f8a3a;
 const ROPE = 0xd8c08a;
 /** The oak the road winds round, and the tree that carries the house. */
-const OAK: Vec2 = [25, 11.4];
+const OAK: Vec2 = [25, 11.3];
 const HOUSE: Vec2 = [9.9, 19.5];
 /** The floor of the house [x0, y0, x1, y1]. */
 const FLOOR = [4.7, 13.8, 11.8, 23.3] as const;
@@ -96,7 +96,7 @@ export const TREE_HOUSE: Environment = {
           instead: [5, 7],
           corners: [[14, 11.3, 1.6], [28.5, 11.3, 1.5], [28.5, 15.4, 2.4]],
           widths: [[[17, 11.3], 1.6], [[23, 11.3], 1], [[27, 11.3], 1.1]],
-          heights: [[[22.6, 11.3], 0], [[25, 15.4], 1.04]]
+          heights: [[[24.8, 11.3], 0], [[25, 15.4], 1.04]]
         },
         {
           // Over a branch without anything at its sides instead of through the house.
@@ -138,6 +138,7 @@ export const TREE_HOUSE: Environment = {
       { border: [], decks: [{ from: [14, 15.4], to: [12.6, 21.4], look: 'wood', colour: 0x6f5236, under: 'none', ledge: 0.02, thick: 0.34, panel: 400, bare: true, glass: true }] },
       { border: [], decks: [{ from: [12, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, rail: 0x3f7fc0, railLook: 'fabric', railHeight: 0.05 }] }
     ],
+    fires: [{ x: 22.4, y: 5.6, z: 0.08, size: 0.42 }],
     movers: [
       {
         still: true,
@@ -149,7 +150,7 @@ export const TREE_HOUSE: Environment = {
       // The floor of the house with its joists: a road runs under it.
       {
         rect: FLOOR,
-        clearance: TOP - 0.2,
+        clearance: TOP - 0.26,
         props: [
           { shape: 'box', x: 9.5, y: 18.5, z: TOP - 0.1, w: 4.5, d: 4.4, h: 0.09, colour: 0xa87744, look: 'boards' },
           { shape: 'box', x: 5.05, y: 18.5, z: TOP - 0.1, w: 0.7, d: 9.5, h: 0.09, colour: 0xa87744, look: 'boards' },
@@ -180,8 +181,8 @@ export const TREE_HOUSE: Environment = {
     wall(4.86, 13.9, 9.4, 'y', 0.62),
     wall(4.86, 13.9, 4.5, 'x', 0.62),
     wall(4.86, 23.24, 4.4, 'x', 0.62),
-    wall(7.95, 16.8, 3.6, 'y', 0.5),
-    ...[[4.86, 13.95], [4.86, 18.55], [4.86, 23.2], [9.2, 13.95], [9.2, 23.2], [7.95, 16.9], [7.95, 20.3]].map(([x, y]) => pole(x as number, y as number, TOP, 1.45)),
+    wall(7.95, 17.2, 2.7, 'y', 0.5),
+    ...[[4.86, 13.95], [4.86, 18.55], [4.86, 23.2], [9.2, 13.95], [9.2, 23.2], [7.95, 17.2], [7.95, 19.9]].map(([x, y]) => pole(x as number, y as number, TOP, 1.45)),
     { shape: 'case', x: 8.6, y: 17.2, z: TOP, w: 0.7, d: 0.3, h: 0.45, colour: 0x3f6f8a, rot: 1.4 },
     { shape: 'teddy', x: 8.7, y: 18.4, z: TOP, w: 0.6, d: 0.6, h: 0.8, colour: 0xb07a45, rot: 0.3 },
     // A ladder up to the house, and the frame of the slide.
@@ -208,6 +209,6 @@ export const TREE_HOUSE: Environment = {
     ...([[8.8, 12.6, 1.6], [11, 9.6, 1.4], [24.6, 25.4, 2.2], [27.2, 18.6, 1.6], [1, 25, 2], [8, 27, 2.4]] as const).map(([x, y, w]): Prop => ({ shape: 'bush', x, y, w, d: w * 0.7, h: w * 0.5, colour: 0x5f9442 })),
     ...([[34.6, 27.6, 3.8], [1.2, 28.4, 4.4], [27.6, 28.2, 4], [5.6, 2, 3.2], [35, 19, 3]] as const).map(([x, y, h]): Prop => ({ shape: 'tree', x, y, w: h * 0.6, d: h * 0.6, h, colour: LEAF })),
     { shape: 'sphere', x: 20.4, y: 10.1, w: 0.5, d: 0.5, h: 0.5, colour: 0xf4f1ea, look: 'gloss' },
-    { shape: 'cylinder', axis: 'y', x: 9.2, y: 3.4, w: 0.8, d: 3, h: 0.8, colour: 0x8a6844, look: 'wood' }
+    { shape: 'cylinder', axis: 'y', x: 9.2, y: 3.2, w: 0.8, d: 2.4, h: 0.8, colour: 0x8a6844, look: 'wood' }
   ]
 };

@@ -41,7 +41,7 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
     b.add(clump(size, seed + i, 2, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
   }
 }
-/** Height and width of the way through a hollow trunk, as a share of its thickness. */
+/** Width of the way through a hollow trunk as a share of its thickness; at the sides it is 0.8 times as high. */
 export const HOLE = 0.44;
 /** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
 function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hollow: boolean): void {
@@ -59,23 +59,34 @@ function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hol
   const pos: number[] = [];
   const dark: number[] = [];
   const quad = (out: number[], p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[]) => out.push(...p, ...u, ...q, ...q, ...u, ...v);
+  /** Where the bark begins above an edge of the grid: at the ground, or over the arch of the way through. */
+  const foot = (i: number): number => {
+    const side = Math.abs(Math.sin((i / n) * Math.PI * 2)) * r;
+    return hollow && side < hole - 1e-6 ? 2.6 * hole * (0.62 + 0.38 * Math.sqrt(1 - (side / hole) ** 2)) : 0;
+  };
   for (let i = 0; i < n; i++) {
-    const side = Math.abs(Math.sin(((i + 0.5) / n) * Math.PI * 2)) * r;
-    const open = hollow && side < hole;
-    // The top of the way is an arch.
-    const low = open ? 2 * hole * (0.62 + 0.38 * Math.sqrt(1 - (side / hole) ** 2)) : 0;
+    // Beside the way the bark reaches the ground with an upright edge.
+    const [a, c] = [foot(i), foot(i + 1)];
+    const [l0, l1] = a && !c ? [a, a] : c && !a ? [c, c] : [a, c];
+    if (a !== l0 || c !== l1) quad(pos, at(i, a ? l0 : 0), at(i + 1, c ? l1 : 0), at(i, l0), at(i + 1, l1));
     for (let k = 0; k < rows; k++) {
-      const [z0, z1] = [low + ((h - low) * k) / rows, low + ((h - low) * (k + 1)) / rows];
-      quad(pos, at(i, z0), at(i + 1, z0), at(i, z1), at(i + 1, z1));
+      const z = (low: number, j: number) => low + ((h - low) * j) / rows;
+      quad(pos, at(i, z(l0, k)), at(i + 1, z(l1, k)), at(i, z(l0, k + 1)), at(i + 1, z(l1, k + 1)));
     }
   }
   if (hollow)
-    for (const s of [1, -1])
-      for (let k = 0; k < 8; k++) {
-        const x = (j: number) => (j / 8 - 0.5) * 2 * r * 0.94;
-        quad(dark, [x(k), 0, s * hole], [x(k + 1), 0, s * hole], [x(k), 1.3 * hole, s * hole], [x(k + 1), 1.3 * hole, s * hole]);
-        quad(dark, [x(k), 1.3 * hole, s * hole], [x(k + 1), 1.3 * hole, s * hole], [x(k), 2 * hole, 0], [x(k + 1), 2 * hole, 0]);
+    for (let k = 0; k < 8; k++) {
+      // The way through from inside: two walls and the arch between them, seen from both sides.
+      const x = (j: number) => (j / 8 - 0.5) * 2 * r * 0.94;
+      const rim = Array.from({ length: 11 }, (_, j) => Math.cos((j / 10) * Math.PI) * hole);
+      const line = [[hole, 0], ...rim.map((o) => [o, 2.6 * hole * (0.62 + 0.38 * Math.sqrt(Math.max(0, 1 - (o / hole) ** 2)))]), [-hole, 0]] as [number, number][];
+      for (let j = 0; j + 1 < line.length; j++) {
+        const [[o0, z0], [o1, z1]] = [line[j], line[j + 1]] as [[number, number], [number, number]];
+        const [p, q, u, v] = [[x(k), z0, o0], [x(k + 1), z0, o0], [x(k), z1, o1], [x(k + 1), z1, o1]] as const;
+        quad(dark, p, q, u, v);
+        quad(dark, q, p, v, u);
       }
+    }
   b.tris(pos, 'earth', colour, (x, y, z) => 0.62 + 0.5 * hash(Math.round((Math.atan2(z, x) / Math.PI) * 32), 43, seed) + 0.1 * Math.sin(y * 3 + x * 5));
   b.tris(dark, 'earth', shade(colour, 0.5));
 }
@@ -224,6 +235,14 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     case 'hollow':
       trunk(b, w / 2, h, colour, seed, p.shape === 'hollow');
       return;
+    case 'bin': {
+      // A dustbin on two wheels: wider at the top, a lid with its grip.
+      b.add(hull([{ x: -d / 2, lo: h * 0.06, hi: h * 0.86, half: w * 0.42, p: 6 }, { x: d * 0.42, lo: h * 0.06, hi: h * 0.86, half: w * 0.42, p: 6 }], 14), look === 'plain' ? 'rubber' : look, colour, { turn: [0, Math.PI / 2, 0] });
+      b.add(softBox(w, h * 0.1, d * 1.04, 0.02), 'rubber', shade(colour, 0.8), { at: [0, h * 0.9, 0], turn: [0.06, 0, 0] });
+      b.add(bar([-w * 0.4, h * 0.88, d * 0.56], [w * 0.4, h * 0.88, d * 0.56], h * 0.022, 6), 'rubber', shade(colour, 0.7));
+      for (const s of [-1, 1]) b.add(drum(h * 0.1, w * 0.1, 14, 0.004), 'rubber', 0x1c1d20, { at: [s * w * 0.46, h * 0.1, d * 0.42], turn: [0, 0, Math.PI / 2] });
+      return;
+    }
     case 'mushroom': {
       const r = w / 2;
       b.add(turned([[0, 0], [r * 0.42, 0], [r * 0.34, h * 0.3], [r * 0.3, h * 0.62], [0, h * 0.62]], 14), 'plain', 0xf3ead6);

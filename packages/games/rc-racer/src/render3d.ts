@@ -57,6 +57,7 @@ import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
 import { addMakeshift, type Glass } from './gfx/makeshift';
+import { createFires } from './gfx/fire';
 import { createMovers, createStreaks } from './gfx/moving';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
@@ -729,6 +730,11 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const streaks = createStreaks(track);
   scene.add(movers.group);
   if (streaks) scene.add(streaks.mesh);
+  const fires = createFires(makeshift?.fires ?? []);
+  if (fires) {
+    scene.add(fires.group);
+    owned.push(fires);
+  }
 
   /* ---------- Cars ---------- */
   const dot = new Uint8Array(32 * 32 * 4);
@@ -923,6 +929,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       const tick = (dynamic.time ?? 0) * 60 - ((dynamic.time ?? 0) > 0 ? 1 - alpha : 0);
       movers.update(tick);
       for (const lean of bridges) lean(tick);
+      fires?.update(options.reducedMotion ? 0.4 : (dynamic.time ?? 0));
       streaks?.update(options.reducedMotion ? 0 : (dynamic.time ?? 0));
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {

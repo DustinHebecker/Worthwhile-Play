@@ -114,6 +114,8 @@ export const ar: Catalogue = {
   'track.attic-4': 'العلّية',
   'track.field-4': 'الحقل',
   'track.factory-4': 'المصنع',
+  'track.tree-house-4': 'بيت الشجرة',
+  'track.car-park-4': 'موقف السيارات',
   'menu.back': 'رجوع',
   'menu.garage': 'السيارة والقطع',
   'menu.options': 'الإعدادات',

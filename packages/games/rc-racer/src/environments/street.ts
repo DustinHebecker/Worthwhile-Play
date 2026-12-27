@@ -1,7 +1,7 @@
 import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
 import { STREET_THIRD } from './old/third/street';
-import { legs, row } from './things';
+import { legs, row, vehicle } from './things';
 import type { BorderItem, Environment, Prop } from './types';
 
 /**
@@ -22,28 +22,6 @@ const ROUND: readonly Vec2[] = (() => {
   return [...up, ...ring, ...up.map(([, y]): Vec2 => [HUB[0] - LANE, y]).reverse()];
 })();
 const CAR = [{ back: 0, radius: 0.62 }, { back: 0.95, radius: 0.62 }, { back: 1.9, radius: 0.62 }];
-/** A car seen along +x; the first part carries all of it (the other two only keep things away). */
-const vehicle = (colour: number, van: boolean): readonly (readonly Prop[])[] => [
-  [
-    { shape: 'box', x: -0.95, y: 0, z: 0.24, w: 3.2, d: 1.3, h: 0.5, colour, look: 'gloss' },
-    ...(van
-      ? ([
-          { shape: 'box', x: -1.35, y: 0, z: 0.72, w: 2.3, d: 1.26, h: 0.92, colour, look: 'gloss' },
-          { shape: 'box', x: 0.02, y: 0, z: 0.72, w: 0.5, d: 1.2, h: 0.62, colour: 0x2f4655, look: 'glass' }
-        ] satisfies Prop[])
-      : ([
-          { shape: 'box', x: -1.1, y: 0, z: 0.72, w: 1.7, d: 1.14, h: 0.42, colour: 0x2f4655, look: 'glass' },
-          { shape: 'box', x: -1.1, y: 0, z: 1.13, w: 1.5, d: 1.1, h: 0.07, colour, look: 'gloss' }
-        ] satisfies Prop[])),
-    ...[-1.95, 0.05].flatMap((x) => [-0.6, 0.6].map((y): Prop => ({ shape: 'wheel', x, y, w: 0.6, d: 0.2, h: 0.6, colour: 0x24262b }))),
-    ...[-0.42, 0.42].flatMap((y): Prop[] => [
-      { shape: 'box', x: 0.66, y, z: 0.44, w: 0.05, d: 0.26, h: 0.14, colour: 0xfff3c4, look: 'glow' },
-      { shape: 'box', x: -2.56, y, z: 0.46, w: 0.05, d: 0.26, h: 0.12, colour: 0xd23c3c, look: 'glow' }
-    ])
-  ],
-  [],
-  []
-];
 const KERB: readonly BorderItem[] = [{ shape: 'box', w: 0.9, d: 0.18, h: 0.13, colours: [0xb9b4a8, 0xc9c5ba, 0xaeb2b4], look: 'concrete', often: 1 }];
 const zebra = (x: number, y: number, n: number): Prop[] => row(n, () => ({ shape: 'box', x, y, z: 0.003, w: 0.36, d: 3, h: 0.004, colour: 0xf4f3ee }), 0.72, 0);
 const STEPS = 7;
@@ -109,7 +87,7 @@ export const STREET: Environment = {
       { from: [31, 4.8], to: [24, 14.3], look: 'paving', colour: 0xc9b79a, under: 'solid', ledge: 0.24, panel: 400, rail: 0xb9b4a8, railLook: 'concrete', railHeight: 0.16 },
       { from: [3.8, 14.2], to: [3.8, 6.2], look: 'concrete', colour: 0xb9bcbd, under: 'solid', ledge: 0.12, panel: 24, rail: 0x3f7fa8, railLook: 'metal', railHeight: 0.07 }
     ],
-    movers: [{ parts: vehicle(0xc8382e, false) }, { parts: vehicle(0xf2c230, true) }, { parts: vehicle(0x2f7fb8, false) }],
+    movers: [{ parts: [vehicle(0xc8382e, false), [], []] }, { parts: [vehicle(0xf2c230, true), [], []] }, { parts: [vehicle(0x2f7fb8, false), [], []] }],
     ways: [{ border: [], decks: [{ from: [16.4, 17.4], to: [10.8, 17.4], look: 'paving', colour: 0xd6c8ae, under: 'solid', ledge: 0.1, panel: 6 }] }]
   },
   props: [

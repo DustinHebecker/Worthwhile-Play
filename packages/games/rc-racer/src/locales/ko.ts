@@ -114,6 +114,8 @@ export const ko: Catalogue = {
   'track.attic-4': '다락방',
   'track.field-4': '들판',
   'track.factory-4': '공장',
+  'track.tree-house-4': '나무집',
+  'track.car-park-4': '주차 건물',
   'menu.back': '뒤로',
   'menu.garage': '자동차와 부품',
   'menu.options': '설정',

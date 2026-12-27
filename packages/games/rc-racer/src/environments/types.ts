@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -63,6 +63,14 @@ export interface Deck {
   readonly glass?: boolean;
 }
 
+/** Something that burns: the middle of its flames' foot, and how wide they are, m. */
+export interface Fire {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly size: number;
+}
+
 export interface MoverLook {
   readonly parts: readonly (readonly Prop[])[];
   /** A rope (or an arm) from the first part up to this point (x, y, height). */
@@ -91,6 +99,8 @@ export interface Makeshift {
   readonly obstacles?: readonly (readonly Prop[])[];
   /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */
   readonly covers?: readonly { readonly rect: readonly [number, number, number, number]; readonly clearance: number; readonly props: readonly Prop[] }[];
+  /** Flames with smoke. */
+  readonly fires?: readonly Fire[];
   /** The two posts that hold the string of pennants over the start. */
   readonly post: Omit<Prop, 'x' | 'y'>;
   readonly pennants: readonly number[];

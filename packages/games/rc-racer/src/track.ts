@@ -524,6 +524,12 @@ const windowsOf = (gateSample: readonly number[], walls: readonly Segment[], m: 
     return { samples: [from, count] as const, walls: walls.filter((w) => w.at === undefined || (((w.at - from) % m) + m) % m < count) };
   });
 
+/** Where the road has the thing that stands (nearly) at this spot. */
+const spotOf = (main: CompiledTrack, o: CompiledTrack['obstacles'][number]): Partial<{ x: number; y: number }> => {
+  const same = main.obstacles.find((p) => p.radius === o.radius && Math.hypot(p.x - o.x, p.y - o.y) < 0.15);
+  return same ? { x: same.x, y: same.y } : {};
+};
+
 /** Another way belongs to the road it left while its centreline runs at most this far beside the road's, m. */
 const SAME = 0.04;
 
@@ -611,7 +617,9 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
       return [line ? { ...w, at: carry(w.at as number, [line.leaves, line.joins, m], [line.from, line.to, n]) } : w];
     });
     const [cutLeft, cutRight] = open[k] as [boolean[], boolean[]];
-    return { ...t, walls, cutLeft, cutRight, ...(t.windows ? { windows: windowsOf(t.gateSample, walls, n) } : {}) };
+    // Things that stand on the shared part stand where the road has them: laid out anew they can be some centimetres off.
+    const obstacles = line ? t.obstacles.map((o) => ({ ...o, ...spotOf(main, o) })) : t.obstacles;
+    return { ...t, walls, obstacles, cutLeft, cutRight, ...(t.windows ? { windows: windowsOf(t.gateSample, walls, n) } : {}) };
   };
   const tracks = lines.map((l, k) => dress(l.track, k + 1));
   const b = [main, ...tracks].map((t) => t.bounds);

@@ -603,7 +603,8 @@ export function slipsUp(state: Pick<RaceState, 'seed' | 'difficulty' | 'track'>,
 
 /** Did a car pass its next gate beside the posts, over an open edge, and is it back on the road just behind it? */
 function flewPast(track: CompiledTrack, c: CarState): boolean {
-  if (!(track.risky || c.way) || c.lap === 0 || (c.out ?? 0) > 0 || airborne(c.boost)) return false;
+  // On another way it may still be in the air: its first gate can lie where the car has already left the road for it.
+  if (!(track.risky || c.way) || c.lap === 0 || (c.out ?? 0) > 0 || (airborne(c.boost) && !c.way)) return false;
   const part = windowOf(track, c.nextGate);
   const m = track.centre.length;
   const past = (((nearestSample(track, c.x, c.y, part) - (track.gateSample[c.nextGate] as number)) % m) + m) % m;
