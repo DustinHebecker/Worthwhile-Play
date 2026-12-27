@@ -12,8 +12,8 @@ import { along, ball, bar, box, woods } from './build';
 import { houses } from './village';
 
 type Paint = Omit<Thing, 'solid'>;
-const LIME: Paint = { look: 'plaster', colour: 0xc9b795 };
-const PALE: Paint = { look: 'plaster', colour: 0xe2d6bd };
+const LIME: Paint = { look: 'plaster', colour: 0xbfb8a8 };
+const PALE: Paint = { look: 'plaster', colour: 0xdedad0 };
 const STEEL: Paint = { look: 'metal', colour: 0x8d979d };
 const WOOD: Paint = { look: 'boards', colour: 0x9a7650 };
 
@@ -116,13 +116,23 @@ const hanging = (paint: Paint, from: Vec3, tip: Vec3, r: number): Thing => {
   const at = (t: number): Vec3 => [from[0] + (tip[0] - from[0]) * t, from[1] + (tip[1] - from[1]) * t, from[2] + (tip[2] - from[2]) * t];
   return { ...bar(paint, from, at(0.62), r * 0.62), draw: 'drip' };
 };
-/** One that stands: a blunt column with a round top, and lower ones that have grown beside it. */
-function standing(paint: Paint, x: number, y: number, high: number, r: number, seed: number): Thing[] {
-  const one = (u: number, v: number, top: number, wide: number): Thing => ({ ...bar(paint, [u, v, -0.4], [u, v, top - wide], wide), draw: 'drip' });
-  return [one(x, y, high, r), ...[0.62, 0.36].slice(0, seed % 3).map((k, i) => {
-    const a = seed * 1.3 + i * 2.4;
-    return one(x + Math.cos(a) * r * 1.9, y + Math.sin(a) * r * 1.9, Math.max(1.4, high * k), r * (0.75 - i * 0.15));
-  })];
+/** Stones that stand: a ridge of them grown together on a low mound, each lower than the one before, all leaning a little. */
+function standing(paint: Paint, x: number, y: number, high: number, seed: number): Thing[] {
+  const n = 3 + (seed % 4);
+  const out: Thing[] = [ball({ ...paint, draw: 'rock' }, [x, y, -1.05], 1.9)];
+  const way = seed * 2.4;
+  let [u, v, last] = [x - Math.cos(way + 0.6) * 1.1, y - Math.sin(way + 0.6) * 1.1, 0];
+  for (let k = 0; k < n; k++) {
+    const top = Math.max(0.9, high * 0.76 ** k);
+    const r = 0.26 + top * 0.085;
+    // To and fro, so close that their feet run into each other: several tops show from every side.
+    const a = way + (k % 2 ? 0 : 1.7) + 0.4 * Math.sin(seed + k * 1.9);
+    if (k) [u, v] = [u + Math.cos(a) * (last + r) * 1.15, v + Math.sin(a) * (last + r) * 1.15];
+    const lean = 0.07 * top;
+    out.push({ ...bar(paint, [u, v, -0.4], [u + Math.cos(seed * 1.1 + k) * lean, v + Math.sin(seed * 1.1 + k) * lean, top - r * 0.7], r), draw: 'stump' });
+    last = r;
+  }
+  return out;
 }
 function dripstones(): Thing[] {
   const out: Thing[] = [];
@@ -142,9 +152,9 @@ function dripstones(): Thing[] {
         if (!aside(x, y, 0, roof, 6.5)) continue;
         out.push({ ...bar(tone, [x, y, -0.4], [x, y, roof + 0.8], 0.72 * size), draw: 'pillar' });
       } else if (kind > 0.5) {
-        if (!aside(x, y, 0, long, 5)) continue;
-        // Of very different heights: stumps beside columns.
-        out.push(...standing(tone, x, y, long * [1, 0.45, 0.78, 0.3, 0.9][left % 5]!, size * 0.72, left));
+        if (!aside(x, y, 0, long, 7)) continue;
+        // Of very different heights; not at every place, so that there is room between them.
+        if (left % 2) out.push(...standing(tone, x, y, Math.min(long, 7.5) * [1, 0.6, 0.8, 0.45, 0.9][(left >> 1) % 5]!, left >> 1));
       } else {
         if (!aside(x, y, roof - long, roof, 5)) continue;
         out.push(hanging(tone, [x, y, roof + 0.9], [x, y, roof - long], size));

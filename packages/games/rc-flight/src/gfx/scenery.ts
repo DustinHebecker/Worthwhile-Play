@@ -216,32 +216,27 @@ function addFronds(b: Batch, [x, y, z]: Vec3, r: number, colour: number, seed: n
   b.tris(dark, 'plain', mix(colour, 0x23402a, 0.28), shade);
 }
 
-/** Limestone that has grown drop by drop: thick and thin by turns, never quite straight. What stands has a broad foot and a blunt round top, what hangs tapers, a pillar widens at both ends. */
+/** Limestone that has grown drop by drop: thick and thin by turns, never quite straight. What hangs tapers, a pillar widens at both ends. */
 function addDrip(b: Batch, s: Bar, t: Thing, seed: number, rich: boolean): void {
   const [foot, end] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0], s.b[2], -s.b[1])];
   const way = end.clone().sub(foot);
-  const kind = t.draw === 'pillar' ? 'pillar' : way.y > 0 ? 'stands' : 'hangs';
-  // Of what hangs only the thick upper part is solid; what stands has the round top of its solid.
-  const long = kind === 'hangs' ? way.length() / 0.62 : way.length() + (kind === 'stands' ? s.r : 0);
+  const kind = t.draw === 'pillar' ? 'pillar' : 'hangs';
+  // Of what hangs only the thick upper part is solid.
+  const long = kind === 'hangs' ? way.length() / 0.62 : way.length();
   way.normalize();
   const side = new Vector3(0, 0, 1).cross(way).normalize();
   const over = way.clone().cross(side);
   const [n, sides] = rich ? [14, 11] : kind === 'hangs' ? [4, 5] : [6, 6];
   const bulge = Array.from({ length: n + 1 }, (_, i) => 2 * hash(seed, i, 21) - 1);
-  // Where its rings lie; the last ones make the round top.
-  const cap = kind === 'stands' ? s.r / long : 0;
-  const rings = Array.from({ length: n + 1 }, (_, i) => (!cap ? i / n : i === n ? 1 : i === n - 1 ? 1 - cap * 0.22 : (i / (n - 2)) * (1 - cap * 0.8)));
   const wide = (u: number): number => {
     if (kind === 'hangs') return (s.r / 0.62) * (0.12 + 0.88 * (1 - u) ** 1.6);
     const flare = (v: number) => 1.25 * Math.max(0, 1 - v / 0.2) ** 2;
-    if (kind === 'pillar') return s.r * (0.95 + 1.3 * flare(u) + 1.3 * flare(1 - u));
-    const left = clamp((long * (1 - u)) / s.r, 0, 1);
-    return s.r * (1.08 - 0.22 * u + flare(u)) * Math.sqrt(1 - (1 - left) ** 2);
+    return s.r * (0.95 + 1.3 * flare(u) + 1.3 * flare(1 - u));
   };
   const pos: number[] = [];
   const index: number[] = [];
   for (let i = 0; i <= n; i++) {
-    const u = rings[i]!;
+    const u = i / n;
     const r = wide(u) * (1 + (kind === 'pillar' ? 0.06 : 0.09) * bulge[i]!);
     const [bx, by] = [Math.sin(u * 3 + seed) - Math.sin(seed), Math.cos(u * 2.6 + seed * 1.7) - Math.cos(seed * 1.7)].map((v) => v * s.r * 0.16);
     for (let j = 0; j < sides; j++) {
@@ -259,11 +254,50 @@ function addDrip(b: Batch, s: Bar, t: Thing, seed: number, rich: boolean): void 
   g.setIndex(index);
   g.computeVertexNormals();
   // Its bands a little lighter and darker: grooves stay in the shade.
-  b.add(g, t.look, t.colour, {}, (_x, y) => {
-    const u = clamp((y - foot.y) / (way.y * long), 0, 1);
-    let i = 0;
-    while (i < n && rings[i + 1]! - u < u - rings[i]!) i++;
-    return 0.88 + 0.14 * bulge[i]!;
+  b.add(g, t.look, t.colour, {}, (_x, y) => 0.88 + 0.14 * bulge[Math.round(clamp((y - foot.y) / (way.y * long), 0, 1) * n)]!);
+}
+/** A stone that has grown from the floor: uneven tiers with sharp hanging rims, ribs all round, narrower towards the top, which is broken off slanting with a hollow in it. */
+function addStump(b: Batch, s: Bar, t: Thing, seed: number, rich: boolean): void {
+  const [foot, end] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0], s.b[2], -s.b[1])];
+  const long = end.y + s.r * 0.7 - foot.y;
+  const wide = s.r / 0.67;
+  const sides = rich ? 12 : 6;
+  const tiers = clamp(Math.round(long / (wide * (rich ? 1.3 : 1.6))), 2, rich ? 5 : 3);
+  const rib = Array.from({ length: sides }, (_, j) => 1 + 0.36 * (hash(seed, j, 41) - 0.5));
+  // Two rings a tier: drawn in below, its rim above; every tier has a width of its own.
+  const rings: { u: number; r: number; k: number }[] = [];
+  for (let k = 0, u = 0; k < tiers; k++) {
+    const next = k + 1 === tiers ? 1 : (k + 1 + 0.8 * (hash(seed, k, 42) - 0.5)) / tiers;
+    const own = wide * (1.08 - 0.5 * ((u + next) / 2)) * (1 + 0.34 * (hash(seed, k, 43) - 0.5));
+    rings.push({ u, r: own * (k ? 0.95 : 1.12), k }, { u: u + (next - u) * 0.72, r: own * 1.04, k });
+    u = next;
+  }
+  rings.push({ u: 1, r: wide * 0.5, k: tiers });
+  const slant = hash(seed, 1, 44) * 6.28;
+  const corner = (i: number, j: number): Vector3 => {
+    const { u, r, k } = rings[i]!;
+    const a = ((j + 0.5 * hash(seed, j, 45)) / sides) * 2 * Math.PI;
+    const q = r * rib[j]! * (1 + 0.2 * (hash(seed + k, j, 46) - 0.5));
+    // Rims hang unevenly; the top is broken off, some with two points.
+    const drop = i === rings.length - 1 ? wide * (0.45 * Math.cos(a - slant) + (seed % 2 ? 0.34 : 0.14) * Math.cos(2 * a + seed)) : i % 2 ? -wide * 0.3 * hash(seed + k, j, 47) : 0;
+    const at = foot.clone().lerp(end, u);
+    return new Vector3(at.x + Math.cos(a) * q, foot.y + u * long + drop, at.z - Math.sin(a) * q);
+  };
+  const flat: number[] = [];
+  const put = (...all: Vector3[]) => void all.forEach((v) => flat.push(v.x, v.y, v.z));
+  for (let i = 0; i + 1 < rings.length; i++)
+    for (let j = 0; j < sides; j++) {
+      const [p, q, u, v] = [corner(i, j), corner(i, (j + 1) % sides), corner(i + 1, j), corner(i + 1, (j + 1) % sides)];
+      put(p, q, u, q, v, u);
+    }
+  const hollow = new Vector3(end.x, foot.y + long - wide * 0.3, end.z);
+  for (let j = 0; j < sides; j++) put(corner(rings.length - 1, j), corner(rings.length - 1, (j + 1) % sides), hollow);
+  // Water has left darker streaks down some of its ribs.
+  b.tris(flat, t.look, t.colour, (x, y, z) => {
+    const u = clamp((y - foot.y) / long, 0, 1);
+    const a = Math.atan2(-(z - foot.z - (end.z - foot.z) * u), x - foot.x - (end.x - foot.x) * u);
+    const j = ((Math.round((a / (2 * Math.PI)) * sides - 0.25) % sides) + sides) % sides;
+    return (hash(seed, j, 48) < 0.3 ? 0.66 : 0.9) + 0.14 * hash(seed + j, Math.round(u * tiers * 2), 49);
   });
 }
 /** A crystal: six flat sides, each in its own light, and a point. */
@@ -290,6 +324,7 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
     const s = t.solid;
     if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
     else if (s.kind === 'bar' && t.draw === 'crystal') addCrystal(b, s, t, k);
+    else if (s.kind === 'bar' && t.draw === 'stump') addStump(b, s, t, k, rich);
     else if (s.kind === 'bar' && t.draw) addDrip(b, s, t, k, rich);
     else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
     else if (s.kind === 'pane') {

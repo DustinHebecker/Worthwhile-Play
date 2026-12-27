@@ -536,7 +536,8 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **The aqueduct** now begins at a spring house on a hill of its own in the north-west and runs for 215 m in three legs, with a tower at each bend, over the ditch into a tower of the castle's wall: eleven
   arches instead of four, piers with broad feet, a channel with water. The arch of the course and all gates stay where they were (`edition` unchanged), eight arches count as openings one flies through.
   For this, `arches` may be turned about their middle (`yaw`).
-- **Dripstones** (`draw: 'drip' | 'pillar'`): what stands is a blunt column with a broad foot and a round top, of very different heights and often with lower ones beside it; what hangs tapers; pillars widen at both
-  ends. All are a little bent, uneven and banded. A test holds that a standing stone is nearly as wide near its top as in its middle.
+- **Dripstones**: what stands (`draw: 'stump'`) grows in groups of three to six on a low mound, run into each other, each lower than the one before: uneven tiers with sharp hanging rims, ribs all
+  round, narrower towards the top, which is broken off slanting. A first version, smooth columns with round tops, was turned down in the review of #226: their outline was unfit for a family site. Tests hold the
+  shape and the groups. What hangs (`'drip'`) tapers, pillars (`'pillar'`) widen at both ends. Limestone is grey and white; the lamps give it warmth.
 - **Crystals** (`draw: 'crystal'`) have six flat sides, each in its own light, a point and a lump of rock at their foot; they were thin sticks before and looked like tufts of grass in grey.
 - **Rule from now on**: pictures of a new place are looked at in shades of grey as well. Shape has to tell what a thing is, not colour alone.

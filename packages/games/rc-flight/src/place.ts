@@ -9,7 +9,7 @@ export type Paint = { readonly look: Look; readonly colour: number };
 export interface Thing extends Paint {
   readonly solid: Solid;
   /** Drawn elsewhere (tree crowns, bark) or as itself. */
-  readonly draw?: 'crown' | 'fir' | 'rock' | 'palm' | 'drip' | 'pillar' | 'crystal';
+  readonly draw?: 'crown' | 'fir' | 'rock' | 'palm' | 'drip' | 'pillar' | 'stump' | 'crystal';
   /** One sees through it: panes of a glass house. */
   readonly clear?: true;
   /** A box whose top one can land on. */
