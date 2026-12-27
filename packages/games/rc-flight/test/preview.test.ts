@@ -4,11 +4,11 @@ import { planePicture, placePicture } from '../src/preview';
 import { PLANE_IDS, planeOf } from '../src/planes';
 import { PLACE_IDS, placeOf } from '../src/rules';
 
-it('draws every place and aircraft from finite numbers, without files', () => {
-  for (const svg of [...PLACE_IDS.map((p) => placePicture(placeOf(p))), ...PLANE_IDS.map((p) => planePicture(planeOf(p)))]) {
-    expect(svg.outerHTML).not.toMatch(/NaN|Infinity|undefined|href/);
-    expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.childElementCount).toBeGreaterThan(3);
-    expect(svg.childElementCount).toBeLessThan(2000);
-  }
-});
+const fine = (svg: SVGSVGElement): void => {
+  expect(svg.outerHTML).not.toMatch(/NaN|Infinity|undefined|href/);
+  expect(svg.getAttribute('aria-hidden')).toBe('true');
+  expect(svg.childElementCount).toBeGreaterThan(3);
+  expect(svg.childElementCount).toBeLessThan(2000);
+};
+it.each(PLACE_IDS)('draws %s from finite numbers, without files', (id) => fine(placePicture(placeOf(id))));
+it('draws every aircraft from finite numbers, without files', () => PLANE_IDS.forEach((id) => fine(planePicture(planeOf(id)))));

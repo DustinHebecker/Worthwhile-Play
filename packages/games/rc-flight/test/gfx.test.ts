@@ -25,12 +25,12 @@ const built = (fill: (b: Batch) => void): Group => {
 };
 
 describe('scenery', () => {
-  it('stays within its budget of triangles', () => {
-    for (const place of PLACE_IDS.map(placeOf)) {
-      const all = (rich: boolean) => triangles(built((b) => (addGround(b, place, rich), addRock(b, place), addThings(b, place.things, rich), addStrips(b, place, rich), addPlants(b, place, rich), addPilot(b, place))));
-      expect(all(false), place.id).toBeLessThan(90_000);
-      expect(all(true), place.id).toBeLessThan(260_000);
-    }
+  // One test for each place: building all of them takes long on a slow machine.
+  it.each(PLACE_IDS)('of %s stays within its budget of triangles', (id) => {
+    const place = placeOf(id);
+    const all = (rich: boolean) => triangles(built((b) => (addGround(b, place, rich), addRock(b, place), addThings(b, place.things, rich), addStrips(b, place, rich), addPlants(b, place, rich), addPilot(b, place))));
+    expect(all(false)).toBeLessThan(90_000);
+    expect(all(true)).toBeLessThan(260_000);
   });
   it.each(PLACE_IDS)('draws %s where one hits it', (id) => {
     // Every corner drawn for an arch, a box or a bar lies on (or within a hand of) its solid.
