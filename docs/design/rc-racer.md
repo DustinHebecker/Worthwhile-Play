@@ -912,7 +912,9 @@ The second part of the wish in §39.
 - **Saves**: version 6 adds `loop` to a car (`{ k, a, v, o }`, absent outside a loop); version 5 and older go on exactly. A half-set or impossible one is refused.
 - **Another way** now also counts the gates at its mouth as passed when a car comes onto it behind them.
 - **On phones** the state of the race lies over the arrows that show where to steer in the first seconds; they half covered the held booster.
-- **Measured**: easy/medium/hard 97/88/82 s and 110/101/92 s for three laps; nobody stuck in 3,500 random drives (which first showed two cars waiting for a
+- **Measured**: easy/medium/hard 97/88/82 s and 110/101/92 s for three laps; nobody stuck in 4,400 random drives (which first showed two cars waiting for a
   gate behind the loop for ever, see `mishaps`); the car hidden 0 % (kitchen) and at most 0.2 s at the foot of the loop (skate park). Load, light graphics:
-  LOAD_SKATE and 119,000 triangles a frame, high 342,000 and 271,000.
+  154,000 and 119,000 triangles a frame, high 342,000 and 271,000.
+- **Found in the running app**: the barrier between the lanes was only drawn, so one could drive past the loop on the left (tracks with other ways took over only
+  the outer barriers); now a test drives straight on from everywhere. Once the lawn showed through the road for one frame; the ground of a place gives way in depth now.
 - **Not checked**: the looping on people prone to motion sickness; frame rate on real phones; the 14 machine-drafted translations.

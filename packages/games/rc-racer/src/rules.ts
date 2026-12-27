@@ -547,7 +547,9 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const own = trackOn(track, fired.way);
     const windows = own.windows;
     const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && !c.loop && !c.boost.safe && sameLayer(track, c, fired)), dt) : fired;
-    const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls, dt);
+    const walls = windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls;
+    // It flies straight on under a loop, over the barrier between its lanes.
+    const moved = moveRocket(r, own.loops.length ? walls.filter((w) => !w.lane) : walls, dt);
     // Off the track through an opening it is gone, too.
     const b = track.bounds;
     const spare = around(track);

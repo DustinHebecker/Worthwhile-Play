@@ -197,6 +197,8 @@ export interface Segment {
   readonly by: number;
   /** Part of something round on the road: a car glances off it instead of being turned along the track. */
   readonly round?: true;
+  /** Part of the barrier between the lanes into and out of a loop. */
+  readonly lane?: true;
   /** Centreline sample it belongs to. */
   readonly at?: number;
 }
@@ -496,7 +498,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
         return [c[0] - t[1] * off, c[1] + t[0] * off];
       };
       const [a, b] = [point(d), point(d + 1)];
-      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], ...(def.layered ? { at: (l.sample + d + m) % m } : {}) });
+      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], lane: true, ...(def.layered ? { at: (l.sample + d + m) % m } : {}) });
     }
   const gateSample = gateAt ? gateAt({ centre }) : Array.from({ length: def.gates }, (_, g) => Math.floor((g * m) / def.gates));
   const gates: Segment[] = [];
@@ -653,6 +655,8 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
         all.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], at: own(i), k, z: t.height[i] as number });
       })
     );
+    // The barrier at a loop is on the shared road: once is enough.
+    if (!line) for (const w of t.walls) if (w.lane) all.push({ ...w, at: w.at ?? 0, k, z: t.height[w.at ?? 0] as number });
     for (const w of t.walls) if (w.round && (!line || (w.at !== undefined && w.at >= line.from && w.at < line.to))) all.push({ ...w, at: own(w.at ?? 0), k, z: t.height[w.at ?? 0] as number });
   });
   const dress = (t: CompiledTrack, k: number): CompiledTrack => {

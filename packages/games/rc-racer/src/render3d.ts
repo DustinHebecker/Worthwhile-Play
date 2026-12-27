@@ -584,7 +584,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   // Ground a little below everything that lies on it.
   const g0 = -0.006;
   const [x0, x1, z0, z1] = [-far, aw + far, far, -ad - far];
-  flat.tris([x0, g0, z0, x1, g0, z0, x0, g0, z1, x0, g0, z1, x1, g0, z0, x1, g0, z1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
+  const lowest = new Batch();
+  lowest.tris([x0, g0, z0, x1, g0, z0, x0, g0, z1, x0, g0, z1, x1, g0, z0, x1, g0, z1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
   if (!open) {
     for (const [ax, az, bx, bz] of [[0, 0, aw, 0], [aw, -ad, 0, -ad], [0, -ad, 0, 0], [aw, 0, aw, -ad]] as const) {
       // Facing inwards only, so a camera outside the room sees through them.
@@ -623,6 +624,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   addScatter(solid, env, track, rich ? 1 : 0.35);
   addBackdrop(solid, env, rich ? 1 : 0.6);
   const ground = flat.meshes(material);
+  // The ground of the place always loses against what lies on it: it is one huge face, and its depth is less exact than theirs.
+  ground.add(
+    ...lowest.meshes((look) => {
+      const m = Object.assign(material(look).clone(), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      made.set('ground', m);
+      return m;
+    }).children
+  );
   ground.traverse((o) => (o.castShadow = false));
   const things = solid.meshes(material);
   // Leaves, blades and walls are single sheets of triangles made for both sides; nothing here moves.
@@ -1084,7 +1093,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       camera.position.copy(camPos);
       if (aloof > 0.002) {
         const [fx, fy] = [Math.cos(gaze), Math.sin(gaze)];
-        const [away, side] = [1.5 * ring0, 3.5 * ring0];
+        // A narrow picture needs more distance to hold all of it.
+        const far = portrait ? 1.6 * ring0 : ring0;
+        const [away, side] = [1.5 * far, 3.5 * far];
         camera.position.lerp(stand.set(x - fx * away + fy * side, floor + 1.25 * ring0, -(y - fy * away - fx * side)), aloof);
         look.lerp(stand.set(x, floor + ring0 * 0.95, -y), aloof);
       }

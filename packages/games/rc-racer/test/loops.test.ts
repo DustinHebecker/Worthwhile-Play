@@ -10,7 +10,7 @@ import { inBeat, softAt } from '../src/movers';
 import { NO_INPUT } from '../src/physics';
 import { layTrack } from '../src/plan';
 import { drawPreview } from '../src/preview';
-import { isValidState, migrateState, step, trackById, type CarState, type RaceState } from '../src/rules';
+import { isValidState, migrateState, newRace, startCountdown, step, trackById, type CarState, type RaceState } from '../src/rules';
 import { compileTrack, divider, laneAt, LANES, windowOf, type CompiledTrack } from '../src/track';
 import { at, reference, started } from './drive';
 
@@ -44,6 +44,22 @@ describe('the lanes at a loop', () => {
     };
     for (const d of [-12, -5, 0]) expect(off(foot + d)).toBeLessThan(divider(d, lane) - 0.39);
     for (const d of [10, 20]) expect(off(foot + d)).toBeGreaterThan(divider(d, lane) + 0.39);
+  });
+
+  it('straight ahead with the foot down, from any place on the road and from the grid, the barrier leads into the loop', () => {
+    for (const w of [t, ...t.ways.map((o) => o.track)]) expect(w.walls.filter((s) => s.lane).length, w.id).toBe(2 * LANES);
+    for (const f of [-0.8, -0.3, 0.1, 0.5, 0.85]) {
+      let r = started(ID, { ...at(ID, foot - 42, f * lane, 5), nextGate: t.gateSample.findIndex((s) => s > foot - 42) });
+      for (let i = 0; i < 400 && !me(r).loop; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
+      expect(me(r).loop, String(f)).toBeDefined();
+    }
+    let r = startCountdown(newRace({ seed: 4, track: ID, laps: 3, opponents: 3 }));
+    const rode = new Set<number>();
+    for (let i = 0; i < 180 + 700; i++) {
+      r = step(r, { ...NO_INPUT, throttle: 1 });
+      r.cars.forEach((c, k) => c.loop && rode.add(k));
+    }
+    expect([...rode].sort()).toEqual([0, 1, 2, 3]);
   });
 
   it('nobody gets past beside the loop: every car on the road is led onto the lane in (property)', () => {
