@@ -4,7 +4,7 @@
  * resumed race goes on exactly, and everybody can learn their rhythm.
  */
 import { HZ, type CarBody } from './physics';
-import type { CompiledTrack, MoverDef, SurfaceId, Vec2 } from './track';
+import type { Beat, CompiledTrack, MoverDef, SurfaceId, Vec2 } from './track';
 
 export interface MoverPart {
   readonly x: number;
@@ -121,10 +121,14 @@ export function bump(car: CarBody, radius: number, part: MoverPart): boolean {
   return true;
 }
 
+/** Is it time? The share `on` at the end of every period, when a press with the same beat (down for the rest) is up. */
+export const inBeat = ({ period, phase = 0, on }: Beat, tick: number): boolean => ((((tick + phase) % period) + period) % period) / period >= 1 - on;
+
 /** Every solid part on a track at a tick. */
 export const solidParts = (track: CompiledTrack, tick: number): MoverPart[] => track.movers.flatMap((d) => (d.soft ? [] : moverAt(d, tick)));
 
 /** The ground a soft thing (a jet of water) makes where it is, if (x, y) lies in one. */
 export function softAt(track: CompiledTrack, tick: number, x: number, y: number): SurfaceId | undefined {
-  return track.movers.find((d) => d.soft && moverAt(d, tick).some((p) => Math.hypot(p.x - x, p.y - y) < p.radius))?.soft;
+  // One that rises and sinks in a beat (a hotplate that glows) counts only while it is where the ground is.
+  return track.movers.find((d) => d.soft && moverAt(d, tick).some((p) => Math.hypot(p.x - x, p.y - y) < p.radius && (!d.press || Math.abs(p.z - (d.z ?? 0)) < Math.abs(d.press.up) / 2)))?.soft;
 }

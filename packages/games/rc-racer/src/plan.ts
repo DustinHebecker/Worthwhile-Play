@@ -4,7 +4,7 @@
  * millimetres, so it is the same on every engine.
  */
 import type { PadDef } from './boosters';
-import type { SurfaceId, TrackDef, Vec2 } from './track';
+import type { Beat, SurfaceId, TrackDef, Vec2 } from './track';
 
 /** A place on the road: the point of the centreline nearest to (x, y), or metres from the start line. */
 export type Pos = number | Vec2;
@@ -30,8 +30,8 @@ interface Features {
   readonly loops?: readonly (readonly [Pos, number])[];
   /** Place, length, height. */
   readonly ramps?: readonly (readonly [Pos, number, number])[];
-  /** Places that throw a car up at a speed, m/s. */
-  readonly kicks?: readonly (readonly [Pos, number])[];
+  /** Places that throw a car up at a speed, m/s, always or in a beat. */
+  readonly kicks?: readonly (readonly [Pos, number, Beat?])[];
   readonly obstacles?: readonly (readonly [Pos, number, number])[];
 }
 
@@ -175,7 +175,7 @@ function features(plan: Features, points: readonly Vec2[]) {
     ...(plan.sways ? { sways: plan.sways.map(([a, b, tan, period]) => ({ ...stretch(a, b), tan, period })) } : {}),
     ...(plan.loops ? { loops: plan.loops.map(([pos, radius]) => ({ sample: at(pos), radius })) } : {}),
     floors: (plan.floors ?? []).map(([a, b, surface]) => ({ ...stretch(a, b), surface })),
-    ramps: [...(plan.ramps ?? []).map(([pos, length, height]) => ({ sample: at(pos), length, height })), ...(plan.kicks ?? []).map(([pos, kick]) => ({ sample: at(pos), length: 0, height: 0, kick }))],
+    ramps: [...(plan.ramps ?? []).map(([pos, length, height]) => ({ sample: at(pos), length, height })), ...(plan.kicks ?? []).map(([pos, kick, every]) => ({ sample: at(pos), length: 0, height: 0, kick, ...(every ? { every } : {}) }))],
     obstacles: (plan.obstacles ?? []).map(([pos, offset, radius]) => ({ sample: at(pos), offset, radius }))
   };
 }

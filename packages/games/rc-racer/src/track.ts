@@ -87,6 +87,14 @@ export interface RampDef {
   readonly height: number;
   /** Something springy instead of a ramp (a mattress): throws a car up at this speed, m/s, however slowly it comes. */
   readonly kick?: number;
+  /** It throws only now and then: for the share `on` of every `period` ticks of the race clock (`phase` ticks ahead). */
+  readonly every?: Beat;
+}
+
+export interface Beat {
+  readonly period: number;
+  readonly phase?: number;
+  readonly on: number;
 }
 
 export interface WhirlDef {

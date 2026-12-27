@@ -50,7 +50,7 @@ import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
-import { bump, softAt, solidParts, touches } from './movers';
+import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
@@ -500,6 +500,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     for (const r of ramps) {
       const part = windows ? (parts[i] as Window) : undefined;
       if (part && (((r.sample - part[0]) % centre.length) + centre.length) % centre.length >= part[1]) continue;
+      if (r.every && !inBeat(r.every, state.tick)) continue;
       if (crossesForward(px, py, c.x, c.y, r.edge)) c.boost = r.kick ? bounce(c.boost, r.kick) : takeOff(c.boost, c.vx * r.dir[0] + c.vy * r.dir[1], r.height);
     }
   });
