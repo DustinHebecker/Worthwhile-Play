@@ -156,7 +156,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const [a, b, c, d] = [point(i, half), point(i, -half), point(i + PIECE, -next), point(i + PIECE, next)];
     const high = Math.max(a[2], b[2], c[2], d[2]);
     const y = Math.min(a[1], b[1], c[1], d[1]);
-    const wet = Math.abs(track.flow[mid % m] as number) > 0.05 ? colours.surfaces.water : undefined;
+    const wet = Math.abs(track.flow[mid % m] as number) > 0.05 ? (makeshift?.band === undefined ? colours.surfaces.water : 0x2b2e33) : undefined;
     const colour = wet ?? (deck?.under === 'books' ? 0xb5533c : deck?.colour) ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? (makeshift?.worn && !makeshift.border.length ? brighter(colours.road) : colours.road);
     parts.push({
       // What lies on the ground is under everything that stands there.
@@ -195,6 +195,16 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   // Lamps and beams high above a room would hide the road.
   // So would the crowns of trees that stand in the middle of it.
   for (const p of [...place.props, ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
+  // A looping stands across the road as a ring.
+  for (const l of track.loops) {
+    const ring = (r: number) => Array.from({ length: 33 }, (_, j) => {
+      const a = (j / 32) * 2 * Math.PI;
+      const left = (j / 32 - 0.5) * l.lane;
+      return on([l.x + l.dir[0] * r * Math.sin(a) - l.dir[1] * left, l.y + l.dir[1] * r * Math.sin(a) + l.dir[0] * left, l.radius - r * Math.cos(a)]).map(n).join(' ');
+    }).join('L');
+    const stroke = (colour: number, width: number) => svg('path', { d: `M${ring(l.radius)}`, fill: 'none', stroke: tone(colour, 1), 'stroke-width': width, 'data-loop': 1 });
+    parts.push({ near: -l.y + 1, el: () => svg('g', {}, stroke(makeshift?.loop?.back ?? 0x2f5fa8, 0.62), stroke(makeshift?.loop?.colour ?? 0xf2a02e, 0.32)) });
+  }
   parts.sort((p, q) => p.near - q.near);
 
   const { gates } = track;

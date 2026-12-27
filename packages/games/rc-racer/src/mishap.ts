@@ -3,6 +3,7 @@
  * verlassen oder in einen Abgrund zu stürzen etc. das wäre durchaus okay, man wird dann wieder auf die Strecke gesetzt."
  * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
  */
+import { clearOfLoops, inBlindEnd } from './loops';
 import type { CarBody } from './physics';
 import { besideAt, heightAt, middleAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
 
@@ -47,6 +48,7 @@ export function whereIs(track: CompiledTrack, x: number, y: number, part?: Windo
     }
   }
   if (track.pit[i]) return { place: 'lost', level: 0 };
+  if (track.loops.length && inBlindEnd(track, i, off)) return { place: 'lost', level: track.height[i] as number };
   if (over <= 0) return { place: 'road', level: heightAt(track, x, y, part) };
   const level = track.height[i] as number;
   const open = (off > 0 ? track.openLeft : track.openRight)[i];
@@ -94,6 +96,7 @@ export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over 
     if (part && wrap(i - part[0]) >= part[1]) i = wrap(part[0] + 4);
     while (track.pit[i]) i = wrap(i - 1);
   }
+  if (track.loops.length) i = clearOfLoops(track, i);
   putDown(track, car, i);
   return i;
 }

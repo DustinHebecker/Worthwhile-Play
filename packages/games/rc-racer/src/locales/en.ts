@@ -116,6 +116,8 @@ export const en = {
   'track.factory-4': 'Factory',
   'track.tree-house-4': 'Tree house',
   'track.car-park-4': 'Car park',
+  'track.skate-park-4': 'Skate park',
+  'track.kitchen-4': 'Kitchen',
   'menu.back': 'Back',
   'menu.garage': 'Car and parts',
   'menu.options': 'Settings',

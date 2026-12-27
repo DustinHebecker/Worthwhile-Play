@@ -50,7 +50,8 @@ import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
-import { bump, softAt, solidParts, touches } from './movers';
+import { bump, inBeat, softAt, solidParts, touches } from './movers';
+import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
@@ -77,7 +78,7 @@ export function environmentOf(id: TrackId): Environment {
   return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
 }
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
 export const LAP_CHOICES = [3, 5, 8] as const;
@@ -116,6 +117,8 @@ export interface CarState extends CarBody {
   falls?: number;
   /** On another way than the road itself: its number, from 1. */
   way?: number;
+  /** Inside a looping. */
+  loop?: LoopRide;
 }
 
 export interface RaceState {
@@ -322,6 +325,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
     const track = on[i] as CompiledTrack;
+    if (c.loop) return;
     if ((c.out ?? 0) > 0 || c.tip) {
       // Lying there or rolling over: nothing to steer, it slides to a stop.
       const slow = airborne(c.boost) ? 1 : c.tip ? 0.975 : 0.9;
@@ -378,10 +382,13 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   for (const k of gusts) {
     const from = cars[k] as CarState;
     cars.forEach((c, i) => {
-      if (i !== k && !airborne(c.boost) && !c.out && !apart(levels, i, k)) blow(c, from.x, from.y, (specs[i] as TunedSpec).mass);
+      if (i !== k && !airborne(c.boost) && !c.out && !c.loop && !apart(levels, i, k)) blow(c, from.x, from.y, (specs[i] as TunedSpec).mass);
     });
     oil = oil.filter((o) => Math.hypot(o.x - from.x, o.y - from.y) >= FAN_RADIUS || !sameLayer(track, from, o));
   }
+  // Whoever is in a loop has left the road: nothing there touches it.
+  const riding = cars.map((c) => c.loop);
+  for (const c of cars) if (c.loop) c.vx = c.vy = 0;
   const speeds = cars.map((c) => [c.vx, c.vy] as const);
   const { windows } = track;
   const wallsOf = (i: number) => {
@@ -393,9 +400,9 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   moveAll(
     cars,
     radii,
-    windows ? (i) => (over[i] ? wallsOf(i).filter((w) => w.round) : wallsOf(i)) : track.walls,
+    windows ? (i) => (riding[i] ? [] : over[i] ? wallsOf(i).filter((w) => w.round) : wallsOf(i)) : track.walls,
     dt,
-    cars.map((c) => airborne(c.boost) || Boolean(c.out)),
+    cars.map((c) => airborne(c.boost) || Boolean(c.out) || Boolean(c.loop)),
     specs.map((s) => s.mass),
     cars.map((c, i) => (on[i] as CompiledTrack).tangent[nearestSample(on[i] as CompiledTrack, c.x, c.y, parts[i])] as Vec2),
     levels
@@ -415,7 +422,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     cars.forEach((c, i) => {
       // Behind the results the player's car rolls on undisturbed.
       if (rolling && i === 0) return;
-      if (!((c.out ?? 0) > 0) && touches(p, (levels[i] as number) + c.boost.z) && bump(c, radii[i] as number, p)) {
+      if (!riding[i] && !((c.out ?? 0) > 0) && touches(p, (levels[i] as number) + c.boost.z) && bump(c, radii[i] as number, p)) {
         // Whatever pushes a car, the barriers have the last word.
         const r = radii[i] as number;
         collide(c, r, wallsNear(windows ? wallsOf(i) : track.walls, c.x, c.y, r));
@@ -423,14 +430,31 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     });
   if (track.ways.length)
     cars.forEach((c, i) => {
+      if (riding[i]) return;
       const way = (c.out ?? 0) > 0 ? (c.way ?? 0) : wayAt(track, c.way ?? 0, c.x, c.y, c.nextGate);
       if (way === (c.way ?? 0)) return;
-      if (way) c.way = way;
-      else delete c.way;
+      if (way) {
+        c.way = way;
+        // A gate at its mouth can lie where the car was still on the road: it counts as passed.
+        const { track: own, from, to } = track.ways[way - 1] as CompiledTrack['ways'][number];
+        const next = gateAfter(own, nearestSample(own, c.x, c.y, [from, to - from]));
+        if (c.lap > 0 && c.nextGate !== 0 && next > c.nextGate) c.nextGate = next;
+      } else delete c.way;
       on[i] = trackOn(track, way);
       parts[i] = windowOf(on[i], c.nextGate);
     });
+  if (track.loops.length)
+    cars.forEach((c, i) => {
+      if (riding[i] || airborne(c.boost) || (c.out ?? 0) > 0 || c.tip) return;
+      const ride = enters(on[i] as CompiledTrack, c, before[i] as Vec2, radii[i] as number, parts[i]);
+      if (ride) c.loop = ride;
+    });
   cars.forEach((c, i) => {
+    if (c.loop) {
+      follow(on[i] as CompiledTrack, c, dt);
+      c.boost = tickBoost(c.boost, dt);
+      return;
+    }
     let drop = 0;
     const part = parts[i];
     const track = on[i] as CompiledTrack;
@@ -470,11 +494,13 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   });
   // Ramps: a car on the ground that crosses the top edge in the driving direction takes off.
   cars.forEach((c, i) => {
+    if (c.loop || riding[i]) return;
     const [px, py] = before[i] as readonly [number, number];
     const { ramps, windows, centre } = on[i] as CompiledTrack;
     for (const r of ramps) {
       const part = windows ? (parts[i] as Window) : undefined;
       if (part && (((r.sample - part[0]) % centre.length) + centre.length) % centre.length >= part[1]) continue;
+      if (r.every && !inBeat(r.every, state.tick)) continue;
       if (crossesForward(px, py, c.x, c.y, r.edge)) c.boost = r.kick ? bounce(c.boost, r.kick) : takeOff(c.boost, c.vx * r.dir[0] + c.vy * r.dir[1], r.height);
     }
   });
@@ -493,7 +519,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
         if (cars[i]?.way) return false;
         return !part || (((sample - part[0]) % m) + m) % m < part[1];
       };
-      const taker = cars.find((c, i) => !c.boost.held && !airborne(c.boost) && !((c.out ?? 0) > 0) && near(i) && Math.hypot(c.x - px, c.y - py) < PAD_RADIUS + (radii[i] as number) * 0.5);
+      const taker = cars.find((c, i) => !c.boost.held && !c.loop && !airborne(c.boost) && !((c.out ?? 0) > 0) && near(i) && Math.hypot(c.x - px, c.y - py) < PAD_RADIUS + (radii[i] as number) * 0.5);
       if (!taker) return 0;
       let kind = track.pads[k]!.kind;
       if (state.pickups === 'random') {
@@ -508,7 +534,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   // Oil and tape: a puddle takes the grip of everyone who crosses it, a strip sticks to the first car.
   oil = oil.filter((o) => {
     for (const [i, c] of cars.entries()) {
-      if (!onOil(c, radii[i] as number, c.boost, o) || !sameLayer(track, c, o)) continue;
+      if (c.loop || !onOil(c, radii[i] as number, c.boost, o) || !sameLayer(track, c, o)) continue;
       const met = crossOil(c, c.boost, o);
       c.boost = met.boost;
       if (met.gone) return false;
@@ -520,8 +546,10 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   rockets = rockets.flatMap((fired) => {
     const own = trackOn(track, fired.way);
     const windows = own.windows;
-    const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && !c.boost.safe && sameLayer(track, c, fired)), dt) : fired;
-    const moved = moveRocket(r, windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls, dt);
+    const r = fired.seeks ? seek(fired, own.path, nearestSample(own, fired.x, fired.y, fired.g === undefined ? undefined : windowOf(own, fired.g)), cars.filter((c, i) => i !== fired.owner && !airborne(c.boost) && !c.out && !c.loop && !c.boost.safe && sameLayer(track, c, fired)), dt) : fired;
+    const walls = windows && r.g !== undefined ? (windows[r.g] ?? { walls: own.walls }).walls : own.walls;
+    // It flies straight on under a loop, over the barrier between its lanes.
+    const moved = moveRocket(r, own.loops.length ? walls.filter((w) => !w.lane) : walls, dt);
     // Off the track through an opening it is gone, too.
     const b = track.bounds;
     const spare = around(track);
@@ -532,7 +560,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (way) moved.way = way;
       else delete moved.way;
     }
-    const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i) && !c.out && sameLayer(track, c, moved));
+    const hit = cars.findIndex((c, i) => rocketHits(moved, c, radii[i] as number, c.boost, i) && !c.out && !c.loop && sameLayer(track, c, moved));
     if (hit >= 0) {
       const c = cars[hit] as CarState;
       c.boost = applyHit(c, c.boost, track.paced);
@@ -542,6 +570,8 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   });
   const tick = state.tick + 1;
   cars.forEach((c, i) => {
+    // Round and round a loop leads past the same places twice.
+    if (riding[i] || c.loop) return;
     const [px, py] = before[i] as readonly [number, number];
     const own = trackOn(track, c.way);
     const gate = own.gates[c.nextGate];
@@ -656,6 +686,9 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
       const m = track.centre.length;
       if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
     }
+    // Set back to the run-up of a loop: the gates it flew past on the way are before it again.
+    const next = atRunUp(track, i) ? gateAfter(track, i) : 0;
+    if (next && next < c.nextGate) c.nextGate = next;
     c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;
     delete c.tip;
@@ -697,11 +730,22 @@ function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, par
   return true;
 }
 
+/** One tick further round the loop; behind it the car stands on the lane out, as fast as it went in. */
+function follow(track: CompiledTrack, c: CarState, dt: number): void {
+  const ride = c.loop as LoopRide;
+  const next = rideOn(track, ride, dt);
+  const spot = loopSpot(track, next ?? { ...ride, a: 2 * Math.PI });
+  const [fx, fy] = [Math.cos(spot.h), Math.sin(spot.h)];
+  Object.assign(c, { x: spot.x, y: spot.y, h: spot.h, vx: fx * spot.speed, vy: fy * spot.speed, w: 0 });
+  if (next) c.loop = next;
+  else delete c.loop;
+}
+
 /** How much of a slipstream car `i` drives in, 0 … 1: behind any car on the same road, not under or over it. */
 function draftOf(cars: readonly CarState[], i: number, levels: readonly number[]): number {
   const c = cars[i] as CarState;
-  if (airborne(c.boost) || c.out || c.tip) return 0;
-  return Math.max(0, ...cars.map((o, k) => (k === i || o.out || airborne(o.boost) || apart(levels, i, k) ? 0 : draftBehind(c, o))));
+  if (airborne(c.boost) || c.out || c.tip || c.loop) return 0;
+  return Math.max(0, ...cars.map((o, k) => (k === i || o.out || o.loop || airborne(o.boost) || apart(levels, i, k) ? 0 : draftBehind(c, o))));
 }
 
 /** Duration of each completed lap of a car in ticks. The first lap starts at the start signal (tick 0). */
@@ -769,6 +813,7 @@ function validCar(p: unknown, track: CompiledTrack, laps: number, tick: number, 
   if (!finite(p.x) || !finite(p.y) || p.x < b.minX - EDGE || p.x > b.maxX + EDGE || p.y < b.minY - EDGE || p.y > b.maxY + EDGE) return false;
   if ((p.out !== undefined && (!int(p.out, -BACK_TICKS, OUT_TICKS) || p.out === 0)) || (p.tip !== undefined && !int(p.tip, 1, TIP_TICKS)) || (p.falls !== undefined && !int(p.falls, 1, 1000))) return false;
   if (p.way !== undefined && !int(p.way, 1, track.ways.length)) return false;
+  if (p.loop !== undefined && !validRide(p.loop, typeof p.way === 'number' ? trackOn(track, p.way) : track)) return false;
   if (!finite(p.h, 4) || !finite(p.vx, 100) || !finite(p.vy, 100) || !finite(p.w, 100)) return false;
   if (!finite(p.lane, MAX_LANE) || (isPlayer && p.lane !== 0)) return false;
   if (!validBoost(p.boost, track.paced)) return false;
@@ -826,14 +871,14 @@ export function isValidState(value: unknown): value is RaceState {
 }
 
 /**
- * Older saves → version 5. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
+ * Older saves → version 6. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
  * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts;
  * version 4 (R7–R22) only lacks what may be absent: rockets that follow the road and the time after a hit.
- * Each continues exactly as it was.
+ * Version 5 (R24–R29) only lacks rides through a loop. Each continues exactly as it was.
  */
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
-    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4] as const)) return undefined;
+    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4, 5] as const)) return undefined;
     let s: Record<string, unknown> = state;
     if (fromVersion === 1) {
       if (!isObj(state.player)) return undefined;

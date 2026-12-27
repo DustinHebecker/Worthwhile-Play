@@ -53,6 +53,8 @@ export interface TrackDef {
   readonly flows?: readonly (Stretch & { readonly v: number })[];
   /** A hanging bridge: it leans to and fro by the race clock, up to `tan` metres per metre, once in `period` ticks. */
   readonly sways?: readonly SwayDef[];
+  /** Loopings: the lane in is the right half of the road, the lane out the left one (`loops.ts`). */
+  readonly loops?: readonly LoopDef[];
   /** Whirlpools and turntables: the ground turns about a point (`spin`, m/s at the rim, counter-clockwise) and draws inwards (`pull`, m/s). */
   readonly whirls?: readonly WhirlDef[];
   /** Things that move by the race clock: a toy train, a swinging load, a press. */
@@ -85,6 +87,14 @@ export interface RampDef {
   readonly height: number;
   /** Something springy instead of a ramp (a mattress): throws a car up at this speed, m/s, however slowly it comes. */
   readonly kick?: number;
+  /** It throws only now and then: for the share `on` of every `period` ticks of the race clock (`phase` ticks ahead). */
+  readonly every?: Beat;
+}
+
+export interface Beat {
+  readonly period: number;
+  readonly phase?: number;
+  readonly on: number;
 }
 
 export interface WhirlDef {
@@ -120,6 +130,12 @@ export interface MoverDef {
 export interface Stretch {
   readonly from: number;
   readonly to: number;
+}
+
+/** A looping whose foot lies across the road at a centreline sample. */
+export interface LoopDef {
+  readonly sample: number;
+  readonly radius: number;
 }
 
 export interface SwayDef extends Stretch {
@@ -181,6 +197,8 @@ export interface Segment {
   readonly by: number;
   /** Part of something round on the road: a car glances off it instead of being turned along the track. */
   readonly round?: true;
+  /** Part of the barrier between the lanes into and out of a loop. */
+  readonly lane?: true;
   /** Centreline sample it belongs to. */
   readonly at?: number;
 }
@@ -236,6 +254,8 @@ export interface CompiledTrack {
   readonly paced: boolean;
   readonly whirls: readonly WhirlDef[];
   readonly sways: readonly SwayDef[];
+  /** Loopings: the middle of the road at the foot, the driving direction, and the width of a lane. */
+  readonly loops: readonly (LoopDef & { readonly x: number; readonly y: number; readonly dir: Vec2; readonly lane: number })[];
   readonly movers: readonly MoverDef[];
   readonly verge: number;
   /** Per sample: does another way leave or join through this edge (so nothing stands there)? */
@@ -271,6 +291,18 @@ const at = <T>(list: readonly T[], i: number): T => list[((i % list.length) + li
 /** Corners of a regular octagon on the unit circle, counter-clockwise. */
 const DIAGONAL = Math.SQRT1_2;
 const OCTAGON: readonly Vec2[] = [[1, 0], [DIAGONAL, DIAGONAL], [0, 1], [-DIAGONAL, DIAGONAL], [-1, 0], [-DIAGONAL, -DIAGONAL], [0, -1], [DIAGONAL, -DIAGONAL]];
+
+/** How far before and behind the foot of a loop the two lanes are kept apart, in samples (0.1 m), and how much of it runs down the middle. */
+export const LANES = 26;
+const MIDDLE = 6;
+/** From here on, behind the foot, computer drivers aim for the lane out. */
+const OUT = 9;
+
+/** The barrier between the lanes, m left of the centreline at `d` samples from the foot: from the left edge to the middle and on to the right edge. */
+export const divider = (d: number, half: number): number => (Math.abs(d) <= MIDDLE ? 0 : (-Math.sign(d) * half * (Math.abs(d) - MIDDLE)) / (LANES - MIDDLE));
+
+/** Which side of the divider a driver keeps to at `d` samples from the foot: 1 left of it, −1 right of it, 0 no loop near. */
+export const laneAt = (d: number): 1 | -1 | 0 => (d < -LANES || d > LANES ? 0 : d < OUT ? -1 : 1);
 
 /** Room the driving line keeps to barriers and to obstacles, m (half a car, a computer driver's lane and a little air). */
 const LINE_MARGIN = 0.4;
@@ -311,7 +343,7 @@ function heights(profile: TrackDef['profile'], m: number): number[] {
  * coarse steps first, to where the line bends least, and kept within their limits. The rounds are few on purpose: of the
  * schedules measured, this one gave the quickest laps (fully relaxed lines swing out too far).
  */
-function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: readonly number[], obstacles: readonly ObstacleDef[]): Vec2[] {
+function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: readonly number[], obstacles: readonly ObstacleDef[], loops: readonly LoopDef[] = []): Vec2[] {
   const m = centre.length;
   const lo = half.map((h) => -(h - LINE_MARGIN));
   const hi = half.map((h) => h - LINE_MARGIN);
@@ -329,6 +361,14 @@ function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: re
       else hi[i] = Math.min(hi[i] as number, -dx * ty + dy * tx - keep);
     });
   }
+  // Into a loop on the right-hand lane, out of it on the left-hand one.
+  for (const l of loops)
+    for (let d = -LANES; d <= LANES; d++) {
+      const i = (l.sample + d + m) % m;
+      const line = divider(d, half[i] as number);
+      if (laneAt(d) < 0) hi[i] = Math.min(hi[i] as number, line - LINE_MARGIN);
+      else lo[i] = Math.max(lo[i] as number, line + LINE_MARGIN);
+    }
   const off = centre.map((_, i) => Math.min(hi[i] as number, Math.max(lo[i] as number, 0)));
   // The line's points, kept beside the offsets: this runs a million times.
   const px = centre.map((c, i) => c[0] - (tangent[i] as Vec2)[1] * (off[i] as number));
@@ -448,6 +488,18 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
       const q = at(OCTAGON, i + 1);
       walls.push({ ax: o.x + p[0] * o.radius, ay: o.y + p[1] * o.radius, bx: o.x + q[0] * o.radius, by: o.y + q[1] * o.radius, round: true, ...(def.layered ? { at: o.sample } : {}) });
     });
+  const loops = (def.loops ?? []).map((l) => ({ ...l, x: at(centre, l.sample)[0], y: at(centre, l.sample)[1], dir: at(tangent, l.sample), lane: at(half, l.sample) }));
+  // The barrier that leads everybody into the loop, and out of it on the other side.
+  for (const l of loops)
+    for (let d = -LANES; d < LANES; d++) {
+      const point = (k: number): Vec2 => {
+        const [c, t] = [at(centre, l.sample + k), at(tangent, l.sample + k)];
+        const off = divider(k, at(half, l.sample + k));
+        return [c[0] - t[1] * off, c[1] + t[0] * off];
+      };
+      const [a, b] = [point(d), point(d + 1)];
+      walls.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], lane: true, ...(def.layered ? { at: (l.sample + d + m) % m } : {}) });
+    }
   const gateSample = gateAt ? gateAt({ centre }) : Array.from({ length: def.gates }, (_, g) => Math.floor((g * m) / def.gates));
   const gates: Segment[] = [];
   for (const i of gateSample) {
@@ -490,7 +542,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     height: heights(def.profile, m),
     hilly: def.profile !== undefined || (def.banks?.length ?? 0) > 0 || (def.bowls?.length ?? 0) > 0,
     obstacles,
-    path: def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? []),
+    path: def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? [], loops),
     pace: def.pace ?? 1,
     tilt: tilts(def.banks, m),
     openLeft,
@@ -503,6 +555,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     paced: def.widths !== undefined,
     whirls: def.whirls ?? [],
     sways: def.sways ?? [],
+    loops,
     movers: def.movers ?? [],
     verge: def.verge ?? 1,
     cutLeft: centre.map(() => false),
@@ -602,6 +655,8 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
         all.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], at: own(i), k, z: t.height[i] as number });
       })
     );
+    // The barrier at a loop is on the shared road: once is enough.
+    if (!line) for (const w of t.walls) if (w.lane) all.push({ ...w, at: w.at ?? 0, k, z: t.height[w.at ?? 0] as number });
     for (const w of t.walls) if (w.round && (!line || (w.at !== undefined && w.at >= line.from && w.at < line.to))) all.push({ ...w, at: own(w.at ?? 0), k, z: t.height[w.at ?? 0] as number });
   });
   const dress = (t: CompiledTrack, k: number): CompiledTrack => {

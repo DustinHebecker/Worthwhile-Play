@@ -6,6 +6,7 @@
  * light for weak graphics hardware.
  */
 import {
+  Box3,
   ACESFilmicToneMapping,
   BoxGeometry,
   BufferGeometry,
@@ -56,9 +57,10 @@ import { CLEARANCE, roadUnder } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
-import { addMakeshift, type Glass } from './gfx/makeshift';
+import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
 import { createFires } from './gfx/fire';
-import { createMovers, createStreaks, leaning } from './gfx/moving';
+import { between, createMovers, createStreaks, leaning } from './gfx/moving';
+import type { LoopPose } from './loops';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
@@ -92,6 +94,8 @@ export interface Pose {
   readonly tip?: number;
   /** Lying off the road (the picture lets it rest there). */
   readonly out?: boolean;
+  /** Inside a looping. */
+  readonly loop?: LoopPose;
 }
 
 /** Things on the track that change during a race (boosters). */
@@ -484,6 +488,9 @@ const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: numbe
   overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 13.4 }
 };
 
+/** Past this angle of a loop its own band hides the car from beside, radians. */
+const DESCENT = 3.6;
+
 /** Colours of what wheels throw up; a surface without an entry throws nothing. */
 const DUST: Readonly<Partial<Record<SurfaceId, { readonly colour: number; readonly wet?: boolean }>>> = { grass: { colour: 0x7f9a4a }, gravel: { colour: 0xcbbd9c }, sand: { colour: 0xd9c08e }, earth: { colour: 0xb59468 }, dust: { colour: 0xd6cebf }, leaves: { colour: 0xc8742c }, mud: { colour: 0x5a4330, wet: true }, water: { colour: 0xd8ebf5, wet: true } };
 
@@ -580,7 +587,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   // Ground a little below everything that lies on it.
   const g0 = -0.006;
   const [x0, x1, z0, z1] = [-far, aw + far, far, -ad - far];
-  flat.tris([x0, g0, z0, x1, g0, z0, x0, g0, z1, x0, g0, z1, x1, g0, z0, x1, g0, z1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
+  const lowest = new Batch();
+  lowest.tris([x0, g0, z0, x1, g0, z0, x0, g0, z1, x0, g0, z1, x1, g0, z0, x1, g0, z1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
   if (!open) {
     for (const [ax, az, bx, bz] of [[0, 0, aw, 0], [aw, -ad, 0, -ad], [0, -ad, 0, 0], [aw, 0, aw, -ad]] as const) {
       // Facing inwards only, so a camera outside the room sees through them.
@@ -619,6 +627,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   addScatter(solid, env, track, rich ? 1 : 0.35);
   addBackdrop(solid, env, rich ? 1 : 0.6);
   const ground = flat.meshes(material);
+  // The ground of the place always loses against what lies on it: it is one huge face, and its depth is less exact than theirs.
+  ground.add(
+    ...lowest.meshes((look) => {
+      const m = Object.assign(material(look).clone(), { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      made.set('ground', m);
+      return m;
+    }).children
+  );
   ground.traverse((o) => (o.castShadow = false));
   const things = solid.meshes(material);
   // Leaves, blades and walls are single sheets of triangles made for both sides; nothing here moves.
@@ -679,6 +695,18 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const { sway } = c as { sway?: Glass['sway'] };
     return sway ? c.sheets.map(({ mesh }) => leaning(mesh, sway)) : [];
   });
+  // Loopings turn to glass while they stand between the camera and the car that has just come out.
+  const rings = track.loops.flatMap((l) => {
+    if (!makeshift?.loop) return [];
+    const [up, down] = [new Batch(), new Batch()];
+    addLoop(up, track, l, makeshift.loop, down);
+    const groups = [up, down].map((batch) => batch.meshes(material));
+    scene.add(...groups);
+    const box = new Box3();
+    for (const g of groups) box.expandByObject(g);
+    // The half that leads down also hides the car on it: it turns to glass on the way down.
+    return groups.map((g, k) => ({ l, box, down: k === 1, sheets: g.children.map((o) => ({ mesh: o as Mesh, full: (o as Mesh).material as Material })), hidden: false }));
+  });
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
     const up = camera.position.y;
@@ -717,7 +745,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
 
   // What moves by the race clock, and the foam that runs with moving water.
   const movers = createMovers(track, makeshift?.movers ?? [], material, glassy);
-  const streaks = createStreaks(track);
+  const streaks = makeshift?.band === undefined ? createStreaks(track) : null;
   scene.add(movers.group);
   if (streaks) scene.add(streaks.mesh);
   const fires = createFires(makeshift?.fires ?? []);
@@ -831,6 +859,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   /** Where the view points: it turns into a bend a little later than the car, so steering looks as soft as it feels. */
   let gaze = 0;
   let aside = 0;
+  /** The loop the player's car is in (its radius), how far the view has stood back for it, and the last one's radius. */
+  let looping = 0;
+  /** How far round it is, radians. */
+  let steep = 0;
+  let aloof = 0;
+  let ring0 = 1;
+  const stand = new Vector3();
   let drawnOnce = false;
   let drawn = 0;
   let mode: CameraMode = options.camera;
@@ -1007,14 +1042,24 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const slant = flying || !track.hilly ? 0 : Math.max(-0.8, Math.min(0.8, Math.atan2(beside(wide) - beside(-wide), 2 * wide) + sway));
         car.slant += (slant - car.slant) * (1 - Math.exp(-14 * dt));
         car.root.rotation.set(car.slant + over + car.fall, ch, car.tilt, 'YZX');
+        if (cur.loop) {
+          // Round the loop with it: up the front, head down at the top. The next tick begins where the last ended.
+          const from = prev.loop ?? { z: 0, pitch: 0 };
+          const turn = from.pitch + (cur.loop.pitch - from.pitch) * alpha;
+          car.root.position.set(cx, level + from.z + (cur.loop.z - from.z) * alpha, -cy);
+          car.root.rotation.set(0, ch, turn, 'YZX');
+          car.tilt = car.slant = 0;
+          ring.visible = false;
+        }
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
         const hop = Math.hypot(cur.x - prev.x, cur.y - prev.y) > 0.5;
         animate(i, cx, cy, ch, hop ? 0 : (cur.x - prev.x) * 60, hop ? 0 : (cur.y - prev.y) * 60, dt, height, level, dynamic.grounds?.[i], dynamic.turbo?.[i] ?? false);
         if (i === 0) {
-          x = cx;
-          y = cy;
+          [x, y] = cur.loop ? cur.loop.foot : [cx, cy];
           h = ch;
           floor = level;
+          looping = cur.loop?.radius ?? 0;
+          steep = cur.loop?.pitch ?? 0;
         }
       });
       grains.update(dt);
@@ -1050,7 +1095,18 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       eye += (floor - eye) * (camInit && dt > 0 && drawnOnce ? follow : 1);
       drawnOnce = true;
       look.set(x + Math.cos(gaze) * ahead, eye, -(y + Math.sin(gaze) * ahead));
+      // Beside a loop the view stands back and to the side, so that all of it is in the picture, and comes after when the car is out. With reduced motion it stays where it is.
+      aloof += ((looping && mode !== 'overhead' && !options.reducedMotion ? 1 : 0) - aloof) * (dt > 0 ? 1 - Math.exp(-(looping ? 7 : 4) * dt) : 0);
+      if (looping) ring0 = looping;
       camera.position.copy(camPos);
+      if (aloof > 0.002) {
+        const [fx, fy] = [Math.cos(gaze), Math.sin(gaze)];
+        // A narrow picture needs more distance to hold all of it.
+        const far = portrait ? 1.6 * ring0 : ring0;
+        const [away, side] = [1.5 * far, 3.5 * far];
+        camera.position.lerp(stand.set(x - fx * away + fy * side, floor + 1.25 * ring0, -(y - fy * away - fx * side)), aloof);
+        look.lerp(stand.set(x, floor + ring0 * 0.95, -y), aloof);
+      }
       // Overhead: the screen's "up" is the car's heading, so steering left still turns left on screen.
       if (mode === 'overhead') camera.up.set(Math.cos(gaze), 0, -Math.sin(gaze));
       else camera.up.set(0, 1, 0);
@@ -1067,6 +1123,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         else camera.clearViewOffset();
       }
       movers.clear(camera.position, [spotA.set(x, floor + 0.1, -y), spotB.set(x + Math.cos(h) * 0.9, floor + 0.1, -(y + Math.sin(h) * 0.9))]);
+      for (const o of rings) {
+        const past = (x - o.l.x) * o.l.dir[0] + (y - o.l.y) * o.l.dir[1] > 0;
+        const hidden = looping ? o.down && steep > DESCENT : past && [spotA, spotB].some((p) => between(o.box, camera.position, p, 0.2));
+        if (hidden === o.hidden) continue;
+        o.hidden = hidden;
+        for (const { mesh, full } of o.sheets) mesh.material = hidden ? glassy(full) : full;
+      }
       for (const c of covers) {
         const hidden = hides(c, x, y, floor) || hides(c, x + Math.cos(h) * 1.2, y + Math.sin(h) * 1.2, floor);
         if (hidden === c.hidden) continue;

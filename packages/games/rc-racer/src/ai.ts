@@ -6,6 +6,7 @@
 import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
+import { fromLoop } from './loops';
 import type { CarBody, DriveInput } from './physics';
 import { touches, type MoverPart } from './movers';
 import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2, type Window } from './track';
@@ -89,7 +90,11 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
   // Facing the wrong way it goes on turning the way it turns: the aim is behind, now left, now right of it.
   if (backwards && Math.abs(car.w) > 0.4) steer = -Math.sign(car.w);
   let k = 0;
-  for (let j = 1; j <= skill.lookAhead * 2; j++) k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
+  for (let j = 1; j <= skill.lookAhead * 2; j++) {
+    // At a loop the line changes over to the lane out: that is no bend.
+    if (track.loops?.some((_, l) => Math.abs(fromLoop(track, l, (i + j) % m)) < 16)) continue;
+    k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
+  }
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
   const under = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part)) : undefined;
   const ground = under ? under.grip : 1;

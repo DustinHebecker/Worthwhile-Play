@@ -116,6 +116,8 @@ export const tr: Catalogue = {
   'track.factory-4': 'Fabrika',
   'track.tree-house-4': 'Ağaç ev',
   'track.car-park-4': 'Otopark',
+  'track.skate-park-4': 'Kaykay parkı',
+  'track.kitchen-4': 'Mutfak',
   'menu.back': 'Geri',
   'menu.garage': 'Araba ve parçalar',
   'menu.options': 'Ayarlar',

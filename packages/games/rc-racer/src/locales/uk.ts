@@ -116,6 +116,8 @@ export const uk: Catalogue = {
   'track.factory-4': 'Завод',
   'track.tree-house-4': 'Будинок на дереві',
   'track.car-park-4': 'Паркінг',
+  'track.skate-park-4': 'Скейт-парк',
+  'track.kitchen-4': 'Кухня',
   'menu.back': 'Назад',
   'menu.garage': 'Авто й деталі',
   'menu.options': 'Налаштування',
