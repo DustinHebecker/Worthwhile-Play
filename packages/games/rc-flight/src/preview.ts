@@ -5,7 +5,7 @@ import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import type { PlaceDef, Thing } from './place';
 import type { PlaneSpec } from './planes';
-import { boundOf, moved } from './solids';
+import { acrossOf, boundOf, moved } from './solids';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
@@ -69,6 +69,8 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
     return add(s.at, [x * s.half[0] * c - y * s.half[1] * n, x * s.half[0] * n + y * s.half[1] * c, z * s.half[2]]);
   };
+  // Under a roof of glass one sees what stands there.
+  const veiled = place.things.some((t) => t.clear);
   const draw = (t: Thing) => {
     const s = t.solid;
     // What would be a speck, or lies beside the picture, is left out.
@@ -77,17 +79,24 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if (place.shelter?.(round.at) === 0 || seen < (t.soft ? 26 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
       const [x, y] = at(s.at);
       const r = (s.r / Math.max(1, d)) * zoom;
-      put(d, t.draw === 'fir' ? el('path', { d: `M${x - r} ${y + r * 0.9}L${x} ${y - r * 1.2}L${x + r} ${y + r * 0.9}Z`, fill: tone(t.colour, d) }) : el('circle', { cx: x, cy: y, r, fill: tone(t.colour, d) }));
+      if (t.draw === 'palm') {
+        const leaf = (a: number, far: number, drop: number) => `M${x} ${y}Q${x + Math.cos(a) * r * far * 0.6} ${y - r * 0.9} ${x + Math.cos(a) * r * far} ${y + r * drop}`;
+        put(d, el('path', { d: [leaf(0, 1.3, 0.4), leaf(0.7, 1.2, 0), leaf(1.3, 1, 0.5), leaf(1.9, 1, 0.45), leaf(2.5, 1.2, 0), leaf(Math.PI, 1.3, 0.4)].join(''), fill: 'none', stroke: tone(t.colour, d), 'stroke-width': Math.max(0.6, r * 0.32), 'stroke-linecap': 'round' }));
+      } else put(d, t.draw === 'fir' ? el('path', { d: `M${x - r} ${y + r * 0.9}L${x} ${y - r * 1.2}L${x + r} ${y + r * 0.9}Z`, fill: tone(t.colour, d) }) : el('circle', { cx: x, cy: y, r, fill: tone(t.colour, d) }));
     } else if (s.kind === 'bar') {
       const d = depthOf(scale(add(s.a, s.b), 0.5));
       const [[x1, y1], [x2, y2]] = [at(s.a), at(s.b)];
       if (depthOf(s.a) > 2 && depthOf(s.b) > 2) put(d, el('line', { x1, y1, x2, y2, stroke: tone(t.colour, d), 'stroke-width': Math.max(0.5, ((2 * s.r) / d) * zoom), 'stroke-linecap': 'round' }));
+    } else if (s.kind === 'pane') {
+      const corners = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => add(add(s.at, s.u, i), s.v, j));
+      const [d, n] = [depthOf(s.at), acrossOf(s)];
+      if (corners.every((c) => depthOf(c) > 2)) put(d, el('path', { d: path(corners), fill: tone(t.colour, d, 0.85 + 0.3 * Math.abs(n[2])), ...(t.clear ? { 'fill-opacity': 0.3 } : {}) }));
     } else if (s.kind === 'gable') {
       const [hx, hy, high] = s.half;
       const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
@@ -110,7 +119,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
         const [a, b]: [Vec3, Vec3] = n[0] ? [[0, 1, 0], [0, 0, 1]] : n[1] ? [[1, 0, 0], [0, 0, 1]] : [[1, 0, 0], [0, 1, 0]];
         const corner = (i: number, j: number) => box(s, n[0] + a[0] * i + b[0] * j, n[1] + a[1] * i + b[1] * j, n[2] + a[2] * i + b[2] * j);
         const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-        if (corners.every((c) => depthOf(c) > 2)) put(depthOf(mid), el('path', { d: path(corners), fill: tone(t.colour, depthOf(mid), light) }));
+        if (corners.every((c) => depthOf(c) > 2)) put(depthOf(mid), el('path', { d: path(corners), fill: tone(t.colour, depthOf(mid), light), ...(t.clear ? { 'fill-opacity': 0.3 } : {}) }));
       }
     } else {
       const face = s.at[0] + (from[0] > s.at[0] ? 1 : -1) * s.half[0];
