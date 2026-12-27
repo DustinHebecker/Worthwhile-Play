@@ -1,5 +1,5 @@
 /** A place as data (pure): ground, solids, wind, and what is only drawn. */
-import { add, clamp, length, scale, sub, type Vec3 } from './math';
+import { add, attitude, axesOf, clamp, dot, length, scale, sub, type Vec3 } from './math';
 import { boundOf, distanceTo, extentOf, normalAt, type Box, type Solid } from './solids';
 import type { Gate } from './course';
 import type { Look } from '@wp/scene3d/textures';
@@ -16,13 +16,23 @@ export interface Thing extends Paint {
   /** Only drawn, nothing to hit: smoke. */
   readonly soft?: true;
 }
+/** Where a mover is: its middle, heading, and if it leans its pitch (nose up) and roll about its own front. */
+export interface Pose {
+  readonly p: Vec3;
+  readonly h: number;
+  readonly pitch?: number;
+  readonly roll?: number;
+}
+/** Its own x, y and z as directions in the place. */
+export const axesAt = (at: Pose) => axesOf(attitude(at.h, at.pitch ?? 0, at.roll ?? 0));
+
 /** Something that moves by the flight's clock, so that a saved flight finds it where it was. */
 export interface Mover {
   readonly id: string;
   /** Its parts, as seen from its own middle, front along +x. */
   readonly things: readonly Thing[];
   /** Where it is after so many seconds; null = not here. */
-  readonly pose: (seconds: number) => { readonly p: Vec3; readonly h: number } | null;
+  readonly pose: (seconds: number) => Pose | null;
   /** Rolls on rails: heard from afar, and it whistles when this number changes. */
   readonly rail?: (seconds: number) => number;
 }
@@ -132,12 +142,19 @@ function indexOf(place: PlaceDef) {
 export const REACH = 4;
 
 /** A mover's parts and a ball around all of them. */
-const bodies = new WeakMap<Mover, { readonly parts: readonly Entry[]; readonly r: number }>();
+interface Moving {
+  readonly parts: readonly Entry[];
+  readonly r: number;
+  /** Where it was found last: asked for many points at the same moment. */
+  seconds: number;
+  at: { readonly pose: Pose; readonly axes: ReturnType<typeof axesOf> } | null;
+}
+const bodies = new WeakMap<Mover, Moving>();
 function bodyOf(m: Mover) {
   let b = bodies.get(m);
   if (!b) {
     const parts = m.things.filter((t) => !t.soft).map((thing) => ({ thing, ...boundOf(thing.solid) }));
-    b = { parts, r: parts.reduce((far, e) => Math.max(far, length(e.at) + e.r), 0) };
+    b = { parts, r: parts.reduce((far, e) => Math.max(far, length(e.at) + e.r), 0), seconds: Number.NaN, at: null };
     bodies.set(m, b);
   }
   return b;
@@ -165,21 +182,28 @@ export function nearestMover(place: PlaceDef, p: Vec3, seconds: number, than: Ne
   let best = than;
   for (const m of place.movers ?? []) {
     // What is only drawn, gulls and ropes, need not even be placed.
-    const { parts, r } = bodyOf(m);
-    const at = parts.length ? m.pose(seconds) : null;
-    if (!at) continue;
-    const way = sub(p, at.p);
+    const body = bodyOf(m);
+    const { parts, r } = body;
+    if (!parts.length) continue;
+    if (body.seconds !== seconds) {
+      const pose = m.pose(seconds);
+      body.seconds = seconds;
+      body.at = pose && { pose, axes: axesAt(pose) };
+    }
+    if (!body.at) continue;
+    const { pose, axes } = body.at;
+    const way = sub(p, pose.p);
     if (length(way) - r > (best?.d ?? REACH)) continue;
-    const [c, n] = [Math.cos(at.h), Math.sin(at.h)];
-    const own: Vec3 = [way[0] * c + way[1] * n, way[1] * c - way[0] * n, way[2]];
+    const own: Vec3 = [dot(way, axes.f), dot(way, axes.l), dot(way, axes.u)];
     for (const e of parts) {
+      if (length(sub(own, e.at)) - e.r > (best?.d ?? REACH)) continue;
       const d = distanceTo(e.thing.solid, own);
       if (d >= (best?.d ?? REACH)) continue;
       best = {
         d,
         normal: () => {
           const [x, y, z] = normalAt(e.thing.solid, own);
-          return [x * c - y * n, x * n + y * c, z];
+          return add(add(scale(axes.f, x), axes.l, y), axes.u, z);
         }
       };
     }
