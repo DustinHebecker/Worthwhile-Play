@@ -15,7 +15,7 @@ import { buildPlane } from './gfx/plane';
 import { addBorder, addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
-import { axesOf, clamp, type Quat, type Vec3 } from './math';
+import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
@@ -410,7 +410,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         group.visible = pose !== null;
         if (!pose) continue;
         group.position.set(pose.p[0], pose.p[2], -pose.p[1]);
-        group.rotation.y = pose.h;
+        group.quaternion.copy(toThree(attitude(pose.h, pose.pitch ?? 0, pose.roll ?? 0), qb));
       }
       drawOthers(s.others ?? [], alpha);
       const floor = floorAt(place, at.x, -at.z, at.y);

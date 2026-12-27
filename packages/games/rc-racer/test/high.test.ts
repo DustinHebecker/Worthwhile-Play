@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What came with the tree house and the car park: a bridge that sways, roads in storeys, flames, ways one flies into. */
 import type { InstancedMesh, Mesh} from 'three';
-import { Box3, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, DoubleSide, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
@@ -14,7 +14,7 @@ import { NO_INPUT } from '../src/physics';
 import { layTrack, type Plan } from '../src/plan';
 import { drawPreview } from '../src/preview';
 import { step, trackById } from '../src/rules';
-import { compileTrack, swayAt } from '../src/track';
+import { compileTrack, levelAt, swayAt } from '../src/track';
 import { at, started } from './drive';
 
 const env = (id: string) => ENVIRONMENTS.find((e) => e.id === id)!;
@@ -239,6 +239,39 @@ describe('ways one flies into', () => {
           const near = t.obstacles.filter((p) => p.radius === o.radius && Math.hypot(p.x - o.x, p.y - o.y) < 0.15);
           if (near.length) expect(near.some((p) => p.x === o.x && p.y === o.y), id).toBe(true);
         }
+    }
+  });
+});
+
+describe('the mouths of other ways', () => {
+  // Seen at the balcony of the tree house: planks and planks at the same height flickered through each other.
+  it('have only one surface to see: that of the road lies on top wherever the two overlap', () => {
+    for (const id of ['tree-house-4', 'car-park-4']) {
+      const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
+      const track = trackById(id);
+      const make = place.makeshift!;
+      const build = (ways: boolean) => {
+        const b = new Batch();
+        const glass = addMakeshift(b, { ...place, makeshift: make }, ways ? track : { ...track, ways: [] }, false, () => new Batch(), new Batch());
+        return [b, ...glass.map((g) => g.batch)].flatMap((o) => o.meshes(() => new MeshBasicMaterial({ side: DoubleSide })).children as Mesh[]);
+      };
+      const [road, all] = [build(false), build(true)];
+      const top = (things: Mesh[], x: number, y: number, z: number) => new Raycaster(new Vector3(x, z + 0.5, -y), new Vector3(0, -1, 0), 0, 0.62).intersectObjects(things).map((o) => o.point.y);
+      let seen = 0;
+      for (const w of track.ways)
+        for (const [from, to] of [[w.leaves - 4, w.leaves + 14], [w.joins - 14, w.joins + 4]] as const)
+          for (let i = from; i < to; i += 2)
+            for (const f of [-0.6, 0, 0.6]) {
+              const [c, t, off] = [track.centre[i]!, track.tangent[i]!, f * track.half[i]!];
+              const [x, y, z] = [c[0] - t[1] * off, c[1] + t[0] * off, levelAt(track, i, off)];
+              if (z < 0.05 || track.pit[i]) continue;
+              const [alone, both] = [top(road, x, y, z), top(all, x, y, z)];
+              if (!alone.length) continue;
+              seen++;
+              // Nothing over the road, and nothing so close under it that it shows through.
+              expect(both.filter((h) => h > alone[0]! - 0.003), `${id} ${i} ${f}`).toHaveLength(alone.filter((h) => h > alone[0]! - 0.003).length);
+            }
+      expect(seen).toBeGreaterThan(20);
     }
   });
 });

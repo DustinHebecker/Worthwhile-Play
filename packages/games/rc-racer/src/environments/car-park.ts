@@ -154,7 +154,7 @@ export const CAR_PARK: Environment = {
         // Off the roof a bay earlier: a longer leap.
         { instead: [10, 11], corners: [[23.4, 18.2, 1.8], [23.4, 7.2, 1.8]], widths: [[[23.4, 15.4], 1.8], [[23.4, 9.6], 2]], heights: [[[23.4, 13.8], ROOF], [[23.4, 13.8], ONE]], pits: [[[23.4, 13.8], [23.4, 11.2]]] },
         // Through a gap in the railing down onto cartons.
-        { instead: [12, 13], corners: [[10.4, 7.2, 2.1], [10.4, 2.8, 2.1]], widths: [[[10.4, 6], 2], [[10.4, 4.7], 3.2]], heights: [[[10.4, 5.7], 0.8], [[10.4, 5.7], 0]] }
+        { instead: [12, 13], corners: [[10.4, 7.2, 2.1], [10.4, 2.8, 2.1]], widths: [[[10.4, 6], 2], [[10.4, 4.7], 3.2]], heights: [[[12.4, 7.2], 1.227], [[10.4, 5.7], 0.88], [[10.4, 5.7], 0]] }
       ]
     })
   ],
@@ -177,7 +177,7 @@ export const CAR_PARK: Environment = {
     ways: [
       { border: [], bare: [] },
       { border: [], decks: [{ from: [22, 18.2], to: [23.4, 13.8], look: 'concrete', colour: 0xaab0b3, under: 'none', ledge: 0.06, thick: 0.12, panel: 24, rail: 0xd2553f, railHeight: 0.2, glass: true }, { from: [23.4, 11.1], to: [22, 7.2], look: 'concrete', colour: 0xa3a9ac, under: 'none', ledge: 0.06, thick: 0.12, panel: 24, rail: 0xd2553f, railHeight: 0.2, glass: true }] },
-      { border: [], decks: [{ from: [11.4, 7.2], to: [10.4, 5.7], look: 'boards', colour: 0xb58f5c, under: 'none', ledge: 0.02, thick: 0.05, panel: 5, bare: true }] }
+      { border: [], decks: [{ from: [12.6, 7.2], to: [10.4, 5.9], look: 'boards', colour: 0xb58f5c, under: 'prop' }, { from: [10.4, 5.9], to: [10.4, 5.7], look: 'boards', colour: 0xb58f5c, under: 'none', ledge: 0.02, thick: 0.05, panel: 5, bare: true }] }
     ],
     movers: [drives(0x3f8fc0), drives(0xf2c230), drives(0x7a4a9a), { still: true, parts: [[bin(0, 0, 0, 0x3f6f4a)]] }, SHUTTER, SHUTTER],
     obstacles: [

@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { add, length, type Vec3 } from '../src/math';
-import { boundOf, distanceTo, extentOf, moved, normalAt, type Solid } from '../src/solids';
+import { add, attitude, axesOf, length, type Vec3 } from '../src/math';
+import { boundOf, distanceTo, extentOf, leaned, moved, normalAt, type Solid } from '../src/solids';
 
 const box: Solid = { kind: 'box', at: [1, 2, 3], half: [2, 1, 0.5] };
 const turned: Solid = { ...box, yaw: Math.PI / 2 };
@@ -59,6 +59,14 @@ describe('distance', () => {
       for (const p of [[4, 1, 6], [-2, 3, 2], [0.5, -6, 9]] as Vec3[]) {
         const [c, n] = [Math.cos(0.8), Math.sin(0.8)];
         expect(distanceTo(moved(s, [7, -4, 2], 0.8), [7 + p[0] * c - p[1] * n, -4 + p[0] * n + p[1] * c, 2 + p[2]])).toBeCloseTo(distanceTo(s, p), 9);
+      }
+  });
+  it('leans with what it belongs to: a box becomes a plate of the same size', () => {
+    const axes = axesOf(attitude(0.8, 0.5, -0.4));
+    for (const s of [box, { ...box, yaw: 0.7 } as Solid, ball, bar, pane])
+      for (const p of [[4, 1, 6], [-2, 3, 2], [0.5, -6, 9]] as Vec3[]) {
+        const there = add(add(add([7, -4, 2], axes.f, p[0]), axes.l, p[1]), axes.u, p[2]);
+        expect(distanceTo(leaned(s, [7, -4, 2], axes), there)).toBeCloseTo(distanceTo(s, p), 9);
       }
   });
   it('stays inside its extent, and reaches its edges', () => {

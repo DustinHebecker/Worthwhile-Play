@@ -21,17 +21,17 @@ const HOUSE: Vec2 = [9.9, 19.5];
 const FLOOR = [4.7, 13.8, 11.8, 23.3] as const;
 
 const WOODS: readonly BorderItem[] = [
-  { shape: 'cylinder', axis: 'x', w: 0.95, d: 0.2, h: 0.2, colours: [0x8a6844, 0x6f5236, 0x9a7a55], look: 'wood', often: 5 },
+  { shape: 'cylinder', axis: 'x', w: 1.3, d: 0.2, h: 0.2, colours: [0x8a6844, 0x6f5236, 0x9a7a55], look: 'wood', often: 6 },
   { shape: 'sphere', w: 0.3, d: 0.3, h: 0.3, colours: [0x9aa08f, 0x8b8f86, 0x7f8a72], look: 'concrete', often: 3 },
   { shape: 'mushroom', w: 0.34, d: 0.34, h: 0.36, colours: [0xd23c3c, 0xc9742e], often: 1 },
-  { shape: 'bush', w: 0.5, d: 0.3, h: 0.26, colours: [0x5f9a44, 0x74a84a], often: 1 }
+  { shape: 'bush', w: 0.44, d: 0.32, h: 0.3, colours: [0x5f9a44, 0x74a84a], often: 1 }
 ];
 /** The crown of a tree: clumps of leaves in two rings and some on top. */
 const crown = ([x, y]: Vec2, z: number, r: number): Prop[] =>
-  ([[9, 0.72, 0, 0.62], [7, 0.42, 0.42, 0.6], [3, 0.16, 0.78, 0.56]] as const).flatMap(([n, out, up, size], k) =>
+  ([[7, 0.7, 0, 0.7], [5, 0.4, 0.42, 0.68], [2, 0.16, 0.8, 0.6]] as const).flatMap(([n, out, up, size], k) =>
     Array.from({ length: n }, (_, i): Prop => {
       const a = (i / n) * 2 * Math.PI + k;
-      return { shape: 'bush', x: x + Math.cos(a) * r * out, y: y + Math.sin(a) * r * out, z: z + r * up + (i % 3) * 0.2, w: r * size, d: r * size, h: r * size * 0.62, colour: [LEAF, 0x5f9a3f, 0x68a546][(i + k) % 3] as number };
+      return { shape: 'bush', x: x + Math.cos(a) * r * out, y: y + Math.sin(a) * r * out, z: z + r * up + (i % 3) * 0.2, w: r * size, d: r * size, h: r * size * 0.74, colour: [LEAF, 0x5f9a3f, 0x68a546][(i + k) % 3] as number };
     })
   );
 const pole = (x: number, y: number, z: number, h: number, size = 0.14): Prop => ({ shape: 'box', x, y, z, w: size, d: size, h, colour: 0x8a6844, look: 'wood' });
@@ -44,9 +44,9 @@ export const TREE_HOUSE: Environment = {
   colours: { sky: 0xa9d3ea, ground: 0x6b9a4a, wall: 0xffffff, barrier: 0x8a5f38, road: 0xa88860, surfaces: { water: 0x5fa8c8 } },
   looks: { ground: 'grass', road: 'earth', barrier: 'wood', stripe: 0x7a5030 },
   scatter: [
-    { kind: 'grass', count: 420, colour: 0x5f9442 },
-    { kind: 'leaf', count: 150, colour: 0xb98a3a },
-    { kind: 'daisy', count: 60, colour: 0xf7f3e2 }
+    { kind: 'grass', count: 280, colour: 0x5f9442 },
+    { kind: 'leaf', count: 90, colour: 0xb98a3a },
+    { kind: 'daisy', count: 40, colour: 0xf7f3e2 }
   ],
   backdrop: 'trees',
   tracks: [
@@ -138,8 +138,8 @@ export const TREE_HOUSE: Environment = {
     ],
     ways: [
       { border: WOODS, worn: true, bare: [{ from: [23, 11.3], to: [27.2, 11.3], side: 0 }], decks: [{ from: [23, 11.3], to: [25, 15.4], look: 'boards', colour: PLANK, under: 'none', ledge: 0.04, thick: 0.06, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 }] },
-      { border: [], decks: [{ from: [14, 15.4], to: [12.6, 21.4], look: 'wood', colour: 0x6f5236, under: 'none', ledge: 0.02, thick: 0.34, panel: 400, bare: true, glass: true }] },
-      { border: [], decks: [{ from: [12, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'solid', ledge: 0, panel: 400, bare: true }] }
+      { border: [], decks: [{ from: [14, 15.4], to: [12.6, 21], look: 'wood', colour: 0x6f5236, under: 'none', ledge: 0.02, thick: 0.34, panel: 400, bare: true, glass: true }, { from: [12.6, 21], to: [12.6, 23.4], look: 'wood', colour: 0x6f5236, under: 'prop' }] },
+      { border: [], decks: [{ from: [11, 21.6], to: [13.1, 21.6], look: 'boards', colour: PLANK, under: 'prop' }, { from: [13.1, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'solid', ledge: 0, panel: 400, bare: true }] }
     ],
     fires: [{ x: 22.4, y: 5.6, z: 0.08, size: 0.42 }],
     movers: [
@@ -187,7 +187,7 @@ export const TREE_HOUSE: Environment = {
     wall(7.95, 17.2, 2.7, 'y', 0.5),
     ...[[4.86, 13.95], [4.86, 18.55], [4.86, 23.2], [9.2, 13.95], [9.2, 23.2], [7.95, 17.2], [7.95, 19.9]].map(([x, y]) => pole(x as number, y as number, TOP, 1.45)),
     { shape: 'case', x: 8.6, y: 17.2, z: TOP, w: 0.7, d: 0.3, h: 0.45, colour: 0x3f6f8a, rot: 1.4 },
-    { shape: 'teddy', x: 8.7, y: 18.4, z: TOP, w: 0.6, d: 0.6, h: 0.8, colour: 0xb07a45, rot: 0.3 },
+    { shape: 'carton', x: 8.7, y: 18.5, z: TOP, w: 0.6, d: 0.5, h: 0.45, colour: 0xc49a62, rot: 0.3 },
     // A ladder up to the house, and the frame of the slide.
     ...[-0.24, 0.24].map((o) => beam([2.6, 21 + o, 0], [4.7, 21 + o, TOP], 0.07, 0.07, { colour: 0x9a7a55, look: 'wood' })),
     ...row(8, (i) => ({ shape: 'box', x: 2.75, y: 21, z: 0.2 + i * 0.36, w: 0.06, d: 0.5, h: 0.05, colour: 0x9a7a55, look: 'wood' }), 0.27, 0),
