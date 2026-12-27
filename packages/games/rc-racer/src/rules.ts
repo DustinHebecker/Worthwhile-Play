@@ -51,7 +51,7 @@ import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type Tune
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, softAt, solidParts, touches } from './movers';
-import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
+import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -359,7 +359,8 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
     if (track.hilly) {
-      const { rise, dir, tilt } = slopeAt(track, c.x, c.y, part);
+      const { rise, dir, tilt: bank } = slopeAt(track, c.x, c.y, part);
+      const tilt = track.sways.length ? bank + swayAt(track, nearestSample(track, c.x, c.y, part), state.tick) : bank;
       const pull = GRAVITY * Math.max(-MAX_PULL, Math.min(MAX_PULL, rise)) * dt;
       c.vx -= dir[0] * pull;
       c.vy -= dir[1] * pull;

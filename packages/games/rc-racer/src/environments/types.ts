@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -55,6 +55,8 @@ export interface Deck {
   readonly rail?: number;
   readonly railLook?: Look;
   readonly railHeight?: number;
+  /** Ropes on posts along both sides (a rope bridge). */
+  readonly rope?: number;
   /** No things along it. */
   readonly bare?: boolean;
   /** Another part of the road runs under it: it turns to glass while it hides the car. */
@@ -84,7 +86,7 @@ export interface Makeshift {
   /** What each of the track's movers looks like: things per part, relative to its middle, x pointing where it goes. */
   readonly movers?: readonly MoverLook[];
   /** The same decks and bare stretches for the track's other ways, in their order. */
-  readonly ways?: readonly Pick<Makeshift, 'decks' | 'bare' | 'border'>[];
+  readonly ways?: readonly Pick<Makeshift, 'decks' | 'bare' | 'border' | 'worn'>[];
   /** What stands on each of the track's obstacles, in their order; positions relative to the obstacle's centre. */
   readonly obstacles?: readonly (readonly Prop[])[];
   /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */

@@ -41,6 +41,44 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
     b.add(clump(size, seed + i, 2, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
   }
 }
+/** Height and width of the way through a hollow trunk, as a share of its thickness. */
+export const HOLE = 0.44;
+/** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
+function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hollow: boolean): void {
+  const n = 64;
+  const rows = 10;
+  const hole = HOLE * r;
+  const at = (i: number, z: number): readonly [number, number, number] => {
+    const a = (i / n) * Math.PI * 2;
+    // Furrows run up the bark, now and then two of them meet.
+    const ridge = 1 + (0.035 / Math.max(0.6, r)) * (hash(i % n, 41 + Math.floor(z / 1.4 + hash(i % n, 40, seed)), seed) - 0.5) * 3 + 0.03 * Math.sin(a * 5 + seed);
+    const flare = 1 + 0.28 * Math.max(0, 1 - z / (0.5 * r)) ** 2 * (0.6 + 0.4 * Math.sin(a * 5 + seed));
+    const q = r * (1 - 0.16 * Math.min(1, z / h)) * ridge * Math.min(1.12, flare);
+    return [Math.cos(a) * q, z, Math.sin(a) * q];
+  };
+  const pos: number[] = [];
+  const dark: number[] = [];
+  const quad = (out: number[], p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[]) => out.push(...p, ...u, ...q, ...q, ...u, ...v);
+  for (let i = 0; i < n; i++) {
+    const side = Math.abs(Math.sin(((i + 0.5) / n) * Math.PI * 2)) * r;
+    const open = hollow && side < hole;
+    // The top of the way is an arch.
+    const low = open ? 2 * hole * (0.62 + 0.38 * Math.sqrt(1 - (side / hole) ** 2)) : 0;
+    for (let k = 0; k < rows; k++) {
+      const [z0, z1] = [low + ((h - low) * k) / rows, low + ((h - low) * (k + 1)) / rows];
+      quad(pos, at(i, z0), at(i + 1, z0), at(i, z1), at(i + 1, z1));
+    }
+  }
+  if (hollow)
+    for (const s of [1, -1])
+      for (let k = 0; k < 8; k++) {
+        const x = (j: number) => (j / 8 - 0.5) * 2 * r * 0.94;
+        quad(dark, [x(k), 0, s * hole], [x(k + 1), 0, s * hole], [x(k), 1.3 * hole, s * hole], [x(k + 1), 1.3 * hole, s * hole]);
+        quad(dark, [x(k), 1.3 * hole, s * hole], [x(k + 1), 1.3 * hole, s * hole], [x(k), 2 * hole, 0], [x(k + 1), 2 * hole, 0]);
+      }
+  b.tris(pos, 'earth', colour, (x, y, z) => 0.62 + 0.5 * hash(Math.round((Math.atan2(z, x) / Math.PI) * 32), 43, seed) + 0.1 * Math.sin(y * 3 + x * 5));
+  b.tris(dark, 'earth', shade(colour, 0.5));
+}
 const bush = (b: Batch, w: number, d: number, h: number, colour: number, seed: number): void => {
   const n = Math.max(3, Math.round(w / Math.max(0.1, h) * 2.2));
   for (let i = 0; i < n; i++) {
@@ -180,6 +218,17 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(ball(h * 0.25), 'gloss', colour, { at: [r * 0.35, h * 0.7, 0] });
       b.add(ball(h * 0.11, 12, 8), 'gloss', 0xe8772a, { at: [r * 0.35 + h * 0.27, h * 0.66, 0], scale: [1.3, 0.5, 1] });
       for (const s of [-1, 1]) b.add(ball(h * 0.035, 8, 6), 'gloss', 0x1b1c20, { at: [r * 0.35 + h * 0.18, h * 0.76, s * h * 0.14] });
+      return;
+    }
+    case 'trunk':
+    case 'hollow':
+      trunk(b, w / 2, h, colour, seed, p.shape === 'hollow');
+      return;
+    case 'mushroom': {
+      const r = w / 2;
+      b.add(turned([[0, 0], [r * 0.42, 0], [r * 0.34, h * 0.3], [r * 0.3, h * 0.62], [0, h * 0.62]], 14), 'plain', 0xf3ead6);
+      b.add(turned([[r * 0.3, h * 0.55], [r * 0.92, h * 0.5], [r, h * 0.58], [r * 0.82, h * 0.8], [r * 0.45, h * 0.95], [0, h]], 22), 'gloss', colour);
+      for (let i = 0; i < 6; i++) b.add(ball(r * 0.13, 8, 6), 'plain', 0xf7f3e8, { at: [Math.cos(i * 1.05) * r * (i % 2 ? 0.72 : 0.42), h * (i % 2 ? 0.84 : 0.945), Math.sin(i * 1.05) * r * (i % 2 ? 0.72 : 0.42)], scale: [1, 0.5, 1] });
       return;
     }
     case 'gear': {

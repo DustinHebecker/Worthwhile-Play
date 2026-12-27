@@ -6,7 +6,7 @@
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import type { BorderItem, Carrier, Deck, Environment, Makeshift } from '../environments';
 import { sampleOf, type Pos } from '../plan';
-import { levelAt, type CompiledTrack, type Vec2 } from '../track';
+import { besideAt, levelAt, swayAt, type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch, softBox } from '@wp/scene3d/batch';
 import { pile, put, shade } from './props';
 import { hash } from '@wp/scene3d/textures';
@@ -198,6 +198,18 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
         const [w, x] = [at(i, -0.02, 0.05), at(i + 1, -0.02, 0.05)];
         for (const [e0, e1, f0, f1] of [[p, q, u, v], [p, q, r, t], [r, t, w, x]] as const) b.tris([...e0, ...e1, ...f0, ...f0, ...e1, ...f1, ...e0, ...f0, ...e1, ...f0, ...f1, ...e1], deck.railLook ?? 'gloss', deck.rail, () => ((i - from) % 8 < 4 ? 1 : 0.86));
       }
+    // Ropes: posts now and then, two ropes that hang a little between them.
+    if (deck.rope !== undefined && (i - from) % 2 === 0)
+      for (const s of [1, -1]) {
+        if ((s > 0 ? track.cutLeft : track.cutRight)[i % m]) continue;
+        const spot = (j: number, up: number) => {
+          const p = across(track, j, (road(j) + ledge) * s);
+          const f = ((j - from) % 12) / 12;
+          return [p[0], z(j, 0) + up - 0.2 * f * (1 - f), -p[1]] as const;
+        };
+        for (const up of [0.2, 0.4]) b.add(bar(spot(i, up), spot(Math.min(i + 2, to), up), 0.014, 5), 'plain', deck.rope);
+        if ((i - from) % 12 === 0) b.add(bar(spot(i, -0.05), spot(i, 0.44), 0.024, 7), 'wood', shade(deck.colour, 0.7));
+      }
     // Under the surface: a pile across the road for every other hand's breadth, or posts now and then.
     const under = Math.min(z(i, half), z(i, -half)) - thick - 0.004;
     if (books ? i % 3 === 0 && under > 0.03 : deck.under === 'posts' && (i - from) % 10 === 5 && under > 0.05) {
@@ -223,6 +235,24 @@ export interface Glass {
   readonly batch: Batch;
   readonly rect: readonly [number, number, number, number];
   readonly clearance: number;
+  /** A hanging bridge: how far a point moves up when it leans to the left by one metre per metre, and how fast it swings. */
+  readonly sway?: { readonly period: number; readonly rise: (x: number, y: number) => number };
+}
+
+/** What moves the deck that begins at this sample, if it is a hanging bridge. */
+function hanging(track: CompiledTrack, from: number): Pick<Glass, 'sway'> {
+  const s = track.sways.find((o) => Math.abs(o.from - from) < 12);
+  if (!s) return {};
+  const quarter = s.period / 4;
+  return {
+    sway: {
+      period: s.period,
+      rise: (x, y) => {
+        const { i, off } = besideAt(track, x, y, [s.from, s.to - s.from]);
+        return off * swayAt(track, i, quarter);
+      }
+    }
+  };
 }
 
 function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, end = track.centre.length): Glass[] {
@@ -253,7 +283,7 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
       addDeck(batch, track, i, j, deck);
       const c = track.centre.slice(i, j + 1);
       const half = Math.max(...track.half.slice(i, j + 1));
-      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05 });
+      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05, ...hanging(track, i) });
     } else addDeck(b, track, i, j, deck);
     i = j;
   }

@@ -56,10 +56,10 @@ import { CLEARANCE, roadUnder } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
-import { addMakeshift } from './gfx/makeshift';
+import { addMakeshift, type Glass } from './gfx/makeshift';
 import { createMovers, createStreaks } from './gfx/moving';
 import { whereIs } from './mishap';
-import { groundHeight, heightAt, levelAt, SURFACES, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -175,16 +175,18 @@ const BARRIER_HEIGHT = 0.085;
 const BARRIER_WIDTH = 0.045;
 
 /** The road between the walls, in lengthwise strips: worn darker where the cars drive, lighter at the edges. */
-function addRoad(b: Batch, track: CompiledTrack, look: Look, colour: number): void {
+function addRoad(b: Batch, track: CompiledTrack, look: Look, colour: number, start = 0, end = track.centre.length, up = 0.001): void {
   const across = [0, 0.09, 0.26, 0.42, 0.58, 0.74, 0.91, 1];
   const n = track.centre.length;
   const lawn = look === 'grass';
-  for (let i = 0; i < n; i++) {
+  for (let i = start; i < end; i++) {
     const j = (i + 1) % n;
+    // High above the ground nobody has worn it.
+    if (Math.min(track.height[i] as number, track.height[j] as number) > 0.25) continue;
     const [l0, l1, r0, r1] = [track.left[i], track.left[j], track.right[i], track.right[j]] as [Vec2, Vec2, Vec2, Vec2];
     for (let k = 0; k + 1 < across.length; k++) {
       const [u, v] = [across[k] as number, across[k + 1] as number];
-      const at = (l: Vec2, r: Vec2, t: number) => [l[0] + (r[0] - l[0]) * t, 0.001, -(l[1] + (r[1] - l[1]) * t)] as const;
+      const at = (l: Vec2, r: Vec2, t: number) => [l[0] + (r[0] - l[0]) * t, up, -(l[1] + (r[1] - l[1]) * t)] as const;
       const [a, c, d, e] = [at(l0, r0, u), at(l0, r0, v), at(l1, r1, u), at(l1, r1, v)];
       const edge = k === 0 || k === across.length - 2;
       // On a lawn the road is mown in stripes; elsewhere tyres have darkened the lanes.
@@ -588,6 +590,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   }
   const { makeshift } = env;
   if (!makeshift || makeshift.worn) addRoad(flat, track, made_of.road, colours.road);
+  track.ways.forEach((w, k) => {
+    if (makeshift?.ways?.[k]?.worn) addRoad(flat, w.track, made_of.road, colours.road, w.from, w.to, 0.0006);
+  });
   track.surfaces.forEach((s, i) => {
     const colour = colours.surfaces[s.surface];
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);
@@ -667,6 +672,21 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       return { mesh, full, thin: glassy(full) };
     });
     return { ...c, sheets, hidden: false };
+  });
+  // Hanging bridges lean by the race clock: their corners move up on one side and down on the other.
+  const bridges = covers.flatMap((c) => {
+    const { sway } = c as { sway?: Glass['sway'] };
+    if (!sway) return [];
+    return c.sheets.map(({ mesh }) => {
+      const pos = mesh.geometry.getAttribute('position');
+      const base = Float32Array.from({ length: pos.count }, (_, k) => pos.getY(k));
+      const rise = Float32Array.from({ length: pos.count }, (_, k) => sway.rise(pos.getX(k), -pos.getZ(k)));
+      return (tick: number) => {
+        const f = Math.sin((2 * Math.PI * tick) / sway.period);
+        for (let k = 0; k < pos.count; k++) pos.setY(k, (base[k] as number) + (rise[k] as number) * f);
+        pos.needsUpdate = true;
+      };
+    });
   });
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
@@ -900,7 +920,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const run = ((dynamic.time ?? 0) * b.speed) % b.step;
         b.group.position.set(b.d[0] * run, 0, -b.d[1] * run);
       }
-      movers.update((dynamic.time ?? 0) * 60 - ((dynamic.time ?? 0) > 0 ? 1 - alpha : 0));
+      const tick = (dynamic.time ?? 0) * 60 - ((dynamic.time ?? 0) > 0 ? 1 - alpha : 0);
+      movers.update(tick);
+      for (const lean of bridges) lean(tick);
       streaks?.update(options.reducedMotion ? 0 : (dynamic.time ?? 0));
       const oil = dynamic.oil ?? [];
       pooled(oilPool, () => {
@@ -967,7 +989,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const tip = cur.tip ?? 0;
         car.fall += ((cur.out ? 1.9 : 0) - car.fall) * (cur.out ? 1 - Math.exp(-5 * dt) : 1);
         const over = options.reducedMotion ? 0 : tip * 2 * Math.PI;
-        car.root.position.set(cx, lift + (Math.sin(Math.PI * tip) + Math.sin(car.fall) * 0.5) * car.spec.width * 0.7, -cy);
+        // On a hanging bridge it goes up and down with the planks.
+        const spot = own.sways.length ? besideAt(own, cx, cy, part) : undefined;
+        const sway = spot ? swayAt(own, spot.i, tick) : 0;
+        car.root.position.set(cx, lift + (spot ? spot.off * sway : 0) + (Math.sin(Math.PI * tip) + Math.sin(car.fall) * 0.5) * car.spec.width * 0.7, -cy);
         // On a slope the car lies on it, nose up or down.
         const axles = car.spec.length * 0.35;
         const under = (s: number) => {
@@ -982,7 +1007,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         const lean = flying ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(under(axles) - under(-axles), 2 * axles)));
         car.tilt += (lean - car.tilt) * (1 - Math.exp(-14 * dt));
         const wide = car.spec.width * 0.4;
-        const slant = flying || !track.hilly ? 0 : Math.max(-0.8, Math.min(0.8, Math.atan2(beside(wide) - beside(-wide), 2 * wide)));
+        const slant = flying || !track.hilly ? 0 : Math.max(-0.8, Math.min(0.8, Math.atan2(beside(wide) - beside(-wide), 2 * wide) + sway));
         car.slant += (slant - car.slant) * (1 - Math.exp(-14 * dt));
         car.root.rotation.set(car.slant + over + car.fall, ch, car.tilt, 'YZX');
         // Poses are one simulation tick apart; a jump (new race, restored save) is no movement.
