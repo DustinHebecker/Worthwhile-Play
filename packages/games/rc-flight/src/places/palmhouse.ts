@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, tree, woods } from './build';
@@ -412,6 +413,11 @@ const gantry: Mover = {
 const rails = (): Thing[] => [-9.9, 9.9].flatMap((y) => along(46, 114, 4).map(([a, b]) => bar(GREEN, [a, y, GANTRY.z], [b, y, GANTRY.z], 0.12)));
 
 const FOUNTAIN = 5.4;
+const everything = once((): Thing[] => [
+  ...glasshouse(), ...gallery(), ...planted(), ...wings(), ...rails(),
+  ...basin(0, 0, FOUNTAIN, 0.8), bar(STONE, [0, 0, 0], [0, 0, 2.2], 0.55), ball(STONE, [0, 0, 2.3], 1.2), ...jets(0, 0, 3.4, 2, 4.2, 10),
+  ...bridge(), ...garden(), ...trees()
+]);
 export const palmhouse: PlaceDef = {
   id: 'palmhouse',
   half: [212, 176],
@@ -419,11 +425,9 @@ export const palmhouse: PlaceDef = {
   ground,
   water: WATER,
   lake: true,
-  things: [
-    ...glasshouse(), ...gallery(), ...planted(), ...wings(), ...rails(),
-    ...basin(0, 0, FOUNTAIN, 0.8), bar(STONE, [0, 0, 0], [0, 0, 2.2], 0.55), ball(STONE, [0, 0, 2.3], 1.2), ...jets(0, 0, 3.4, 2, 4.2, 10),
-    ...bridge(), ...garden(), ...trees()
-  ],
+  get things() {
+    return everything();
+  },
   movers: [gantry, mower, butterflies('butterflies-1', -20, 15, 7, 0xe88a2f, 0), butterflies('butterflies-2', 19, -15, 9, 0x3f8fd0, 2), butterflies('butterflies-3', -18, -16, 12, 0xd9c23a, 4), butterflies('butterflies-4', 16, 13, 5, 0xc8567a, 5)],
   strips,
   green: (x, y) => !indoors([x, y, 1]) && !(Math.abs(x) < 5 && Math.abs(y) > 30) && !(Math.abs(Math.abs(y) - 42) < 6 && Math.abs(x) < 134),

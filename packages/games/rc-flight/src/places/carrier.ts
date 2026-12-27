@@ -4,6 +4,7 @@
  */
 import type { Gate } from '../course';
 import { RINGS } from '../figures';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, sail } from './build';
@@ -198,6 +199,7 @@ const course: readonly Gate[] = [
   { p: [-40, 4, 16.6], h: E, r: 4 }
 ];
 
+const everything = once((): Thing[] => [...ship(), ...island(), ...[34, 41, 48].flatMap((x, i) => parked(x, i === 2 ? -6.8 : -10, [0x7f8a6a, 0x6f8496, 0x8a7f6a][i]!)), ...rocks(), ...farther()]);
 export const carrier: PlaceDef = {
   id: 'carrier',
   half: [205, 165],
@@ -205,7 +207,9 @@ export const carrier: PlaceDef = {
   ground,
   water: 0,
   sea: true,
-  things: [...ship(), ...island(), ...[34, 41, 48].flatMap((x, i) => parked(x, i === 2 ? -6.8 : -10, [0x7f8a6a, 0x6f8496, 0x8a7f6a][i]!)), ...rocks(), ...farther()],
+  get things() {
+    return everything();
+  },
   movers: [radar, tug, sail('sail-red', -40, 74, 30, 0.03, 0xc9584a), sail('sail-white', 10, -72, 34, 0.024, 0xf2f0e8), sail('sail-far', 24, -98, 26, 0.03, 0x3f7fa8)],
   strips,
   target: TARGET,

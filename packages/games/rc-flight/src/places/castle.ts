@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, tree, woods } from './build';
@@ -343,6 +344,7 @@ export const MIST: readonly (readonly [number, number, number, number])[] = (() 
   return out;
 })();
 
+const everything = once((): Thing[] => [...stronghold(), ...bridge(), ...abbey(), ...aqueduct(), ...valley(), ...masts(), ...trees()]);
 export const castle: PlaceDef = {
   id: 'castle',
   half: [212, 176],
@@ -351,7 +353,9 @@ export const castle: PlaceDef = {
   water: WATER,
   lake: true,
   mist: MIST,
-  things: [...stronghold(), ...bridge(), ...abbey(), ...aqueduct(), ...valley(), ...masts(), ...trees()],
+  get things() {
+    return everything();
+  },
   movers: [sails, grating, crane, flag('flag-1', [GATE.x - 2, -11.5, COURT + 20.2], 0xb8423a, 0), flag('flag-2', [KEEP.x - KEEP.half, -KEEP.half, KEEP.top + 7.2], 0x2c6fa6, 2), flag('flag-3', [22, -40, COURT + 20.2], 0xd9a02c, 4), ravens('ravens-1', 16, COURT + 44, 0.24, 7), ravens('ravens-2', 34, COURT + 34, -0.15, 6)],
   strips,
   stone: 0x9d9484,

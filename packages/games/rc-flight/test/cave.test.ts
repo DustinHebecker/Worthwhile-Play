@@ -5,7 +5,7 @@ import { courseLine } from '../src/pilot';
 import { planeOf } from '../src/planes';
 import { BELLY, GEAR, touch } from '../src/contact';
 import { clearance, floorAt, hillAt, nearest, nearestMover, overWater, wayFree, type PlaceDef } from '../src/place';
-import { cave, ground, HALLS, LAMPS, MOUTHS, over, PASSAGES, ROCK, SHAFT, under, WATER } from '../src/places/cave';
+import { cave, ground, HALLS, LAMPS, MOUTHS, over, PASSAGES, rock, SHAFT, under, WATER } from '../src/places/cave';
 import { heightOf, isValidState, newFlight, type FlightState } from '../src/rules';
 import { GLOOM, lightAt, rockOf, underRock } from '../src/rock';
 import { run } from './fly';
@@ -27,15 +27,15 @@ describe('the cave', () => {
       }
     const line = courseLine(cave);
     // Most of the course lies in the dark, and is clear of stone.
-    expect(line.filter((p) => underRock(ROCK, p)).length / line.length).toBeGreaterThan(0.65);
+    expect(line.filter((p) => underRock(rock(), p)).length / line.length).toBeGreaterThan(0.65);
     for (const p of line.slice(24)) expect(clearance(still, p), p.join()).toBeGreaterThan(2.4);
   });
   it('opens to the outside at four mouths, and to the sky over the lake', () => {
     expect(MOUTHS).toHaveLength(4);
     for (const { p, h } of MOUTHS) {
       expect(wayFree(still, [p[0] - Math.cos(h) * 22, p[1] - Math.sin(h) * 22, 6], [Math.cos(h), Math.sin(h), 0], 44, 3), p.join()).toBe(true);
-      expect(underRock(ROCK, [p[0] - Math.cos(h) * 20, p[1] - Math.sin(h) * 20, 5])).toBe(false);
-      expect(underRock(ROCK, [p[0] + Math.cos(h) * 14, p[1] + Math.sin(h) * 14, 5])).toBe(true);
+      expect(underRock(rock(), [p[0] - Math.cos(h) * 20, p[1] - Math.sin(h) * 20, 5])).toBe(false);
+      expect(underRock(rock(), [p[0] + Math.cos(h) * 14, p[1] + Math.sin(h) * 14, 5])).toBe(true);
     }
     expect(wayFree(still, [SHAFT.x, SHAFT.y, 6], [0, 0, 1], 70, 3.5)).toBe(true);
     expect(clearance(still, [SHAFT.x + SHAFT.r + 8, SHAFT.y, 40])).toBeLessThan(0);
@@ -105,7 +105,7 @@ describe('a hillside', () => {
 
 describe('light and what moves', () => {
   it('leaves no part of the course without a lamp nearby', () => {
-    for (const p of courseLine(cave)) if (underRock(ROCK, p)) expect(Math.max(...lightAt(LAMPS, [p[0], p[1], 0])) - GLOOM[2], p.map((c) => c.toFixed(0)).join()).toBeGreaterThan(0.08);
+    for (const p of courseLine(cave)) if (underRock(rock(), p)) expect(Math.max(...lightAt(LAMPS, [p[0], p[1], 0])) - GLOOM[2], p.map((c) => c.toFixed(0)).join()).toBeGreaterThan(0.08);
   });
   it('keeps the course free of the train, which runs clear of the stones', () => {
     const line = courseLine(cave).filter((_, i) => i % 2 === 0);

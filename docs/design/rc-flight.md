@@ -519,3 +519,12 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Wind** from the west rises before the hill and before the keep and sinks behind them, up to 2.6 m/s; between the walls less than half of it is left.
 - **Mist** (`PlaceDef.mist`): soft flat patches on low ground, two or three above each other, that drift slowly; only drawn, still with reduced motion.
 - With it all places of section 3 are built, and the aircraft carrier the owner asked for: eleven.
+
+## 34. A menu that opens at once (2026-12-27)
+
+- With eleven places the page stood still for more than a second on a slow phone while it opened (found by the orchestrator): every place was worked out as soon as the game was loaded, and all
+  pictures were drawn in one go.
+- **A place is worked out when it is first asked for** (`lazy.ts`, `once`): its things, and the hill of the cave.
+- **Pictures come one after the other** once the menu stands, the chosen place first, in steps of their own (hill, things, picture), into frames of the same size. They wait while one flies.
+- **Measured** in a phone's view with the processor slowed down four times, built version, three fresh starts: longest pause 1,049 to 1,139 ms before, 142 to 169 ms after; the button to start is
+  there after 0.44 to 0.51 s instead of 2.0 to 2.5 s; nothing moves any more (layout shift 0.16 before, 0 after). All pictures are there after about 2.4 s.

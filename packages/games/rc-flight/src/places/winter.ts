@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, outer, woods } from './build';
@@ -227,13 +228,16 @@ const strips: readonly Strip[] = [
   { look: 'asphalt', colour: 0x9aa0a4, width: 5.5, points: Array.from({ length: 96 }, (_, k): readonly [number, number] => [GALLERY.x + 0.6, -238 + k * 5]) }
 ];
 
+const everything = once((): Thing[] => [...gallery(), ...cableCar(), ...piste(), ...around(), ...village, ...forest(), ...wider()]);
 export const winter: PlaceDef = {
   id: 'winter',
   half: [200, 150],
   ceiling: 115,
   ground,
   water: -20,
-  things: [...gallery(), ...cableCar(), ...piste(), ...around(), ...village, ...forest(), ...wider()],
+  get things() {
+    return everything();
+  },
   movers: [...Array.from({ length: CABINS }, (_, n) => cabin(n)), iceYacht],
   strips,
   green: () => false,

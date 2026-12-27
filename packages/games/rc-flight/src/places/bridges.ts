@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, length, sub, type Vec3 } from '../math';
 import { noise } from '@wp/scene3d/textures';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
@@ -334,13 +335,16 @@ const boat: Mover = {
   }
 };
 
+const everything = once((): Thing[] => [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees().filter((t) => !atStation(t)), ...extras(), ...railway(), ...village, ...farm, ...wider()]);
 export const bridges: PlaceDef = {
   id: 'bridges',
   half: [190, 164],
   ceiling: 90,
   ground,
   water: 0,
-  things: [...stone(CROSSINGS.stone), ...truss(CROSSINGS.truss), ...suspension(CROSSINGS.suspension), ...trees().filter((t) => !atStation(t)), ...extras(), ...railway(), ...village, ...farm, ...wider()],
+  get things() {
+    return everything();
+  },
   movers: [train, balloon, boat],
   strips,
   wind: [1.4, 0.6, 0],

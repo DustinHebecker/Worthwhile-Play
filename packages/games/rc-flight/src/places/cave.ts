@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import { heightAt, rockOf, underRock, type Lamp } from '../rock';
 import type { Mouth, Mover, PlaceDef, Strip, Thing } from '../place';
@@ -74,8 +75,8 @@ export function under(x: number, y: number): number {
   return out < 3 ? Math.max(z, z + (over(x, y) + 40 - z) * clamp(1 - out / 3, 0, 1)) : z;
 }
 export const HALF = [214, 180] as const;
-export const ROCK = rockOf([176, 142], under, over);
-const roofAt = (x: number, y: number): number => heightAt(ROCK, 'under', x, y)![0];
+export const rock = once(() => rockOf([176, 142], under, over));
+const roofAt = (x: number, y: number): number => heightAt(rock(), 'under', x, y)![0];
 
 /** The lake under the shaft. */
 export const WATER = -1.4;
@@ -275,7 +276,7 @@ function outside(): Thing[] {
     return top > 6 && steep < 0.9 && low < top - 4 && Math.hypot(x - SHAFT.x, y - SHAFT.y) > 22 && Math.min(...MOUTHS.map(({ p: [u, v] }) => Math.hypot(u - x, v - y))) > 24;
   };
   return [
-    ...woods(8013, 46, [-166, 166], [-132, 132], () => 0, free), ...woods(8014, 58, [-140, 140], [-104, 104], (x, y) => heightAt(ROCK, 'over', x, y)![0], wooded),
+    ...woods(8013, 46, [-166, 166], [-132, 132], () => 0, free), ...woods(8014, 58, [-140, 140], [-104, 104], (x, y) => heightAt(rock(), 'over', x, y)![0], wooded),
     ...houses(() => 0, [{ x: -150, y: -92, yaw: 0.4, long: 5.4, wide: 3.8, high: 3.8, wall: 0xf0e4cc, roof: 0x8f4632 }, { x: -140, y: -106, yaw: 1.3, long: 4.4, wide: 3.2, high: 3.4, wall: 0xc9d3d0, roof: 0x59636b }]),
     box({ look: 'boards', colour: 0xb48a5c }, [-168, -162], [-52, -47], [0, 3]), { look: 'tiles', colour: 0x2f6b57, solid: { kind: 'gable', at: [-165, -49.5, 3], half: [3.5, 3, 1.6] } }
   ];
@@ -289,20 +290,25 @@ const strips: readonly Strip[] = [
   { look: 'gravel', colour: 0x8f8574, width: 2.2, z: 0.06, points: track }, ...[-0.45, 0.45].map((s): Strip => ({ look: 'metal', colour: 0xb9bec4, width: 0.12, z: 0.1, points: Array.from({ length: 49 }, (_, k) => [LOOP_LINE.x + (LOOP_LINE.a + s) * Math.cos((k / 48) * 2 * Math.PI), LOOP_LINE.y + (LOOP_LINE.b + s) * Math.sin((k / 48) * 2 * Math.PI)] as const) }))
 ];
 
+const everything = once((): Thing[] => [...dripstones(), ...crystals(), ...lamps(), ...arrows(), ...built(), ...outside()]);
 export const cave: PlaceDef = {
   id: 'cave',
   half: HALF,
   ceiling: 110,
   ground,
   water: WATER,
-  rock: ROCK,
+  get rock() {
+    return rock();
+  },
   lamps: LAMPS,
   mouths: MOUTHS,
-  things: [...dripstones(), ...crystals(), ...lamps(), ...arrows(), ...built(), ...outside()],
+  get things() {
+    return everything();
+  },
   movers: [...cars, punt, bats('bats-1', -80, -26, 20, 7, 0.5, 9), bats('bats-2', 0, 18, 24, 9, -0.4, 11), bats('bats-3', 38, -64, 14.5, 5, 0.6, 7)],
   strips,
   green: (x, y) => over(x, y) < 0.05 && !(x < -140 && Math.abs(y + 42) < 20),
-  shelter: (p) => (underRock(ROCK, p) ? 0 : 1),
+  shelter: (p) => (underRock(rock(), p) ? 0 : 1),
   round: [140, 118, 44],
   wind: [1, 0.6, 0],
   gust: 0.7,
