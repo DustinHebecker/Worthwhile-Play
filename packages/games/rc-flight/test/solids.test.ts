@@ -8,6 +8,7 @@ const turned: Solid = { ...box, yaw: Math.PI / 2 };
 const ball: Solid = { kind: 'ball', at: [0, 0, 5], r: 2 };
 const bar: Solid = { kind: 'bar', a: [0, 0, 0], b: [10, 0, 0], r: 0.5 };
 const arches: Solid = { kind: 'arches', at: [0, 0, 5], half: [2, 20, 6], openings: [{ y: 5, r: 4, z: 3 }] };
+const oblique: Solid = { ...arches, at: [3, -6, 5], yaw: 0.9, openings: [{ y: -1, r: 4, z: 3 }] };
 const pane: Solid = { kind: 'pane', at: [1, 2, 6], u: [3, 0, 0], v: [0, 1.2, 1.6], thick: 0.1 };
 
 describe('distance', () => {
@@ -44,6 +45,14 @@ describe('distance', () => {
     expect(distanceTo(arches, [0, 5, 8])).toBeLessThan(0);
     expect(distanceTo(arches, [0, 10, 0])).toBeLessThan(0);
   });
+  it('turns arches about their middle, openings and all', () => {
+    // 5 m along the wall from its middle lies the opening.
+    const at = (along: number, z: number, across = 0): [number, number, number] => [3 - Math.sin(0.9) * along + Math.cos(0.9) * across, -6 + Math.cos(0.9) * along + Math.sin(0.9) * across, z];
+    expect(distanceTo(oblique, at(5, 3))).toBeCloseTo(4, 9);
+    expect(distanceTo(oblique, at(5, 6.5))).toBeCloseTo(0.5, 9);
+    expect(distanceTo(oblique, at(-5, 3))).toBeLessThan(-1);
+    expect(distanceTo(oblique, at(-5, 3, 5))).toBeCloseTo(3, 9);
+  });
   it('to a pitched roof: gable ends, slopes, eaves', () => {
     const roof: Solid = { kind: 'gable', at: [0, 0, 5], half: [4, 3, 3] };
     expect(distanceTo(roof, [6, 0, 6])).toBeCloseTo(2, 9);
@@ -55,8 +64,8 @@ describe('distance', () => {
   });
   it('goes along when the solid is moved and turned', () => {
     const roof: Solid = { kind: 'gable', at: [1, 0, 5], half: [4, 3, 3], yaw: 0.3 };
-    for (const s of [box, turned, ball, bar, roof, pane])
-      for (const p of [[4, 1, 6], [-2, 3, 2], [0.5, -6, 9]] as Vec3[]) {
+    for (const s of [box, turned, ball, bar, arches, oblique, roof, pane])
+      for (const p of [[4, 1, 6], [-2, 3, 2], [0.5, -6, 9], [-0.9, -2.9, 3]] as Vec3[]) {
         const [c, n] = [Math.cos(0.8), Math.sin(0.8)];
         expect(distanceTo(moved(s, [7, -4, 2], 0.8), [7 + p[0] * c - p[1] * n, -4 + p[0] * n + p[1] * c, 2 + p[2]])).toBeCloseTo(distanceTo(s, p), 9);
       }
@@ -71,7 +80,7 @@ describe('distance', () => {
   });
   it('stays inside its extent, and reaches its edges', () => {
     const roof: Solid = { kind: 'gable', at: [1, 0, 5], half: [4, 3, 3], yaw: 0.3 };
-    for (const s of [box, { ...box, yaw: 0.7 } as Solid, turned, ball, bar, arches, roof, pane]) {
+    for (const s of [box, { ...box, yaw: 0.7 } as Solid, turned, ball, bar, arches, oblique, roof, pane]) {
       const e = extentOf(s);
       const c = fc.double({ min: -1, max: 1, noNaN: true });
       // Beyond any side the distance is at least that far.
@@ -95,7 +104,7 @@ describe('distance', () => {
   it('is never larger than the way outside the ball around the solid', () => {
     const c = fc.double({ min: -30, max: 30, noNaN: true });
     fc.assert(
-      fc.property(fc.constantFrom(box, turned, ball, bar, arches, pane), c, c, c, (s, x, y, z) => {
+      fc.property(fc.constantFrom(box, turned, ball, bar, arches, oblique, pane), c, c, c, (s, x, y, z) => {
         const b = boundOf(s);
         expect(distanceTo(s, [x, y, z])).toBeGreaterThanOrEqual(length(add([x, y, z], b.at, -1)) - b.r - 1e-9);
       })

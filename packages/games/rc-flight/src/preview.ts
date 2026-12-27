@@ -81,7 +81,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.8) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.9) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
@@ -124,7 +124,9 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
         if (corners.every((c) => depthOf(c) > 2)) put(depthOf(mid), el('path', { d: path(corners), fill: tone(t.colour, depthOf(mid), light), ...(t.clear ? { 'fill-opacity': 0.3 } : {}) }));
       }
     } else {
-      const face = s.at[0] + (from[0] > s.at[0] ? 1 : -1) * s.half[0];
+      const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+      const own = ([x, y, z]: Vec3): Vec3 => [s.at[0] + x * c - (y - s.at[1]) * n, s.at[1] + x * n + (y - s.at[1]) * c, z];
+      const face = ((from[0] - s.at[0]) * c + (from[1] - s.at[1]) * n > 0 ? 1 : -1) * s.half[0];
       const wall = (x: number): string => {
         const [y0, y1, z0, z1] = [s.at[1] - s.half[1], s.at[1] + s.half[1], s.at[2] - s.half[2], s.at[2] + s.half[2]];
         const line: Vec3[] = [[x, y0, z0]];
@@ -133,10 +135,10 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
           for (let k = 0; k <= 12; k++) line.push([x, o.y - Math.cos((k / 12) * Math.PI) * o.r, o.z + Math.sin((k / 12) * Math.PI) * o.r]);
           line.push([x, o.y + o.r, z0]);
         }
-        return path([...line, [x, y1, z0], [x, y1, z1], [x, y0, z1]]);
+        return path([...line, [x, y1, z0] as const, [x, y1, z1] as const, [x, y0, z1] as const].map(own));
       };
       const d = depthOf(s.at);
-      put(d + 0.2, el('path', { d: wall(2 * s.at[0] - face), fill: tone(t.colour, d, 0.6) }));
+      put(d + 0.2, el('path', { d: wall(-face), fill: tone(t.colour, d, 0.6) }));
       put(d, el('path', { d: wall(face), fill: tone(t.colour, d, 0.92) }));
     }
   };

@@ -3,7 +3,7 @@ import { attitude, length, sub, type Vec3 } from '../src/math';
 import { assisted, fly, NO_STICKS, type Body } from '../src/physics';
 import { courseLine } from '../src/pilot';
 import { axesAt, clearance, deckAt, nearestMover, wayFree, windAt, type PlaceDef } from '../src/place';
-import { ABBEY, AQUEDUCT, BRIDGE, castle, COURT, DITCH, GATE, gratingAt, ground, KEEP, MILL, MIST, POSTERN, ROUND, VALLEY, WATER } from '../src/places/castle';
+import { ABBEY, AQUEDUCT, besideLeg, BRIDGE, castle, COURT, DITCH, GATE, gratingAt, ground, KEEP, LEGS, MILL, MIST, POSTERN, ROUND, VALLEY, WATER } from '../src/places/castle';
 import { planeOf } from '../src/planes';
 import { extentOf } from '../src/solids';
 
@@ -59,9 +59,41 @@ describe('in the valley', () => {
     expect(clearance(still, [7.5, ABBEY.y - ABBEY.half, VALLEY + 3])).toBeLessThan(0.1);
     expect(clearance(still, [0, ABBEY.y, VALLEY + 14])).toBeLessThan(0.1);
   });
-  it('every arch of the aqueduct is open', () => {
-    for (const y of AQUEDUCT.ys) expect(wayFree(still, [AQUEDUCT.x - 8, y, 11], [1, 0, 0], 16, 3.4), `${y}`).toBe(true);
-    expect(clearance(still, [AQUEDUCT.x, (AQUEDUCT.ys[0]! + AQUEDUCT.ys[1]!) / 2, 11])).toBeLessThan(0);
+  it('every arch of the aqueduct is open, and between them it stands on piers', () => {
+    expect(LEGS.map((leg) => leg.arcs.length)).toEqual([3, 6, 2]);
+    for (const leg of LEGS)
+      for (const [k, [s, r, spring]] of leg.arcs.entries()) {
+        const { x, y, yaw } = besideLeg(leg, s);
+        const across: Vec3 = [Math.cos(yaw), Math.sin(yaw), 0];
+        const z = Math.max(spring - 1, ground(x, y) + r * 0.6);
+        expect(wayFree(still, [x - across[0] * 5, y - across[1] * 5, z], across, 10, r * 0.55), `${x} ${y}`).toBe(true);
+        // Its top lies under the water, and not in the ground.
+        expect(spring + r).toBeLessThan(AQUEDUCT.water - 1);
+        expect(spring + r - ground(x, y), `${x} ${y}`).toBeGreaterThan(4);
+        const next = leg.arcs[k + 1];
+        if (next) {
+          const pier = besideLeg(leg, (s + r + next[0] - next[1]) / 2);
+          expect(clearance(still, [pier.x, pier.y, ground(pier.x, pier.y) + 3])).toBeLessThan(0);
+        }
+      }
+    expect(wayFree(still, [AQUEDUCT.x - 8, 84, 11], [1, 0, 0], 16, 3.4)).toBe(true);
+  });
+  it('the aqueduct leads its water without a gap from the spring to the castle', () => {
+    let last: Vec3 | null = null;
+    for (const leg of LEGS) {
+      const { long } = besideLeg(leg, 0);
+      for (let s = 0; s <= long; s += 1) {
+        const { x, y } = besideLeg(leg, s);
+        const p: Vec3 = [x, y, AQUEDUCT.water - 0.2];
+        expect(clearance(still, p), `${x} ${y}`).toBeLessThan(0);
+        if (last) expect(length(sub(p, last))).toBeLessThan(2);
+        last = p;
+      }
+    }
+    const first = besideLeg(LEGS[0]!, 0);
+    expect(ground(first.x, first.y)).toBeGreaterThan(AQUEDUCT.water - 1.5);
+    // It ends in a tower of the wall.
+    expect(clearance({ ...still, things: still.things.filter((t) => t.look === 'brick') }, [last![0] + 1.5, last![1] + 1.5, COURT + 1])).toBeLessThan(0);
   });
   it('mist lies on low ground only', () => {
     expect(MIST.length).toBeGreaterThan(30);

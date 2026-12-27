@@ -12,8 +12,8 @@ import { along, ball, bar, box, woods } from './build';
 import { houses } from './village';
 
 type Paint = Omit<Thing, 'solid'>;
-const LIME: Paint = { look: 'plaster', colour: 0xc9b795 };
-const PALE: Paint = { look: 'plaster', colour: 0xe2d6bd };
+const LIME: Paint = { look: 'plaster', colour: 0xbfb8a8 };
+const PALE: Paint = { look: 'plaster', colour: 0xdedad0 };
 const STEEL: Paint = { look: 'metal', colour: 0x8d979d };
 const WOOD: Paint = { look: 'boards', colour: 0x9a7650 };
 
@@ -111,11 +111,29 @@ const aside = (x: number, y: number, from: number, to: number, r: number): boole
 /** Middle and radius of the train's rails. */
 export const LOOP_LINE = { x: -80, y: -26, a: 25, b: 25 } as const;
 
-/** A cone of stone: solid is its lower, thicker part. */
-const drip = (paint: Paint, foot: Vec3, tip: Vec3, r: number): Thing[] => {
-  const at = (t: number): Vec3 => [foot[0] + (tip[0] - foot[0]) * t, foot[1] + (tip[1] - foot[1]) * t, foot[2] + (tip[2] - foot[2]) * t];
-  return [{ ...bar(paint, foot, at(0.62), r * 0.55), draw: 'cone' }];
+/** A stone that hangs from the roof: solid is its thick upper part. */
+const hanging = (paint: Paint, from: Vec3, tip: Vec3, r: number): Thing => {
+  const at = (t: number): Vec3 => [from[0] + (tip[0] - from[0]) * t, from[1] + (tip[1] - from[1]) * t, from[2] + (tip[2] - from[2]) * t];
+  return { ...bar(paint, from, at(0.62), r * 0.62), draw: 'drip' };
 };
+/** Stones that stand: a ridge of them grown together on a low mound, each lower than the one before, all leaning a little. */
+function standing(paint: Paint, x: number, y: number, high: number, seed: number): Thing[] {
+  const n = 3 + (seed % 4);
+  const out: Thing[] = [ball({ ...paint, draw: 'rock' }, [x, y, -1.05], 1.9)];
+  const way = seed * 2.4;
+  let [u, v, last] = [x - Math.cos(way + 0.6) * 1.1, y - Math.sin(way + 0.6) * 1.1, 0];
+  for (let k = 0; k < n; k++) {
+    const top = Math.max(0.9, high * 0.76 ** k);
+    const r = 0.26 + top * 0.085;
+    // To and fro, so close that their feet run into each other: several tops show from every side.
+    const a = way + (k % 2 ? 0 : 1.7) + 0.4 * Math.sin(seed + k * 1.9);
+    if (k) [u, v] = [u + Math.cos(a) * (last + r) * 1.15, v + Math.sin(a) * (last + r) * 1.15];
+    const lean = 0.07 * top;
+    out.push({ ...bar(paint, [u, v, -0.4], [u + Math.cos(seed * 1.1 + k) * lean, v + Math.sin(seed * 1.1 + k) * lean, top - r * 0.7], r), draw: 'stump' });
+    last = r;
+  }
+  return out;
+}
 function dripstones(): Thing[] {
   const out: Thing[] = [];
   const rng = createRng(8011);
@@ -132,13 +150,14 @@ function dripstones(): Thing[] {
       if (kind > 0.86 && roof < 24) {
         // Grown together to a pillar.
         if (!aside(x, y, 0, roof, 6.5)) continue;
-        out.push(bar(tone, [x, y, -0.4], [x, y, roof + 0.8], 0.55 * size), ...drip(tone, [x, y, -0.4], [x, y, 5 * size], 2.2 * size), ...drip(tone, [x, y, roof + 1], [x, y, roof - 5 * size], 2.2 * size));
+        out.push({ ...bar(tone, [x, y, -0.4], [x, y, roof + 0.8], 0.72 * size), draw: 'pillar' });
       } else if (kind > 0.5) {
-        if (!aside(x, y, 0, long, 5)) continue;
-        out.push(...drip(tone, [x, y, -0.4], [x, y, long], size * 1.25));
+        if (!aside(x, y, 0, long, 7)) continue;
+        // Of very different heights; not at every place, so that there is room between them.
+        if (left % 2) out.push(...standing(tone, x, y, Math.min(long, 7.5) * [1, 0.6, 0.8, 0.45, 0.9][(left >> 1) % 5]!, left >> 1));
       } else {
         if (!aside(x, y, roof - long, roof, 5)) continue;
-        out.push(...drip(tone, [x, y, roof + 0.9], [x, y, roof - long], size));
+        out.push(hanging(tone, [x, y, roof + 0.9], [x, y, roof - long], size));
       }
       left--;
     }
@@ -158,11 +177,15 @@ function crystals(): Thing[] {
     const a = (k / 17) * 2 * Math.PI + 0.1;
     const [x, y] = [h.x + Math.cos(a) * h.a * 0.86, h.y + Math.sin(a) * h.b * 0.86];
     if (!aside(x, y, 0, 8, 7)) continue;
-    const colour = [0x9fd6f2, 0xc7a6f0, 0x8ff0d8][k % 3]!;
+    const [colour, mixed] = ([[0x9fd6f2, 0xc6e8fa], [0xc7a6f0, 0xe0cdfa], [0x8ff0d8, 0xc4f8ea]] as const)[k % 3]!;
+    // Thick ones, short and long, close together on a lump of rock: the longest in the middle.
+    out.push(ball({ ...LIME, draw: 'rock' }, [x, y, 0], 1.5));
     for (let i = 0; i < 6; i++) {
-      const [b, long] = [rng.next() * 6.28, 2 + rng.next() * 4.5];
-      const tip: Vec3 = [x + Math.cos(b) * long * 0.5 - Math.cos(a) * 1.2, y + Math.sin(b) * long * 0.5 - Math.sin(a) * 1.2, long * 0.9];
-      out.push(bar({ look: 'glow', colour: i % 2 ? colour : 0xe6f4ff }, [x, y, -0.3], tip, 0.18 + rng.next() * 0.22));
+      const [b, long] = [(i / 5) * 6.28 + rng.next(), i ? 1.8 + rng.next() * 2.4 : 5 + rng.next() * 1.8];
+      const lean = i ? 0.55 : 0.12;
+      const foot: Vec3 = [x + Math.cos(b) * lean, y + Math.sin(b) * lean, 0.2];
+      const tip: Vec3 = [x + Math.cos(b) * long * lean - Math.cos(a) * 0.6, y + Math.sin(b) * long * lean - Math.sin(a) * 0.6, 0.6 + long * 0.9];
+      out.push({ ...bar({ look: 'glow', colour: i % 2 ? colour : mixed }, foot, tip, i ? 0.3 + rng.next() * 0.25 : 0.75), draw: 'crystal' });
     }
   }
   return out;
