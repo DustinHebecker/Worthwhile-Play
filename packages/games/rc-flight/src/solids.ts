@@ -2,7 +2,7 @@
  * Things an aircraft can hit, as data, with their signed distance (pure). Negative means inside. The same data is drawn, so
  * what one sees is what one hits.
  */
-import { add, clamp, cross, dot, length, scale, sub, type Vec3 } from './math';
+import { add, clamp, cross, dot, length, scale, sub, type Axes, type Vec3 } from './math';
 
 export interface Box {
   readonly kind: 'box';
@@ -125,6 +125,17 @@ export function moved(s: Solid, p: Vec3, h: number): Solid {
     return { ...s, at: at(s.at), u: turn(s.u), v: turn(s.v) };
   }
   return s.kind === 'box' || s.kind === 'gable' ? { ...s, at: at(s.at), yaw: (s.yaw ?? 0) + h } : { ...s, at: at(s.at) };
+}
+
+/** The same solid as part of something that leans: the axes are those of the whole. A box becomes a plate; roofs and arches stay upright. */
+export function leaned(s: Solid, p: Vec3, { f, l, u }: Axes): Solid {
+  const turn = (q: Vec3): Vec3 => add(add(scale(f, q[0]), l, q[1]), u, q[2]);
+  const at = (q: Vec3): Vec3 => add(p, turn(q));
+  if (s.kind === 'bar') return { ...s, a: at(s.a), b: at(s.b) };
+  if (s.kind === 'pane') return { ...s, at: at(s.at), u: turn(s.u), v: turn(s.v) };
+  if (s.kind !== 'box') return { ...s, at: at(s.at) };
+  const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+  return { kind: 'pane', at: at(s.at), u: turn([s.half[0] * c, s.half[0] * n, 0]), v: turn([-s.half[1] * n, s.half[1] * c, 0]), thick: s.half[2] };
 }
 
 /** Its extent along x, y and z: [from, to] each. Turned boxes and roofs get the extent of their corners. */
