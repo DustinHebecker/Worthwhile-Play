@@ -114,7 +114,7 @@ export const CAR_PARK: Environment = {
       id: 'car-park-4',
       width: 3,
       gates: 44,
-      pace: 0.96,
+      pace: 0.95,
       base: 'floor',
       layered: true,
       start: [14.6, 2.8],
