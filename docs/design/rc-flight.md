@@ -514,7 +514,7 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 
 - **The hill** carries a court with a gatehouse, a wall that is whole in the south and broken in the north, eight-sided towers and a keep of 38 m, hollow, with windows one flies through. A
   bridge crosses the ditch before the gate. The postern in the east has a grating that is open for 12 s, comes down, stays shut for 8 s and goes up again: for free and stunt flying.
-- **In the valley** an abbey without a roof, flown through lengthways, an aqueduct with four tall arches, a windmill whose sails turn, a village, a pond. Own design after no real castle.
+- **In the valley** an abbey without a roof, flown through lengthways, an aqueduct (section 35), a windmill whose sails turn, a village, a pond. Own design after no real castle.
 - **Course**: 17 gates: over the bridge and through the gatehouse, once and a half round the keep in a rising spiral, down into the valley, through abbey and aqueduct, back over the gatehouse.
 - **Wind** from the west rises before the hill and before the keep and sinks behind them, up to 2.6 m/s; between the walls less than half of it is left.
 - **Mist** (`PlaceDef.mist`): soft flat patches on low ground, two or three above each other, that drift slowly; only drawn, still with reduced motion.
@@ -528,3 +528,15 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Pictures come one after the other** once the menu stands, the chosen place first, in steps of their own (hill, things, picture), into frames of the same size. They wait while one flies.
 - **Measured** in a phone's view with the processor slowed down four times, built version, three fresh starts before and six after: longest pause 1,049 to 1,139 ms before, 142 to 237 ms after; the button to start is
   there after 0.44 to 0.66 s instead of 2.0 to 2.5 s; nothing moves any more (layout shift 0.16 before, 0 after). All pictures are there after about 2.4 s.
+
+## 35. An aqueduct from end to end, and stones that look like stone (2026-12-27)
+
+- **The owner's remarks** after flying both new places: the aqueduct is rather short and unfinished, and the stalagmites look like plants. They were straight, pointed cones, in shades of grey
+  not to be told from firs.
+- **The aqueduct** now begins at a spring house on a hill of its own in the north-west and runs for 215 m in three legs, with a tower at each bend, over the ditch into a tower of the castle's wall: eleven
+  arches instead of four, piers with broad feet, a channel with water. The arch of the course and all gates stay where they were (`edition` unchanged), eight arches count as openings one flies through.
+  For this, `arches` may be turned about their middle (`yaw`).
+- **Dripstones** (`draw: 'drip' | 'pillar'`): what stands is a blunt column with a broad foot and a round top, of very different heights and often with lower ones beside it; what hangs tapers; pillars widen at both
+  ends. All are a little bent, uneven and banded. A test holds that a standing stone is nearly as wide near its top as in its middle.
+- **Crystals** (`draw: 'crystal'`) have six flat sides, each in its own light, a point and a lump of rock at their foot; they were thin sticks before and looked like tufts of grass in grey.
+- **Rule from now on**: pictures of a new place are looked at in shades of grey as well. Shape has to tell what a thing is, not colour alone.

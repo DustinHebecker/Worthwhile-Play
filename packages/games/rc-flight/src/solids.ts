@@ -29,8 +29,9 @@ export interface Arches {
   readonly kind: 'arches';
   readonly at: Vec3;
   readonly half: Vec3;
-  /** Middle (y), radius and height of the centre of each opening's round top (world). */
+  /** Middle (y), radius and height of the centre of each opening's round top, as they lie before the wall is turned about its middle. */
   readonly openings: readonly { readonly y: number; readonly r: number; readonly z: number }[];
+  readonly yaw?: number;
 }
 /** A roof: a prism with its ridge along its own x. `at` is the middle of its base, `half` = half length, half width, height. */
 export interface Gable {
@@ -87,9 +88,11 @@ export function distanceTo(s: Solid, p: Vec3): number {
     // The farthest of its planes: a lower bound of the distance beside edges, exact beside faces.
     return Math.max(Math.abs(x * c + y * n) - hx, (across * high + (z - high) * hy) / Math.sqrt(high * high + hy * hy), -z);
   }
-  let d = boxDistance(x, y, z, s.half);
+  const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+  const along = y * c - x * n;
+  let d = boxDistance(x * c + y * n, along, z, s.half);
   for (const o of s.openings) {
-    const [oy, oz] = [p[1] - o.y, Math.max(0, p[2] - o.z)];
+    const [oy, oz] = [along + s.at[1] - o.y, Math.max(0, p[2] - o.z)];
     d = Math.max(d, o.r - Math.sqrt(oy * oy + oz * oz));
   }
   return d;
@@ -115,7 +118,7 @@ export function boundOf(s: Solid): { readonly at: Vec3; readonly r: number } {
   return { at: s.at, r: length(s.half) };
 }
 
-/** The same solid elsewhere: turned by `h` about the upright axis and moved by `p`. Arches keep their direction. */
+/** The same solid elsewhere: turned by `h` about the upright axis and moved by `p`. */
 export function moved(s: Solid, p: Vec3, h: number): Solid {
   const [c, n] = [Math.cos(h), Math.sin(h)];
   const at = (q: Vec3): Vec3 => [p[0] + q[0] * c - q[1] * n, p[1] + q[0] * n + q[1] * c, p[2] + q[2]];
@@ -124,7 +127,9 @@ export function moved(s: Solid, p: Vec3, h: number): Solid {
     const turn = (q: Vec3): Vec3 => sub(at(q), p);
     return { ...s, at: at(s.at), u: turn(s.u), v: turn(s.v) };
   }
-  return s.kind === 'box' || s.kind === 'gable' ? { ...s, at: at(s.at), yaw: (s.yaw ?? 0) + h } : { ...s, at: at(s.at) };
+  if (s.kind === 'ball') return { ...s, at: at(s.at) };
+  const there = { at: at(s.at), yaw: (s.yaw ?? 0) + h };
+  return s.kind === 'arches' ? { ...s, ...there, openings: s.openings.map((o) => ({ ...o, y: o.y + there.at[1] - s.at[1], z: o.z + p[2] })) } : { ...s, ...there };
 }
 
 /** The same solid as part of something that leans: the axes are those of the whole. A box becomes a plate; roofs and arches stay upright. */
@@ -154,8 +159,7 @@ export function extentOf(s: Solid): readonly [readonly [number, number], readonl
     };
     return [side(0), side(1), side(2)];
   }
-  const yaw = s.kind === 'arches' ? 0 : (s.yaw ?? 0);
-  const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
+  const [c, n] = [Math.abs(Math.cos(s.yaw ?? 0)), Math.abs(Math.sin(s.yaw ?? 0))];
   const [hx, hy, hz] = s.half;
   const [ex, ey] = [hx * c + hy * n, hx * n + hy * c];
   return [[x - ex, x + ex], [y - ey, y + ey], s.kind === 'gable' ? [z, z + hz] : [z - hz, z + hz]];

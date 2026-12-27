@@ -50,6 +50,38 @@ describe('scenery', () => {
   });
 });
 
+describe('dripstones', () => {
+  const corners = (rich: boolean, draw: string) =>
+    placeOf('cave').things.filter((t) => t.draw === draw).map((t) => {
+      const all: Vec3[] = [];
+      built((b) => addThings(b, [t], rich)).traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const pos = o.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) all.push([pos.getX(i), -pos.getZ(i), pos.getY(i)]);
+      });
+      return { t, all, s: t.solid as Extract<typeof t.solid, { kind: 'bar' }> };
+    });
+  it.each([false, true])('are drawn close to what one hits (rich: %s)', (rich) => {
+    for (const draw of ['drip', 'pillar', 'crystal'])
+      for (const { all, s } of corners(rich, draw)) {
+        expect(all.length).toBeGreaterThan(20);
+        // Only a broad foot, and the thin tip of what hangs, reach farther out.
+        const [low, high] = [Math.min(s.a[2], s.b[2]), Math.max(s.a[2], s.b[2])];
+        for (const p of all.filter((q) => q[2] > low + (high - low) * 0.25 && q[2] < high - (high - low) * 0.25)) expect(distanceTo(s, p), draw).toBeLessThan(0.6);
+      }
+  });
+  it('that stand are blunt columns, not cones like firs', () => {
+    const wide = (all: readonly Vec3[], s: { a: Vec3; b: Vec3 }, from: number, to: number) =>
+      Math.max(...all.filter((p) => p[2] >= s.a[2] + (s.b[2] - s.a[2]) * from && p[2] <= s.a[2] + (s.b[2] - s.a[2]) * to).map((p) => Math.hypot(p[0] - s.a[0], p[1] - s.a[1])));
+    const standing = corners(true, 'drip').filter(({ s }) => s.b[2] > s.a[2]);
+    expect(standing.length).toBeGreaterThan(80);
+    for (const { all, s } of standing) expect(wide(all, s, 0.75, 1) / wide(all, s, 0.3, 0.55)).toBeGreaterThan(0.6);
+    // And of very different heights.
+    const heights = standing.map(({ s }) => s.b[2] + s.r).sort((p, q) => p - q);
+    expect(heights[Math.floor(heights.length * 0.9)]! / heights[Math.floor(heights.length * 0.1)]!).toBeGreaterThan(2.5);
+  });
+});
+
 it('the sun reaches only what is not under rock, and no triangle is lost in sorting', () => {
   const cave = placeOf('cave');
   const box = (x: number, y: number, z: number) => ({ look: 'plaster', colour: 0xffffff, solid: { kind: 'box', at: [x, y, z], half: [0.5, 0.5, 0.5] } }) as const;

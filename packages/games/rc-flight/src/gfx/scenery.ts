@@ -1,8 +1,7 @@
 /** A place from its data: ground, water, solids as drawn things, grass, the pilot and the wind sock. */
-import type { BufferGeometry} from 'three';
-import { BoxGeometry, Color, ConeGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Shape, Vector3 } from 'three';
 import { lightAt, SQUARE, underRock } from '../rock';
-import { acrossOf } from '../solids';
+import { acrossOf, type Bar } from '../solids';
 import { clamp, length, type Vec3 } from '../math';
 import { borderOf, floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
 import type { Batch} from '@wp/scene3d/batch';
@@ -217,18 +216,82 @@ function addFronds(b: Batch, [x, y, z]: Vec3, r: number, colour: number, seed: n
   b.tris(dark, 'plain', mix(colour, 0x23402a, 0.28), shade);
 }
 
+/** Limestone that has grown drop by drop: thick and thin by turns, never quite straight. What stands has a broad foot and a blunt round top, what hangs tapers, a pillar widens at both ends. */
+function addDrip(b: Batch, s: Bar, t: Thing, seed: number, rich: boolean): void {
+  const [foot, end] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0], s.b[2], -s.b[1])];
+  const way = end.clone().sub(foot);
+  const kind = t.draw === 'pillar' ? 'pillar' : way.y > 0 ? 'stands' : 'hangs';
+  // Of what hangs only the thick upper part is solid; what stands has the round top of its solid.
+  const long = kind === 'hangs' ? way.length() / 0.62 : way.length() + (kind === 'stands' ? s.r : 0);
+  way.normalize();
+  const side = new Vector3(0, 0, 1).cross(way).normalize();
+  const over = way.clone().cross(side);
+  const [n, sides] = rich ? [14, 11] : kind === 'hangs' ? [4, 5] : [6, 6];
+  const bulge = Array.from({ length: n + 1 }, (_, i) => 2 * hash(seed, i, 21) - 1);
+  // Where its rings lie; the last ones make the round top.
+  const cap = kind === 'stands' ? s.r / long : 0;
+  const rings = Array.from({ length: n + 1 }, (_, i) => (!cap ? i / n : i === n ? 1 : i === n - 1 ? 1 - cap * 0.22 : (i / (n - 2)) * (1 - cap * 0.8)));
+  const wide = (u: number): number => {
+    if (kind === 'hangs') return (s.r / 0.62) * (0.12 + 0.88 * (1 - u) ** 1.6);
+    const flare = (v: number) => 1.25 * Math.max(0, 1 - v / 0.2) ** 2;
+    if (kind === 'pillar') return s.r * (0.95 + 1.3 * flare(u) + 1.3 * flare(1 - u));
+    const left = clamp((long * (1 - u)) / s.r, 0, 1);
+    return s.r * (1.08 - 0.22 * u + flare(u)) * Math.sqrt(1 - (1 - left) ** 2);
+  };
+  const pos: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const u = rings[i]!;
+    const r = wide(u) * (1 + (kind === 'pillar' ? 0.06 : 0.09) * bulge[i]!);
+    const [bx, by] = [Math.sin(u * 3 + seed) - Math.sin(seed), Math.cos(u * 2.6 + seed * 1.7) - Math.cos(seed * 1.7)].map((v) => v * s.r * 0.16);
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * 2 * Math.PI;
+      const q = r * (1 + 0.09 * Math.sin(2 * a + seed) + 0.06 * Math.sin(3 * a + seed * 2 + u * 4));
+      const p = foot.clone().addScaledVector(way, u * long).addScaledVector(side, Math.cos(a) * q + bx!).addScaledVector(over, Math.sin(a) * q + by!);
+      pos.push(p.x, p.y, p.z);
+      if (i === n) continue;
+      const [e, f] = [i * sides + j, i * sides + ((j + 1) % sides)];
+      index.push(e, f, e + sides, f, f + sides, e + sides);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  // Its bands a little lighter and darker: grooves stay in the shade.
+  b.add(g, t.look, t.colour, {}, (_x, y) => {
+    const u = clamp((y - foot.y) / (way.y * long), 0, 1);
+    let i = 0;
+    while (i < n && rings[i + 1]! - u < u - rings[i]!) i++;
+    return 0.88 + 0.14 * bulge[i]!;
+  });
+}
+/** A crystal: six flat sides, each in its own light, and a point. */
+function addCrystal(b: Batch, s: Bar, t: Thing, seed: number): void {
+  const [foot, end] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0], s.b[2], -s.b[1])];
+  const way = end.clone().sub(foot).normalize();
+  const side = new Vector3(0, 0, 1).cross(way).normalize();
+  const over = way.clone().cross(side);
+  const at = (from: Vector3, k: number, r: number): [number, number, number] => {
+    const a = (k / 6) * 2 * Math.PI + seed;
+    return from.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r).toArray();
+  };
+  const tip = end.clone().addScaledVector(way, s.r).toArray();
+  for (let k = 0; k < 6; k++) {
+    const [p, q, u, v] = [at(foot, k, s.r * 0.85), at(foot, k + 1, s.r * 0.85), at(end, k, s.r), at(end, k + 1, s.r)];
+    const light = 0.42 + 0.5 * hash(seed, k, 31);
+    b.tris([...p, ...q, ...u, ...q, ...v, ...u], t.look, t.colour, () => light);
+    b.tris([...u, ...v, ...tip], t.look, t.colour, () => light + 0.12);
+  }
+}
+
 export function addThings(b: Batch, things: readonly Thing[], rich: boolean): void {
   things.forEach((t, k) => {
     const s = t.solid;
     if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
-    else if (s.kind === 'bar' && t.draw === 'cone') {
-      // The solid is the thick part of the cone, the tip reaches beyond it.
-      const [from, way] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0] - s.a[0], s.b[2] - s.a[2], s.a[1] - s.b[1]).divideScalar(0.62)];
-      const g = new ConeGeometry(s.r / 0.55, way.length(), rich ? 9 : 6, 1, true);
-      g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().normalize()));
-      const mid = from.addScaledVector(way, 0.5);
-      b.add(g, t.look, t.colour, { at: [mid.x, mid.y, mid.z] });
-    } else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
+    else if (s.kind === 'bar' && t.draw === 'crystal') addCrystal(b, s, t, k);
+    else if (s.kind === 'bar' && t.draw) addDrip(b, s, t, k, rich);
+    else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
     else if (s.kind === 'pane') {
       const g = new BoxGeometry(length(s.u) * 2, s.thick * 2, length(s.v) * 2);
       const three = ([x, y, z]: Vec3, by = 1) => new Vector3(x / by, z / by, -y / by);
@@ -240,7 +303,7 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
       const at = [s.at[0], s.at[2], -s.at[1]] as const;
       const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
       if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : Math.max(Math.abs(at[0]), Math.abs(at[2])) > FINE ? 6 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
-      else if (t.draw === 'rock') b.add(clump(s.r * 1.02, k, rich ? 3 : 2, 0.16), t.look, t.colour, { at }, shade);
+      else if (t.draw === 'rock') b.add(clump(s.r * 1.02, k, rich ? 3 : s.r < 2 ? 1 : 2, 0.16), t.look, t.colour, { at }, shade);
       else if (!t.draw && !t.soft) b.add(s.r < 1.3 ? ball(s.r, rich ? 18 : 10, rich ? 12 : 6) : ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
       else {
         // Far from the middle a crown is one lump, and rounder for it.
@@ -282,7 +345,10 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
       const g = new ExtrudeGeometry(wall, { depth: hx * 2, bevelEnabled: false, curveSegments: rich ? 20 : 12 });
       // Shape x is world y, shape y is height, depth runs along world x.
       g.rotateY(Math.PI / 2);
-      b.add(g, t.look, t.colour, { at: [s.at[0] - hx, 0, 0] }, (_x, y) => 0.8 + 0.2 * clamp(y / 6, 0, 1));
+      g.translate(-hx, 0, s.at[1]);
+      // Turned about its middle.
+      const put = { at: [s.at[0], 0, -s.at[1]], turn: [0, s.yaw ?? 0, 0] } as const;
+      b.add(g, t.look, t.colour, put, (_x, y) => 0.8 + 0.2 * clamp(y / 6, 0, 1));
       // Rings of lighter stones around the openings.
       for (const o of s.openings) {
         const ring = new Shape();
@@ -291,7 +357,8 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
         ring.absarc(o.y, o.z, o.r, Math.PI, 0, true);
         const rg = new ExtrudeGeometry(ring, { depth: hx * 2 + 0.16, bevelEnabled: false, curveSegments: rich ? 20 : 12 });
         rg.rotateY(Math.PI / 2);
-        b.add(rg, 'concrete', 0xd2c7b0, { at: [s.at[0] - hx - 0.08, 0, 0] });
+        rg.translate(-hx - 0.08, 0, s.at[1]);
+        b.add(rg, 'concrete', 0xd2c7b0, put);
       }
     }
   });
