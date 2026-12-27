@@ -211,6 +211,20 @@ describe('a ride through a loop', () => {
     expect(me(r).nextGate).toBe(flown + 1);
   });
 
+  it('elsewhere on the same track a car set back keeps its gates: after two falls at a gap it is set down behind it', () => {
+    const pit = t.pit.indexOf(true);
+    const g = t.gateSample.findIndex((s) => s > pit);
+    let r = started(ID, { ...at(ID, pit + 3, 0, 0), nextGate: g, falls: 2, out: 2 });
+    r = step(step(r, NO_INPUT), NO_INPUT);
+    expect(near(r)).toBeGreaterThan(t.pit.lastIndexOf(true));
+    expect(me(r).nextGate).toBeGreaterThanOrEqual(g);
+    // Fewer falls: before the gap again, the gate behind it still to come.
+    let s = started(ID, { ...at(ID, pit + 3, 0, 0), nextGate: g, falls: 1, out: 2 });
+    s = step(step(s, NO_INPUT), NO_INPUT);
+    expect(near(s)).toBeLessThan(pit);
+    expect(me(s).nextGate).toBe(g);
+  });
+
   it('nothing on the road touches a car in the loop: no other car, no rocket, no oil', () => {
     let r = before(3, 6);
     while (!me(r).loop) r = step(r, { ...NO_INPUT, throttle: 1 });

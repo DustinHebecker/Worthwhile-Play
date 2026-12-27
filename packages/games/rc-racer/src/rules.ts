@@ -51,7 +51,7 @@ import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type Tune
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
-import { enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
+import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
@@ -685,7 +685,7 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
       if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
     }
     // Set back to the run-up of a loop: the gates it flew past on the way are before it again.
-    const next = track.loops.length ? gateAfter(track, i) : 0;
+    const next = atRunUp(track, i) ? gateAfter(track, i) : 0;
     if (next && next < c.nextGate) c.nextGate = next;
     c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;

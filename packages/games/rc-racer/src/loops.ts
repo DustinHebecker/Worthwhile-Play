@@ -39,6 +39,9 @@ export function clearOfLoops(track: CompiledTrack, i: number): number {
   return k < 0 ? i : ((track.loops[k] as CompiledTrack['loops'][number]).sample - LANES - 4 + m) % m;
 }
 
+/** Is this where a car is set down to take its run-up for a loop? */
+export const atRunUp = (track: CompiledTrack, i: number): boolean => track.loops.some((_, k) => fromLoop(track, k, i) === -LANES - 4);
+
 /** Is the way of the car at the foot of a loop, on the lane in? Then its ride begins. */
 export function enters(track: CompiledTrack, car: { readonly x: number; readonly y: number; readonly vx: number; readonly vy: number }, from: Vec2, radius: number, part?: Window): LoopRide | undefined {
   for (const [k, l] of track.loops.entries()) {
