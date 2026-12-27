@@ -139,7 +139,7 @@ function stronghold(): Thing[] {
   for (const u of [-1, 1]) for (const v of [-1, 1]) out.push(box(DARK, [x + u * half - 1.6, x + u * half + 1.6], [y + v * half - 1.6, y + v * half + 1.6], [base, u > 0 && v > 0 ? COURT + 25 : top + (u < 0 ? 2 : -2)]));
   // Floors are gone: only beams are left; slits and a chimney are painted on.
   for (const z of [COURT + 9, COURT + 26]) for (const v of [-6, 6]) out.push(bar(WOOD, [x - half + 1, y + v, z], [x + half - 1, y + v, z], 0.25));
-  for (const z of [COURT + 8, COURT + 20, COURT + 29]) for (const u of [-4.5, 4.5]) out.push(box({ look: 'plain', colour: 0x2e2a28, soft: true }, [x + u - 0.35, x + u + 0.35], [y - half - 0.05, y + half + 0.05], [z, z + 2.4]));
+  for (const z of [COURT + 8, COURT + 18, COURT + 26.5]) for (const u of [-4.5, 4.5]) for (const v of [-1, 1]) out.push(box({ look: 'plain', colour: 0x2e2a28, soft: true }, [x + u - 0.35, x + u + 0.35], [y + v * (half - 1) - 1.05, y + v * (half - 1) + 1.05], [z, z + 2.4]));
   // In the court: a well, foundations of the stables, a hall without a roof along the east wall, rubble.
   out.push(...tower(DARK, -30, 16, 1.6, COURT - 1, COURT + 1.1), bar(WOOD, [-31.4, 16, COURT + 1], [-31.4, 16, COURT + 3.2], 0.12), bar(WOOD, [-28.6, 16, COURT + 1], [-28.6, 16, COURT + 3.2], 0.12), { look: 'tiles', colour: 0x8f4632, solid: { kind: 'gable', at: [-30, 16, COURT + 3.1], half: [2, 1.5, 1] } });
   out.push(...wall(DARK, true, -31, [-34, -6], 0.5, COURT - 1, (s) => COURT + 1.2 + 1.2 * Math.abs(Math.sin(s))), ...wall(DARK, true, -23, [-34, -12], 0.5, COURT - 1, (s) => COURT + 0.8 + Math.abs(Math.sin(s * 1.4))), ...wall(DARK, true, 32, [18, 38], 0.5, COURT - 1, (s) => COURT + 2 + 2 * Math.abs(Math.sin(s * 0.8))));

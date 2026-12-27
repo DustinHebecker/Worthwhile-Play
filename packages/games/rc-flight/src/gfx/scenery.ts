@@ -67,8 +67,9 @@ export function groundColour(place: PlaceDef, x: number, y: number, z: number, s
   return mix(0xd2c194, earthy, clamp((z - place.water - 0.35 - n * 0.4) / 0.9, 0, 1));
 }
 
-/** A hill with its caves: roof and floor of the caves in the squares one hits, the hill's top coarser where nothing is near its surface. */
-export function addRock(b: Batch, place: PlaceDef): void {
+/** A hill with its caves: roof and floor of the caves in the squares one hits, the hill's top coarser where nothing is near its surface.
+ * `part`: only what lies in the dark, or only what lies in the sun. */
+export function addRock(b: Batch, place: PlaceDef, part?: 'cave' | 'top'): void {
   const r = place.rock;
   if (!r) return;
   const [nx, ny] = r.size;
@@ -132,17 +133,21 @@ export function addRock(b: Batch, place: PlaceDef): void {
       for (let a = 0; a < block; a++) for (let c = 0; c < block; c++) quad(top, i + a, j + c, 1, hill, true);
     }
   const speckle = (x: number, y: number, z: number): number => 0.86 + 0.28 * noise(x / 40 + 0.5, (z + y) / 40 + 0.5, 11, 13, 31);
-  b.tris(roof, 'plaster', 0xcbb99a, speckle);
-  b.tris(floor, 'plaster', 0xb3a58c, speckle);
-  b.tris(top, 'grass', 0x87a552, speckle);
+  if (part !== 'top') {
+    b.tris(roof, 'plaster', 0xcbb99a, speckle);
+    b.tris(floor, 'plaster', 0xb3a58c, speckle);
+  }
+  if (part !== 'cave') b.tris(top, 'grass', 0x87a552, speckle);
 }
+/** Does it lie in a cave? What stands on the hill reaches a little into its ground: that is not one. */
+const inCave = (place: PlaceDef, x: number, y: number, z: number): boolean => place.rock !== undefined && underRock(place.rock, [x, y, z + 0.6]);
 /** Under the rock only lamps and the daylight at its mouths light what stands there: worked into the colours once. */
 export function dim(g: BufferGeometry, place: PlaceDef): void {
   if (!place.rock) return;
   const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
   for (let i = 0; i < pos.count; i++) {
     const p: Vec3 = [pos.getX(i), -pos.getZ(i), pos.getY(i)];
-    if (!underRock(place.rock, [p[0], p[1], p[2] - 0.4])) continue;
+    if (!inCave(place, ...p)) continue;
     const l = lightAt(place.lamps ?? [], p);
     col.setXYZ(i, col.getX(i) * l[0], col.getY(i) * l[1], col.getZ(i) * l[2]);
   }
@@ -155,7 +160,7 @@ export function sortSunlit(g: BufferGeometry, place: PlaceDef): number {
   const [out, dark]: [number[], number[]] = [[], []];
   for (let i = 0; i < pos.count; i += 3) {
     const mid = (of: (k: number) => number): number => (of(i) + of(i + 1) + of(i + 2)) / 3;
-    (underRock(place.rock, [mid((k) => pos.getX(k)), -mid((k) => pos.getZ(k)), mid((k) => pos.getY(k)) - 0.4]) ? dark : out).push(i, i + 1, i + 2);
+    (inCave(place, mid((k) => pos.getX(k)), -mid((k) => pos.getZ(k)), mid((k) => pos.getY(k))) ? dark : out).push(i, i + 1, i + 2);
   }
   const order = [...out, ...dark];
   for (const a of Object.values(g.attributes)) {

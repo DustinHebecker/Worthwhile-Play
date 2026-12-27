@@ -2,8 +2,10 @@ import { Box3, Mesh, MeshBasicMaterial, type BufferGeometry, type Group } from '
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
-import { addGround, addPilot, addPlants, addRock, addStrips, addThings, sortSunlit } from '../src/gfx/scenery';
+import { addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, sortSunlit } from '../src/gfx/scenery';
 import { length, sub, type Vec3 } from '../src/math';
+import { hillAt } from '../src/place';
+import { heightAt } from '../src/rock';
 import { distanceTo } from '../src/solids';
 import { PLACE_IDS, placeOf } from '../src/rules';
 import { PLANE_IDS, planeOf } from '../src/planes';
@@ -69,6 +71,46 @@ it('the sun reaches only what is not under rock, and no triangle is lost in sort
   expect(Array.from(g.getAttribute('normal').array.slice(count * 3))).toEqual(Array.from(mesh(dark).getAttribute('normal').array));
   const other = mesh(dark);
   expect(sortSunlit(other, placeOf('halls'))).toBe(other.getAttribute('position').count);
+});
+
+it('the top of the hill keeps its colours and the sun, roof and floor of the caves do not', () => {
+  const cave = placeOf('cave');
+  const parts = (part: 'cave' | 'top') => {
+    const all: BufferGeometry[] = [];
+    built((b) => addRock(b, cave, part)).traverse((o) => void (o instanceof Mesh && all.push(o.geometry as BufferGeometry)));
+    return all;
+  };
+  // Trees and stones on the hill: none of them is taken for something in a cave.
+  const [x, y] = [-20, -20];
+  const top = hillAt(cave, x, y, 99)!;
+  const tree = { look: 'wood', colour: 0x8a6a48, solid: { kind: 'bar', a: [x, y, top - 0.4], b: [x, y, top + 4], r: 0.2 } } as const;
+  built((b) => addThings(b, [tree], false)).traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const g = o.geometry as BufferGeometry;
+    const before = Array.from(g.getAttribute('color').array);
+    dim(g, cave);
+    expect(Array.from(g.getAttribute('color').array)).toEqual(before);
+    expect(sortSunlit(g, cave)).toBe(g.getAttribute('position').count);
+  });
+  expect(parts('top')).toHaveLength(1);
+  const up = parts('top')[0]!.getAttribute('normal');
+  for (let i = 0; i < up.count; i += 50) expect(up.getY(i)).toBeGreaterThanOrEqual(0);
+  let [deep, lit] = [0, 0];
+  for (const g of parts('cave')) {
+    const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+    const before = Array.from(col.array);
+    dim(g, cave);
+    for (let i = 0; i < pos.count; i++) {
+      const p = [pos.getX(i), -pos.getZ(i)] as const;
+      // Away from the mouths and the shaft: under more than two metres of rock.
+      if (heightAt(cave.rock!, 'over', ...p)![0] - heightAt(cave.rock!, 'under', ...p)![0] < 2) continue;
+      deep++;
+      if (col.getX(i) === before[i * 3] && col.getZ(i) === before[i * 3 + 2]) lit++;
+    }
+    expect(sortSunlit(g, cave)).toBeLessThan(pos.count * 0.12);
+  }
+  expect(deep).toBeGreaterThan(5000);
+  expect(lit).toBe(0);
 });
 
 it('the leaves of a palm hang about the ball one can hit', () => {

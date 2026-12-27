@@ -206,7 +206,11 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   addThings(panes, place.things.filter((t) => t.clear), rich);
   addStrips(things, place, rich);
   const stone = new Batch(3);
-  addRock(stone, place);
+  addRock(stone, place, 'cave');
+  // The top of the hill lies in the sun like the meadow.
+  const hill = new Batch(3);
+  addRock(hill, place, 'top');
+  const crest = hill.meshes(material);
   const small = new Batch();
   addPilot(small, place);
   addPlants(small, place, rich);
@@ -214,11 +218,13 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Panes one sees through: they mirror the sky a little, whichever side one looks at.
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMap: around.texture, envMapIntensity: 1, transparent: true, opacity: 0.26, depthWrite: false });
   owned.push(pane);
-  for (const g of [land, stone.meshes(material), things.meshes(material), small.meshes(material), panes.meshes(() => pane)]) {
+  for (const g of [land, crest, stone.meshes(material), things.meshes(material), small.meshes(material), panes.meshes(() => pane)]) {
     g.traverse((o) => {
       const m = o as Mesh;
-      if (m.geometry && m.material !== made.get('glow')) dim(m.geometry as BufferGeometry, place);
-      if (m.geometry && place.rock) splitSun(m);
+      if (m.geometry && place.rock && g !== crest) {
+        if (m.material !== made.get('glow')) dim(m.geometry as BufferGeometry, place);
+        splitSun(m);
+      }
       o.matrixAutoUpdate = false;
       o.updateMatrix();
     });

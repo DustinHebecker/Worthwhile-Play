@@ -5,6 +5,7 @@ import { courseLine } from '../src/pilot';
 import { axesAt, clearance, deckAt, nearestMover, wayFree, windAt, type PlaceDef } from '../src/place';
 import { ABBEY, AQUEDUCT, BRIDGE, castle, COURT, DITCH, GATE, gratingAt, ground, KEEP, MILL, MIST, POSTERN, ROUND, VALLEY, WATER } from '../src/places/castle';
 import { planeOf } from '../src/planes';
+import { extentOf } from '../src/solids';
 
 const still: PlaceDef = { ...castle, movers: [] };
 const mover = (id: string) => castle.movers!.find((m) => m.id === id)!;
@@ -40,6 +41,14 @@ describe('the castle', () => {
     expect(wayFree(still, [x - half - 8, y, COURT + 14], [1, 0, 0], 2 * half + 16, 2)).toBe(true);
     expect(wayFree(still, [x, y, COURT + 10], [0, 0, 1], 40, 3)).toBe(true);
     expect(top).toBeGreaterThan(COURT + 30);
+    // Nothing hangs in it that is only drawn: the slits stay in their walls.
+    const inside = castle.things.filter((t) => t.soft).filter((t) => {
+      const [[x0, x1], [y0, y1], [z0, z1]] = extentOf(t.solid);
+      return x1 > x - half + 2.2 && x0 < x + half - 2.2 && y1 > y - half + 2.2 && y0 < y + half - 2.2 && z1 > COURT && z0 < top;
+    });
+    expect(inside).toEqual([]);
+    // Nor do they stick out where the wall has broken off.
+    for (const t of castle.things.filter((o) => o.soft && o.look === 'plain')) if (t.solid.kind === 'box') expect(clearance(still, [t.solid.at[0], t.solid.at[1], t.solid.at[2] + 1.25]), t.solid.at.join()).toBeLessThan(0);
   });
 });
 
