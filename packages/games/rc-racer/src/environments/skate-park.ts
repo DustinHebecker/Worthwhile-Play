@@ -26,7 +26,7 @@ const RIM: readonly BorderItem[] = [
 const board = (colour: number, long = 0.9): Prop[] => [
   { shape: 'box', x: 0, y: 0, z: 0.13, w: long * 0.72, d: long * 0.27, h: 0.03, colour, look: 'gloss' },
   ...[-1, 1].map((s) => beam([s * long * 0.36, 0, 0.16], [s * long * 0.5, 0, 0.22], long * 0.25, 0.03, { colour, look: 'gloss' })),
-  ...[-1, 1].flatMap((s) => [-1, 1].map((o): Prop => ({ shape: 'cylinder', axis: 'y', x: s * long * 0.27, y: o * long * 0.1, w: 0.11, d: 0.07, h: 0.11, colour: 0xf4f1ea, look: 'gloss' })))
+  ...[-1, 1].flatMap((s) => [-1, 1].map((o): Prop => ({ shape: 'box', x: s * long * 0.27, y: o * long * 0.1, w: 0.11, d: 0.07, h: 0.11, colour: 0xf4f1ea, look: 'gloss' })))
 ];
 const set = (props: readonly Prop[], x: number, y: number, z = 0): Prop[] => props.map((p) => ({ ...p, x: p.x + x, y: p.y + y, z: (p.z ?? 0) + z }));
 /** A wall with sprayed shapes: blocks of colour, a ring, a bolt. */
@@ -51,8 +51,8 @@ export const SKATE_PARK: Environment = {
   colours: { sky: 0xa8cbe4, ground: 0x86a86a, wall: 0xffffff, barrier: 0x8d949b, road: 0xb9bdbf, surfaces: {} },
   looks: { ground: 'grass', road: 'concrete', barrier: 'metal', stripe: RED },
   scatter: [
-    { kind: 'grass', count: 260, colour: 0x789a5c },
-    { kind: 'leaf', count: 90, colour: 0xc9a24a }
+    { kind: 'grass', count: 120, colour: 0x789a5c },
+    { kind: 'leaf', count: 50, colour: 0xc9a24a }
   ],
   backdrop: 'houses',
   tracks: [
@@ -120,7 +120,7 @@ export const SKATE_PARK: Environment = {
       { from: [11.4, 8], to: [6.2, 8], look: 'wood', colour: PLY, under: 'solid', ledge: 0.02, panel: 7 }
     ],
     ways: [
-      { border: [], decks: [{ from: [13, 13], to: [11.9, 20.2], look: 'gloss', colour: 0xf2c230, under: 'none', ledge: 0.02, thick: 0.12, panel: 30, bare: true }, { from: [11.9, 20.2], to: [13.8, 22.6], look: 'concrete', colour: GREY, under: 'solid', ledge: 0.02, panel: 30, bare: true }] },
+      { border: [], decks: [{ from: [13, 13], to: [11.9, 20.2], look: 'gloss', colour: 0xf2c230, under: 'none', ledge: 0.02, thick: 0.12, panel: 30, bare: true }, { from: [11.9, 20.2], to: [12.1, 21], look: 'concrete', colour: GREY, under: 'solid', ledge: 0.02, panel: 30, bare: true }, { from: [12.1, 21], to: [13.8, 22.6], look: 'concrete', colour: GREY, under: 'prop' }] },
       { border: RIM, worn: true, bare: [{ from: [19.6, 10.8], to: [14.4, 10.8], side: 0 }] }
     ],
     movers: [{ parts: [board(RED, 0.8)] }],

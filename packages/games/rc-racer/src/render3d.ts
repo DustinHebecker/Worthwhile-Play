@@ -6,6 +6,7 @@
  * light for weak graphics hardware.
  */
 import {
+  Box3,
   ACESFilmicToneMapping,
   BoxGeometry,
   BufferGeometry,
@@ -56,9 +57,9 @@ import { CLEARANCE, roadUnder } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
-import { addMakeshift, type Glass } from './gfx/makeshift';
+import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
 import { createFires } from './gfx/fire';
-import { createMovers, createStreaks, leaning } from './gfx/moving';
+import { between, createMovers, createStreaks, leaning } from './gfx/moving';
 import type { LoopPose } from './loops';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
@@ -682,6 +683,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const { sway } = c as { sway?: Glass['sway'] };
     return sway ? c.sheets.map(({ mesh }) => leaning(mesh, sway)) : [];
   });
+  // Loopings turn to glass while they stand between the camera and the car that has just come out.
+  const rings = track.loops.flatMap((l) => {
+    if (!makeshift?.loop) return [];
+    const batch = new Batch();
+    addLoop(batch, track, l, makeshift.loop);
+    const group = batch.meshes(material);
+    scene.add(group);
+    const sheets = group.children.map((o) => ({ mesh: o as Mesh, full: (o as Mesh).material as Material }));
+    return [{ l, box: new Box3().setFromObject(group), sheets, hidden: false }];
+  });
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
     const up = camera.position.y;
@@ -1093,6 +1104,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         else camera.clearViewOffset();
       }
       movers.clear(camera.position, [spotA.set(x, floor + 0.1, -y), spotB.set(x + Math.cos(h) * 0.9, floor + 0.1, -(y + Math.sin(h) * 0.9))]);
+      for (const o of rings) {
+        const past = (x - o.l.x) * o.l.dir[0] + (y - o.l.y) * o.l.dir[1] > 0;
+        const hidden = !looping && past && [spotA, spotB].some((p) => between(o.box, camera.position, p, 0.2));
+        if (hidden === o.hidden) continue;
+        o.hidden = hidden;
+        for (const { mesh, full } of o.sheets) mesh.material = hidden ? glassy(full) : full;
+      }
       for (const c of covers) {
         const hidden = hides(c, x, y, floor) || hides(c, x + Math.cos(h) * 1.2, y + Math.sin(h) * 1.2, floor);
         if (hidden === c.hidden) continue;

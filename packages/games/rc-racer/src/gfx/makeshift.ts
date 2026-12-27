@@ -397,37 +397,35 @@ function addLines(b: Batch, track: CompiledTrack, colour: number): void {
   b.tris(pos, 'plain', colour);
 }
 
-/** Loopings: a band that winds once round and one lane to the left, with an edge on both sides, on four legs. */
-function addLoops(b: Batch, track: CompiledTrack, { colour, back }: NonNullable<Makeshift['loop']>): void {
-  for (const l of track.loops) {
-    const n = 56;
-    const wide = l.lane / 2 - 0.02;
-    const ground = track.height[l.sample] as number;
-    /** A point of the band: round the loop, sideways, and inwards from its surface. */
-    const at = (j: number, side: number, inner: number): readonly [number, number, number] => {
-      const a = (j / n) * 2 * Math.PI;
-      const r = l.radius + 0.012 - inner;
-      const ahead = r * Math.sin(a);
-      const left = -l.lane / 2 + (l.lane * j) / n + side;
-      return [l.x + l.dir[0] * ahead - l.dir[1] * left, ground + l.radius + 0.012 - r * Math.cos(a), -(l.y + l.dir[1] * ahead + l.dir[0] * left)];
-    };
-    const quad = (p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[], paint: number, tone = 1) => b.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], 'gloss', paint, () => tone);
-    for (let j = 0; j < n; j++) {
-      quad(at(j, wide, 0), at(j, -wide, 0), at(j + 1, wide, 0), at(j + 1, -wide, 0), colour, j % 4 < 2 ? 1 : 0.9);
-      quad(at(j, wide, -0.05), at(j, -wide, -0.05), at(j + 1, wide, -0.05), at(j + 1, -wide, -0.05), back, 0.9);
-      for (const s of [wide, -wide]) {
-        quad(at(j, s, 0.11), at(j, s, -0.05), at(j + 1, s, 0.11), at(j + 1, s, -0.05), back);
-        // An arrow of light patches shows the way round.
-        if (j % 8 === 4) quad(at(j, s * 0.5, 0.004), at(j, 0, 0.004), at(j + 1.6, s * 0.5, 0.004), at(j + 3, 0, 0.004), 0xffffff);
-      }
+/** A looping: a band that winds once round and one lane to the left, with an edge on both sides, on four legs. */
+export function addLoop(b: Batch, track: CompiledTrack, l: CompiledTrack['loops'][number], { colour, back }: NonNullable<Makeshift['loop']>): void {
+  const n = 40;
+  const wide = l.lane / 2 - 0.02;
+  const ground = track.height[l.sample] as number;
+  /** A point of the band: round the loop, sideways, and inwards from its surface. */
+  const at = (j: number, side: number, inner: number): readonly [number, number, number] => {
+    const a = (j / n) * 2 * Math.PI;
+    const r = l.radius + 0.012 - inner;
+    const ahead = r * Math.sin(a);
+    const left = -l.lane / 2 + (l.lane * j) / n + side;
+    return [l.x + l.dir[0] * ahead - l.dir[1] * left, ground + l.radius + 0.012 - r * Math.cos(a), -(l.y + l.dir[1] * ahead + l.dir[0] * left)];
+  };
+  const quad = (p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[], paint: number, tone = 1) => b.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], 'gloss', paint, () => tone);
+  for (let j = 0; j < n; j++) {
+    quad(at(j, wide, 0), at(j, -wide, 0), at(j + 1, wide, 0), at(j + 1, -wide, 0), colour, j % 4 < 2 ? 1 : 0.9);
+    quad(at(j, wide, -0.05), at(j, -wide, -0.05), at(j + 1, wide, -0.05), at(j + 1, -wide, -0.05), back, 0.9);
+    for (const s of [wide, -wide]) {
+      quad(at(j, s, 0.11), at(j, s, -0.05), at(j + 1, s, 0.11), at(j + 1, s, -0.05), back);
+      // An arrow of light patches shows the way round.
+      if (j % 8 === 4) quad(at(j, s * 0.5, 0.004), at(j, 0, 0.004), at(j + 1.6, s * 0.5, 0.004), at(j + 3, 0, 0.004), 0xffffff);
     }
-    for (const j of [n / 4, (3 * n) / 4])
-      for (const s of [wide + 0.09, -wide - 0.09]) {
-        const [x, , z] = at(j, s, -0.06);
-        b.add(bar([x, 0, z], [x, ground + l.radius * 1.05, z], 0.035, 8), 'metal', 0x8d949b);
-        b.add(bar([x, ground + l.radius * 0.98, z], at(j, s * 0.8, -0.05), 0.03, 8), 'metal', 0x8d949b);
-      }
   }
+  for (const j of [n / 4, (3 * n) / 4])
+    for (const s of [wide + 0.09, -wide - 0.09]) {
+      const [x, , z] = at(j, s, -0.06);
+      b.add(bar([x, 0, z], [x, ground + l.radius * 1.05, z], 0.035, 8), 'metal', 0x8d949b);
+      b.add(bar([x, ground + l.radius * 0.98, z], at(j, s * 0.8, -0.05), 0.03, 8), 'metal', 0x8d949b);
+    }
 }
 
 /** Two posts, a string between them with paper pennants, and a start line of short pieces of tape. */
@@ -483,10 +481,7 @@ export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: 
   if (make.band !== undefined) addBand(b, track, make.band);
   else for (const o of [{ track, from: 0, to: track.centre.length }, ...ways]) addWater(wet, o.track, o.from, o.to, env.colours.surfaces.water ?? 0x8ec9de);
   addStart(b, track, make);
-  if (make.loop) {
-    addLoops(b, track, make.loop);
-    addDivider(b, track, make.loop.back);
-  }
+  if (make.loop) addDivider(b, track, make.loop.back);
   if (make.line !== undefined) addLines(b, track, make.line);
   // On the height of their own road: another way runs under a bed or over a pit.
   const standing = [...track.obstacles.map((o) => ({ ...o, z: track.height[o.sample] as number })), ...ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to).map((o) => ({ ...o, z: w.track.height[o.sample] as number })))];

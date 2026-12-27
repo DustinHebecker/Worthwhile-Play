@@ -246,7 +246,7 @@ describe('ways one flies into', () => {
 describe('the mouths of other ways', () => {
   // Seen at the balcony of the tree house: planks and planks at the same height flickered through each other.
   it('have only one surface to see: that of the road lies on top wherever the two overlap', () => {
-    for (const id of ['tree-house-4', 'car-park-4']) {
+    for (const id of ['tree-house-4', 'car-park-4', 'skate-park-4', 'kitchen-4']) {
       const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
       const track = trackById(id);
       const make = place.makeshift!;

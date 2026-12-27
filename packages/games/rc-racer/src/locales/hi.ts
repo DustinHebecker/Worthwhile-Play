@@ -116,6 +116,8 @@ export const hi: Catalogue = {
   'track.factory-4': 'कारख़ाना',
   'track.tree-house-4': 'पेड़ का घर',
   'track.car-park-4': 'पार्किंग इमारत',
+  'track.skate-park-4': 'स्केट पार्क',
+  'track.kitchen-4': 'रसोई',
   'menu.back': 'वापस',
   'menu.garage': 'कार और पुर्ज़े',
   'menu.options': 'सेटिंग',

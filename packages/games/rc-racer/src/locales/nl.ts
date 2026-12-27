@@ -116,6 +116,8 @@ export const nl: Catalogue = {
   'track.factory-4': 'Fabriek',
   'track.tree-house-4': 'Boomhut',
   'track.car-park-4': 'Parkeergarage',
+  'track.skate-park-4': 'Skatepark',
+  'track.kitchen-4': 'Keuken',
   'menu.back': 'Terug',
   'menu.garage': 'Auto en onderdelen',
   'menu.options': 'Instellingen',

@@ -117,6 +117,8 @@ export const de: Catalogue = {
   'track.factory-4': 'Fabrik',
   'track.tree-house-4': 'Baumhaus',
   'track.car-park-4': 'Parkhaus',
+  'track.skate-park-4': 'Skatepark',
+  'track.kitchen-4': 'Küche',
   'menu.back': 'Zurück',
   'menu.garage': 'Auto und Teile',
   'menu.options': 'Einstellungen',

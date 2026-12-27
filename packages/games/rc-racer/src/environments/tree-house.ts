@@ -158,7 +158,7 @@ export const TREE_HOUSE: Environment = {
           { shape: 'box', x: 9.5, y: 18.5, z: TOP - 0.1, w: 4.5, d: 4.4, h: 0.09, colour: 0xa87744, look: 'boards' },
           { shape: 'box', x: 5.05, y: 18.5, z: TOP - 0.1, w: 0.7, d: 9.5, h: 0.09, colour: 0xa87744, look: 'boards' },
           { shape: 'box', x: 8.3, y: 14.1, z: TOP - 0.1, w: 7, d: 0.6, h: 0.09, colour: 0xa87744, look: 'boards' },
-          { shape: 'box', x: 8.3, y: 22.95, z: TOP - 0.1, w: 7, d: 0.7, h: 0.09, colour: 0xa87744, look: 'boards' },
+          { shape: 'box', x: 8.1, y: 22.95, z: TOP - 0.1, w: 6.6, d: 0.7, h: 0.09, colour: 0xa87744, look: 'boards' },
           ...row(4, () => ({ shape: 'box', x: 8.25, y: 14.4, z: TOP - 0.26, w: 7.1, d: 0.14, h: 0.16, colour: 0x7a5a3a, look: 'wood' }), 0, 2.75)
         ]
       },

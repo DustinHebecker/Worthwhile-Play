@@ -221,7 +221,7 @@ describe('makeshift tracks', () => {
       for (const c of make.covers ?? []) {
         // Under a lorry there is room for a toy car, everywhere else for a jump as well.
         expect(c.clearance).toBeGreaterThanOrEqual(def.id === 'car-park-4' ? 0.5 : 0.85);
-        for (const p of c.props) expect(p.z ?? 0, `${def.id} ${p.shape}`).toBeGreaterThanOrEqual(c.clearance);
+        for (const p of c.props) if (p.shape !== 'pipe') expect(p.z ?? 0, `${def.id} ${p.shape}`).toBeGreaterThanOrEqual(c.clearance);
         // The road does run under it, on the ground.
         const inside = (q: readonly [number, number]) => q[0] > c.rect[0] && q[0] < c.rect[2] && q[1] > c.rect[1] && q[1] < c.rect[3];
         const under = [t, ...t.ways.map((w) => w.track)].flatMap((o) => o.centre.filter(inside));

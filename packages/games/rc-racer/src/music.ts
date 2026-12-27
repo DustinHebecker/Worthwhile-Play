@@ -61,7 +61,11 @@ export const STYLES: Readonly<Record<string, Style>> = {
   // Up among the leaves, light-footed.
   'tree-house': { bpm: 122, root: 41, scale: MIXOLYDIAN, chords: [0, 6, 3, 0, 0, 6, 3, 4], lead: 'triangle', bass: [[0, 0], [1.5, 4], [2, 0], [3, 2]], stabs: [0.5, 2, 3.5], kick: [0, 2, 2.5], snare: [1, 3], hats: 2, swing: 0.22 },
   // Round and round between concrete walls.
-  'car-park': { bpm: 126, root: 38, scale: MINOR, chords: [0, 5, 3, 6, 0, 5, 6, 4], lead: 'sawtooth', bass: [[0, 0], [0.5, 0], [1.5, 4], [2, 0], [2.5, 0], [3.5, 6]], stabs: [0.75, 1.75, 2.75], kick: [0, 1, 2, 3], snare: [1, 3], hats: 4, swing: 0.06 }
+  'car-park': { bpm: 126, root: 38, scale: MINOR, chords: [0, 5, 3, 6, 0, 5, 6, 4], lead: 'sawtooth', bass: [[0, 0], [0.5, 0], [1.5, 4], [2, 0], [2.5, 0], [3.5, 6]], stabs: [0.75, 1.75, 2.75], kick: [0, 1, 2, 3], snare: [1, 3], hats: 4, swing: 0.06 },
+  // Loose and off the beat.
+  'skate-park': { bpm: 114, root: 43, scale: DORIAN, chords: [0, 3, 6, 3, 0, 3, 4, 6], lead: 'square', bass: [[0, 0], [1.5, 0], [1.75, 4], [2.5, 0], [3.5, 2]], stabs: [1.5, 2.5, 3.75], kick: [0, 1.5, 2.25], snare: [1, 3], hats: 4, swing: 0.24 },
+  // Quick fingers, a tune to whistle over the dishes.
+  kitchen: { bpm: 118, root: 45, scale: MAJOR, chords: [0, 5, 1, 4, 0, 5, 3, 4], lead: 'triangle', bass: [[0, 0], [1, 2], [2, 4], [3, 5]], stabs: [1, 2.5, 3], kick: [0, 2], snare: [1, 3], hats: 2, swing: 0.3 }
 };
 
 /** Rhythms of the tune, in beats; the last one ends a phrase. */

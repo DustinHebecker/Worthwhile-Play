@@ -684,6 +684,9 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
       const m = track.centre.length;
       if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
     }
+    // Set back to the run-up of a loop: the gates it flew past on the way are before it again.
+    const next = track.loops.length ? gateAfter(track, i) : 0;
+    if (next && next < c.nextGate) c.nextGate = next;
     c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;
     delete c.tip;
