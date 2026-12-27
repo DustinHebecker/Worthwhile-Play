@@ -48,6 +48,15 @@ describe('scenery', () => {
   });
 });
 
+it('the leaves of a palm hang about the ball one can hit', () => {
+  for (const rich of [false, true]) {
+    const box = new Box3().setFromObject(built((b) => addThings(b, [{ look: 'foliage', colour: 0x5f9a48, draw: 'palm', solid: { kind: 'ball', at: [4, 7, 12], r: 3 } }], rich)));
+    for (const [from, to, at] of [[box.min.x, box.max.x, 4], [box.min.z, box.max.z, -7]] as const) for (const far of [at - from, to - at]) expect(far / 3).toSatisfy((k: number) => k > 0.7 && k < 1.5);
+    expect(box.min.y).toBeGreaterThan(12 - 3);
+    expect(box.max.y).toBeLessThan(12 + 3);
+  }
+});
+
 describe('aircraft', () => {
   it('are as large as their data say, nose forward', () => {
     for (const id of PLANE_IDS) {

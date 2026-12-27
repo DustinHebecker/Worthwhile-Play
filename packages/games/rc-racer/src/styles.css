@@ -43,6 +43,8 @@
   gap: 0.4rem;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+  /* Over the arrows that show where to steer in the first seconds. */
+  z-index: 1;
 }
 .wp-rcr__chips {
   display: flex;

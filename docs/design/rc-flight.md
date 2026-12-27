@@ -471,3 +471,28 @@ The owner: "Ich denke der Carrier Jet ist redundant." - "Wo relevanten wäre Fah
 - **State version 5**: every aircraft has `gear` (meant to be down), `wheels` (how far, 0 to 1) and `self`. Flights of version 4 go on in the air with the wheels up, so as fast as before.
   `save-v4.json` was written by the published code: a race with the carrier jet.
 - **The high-rises** got 8 m more on every side: the quickest jet came within a second and a half after the turn close to the first house.
+
+## 30. Palm house (2026-12-27)
+
+The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei mir" - so the detail of the larger places stays, and the four remaining ones follow one after the other.
+
+- **The house**: a hall of 80 x 60 m, 38 m high, with a round roof, and two wings of 80 x 32 m. One flies through it from end to end and across, below a gallery on slim columns, and climbs out
+  where the roof stands open over the fountain. Palms up to 23 m, hanging baskets; cacti on sand in the west wing, a basin with lilies in the east wing, a gantry that waters. Doors have
+  brass frames. Around it a garden: a lake with a bridge of three arches, clipped hedges with flowers, a maze, a nursery, a pavilion. Own design after no real house.
+- **Warm air** rises over the beds with up to 1.5 m/s and comes down over the ways, weaker towards the glass. A glider that circles over a bed without its motor keeps its height; outside it
+  loses 5 to 8 m in twenty seconds. No wind inside.
+- **New pieces**: `Pane`, a flat plate at any angle (curved roofs, slopes); `Thing.clear`, glass one sees through; `draw: 'palm'`; `PlaceDef.lake`, water away from the middle.
+- **Course**: 16 gates, along the lake, through both wings and the hall, round the garden and once more across the hall, finish above the roof.
+- **Drawing**: bands of level ground get fewer triangles also where a place is not level everywhere. The menu picture shows what stands under glass.
+
+## 31. Fairground (2026-12-27)
+
+- **The day before it opens**: shutters down, nobody about, the rides run empty to try them out. So nobody is in danger, and everything may still turn. Own design; nothing bears a name.
+- **The big wheel** (38 m) is a ring that rolls in a stand, without hub or spokes: its middle is free at any moment, and the course leads through it. The old small wheel behind the lane has
+  spokes that sweep through its opening, one every 6.5 s: for free and stunt flying.
+- **The roller coaster**: 419 m of track with a lift, a drop and a loop of 9 m radius the course leads through. Four cars go round in 57 s, as fast as the height they lost makes them;
+  position, heading and pitch follow the flight's clock (`carAt`).
+- **More**: a circus tent open at both ends, a lane of stalls below strings of lights, bumper cars under a low roof, chair ride, carousel, swing boat, a free-fall tower, a ghost house, a slide.
+- **Movers may lean** (`Pose.pitch`, `Pose.roll`): cars in the loop, the swing boat, wheels. Where a mover is gets worked out once for each moment, and parts too far away are left out early.
+- **Course**: 15 gates. All 14 aircraft are offered.
+- **Menu pictures** draw level ground and what lies flat on it first.

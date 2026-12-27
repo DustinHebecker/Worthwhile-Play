@@ -3,6 +3,7 @@
  * The simulation advances only in `step` (rules.ts) at 60 Hz; frames interpolate. Saves on pause, on every gate and
  * lap, and every 2 s of driving; a restored race starts paused. Without WebGL the game shows a message (no crash).
  */
+import { loopPose } from './loops';
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
 import { announce, clear, h, shortcutKey } from '@wp/ui';
 import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boosters';
@@ -113,6 +114,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const under = (s: RaceState, c: CarState) => trackOn(trackById(s.track), c.way);
   const poses = (s: RaceState): Pose[] => {
     return s.cars.map((c) => ({
+      ...(c.loop ? { loop: loopPose(under(s, c), c.loop) } : {}),
       x: c.x,
       y: c.y,
       h: c.h,

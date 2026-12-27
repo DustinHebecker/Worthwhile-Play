@@ -15,7 +15,7 @@ import { buildPlane } from './gfx/plane';
 import { addBorder, addGround, addPilot, addPlants, addStrips, addThings, smoothGround, sockAt } from './gfx/scenery';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
-import { axesOf, clamp, type Quat, type Vec3 } from './math';
+import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
@@ -174,13 +174,18 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     if (m.geometry) smoothGround(m.geometry as BufferGeometry, place);
   });
   const things = new Batch(3);
-  addThings(things, place.things, rich);
+  addThings(things, place.things.filter((t) => !t.clear), rich);
+  const panes = new Batch();
+  addThings(panes, place.things.filter((t) => t.clear), rich);
   addStrips(things, place, rich);
   const small = new Batch();
   addPilot(small, place);
   addPlants(small, place, rich);
   addBorder(small, place, rich);
-  for (const g of [land, things.meshes(material), small.meshes(material)]) {
+  // Panes one sees through: they mirror the sky a little, whichever side one looks at.
+  const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMap: around.texture, envMapIntensity: 1, transparent: true, opacity: 0.26, depthWrite: false });
+  owned.push(pane);
+  for (const g of [land, things.meshes(material), small.meshes(material), panes.meshes(() => pane)]) {
     g.traverse((o) => {
       o.matrixAutoUpdate = false;
       o.updateMatrix();
@@ -190,7 +195,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   // Water: a mirror of the sky with ripples that drift slowly.
   const ripples = drawLook('water', size)!;
   const bumps = tiled(drawNormals(ripples, 1.4), false);
-  const [wideWater, deepWater] = place.sea ? [1000, 1000] : [(place.half[0] + 150) * 2, 90];
+  const [wideWater, deepWater] = place.sea ? [1000, 1000] : [(place.half[0] + 150) * 2, place.lake ? place.half[1] * 2 : 90];
   bumps.repeat.set(Math.round(wideWater / 4.5), Math.round(deepWater / (place.sea ? 4.5 : 1.5)));
   const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: !place.sea, opacity: place.sea ? 1 : 0.88 });
   const water = new Mesh(new PlaneGeometry(wideWater, deepWater), waterMat);
@@ -405,7 +410,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         group.visible = pose !== null;
         if (!pose) continue;
         group.position.set(pose.p[0], pose.p[2], -pose.p[1]);
-        group.rotation.y = pose.h;
+        group.quaternion.copy(toThree(attitude(pose.h, pose.pitch ?? 0, pose.roll ?? 0), qb));
       }
       drawOthers(s.others ?? [], alpha);
       const floor = floorAt(place, at.x, -at.z, at.y);

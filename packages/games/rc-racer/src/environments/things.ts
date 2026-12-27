@@ -64,3 +64,29 @@ export function beam([ax, ay, az]: readonly [number, number, number], [bx, by, b
   // The box leans about the middle of its underside.
   return { shape: 'box', x: (ax + bx) / 2 + Math.sin(pitch) * Math.cos(rot) * (h / 2), y: (ay + by) / 2 + Math.sin(pitch) * Math.sin(rot) * (h / 2), z: (az + bz) / 2 - Math.cos(pitch) * (h / 2), w: Math.hypot(flat, bz - az), d, h, rot, pitch, ...look };
 }
+
+/** A car seen along +x, its nose 0.7 m before its middle point and its tail 2.6 m behind it. */
+export const vehicle = (colour: number, van: boolean): Prop[] => [
+  { shape: 'box', x: -0.95, y: 0, z: 0.24, w: 3.2, d: 1.3, h: 0.5, colour, look: 'gloss' },
+  ...(van
+    ? ([
+        { shape: 'box', x: -1.35, y: 0, z: 0.72, w: 2.3, d: 1.26, h: 0.92, colour, look: 'gloss' },
+        { shape: 'box', x: 0.02, y: 0, z: 0.72, w: 0.5, d: 1.2, h: 0.62, colour: 0x2f4655, look: 'glass' }
+      ] satisfies Prop[])
+    : ([
+        { shape: 'box', x: -1.1, y: 0, z: 0.72, w: 1.7, d: 1.14, h: 0.42, colour: 0x2f4655, look: 'glass' },
+        { shape: 'box', x: -1.1, y: 0, z: 1.13, w: 1.5, d: 1.1, h: 0.07, colour, look: 'gloss' }
+      ] satisfies Prop[])),
+  ...[-1.95, 0.05].flatMap((x) => [-0.6, 0.6].map((y): Prop => ({ shape: 'wheel', x, y, w: 0.6, d: 0.2, h: 0.6, colour: 0x24262b }))),
+  ...[-0.42, 0.42].flatMap((y): Prop[] => [
+    { shape: 'box', x: 0.66, y, z: 0.44, w: 0.05, d: 0.26, h: 0.14, colour: 0xfff3c4, look: 'glow' },
+    { shape: 'box', x: -2.56, y, z: 0.46, w: 0.05, d: 0.26, h: 0.12, colour: 0xd23c3c, look: 'glow' }
+  ])
+];
+
+/** Things set down as one at (x, y, height), turned about the upright axis. */
+export function placed(props: readonly Prop[], [x, y, z]: readonly [number, number, number], rot: number): Prop[] {
+  const [c, s] = [Math.cos(rot), Math.sin(rot)];
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return props.map((p) => ({ ...p, x: r(x + p.x * c - p.y * s), y: r(y + p.x * s + p.y * c), z: r(z + (p.z ?? 0)), rot: (p.rot ?? 0) + rot }));
+}

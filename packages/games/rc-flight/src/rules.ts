@@ -11,15 +11,17 @@ import { clearance, floorAt, nearest, nearestMover, overWater, wayFree, windAt, 
 import { bridges } from './places/bridges';
 import { canyon } from './places/canyon';
 import { cliff } from './places/cliff';
+import { palmhouse } from './places/palmhouse';
 import { port } from './places/port';
 import { winter } from './places/winter';
 import { carrier } from './places/carrier';
+import { fairground } from './places/fairground';
 import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 5;
-export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];

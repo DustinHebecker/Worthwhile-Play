@@ -150,7 +150,15 @@ export const AMBIENCE: Readonly<Record<string, Ambience>> = {
   attic: { bed: { hz: 340, gain: 0.02 }, now: [[{ wave: 'sawtooth', from: 170, to: 215, time: 0.5, gain: 0.02, attack: 0.2 }], [{ wave: 'sawtooth', from: 240, to: 190, time: 0.35, gain: 0.018, attack: 0.12 }]], every: [5, 13], echo: 0.12 },
   // Wind over the straw, crickets.
   field: { bed: { hz: 520, gain: 0.04 }, now: [chirp(4700, 4700, 6, 0.055, 0.022), chirp(4500, 4500, 8, 0.05, 0.02)], every: [1.5, 5], echo: 0 },
-  factory: { bed: { hz: 260, gain: 0.03 }, hum: 100, now: [[{ wave: 'noise', from: 2200, to: 1500, time: 0.6, gain: 0.06, q: 0.7, attack: 0.05 }, { wave: 'sine', from: 95, to: 60, at: 0.5, time: 0.25, gain: 0.2 }]], every: [3, 6], echo: 0.26 }
+  factory: { bed: { hz: 260, gain: 0.03 }, hum: 100, now: [[{ wave: 'noise', from: 2200, to: 1500, time: 0.6, gain: 0.06, q: 0.7, attack: 0.05 }, { wave: 'sine', from: 95, to: 60, at: 0.5, time: 0.25, gain: 0.2 }]], every: [3, 6], echo: 0.26 },
+  // Wind in the leaves, a woodpecker, a rope that creaks.
+  'tree-house': { bed: { hz: 700, gain: 0.032 }, now: [[0, 0.07, 0.14, 0.21, 0.28, 0.35].map((at): Layer => ({ wave: 'noise', from: 1500, to: 1300, at, time: 0.03, gain: 0.05, q: 8 })), chirp(2900, 3500, 4, 0.16, 0.04), [{ wave: 'sawtooth', from: 260, to: 330, time: 0.45, gain: 0.014, attack: 0.2 }]], every: [3, 8], echo: 0 },
+  // A fire that crackles, tyres that squeal somewhere on another floor.
+  'car-park': { bed: { hz: 170, gain: 0.045 }, now: [[0, 0.11, 0.17, 0.33, 0.41].map((at, i): Layer => ({ wave: 'noise', from: 2400 + i * 300, to: 1800, at, time: 0.02, gain: 0.05, q: 4 })), [{ wave: 'sawtooth', from: 1150, to: 980, time: 0.5, gain: 0.012, attack: 0.1 }]], every: [2, 6], echo: 0.32 },
+  // Wheels that roll by and clack over a joint, a board that lands.
+  'skate-park': { bed: { hz: 460, gain: 0.03 }, now: [[{ wave: 'noise', from: 700, to: 1000, time: 1.3, gain: 0.05, q: 1.2, attack: 0.5 }, ...[0.5, 0.58].map((at): Layer => ({ wave: 'noise', from: 1700, to: 1200, at, time: 0.03, gain: 0.07, q: 5 }))], [{ wave: 'noise', from: 900, to: 400, time: 0.09, gain: 0.1, q: 2 }, { wave: 'sine', from: 190, to: 90, time: 0.12, gain: 0.12 }]], every: [2.5, 7], echo: 0.06 },
+  // A tap that drips, a lid that rattles over the steam, the hum of the freezer.
+  kitchen: { bed: { hz: 380, gain: 0.018 }, hum: 50, now: [[{ wave: 'sine', from: 1050, to: 1650, time: 0.06, gain: 0.1 }], [0, 0.09, 0.17, 0.24, 0.35].map((at): Layer => ({ wave: 'triangle', from: 2300, to: 2150, at, time: 0.05, gain: 0.022 }))], every: [1.8, 6], echo: 0.14 }
 };
 
 /** Shortest time between two sounds of a kind, s: a car scraping along a barrier does not rattle. */

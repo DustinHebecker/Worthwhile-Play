@@ -5,6 +5,7 @@ import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
 import { addMakeshift } from '../src/gfx/makeshift';
 import { addBackdrop, addProps, addScatter } from '../src/gfx/props';
+import { fromLoop } from '../src/loops';
 import { trackById } from '../src/rules';
 import { levelAt, type CompiledTrack } from '../src/track';
 
@@ -48,6 +49,8 @@ describe('places', () => {
         for (let i = from; i + 8 < to; i += 8)
           for (const up of [0.2, 0.6]) {
             // Along the driving line, as high as the roof of a car and as the camera; not where the road breaks off.
+            // At the foot of a loop the road is the loop.
+            if (t.loops.some((_, k) => Math.abs(fromLoop(t, k, i + 4)) < 16)) continue;
             if (t.pit[i] || t.pit[i + 8] || Math.abs(t.height[i]! - t.height[i + 8]!) > 0.3) continue;
             const at = (k: number) => {
               const [p, c, g] = [t.path[k]!, t.centre[k]!, t.tangent[k]!];

@@ -26,7 +26,7 @@ describe('short cuts', () => {
       expect(t.ways.length, id).toBeGreaterThan(0);
       const lap = (k: number): number => {
         let r = started(id, {});
-        for (let i = 0; i < 4000 && r.cars[0]!.lap < 3; i++) r = step(r, reference(r, SKILLS.medium, k));
+        for (let i = 0; i < 6000 && r.cars[0]!.lap < 3; i++) r = step(r, reference(r, SKILLS.medium, k));
         expect(r.cars[0]!.lap, `${id} ${k}`).toBe(3);
         const [first, second] = r.cars[0]!.lapEnds as [number, number];
         return second - first;

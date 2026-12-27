@@ -2,7 +2,7 @@
  * Things an aircraft can hit, as data, with their signed distance (pure). Negative means inside. The same data is drawn, so
  * what one sees is what one hits.
  */
-import { add, clamp, dot, length, scale, sub, type Vec3 } from './math';
+import { add, clamp, cross, dot, length, scale, sub, type Axes, type Vec3 } from './math';
 
 export interface Box {
   readonly kind: 'box';
@@ -39,7 +39,21 @@ export interface Gable {
   readonly half: Vec3;
   readonly yaw?: number;
 }
-export type Solid = Box | Ball | Bar | Arches | Gable;
+/** A flat plate at any angle: panes of a curved roof, slopes. `u` and `v` lead from its middle to two of its edges, at right angles to each other. */
+export interface Pane {
+  readonly kind: 'pane';
+  readonly at: Vec3;
+  readonly u: Vec3;
+  readonly v: Vec3;
+  /** Half its thickness. */
+  readonly thick: number;
+}
+export type Solid = Box | Ball | Bar | Arches | Gable | Pane;
+/** Across a plate: a unit vector. */
+export const acrossOf = (s: Pane): Vec3 => {
+  const n = cross(s.u, s.v);
+  return scale(n, 1 / length(n));
+};
 
 const boxDistance = (x: number, y: number, z: number, h: Vec3): number => {
   const [dx, dy, dz] = [Math.abs(x) - h[0], Math.abs(y) - h[1], Math.abs(z) - h[2]];
@@ -55,6 +69,11 @@ export function distanceTo(s: Solid, p: Vec3): number {
     const ap = sub(p, s.a);
     const t = clamp(dot(ap, ab) / Math.max(1e-9, dot(ab, ab)), 0, 1);
     return length(sub(ap, scale(ab, t))) - s.r;
+  }
+  if (s.kind === 'pane') {
+    const way = sub(p, s.at);
+    const [lu, lv] = [length(s.u), length(s.v)];
+    return boxDistance(dot(way, s.u) / lu, dot(way, s.v) / lv, dot(way, acrossOf(s)), [lu, lv, s.thick]);
   }
   const [x, y, z] = sub(p, s.at);
   if (s.kind === 'box') {
@@ -92,6 +111,7 @@ export function normalAt(s: Solid, p: Vec3): Vec3 {
 export function boundOf(s: Solid): { readonly at: Vec3; readonly r: number } {
   if (s.kind === 'ball') return s;
   if (s.kind === 'bar') return { at: scale(add(s.a, s.b), 0.5), r: length(sub(s.a, s.b)) / 2 + s.r };
+  if (s.kind === 'pane') return { at: s.at, r: Math.hypot(length(s.u), length(s.v), s.thick) };
   return { at: s.at, r: length(s.half) };
 }
 
@@ -100,7 +120,22 @@ export function moved(s: Solid, p: Vec3, h: number): Solid {
   const [c, n] = [Math.cos(h), Math.sin(h)];
   const at = (q: Vec3): Vec3 => [p[0] + q[0] * c - q[1] * n, p[1] + q[0] * n + q[1] * c, p[2] + q[2]];
   if (s.kind === 'bar') return { ...s, a: at(s.a), b: at(s.b) };
+  if (s.kind === 'pane') {
+    const turn = (q: Vec3): Vec3 => sub(at(q), p);
+    return { ...s, at: at(s.at), u: turn(s.u), v: turn(s.v) };
+  }
   return s.kind === 'box' || s.kind === 'gable' ? { ...s, at: at(s.at), yaw: (s.yaw ?? 0) + h } : { ...s, at: at(s.at) };
+}
+
+/** The same solid as part of something that leans: the axes are those of the whole. A box becomes a plate; roofs and arches stay upright. */
+export function leaned(s: Solid, p: Vec3, { f, l, u }: Axes): Solid {
+  const turn = (q: Vec3): Vec3 => add(add(scale(f, q[0]), l, q[1]), u, q[2]);
+  const at = (q: Vec3): Vec3 => add(p, turn(q));
+  if (s.kind === 'bar') return { ...s, a: at(s.a), b: at(s.b) };
+  if (s.kind === 'pane') return { ...s, at: at(s.at), u: turn(s.u), v: turn(s.v) };
+  if (s.kind !== 'box') return { ...s, at: at(s.at) };
+  const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
+  return { kind: 'pane', at: at(s.at), u: turn([s.half[0] * c, s.half[0] * n, 0]), v: turn([-s.half[1] * n, s.half[1] * c, 0]), thick: s.half[2] };
 }
 
 /** Its extent along x, y and z: [from, to] each. Turned boxes and roofs get the extent of their corners. */
@@ -111,6 +146,14 @@ export function extentOf(s: Solid): readonly [readonly [number, number], readonl
   }
   const [x, y, z] = s.at;
   if (s.kind === 'ball') return [[x - s.r, x + s.r], [y - s.r, y + s.r], [z - s.r, z + s.r]];
+  if (s.kind === 'pane') {
+    const n = acrossOf(s);
+    const side = (i: 0 | 1 | 2) => {
+      const far = Math.abs(s.u[i]) + Math.abs(s.v[i]) + Math.abs(n[i]) * s.thick;
+      return [s.at[i] - far, s.at[i] + far] as const;
+    };
+    return [side(0), side(1), side(2)];
+  }
   const yaw = s.kind === 'arches' ? 0 : (s.yaw ?? 0);
   const [c, n] = [Math.abs(Math.cos(yaw)), Math.abs(Math.sin(yaw))];
   const [hx, hy, hz] = s.half;

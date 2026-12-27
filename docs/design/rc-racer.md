@@ -865,3 +865,56 @@ the camera, still above the tub, sank with it into the end of the tub, and for a
 - **Measured** (the camera's path behind the reference driver, one lap on the road and one on the short cut of every track): it was inside the road on
   five tracks, up to 0.3 s a lap: tub, containers, ditch in the field, bed, plank in the attic. Now never.
 - **The camera** keeps its usual height above the road under itself, not only above the car's (`roadUnder`), and is at least 0.35 m above it.
+
+## 39. R29 as built (2026-12-27): tree house and car park
+
+Owner, 2026-12-27: "Mach mir noch 2-3 Vorschläge zu weiteren Karten. Ich hätte gerne noch etwas aufwendiger es mit viel drunter/drüber, Besonderheiten,
+versteckten Abkürzungen, etc", and on the proposals: "Setzt 1-2 um und ergänze ein Parkhaus und einen Skatepark. Beide sollten Sprungelemente
+enthalten. Im Parkhaus fahrende Autos, ein Unfall mit brennenden Autos, mülltonnen, etc. Im Skatepark, Rampen, half pipes, ggf. Ein looping etc."
+Four new places in two parts; this is the first. The eight others stay as they are.
+
+- **Tree house** (175 m, 33–39 s a lap): over roots, under the house and under the bridge to the old oak, one and a half times round its trunk up to
+  2.8 m, over a rope bridge that sways, through the tree house, down a slide (a gutter with bends), over a brook, past a tyre on a rope. The road
+  passes over itself in four places. Three risks: through the hollow oak, over a branch without edges, off the balcony onto a trampoline.
+- **Car park** (167 m, 28–34 s a lap): over a car trailer, in at the bottom between two cars that drive their round, up the winding ramp (one and a
+  half turns, 3 m) onto the roof, past an accident whose cars burn, a leap of 1.5 m down over the light well, then a car that pulls out of its bay, a
+  dustbin that rolls about and two shutters that take turns. Three risks: under a lorry, off the roof a bay earlier (a longer leap), through a gap in the railing.
+  The accident is between toy cars; nobody is in or near them.
+- **New in the rules**: hanging bridges (`sways`: they lean by the race clock and push cars to the side that is down). A car that flies into another
+  way has passed the gate at its mouth. Things on the shared part of another way stand exactly where the road has them (they were up to 10 cm off, and a
+  computer driver could stand in front of one for ever). Nothing new is saved; races on older layouts go on bit for bit (100 races on 25 layouts).
+- **New in the picture**: flames and smoke (`fires`; gentle, still with reduced motion), rope rails, trunks, toadstools, dustbins. **The map** in the
+  corner shows a road in storeys from below upwards, each lighter and with an edge of its own.
+- **Measured**: every short cut is 1–9 % of a lap quicker for whoever masters it; easy/medium/hard 118/107/98 s and 102/94/90 s for three laps; the
+  car is hidden behind something for 0–1.4 % of the time, never longer than 0.3 s; nobody stuck in 1,880 random drives (a search that did find the
+  driver mentioned above). Load per frame, light graphics: 186,000 and 195,000 triangles (building site 134,000, garden 186,000); high: 459,000 and 397,000 (358,000 and 551,000).
+- **Not checked**: frame rate on real phones; how hard the sway feels; the names in 14 machine-drafted translations.
+
+## 40. R30 as built (2026-12-27): skate park with a looping, kitchen
+
+The second part of the wish in §39.
+
+- **Skate park** (146 m, 26–32 s a lap): a launcher and the looping right after the start, up onto a deck of planks, a leap from its higher to its lower
+  half, down into a half-pipe where a skateboard swings from side to side, over bumps, twice under the deck, off a box. Two risks: down a rail as narrow
+  as a car, through a concrete pipe. Whoever leaps far enough with a spring can also pass the looping.
+- **Kitchen** (174 m, 30–37 s a lap): up over open drawers onto the worktop (2.2 m), across a gas hob whose burners light two at a time, over a toaster that
+  throws up its slices and any car on it, up on cookery books to the hanging shelf (3.3 m), down through the sink with its whirl, down an ironing board,
+  back under the worktop and between the legs of the table, where a robot sweeps. Three risks: along a rolling pin, down the drain, through the freezer.
+- **Looping** (`loops.ts`, pure): the road is a height field, so a car in the loop is not on it; it rides a screw, once round and one lane to the left. The
+  lane in is the right half of the road, the lane out the left one, with one barrier from the left edge to the middle to the right edge between them.
+  Speed follows from energy (v² = v₀² − 2gz). A launcher at the foot gives every car at least the speed that carries it over the top, as on toy tracks:
+  nobody can be too slow, fall out or get stuck. Quicker cars are round sooner. In the loop nothing on the road touches a car. Who leaps over the way in
+  and comes down in the blind end behind it is set back to the run-up.
+- **View**: the camera stands beside the loop while the car is in it and follows again when it is out; the loop turns to glass where it would hide the
+  car. With reduced motion the camera stays behind the loop and does not move.
+- **By the beat of the race clock** (no luck, the same after a save): springs that work only for a share of a period (`every`), ground that is there only for a
+  share of it (a soft mover with `press`). The burners show by their flames, not only by colour; on them rubber sticks a little (as slow as carpet).
+- **Saves**: version 6 adds `loop` to a car (`{ k, a, v, o }`, absent outside a loop); version 5 and older go on exactly. A half-set or impossible one is refused.
+- **Another way** now also counts the gates at its mouth as passed when a car comes onto it behind them.
+- **On phones** the state of the race lies over the arrows that show where to steer in the first seconds; they half covered the held booster.
+- **Measured**: easy/medium/hard 97/88/82 s and 110/101/92 s for three laps; nobody stuck in 4,400 random drives (which first showed two cars waiting for a
+  gate behind the loop for ever, see `mishaps`); the car hidden 0 % (kitchen) and at most 0.2 s at the foot of the loop (skate park). Load, light graphics:
+  154,000 and 119,000 triangles a frame, high 342,000 and 271,000.
+- **Found in the running app**: the barrier between the lanes was only drawn, so one could drive past the loop on the left (tracks with other ways took over only
+  the outer barriers); now a test drives straight on from everywhere. Once the lawn showed through the road for one frame; the ground of a place gives way in depth now.
+- **Not checked**: the looping on people prone to motion sickness; frame rate on real phones; the 14 machine-drafted translations.

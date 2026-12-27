@@ -3,9 +3,9 @@ import { AIRFRAMES, isFrame, type Airframe } from './airframes';
 import type { FigureKind } from './figures';
 import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
-import type { PlaceDef, Thing } from './place';
+import { axesAt, type PlaceDef, type Thing } from './place';
 import type { PlaneSpec } from './planes';
-import { boundOf, moved } from './solids';
+import { acrossOf, boundOf, leaned, moved } from './solids';
 
 const NS = 'http://www.w3.org/2000/svg';
 const el = (name: string, attrs: Readonly<Record<string, string | number>>): SVGElement => {
@@ -54,6 +54,8 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const p = add(add(from, ahead, r), right, (c / cols - 0.5) * r * 1.5);
     return [p[0], p[1], Math.max(place.water, place.ground(p[0], p[1]))];
   };
+  // Nothing on level ground is hidden by it: it comes first, then what lies flat on it.
+  const level = rows.every((r) => Array.from({ length: cols + 1 }, (_, c) => spot(r, c)[2]).every((z) => z === 0));
   for (let i = 0; i + 1 < rows.length; i++)
     for (let c = 0; c < cols; c++) {
       const [r0, r1] = [rows[i]!, rows[i + 1]!];
@@ -63,12 +65,14 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
       const slope = (cell[1]![2] - cell[0]![2]) / Math.max(1, length(sub(cell[1]!, cell[0]!)));
       const steep = Math.hypot(slope, (cell[0]![2] - cell[3]![2]) / Math.max(1, r0 - r1));
       const colour = tone(wet ? 0x5f94a8 : !place.stone && place.green?.(m[0], m[1]) === false ? 0x9a9d9e : groundColour(place, m[0], m[1], m[2], steep), r1, 1 + slope * 0.35);
-      layers.push({ depth: place.sea ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
+      layers.push({ depth: place.sea || level ? 1e4 + r0 : r0, node: el('path', { d: path(cell), fill: colour, stroke: colour, 'stroke-width': 0.8 }) });
     }
   const box = (s: { readonly at: Vec3; readonly half: Vec3; readonly yaw?: number }, x: number, y: number, z: number): Vec3 => {
     const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
     return add(s.at, [x * s.half[0] * c - y * s.half[1] * n, x * s.half[0] * n + y * s.half[1] * c, z * s.half[2]]);
   };
+  // Under a roof of glass one sees what stands there.
+  const veiled = place.things.some((t) => t.clear);
   const draw = (t: Thing) => {
     const s = t.solid;
     // What would be a speck, or lies beside the picture, is left out.
@@ -77,17 +81,24 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if (place.shelter?.(round.at) === 0 || seen < (t.soft ? 26 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);
       const [x, y] = at(s.at);
       const r = (s.r / Math.max(1, d)) * zoom;
-      put(d, t.draw === 'fir' ? el('path', { d: `M${x - r} ${y + r * 0.9}L${x} ${y - r * 1.2}L${x + r} ${y + r * 0.9}Z`, fill: tone(t.colour, d) }) : el('circle', { cx: x, cy: y, r, fill: tone(t.colour, d) }));
+      if (t.draw === 'palm') {
+        const leaf = (a: number, far: number, drop: number) => `M${x} ${y}Q${x + Math.cos(a) * r * far * 0.6} ${y - r * 0.9} ${x + Math.cos(a) * r * far} ${y + r * drop}`;
+        put(d, el('path', { d: [leaf(0, 1.3, 0.4), leaf(0.7, 1.2, 0), leaf(1.3, 1, 0.5), leaf(1.9, 1, 0.45), leaf(2.5, 1.2, 0), leaf(Math.PI, 1.3, 0.4)].join(''), fill: 'none', stroke: tone(t.colour, d), 'stroke-width': Math.max(0.6, r * 0.32), 'stroke-linecap': 'round' }));
+      } else put(d, t.draw === 'fir' ? el('path', { d: `M${x - r} ${y + r * 0.9}L${x} ${y - r * 1.2}L${x + r} ${y + r * 0.9}Z`, fill: tone(t.colour, d) }) : el('circle', { cx: x, cy: y, r, fill: tone(t.colour, d) }));
     } else if (s.kind === 'bar') {
       const d = depthOf(scale(add(s.a, s.b), 0.5));
       const [[x1, y1], [x2, y2]] = [at(s.a), at(s.b)];
       if (depthOf(s.a) > 2 && depthOf(s.b) > 2) put(d, el('line', { x1, y1, x2, y2, stroke: tone(t.colour, d), 'stroke-width': Math.max(0.5, ((2 * s.r) / d) * zoom), 'stroke-linecap': 'round' }));
+    } else if (s.kind === 'pane') {
+      const corners = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => add(add(s.at, s.u, i), s.v, j));
+      const [d, n] = [depthOf(s.at), acrossOf(s)];
+      if (corners.every((c) => depthOf(c) > 2)) put(d, el('path', { d: path(corners), fill: tone(t.colour, d, 0.85 + 0.3 * Math.abs(n[2])), ...(t.clear ? { 'fill-opacity': 0.3 } : {}) }));
     } else if (s.kind === 'gable') {
       const [hx, hy, high] = s.half;
       const [c, n] = [Math.cos(s.yaw ?? 0), Math.sin(s.yaw ?? 0)];
@@ -110,7 +121,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
         const [a, b]: [Vec3, Vec3] = n[0] ? [[0, 1, 0], [0, 0, 1]] : n[1] ? [[1, 0, 0], [0, 0, 1]] : [[1, 0, 0], [0, 1, 0]];
         const corner = (i: number, j: number) => box(s, n[0] + a[0] * i + b[0] * j, n[1] + a[1] * i + b[1] * j, n[2] + a[2] * i + b[2] * j);
         const corners = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-        if (corners.every((c) => depthOf(c) > 2)) put(depthOf(mid), el('path', { d: path(corners), fill: tone(t.colour, depthOf(mid), light) }));
+        if (corners.every((c) => depthOf(c) > 2)) put(depthOf(mid), el('path', { d: path(corners), fill: tone(t.colour, depthOf(mid), light), ...(t.clear ? { 'fill-opacity': 0.3 } : {}) }));
       }
     } else {
       const face = s.at[0] + (from[0] > s.at[0] ? 1 : -1) * s.half[0];
@@ -133,14 +144,15 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
   for (const t of place.things) if ((!t.soft || t.solid.kind === 'box') && !(place.sea && t.solid.kind === 'box' && t.solid.at[2] + t.solid.half[2] < place.water + 1)) draw(t);
   for (const m of place.movers ?? []) {
     const pose = m.pose(MOMENT);
-    if (pose) for (const t of m.things) draw({ ...t, solid: moved(t.solid, pose.p, pose.h) });
+    const lean = pose && (pose.pitch || pose.roll) ? axesAt(pose) : null;
+    if (pose) for (const t of m.things) draw({ ...t, solid: lean ? leaned(t.solid, pose.p, lean) : moved(t.solid, pose.p, pose.h) });
   }
-  for (const s of place.strips ?? []) {
+  for (const [i, s] of (place.strips ?? []).entries()) {
     const [a, b] = [s.points[0]!, s.points[s.points.length - 1]!];
     if (s.z === undefined || s.dash || place.shelter?.([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1]) === 0) continue;
     const [ux, uy] = [b[0] - a[0], b[1] - a[1]].map((v) => (v / Math.hypot(b[0] - a[0], b[1] - a[1])) * (s.width / 2)) as [number, number];
     const flat: Vec3[] = [[a[0] - uy, a[1] + ux, s.z], [b[0] - uy, b[1] + ux, s.z], [b[0] + uy, b[1] - ux, s.z], [a[0] + uy, a[1] - ux, s.z]];
-    if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });
+    if (flat.every((p) => depthOf(p) > 2)) layers.push({ depth: level && s.z < 0.5 ? 9e3 - i : Math.min(...flat.map(depthOf)) - 1, node: el('path', { d: path(flat), fill: tone(s.colour, depthOf(flat[0]!)) }) });
   }
   layers.sort((a, b) => b.depth - a.depth);
   svg.append(...layers.map((l) => l.node));

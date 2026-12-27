@@ -6,7 +6,7 @@ import { CAR_IDS, carSpec } from '../src/cars';
 import { whereIs } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
 import { layTrack, type Plan } from '../src/plan';
-import { isValidState, progress, RACE_TRACK_IDS, step, trackById } from '../src/rules';
+import { environmentOf, isValidState, progress, RACE_TRACK_IDS, step, trackById } from '../src/rules';
 import { compileTrack, groundVelocity, heightAt, levelAt, slopeAt, trackOn, wayAt, windowOf, type CompiledTrack, type CompiledWay } from '../src/track';
 import { at, reference, started } from './drive';
 
@@ -333,21 +333,27 @@ describe('computer drivers and moving things', () => {
   });
 });
 
-describe('the eight places', () => {
+describe('the places', () => {
   it('each have something no other has', () => {
     const say = (id: string) => {
       const t = trackById(id);
       const w = t.half.map((h) => h * 2);
-      return { crossing: t.cutLeft.filter(Boolean).length > 60 && id === 'kids-room-4', springs: t.ramps.filter((r) => (r.kick ?? 0) > 1.5).length, bank: t.tilt.some((v) => v !== 0), water: t.flowing, whirl: t.whirls.length, gutter: t.bowl.some((v) => v !== 0), belts: t.belts.length, presses: t.movers.filter((m) => m.press).length, wide: Math.max(...w), narrow: Math.min(...w), open: t.openLeft.filter(Boolean).length / t.openLeft.length, high: Math.max(...t.height) };
+      return { crossing: t.cutLeft.filter(Boolean).length > 60 && id === 'kids-room-4', springs: t.ramps.filter((r) => (r.kick ?? 0) > 1.5 && !r.every).length, toasters: t.ramps.filter((r) => r.every).length, bank: t.tilt.some((v) => v !== 0), water: t.flowing, whirl: t.whirls.length, sways: t.sways.length, gutter: t.bowl.some((v) => v !== 0), belts: t.belts.length, presses: t.movers.filter((m) => m.press).length, wide: Math.max(...w), narrow: Math.min(...w), open: t.openLeft.filter(Boolean).length / t.openLeft.length, high: Math.max(...t.height) };
     };
     const all = Object.fromEntries(RACE_TRACK_IDS.map((id) => [id, say(id)]));
     // One banked bend in all: the digger's bucket. Running water only in the bathroom.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.bank)).toEqual(['building-site-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4']);
+    // What runs in the skate park is no water but the launcher before the only looping.
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-4']);
+    expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-4']);
+    expect(RACE_TRACK_IDS.filter((id) => trackById(id).loops.length)).toEqual(['skate-park-4']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.springs)).toEqual(['kids-room-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-4']);
+    // A bridge that sways only between the trees.
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-4']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['attic-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['attic-4', 'tree-house-4', 'car-park-4', 'kitchen-4']);
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('field-4');
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('attic-4');
     // Nowhere the same width all the way.
