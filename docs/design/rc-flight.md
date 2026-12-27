@@ -526,5 +526,5 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   pictures were drawn in one go.
 - **A place is worked out when it is first asked for** (`lazy.ts`, `once`): its things, and the hill of the cave.
 - **Pictures come one after the other** once the menu stands, the chosen place first, in steps of their own (hill, things, picture), into frames of the same size. They wait while one flies.
-- **Measured** in a phone's view with the processor slowed down four times, built version, three fresh starts: longest pause 1,049 to 1,139 ms before, 142 to 169 ms after; the button to start is
-  there after 0.44 to 0.51 s instead of 2.0 to 2.5 s; nothing moves any more (layout shift 0.16 before, 0 after). All pictures are there after about 2.4 s.
+- **Measured** in a phone's view with the processor slowed down four times, built version, three fresh starts before and six after: longest pause 1,049 to 1,139 ms before, 142 to 237 ms after; the button to start is
+  there after 0.44 to 0.66 s instead of 2.0 to 2.5 s; nothing moves any more (layout shift 0.16 before, 0 after). All pictures are there after about 2.4 s.
