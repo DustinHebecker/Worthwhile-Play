@@ -81,7 +81,7 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
     const [cx, cy] = at(round.at);
     const seen = (round.r / far) * zoom;
     // Nor what stands under a roof.
-    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.2) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
+    if ((!veiled && place.shelter?.(round.at) === 0) || seen < (t.soft ? 26 : veiled ? 5.5 : 1.8) || Math.abs(cx - W / 2) > W / 2 + seen || Math.abs(cy - H / 2) > H / 2 + seen) return;
     const put = (depth: number, node: SVGElement) => void (depth > 2 && layers.push({ depth, node }));
     if (s.kind === 'ball') {
       const d = depthOf(s.at);

@@ -154,6 +154,8 @@ export const en = {
   'place.fairground.about': 'On the day before it opens the rides run empty to try them out: through the big wheel, the loop of the roller coaster and the circus tent, and below strings of lights.',
   'place.cave': 'Show cave',
   'place.cave.about': 'Through a hill: dripstones, crystals and a lake below an opening to the sky. Lamps show the way, green arrows lead out.',
+  'place.castle': 'Castle ruin',
+  'place.castle.about': 'Through the gatehouse into the court and in a spiral round the keep, in the valley through an abbey without a roof and an old aqueduct. Mist on the ground; the wind rises before the hill and sinks behind it.',
   'place.bridges.about': 'Three bridges over a river, behind them a village and a small railway.',
   'menu.start': 'To the flying field',
   'menu.assist': 'Help',

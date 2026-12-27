@@ -80,6 +80,8 @@ export interface PlaceDef {
   readonly rock?: Rock;
   readonly lamps?: readonly Lamp[];
   readonly mouths?: readonly Mouth[];
+  /** Patches of mist, only drawn: middle, height, radius. */
+  readonly mist?: readonly (readonly [number, number, number, number])[];
   /** The ground is covered with snow, and more is falling. */
   readonly snow?: true;
   /** Colour of steep ground, if it is not earth. */

@@ -151,7 +151,9 @@ export const AMBIENCE: Readonly<Record<PlaceId, Ambience>> = {
   // Motors that run empty, a bell, a bar of an organ being tried.
   fairground: { hz: 240, gain: 0.05, now: [chirp(1568, 1560, 2, 0.4, 0.024), chirp(784, 988, 4, 0.22, 0.022), chirp(523, 659, 3, 0.26, 0.026)], every: [6, 15] },
   // Drops that fall into water, far away and near.
-  cave: { hz: 160, gain: 0.045, now: [chirp(1900, 1350, 1, 0.3, 0.036), chirp(1500, 1050, 2, 0.9, 0.028), chirp(2300, 1700, 3, 0.55, 0.02)], every: [2, 6] }
+  cave: { hz: 160, gain: 0.045, now: [chirp(1900, 1350, 1, 0.3, 0.036), chirp(1500, 1050, 2, 0.9, 0.028), chirp(2300, 1700, 3, 0.55, 0.02)], every: [2, 6] },
+  // Wind in old walls, ravens, a bell far away.
+  castle: { hz: 360, gain: 0.055, now: [chirp(620, 480, 3, 0.26, 0.03), chirp(700, 520, 2, 0.3, 0.028), chirp(988, 984, 3, 0.8, 0.018)], every: [5, 14] }
 };
 
 type Ctor = new (options?: AudioContextOptions) => AudioContext;

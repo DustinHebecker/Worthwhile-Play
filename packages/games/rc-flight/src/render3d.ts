@@ -335,6 +335,22 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     at.needsUpdate = true;
   };
 
+  /* ---------- Mist: soft flat patches one above the other on low ground, only drawn ---------- */
+  const mist = new Group();
+  if (place.mist) {
+    const veil = new MeshBasicMaterial({ color: 0xeef3f6, map: texture(Uint8Array.from({ length: 64 * 64 * 4 }, (_, i) => (i % 4 < 3 ? 255 : 255 * clamp(1 - Math.hypot(((i >> 2) % 64) - 31.5, (i >> 8) - 31.5) / 31, 0, 1) ** 1.6)), 64, 64, true), transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide });
+    const sheet = new PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    owned.push(veil, sheet);
+    for (const [x, y, z, r] of place.mist)
+      for (const k of rich ? [0, 1, 2] : [0, 1]) {
+        const m = new Mesh(sheet, veil);
+        m.position.set(x + k * 2.3, z + k * 1.1, -y + k * 1.7);
+        m.scale.set(r * (1 - k * 0.15), 1, r * (0.8 - k * 0.1));
+        mist.add(m);
+      }
+    scene.add(mist);
+  }
+
   /* ---------- The others in a race ---------- */
   const others: ReturnType<typeof buildPlane>[] = [];
   const drawOthers = (list: NonNullable<Scenery['others']>, alpha: number) => {
@@ -505,6 +521,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       }
       dome.position.copy(camera.position);
       snowfall(s.seconds, place.wind);
+      if (!calm) mist.position.set(4 * Math.sin(s.seconds * 0.05), 0, 3 * Math.sin(s.seconds * 0.037));
       const texel = (reach * 2) / 2048;
       sun.target.position.set(Math.round((at.x + nose.x * 10) / texel) * texel, Math.round((floor + high * 0.4) / texel) * texel, Math.round((at.z + nose.z * 10) / texel) * texel);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 60);

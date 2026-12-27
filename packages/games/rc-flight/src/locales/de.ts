@@ -156,6 +156,8 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'place.fairground.about': 'Am Tag vor der Eröffnung laufen die Fahrgeschäfte leer zur Probe: durch das große Riesenrad, durch den Looping der Achterbahn, durch das Zirkuszelt und unter Lichterketten hindurch.',
   'place.cave': 'Schauhöhle',
   'place.cave.about': 'Durch einen Berg: Tropfsteine, Kristalle und ein See unter einem Loch zum Himmel. Lampen zeigen den Weg, grüne Pfeile führen hinaus.',
+  'place.castle': 'Burgruine',
+  'place.castle.about': 'Durch das Torhaus in den Burghof und in einer Spirale um den Bergfried, im Tal durch eine Abtei ohne Dach und ein altes Aquädukt. Nebel am Boden, der Wind steigt vor dem Berg auf und sinkt dahinter.',
   'place.bridges.about': 'Drei Brücken über einen Fluss, dahinter ein Dorf und eine kleine Bahn.',
   'menu.start': 'Zum Flugfeld',
   'menu.assist': 'Hilfe',

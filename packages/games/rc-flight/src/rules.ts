@@ -10,6 +10,7 @@ import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, START_LEV
 import { clearance, floorAt, nearest, nearestMover, overWater, wayFree, windAt, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
 import { canyon } from './places/canyon';
+import { castle } from './places/castle';
 import { cave } from './places/cave';
 import { cliff } from './places/cliff';
 import { palmhouse } from './places/palmhouse';
@@ -22,7 +23,7 @@ import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './
 import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from './planes';
 
 export const STATE_VERSION = 5;
-export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];

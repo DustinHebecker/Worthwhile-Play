@@ -507,3 +507,13 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **The way out**: green arrows on both walls of the passages that lead outside (shape and place tell it, not colour alone).
 - **No wind inside.** The course of 15 gates leads through all halls but one side passage and out in the north; 14 aircraft are offered.
 - **Menu picture**: the hill counts as ground there, mouths are dark holes.
+
+## 33. Castle ruin (2026-12-27)
+
+- **The hill** carries a court with a gatehouse, a wall that is whole in the south and broken in the north, eight-sided towers and a keep of 38 m, hollow, with windows one flies through. A
+  bridge crosses the ditch before the gate. The postern in the east has a grating that is open for 12 s, comes down, stays shut for 8 s and goes up again: for free and stunt flying.
+- **In the valley** an abbey without a roof, flown through lengthways, an aqueduct with four tall arches, a windmill whose sails turn, a village, a pond. Own design after no real castle.
+- **Course**: 17 gates: over the bridge and through the gatehouse, once and a half round the keep in a rising spiral, down into the valley, through abbey and aqueduct, back over the gatehouse.
+- **Wind** from the west rises before the hill and before the keep and sinks behind them, up to 2.6 m/s; between the walls less than half of it is left.
+- **Mist** (`PlaceDef.mist`): soft flat patches on low ground, two or three above each other, that drift slowly; only drawn, still with reduced motion.
+- With it all places of section 3 are built, and the aircraft carrier the owner asked for: eleven.
