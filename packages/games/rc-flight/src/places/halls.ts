@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
+import { once } from '../lazy';
 import { length, sub, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, outer, tree, woods } from './build';
@@ -287,13 +288,16 @@ const steam: Mover = {
   pose: (t) => ({ p: [CHIMNEY[0], CHIMNEY[1], 47.2 + 0.5 * Math.sin(t * 0.6)], h: 0.12 * Math.sin(t * 0.21) })
 };
 
+const everything = once((): Thing[] => [...hall(BIG), ...hall(LONG), ...inside(), ...outside(), ...trees(), ...wider(), ...homes, ...around()]);
 export const halls: PlaceDef = {
   id: 'halls',
   half: [200, 160],
   ceiling: 90,
   ground: () => 0,
   water: -5,
-  things: [...hall(BIG), ...hall(LONG), ...inside(), ...outside(), ...trees(), ...wider(), ...homes, ...around()],
+  get things() {
+    return everything();
+  },
   movers: [crane, truck, steam],
   strips,
   green: (x, y) => Math.abs(x) > 127 || Math.abs(y) > 66 || (x > 10 && y > 48 && y < 66),

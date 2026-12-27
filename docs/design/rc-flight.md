@@ -496,3 +496,35 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Movers may lean** (`Pose.pitch`, `Pose.roll`): cars in the loop, the swing boat, wheels. Where a mover is gets worked out once for each moment, and parts too far away are left out early.
 - **Course**: 15 gates. All 14 aircraft are offered.
 - **Menu pictures** draw level ground and what lies flat on it first.
+
+## 32. Show cave (2026-12-27)
+
+- **A hill with caves in it** (`rock.ts`): two surfaces over the plan, the hill's top and the roof of the caves, in squares of 2 m; between them is rock. The same triangles are drawn and hit, so
+  what one sees is what one hits. The hill's top counts as ground from above: one can land on it; whoever flies into the slope crashes.
+- **Halls**: dripstones with a small train, a lake below an opening to the sky, crystals, a southern hall. Passages of 20 to 22 m join them; four mouths lead outside.
+- **Light**: 23 lamps on posts, 13 coloured ones, daylight at the mouths and below the shaft. It is worked into the colours once (`lightAt`, `dim`), so it costs nothing in flight. What no lamp
+  reaches keeps a fifth of the light: walls can always be seen. Inside, the exposure goes up a little and the haze goes away. Aircraft and hoops stay bright.
+- **No sun under the rock**: the shadow map covers only 52 m around the aircraft, beyond it the sun shone on the floor (found in the review of #222). What lies under the rock is drawn with the
+  same materials without that light (`sortSunlit`), in every quality.
+- **The way out**: green arrows on both walls of the passages that lead outside (shape and place tell it, not colour alone).
+- **No wind inside.** The course of 15 gates leads through all halls but one side passage and out in the north; 14 aircraft are offered.
+- **Menu picture**: the hill counts as ground there, mouths are dark holes.
+
+## 33. Castle ruin (2026-12-27)
+
+- **The hill** carries a court with a gatehouse, a wall that is whole in the south and broken in the north, eight-sided towers and a keep of 38 m, hollow, with windows one flies through. A
+  bridge crosses the ditch before the gate. The postern in the east has a grating that is open for 12 s, comes down, stays shut for 8 s and goes up again: for free and stunt flying.
+- **In the valley** an abbey without a roof, flown through lengthways, an aqueduct with four tall arches, a windmill whose sails turn, a village, a pond. Own design after no real castle.
+- **Course**: 17 gates: over the bridge and through the gatehouse, once and a half round the keep in a rising spiral, down into the valley, through abbey and aqueduct, back over the gatehouse.
+- **Wind** from the west rises before the hill and before the keep and sinks behind them, up to 2.6 m/s; between the walls less than half of it is left.
+- **Mist** (`PlaceDef.mist`): soft flat patches on low ground, two or three above each other, that drift slowly; only drawn, still with reduced motion.
+- With it all places of section 3 are built, and the aircraft carrier the owner asked for: eleven.
+
+## 34. A menu that opens at once (2026-12-27)
+
+- With eleven places the page stood still for more than a second on a slow phone while it opened (found by the orchestrator): every place was worked out as soon as the game was loaded, and all
+  pictures were drawn in one go.
+- **A place is worked out when it is first asked for** (`lazy.ts`, `once`): its things, and the hill of the cave.
+- **Pictures come one after the other** once the menu stands, the chosen place first, in steps of their own (hill, things, picture), into frames of the same size. They wait while one flies.
+- **Measured** in a phone's view with the processor slowed down four times, built version, three fresh starts before and six after: longest pause 1,049 to 1,139 ms before, 142 to 237 ms after; the button to start is
+  there after 0.44 to 0.66 s instead of 2.0 to 2.5 s; nothing moves any more (layout shift 0.16 before, 0 after). All pictures are there after about 2.4 s.

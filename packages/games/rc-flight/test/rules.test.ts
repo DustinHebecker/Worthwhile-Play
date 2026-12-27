@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { hullPoints } from '../src/contact';
 import { add, axesOf, length, type Vec3 } from '../src/math';
-import { ASSISTS, NO_STICKS } from '../src/physics';
+import { ASSISTS, DT, NO_STICKS } from '../src/physics';
 import { clearance, floorAt, nearest, overWater, wayFree, windAt } from '../src/place';
 import { bridges, CROSSINGS, riverAt } from '../src/places/bridges';
 import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
@@ -279,13 +279,14 @@ describe('any input', () => {
         for (const l of legs)
           for (let i = 0; i < 90; i++) {
             s = step(s, l);
-            if (s.phase === 'flying') for (const o of hullPoints(spec, s.body)) expect(nearest(bridges, add(s.body.p, o))?.d ?? 1).toBeGreaterThan(-0.12);
+            if (s.phase === 'flying') for (const o of hullPoints(spec, s.body)) expect(nearest(bridges, add(s.body.p, o), s.clock * DT)?.d ?? 1).toBeGreaterThan(-0.12);
           }
         expect(isValidState(JSON.parse(JSON.stringify(s)))).toBe(true);
         expect(Math.abs(s.body.p[0])).toBeLessThan(bridges.half[0] + 40);
-        expect(clearance(bridges, s.body.p)).toBeGreaterThan(-0.2);
+        expect(clearance(bridges, s.body.p, s.clock * DT)).toBeGreaterThan(-0.2);
       }),
-      { numRuns: 25 }
+      // This one flies where the train stood when the clock began. Values a hair off zero count: a stick that is touched, a motor that runs.
+      { numRuns: 25, examples: [['steady', 0, [{ roll: -0.9258993100061743, pitch: -5e-324, yaw: -0.9999999999999987, throttle: 5e-324 }, { roll: 0, pitch: 0, yaw: 5e-324, throttle: 5e-324 }, { roll: 0, pitch: 0, yaw: 0, throttle: 5e-324 }, { roll: 0, pitch: 0, yaw: 0, throttle: 0 }]]] }
     );
   }, 60_000);
 });

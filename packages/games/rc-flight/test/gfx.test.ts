@@ -1,9 +1,11 @@
-import { Box3, Mesh, MeshBasicMaterial, type Group } from 'three';
+import { Box3, Mesh, MeshBasicMaterial, type BufferGeometry, type Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
-import { addGround, addPilot, addPlants, addStrips, addThings } from '../src/gfx/scenery';
+import { addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, sortSunlit } from '../src/gfx/scenery';
 import { length, sub, type Vec3 } from '../src/math';
+import { hillAt } from '../src/place';
+import { heightAt } from '../src/rock';
 import { distanceTo } from '../src/solids';
 import { PLACE_IDS, placeOf } from '../src/rules';
 import { PLANE_IDS, planeOf } from '../src/planes';
@@ -23,12 +25,12 @@ const built = (fill: (b: Batch) => void): Group => {
 };
 
 describe('scenery', () => {
-  it('stays within its budget of triangles', () => {
-    for (const place of PLACE_IDS.map(placeOf)) {
-      const all = (rich: boolean) => triangles(built((b) => (addGround(b, place, rich), addThings(b, place.things, rich), addStrips(b, place, rich), addPlants(b, place, rich), addPilot(b, place))));
-      expect(all(false), place.id).toBeLessThan(90_000);
-      expect(all(true), place.id).toBeLessThan(260_000);
-    }
+  // One test for each place: building all of them takes long on a slow machine.
+  it.each(PLACE_IDS)('of %s stays within its budget of triangles', (id) => {
+    const place = placeOf(id);
+    const all = (rich: boolean) => triangles(built((b) => (addGround(b, place, rich), addRock(b, place), addThings(b, place.things, rich), addStrips(b, place, rich), addPlants(b, place, rich), addPilot(b, place))));
+    expect(all(false)).toBeLessThan(90_000);
+    expect(all(true)).toBeLessThan(260_000);
   });
   it.each(PLACE_IDS)('draws %s where one hits it', (id) => {
     // Every corner drawn for an arch, a box or a bar lies on (or within a hand of) its solid.
@@ -46,6 +48,69 @@ describe('scenery', () => {
       });
     }
   });
+});
+
+it('the sun reaches only what is not under rock, and no triangle is lost in sorting', () => {
+  const cave = placeOf('cave');
+  const box = (x: number, y: number, z: number) => ({ look: 'plaster', colour: 0xffffff, solid: { kind: 'box', at: [x, y, z], half: [0.5, 0.5, 0.5] } }) as const;
+  const dark = [box(-80, -26, 4), box(90, 30, 6)];
+  const lit = [box(-190, 0, 2), box(-20, -20, 80), box(6, 30, 8)];
+  const mesh = (things: Parameters<typeof addThings>[1]) => {
+    let g: BufferGeometry | undefined;
+    built((b) => addThings(b, things, false)).traverse((o) => void (o instanceof Mesh && (g = o.geometry as BufferGeometry)));
+    return g!;
+  };
+  const g = mesh([dark[0]!, lit[0]!, dark[1]!, lit[1]!, lit[2]!]);
+  const sum = (a: ArrayLike<number>) => Array.from(a).reduce((s, v) => s + v, 0);
+  const before = Object.values(g.attributes).map((a) => sum(a.array));
+  const count = sortSunlit(g, cave);
+  expect(count).toBe(3 * 36);
+  expect(Object.values(g.attributes).map((a) => sum(a.array))).toEqual(before.map((v) => expect.closeTo(v, 1)));
+  // Whole triangles, in their old order: first the three in the open.
+  expect(Array.from(g.getAttribute('position').array.slice(0, count * 3))).toEqual(Array.from(mesh(lit).getAttribute('position').array));
+  expect(Array.from(g.getAttribute('normal').array.slice(count * 3))).toEqual(Array.from(mesh(dark).getAttribute('normal').array));
+  const other = mesh(dark);
+  expect(sortSunlit(other, placeOf('halls'))).toBe(other.getAttribute('position').count);
+});
+
+it('the top of the hill keeps its colours and the sun, roof and floor of the caves do not', () => {
+  const cave = placeOf('cave');
+  const parts = (part: 'cave' | 'top') => {
+    const all: BufferGeometry[] = [];
+    built((b) => addRock(b, cave, part)).traverse((o) => void (o instanceof Mesh && all.push(o.geometry as BufferGeometry)));
+    return all;
+  };
+  // Trees and stones on the hill: none of them is taken for something in a cave.
+  const [x, y] = [-20, -20];
+  const top = hillAt(cave, x, y, 99)!;
+  const tree = { look: 'wood', colour: 0x8a6a48, solid: { kind: 'bar', a: [x, y, top - 0.4], b: [x, y, top + 4], r: 0.2 } } as const;
+  built((b) => addThings(b, [tree], false)).traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const g = o.geometry as BufferGeometry;
+    const before = Array.from(g.getAttribute('color').array);
+    dim(g, cave);
+    expect(Array.from(g.getAttribute('color').array)).toEqual(before);
+    expect(sortSunlit(g, cave)).toBe(g.getAttribute('position').count);
+  });
+  expect(parts('top')).toHaveLength(1);
+  const up = parts('top')[0]!.getAttribute('normal');
+  for (let i = 0; i < up.count; i += 50) expect(up.getY(i)).toBeGreaterThanOrEqual(0);
+  let [deep, lit] = [0, 0];
+  for (const g of parts('cave')) {
+    const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+    const before = Array.from(col.array);
+    dim(g, cave);
+    for (let i = 0; i < pos.count; i++) {
+      const p = [pos.getX(i), -pos.getZ(i)] as const;
+      // Away from the mouths and the shaft: under more than two metres of rock.
+      if (heightAt(cave.rock!, 'over', ...p)![0] - heightAt(cave.rock!, 'under', ...p)![0] < 2) continue;
+      deep++;
+      if (col.getX(i) === before[i * 3] && col.getZ(i) === before[i * 3 + 2]) lit++;
+    }
+    expect(sortSunlit(g, cave)).toBeLessThan(pos.count * 0.12);
+  }
+  expect(deep).toBeGreaterThan(5000);
+  expect(lit).toBe(0);
 });
 
 it('the leaves of a palm hang about the ball one can hit', () => {

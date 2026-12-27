@@ -5,6 +5,7 @@
 import { createRng } from '@wp/game-core';
 import type { Gate } from '../course';
 import { RINGS } from '../figures';
+import { once } from '../lazy';
 import type { Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, outer, tree, woods } from './build';
@@ -307,18 +308,21 @@ const course: readonly Gate[] = [
 ];
 
 const rng = createRng(88);
+const everything = once((): Thing[] => [
+  ...streets(), ...list.flatMap((h) => house(h, () => rng.next())), ...site(), ...stations(), ...suburbs(), ...park(),
+  // The house over the street: both towers carry a part that joins them.
+  box({ look: 'concrete', colour: 0xc6cdd0, deck: true }, [36, 84], [15, 43], [44, 60.4]), ...[47.2, 51.2, 55.2].map((z) => box(PANES, [50, 70], [14.94, 43.06], [z, z + 1.9])),
+  ...tube(true, 20, [-10, 10], 24), ...tube(false, -22, [-13, 13], 20), ...tube(true, 80, [-70, -50], 21), ...tube(false, 80, [-13, 13], 34), ...tube(true, -80, [-10, 10], 26)
+]);
 export const canyon: PlaceDef = {
   id: 'canyon',
   half: [222, 212],
   ceiling: 115,
   ground: () => 0,
   water: -5,
-  things: [
-    ...streets(), ...list.flatMap((h) => house(h, () => rng.next())), ...site(), ...stations(), ...suburbs(), ...park(),
-    // The house over the street: both towers carry a part that joins them.
-    box({ look: 'concrete', colour: 0xc6cdd0, deck: true }, [36, 84], [15, 43], [44, 60.4]), ...[47.2, 51.2, 55.2].map((z) => box(PANES, [50, 70], [14.94, 43.06], [z, z + 1.9])),
-    ...tube(true, 20, [-10, 10], 24), ...tube(false, -22, [-13, 13], 20), ...tube(true, 80, [-70, -50], 21), ...tube(false, 80, [-13, 13], 34), ...tube(true, -80, [-10, 10], 26)
-  ],
+  get things() {
+    return everything();
+  },
   movers: [train, crane, cradle, airship, car('car-red', 0xb8423a, [-65, 5], [-5, 50], 7, 0), car('car-blue', 0x3f6f8f, [-65, 5], [-5, 50], 7, 90), car('car-yellow', 0xe3b02e, [-5, 65], [5 - 10, 50], 6, 40), car('car-white', 0xe8e4d8, [55, 125], [-5, 60], 6.5, 10)],
   strips,
   green: (x, y) => Math.abs(x) > 177 || Math.abs(y) > 165,

@@ -1,6 +1,7 @@
 /** A place from its data: ground, water, solids as drawn things, grass, the pilot and the wind sock. */
 import type { BufferGeometry} from 'three';
-import { BoxGeometry, Color, ExtrudeGeometry, Matrix4, Shape, Vector3 } from 'three';
+import { BoxGeometry, Color, ConeGeometry, ExtrudeGeometry, Matrix4, Quaternion, Shape, Vector3 } from 'three';
+import { lightAt, SQUARE, underRock } from '../rock';
 import { acrossOf } from '../solids';
 import { clamp, length, type Vec3 } from '../math';
 import { borderOf, floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
@@ -49,6 +50,8 @@ export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
       const [a, c, d, e] = [h[i]![j]!, h[i + 1]![j]!, h[i]![j + 1]!, h[i + 1]![j + 1]!];
       // The bottom of the open sea is out of sight.
       if (place.sea && Math.max(a, c, d, e) < place.water - 3) continue;
+      // Under a hill its caves have a floor of their own.
+      if (place.rock && [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2]].every(([x, y]) => underRock(place.rock!, [x!, y!, place.ground(x!, y!)]))) continue;
       pos.push(x0, a, -y0, x1, c, -y0, x0, d, -y1, x0, d, -y1, x1, c, -y0, x1, e, -y1);
     }
   b.tris(pos, place.snow ? 'plaster' : 'grass', 0xffffff);
@@ -62,6 +65,111 @@ export function groundColour(place: PlaceDef, x: number, y: number, z: number, s
   const rough = noise(x / 60 + 0.5, z / 60 + 0.5, 13, 17, 25);
   const earthy = mix(meadow, place.stone ? mix(place.stone, 0x84765c, clamp(rough * 1.6 - 0.45, 0, 0.75)) : 0x9a8a68, clamp((steep - 0.8) * 2.5, 0, place.stone ? 1 : 0.8));
   return mix(0xd2c194, earthy, clamp((z - place.water - 0.35 - n * 0.4) / 0.9, 0, 1));
+}
+
+/** A hill with its caves: roof and floor of the caves in the squares one hits, the hill's top coarser where nothing is near its surface.
+ * `part`: only what lies in the dark, or only what lies in the sun. */
+export function addRock(b: Batch, place: PlaceDef, part?: 'cave' | 'top'): void {
+  const r = place.rock;
+  if (!r) return;
+  const [nx, ny] = r.size;
+  const at = (i: number, j: number): readonly [number, number] => [r.from[0] + i * SQUARE, r.from[1] + j * SQUARE];
+  const [u, o] = [(i: number, j: number) => r.under[j * nx + i]!, (i: number, j: number) => r.over[j * nx + i]!];
+  const [roof, floor, top]: [number[], number[], number[]] = [[], [], []];
+  /** One square as two triangles, cut off where the cave comes out into the open: there its roof meets the top of the hill. */
+  const quad = (out: number[], i: number, j: number, n: number, z: (i: number, j: number) => number, up: boolean) => {
+    const c = (a: number, b: number): readonly [number, number, number, number] => {
+      const [x, y] = at(a, b);
+      return [x, z(a, b), -y, o(a, b) - u(a, b)];
+    };
+    const [p, q, s, t] = [c(i, j), c(i + n, j), c(i, j + n), c(i + n, j + n)];
+    for (const tri of [[p, q, s], [s, q, t]]) {
+      const kept: (readonly number[])[] = [];
+      tri.forEach((v, k) => {
+        const w = tri[(k + 1) % 3]!;
+        if (v[3] >= 0) kept.push(v);
+        if (v[3] >= 0 !== w[3] >= 0) kept.push(v.map((e, m) => e + ((w[m]! - e) * v[3]) / (v[3] - w[3])));
+      });
+      for (let k = 1; k + 1 < kept.length; k++) for (const v of up ? [kept[0]!, kept[k]!, kept[k + 1]!] : [kept[0]!, kept[k + 1]!, kept[k]!]) out.push(v[0]!, v[1]!, v[2]!);
+    }
+  };
+  for (let j = 0; j + 1 < ny; j++)
+    for (let i = 0; i + 1 < nx; i++) {
+      if ([u(i, j), u(i + 1, j), u(i, j + 1), u(i + 1, j + 1)].every((v) => v <= 0)) continue;
+      quad(roof, i, j, 1, (a, b) => u(a, b) || -0.3, false);
+      quad(floor, i, j, 1, (a, b) => place.ground(...at(a, b)) + 0.03, true);
+    }
+  const block = 3;
+  const kinds = new Map<number, 'none' | 'coarse' | 'fine'>();
+  const kindOf = (i: number, j: number): 'none' | 'coarse' | 'fine' => {
+    const key = j * nx + i;
+    let kind = kinds.get(key);
+    if (!kind) {
+      kind = 'none';
+      if (i >= 0 && j >= 0 && i + block < nx && j + block < ny) {
+        const all = Array.from({ length: (block + 1) ** 2 }, (_, k) => [i + (k % (block + 1)), j + Math.floor(k / (block + 1))] as const);
+        if (all.some(([a, c]) => o(a, c) > 0.05)) kind = all.every(([a, c]) => o(a, c) - u(a, c) > 9 || u(a, c) <= 0) ? 'coarse' : 'fine';
+      }
+      kinds.set(key, kind);
+    }
+    return kind;
+  };
+  const height = (a: number, c: number): number => Math.max(-0.3, o(a, c) || -0.3);
+  for (let j = 0; j + block < ny; j += block)
+    for (let i = 0; i + block < nx; i += block) {
+      const kind = kindOf(i, j);
+      if (kind === 'none') continue;
+      if (kind === 'coarse') {
+        quad(top, i, j, block, height, true);
+        continue;
+      }
+      // Beside a coarse square straight from corner to corner, so that they meet without a gap.
+      const hill = (a: number, c: number): number => {
+        const [s, t] = [(a - i) / block, (c - j) / block];
+        if (s % 1 && !(t % 1) && kindOf(i, t ? j + block : j - block) === 'coarse') return height(i, c) * (1 - s) + height(i + block, c) * s;
+        if (t % 1 && !(s % 1) && kindOf(s ? i + block : i - block, j) === 'coarse') return height(a, j) * (1 - t) + height(a, j + block) * t;
+        return height(a, c);
+      };
+      for (let a = 0; a < block; a++) for (let c = 0; c < block; c++) quad(top, i + a, j + c, 1, hill, true);
+    }
+  const speckle = (x: number, y: number, z: number): number => 0.86 + 0.28 * noise(x / 40 + 0.5, (z + y) / 40 + 0.5, 11, 13, 31);
+  if (part !== 'top') {
+    b.tris(roof, 'plaster', 0xcbb99a, speckle);
+    b.tris(floor, 'plaster', 0xb3a58c, speckle);
+  }
+  if (part !== 'cave') b.tris(top, 'grass', 0x87a552, speckle);
+}
+/** Does it lie in a cave? What stands on the hill reaches a little into its ground: that is not one. */
+const inCave = (place: PlaceDef, x: number, y: number, z: number): boolean => place.rock !== undefined && underRock(place.rock, [x, y, z + 0.6]);
+/** Under the rock only lamps and the daylight at its mouths light what stands there: worked into the colours once. */
+export function dim(g: BufferGeometry, place: PlaceDef): void {
+  if (!place.rock) return;
+  const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+  for (let i = 0; i < pos.count; i++) {
+    const p: Vec3 = [pos.getX(i), -pos.getZ(i), pos.getY(i)];
+    if (!inCave(place, ...p)) continue;
+    const l = lightAt(place.lamps ?? [], p);
+    col.setXYZ(i, col.getX(i) * l[0], col.getY(i) * l[1], col.getZ(i) * l[2]);
+  }
+}
+
+/** Puts the triangles under the rock behind all others and tells how many corners come before them: the sun lights only those. */
+export function sortSunlit(g: BufferGeometry, place: PlaceDef): number {
+  const pos = g.getAttribute('position');
+  if (!place.rock) return pos.count;
+  const [out, dark]: [number[], number[]] = [[], []];
+  for (let i = 0; i < pos.count; i += 3) {
+    const mid = (of: (k: number) => number): number => (of(i) + of(i + 1) + of(i + 2)) / 3;
+    (inCave(place, mid((k) => pos.getX(k)), -mid((k) => pos.getZ(k)), mid((k) => pos.getY(k))) ? dark : out).push(i, i + 1, i + 2);
+  }
+  const order = [...out, ...dark];
+  for (const a of Object.values(g.attributes)) {
+    const from = a.array.slice();
+    order.forEach((k, i) => {
+      for (let c = 0; c < a.itemSize; c++) a.array[i * a.itemSize + c] = from[k * a.itemSize + c]!;
+    });
+  }
+  return out.length;
 }
 
 /** Smooth normals and colours across the ground's triangles, from the ground function itself. */
@@ -113,7 +221,14 @@ export function addThings(b: Batch, things: readonly Thing[], rich: boolean): vo
   things.forEach((t, k) => {
     const s = t.solid;
     if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
-    else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
+    else if (s.kind === 'bar' && t.draw === 'cone') {
+      // The solid is the thick part of the cone, the tip reaches beyond it.
+      const [from, way] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0] - s.a[0], s.b[2] - s.a[2], s.a[1] - s.b[1]).divideScalar(0.62)];
+      const g = new ConeGeometry(s.r / 0.55, way.length(), rich ? 9 : 6, 1, true);
+      g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.clone().normalize()));
+      const mid = from.addScaledVector(way, 0.5);
+      b.add(g, t.look, t.colour, { at: [mid.x, mid.y, mid.z] });
+    } else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
     else if (s.kind === 'pane') {
       const g = new BoxGeometry(length(s.u) * 2, s.thick * 2, length(s.v) * 2);
       const three = ([x, y, z]: Vec3, by = 1) => new Vector3(x / by, z / by, -y / by);

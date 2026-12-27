@@ -102,6 +102,13 @@
 .wp-rcf__picture :is(svg, img) {
   aspect-ratio: 2 / 1;
 }
+/* As large as its picture, which comes a moment later: nothing jumps. */
+.wp-rcf__frame {
+  display: block;
+  aspect-ratio: 2 / 1;
+  max-block-size: 13rem;
+  overflow: hidden;
+}
 .wp-rcf__menu .wp-rcf__told {
   margin-block-start: -0.4rem;
   min-block-size: 3em;

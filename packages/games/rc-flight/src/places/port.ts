@@ -4,6 +4,7 @@
  */
 import { createRng } from '@wp/game-core';
 import type { Gate } from '../course';
+import { once } from '../lazy';
 import { clamp, type Vec3 } from '../math';
 import type { Mover, PlaceDef, Strip, Thing } from '../place';
 import { along, ball, bar, box, sail, tree } from './build';
@@ -327,6 +328,7 @@ const course: readonly Gate[] = [
   { p: [88, SHED.y, YARD + 5], h: E, r: 3.6 }
 ];
 
+const everything = once((): Thing[] => [...quay(), ...ship(), ...CRANES.flatMap((x, i) => quayCrane(x, i === 1 ? ORANGE : TEAL)), ...yard(), ...tunnel(), ...shed(), ...wider()]);
 export const port: PlaceDef = {
   id: 'port',
   half: [205, 165],
@@ -334,7 +336,9 @@ export const port: PlaceDef = {
   ground: (_x, y) => (y > QUAY - 1 ? YARD : DEEP),
   water: 0,
   sea: true,
-  things: [...quay(), ...ship(), ...CRANES.flatMap((x, i) => quayCrane(x, i === 1 ? ORANGE : TEAL)), ...yard(), ...tunnel(), ...shed(), ...wider()],
+  get things() {
+    return everything();
+  },
   movers: [
     gantry, trolley, ...shifts.map((_, i) => container(`box-${i}`, [0xd9d3c2, 0xb8452f, 0x2f8a8f][i]!, (t) => yardCrane.load(i, t))), container('box-ship', 0xe3b02e, (t) => shipCrane.load(0, t)),
     ...hook('yard', yardCrane.hook, TOP), ...hook('ship', shipCrane.hook, BOOM + 1.4),
