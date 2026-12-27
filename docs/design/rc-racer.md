@@ -887,5 +887,5 @@ Four new places in two parts; this is the first. The eight others stay as they a
   corner shows a road in storeys from below upwards, each lighter and with an edge of its own.
 - **Measured**: every short cut is 1–9 % of a lap quicker for whoever masters it; easy/medium/hard 118/107/98 s and 102/94/90 s for three laps; the
   car is hidden behind something for 0–1.4 % of the time, never longer than 0.3 s; nobody stuck in 1,880 random drives (a search that did find the
-  driver mentioned above). Load per frame, light graphics: 219,000 and 196,000 triangles (building site: 134,000); high: 549,000 and 398,000 (358,000).
+  driver mentioned above). Load per frame, light graphics: 186,000 and 195,000 triangles (building site 134,000, garden 186,000); high: 459,000 and 397,000 (358,000 and 551,000).
 - **Not checked**: frame rate on real phones; how hard the sway feels; the names in 14 machine-drafted translations.

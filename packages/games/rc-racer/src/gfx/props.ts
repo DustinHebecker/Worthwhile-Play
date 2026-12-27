@@ -45,8 +45,8 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
 export const HOLE = 0.46;
 /** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
 function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hollow: boolean): void {
-  const n = 64;
-  const rows = 10;
+  const n = 44;
+  const rows = 5;
   const hole = HOLE * r;
   const at = (i: number, z: number): readonly [number, number, number] => {
     const a = (i / n) * Math.PI * 2;
@@ -87,7 +87,7 @@ function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hol
         quad(dark, q, p, v, u);
       }
     }
-  b.tris(pos, 'earth', colour, (x, y, z) => 0.62 + 0.5 * hash(Math.round((Math.atan2(z, x) / Math.PI) * 32), 43, seed) + 0.1 * Math.sin(y * 3 + x * 5));
+  b.tris(pos, 'earth', colour, (x, y, z) => 0.62 + 0.5 * hash(Math.round((Math.atan2(z, x) / Math.PI) * 22), 43, seed) + 0.1 * Math.sin(y * 3 + x * 5));
   b.tris(dark, 'earth', shade(colour, 0.5));
 }
 const bush = (b: Batch, w: number, d: number, h: number, colour: number, seed: number, detail = 2): void => {
@@ -170,7 +170,7 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       return;
     case 'sphere':
       // A stone needs fewer facets than a shining ball.
-      b.add(fine && look !== 'concrete' ? ball(w / 2, w < 0.3 ? 18 : 28, w < 0.3 ? 12 : 20) : ball(w / 2, 12, 8), look, colour, { at: [0, w / 2, 0] });
+      b.add(fine && look !== 'concrete' ? ball(w / 2, w < 0.3 ? 18 : 28, w < 0.3 ? 12 : 20) : ball(w / 2, fine ? 12 : 8, fine ? 8 : 6), look, colour, { at: [0, w / 2, 0] });
       // A play ball: a white band and caps, so it does not look like a plain dot.
       if (fine && look === 'gloss' && w >= 0.25 && p.z === undefined) {
         b.add(turned([[(w / 2) * 1.004, -w * 0.05], [(w / 2) * 1.008, 0], [(w / 2) * 1.004, w * 0.05], [w * 0.45, w * 0.05], [w * 0.45, -w * 0.05]], 30), 'gloss', 0xf7f5ee, { at: [0, w / 2, 0], turn: [0.5, 0, 0.4] });
