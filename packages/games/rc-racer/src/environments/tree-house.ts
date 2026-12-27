@@ -82,7 +82,7 @@ export const TREE_HOUSE: Environment = {
       ],
       widths: [[[22, 2.6], 3], [[12.4, 4.4], 2.3], [[3.4, 10], 2.6], [[8.6, 17.4], 2], [[14, 12], 2.4], [[19, 8.4], 2], [[19.6, 15.4], 1.8], [[16, 15.4], 1.6], [[12, 15.4], 1.6], [[9, 15.4], 2], [[6.6, 18.5], 2.2], [[10, 21.6], 2], [[16, 27.2], 2], [[20.2, 24], 2.2], [[26, 21.6], 2.8], [[32, 17], 2.8], [[32, 9], 3]],
       // Three roots, up round the oak, level through the trees, down the slide, a ramp before the brook.
-      heights: [...[9.2, 10.8, 12.4].flatMap((y): [Vec2, number][] => [[[3.4, y - 0.5], 0], [[3.4, y], 0.13], [[3.4, y + 0.6], 0]]), [[20, 8.4], 0], [[20, 15.4], TOP], [[12.6, 22.8], TOP], [[20.2, 24], 0], [[32, 17.4], 0], [[32, 15.4], 0.4], [[32, 15.4], 0]],
+      heights: [...[9.2, 10.8, 12.4].flatMap((y): [Vec2, number][] => [[[3.4, y - 0.5], 0], [[3.4, y], 0.13], [[3.4, y + 0.6], 0]]), [[23.6, 8.4], 0], [[20, 15.4], TOP], [[12.6, 22.8], TOP], [[20.2, 24], 0], [[32, 17.4], 0], [[32, 15.4], 0.4], [[32, 15.4], 0]],
       pits: [[[32, 15.4], [32, 14.1]]],
       bowls: [[[12.6, 23.4], [20.2, 24], 0.42]],
       sways: [[[20.4, 15.4], [14.6, 15.4], 0.16, 200]],
@@ -94,9 +94,9 @@ export const TREE_HOUSE: Environment = {
         {
           // Under the winding road and through the hollow oak onto it.
           instead: [5, 7],
-          corners: [[14, 11.3, 1.6], [28.5, 11.3, 1.5], [28.5, 15.4, 2.4]],
-          widths: [[[17, 11.3], 1.6], [[23, 11.3], 1], [[27, 11.3], 1.1]],
-          heights: [[[24.8, 11.3], 0], [[25, 15.4], 1.04]]
+          corners: [[14, 11.3, 2.2], [28.5, 11.3, 1.9], [28.5, 15.4, 2.2]],
+          widths: [[[17, 11.3], 1.6], [[23, 11.3], 1.05], [[26.2, 11.3], 1.05], [[28.3, 12.4], 1.6]],
+          heights: [[[24.4, 11.3], 0], [[27.2, 11.35], 0.36], [[28.5, 12.8], 0.52], [[25, 15.4], 0.84]]
         },
         {
           // Over a branch without anything at its sides instead of through the house.
@@ -126,7 +126,7 @@ export const TREE_HOUSE: Environment = {
     decks: [
       { from: [3.4, 8.6], to: [3.4, 13.1], look: 'earth', colour: 0x9a7a55, under: 'solid', ledge: 0.1, panel: 400 },
       // The winding road in two halves (metres from the start): the upper one lies over the lower one.
-      { from: 53.6, to: 74.6, look: 'boards', colour: PLANK, under: 'posts', post: 0x8a6844, ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 },
+      { from: 56.8, to: 74.6, look: 'boards', colour: PLANK, under: 'posts', post: 0x8a6844, ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 },
       { from: 74.6, to: 95.4, look: 'boards', colour: 0xb58350, under: 'none', ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17, glass: true },
       { from: [20.4, 15.4], to: [14.6, 15.4], look: 'wood', colour: 0xcaa06a, under: 'none', ledge: 0.03, thick: 0.05, panel: 2, bare: true, glass: true, rope: ROPE },
       { from: [14.6, 15.4], to: [12.6, 22.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.14, thick: 0.08, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3, glass: true },

@@ -58,7 +58,7 @@ import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
 import { addMakeshift, type Glass } from './gfx/makeshift';
 import { createFires } from './gfx/fire';
-import { createMovers, createStreaks } from './gfx/moving';
+import { createMovers, createStreaks, leaning } from './gfx/moving';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
@@ -674,20 +674,10 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     });
     return { ...c, sheets, hidden: false };
   });
-  // Hanging bridges lean by the race clock: their corners move up on one side and down on the other.
+  // Hanging bridges lean by the race clock.
   const bridges = covers.flatMap((c) => {
     const { sway } = c as { sway?: Glass['sway'] };
-    if (!sway) return [];
-    return c.sheets.map(({ mesh }) => {
-      const pos = mesh.geometry.getAttribute('position');
-      const base = Float32Array.from({ length: pos.count }, (_, k) => pos.getY(k));
-      const rise = Float32Array.from({ length: pos.count }, (_, k) => sway.rise(pos.getX(k), -pos.getZ(k)));
-      return (tick: number) => {
-        const f = Math.sin((2 * Math.PI * tick) / sway.period);
-        for (let k = 0; k < pos.count; k++) pos.setY(k, (base[k] as number) + (rise[k] as number) * f);
-        pos.needsUpdate = true;
-      };
-    });
+    return sway ? c.sheets.map(({ mesh }) => leaning(mesh, sway)) : [];
   });
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {

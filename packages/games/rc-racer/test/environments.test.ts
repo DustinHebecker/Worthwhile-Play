@@ -18,7 +18,7 @@ function under(p: Prop, x: number, y: number): { readonly low: number; readonly 
     return u < 0 && r > p.d / 2 && r < p.d / 2 + 0.24 ? { low: 0, high: p.h } : null;
   }
   // A hollow trunk has its way through along x.
-  if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: HOLE * p.w * 0.8, high: p.h };
+  if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: HOLE * p.w * 0.93, high: p.h };
   const w = p.w * Math.cos(pitch);
   if (Math.abs(u) > w / 2 || Math.abs(v) > p.d / 2) return null;
   if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;

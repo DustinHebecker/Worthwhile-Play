@@ -41,8 +41,8 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
     b.add(clump(size, seed + i, 2, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
   }
 }
-/** Width of the way through a hollow trunk as a share of its thickness; at the sides it is 0.8 times as high. */
-export const HOLE = 0.44;
+/** Width of the way through a hollow trunk as a share of its thickness; its walls are 0.93 times as high. */
+export const HOLE = 0.46;
 /** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
 function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hollow: boolean): void {
   const n = 64;
@@ -62,7 +62,7 @@ function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hol
   /** Where the bark begins above an edge of the grid: at the ground, or over the arch of the way through. */
   const foot = (i: number): number => {
     const side = Math.abs(Math.sin((i / n) * Math.PI * 2)) * r;
-    return hollow && side < hole - 1e-6 ? 2.6 * hole * (0.62 + 0.38 * Math.sqrt(1 - (side / hole) ** 2)) : 0;
+    return hollow && side < hole - 1e-6 ? 3 * hole * (0.62 + 0.38 * Math.sqrt(1 - (side / hole) ** 2)) : 0;
   };
   for (let i = 0; i < n; i++) {
     // Beside the way the bark reaches the ground with an upright edge.
@@ -79,7 +79,7 @@ function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hol
       // The way through from inside: two walls and the arch between them, seen from both sides.
       const x = (j: number) => (j / 8 - 0.5) * 2 * r * 0.94;
       const rim = Array.from({ length: 11 }, (_, j) => Math.cos((j / 10) * Math.PI) * hole);
-      const line = [[hole, 0], ...rim.map((o) => [o, 2.6 * hole * (0.62 + 0.38 * Math.sqrt(Math.max(0, 1 - (o / hole) ** 2)))]), [-hole, 0]] as [number, number][];
+      const line = [[hole, 0], ...rim.map((o) => [o, 3 * hole * (0.62 + 0.38 * Math.sqrt(Math.max(0, 1 - (o / hole) ** 2)))]), [-hole, 0]] as [number, number][];
       for (let j = 0; j + 1 < line.length; j++) {
         const [[o0, z0], [o1, z1]] = [line[j], line[j + 1]] as [[number, number], [number, number]];
         const [p, q, u, v] = [[x(k), z0, o0], [x(k + 1), z0, o0], [x(k), z1, o1], [x(k + 1), z1, o1]] as const;
