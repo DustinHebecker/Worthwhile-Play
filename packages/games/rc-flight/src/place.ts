@@ -8,7 +8,9 @@ export type Paint = { readonly look: Look; readonly colour: number };
 export interface Thing extends Paint {
   readonly solid: Solid;
   /** Drawn elsewhere (tree crowns, bark) or as itself. */
-  readonly draw?: 'crown' | 'fir' | 'rock';
+  readonly draw?: 'crown' | 'fir' | 'rock' | 'palm';
+  /** One sees through it: panes of a glass house. */
+  readonly clear?: true;
   /** A box whose top one can land on. */
   readonly deck?: true;
   /** Only drawn, nothing to hit: smoke. */
@@ -44,6 +46,8 @@ export interface PlaceDef {
   readonly things: readonly Thing[];
   readonly movers?: readonly Mover[];
   readonly strips?: readonly Strip[];
+  /** Water anywhere in the area, not only along its middle. */
+  readonly lake?: true;
   /** Open water to the horizon instead of a river. */
   readonly sea?: true;
   /** Middle of the rings on a deck in which one is asked to land. */

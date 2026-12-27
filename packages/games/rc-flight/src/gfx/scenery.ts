@@ -1,7 +1,8 @@
 /** A place from its data: ground, water, solids as drawn things, grass, the pilot and the wind sock. */
 import type { BufferGeometry} from 'three';
-import { BoxGeometry, Color, ExtrudeGeometry, Shape } from 'three';
-import { clamp } from '../math';
+import { BoxGeometry, Color, ExtrudeGeometry, Matrix4, Shape, Vector3 } from 'three';
+import { acrossOf } from '../solids';
+import { clamp, length, type Vec3 } from '../math';
 import { borderOf, floorAt, pilotAt, type PlaceDef, type Strip, type Thing } from '../place';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike } from '@wp/scene3d/batch';
@@ -28,8 +29,18 @@ export function addGround(b: Batch, place: PlaceDef, rich: boolean): void {
     out.push(half);
     return [...out.slice(1).reverse().map((v) => -v), ...out];
   };
-  const xs = lines(X, place.half[0]);
-  const ys = lines(Y, place.half[1]);
+  // Where a whole band across the place is level, lines farther apart show the same.
+  const fewer = (all: number[], height: (v: number, k: number) => number): number[] => {
+    const profile = (v: number): number[] => Array.from({ length: 60 }, (_, k) => height(v, k / 59));
+    const flat = all.map((v) => profile(v)).map((p, i, list) => list.slice(Math.max(0, i - 1), i + 2).every((q) => q.every((z) => z === p[0])));
+    const out: number[] = [];
+    all.forEach((v, i) => {
+      if (!flat[i] || i + 1 === all.length || !out.length || all[i + 1]! - out[out.length - 1]! > 3.1 * step) out.push(v);
+    });
+    return out;
+  };
+  const xs = fewer(lines(X, place.half[0]), (x, t) => place.ground(x, (t * 2 - 1) * Y));
+  const ys = fewer(lines(Y, place.half[1]), (y, t) => place.ground((t * 2 - 1) * X, y));
   const h = xs.map((x) => ys.map((y) => place.ground(x, y)));
   const pos: number[] = [];
   for (let i = 0; i + 1 < xs.length; i++)
@@ -73,23 +84,55 @@ export function smoothGround(g: BufferGeometry, place: PlaceDef): void {
   }
 }
 
+/** A palm's crown: long leaves that rise from the middle and hang over at their ends, each folded along its rib. */
+function addFronds(b: Batch, [x, y, z]: Vec3, r: number, colour: number, seed: number, rich: boolean): void {
+  const [n, joints] = rich ? [17, 5] : [10, 3];
+  const [light, dark]: [number[], number[]] = [[], []];
+  for (let i = 0; i < n; i++) {
+    const a = ((i + hash(seed, i, 1) * 0.6) / n) * 2 * Math.PI * (i % 3 ? 1 : 2.4);
+    // Every third one is young and stands steeper.
+    const [far, up] = i % 3 ? [1.3, 0.75 + hash(seed, i, 2) * 0.4] : [0.85, 1.5];
+    const [c, m] = [Math.cos(a), Math.sin(a)];
+    const at = (t: number, side: number): [number, number, number] => {
+      const out = r * far * t;
+      const wide = r * 0.21 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) * side;
+      const high = r * (up * t - (up + 0.45) * t * t) - Math.abs(wide) * 0.55;
+      return [x + c * out - m * wide, z + high, -(y + m * out + c * wide)];
+    };
+    for (let j = 0; j < joints; j++) {
+      const [s, e] = [j / joints, (j + 1) / joints];
+      for (const side of [1, -1]) (side > 0 ? light : dark).push(...at(s, 0), ...at(e, 0), ...at(e, side), ...at(s, 0), ...at(e, side), ...at(s, side));
+    }
+  }
+  const shade = (_x: number, high: number) => 0.78 + 0.34 * clamp((high - z) / r + 0.5, 0, 1);
+  b.tris(light, 'plain', colour, shade);
+  b.tris(dark, 'plain', mix(colour, 0x23402a, 0.28), shade);
+}
+
 export function addThings(b: Batch, things: readonly Thing[], rich: boolean): void {
   things.forEach((t, k) => {
     const s = t.solid;
     if (s.kind === 'box') b.add(new BoxGeometry(s.half[0] * 2, s.half[2] * 2, s.half[1] * 2), t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]], turn: [0, s.yaw ?? 0, 0] });
     else if (s.kind === 'bar') b.add(bar([s.a[0], s.a[2], -s.a[1]], [s.b[0], s.b[2], -s.b[1]], s.r, s.r < 0.1 ? 5 : rich ? 10 : 6), t.look, t.colour);
+    else if (s.kind === 'pane') {
+      const g = new BoxGeometry(length(s.u) * 2, s.thick * 2, length(s.v) * 2);
+      const three = ([x, y, z]: Vec3, by = 1) => new Vector3(x / by, z / by, -y / by);
+      const [x, y] = [three(s.u, length(s.u)), three(acrossOf(s))];
+      g.applyMatrix4(new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)));
+      b.add(g, t.look, t.colour, { at: [s.at[0], s.at[2], -s.at[1]] });
+    } else if (s.kind === 'ball' && t.draw === 'palm') addFronds(b, s.at, s.r, t.colour, k, rich);
     else if (s.kind === 'ball') {
       const at = [s.at[0], s.at[2], -s.at[1]] as const;
       const shade = (_x: number, y: number) => 0.72 + 0.4 * clamp((y - at[1]) / s.r + 0.4, 0, 1);
       if (t.draw === 'fir') b.add(spike(s.r * 1.15, s.r * 2.1, rich ? 12 : Math.max(Math.abs(at[0]), Math.abs(at[2])) > FINE ? 6 : 8), t.look, t.colour, { at: [at[0], at[1] + s.r * 0.1, at[2]] }, shade);
       else if (t.draw === 'rock') b.add(clump(s.r * 1.02, k, rich ? 3 : 2, 0.16), t.look, t.colour, { at }, shade);
-      else if (!t.draw && !t.soft) b.add(ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
+      else if (!t.draw && !t.soft) b.add(s.r < 1.3 ? ball(s.r, rich ? 18 : 10, rich ? 12 : 6) : ball(s.r, rich ? 28 : 14, rich ? 18 : 9), t.look, t.colour, { at });
       else {
         // Far from the middle a crown is one lump, and rounder for it.
         const far = Math.max(Math.abs(at[0]), Math.abs(at[2])) > FINE;
         b.add(clump(s.r * (far ? 0.96 : 0.84), k, rich && !far ? 2 : 1, 0.2), t.look, t.colour, { at }, shade);
         // Smaller lumps make a crown of it.
-        for (let i = 0; i < (rich ? (far ? 2 : 5) : far ? 0 : 3); i++) {
+        for (let i = 0; i < (rich ? (far ? 2 : 5) : far || s.r < 1.2 ? 0 : 3); i++) {
           const a = hash(k, i, 1) * 6.28;
           const r = s.r * (0.42 + hash(k, i, 2) * 0.14);
           const out = s.r - r;
