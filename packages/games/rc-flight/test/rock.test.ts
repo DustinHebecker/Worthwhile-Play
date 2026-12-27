@@ -17,6 +17,26 @@ describe('the surfaces of a hollow hill', () => {
     expect(heightAt(slab, 'over', 20, 10)).not.toBeNull();
     for (const [x, y] of [[20.1, 0], [-20.1, 0], [0, 10.1], [0, -10.1]] as const) expect(heightAt(slab, 'over', x, y)).toBeNull();
   });
+  it('keep east and north apart, up to the last corner', () => {
+    const plane = rockOf([10, 6], (x, y) => 5 + x + 3 * y, (x, y) => 40 - 2 * x + y);
+    for (const [x, y] of [[-10, -6], [10, 6], [10, -6], [-10, 6], [3.3, 1.7], [0.4, 0.3]] as const) {
+      heightAt(plane, 'under', x, y)!.slice(0, 3).forEach((c, i) => expect(c, `${x} ${y}`).toBeCloseTo([5 + x + 3 * y, 1, 3][i]!, 4));
+      heightAt(plane, 'over', x, y)!.slice(0, 3).forEach((c, i) => expect(c, `${x} ${y}`).toBeCloseTo([40 - 2 * x + y, -2, 1][i]!, 4));
+    }
+  });
+  it('are folded along the line between the eastern and the northern corner of a square', () => {
+    // One corner stands out of a level surface: first the south-western, then the north-eastern one.
+    const south = rockOf([4, 4], (x, y) => (x === 0 && y === 0 ? 8 : 0), () => 20);
+    expect(heightAt(south, 'under', 0.5, 0.5)).toEqual([4, -4, -4, 0]);
+    expect(heightAt(south, 'under', 0.5, 0.25)![0]).toBeCloseTo(5, 9);
+    expect(heightAt(south, 'under', 1.5, 1.5)).toEqual([0, 0, 0, 0]);
+    expect(heightAt(south, 'under', 1, 1)![0]).toBeCloseTo(0, 9);
+    const north = rockOf([4, 4], (x, y) => (x === 2 && y === 2 ? 8 : 0), () => 20);
+    expect(heightAt(north, 'under', 1.5, 1.5)).toEqual([4, 4, 4, 0]);
+    expect(heightAt(north, 'under', 1.75, 1.5)![0]).toBeCloseTo(5, 9);
+    expect(heightAt(north, 'under', 0.5, 0.5)).toEqual([0, 0, 0, 0]);
+    expect(heightAt(north, 'under', 1.8, 0.1)![0]).toBeCloseTo(0, 9);
+  });
   it('run on from one triangle into the next without a step, and rise as they say', () => {
     const bumpy = rockOf([20, 20], () => 0, (x, y) => 20 + 3 * Math.sin(x) + 2 * Math.cos(y * 1.3));
     const c = fc.double({ min: -19, max: 19, noNaN: true });
@@ -47,6 +67,11 @@ describe('distance to the rock', () => {
     const near = nearRock(slope, [0, 0, 22])!;
     expect(near.d).toBeCloseTo(Math.SQRT2, 5);
     near.normal.forEach((c, i) => expect(c).toBeCloseTo([-Math.SQRT1_2, 0, Math.SQRT1_2][i]!, 5));
+    const rising = rockOf([20, 20], (x, y) => 10 + 2 * y, (x, y) => 60 - 3 * y);
+    const n = nearRock(rising, [1, 2, 60])!.normal;
+    [0, 3, 1].forEach((c, i) => expect(n[i]).toBeCloseTo(c / Math.sqrt(10), 5));
+    const m = nearRock(rising, [1, 2, 9])!.normal;
+    [0, 2, -1].forEach((c, i) => expect(m[i]).toBeCloseTo(c / Math.sqrt(5), 5));
     for (const p of [[3, 1, 4], [-5, 2, 6], [6.9, 0, 3], [8.5, 0, 30]] as Vec3[]) expect(length(nearRock(slab, p)!.normal)).toBeCloseTo(1, 6);
     // At the wall of the passage it leads back into it.
     expect(dot(nearRock(slab, [6.8, 0, 3])!.normal, [-1, 0, 0])).toBeGreaterThan(0.9);
@@ -58,6 +83,8 @@ describe('distance to the rock', () => {
   });
   it('knows what lies under the rock', () => {
     expect([underRock(slab, [0, 0, 5]), underRock(slab, [0, 0, 21]), underRock(slab, [9, 0, 2]), underRock(slab, [15, 0, 2]), underRock(slab, [40, 0, 2])]).toEqual([true, false, true, false, false]);
+    // A crust thinner than a hand is no roof.
+    expect(underRock(rockOf([4, 4], () => 9.8, () => 10), [0, 0, 5])).toBe(false);
   });
 });
 
