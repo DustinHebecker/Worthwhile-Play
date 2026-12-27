@@ -150,6 +150,8 @@ export const en = {
   'place.winter.about': 'Down a snowy hill whose height changes all the way: below the cabins of a cable car, through a gallery and a forest, out over a frozen lake.',
   'place.palmhouse': 'Palm house',
   'place.palmhouse.about': 'A tall hall of glass with palms, a gallery and a fountain, two wings, a garden with a lake outside. Warm air rises over the beds and carries.',
+  'place.fairground': 'Fairground',
+  'place.fairground.about': 'On the day before it opens the rides run empty to try them out: through the big wheel, the loop of the roller coaster and the circus tent, and below strings of lights.',
   'place.bridges.about': 'Three bridges over a river, behind them a village and a small railway.',
   'menu.start': 'To the flying field',
   'menu.assist': 'Help',

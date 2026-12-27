@@ -147,7 +147,9 @@ export const AMBIENCE: Readonly<Record<PlaceId, Ambience>> = {
   // Wind over the snow, the rope of the cable car on its rollers, a bell in the village.
   winter: { hz: 420, gain: 0.05, now: [chirp(240, 235, 4, 0.16, 0.034), chirp(1046, 1040, 3, 0.7, 0.018), chirp(2900, 3300, 2, 0.2, 0.018)], every: [7, 18] },
   // The fountain, and birds under the glass.
-  palmhouse: { hz: 640, gain: 0.045, now: [chirp(2200, 3000, 4, 0.12, 0.03), chirp(1450, 1250, 2, 0.34, 0.028), chirp(3400, 2700, 5, 0.09, 0.022)], every: [3, 9] }
+  palmhouse: { hz: 640, gain: 0.045, now: [chirp(2200, 3000, 4, 0.12, 0.03), chirp(1450, 1250, 2, 0.34, 0.028), chirp(3400, 2700, 5, 0.09, 0.022)], every: [3, 9] },
+  // Motors that run empty, a bell, a bar of an organ being tried.
+  fairground: { hz: 240, gain: 0.05, now: [chirp(1568, 1560, 2, 0.4, 0.024), chirp(784, 988, 4, 0.22, 0.022), chirp(523, 659, 3, 0.26, 0.026)], every: [6, 15] }
 };
 
 type Ctor = new (options?: AudioContextOptions) => AudioContext;
