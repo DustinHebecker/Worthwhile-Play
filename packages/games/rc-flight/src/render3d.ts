@@ -5,14 +5,14 @@
  */
 import {
   ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Points, PointsMaterial, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
-  HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap,
+  HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, ShaderChunk,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
   WebGLRenderer, type Material, type Object3D, type Texture
 } from 'three';
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
 import { buildPlane } from './gfx/plane';
-import { addBorder, addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, smoothGround, sockAt } from './gfx/scenery';
+import { addBorder, addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, smoothGround, sockAt, sortSunlit } from './gfx/scenery';
 import { nearRock, underRock } from './rock';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
@@ -159,6 +159,29 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     made.set(look, m);
     return m;
   };
+  // Under the rock of a hill the sun never shines, however far its shadow is worked out: the same material without that light.
+  const sunless = new Map<Material, Material>();
+  const shaded = (m: Material): Material => {
+    if (m instanceof MeshBasicMaterial) return m;
+    let s = sunless.get(m);
+    if (!s) {
+      s = m.clone();
+      s.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0'));
+      };
+      s.customProgramCacheKey = () => 'sunless';
+      sunless.set(m, s);
+    }
+    return s;
+  };
+  const splitSun = (m: Mesh): void => {
+    const g = m.geometry as BufferGeometry;
+    const [lit, all] = [sortSunlit(g, place), g.getAttribute('position').count];
+    if (lit === all) return;
+    g.addGroup(0, lit, 0);
+    g.addGroup(lit, all - lit, 1);
+    m.material = [m.material as Material, shaded(m.material as Material)];
+  };
   scene.add(new HemisphereLight(0xdcebff, 0x7d8455, rich ? 1.0 : 1.6));
   const sun = new DirectionalLight(0xfff0d6, rich ? 2.7 : 2.2);
   const reach = 26;
@@ -195,6 +218,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     g.traverse((o) => {
       const m = o as Mesh;
       if (m.geometry && m.material !== made.get('glow')) dim(m.geometry as BufferGeometry, place);
+      if (m.geometry && place.rock) splitSun(m);
       o.matrixAutoUpdate = false;
       o.updateMatrix();
     });
@@ -206,7 +230,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const [wideWater, deepWater] = place.sea ? [1000, 1000] : [(place.half[0] + 150) * 2, place.lake ? place.half[1] * 2 : 90];
   bumps.repeat.set(Math.round(wideWater / 4.5), Math.round(deepWater / (place.sea ? 4.5 : 1.5)));
   const waterMat = new MeshStandardMaterial({ color: 0x3f6f78, roughness: 0.12, metalness: 0.15, envMap: around.texture, envMapIntensity: 1, normalMap: bumps, normalScale: new Vector2(0.35, 0.35), transparent: !place.sea, opacity: place.sea ? 1 : 0.88 });
-  const water = new Mesh(new PlaneGeometry(wideWater, deepWater), waterMat);
+  // The lake in a cave lies in its shade.
+  const water = new Mesh(new PlaneGeometry(wideWater, deepWater), place.rock ? shaded(waterMat) : waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = place.water;
   water.receiveShadow = true;
@@ -227,7 +252,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const movers = (place.movers ?? []).map((m) => {
     const b = new Batch(1.5);
     addThings(b, m.things, rich);
-    const group = b.meshes(material);
+    const group = b.meshes(place.rock ? (look) => shaded(material(look)) : material);
     scene.add(group);
     return { m, group };
   });
@@ -397,7 +422,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     const changed = renderer.shadowMap.enabled !== q.shadows;
     renderer.shadowMap.enabled = q.shadows;
     sun.castShadow = q.shadows;
-    if (changed) for (const m of [...made.values(), waterMat]) m.needsUpdate = true;
+    if (changed) for (const m of [...made.values(), waterMat, ...sunless.values()]) m.needsUpdate = true;
   };
   setQuality(options.quality);
 
@@ -515,9 +540,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         haze.color.set(HAZE).lerp(black, dark);
         haze.near = 90 + 70 * dark;
         haze.far = 270 + 700 * dark;
-        renderer.toneMappingExposure = 1.05 + 0.2 * dark;
-        waterMat.envMapIntensity = 1 - 0.75 * dark;
-        waterMat.color.set(0x3f6f78).multiplyScalar(1 - 0.6 * dark);
+        renderer.toneMappingExposure = 1.05 + 0.4 * dark;
+        const lake = shaded(waterMat) as MeshStandardMaterial;
+        lake.envMapIntensity = 1 - 0.75 * dark;
+        lake.color.set(0x3f6f78).multiplyScalar(1 - 0.6 * dark);
       }
       dome.position.copy(camera.position);
       snowfall(s.seconds, place.wind);
@@ -551,7 +577,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     dispose() {
       free(scene);
       for (const o of owned) o.dispose();
-      for (const m of made.values()) m.dispose();
+      for (const m of [...made.values(), ...sunless.values()]) m.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }
