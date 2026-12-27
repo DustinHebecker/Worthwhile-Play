@@ -66,7 +66,7 @@ export const CAR_PARK: Environment = {
     ...[[12.2, 9.6], [17.4, 9.6], [28.6, 9.6], [32, 9.4], [12.2, 13.4], [17.4, 13.6], [21.7, 13.6], [28.6, 13.6]].flatMap(([x, y]) => pillar(x as number, y as number, 0, ONE - 0.12)),
     ...[[12.2, 5.4], [18, 5.4], [24.4, 5.4], [30, 5.4]].flatMap(([x, y]) => pillar(x as number, y as number, 0, ONE - 0.1)),
     ...[[12.2, 12.2], [21.6, 12.2], [25.4, 12.2], [28.6, 12.2]].flatMap(([x, y]) => pillar(x as number, y as number, ONE, ROOF - ONE - 0.12)),
-    ...[[12.6, 21.6], [18, 21.6], [23.4, 21.6], [28.6, 21.6], [33, 21.6], [18, 15.6], [32.1, 15.2], [27, 15.1]].flatMap(([x, y]) => pillar(x as number, y as number, 0, ROOF - 0.12)),
+    ...[[12.6, 21.6], [18, 21.6], [23.4, 21.6], [28.6, 21.6], [33, 21.6], [18, 15.6], [31.6, 14.9], [27, 15.1]].flatMap(([x, y]) => pillar(x as number, y as number, 0, ROOF - 0.12)),
     // Bottom floor: bays with cars, a row of dustbins, a heap of tyres.
     ...bays(16.4, 17.5, -0.002, 4, 1.9, 3.4),
     ...parked(17.4, 17.6, 0, Math.PI / 2, 0x3f8f6a),
@@ -114,23 +114,23 @@ export const CAR_PARK: Environment = {
       id: 'car-park-4',
       width: 3,
       gates: 44,
-      pace: 1,
+      pace: 0.96,
       base: 'floor',
       layered: true,
       start: [14.6, 2.8],
       corners: [
-        [34.2, 2.8, 2.4],
-        [34.2, 17, 2.3],
-        [24, 17, 2.3],
-        [24, 11.4, 2.3],
+        [34.2, 2.8, 2.7],
+        [34.2, 17, 2.6],
+        [24, 17, 2.6],
+        [24, 11.4, 2.6],
         [4, 11.4, 3.4],
         [4, 18.2, 3.4],
         [10.8, 18.2, 3.4],
         [10.8, 11.4, 3.4],
         [4, 11.4, 3.4],
         [4, 18.2, 3.4],
-        [30.4, 18.2, 2.4],
-        [30.4, 7.2, 2.2],
+        [30.4, 18.2, 2.8],
+        [30.4, 7.2, 2.6],
         [3.4, 7.2, 2.1],
         [3.4, 2.8, 2.1]
       ],
@@ -139,7 +139,7 @@ export const CAR_PARK: Environment = {
       pits: [[[30.4, 13], [30.4, 11]]],
       // Soot and foam round the accident.
       floors: [[[16, 18.2], [21, 18.2], 'dust']],
-      obstacles: [[[14.4, 18.2], -1.15, 0.42], ...WRECKS.flatMap(([x, y, rot]) => [-1, 0, 1].map((k): readonly [Vec2, number, number] => [[x + Math.cos(rot) * k, 18.2], y + Math.sin(rot) * k - 18.2, 0.68])), [[19.8, 11.4], 0.7, 0.26], [[17.4, 11.4], 0.62, 0.26], [[25, 7.2], 0.72, 0.28]],
+      obstacles: [[[14.4, 18.2], -1.15, 0.42], ...WRECKS.flatMap(([x, y, rot]) => [-1, 0, 1].map((k): readonly [Vec2, number, number] => [[x + Math.cos(rot) * k, 18.2], y + Math.sin(rot) * k - 18.2, 0.68])), [[26.6, 18.2], 1.05, 0.26], [[18.6, 11.4], 0.66, 0.26], [[25, 7.2], 0.72, 0.28]],
       movers: [
         ...[0, 1].map((i) => ({ path: ROUND, loop: true, period: 3000, phase: 300 + i * 1500, parts: CAR })),
         // Pulls out of its bay and back in, on the floor between; a dustbin rolls to and fro; two shutters take turns.

@@ -865,3 +865,27 @@ the camera, still above the tub, sank with it into the end of the tub, and for a
 - **Measured** (the camera's path behind the reference driver, one lap on the road and one on the short cut of every track): it was inside the road on
   five tracks, up to 0.3 s a lap: tub, containers, ditch in the field, bed, plank in the attic. Now never.
 - **The camera** keeps its usual height above the road under itself, not only above the car's (`roadUnder`), and is at least 0.35 m above it.
+
+## 39. R29 as built (2026-12-27): tree house and car park
+
+Owner, 2026-12-27: "Mach mir noch 2-3 Vorschläge zu weiteren Karten. Ich hätte gerne noch etwas aufwendiger es mit viel drunter/drüber, Besonderheiten,
+versteckten Abkürzungen, etc", and on the proposals: "Setzt 1-2 um und ergänze ein Parkhaus und einen Skatepark. Beide sollten Sprungelemente
+enthalten. Im Parkhaus fahrende Autos, ein Unfall mit brennenden Autos, mülltonnen, etc. Im Skatepark, Rampen, half pipes, ggf. Ein looping etc."
+Four new places in two parts; this is the first. The eight others stay as they are.
+
+- **Tree house** (175 m, 33–39 s a lap): over roots, under the house and under the bridge to the old oak, one and a half times round its trunk up to
+  2.8 m, over a rope bridge that sways, through the tree house, down a slide (a gutter with bends), over a brook, past a tyre on a rope. The road
+  passes over itself in four places. Three risks: through the hollow oak, over a branch without edges, off the balcony onto a trampoline.
+- **Car park** (167 m, 28–34 s a lap): over a car trailer, in at the bottom between two cars that drive their round, up the winding ramp (one and a
+  half turns, 3 m) onto the roof, past an accident whose cars burn, a leap of 1.5 m down over the light well, then a car that pulls out of its bay, a
+  dustbin that rolls about and two shutters that take turns. Three risks: under a lorry, off the roof a bay earlier (a longer leap), through a gap in the railing.
+  The accident is between toy cars; nobody is in or near them.
+- **New in the rules**: hanging bridges (`sways`: they lean by the race clock and push cars to the side that is down). A car that flies into another
+  way has passed the gate at its mouth. Things on the shared part of another way stand exactly where the road has them (they were up to 10 cm off, and a
+  computer driver could stand in front of one for ever). Nothing new is saved; races on older layouts go on bit for bit (100 races on 25 layouts).
+- **New in the picture**: flames and smoke (`fires`; gentle, still with reduced motion), rope rails, trunks, toadstools, dustbins. **The map** in the
+  corner shows a road in storeys from below upwards, each lighter and with an edge of its own.
+- **Measured**: every short cut is 1–9 % of a lap quicker for whoever masters it; easy/medium/hard 118/107/98 s and 102/94/90 s for three laps; the
+  car is hidden behind something for 0–1.4 % of the time, never longer than 0.3 s; nobody stuck in 1,880 random drives (a search that did find the
+  driver mentioned above). Load per frame, light graphics: 219,000 and 196,000 triangles (building site: 134,000); high: 549,000 and 398,000 (358,000).
+- **Not checked**: frame rate on real phones; how hard the sway feels; the names in 14 machine-drafted translations.

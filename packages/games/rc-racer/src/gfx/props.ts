@@ -90,11 +90,11 @@ function trunk(b: Batch, r: number, h: number, colour: number, seed: number, hol
   b.tris(pos, 'earth', colour, (x, y, z) => 0.62 + 0.5 * hash(Math.round((Math.atan2(z, x) / Math.PI) * 32), 43, seed) + 0.1 * Math.sin(y * 3 + x * 5));
   b.tris(dark, 'earth', shade(colour, 0.5));
 }
-const bush = (b: Batch, w: number, d: number, h: number, colour: number, seed: number): void => {
+const bush = (b: Batch, w: number, d: number, h: number, colour: number, seed: number, detail = 2): void => {
   const n = Math.max(3, Math.round(w / Math.max(0.1, h) * 2.2));
   for (let i = 0; i < n; i++) {
     const size = h * (0.52 + hash(i, 5, seed) * 0.1);
-    b.add(clump(size, seed + i, 2, 0.14), 'foliage', shade(colour, 0.8 + hash(i, 6, seed) * 0.4), { at: [((i + 0.5) / n - 0.5) * (w - size), h - size, (hash(i, 7, seed) - 0.5) * Math.max(0, d - size)], scale: [Math.min(1.4, w / n / size + 0.4), 1, Math.min(1.2, d / size / 2)] });
+    b.add(clump(size, seed + i, detail, 0.14), 'foliage', shade(colour, 0.8 + hash(i, 6, seed) * 0.4), { at: [((i + 0.5) / n - 0.5) * (w - size), h - size, (hash(i, 7, seed) - 0.5) * Math.max(0, d - size)], scale: [Math.min(1.4, w / n / size + 0.4), 1, Math.min(1.2, d / size / 2)] });
   }
 };
 function flower(b: Batch, w: number, h: number, colour: number, seed: number): void {
@@ -169,7 +169,8 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(drum(p.axis ? h / 2 : w / 2, p.axis === 'x' ? w : p.axis === 'y' ? d : h, fine ? 28 : 12, Math.min(0.02, Math.min(w, h) * 0.12)), look, colour, { ...mid, turn: lying(p.axis) });
       return;
     case 'sphere':
-      b.add(fine ? ball(w / 2, w < 0.3 ? 18 : 28, w < 0.3 ? 12 : 20) : ball(w / 2, 12, 8), look, colour, { at: [0, w / 2, 0] });
+      // A stone needs fewer facets than a shining ball.
+      b.add(fine && look !== 'concrete' ? ball(w / 2, w < 0.3 ? 18 : 28, w < 0.3 ? 12 : 20) : ball(w / 2, 12, 8), look, colour, { at: [0, w / 2, 0] });
       // A play ball: a white band and caps, so it does not look like a plain dot.
       if (fine && look === 'gloss' && w >= 0.25 && p.z === undefined) {
         b.add(turned([[(w / 2) * 1.004, -w * 0.05], [(w / 2) * 1.008, 0], [(w / 2) * 1.004, w * 0.05], [w * 0.45, w * 0.05], [w * 0.45, -w * 0.05]], 30), 'gloss', 0xf7f5ee, { at: [0, w / 2, 0], turn: [0.5, 0, 0.4] });
@@ -182,7 +183,7 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       tree(b, w, h, colour, seed);
       return;
     case 'bush':
-      bush(b, w, d, h, colour, seed);
+      bush(b, w, d, h, colour, seed, fine ? 2 : 1);
       return;
     case 'flower':
       flower(b, w, h, colour, seed);
@@ -194,9 +195,9 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       // Its axle along y, like a parked vehicle's.
       const r = h / 2;
       b.within({ at: [0, r, 0], turn: [Math.PI / 2, 0, 0] }, () => {
-        b.add(turned([[r * 0.6, -d / 2], [r * 0.9, -d / 2], [r, -d * 0.36], [r, d * 0.36], [r * 0.9, d / 2], [r * 0.6, d / 2]], 32), 'rubber', colour);
-        b.add(drum(r * 0.62, d * 0.8, 24), 'metal', 0xc7ccd1);
-        for (let i = 0; i < 6; i++) b.add(softBox(r * 0.55, d * 0.9, r * 0.12, 0.005), 'metal', 0xe3e6e8, { at: [Math.cos((i * Math.PI) / 3) * r * 0.32, 0, Math.sin((i * Math.PI) / 3) * r * 0.32], turn: [0, (-i * Math.PI) / 3, 0] });
+        b.add(turned([[r * 0.6, -d / 2], [r * 0.9, -d / 2], [r, -d * 0.36], [r, d * 0.36], [r * 0.9, d / 2], [r * 0.6, d / 2]], 24), 'rubber', colour);
+        b.add(drum(r * 0.62, d * 0.8, 16), 'metal', 0xc7ccd1);
+        for (let i = 0; i < 6; i++) b.add(new BoxGeometry(r * 0.55, d * 0.9, r * 0.12), 'metal', 0xe3e6e8, { at: [Math.cos((i * Math.PI) / 3) * r * 0.32, 0, Math.sin((i * Math.PI) / 3) * r * 0.32], turn: [0, (-i * Math.PI) / 3, 0] });
       });
       return;
     }
@@ -245,9 +246,9 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     }
     case 'mushroom': {
       const r = w / 2;
-      b.add(turned([[0, 0], [r * 0.42, 0], [r * 0.34, h * 0.3], [r * 0.3, h * 0.62], [0, h * 0.62]], 14), 'plain', 0xf3ead6);
-      b.add(turned([[r * 0.3, h * 0.55], [r * 0.92, h * 0.5], [r, h * 0.58], [r * 0.82, h * 0.8], [r * 0.45, h * 0.95], [0, h]], 22), 'gloss', colour);
-      for (let i = 0; i < 6; i++) b.add(ball(r * 0.13, 8, 6), 'plain', 0xf7f3e8, { at: [Math.cos(i * 1.05) * r * (i % 2 ? 0.72 : 0.42), h * (i % 2 ? 0.84 : 0.945), Math.sin(i * 1.05) * r * (i % 2 ? 0.72 : 0.42)], scale: [1, 0.5, 1] });
+      b.add(turned([[r * 0.42, 0], [r * 0.34, h * 0.3], [r * 0.3, h * 0.55]], fine ? 12 : 7), 'plain', 0xf3ead6);
+      b.add(turned([[r * 0.3, h * 0.55], [r * 0.92, h * 0.5], [r, h * 0.58], [r * 0.82, h * 0.8], [r * 0.45, h * 0.95], [0, h]], fine ? 18 : 9), 'gloss', colour);
+      for (let i = 0; i < (fine ? 6 : 3); i++) b.add(ball(r * 0.13, 6, 4), 'plain', 0xf7f3e8, { at: [Math.cos(i * 1.05) * r * (i % 2 ? 0.72 : 0.42), h * (i % 2 ? 0.84 : 0.945), Math.sin(i * 1.05) * r * (i % 2 ? 0.72 : 0.42)], scale: [1, 0.5, 1] });
       return;
     }
     case 'gear': {

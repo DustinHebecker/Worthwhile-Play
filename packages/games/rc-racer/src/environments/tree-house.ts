@@ -1,6 +1,6 @@
 import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
-import { beam, legs, row } from './things';
+import { beam, row } from './things';
 import type { BorderItem, Environment, Prop } from './types';
 
 /**
@@ -23,8 +23,8 @@ const FLOOR = [4.7, 13.8, 11.8, 23.3] as const;
 const WOODS: readonly BorderItem[] = [
   { shape: 'cylinder', axis: 'x', w: 0.95, d: 0.2, h: 0.2, colours: [0x8a6844, 0x6f5236, 0x9a7a55], look: 'wood', often: 5 },
   { shape: 'sphere', w: 0.3, d: 0.3, h: 0.3, colours: [0x9aa08f, 0x8b8f86, 0x7f8a72], look: 'concrete', often: 3 },
-  { shape: 'mushroom', w: 0.34, d: 0.34, h: 0.36, colours: [0xd23c3c, 0xc9742e], often: 2 },
-  { shape: 'bush', w: 0.5, d: 0.3, h: 0.26, colours: [0x5f9a44, 0x74a84a], often: 2 }
+  { shape: 'mushroom', w: 0.34, d: 0.34, h: 0.36, colours: [0xd23c3c, 0xc9742e], often: 1 },
+  { shape: 'bush', w: 0.5, d: 0.3, h: 0.26, colours: [0x5f9a44, 0x74a84a], often: 1 }
 ];
 /** The crown of a tree: clumps of leaves in two rings and some on top. */
 const crown = ([x, y]: Vec2, z: number, r: number): Prop[] =>
@@ -44,9 +44,9 @@ export const TREE_HOUSE: Environment = {
   colours: { sky: 0xa9d3ea, ground: 0x6b9a4a, wall: 0xffffff, barrier: 0x8a5f38, road: 0xa88860, surfaces: { water: 0x5fa8c8 } },
   looks: { ground: 'grass', road: 'earth', barrier: 'wood', stripe: 0x7a5030 },
   scatter: [
-    { kind: 'grass', count: 700, colour: 0x5f9442 },
-    { kind: 'leaf', count: 260, colour: 0xb98a3a },
-    { kind: 'daisy', count: 160, colour: 0xf7f3e2 }
+    { kind: 'grass', count: 420, colour: 0x5f9442 },
+    { kind: 'leaf', count: 150, colour: 0xb98a3a },
+    { kind: 'daisy', count: 60, colour: 0xf7f3e2 }
   ],
   backdrop: 'trees',
   tracks: [
@@ -57,6 +57,7 @@ export const TREE_HOUSE: Environment = {
       pace: 0.95,
       base: 'earth',
       layered: true,
+      verge: 1.5,
       start: [22, 2.6],
       corners: [
         [13.6, 2.6, 2.2],
@@ -83,7 +84,7 @@ export const TREE_HOUSE: Environment = {
       widths: [[[22, 2.6], 3], [[12.4, 4.4], 2.3], [[3.4, 10], 2.6], [[8.6, 17.4], 2], [[14, 12], 2.4], [[19, 8.4], 2], [[19.6, 15.4], 1.8], [[16, 15.4], 1.6], [[12, 15.4], 1.6], [[9, 15.4], 2], [[6.6, 18.5], 2.2], [[10, 21.6], 2], [[16, 27.2], 2], [[20.2, 24], 2.2], [[26, 21.6], 2.8], [[32, 17], 2.8], [[32, 9], 3]],
       // Three roots, up round the oak, level through the trees, down the slide, a ramp before the brook.
       heights: [...[9.2, 10.8, 12.4].flatMap((y): [Vec2, number][] => [[[3.4, y - 0.5], 0], [[3.4, y], 0.13], [[3.4, y + 0.6], 0]]), [[23.6, 8.4], 0], [[20, 15.4], TOP], [[12.6, 22.8], TOP], [[20.2, 24], 0], [[32, 17.4], 0], [[32, 15.4], 0.4], [[32, 15.4], 0]],
-      pits: [[[32, 15.4], [32, 14.1]]],
+      pits: [[[32, 15.4], [32, 14.3]]],
       bowls: [[[12.6, 23.4], [20.2, 24], 0.42]],
       sways: [[[20.4, 15.4], [14.6, 15.4], 0.16, 200]],
       floors: [[[20.6, 15.4], [20.2, 23.8], 'floor']],
@@ -109,8 +110,10 @@ export const TREE_HOUSE: Environment = {
           // Off the balcony, onto the trampoline, and on to the foot of the slide.
           instead: [14, 17],
           corners: [],
-          widths: [[[14, 21.6], 1.7], [[18.2, 21.6], 2.2]],
-          heights: [[[13.8, 21.6], TOP], [[13.8, 21.6], 0.42], [[18, 21.6], 0.42], [[18, 21.6], 0]],
+          widths: [[[13.7, 21.6], 1.15], [[15, 21.6], 2.2], [[18.2, 21.6], 2.4]],
+          heights: [[[13.8, 21.6], TOP], [[13.8, 21.6], 0.13], [[18, 21.6], 0.13], [[18, 21.6], 0]],
+          // Beside the trampoline is lawn.
+          open: [[[13.9, 21.6], [18.6, 21.6], 0]],
           kicks: [[[17.7, 21.6], 3]],
           floors: [[[11, 21.6], [18.2, 21.6], 'floor']]
         }
@@ -136,7 +139,7 @@ export const TREE_HOUSE: Environment = {
     ways: [
       { border: WOODS, worn: true, bare: [{ from: [23, 11.3], to: [27.2, 11.3], side: 0 }], decks: [{ from: [23, 11.3], to: [25, 15.4], look: 'boards', colour: PLANK, under: 'none', ledge: 0.04, thick: 0.06, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 }] },
       { border: [], decks: [{ from: [14, 15.4], to: [12.6, 21.4], look: 'wood', colour: 0x6f5236, under: 'none', ledge: 0.02, thick: 0.34, panel: 400, bare: true, glass: true }] },
-      { border: [], decks: [{ from: [12, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, rail: 0x3f7fc0, railLook: 'fabric', railHeight: 0.05 }] }
+      { border: [], decks: [{ from: [12, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'solid', ledge: 0, panel: 400, bare: true }] }
     ],
     fires: [{ x: 22.4, y: 5.6, z: 0.08, size: 0.42 }],
     movers: [
@@ -189,8 +192,8 @@ export const TREE_HOUSE: Environment = {
     ...[-0.24, 0.24].map((o) => beam([2.6, 21 + o, 0], [4.7, 21 + o, TOP], 0.07, 0.07, { colour: 0x9a7a55, look: 'wood' })),
     ...row(8, (i) => ({ shape: 'box', x: 2.75, y: 21, z: 0.2 + i * 0.36, w: 0.06, d: 0.5, h: 0.05, colour: 0x9a7a55, look: 'wood' }), 0.27, 0),
     ...([[11.4, 25.2, 2.3], [12.1, 28.1, 1.95], [16, 28.4, 1.2], [16, 26, 1.2], [20.8, 28.2, 0.5]] as const).map(([x, y, h]): Prop => ({ shape: 'cylinder', x, y, w: 0.1, d: 0.1, h, colour: 0xf2c230, look: 'gloss' })),
-    // The trampoline's frame.
-    ...legs([14, 20.4, 17.9, 22.8], 0.4, 0.09, { colour: 0xb9bfc4, look: 'metal' }),
+    // The padded edge of the trampoline, which lies in the lawn.
+    ...[20.22, 22.98].map((y): Prop => ({ shape: 'box', x: 15.95, y, w: 4.3, d: 0.24, h: 0.13, colour: 0x3f7fc0, look: 'fabric' })),
     // The brook with its stones and a plank on the far bank.
     { shape: 'box', x: 33, y: 14.75, z: -0.004, w: 6.2, d: 1.36, h: 0.012, colour: 0x5fa8c8, look: 'water' },
     ...row(9, (i) => ({ shape: 'sphere', x: 30.05 + (i % 2) * 0.1, y: 14.05, z: -0.1, w: 0.36 + (i % 3) * 0.08, d: 0.4, h: 0.4, colour: i % 2 ? 0x9aa08f : 0x868c80, look: 'concrete' }), 0, 0.17),

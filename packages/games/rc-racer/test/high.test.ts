@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** What came with the tree house and the car park: a bridge that sways, roads in storeys, flames, ways one flies into. */
-import { Box3, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import type { InstancedMesh, Mesh} from 'three';
+import { Box3, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
