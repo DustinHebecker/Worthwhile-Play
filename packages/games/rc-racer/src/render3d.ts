@@ -488,6 +488,9 @@ const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: numbe
   overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 13.4 }
 };
 
+/** Past this angle of a loop its own band hides the car from beside, radians. */
+const DESCENT = 3.6;
+
 /** Colours of what wheels throw up; a surface without an entry throws nothing. */
 const DUST: Readonly<Partial<Record<SurfaceId, { readonly colour: number; readonly wet?: boolean }>>> = { grass: { colour: 0x7f9a4a }, gravel: { colour: 0xcbbd9c }, sand: { colour: 0xd9c08e }, earth: { colour: 0xb59468 }, dust: { colour: 0xd6cebf }, leaves: { colour: 0xc8742c }, mud: { colour: 0x5a4330, wet: true }, water: { colour: 0xd8ebf5, wet: true } };
 
@@ -695,12 +698,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   // Loopings turn to glass while they stand between the camera and the car that has just come out.
   const rings = track.loops.flatMap((l) => {
     if (!makeshift?.loop) return [];
-    const batch = new Batch();
-    addLoop(batch, track, l, makeshift.loop);
-    const group = batch.meshes(material);
-    scene.add(group);
-    const sheets = group.children.map((o) => ({ mesh: o as Mesh, full: (o as Mesh).material as Material }));
-    return [{ l, box: new Box3().setFromObject(group), sheets, hidden: false }];
+    const [up, down] = [new Batch(), new Batch()];
+    addLoop(up, track, l, makeshift.loop, down);
+    const groups = [up, down].map((batch) => batch.meshes(material));
+    scene.add(...groups);
+    const box = new Box3();
+    for (const g of groups) box.expandByObject(g);
+    // The half that leads down also hides the car on it: it turns to glass on the way down.
+    return groups.map((g, k) => ({ l, box, down: k === 1, sheets: g.children.map((o) => ({ mesh: o as Mesh, full: (o as Mesh).material as Material })), hidden: false }));
   });
   /** Does this cover lie between the camera and a point on the road? */
   const hides = (c: (typeof covers)[number], x: number, y: number, level: number): boolean => {
@@ -856,6 +861,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   let aside = 0;
   /** The loop the player's car is in (its radius), how far the view has stood back for it, and the last one's radius. */
   let looping = 0;
+  /** How far round it is, radians. */
+  let steep = 0;
   let aloof = 0;
   let ring0 = 1;
   const stand = new Vector3();
@@ -1052,6 +1059,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
           h = ch;
           floor = level;
           looping = cur.loop?.radius ?? 0;
+          steep = cur.loop?.pitch ?? 0;
         }
       });
       grains.update(dt);
@@ -1117,7 +1125,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       movers.clear(camera.position, [spotA.set(x, floor + 0.1, -y), spotB.set(x + Math.cos(h) * 0.9, floor + 0.1, -(y + Math.sin(h) * 0.9))]);
       for (const o of rings) {
         const past = (x - o.l.x) * o.l.dir[0] + (y - o.l.y) * o.l.dir[1] > 0;
-        const hidden = !looping && past && [spotA, spotB].some((p) => between(o.box, camera.position, p, 0.2));
+        const hidden = looping ? o.down && steep > DESCENT : past && [spotA, spotB].some((p) => between(o.box, camera.position, p, 0.2));
         if (hidden === o.hidden) continue;
         o.hidden = hidden;
         for (const { mesh, full } of o.sheets) mesh.material = hidden ? glassy(full) : full;

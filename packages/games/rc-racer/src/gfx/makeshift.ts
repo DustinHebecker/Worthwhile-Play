@@ -397,8 +397,11 @@ function addLines(b: Batch, track: CompiledTrack, colour: number): void {
   b.tris(pos, 'plain', colour);
 }
 
-/** A looping: a band that winds once round and one lane to the left, with an edge on both sides, on four legs. */
-export function addLoop(b: Batch, track: CompiledTrack, l: CompiledTrack['loops'][number], { colour, back }: NonNullable<Makeshift['loop']>): void {
+/**
+ * A looping: a band that winds once round and one lane to the left, with an edge on both sides, on four legs. `down` takes the
+ * half that leads down again: seen from beside, it stands between the view and the car on it.
+ */
+export function addLoop(b: Batch, track: CompiledTrack, l: CompiledTrack['loops'][number], { colour, back }: NonNullable<Makeshift['loop']>, down: Batch = b): void {
   const n = 40;
   const wide = l.lane / 2 - 0.02;
   const ground = track.height[l.sample] as number;
@@ -410,8 +413,10 @@ export function addLoop(b: Batch, track: CompiledTrack, l: CompiledTrack['loops'
     const left = -l.lane / 2 + (l.lane * j) / n + side;
     return [l.x + l.dir[0] * ahead - l.dir[1] * left, ground + l.radius + 0.012 - r * Math.cos(a), -(l.y + l.dir[1] * ahead + l.dir[0] * left)];
   };
-  const quad = (p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[], paint: number, tone = 1) => b.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], 'gloss', paint, () => tone);
+  const quad = (p: readonly number[], q: readonly number[], u: readonly number[], v: readonly number[], paint: number, tone = 1) => part.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], 'gloss', paint, () => tone);
+  let part = b;
   for (let j = 0; j < n; j++) {
+    if (j === n / 2) part = down;
     quad(at(j, wide, 0), at(j, -wide, 0), at(j + 1, wide, 0), at(j + 1, -wide, 0), colour, j % 4 < 2 ? 1 : 0.9);
     quad(at(j, wide, -0.05), at(j, -wide, -0.05), at(j + 1, wide, -0.05), at(j + 1, -wide, -0.05), back, 0.9);
     for (const s of [wide, -wide]) {

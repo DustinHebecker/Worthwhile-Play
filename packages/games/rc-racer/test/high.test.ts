@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** What came with the tree house and the car park: a bridge that sways, roads in storeys, flames, ways one flies into. */
 import type { InstancedMesh, Mesh} from 'three';
-import { Box3, DoubleSide, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
@@ -245,33 +245,61 @@ describe('ways one flies into', () => {
 
 describe('the mouths of other ways', () => {
   // Seen at the balcony of the tree house: planks and planks at the same height flickered through each other.
-  it('have only one surface to see: that of the road lies on top wherever the two overlap', () => {
-    for (const id of ['tree-house-4', 'car-park-4', 'skate-park-4', 'kitchen-4']) {
-      const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
-      const track = trackById(id);
-      const make = place.makeshift!;
-      const build = (ways: boolean) => {
-        const b = new Batch();
-        const glass = addMakeshift(b, { ...place, makeshift: make }, ways ? track : { ...track, ways: [] }, false, () => new Batch(), new Batch());
-        return [b, ...glass.map((g) => g.batch)].flatMap((o) => o.meshes(() => new MeshBasicMaterial({ side: DoubleSide })).children as Mesh[]);
-      };
-      const [road, all] = [build(false), build(true)];
-      const top = (things: Mesh[], x: number, y: number, z: number) => new Raycaster(new Vector3(x, z + 0.5, -y), new Vector3(0, -1, 0), 0, 0.62).intersectObjects(things).map((o) => o.point.y);
-      let seen = 0;
-      for (const w of track.ways)
-        for (const [from, to] of [[w.leaves - 4, w.leaves + 14], [w.joins - 14, w.joins + 4]] as const)
-          for (let i = from; i < to; i += 2)
-            for (const f of [-0.6, 0, 0.6]) {
-              const [c, t, off] = [track.centre[i]!, track.tangent[i]!, f * track.half[i]!];
-              const [x, y, z] = [c[0] - t[1] * off, c[1] + t[0] * off, levelAt(track, i, off)];
-              if (z < 0.05 || track.pit[i]) continue;
-              const [alone, both] = [top(road, x, y, z), top(all, x, y, z)];
-              if (!alone.length) continue;
-              seen++;
-              // Nothing over the road, and nothing so close under it that it shows through.
-              expect(both.filter((h) => h > alone[0]! - 0.003), `${id} ${i} ${f}`).toHaveLength(alone.filter((h) => h > alone[0]! - 0.003).length);
+  it.each(['tree-house-4', 'car-park-4', 'skate-park-4', 'kitchen-4'])('%s: have only one surface to see: that of the road lies on top wherever the two overlap', (id) => {
+    const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
+    const track = trackById(id);
+    // Without the many things that line the road: they stand beside it, and take most of the time.
+    const { ways: others, ...own } = place.makeshift!;
+    const make = { ...own, border: [], ...(others ? { ways: others.map((o) => ({ ...o, border: [] })) } : {}) };
+    // Faces by the half metre of ground they lie over: only a few of a hundred thousand matter to one place.
+    const build = (ways: boolean) => {
+      const b = new Batch();
+      const glass = addMakeshift(b, { ...place, makeshift: make }, ways ? track : { ...track, ways: [] }, false, () => new Batch(), new Batch());
+      const cells = new Map<string, number[][]>();
+      for (const mesh of [b, ...glass.map((g) => g.batch)].flatMap((o) => o.meshes(() => new MeshBasicMaterial()).children as Mesh[])) {
+        const { array } = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < array.length; i += 9) {
+          const f = Array.from(array.slice(i, i + 9));
+          const [xs, zs] = [[f[0]!, f[3]!, f[6]!], [f[2]!, f[5]!, f[8]!]];
+          for (let u = Math.floor(Math.min(...xs) * 2); u <= Math.floor(Math.max(...xs) * 2); u++)
+            for (let v = Math.floor(Math.min(...zs) * 2); v <= Math.floor(Math.max(...zs) * 2); v++) {
+              const key = `${u} ${v}`;
+              const cell = cells.get(key);
+              if (cell) cell.push(f);
+              else cells.set(key, [f]);
             }
-      expect(seen).toBeGreaterThan(20);
-    }
+        }
+      }
+      return cells;
+    };
+    const [road, all] = [build(false), build(true)];
+    /** Heights of all faces over or under (x, y), from half a metre above the road to just below it, highest first. */
+    const top = (cells: ReturnType<typeof build>, x: number, y: number, level: number): number[] =>
+      (cells.get(`${Math.floor(x * 2)} ${Math.floor(-y * 2)}`) ?? [])
+        .flatMap(([ax, ay, az, bx, by, bz, cx, cy, cz]) => {
+          const den = (bz! - cz!) * (ax! - cx!) + (cx! - bx!) * (az! - cz!);
+          if (Math.abs(den) < 1e-9) return [];
+          const u = ((bz! - cz!) * (x - cx!) + (cx! - bx!) * (-y - cz!)) / den;
+          const v = ((cz! - az!) * (x - cx!) + (ax! - cx!) * (-y - cz!)) / den;
+          if (u < 0 || v < 0 || u + v > 1) return [];
+          const h = u * ay! + v * by! + (1 - u - v) * cy!;
+          return h < level + 0.5 && h > level - 0.12 ? [h] : [];
+        })
+        .sort((p, q) => q - p);
+    let seen = 0;
+    for (const w of track.ways)
+      for (const [from, to] of [[w.leaves - 4, w.leaves + 14], [w.joins - 14, w.joins + 4]] as const)
+        for (let i = from; i < to; i += 2)
+          for (const f of [-0.6, 0, 0.6]) {
+            const [c, t, off] = [track.centre[i]!, track.tangent[i]!, f * track.half[i]!];
+            const [x, y, z] = [c[0] - t[1] * off, c[1] + t[0] * off, levelAt(track, i, off)];
+            if (z < 0.05 || track.pit[i]) continue;
+            const [alone, both] = [top(road, x, y, z), top(all, x, y, z)];
+            if (!alone.length) continue;
+            seen++;
+            // Nothing over the road, and nothing so close under it that it shows through.
+            expect(both.filter((h) => h > alone[0]! - 0.003), `${id} ${i} ${f}`).toHaveLength(alone.filter((h) => h > alone[0]! - 0.003).length);
+          }
+    expect(seen).toBeGreaterThan(20);
   });
 });
