@@ -6,7 +6,7 @@
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import type { BorderItem, Carrier, Deck, Environment, Makeshift } from '../environments';
 import { sampleOf, type Pos } from '../plan';
-import { levelAt, type CompiledTrack, type Vec2 } from '../track';
+import { besideAt, levelAt, swayAt, type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch, softBox } from '@wp/scene3d/batch';
 import { pile, put, shade } from './props';
 import { hash } from '@wp/scene3d/textures';
@@ -137,8 +137,11 @@ function clearBelow(track: CompiledTrack, i: number, x: number, y: number): bool
   });
 }
 
+/** The surface of another way lies this much above its road: a little under the road's own, or the two would flicker through each other at its mouths. */
+const UNDER = -0.004;
+
 /** The driving surface between two samples on its carrier; `lift` is a jump ramp's own height above the profile. */
-function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck: Omit<Deck, 'from' | 'to'>, lift: (i: number) => number = () => 0): void {
+function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck: Omit<Deck, 'from' | 'to'>, lift: (i: number) => number = () => 0, above = 0.004): void {
   const m = track.centre.length;
   const road = (j: number) => track.half[((j % m) + m) % m] as number;
   const ledge = deck.ledge ?? LEDGE;
@@ -146,7 +149,7 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
   const books = deck.under === 'books';
   const panel = deck.panel ?? (books ? 5 : 12);
   const thick = deck.thick ?? (books ? 0.045 : 0.035);
-  const z = (j: number, off: number) => levelAt(track, j, off) + lift(j) + 0.004;
+  const z = (j: number, off: number) => levelAt(track, j, off) + lift(j) + above;
   for (let i = from; i < to; i++) {
     // Boards end where the road breaks off; there is nothing upright to see.
     if (deck.under !== 'solid' && Math.abs((track.height[(i + 1) % m] as number) - (track.height[i % m] as number)) > 0.25) continue;
@@ -198,6 +201,18 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
         const [w, x] = [at(i, -0.02, 0.05), at(i + 1, -0.02, 0.05)];
         for (const [e0, e1, f0, f1] of [[p, q, u, v], [p, q, r, t], [r, t, w, x]] as const) b.tris([...e0, ...e1, ...f0, ...f0, ...e1, ...f1, ...e0, ...f0, ...e1, ...f0, ...f1, ...e1], deck.railLook ?? 'gloss', deck.rail, () => ((i - from) % 8 < 4 ? 1 : 0.86));
       }
+    // Ropes: posts now and then, two ropes that hang a little between them.
+    if (deck.rope !== undefined && (i - from) % 3 === 0)
+      for (const s of [1, -1]) {
+        if ((s > 0 ? track.cutLeft : track.cutRight)[i % m]) continue;
+        const spot = (j: number, up: number) => {
+          const p = across(track, j, (road(j) + ledge) * s);
+          const f = ((j - from) % 12) / 12;
+          return [p[0], z(j, 0) + up - 0.2 * f * (1 - f), -p[1]] as const;
+        };
+        for (const up of [0.2, 0.4]) b.add(bar(spot(i, up), spot(Math.min(i + 3, to), up), 0.014, 4), 'plain', deck.rope);
+        if ((i - from) % 12 === 0) b.add(bar(spot(i, -0.05), spot(i, 0.44), 0.024, 5), 'wood', shade(deck.colour, 0.7));
+      }
     // Under the surface: a pile across the road for every other hand's breadth, or posts now and then.
     const under = Math.min(z(i, half), z(i, -half)) - thick - 0.004;
     if (books ? i % 3 === 0 && under > 0.03 : deck.under === 'posts' && (i - from) % 10 === 5 && under > 0.05) {
@@ -223,9 +238,27 @@ export interface Glass {
   readonly batch: Batch;
   readonly rect: readonly [number, number, number, number];
   readonly clearance: number;
+  /** A hanging bridge: how far a point moves up when it leans to the left by one metre per metre, and how fast it swings. */
+  readonly sway?: { readonly period: number; readonly rise: (x: number, y: number) => number };
 }
 
-function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, end = track.centre.length): Glass[] {
+/** What moves the deck that begins at this sample, if it is a hanging bridge. */
+function hanging(track: CompiledTrack, from: number): Pick<Glass, 'sway'> {
+  const s = track.sways.find((o) => Math.abs(o.from - from) < 12);
+  if (!s) return {};
+  const quarter = s.period / 4;
+  return {
+    sway: {
+      period: s.period,
+      rise: (x, y) => {
+        const { i, off } = besideAt(track, x, y, [s.from, s.to - s.from]);
+        return off * swayAt(track, i, quarter);
+      }
+    }
+  };
+}
+
+function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, end = track.centre.length, above?: number): Glass[] {
   const m = track.centre.length;
   const board = make.board ?? { look: 'wood', colour: 0xc79a63 };
   const preset: Readonly<Record<Carrier, Omit<Deck, 'from' | 'to'> | null>> = { books: { look: 'plain', colour: 0, under: 'books' }, board: { ...board, under: 'posts' }, none: null };
@@ -250,11 +283,11 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
     while (j < end && !track.pit[j] && deckOf(j) === deck) j++;
     if (deck.glass) {
       const batch = new Batch();
-      addDeck(batch, track, i, j, deck);
+      addDeck(batch, track, i, j, deck, undefined, above);
       const c = track.centre.slice(i, j + 1);
       const half = Math.max(...track.half.slice(i, j + 1));
-      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05 });
-    } else addDeck(b, track, i, j, deck);
+      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05, ...hanging(track, i) });
+    } else addDeck(b, track, i, j, deck, undefined, above);
     i = j;
   }
   // Jump ramps: the same, rising to their edge, with a bright strip of tape along it.
@@ -263,7 +296,7 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
     const step = Math.hypot((track.centre[1] as Vec2)[0] - (track.centre[0] as Vec2)[0], (track.centre[1] as Vec2)[1] - (track.centre[0] as Vec2)[1]);
     const n = Math.round(r.length / step);
     const lift = (i: number) => Math.max(0, r.height * (1 - (r.sample - i) / n));
-    addDeck(b, track, r.sample - n, r.sample, preset[make.ramp ?? 'board'] as Deck, lift);
+    addDeck(b, track, r.sample - n, r.sample, preset[make.ramp ?? 'board'] as Deck, lift, above);
     const at = (i: number, off: number) => {
       const p = across(track, i, off);
       return [p[0], levelAt(track, i, off) + lift(i) + 0.008, -p[1]] as const;
@@ -369,7 +402,7 @@ export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: 
   const make = env.makeshift;
   const glass = addRaised(b, track, make);
   const ways = track.ways.map((w, k) => ({ track: w.track, make: { ...make, decks: [], bare: [], ...make.ways?.[k] }, from: w.from, to: w.to }));
-  for (const w of ways) glass.push(...addRaised(b, w.track, w.make, w.from, w.to));
+  for (const w of ways) glass.push(...addRaised(b, w.track, w.make, w.from, w.to, UNDER));
   for (let i = 0; i * BLOCK < env.area.w; i++)
     for (let j = 0; j * BLOCK < env.area.d; j++) {
       const here = (x: number, y: number) => Math.floor(x / BLOCK) === i && Math.floor(y / BLOCK) === j;

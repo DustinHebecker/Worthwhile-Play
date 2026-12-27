@@ -93,6 +93,18 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
   };
 }
 
+/** A hanging bridge: `rise` says how far each point goes up at the most; one side does while the other goes down. Returns how to set it. */
+export function leaning(mesh: Mesh, sway: { readonly period: number; readonly rise: (x: number, y: number) => number }): (tick: number) => void {
+  const pos = mesh.geometry.getAttribute('position');
+  const base = Float32Array.from({ length: pos.count }, (_, k) => pos.getY(k));
+  const rise = Float32Array.from({ length: pos.count }, (_, k) => sway.rise(pos.getX(k), -pos.getZ(k)));
+  return (tick) => {
+    const f = Math.sin((2 * Math.PI * tick) / sway.period);
+    for (let k = 0; k < pos.count; k++) pos.setY(k, (base[k] as number) + (rise[k] as number) * f);
+    pos.needsUpdate = true;
+  };
+}
+
 /** Streaks of foam on running water and round whirls: they show where it pushes, and how fast. Null without moving water. */
 export function createStreaks(track: CompiledTrack): { readonly mesh: InstancedMesh; update(time: number): void } | null {
   const m = track.centre.length;

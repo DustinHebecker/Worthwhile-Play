@@ -97,12 +97,12 @@ function body(p: Prop): Part[] {
   const w = (p.w * c + p.d * s) / 2;
   const d = (p.w * s + p.d * c) / 2;
   const near = z + p.h < FLAT ? -1000 - p.w * p.d : -(p.y - d) + z * 0.4 + (p.pitch ? 1 : 0);
-  if (p.shape === 'box' || p.shape === 'jersey' || p.shape === 'crawler' || p.shape === 'case' || p.shape === 'carton') return [{ near, el: () => svg('g', {}, ...box(p)) }];
+  if (p.shape === 'box' || p.shape === 'jersey' || p.shape === 'crawler' || p.shape === 'case' || p.shape === 'carton' || p.shape === 'bin') return [{ near, el: () => svg('g', {}, ...box(p)) }];
   const [cx, cy] = on([p.x, p.y, z]);
   const top = p.h * RISE;
   const round = (f: number): SVGElement[] => [svg('ellipse', { cx: n(cx), cy: n(cy - top / 2), rx: n(w), ry: n(Math.max(w * 0.9, top / 2)), fill: tone(p.colour, f) })];
   const draw = (): SVGElement[] => {
-    if (p.shape === 'sphere' || p.shape === 'gear' || p.shape === 'duck' || p.shape === 'pumpkin' || p.shape === 'teddy') return round(1);
+    if (p.shape === 'sphere' || p.shape === 'gear' || p.shape === 'duck' || p.shape === 'pumpkin' || p.shape === 'teddy' || p.shape === 'mushroom') return round(1);
     if (p.shape === 'tree' || p.shape === 'flower' || p.shape === 'maize')
       return [
         path(poly([p.x - w * 0.12, p.y, z], [p.x + w * 0.12, p.y, z], [p.x + w * 0.1, p.y, z + p.h * 0.6], [p.x - w * 0.1, p.y, z + p.h * 0.6]), tone(p.shape === 'tree' ? TRUNK : 0x5a8f3c, 1)),
@@ -110,7 +110,7 @@ function body(p: Prop): Part[] {
       ];
     if (p.shape === 'heap' || p.shape === 'bush' || p.shape === 'sack') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}Q${n(cx)} ${n(cy - top * 2)} ${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + d * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
     if (p.shape === 'cone' || p.shape === 'pylon') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}L${n(cx)} ${n(cy - top)}L${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + w * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
-    if ((p.shape === 'cylinder' || p.shape === 'barrel' || p.shape === 'bottle' || p.shape === 'pot' || p.shape === 'roll') && !lying) {
+    if ((p.shape === 'cylinder' || p.shape === 'trunk' || p.shape === 'hollow' || p.shape === 'barrel' || p.shape === 'bottle' || p.shape === 'pot' || p.shape === 'roll') && !lying) {
       const ry = n(w * DEPTH);
       return [
         svg('path', { d: `M${n(cx - w)} ${n(cy - top)}V${n(cy)}A${n(w)} ${ry} 0 0 0 ${n(cx + w)} ${n(cy)}V${n(cy - top)}Z`, fill: tone(p.colour, 0.72) }),
@@ -193,7 +193,8 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     })
   );
   // Lamps and beams high above a room would hide the road.
-  for (const p of [...place.props, ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && p.shape !== 'window') parts.push(...body(p));
+  // So would the crowns of trees that stand in the middle of it.
+  for (const p of [...place.props, ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
   parts.sort((p, q) => p.near - q.near);
 
   const { gates } = track;

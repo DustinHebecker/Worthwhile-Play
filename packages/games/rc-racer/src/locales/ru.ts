@@ -114,6 +114,8 @@ export const ru: Catalogue = {
   'track.attic-4': 'Чердак',
   'track.field-4': 'Поле',
   'track.factory-4': 'Завод',
+  'track.tree-house-4': 'Дом на дереве',
+  'track.car-park-4': 'Паркинг',
   'menu.back': 'Назад',
   'menu.garage': 'Машина и детали',
   'menu.options': 'Настройки',

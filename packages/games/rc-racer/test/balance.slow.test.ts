@@ -72,7 +72,7 @@ describe('two thumbs', () => {
     const main = trackById(track);
     const late: number[] = Array.from({ length: 12 }, () => 0);
     let wheel = 0;
-    for (let i = 0; i < 60 * 330 && r.phase !== 'finished'; i++) {
+    for (let i = 0; i < 60 * 480 && r.phase !== 'finished'; i++) {
       const c = r.cars[0]!;
       const t = trackOn(main, c.way);
       const x = c.x + c.vx * 0.2;

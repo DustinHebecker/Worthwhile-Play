@@ -114,6 +114,8 @@ export const zhHans: Catalogue = {
   'track.attic-4': '阁楼',
   'track.field-4': '田野',
   'track.factory-4': '工厂',
+  'track.tree-house-4': '树屋',
+  'track.car-park-4': '停车楼',
   'menu.back': '返回',
   'menu.garage': '车辆与零件',
   'menu.options': '设置',

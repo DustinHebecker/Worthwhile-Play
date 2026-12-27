@@ -114,6 +114,8 @@ export const es: Catalogue = {
   'track.attic-4': 'Desván',
   'track.field-4': 'Campo',
   'track.factory-4': 'Fábrica',
+  'track.tree-house-4': 'Casa del árbol',
+  'track.car-park-4': 'Aparcamiento',
   'menu.back': 'Atrás',
   'menu.garage': 'Coche y piezas',
   'menu.options': 'Ajustes',

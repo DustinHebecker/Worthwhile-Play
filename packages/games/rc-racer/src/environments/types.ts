@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -55,10 +55,20 @@ export interface Deck {
   readonly rail?: number;
   readonly railLook?: Look;
   readonly railHeight?: number;
+  /** Ropes on posts along both sides (a rope bridge). */
+  readonly rope?: number;
   /** No things along it. */
   readonly bare?: boolean;
   /** Another part of the road runs under it: it turns to glass while it hides the car. */
   readonly glass?: boolean;
+}
+
+/** Something that burns: the middle of its flames' foot, and how wide they are, m. */
+export interface Fire {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly size: number;
 }
 
 export interface MoverLook {
@@ -84,11 +94,13 @@ export interface Makeshift {
   /** What each of the track's movers looks like: things per part, relative to its middle, x pointing where it goes. */
   readonly movers?: readonly MoverLook[];
   /** The same decks and bare stretches for the track's other ways, in their order. */
-  readonly ways?: readonly Pick<Makeshift, 'decks' | 'bare' | 'border'>[];
+  readonly ways?: readonly Pick<Makeshift, 'decks' | 'bare' | 'border' | 'worn'>[];
   /** What stands on each of the track's obstacles, in their order; positions relative to the obstacle's centre. */
   readonly obstacles?: readonly (readonly Prop[])[];
   /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */
   readonly covers?: readonly { readonly rect: readonly [number, number, number, number]; readonly clearance: number; readonly props: readonly Prop[] }[];
+  /** Flames with smoke. */
+  readonly fires?: readonly Fire[];
   /** The two posts that hold the string of pennants over the start. */
   readonly post: Omit<Prop, 'x' | 'y'>;
   readonly pennants: readonly number[];

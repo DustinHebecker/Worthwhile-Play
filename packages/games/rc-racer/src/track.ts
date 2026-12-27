@@ -51,6 +51,8 @@ export interface TrackDef {
   readonly bowls?: readonly (Stretch & { readonly tan: number })[];
   /** Running water and the like: the ground moves along the road (`v`, m/s; negative against the driving direction). */
   readonly flows?: readonly (Stretch & { readonly v: number })[];
+  /** A hanging bridge: it leans to and fro by the race clock, up to `tan` metres per metre, once in `period` ticks. */
+  readonly sways?: readonly SwayDef[];
   /** Whirlpools and turntables: the ground turns about a point (`spin`, m/s at the rim, counter-clockwise) and draws inwards (`pull`, m/s). */
   readonly whirls?: readonly WhirlDef[];
   /** Things that move by the race clock: a toy train, a swinging load, a press. */
@@ -118,6 +120,11 @@ export interface MoverDef {
 export interface Stretch {
   readonly from: number;
   readonly to: number;
+}
+
+export interface SwayDef extends Stretch {
+  readonly tan: number;
+  readonly period: number;
 }
 
 /** Something to drive around: a round footprint beside a centreline sample (`offset` to the left), m. */
@@ -228,6 +235,7 @@ export interface CompiledTrack {
   /** Computer drivers count the ground into their pace here (not on the earlier layouts, whose saved races must go on exactly). */
   readonly paced: boolean;
   readonly whirls: readonly WhirlDef[];
+  readonly sways: readonly SwayDef[];
   readonly movers: readonly MoverDef[];
   readonly verge: number;
   /** Per sample: does another way leave or join through this edge (so nothing stands there)? */
@@ -494,6 +502,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     flowing: (def.flows?.length ?? 0) > 0,
     paced: def.widths !== undefined,
     whirls: def.whirls ?? [],
+    sways: def.sways ?? [],
     movers: def.movers ?? [],
     verge: def.verge ?? 1,
     cutLeft: centre.map(() => false),
@@ -514,6 +523,12 @@ const windowsOf = (gateSample: readonly number[], walls: readonly Segment[], m: 
     const count = (((at(gateSample, g + 1) - from) % m) + m) % m;
     return { samples: [from, count] as const, walls: walls.filter((w) => w.at === undefined || (((w.at - from) % m) + m) % m < count) };
   });
+
+/** Where the road has the thing that stands (nearly) at this spot. */
+const spotOf = (main: CompiledTrack, o: CompiledTrack['obstacles'][number]): Partial<{ x: number; y: number }> => {
+  const same = main.obstacles.find((p) => p.radius === o.radius && Math.hypot(p.x - o.x, p.y - o.y) < 0.15);
+  return same ? { x: same.x, y: same.y } : {};
+};
 
 /** Another way belongs to the road it left while its centreline runs at most this far beside the road's, m. */
 const SAME = 0.04;
@@ -602,7 +617,9 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
       return [line ? { ...w, at: carry(w.at as number, [line.leaves, line.joins, m], [line.from, line.to, n]) } : w];
     });
     const [cutLeft, cutRight] = open[k] as [boolean[], boolean[]];
-    return { ...t, walls, cutLeft, cutRight, ...(t.windows ? { windows: windowsOf(t.gateSample, walls, n) } : {}) };
+    // Things that stand on the shared part stand where the road has them: laid out anew they can be some centimetres off.
+    const obstacles = line ? t.obstacles.map((o) => ({ ...o, ...spotOf(main, o) })) : t.obstacles;
+    return { ...t, walls, obstacles, cutLeft, cutRight, ...(t.windows ? { windows: windowsOf(t.gateSample, walls, n) } : {}) };
   };
   const tracks = lines.map((l, k) => dress(l.track, k + 1));
   const b = [main, ...tracks].map((t) => t.bounds);
@@ -750,6 +767,14 @@ function across(track: CompiledTrack, i: number, x: number, y: number): number {
   if (bowl === 0) return 0;
   const [c, t, h] = [at(track.centre, i), at(track.tangent, i), at(track.half, i)];
   return (2 * bowl * Math.max(-h, Math.min(h, -(x - c[0]) * t[1] + (y - c[1]) * t[0]))) / h;
+}
+
+/** How far a hanging bridge leans to the left at a sample at a moment of the race clock (ticks): the most in its middle, nothing where it is tied. */
+export function swayAt(track: CompiledTrack, sample: number, tick: number): number {
+  const s = track.sways.find((o) => sample >= o.from && sample < o.to);
+  if (!s) return 0;
+  const f = (sample - s.from) / (s.to - s.from);
+  return s.tan * 4 * f * (1 - f) * Math.sin((2 * Math.PI * tick) / s.period);
 }
 
 /** How steeply the road rises in the driving direction at (x, y) (0.2 = 20 cm per metre), and that direction. */

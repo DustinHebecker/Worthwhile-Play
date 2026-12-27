@@ -219,15 +219,16 @@ describe('makeshift tracks', () => {
         expect(t.height[(i + 1) % t.height.length]! - h, `${def.id} ${i}`).toBeLessThan(0.33 * Math.hypot(d[0] - c[0], d[1] - c[1]) + 1e-9);
       });
       for (const c of make.covers ?? []) {
-        expect(c.clearance).toBeGreaterThanOrEqual(0.85);
+        // Under a lorry there is room for a toy car, everywhere else for a jump as well.
+        expect(c.clearance).toBeGreaterThanOrEqual(def.id === 'car-park-4' ? 0.5 : 0.85);
         for (const p of c.props) expect(p.z ?? 0, `${def.id} ${p.shape}`).toBeGreaterThanOrEqual(c.clearance);
         // The road does run under it, on the ground.
         const inside = (q: readonly [number, number]) => q[0] > c.rect[0] && q[0] < c.rect[2] && q[1] > c.rect[1] && q[1] < c.rect[3];
         const under = [t, ...t.ways.map((w) => w.track)].flatMap((o) => o.centre.filter(inside));
         expect(under.length, def.id).toBeGreaterThan(5);
-        // Or on a level of its own, well below.
+        // Or on a level of its own, well below, or on top of it.
         t.centre.forEach((q, i) => {
-          if (inside(q)) expect(c.clearance - t.height[i]!, def.id).toBeGreaterThan(0.85);
+          if (inside(q) && t.height[i]! < c.clearance - 0.2) expect(c.clearance - t.height[i]!, def.id).toBeGreaterThan(0.85);
         });
       }
     }
