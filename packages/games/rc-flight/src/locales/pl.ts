@@ -18,7 +18,7 @@ export const pl: Readonly<Record<MessageKey, string>> = {
   'menu.rivals': 'Piloci komputerowi',
   'menu.skill': 'Ich tempo',
   'difficulty.easy': 'Spokojni',
-  'difficulty.medium': 'Równi',
+  'difficulty.medium': 'Solidni',
   'difficulty.hard': 'Szybcy',
   'menu.points': 'Twój najlepszy lot tutaj – punkty: {points}',
   'menu.noPoints': 'Nie ma tu jeszcze lotu akrobacyjnego.',
