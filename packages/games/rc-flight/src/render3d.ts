@@ -4,10 +4,10 @@
  * up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
  */
 import {
-  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Points, PointsMaterial, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, FrontSide, Group,
-  HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, ShaderChunk,
+  ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Points, PointsMaterial, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, Group,
+  HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, ShaderChunk,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
-  WebGLRenderer, type Material, type Object3D, type Texture
+  WebGLRenderer, type Material, type Object3D 
 } from 'three';
 import { ball, bar, Batch } from '@wp/scene3d/batch';
 import type { Gate } from './course';
@@ -15,7 +15,8 @@ import { buildPlane } from './gfx/plane';
 import { addBorder, addGround, addPilot, addPlants, addRock, addStrips, addThings, dim, smoothGround, sockAt, sortSunlit } from './gfx/scenery';
 import { nearRock, underRock } from './rock';
 import { drawSky } from '@wp/scene3d/sky';
-import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
+import { createMaterials } from '@wp/scene3d/materials';
+import { drawLook, drawNormals } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
@@ -128,37 +129,13 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const black = new Color(0x0b0e14);
   let dark = 0;
 
-  const size = rich ? 256 : 128;
-  const sharp = Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy());
-  const tiled = (data: Uint8Array, srgb: boolean): Texture => {
-    const t = texture(data, size, size, srgb);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.generateMipmaps = true;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.anisotropy = sharp;
-    return t;
-  };
-  const made = new Map<Look, Material>();
-  const material = (look: Look): Material => {
-    const known = made.get(look);
-    if (known) return known;
-    const f = FINISH[look];
-    const px = drawLook(look, size);
-    const map = px ? tiled(px.colour, true) : null;
-    let m: Material;
-    if (look === 'glow') m = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    else if (look === 'plain' || (!rich && f.rough > 0.5)) m = new MeshLambertMaterial({ vertexColors: true, map, side: look === 'plain' ? DoubleSide : FrontSide });
-    else {
-      const s = new MeshStandardMaterial({ vertexColors: true, map, roughness: f.rough, metalness: f.metal ?? 0, envMap: around.texture, envMapIntensity: f.rough < 0.5 ? 0.85 : 0.5 });
-      if (rich && px && f.bump) {
-        s.normalMap = tiled(drawNormals(px, f.bump), false);
-        s.normalScale = new Vector2(0.9, 0.9);
-      }
-      m = s;
-    }
-    made.set(look, m);
-    return m;
-  };
+  const { size, made, tiled, of: material } = createMaterials({
+    rich,
+    anisotropy: Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy()),
+    sheets: ['plain'],
+    shine: (_, f) => ({ envMap: around.texture, envMapIntensity: f.rough < 0.5 ? 0.85 : 0.5 }),
+    own: (t) => owned.push(t)
+  });
   // Under the rock of a hill the sun never shines, however far its shadow is worked out: the same material without that light.
   const sunless = new Map<Material, Material>();
   const shaded = (m: Material): Material => {

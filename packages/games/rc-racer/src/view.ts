@@ -5,11 +5,12 @@
  */
 import { loopPose } from './loops';
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h, shortcutKey } from '@wp/ui';
+import { announce, clear, h, steeringKey } from '@wp/ui';
 import { FAN_TICKS, padPositions, type BoosterKind, type CarBoost } from './boosters';
 import { CAR_COLOURS, carSpec } from './cars';
 import { audioConstructor, createRaceAudio, SAMPLE_MS, SOUND_LEVELS, type SoundLevel } from './audio';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
+import { createAutoQuality } from '@wp/scene3d/quality';
 import { boosterIcon, draftIcon } from './icons';
 import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
@@ -40,8 +41,6 @@ export interface RcDeps {
 
 /** Ticks between throttled saves while driving (2 s). */
 export const SAVE_EVERY = 2 * HZ;
-/** Seconds of drawing after which automatic graphics judges the frame rate. */
-export const AUTO_SPAN = 1.5;
 /** Pause before a race continued by touch moves again. */
 export const RESUME_SECONDS = 3;
 
@@ -84,15 +83,6 @@ const KEYS: Readonly<Record<string, keyof Held>> = {
   ArrowDown: 'brake',
   s: 'brake'
 };
-
-/**
- * The key's letter on any keyboard layout (`shortcutKey`), also while an input method (Japanese, Chinese, Korean) takes
- * the key and the browser reports "Process": driving is no text entry, so the physical key counts there.
- */
-export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
-  const physical = e.key === 'Process' ? /^Key([A-Z])$/.exec(e.code) : null;
-  return physical ? (physical[1] as string).toLowerCase() : shortcutKey(e);
-}
 
 interface Held {
   left: boolean;
@@ -168,10 +158,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   let camera: CameraMode = prefString('camera', CAMERAS, context.reducedMotion ? 'high' : 'chase');
   let quality: QualityPref = prefString('quality', QUALITIES, 'auto');
   /** Auto quality: frame times of the first seconds of driving decide (once per renderer). */
-  let autoSamples: number[] = [];
-  let autoDecided = false;
-  /** Last level the automatic tried: −1 none, 0 light, 1 least. */
-  let autoLevel = -1;
+  const auto = createAutoQuality([QUALITY_LOW, QUALITY_LEAST], (q) => renderer?.setQuality(q));
 
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-rcr__live', 'aria-live': 'polite', 'data-testid': 'live' });
@@ -372,9 +359,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       }, padLooks());
       canvasBox.append(renderer.canvas);
       webglFailed = false;
-      autoSamples = [];
-      autoDecided = quality !== 'auto';
-      autoLevel = lightGraphics() ? 0 : -1;
+      auto.reset(quality === 'auto', lightGraphics() ? 0 : -1);
       fit();
     } catch {
       webglFailed = true;
@@ -676,19 +661,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       advance();
       acc -= DT;
     }
-    if (!autoDecided && dt > 0) {
-      autoSamples.push(dt);
-      const time = autoSamples.reduce((a, b) => a + b, 0);
-      // Judged every 1.5 s, countdown included, so a slow device is relieved before the race starts.
-      if (time >= AUTO_SPAN) {
-        const slow = time / autoSamples.length > 1 / 45;
-        autoSamples = [];
-        autoLevel++;
-        const next = [QUALITY_LOW, QUALITY_LEAST][autoLevel];
-        if (slow && next) renderer?.setQuality(next);
-        else autoDecided = true;
-      }
-    }
+    // Countdown included, so a slow device is relieved before the race starts.
+    auto.frame(dt);
     renderHud();
     renderOverlay();
     renderTools();
@@ -755,24 +729,24 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     // Browser shortcuts (copy, print …) stay the browser's.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = KEYS[keyOf(e)];
+    const k = KEYS[steeringKey(e)];
     if (k) {
       setTouch(false);
       held[k] = true;
       e.preventDefault();
       return;
     }
-    if (keyOf(e) === 'p' || e.key === 'Escape') {
+    if (steeringKey(e) === 'p' || e.key === 'Escape') {
       if (paused) unpause();
       else pauseRace();
       e.preventDefault();
-    } else if (keyOf(e) === 'f') {
+    } else if (steeringKey(e) === 'f') {
       fullIcon.click();
       e.preventDefault();
-    } else if (keyOf(e) === 'm') {
+    } else if (steeringKey(e) === 'm') {
       muteAll();
       e.preventDefault();
-    } else if (keyOf(e) === 'c') {
+    } else if (steeringKey(e) === 'c') {
       cycleCamera();
       e.preventDefault();
     } else if (e.key === ' ' && state.phase === 'running' && !paused) {
@@ -785,7 +759,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
-    const k = KEYS[keyOf(e)];
+    const k = KEYS[steeringKey(e)];
     if (k) held[k] = false;
   };
   const onBlur = () => clearHeld();
@@ -819,9 +793,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     quality = next;
     context.preferences?.set('quality', quality);
     renderer?.setQuality(lightGraphics() ? QUALITY_LOW : QUALITY_HIGH);
-    autoSamples = [];
-    autoDecided = quality !== 'auto';
-    autoLevel = lightGraphics() ? 0 : -1;
+    auto.reset(quality === 'auto', lightGraphics() ? 0 : -1);
     renderTools();
   };
   qualityBtn.addEventListener('click', () => {

@@ -85,3 +85,11 @@ export function shortcutKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string 
   }
   return event.key;
 }
+/**
+ * `shortcutKey` for games steered with letters: also while an input method (Japanese, Chinese, Korean) takes the key and
+ * the browser reports "Process". Steering is no text entry, so the physical key counts there.
+ */
+export function steeringKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
+  const physical = event.key === 'Process' ? /^Key([A-Z])$/.exec(event.code) : null;
+  return physical ? (physical[1] as string).toLowerCase() : shortcutKey(event);
+}

@@ -6,7 +6,7 @@ import { FIGURES } from '../src/figures';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
 import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
-import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, keyOf, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
+import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
 import { aloft } from './fly';
 
 const mounted: GameInstance<FlightState>[] = [];
@@ -299,10 +299,6 @@ describe('controls', () => {
     expect(m.calls.cameras).toEqual(['board']);
     expect(m.ctx.preferences.get('camera')).toBe('board');
     expect(m.q('camera')!.textContent).toContain('on board');
-  });
-  it('reads letters on other layouts', () => {
-    expect(keyOf({ key: 'ц', code: 'KeyW' })).toBe('w');
-    expect(keyOf({ key: 'Process', code: 'KeyP' })).toBe('p');
   });
 });
 

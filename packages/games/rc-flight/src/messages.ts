@@ -21,6 +21,6 @@ import { zhHans } from './locales/zh-Hans';
  * Translator notes: times arrive formatted (`{time}` = m:ss or m:ss.cc). `{points}` and `{count}` are plain numbers without plural forms, so
  * languages with several forms name the thing first ("Points: 5"). "WPF 73" and the like are names and stay. The quoted words "climb", "dive"
  * and "Manual" in the explanations of figures are the words for the stick and the name of the help level. Letter keys work on every keyboard
- * layout (`keyOf` in view.ts) and are not translated.
+ * layout (`steeringKey`) and are not translated.
  */
 export const messages: GameMessages = { en, de, nl, es, fr, ru, 'zh-Hans': zhHans, ko, ja, ar, pt, it, pl, tr, uk, hi };
