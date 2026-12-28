@@ -133,6 +133,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   /** View-level pause (never part of the state). */
   let paused = false;
   let restored = false;
+  /** The player has left the full screen during this race. */
+  let small = false;
   /** Seconds until a race continued by touch moves again (view only, never part of the state). */
   let resumeIn = 0;
   /** After the finish: the cars rolling on behind the results (view only; the saved race stays as it was at the line). */
@@ -257,7 +259,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   };
   const pauseIcon = icon('pause-icon', '❚❚', t('button.pause'), () => pauseRace());
   const fullIcon = icon('fullscreen', '⛶', t('button.fullscreen'), () => {
-    context.preferences?.set('fullscreen', full.active ? 'off' : 'on');
+    // Counts for this race; for good it is chosen in the menu.
+    small = full.active;
     if (full.active) full.leave();
     else full.enter();
   });
@@ -276,10 +279,13 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     renderOverlay();
     fit();
   });
-  /** On touch devices a race fills the screen unless the player turned that off. */
-  const wantsFull = (): boolean => (coarse() ? context.preferences?.get('fullscreen') !== 'off' : context.preferences?.get('fullscreen') === 'on');
+  /**
+   * On touch devices, and only there, a race fills the screen unless the player chose otherwise in the menu. (Until December 2026 leaving once
+   * by the button was kept as a wish under 'fullscreen': that name is not read any more.)
+   */
+  const wantsFull = (): boolean => (coarse() ? context.preferences?.get('fill-screen') !== 'off' : context.preferences?.get('fill-screen') === 'on');
   const fillScreen = () => {
-    if (wantsFull()) full.enter();
+    if (wantsFull() && !small) full.enter();
   };
 
   /** Graphics and view can be chosen before the race, too; the buttons beside the picture change them while driving. */
@@ -288,7 +294,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     { id: 'music', legend: t('setting.music'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`music.${value}`) })), get: () => musicLevel, set: (v) => setMusic(v as SoundLevel) },
     { id: 'camera', legend: t('setting.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('setting.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
-    { id: 'fullscreen', legend: t('setting.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`fullscreen.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
+    { id: 'fullscreen', legend: t('setting.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`fullscreen.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fill-screen', v) }
   ];
   const menu = createMenu({
     t,
@@ -302,6 +308,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     start: () => {
       audio.wake();
       inMenu = false;
+      small = false;
       fillScreen();
       // With a keyboard this is enough: straight to the countdown. By touch the picture changes to full screen and the
       // phone is turned first, so the race waits for a tap there.
@@ -473,8 +480,8 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
   const exitButton = () => {
     const b = h('button', { type: 'button', class: 'wp-rcr__tool', 'data-testid': 'exit-fullscreen' }, t('button.exitFullscreen'));
     b.addEventListener('click', () => {
-      // Left in the middle of a race: stay out. After the finish the next race fills the screen again.
-      if (state.phase !== 'finished') context.preferences?.set('fullscreen', 'off');
+      // Left in the middle of a race: stay out until its end. The next race fills the screen again.
+      small = true;
       full.leave();
     });
     return b;
@@ -893,6 +900,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
 
   return {
     newGame(o: NewGameOptions) {
+      small = false;
       // The menu opens with the last choices; choices passed along with a start (tests, links) start that race at once.
       const direct = o.begin === true && o.settings !== undefined;
       setup = readSetup({ ...o.settings, ...(o.difficulty === undefined ? {} : { difficulty: o.difficulty }) }, direct ? DEFAULT_SETUP : setup);
@@ -902,6 +910,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       show(coarse() ? next : startCountdown(next), { paused: false, restored: false });
     },
     restore(saved: RaceState) {
+      small = false;
       const next = isValidState(saved) ? clone(saved) : newRace({ seed: 1 });
       const live = next.phase === 'running' || next.phase === 'countdown';
       const menuNext = next.phase === 'ready';
@@ -919,6 +928,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
       renderAll();
     },
     reset() {
+      small = false;
       show(raceOf(state.seed, setupOf(state, setup)), { paused: false, restored: false, menu: inMenu });
       context.requestSave();
     },
