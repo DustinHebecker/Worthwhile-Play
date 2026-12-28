@@ -278,6 +278,8 @@ export interface CompiledWay {
   readonly to: number;
   readonly leaves: number;
   readonly joins: number;
+  /** Where its line leaves the ground of the road, on it: up to there a car can still be on the road. */
+  readonly mouth: number;
 }
 
 const catmull = (p0: number, p1: number, p2: number, p3: number, t: number): number => {
@@ -616,7 +618,15 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
       joins = near(centre[to] as Vec2)[0];
       return main.gateSample.map((s) => carry(s, [leaves, joins, m], [from, to, centre.length]));
     });
-    return { track, from, to, leaves, joins };
+    // Never beyond its middle: the other end lies on the road again.
+    let mouth = from;
+    const middle = Math.floor((from + to) / 2);
+    const beside = (p: Vec2) => {
+      const { i, off } = besideAt(main, p[0], p[1], [leaves - 30, joins - leaves + 60]);
+      return Math.abs(off) > (main.half[i] as number);
+    };
+    while (mouth < middle && !beside(track.centre[mouth] as Vec2)) mouth++;
+    return { track, from, to, leaves, joins, mouth };
   });
   /** Does an edge point of one road lie on another at the same height? */
   const covered = (p: Vec2, z: number, t: CompiledTrack, from: number, to: number, not?: number): boolean => {

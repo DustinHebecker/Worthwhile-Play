@@ -50,7 +50,7 @@ import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
-import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
+import { CUT, BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
@@ -445,10 +445,12 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (way === (c.way ?? 0)) return;
       if (way) {
         c.way = way;
-        // A gate at its mouth can lie where the car was still on the road: it counts as passed.
-        const { track: own, from, to } = track.ways[way - 1] as CompiledTrack['ways'][number];
-        const next = gateAfter(own, nearestSample(own, c.x, c.y, [from, to - from]));
-        if (c.lap > 0 && c.nextGate !== 0 && next > c.nextGate) c.nextGate = next;
+        // A gate at its mouth can lie where the car was still on the road: it counts as passed (a second one: `flewPast`). Never more than what lies right there:
+        // who drives backwards comes in at the other end, or with gates still to go.
+        const { track: own, from, to, mouth } = track.ways[way - 1] as CompiledTrack['ways'][number];
+        const here = nearestSample(own, c.x, c.y, [from, to - from]);
+        const due = own.gateSample[c.nextGate] as number;
+        if (c.lap > 0 && c.nextGate !== 0 && here < mouth + MOUTH && due >= from - MOUTH && due <= here) c.nextGate = Math.min(gateAfter(own, here) || c.nextGate, c.nextGate + 1);
       } else delete c.way;
       on[i] = trackOn(track, way);
       parts[i] = windowOf(on[i], c.nextGate);
@@ -651,6 +653,9 @@ function flewPast(track: CompiledTrack, c: CarState): boolean {
   return past >= 2 && past < (c.way ? 40 : 12) && whereIs(track, c.x, c.y, part).place === 'road';
 }
 
+/** So many samples (0.1 m) before and behind it the mouth of another way still counts as one. */
+const MOUTH = 12;
+
 /** The gate a car at this sample passes next. */
 function gateAfter(track: CompiledTrack, sample: number): number {
   const g = track.gateSample.findIndex((s) => s > sample);
@@ -665,6 +670,9 @@ function sameLayer(track: CompiledTrack, car: CarState, o: { readonly x: number;
   if (!track.windows || o.g === undefined) return true;
   return Math.abs(heightAt(track, car.x, car.y, windowOf(track, car.nextGate)) - heightAt(track, o.x, o.y, windowOf(track, o.g))) < LAYER;
 }
+
+/** Does a sample lie in a part of a track with `m` samples? */
+const within = ([from, count]: Window, sample: number, m: number): boolean => (((sample - from) % m) + m) % m < count;
 
 /** So many samples before a fork a car starts again. */
 const BEFORE_FORK = 12;
@@ -681,7 +689,10 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
     // The line counts as the end of the lap here: whoever has only that gate left passes those behind the fork again, too.
     const g = (main.gateSample[c.nextGate] as number) || main.centre.length;
     if (g > leaves) c.nextGate = gateAfter(main, leaves);
-    putDown(main, c, leaves - BEFORE_FORK);
+    // Who came in backwards at its end has its next gate elsewhere: back there.
+    const near = windowOf(main, c.nextGate);
+    if (main.paced && near && !within(near, leaves - BEFORE_FORK, main.centre.length)) setBack(main, c, near, false, main.gateSample[c.nextGate]);
+    else putDown(main, c, leaves - BEFORE_FORK);
     delete c.way;
     c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;
@@ -691,10 +702,10 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
   if (c.out === 1) {
     const over = (c.falls ?? 0) >= MAX_FALLS;
     const i = setBack(track, c, part, over, track.gateSample[c.nextGate]);
-    // Set down behind a gap with a gate in it: that gate counts as passed.
-    if (over && !(c.nextGate === 0 && c.lap === 0)) {
+    // Set down behind a gap with a gate in it: that gate counts as passed. (The line has to be driven over.)
+    if (over && c.nextGate !== 0) {
       const m = track.centre.length;
-      if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
+      if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < (track.paced ? m / 4 : 60)) c.nextGate = gateAfter(track, i);
     }
     // Set back to the run-up of a loop: the gates it flew past on the way are before it again.
     const next = atRunUp(track, i) ? gateAfter(track, i) : 0;
@@ -728,6 +739,8 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
 function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, part: Window | undefined, level: number): boolean {
   if (c.lap === 0 || c.nextGate === 0) return false;
   const from = c.way ? (main.ways[c.way - 1] as CompiledTrack['ways'][number]).leaves : nearestSample(track, c.x, c.y, part);
+  // Not for who has driven backwards past gates it has still to come to.
+  if (from > (main.gateSample[c.nextGate] as number) + CUT) return false;
   const height = level + c.boost.z;
   const to = landsAhead(main, c.x, c.y, height, from);
   if (!to) return false;

@@ -949,6 +949,11 @@ Baumhaus sollte einen Rand haben." "Das Skateboard im Skatepark sieht aus wie ei
 - **Skater**: a rider with helmet and pads on a board with axles, wheels and turned-up ends, who leans with the half-pipe (`tips`, `steepness`).
 - **Full screen** (owner, 2026-12-28: "Racer und fly nur auf Touch geräten im Vollbildmodus"): leaving it by the button counts for the race under way;
   for good it is chosen in the menu (`fill-screen`; the old `fullscreen`, which one tap could switch off for ever, is not read any more).
+- **Found in review** (orchestrator; `test/fair.test.ts`, checked on every way of every track): driving backwards into the end of a short cut counted all
+  gates of the lap as passed (a lap of 11 s in the car park, possible since §40). Now only a gate at the mouth of the way counts (`CompiledWay.mouth`: where its
+  line leaves the road), one a tick; and nobody who has driven backwards "goes on ahead" over gates still to come. A car lost beside the line was set
+  down behind it, outside the stretch that counts for it, for ever; now before it. Nor is a car set down right before a gap, or beyond the reach of its
+  next gate. Computer drivers crosswise before a thing go past it on the side where a car fits through.
 - **Not checked**: people prone to motion sickness with the view that turns into bends; real phones; the 14 machine-drafted translations of the hint.
   Upright, things that come from the side (trains, the roundabout's cars) are seen later than the rule asks: the picture is too narrow; the start
   screen asks to turn the phone.
