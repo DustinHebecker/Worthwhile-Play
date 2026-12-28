@@ -541,7 +541,7 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   shape and the groups. What hangs (`'drip'`) tapers, pillars (`'pillar'`) widen at both ends. Limestone is grey and white; the lamps give it warmth.
 - **Crystals** (`draw: 'crystal'`) have six flat sides, each in its own light, a point and a lump of rock at their foot; they were thin sticks before and looked like tufts of grass in grey.
 
-## 36. Crystals as they grow, arrows on the rock, flights that fill the screen (2026-12-28)
+## 36. Crystals as they grow, arrows on the rock, full screen by touch (2026-12-28)
 
 - **Rock crystals** looked too much alike and so not natural (the owner): 17 bunches of six in a ring, each with its longest in the middle. Now up to 17 bunches of very different size lie at uneven distances
   all over the hall, with three to ten crystals each: many short, few long, needles beside thick ones, upright to almost flat. Each has sides of unequal width, a slanting point beside its
@@ -549,6 +549,7 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Arrows** to the ways out are painted on the rock: every stroke follows the wall. They stood at a fixed distance from the middle of the way before and hung in the air where the passage is wider.
   Where a stone would hide one it moves along the wall. Each wall has one or two.
 - The black and white picture that led to section 35 came from the night mode of the owner's phone; pictures in shades of grey are no rule for development.
-- **Full screen**: the owner wants the game to start in it. A flight now fills the screen from its start on every device, not only by touch. A browser allows this only on a tap or key of the player, so the menu
-  before it stays in the page. Leaving by the button counts for this flight only (before, it was kept for good without being said); for good it is switched off in the menu. The wish has a new name in the
-  store (`fill-screen`), so that a forgotten tap on the old button does not count any more.
+- **Full screen**: "Das Spiel sollte im Vollbildmodus starten", then narrowed on the same day for both games: "Racer und fly nur auf Touch geräten im Vollbildmodus". So a flight fills the screen from its start
+  by touch; elsewhere it starts in the page, and full screen comes by the button or, for every flight, by the option in the menu. A browser allows it only on a tap or key of the player, so the menu before it stays
+  in the page. Leaving by the button counts for this flight only (before, it was kept for good without being said); for good it is switched off in the menu. The wish has a new name in the store (`fill-screen`), so
+  that a forgotten tap on the old button does not count any more.
