@@ -6,6 +6,8 @@
   "exports": {
     "./batch": "./src/batch.ts",
     "./fullscreen": "./src/fullscreen.ts",
+    "./materials": "./src/materials.ts",
+    "./quality": "./src/quality.ts",
     "./sky": "./src/sky.ts",
     "./textures": "./src/textures.ts"
   },

@@ -4,8 +4,9 @@
  * a restored run starts paused.
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h, shortcutKey } from '@wp/ui';
+import { announce, clear, h, steeringKey } from '@wp/ui';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
+import { createAutoQuality } from '@wp/scene3d/quality';
 import { GEAR } from './gear';
 import { length } from './math';
 import { createMenu, type DisplayChoice } from './menu';
@@ -28,7 +29,6 @@ export interface SnowDeps {
 }
 export const SAVE_EVERY = 2 * HZ;
 export const RESUME_SECONDS = 3;
-const AUTO_SPAN = 1.5;
 /** Behind the results the figure glides to a stop, s. */
 const COAST = 6;
 /** From here on signs and text tell of an edge or a field, m. */
@@ -217,14 +217,10 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   let renderer: SnowRenderer | null = null;
   let rendererKey = '';
   let noPicture = false;
-  let samples: number[] = [];
-  let decided = false;
-  let level = -1;
+  const auto = createAutoQuality([QUALITY_LOW, QUALITY_LEAST], (q) => renderer?.setQuality(q));
   const light = () => quality === 'low' || (quality === 'auto' && coarse());
   const ensureRenderer = () => {
-    samples = [];
-    decided = quality !== 'auto';
-    level = light() ? 0 : -1;
+    auto.reset(quality === 'auto', light() ? 0 : -1);
     const key = [state.mountain, state.figure, state.gear, light()].join('|');
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
@@ -386,18 +382,6 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       context.requestSave();
     }
   };
-  const judge = (dt: number) => {
-    if (decided || dt <= 0) return;
-    samples.push(dt);
-    const time = samples.reduce((a, b) => a + b, 0);
-    if (time < AUTO_SPAN) return;
-    const slow = time / samples.length > 1 / 45;
-    samples = [];
-    level++;
-    const next = [QUALITY_LOW, QUALITY_LEAST][level];
-    if (slow && next) renderer?.setQuality(next);
-    else decided = true;
-  };
   const tick = (now: number) => {
     frame = 0;
     if (!shouldRun()) return;
@@ -411,7 +395,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
         acc -= DT;
       }
     }
-    judge(dt);
+    auto.frame(dt);
     renderHud();
     renderOverlay();
     draw();
@@ -482,7 +466,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (inMenu || e.ctrlKey || e.metaKey || e.altKey) return;
-    const letter = shortcutKey(e);
+    const letter = steeringKey(e);
     const k = KEYS[letter];
     if (k) {
       // Paused or down, the arrows belong to the page again.
@@ -505,7 +489,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
-    const k = KEYS[shortcutKey(e)];
+    const k = KEYS[steeringKey(e)];
     if (k) held.delete(k);
   };
   const onVisibility = () => {
