@@ -67,6 +67,7 @@
     "packages/games/rc-flight/src/sound.ts",
     "packages/games/snow-glide/src/math.ts",
     "packages/games/snow-glide/src/mountain.ts",
+    "packages/games/snow-glide/src/mountains/build.ts",
     "packages/games/snow-glide/src/physics.ts",
     "packages/games/snow-glide/src/rules.ts",
     "packages/games/snow-glide/src/pilot.ts",
