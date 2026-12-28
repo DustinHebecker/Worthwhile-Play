@@ -1,6 +1,6 @@
 /**
- * Castle ruin: gatehouse, broken walls and towers on a hill, a keep one flies round in a spiral, an abbey without a roof and an old aqueduct in
- * the valley, mist on the ground, wind that rises before the hill and sinks behind it. Own design after no real castle.
+ * Castle ruin: gatehouse, broken walls and towers on a hill, a keep one flies round in a spiral, an abbey without a roof and an aqueduct
+ * from a spring to its wall, mist on the ground, wind that rises before the hill and sinks behind it. Own design after no real castle.
  */
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
@@ -35,6 +35,8 @@ export const POND = { x: 112, y: -84, a: 40, b: 27 } as const;
 export const DITCH = { x: -80, wide: 9 } as const;
 /** Level pieces: middle, half sizes, height. */
 const LEVEL: readonly (readonly [number, number, number, number, number])[] = [[22, 104, 34, 17, VALLEY], [-104, 92, 11, 42, VALLEY], [-178, 0, 26, 14, 4]];
+/** The hill with the spring that feeds the aqueduct: middle, top, how far it reaches. */
+export const SPRING = { x: -161, y: 116, top: VALLEY + 20.6, r: 32 } as const;
 export function ground(x: number, y: number): number {
   const e = Math.hypot(x / 104, y / 76) + 0.03 * rough(x * 1.6, y * 1.6);
   let z = 3.6 + 1.8 * rough(x * 0.45, y * 0.45);
@@ -42,6 +44,7 @@ export function ground(x: number, y: number): number {
   // The ditch is cut into the hill; the way to the gate crosses it on a bridge.
   z -= Math.max(0, z - 9) * Math.exp(-(((x - DITCH.x) / DITCH.wide) ** 4)) * smooth((58 - Math.abs(y)) / 14);
   for (const [u, v, a, b, high] of LEVEL) z += (high - z) * smooth(2.2 - Math.max(Math.abs(x - u) / a, Math.abs(y - v) / b) * 1.2);
+  z += Math.max(0, SPRING.top - z) * smooth((1 - Math.hypot(x - SPRING.x, y - SPRING.y) / SPRING.r) * 1.4);
   const p = Math.hypot((x - POND.x) / POND.a, (y - POND.y) / POND.b) + 0.07 * rough(x * 2, y * 2);
   return z + (-2.6 - z) * smooth((1.25 - p) * 2.4);
 }
@@ -189,14 +192,63 @@ function abbey(): Thing[] {
   out.push(...tower(STONE, -6, y + 15, 4.2, VALLEY - 1, VALLEY + 21), ...tower(OLD, -6, y + 15, 4.6, VALLEY + 21, VALLEY + 21.7), ...tower(STONE, -6, y + 15, 3.4, VALLEY + 21.7, VALLEY + 26, (k) => -2.6 * (k % 2)));
   return out;
 }
-/** The aqueduct: tall arches in a row across the way. */
-export const AQUEDUCT = { x: -104, ys: [66, 84, 102, 120], r: 7, spring: VALLEY + 10 } as const;
-const aqueduct = (): Thing[] => [
-  { ...OLD, solid: { kind: 'arches', at: [AQUEDUCT.x, 93, VALLEY + 9.5], half: [1.7, 38, 11], openings: AQUEDUCT.ys.map((y) => ({ y, r: AQUEDUCT.r, z: AQUEDUCT.spring })) } },
-  ...[-1.5, 1.5].map((s) => box(OLD, [AQUEDUCT.x + s - 0.2, AQUEDUCT.x + s + 0.2], [55, 131], [VALLEY + 20.5, VALLEY + 21.3])),
-  // Its far piers stand alone.
-  ...tower(OLD, AQUEDUCT.x, 44, 2.2, 0, VALLEY + 13, (k) => -3 * Math.abs(Math.sin(k))), ...tower(OLD, AQUEDUCT.x + 1, 34, 2, 0, VALLEY + 7, (k) => -2.5 * Math.abs(Math.sin(k * 2)))
+/** The aqueduct: from the spring on its hill through the valley and over the ditch to a tower of the castle's wall. */
+interface Leg {
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+  /** Its arches: way from the leg's start, radius, height at which the round top begins. */
+  readonly arcs: readonly (readonly [number, number, number])[];
+}
+const [BEND, TURN] = [[-104, 131], [-104, 25]] as const;
+export const AQUEDUCT = { x: -104, ys: [120, 102, 84, 66, 48], r: 7, spring: VALLEY + 10, water: VALLEY + 20.7 } as const;
+export const LEGS: readonly Leg[] = [
+  { from: [SPRING.x + 6, SPRING.y + 1.6], to: BEND, arcs: [[17.6, 4, VALLEY + 13], [30.6, 6, VALLEY + 11], [45, 6.4, VALLEY + 10.6]] },
+  { from: BEND, to: TURN, arcs: [...AQUEDUCT.ys.map((y) => [BEND[1] - y, AQUEDUCT.r, AQUEDUCT.spring] as const), [97.2, 4.8, VALLEY + 12.4]] },
+  { from: TURN, to: [-48, 25], arcs: [[10.5, 6.4, VALLEY + 10.6], [26, 7, AQUEDUCT.spring]] }
 ];
+/** A point beside a leg, `s` along it and `side` to its left, and how far it is turned (its walls lie across their own x). */
+export const besideLeg = ({ from: [ax, ay], to: [bx, by] }: Leg, s: number, side = 0): { readonly x: number; readonly y: number; readonly long: number; readonly yaw: number } => {
+  const long = Math.hypot(bx - ax, by - ay);
+  const [u, v] = [(bx - ax) / long, (by - ay) / long];
+  return { x: ax + u * s - v * side, y: ay + v * s + u * side, long, yaw: Math.atan2(-u, v) };
+};
+function aqueduct(): Thing[] {
+  const out: Thing[] = [];
+  const [low, high] = [-1, AQUEDUCT.water - 0.4];
+  for (const leg of LEGS) {
+    const { long } = besideLeg(leg, 0);
+    // A block along the leg: from … to, how far it reaches to the left and right of `side`, its heights.
+    const block = (paint: Paint, a: number, b: number, side: number, wide: number, z: Span): void => {
+      const { x, y, yaw } = besideLeg(leg, (a + b) / 2, side);
+      out.push(box(paint, [x - wide, x + wide], [y - (b - a) / 2, y + (b - a) / 2], z, yaw));
+    };
+    const { x, y, yaw } = besideLeg(leg, long / 2);
+    out.push({ ...OLD, solid: { kind: 'arches', at: [x, y, (low + high) / 2], half: [1.7, long / 2, (high - low) / 2], openings: leg.arcs.map(([s, r, z]) => ({ y: y + s - long / 2, r, z })), ...(yaw ? { yaw } : {}) } });
+    // A ledge all along, the channel with its water between two low walls.
+    block(STONE, 0, long, 0, 2.05, [high - 0.7, high]);
+    block({ look: 'gloss', colour: 0x6fb2cf }, 0, long, 0, 1.1, [high, AQUEDUCT.water]);
+    for (const s of [-1, 1]) block(OLD, 0, long, s * 1.45, 0.35, [high, high + 1.1]);
+    // Piers with a broad foot and a ledge where the arches begin.
+    const ends = leg.arcs.map(([s, r]) => [s - r, s + r] as const);
+    for (const [k, [, a]] of ends.slice(0, -1).entries()) {
+      const b = ends[k + 1]![0];
+      const m = besideLeg(leg, (a + b) / 2);
+      const floor = ground(m.x, m.y);
+      block(STONE, a, b, 0, 2.25, [floor - 1.2, floor + 2.6]);
+      block(STONE, a, b, 0, 1.95, [Math.min(leg.arcs[k]![2], leg.arcs[k + 1]![2]) - 0.6, Math.min(leg.arcs[k]![2], leg.arcs[k + 1]![2])]);
+    }
+  }
+  // Towers where it bends; a house of stone over the spring, rocks around it.
+  for (const [x, y] of [BEND, TURN]) out.push(...tower(STONE, x, y, 3.3, low, high + 1.5), ...tower(OLD, x, y, 3.7, high + 1.5, high + 2.2), { look: 'tiles', colour: 0x8f4632, draw: 'fir', solid: { kind: 'ball', at: [x, y, high + 4.4], r: 2.6 } });
+  const { yaw } = besideLeg(LEGS[0]!, 0);
+  out.push(box(STONE, [SPRING.x - 3.4, SPRING.x + 3.4], [SPRING.y - 4.4, SPRING.y + 4.4], [SPRING.top - 2, SPRING.top + 4], yaw), { look: 'tiles', colour: 0x8f4632, solid: { kind: 'gable', at: [SPRING.x, SPRING.y, SPRING.top + 4], half: [3.9, 4.9, 2.6], yaw } });
+  for (let k = 0; k < 6; k++) {
+    const a = 1.7 + k * 0.62;
+    const [x, y] = [SPRING.x + Math.cos(a) * 6.5, SPRING.y + Math.sin(a) * (9 + (k % 3) * 2)];
+    out.push(ball(RUBBLE, [x, y, ground(x, y)], 1 + 0.35 * (k % 4)));
+  }
+  return out;
+}
 
 export const MILL = { x: 128, y: 22, r: 8.4 } as const;
 const MILL_FOOT = ground(MILL.x, MILL.y);
@@ -300,10 +352,17 @@ const course: readonly Gate[] = [
 ];
 const start = { p: [-188, 0, ground(-188, 0) + 1.9], h: E } as const;
 
+/** Beside the aqueduct and at its spring nothing grows. */
+const byWater = (x: number, y: number): boolean =>
+  Math.hypot(x - SPRING.x, y - SPRING.y) < 17 || LEGS.some((leg) => {
+    const { x: ax, y: ay, long, yaw } = besideLeg(leg, 0);
+    const [along, across] = [(y - ay) * Math.cos(yaw) - (x - ax) * Math.sin(yaw), (x - ax) * Math.cos(yaw) + (y - ay) * Math.sin(yaw)];
+    return along > -9 && along < long + 9 && Math.abs(across) < 12;
+  });
 function trees(): Thing[] {
   const line = lineOf(start, course);
   const free = (x: number, y: number): boolean =>
-    ground(x, y) > WATER + 1 && Math.hypot(x / 70, y / 52) > 1.05 && !line.some((p) => p[2] - ground(x, y) < 14 && Math.hypot(p[0] - x, p[1] - y) < 11) && !(Math.abs(x - 22) < 36 && Math.abs(y - 106) < 22) && !(Math.abs(x + 104) < 15 && y > 26) && Math.hypot(x - MILL.x, y - MILL.y) > 16 &&
+    ground(x, y) > WATER + 1 && Math.hypot(x / 70, y / 52) > 1.05 && !line.some((p) => p[2] - ground(x, y) < 14 && Math.hypot(p[0] - x, p[1] - y) < 11) && !(Math.abs(x - 22) < 36 && Math.abs(y - 106) < 22) && !byWater(x, y) && Math.hypot(x - MILL.x, y - MILL.y) > 16 &&
     !(x < -58 && x > -156 && y < -80) && !(Math.abs(y) < 9 && x < -60) && !(y < -86 && x > -30 && x < 86) && Math.hypot(x - 148, y - 44) > 10 && Math.abs(x - DITCH.x) > 12;
   return [...woods(9013, 100, [-166, 166], [-130, 130], ground, free), ...tree([-38, 6, COURT], 2.6, false, 1), ...tree([20, 24, COURT], 1.9, false, 3)];
 }
@@ -368,7 +427,10 @@ export const castle: PlaceDef = {
   edition: 1,
   passages: [
     { p: [GATE.x, 0, COURT + 4.6], h: E, r: 5 }, { p: [KEEP.x - KEEP.half + 1, 0, COURT + 14], h: E, r: 3.4 }, { p: [KEEP.x + KEEP.half - 1, 0, COURT + 14], h: E, r: 3.4 }, { p: [POSTERN.x, POSTERN.y, COURT + 4], h: E, r: 3.8 },
-    { p: [ABBEY.x[0], ABBEY.y, ABBEY.spring], h: E, r: 5.6 }, { p: [ABBEY.x[1], ABBEY.y, ABBEY.spring], h: E, r: 5.6 }, { p: [DITCH.x, 0, COURT - 8.5], h: N, r: 4.4 }, ...AQUEDUCT.ys.map((y): Gate => ({ p: [AQUEDUCT.x, y, AQUEDUCT.spring - 2], h: E, r: 6 }))
+    { p: [ABBEY.x[0], ABBEY.y, ABBEY.spring], h: E, r: 5.6 }, { p: [ABBEY.x[1], ABBEY.y, ABBEY.spring], h: E, r: 5.6 }, { p: [DITCH.x, 0, COURT - 8.5], h: N, r: 4.4 }, ...LEGS.flatMap((leg) => leg.arcs.filter(([, r]) => r > 6).map(([s, r, z]): Gate => {
+      const { x, y, yaw } = besideLeg(leg, s);
+      return { p: [x, y, z - 2], h: yaw, r: r - 1 };
+    }))
   ],
   view: { from: [-150, -66, 34], to: [-6, 0, 28] },
   pilot: [-190, -8],

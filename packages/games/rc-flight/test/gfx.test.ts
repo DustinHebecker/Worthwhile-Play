@@ -50,6 +50,53 @@ describe('scenery', () => {
   });
 });
 
+describe('dripstones', () => {
+  const corners = (rich: boolean, draw: string) =>
+    placeOf('cave').things.filter((t) => t.draw === draw).map((t) => {
+      const all: Vec3[] = [];
+      built((b) => addThings(b, [t], rich)).traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const pos = o.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) all.push([pos.getX(i), -pos.getZ(i), pos.getY(i)]);
+      });
+      return { t, all, s: t.solid as Extract<typeof t.solid, { kind: 'bar' }> };
+    });
+  it.each([false, true])('are drawn close to what one hits (rich: %s)', (rich) => {
+    for (const draw of ['drip', 'pillar', 'stump', 'crystal'])
+      for (const { all, s } of corners(rich, draw)) {
+        expect(all.length).toBeGreaterThan(20);
+        // Only a broad foot, and the thin tip of what hangs, reach farther out.
+        const [low, high] = [Math.min(s.a[2], s.b[2]), Math.max(s.a[2], s.b[2])];
+        for (const p of all.filter((q) => q[2] > low + (high - low) * 0.25 && q[2] < high - (high - low) * 0.25)) expect(distanceTo(s, p), draw).toBeLessThan(0.6);
+      }
+  });
+  it('that stand are broken off, neither pointed like firs nor of even width with a round top', () => {
+    const standing = corners(true, 'stump');
+    expect(standing.length).toBeGreaterThan(80);
+    // Its width at a height: the mean distance of the corners there from its middle line.
+    const wide = (all: readonly Vec3[], s: { a: Vec3; b: Vec3 }, from: number, to: number) => {
+      const near = all.filter((p) => p[2] >= s.a[2] + (s.b[2] - s.a[2]) * from && p[2] <= s.a[2] + (s.b[2] - s.a[2]) * to);
+      return near.reduce((sum, p) => sum + distanceTo({ kind: 'bar', a: s.a, b: s.b, r: 0 }, p), 0) / near.length;
+    };
+    const ratios = standing.map(({ all, s }) => wide(all, s, 0.85, 1.1) / wide(all, s, 0, 0.3)).sort((p, q) => p - q);
+    expect(ratios[0]).toBeGreaterThan(0.25);
+    expect(ratios[Math.floor(ratios.length / 2)]).toBeLessThan(0.75);
+    // The rim of its top is uneven.
+    for (const { all, s } of standing) {
+      const rim = all.filter((p) => p[2] > s.b[2] + s.r * 0.2).map((p) => p[2]);
+      expect(Math.max(...rim) - Math.min(...rim)).toBeGreaterThan(s.r * 0.5);
+    }
+  });
+  it('stand in groups of three or more of different heights', () => {
+    const all = corners(false, 'stump').map(({ s }) => s);
+    for (const s of all) {
+      const group = all.filter((q) => Math.hypot(q.a[0] - s.a[0], q.a[1] - s.a[1]) < 6);
+      expect(group.length, s.a.join()).toBeGreaterThanOrEqual(3);
+      expect(new Set(group.map((q) => q.b[2].toFixed(1))).size).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
 it('the sun reaches only what is not under rock, and no triangle is lost in sorting', () => {
   const cave = placeOf('cave');
   const box = (x: number, y: number, z: number) => ({ look: 'plaster', colour: 0xffffff, solid: { kind: 'box', at: [x, y, z], half: [0.5, 0.5, 0.5] } }) as const;
