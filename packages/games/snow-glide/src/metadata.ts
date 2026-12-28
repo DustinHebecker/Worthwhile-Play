@@ -3,7 +3,7 @@ import { messages } from './messages';
 
 export const metadata: GameMetadata = {
   id: 'snow-glide',
-  stateVersion: 1,
+  stateVersion: 2,
   skills: ['spatial', 'attention', 'planning'],
   typicalMinutes: [2, 10],
   inputMethods: ['pointer', 'touch', 'keyboard'],

@@ -13,6 +13,7 @@ import { mountainOf } from './mountains';
 import { DT, heightOver, HZ, move, type Body } from './physics';
 import { createSnowRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type SnowRenderer } from './render3d';
 import { deedOf, endRun, IDLE, isDown, isValidState, newRun, start, step, type Press, type RunState } from './rules';
+import { THEMES } from './themes';
 import { bestOf, readBest, readSetup, setupOf, withTime, type Best, type Setup } from './setup';
 import { follow, REACH, thumbInput, towards, type Thumb } from './touch';
 import './styles.css';
@@ -32,6 +33,8 @@ const AUTO_SPAN = 1.5;
 const COAST = 6;
 /** From here on signs and text tell of an edge or a field, m. */
 export const NOTICE = 160;
+/** From this gain on the text tells of it, m/s. */
+export const SWING = 0.55;
 
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const clone = (s: RunState): RunState => JSON.parse(JSON.stringify(s)) as RunState;
@@ -255,14 +258,17 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (el.textContent !== text) el.textContent = text;
   };
   const nextEdge = () => mountainOf(state.mountain).def.launches.map((x) => x - state.body.p[0]).find((d) => d > 0 && d < NOTICE);
-  const nextField = () => mountainOf(state.mountain).def.fields.map(([from, to]) => [from - state.body.p[0], to - state.body.p[0]] as const).find(([from, to]) => to > 0 && from < NOTICE);
+  /** Metres to a place where flying off is worth it although the way goes on. */
+  const nextExit = () => mountainOf(state.mountain).def.exits?.map((x) => x - state.body.p[0]).find((d) => d > -12 && d < 70);
+  /** A gain worth telling, and the tick until which it stands. */
+  let gain = { speed: 0, until: 0 };
   const notice = (): string => {
     if (state.phase === 'tumble' && state.lastHit) return t(`hud.mishap.${state.lastHit}`);
     if (state.phase !== 'running') return '';
     const edge = nextEdge();
     if (edge !== undefined && state.body.ground) return t('hud.edge', { value: Math.ceil(edge / 10) * 10 });
-    const field = state.body.wing ? nextField() : undefined;
-    return field ? (field[0] > 0 ? t('hud.field', { value: Math.ceil(field[0] / 10) * 10 }) : t('hud.fieldNow')) : '';
+    if (state.clock < gain.until) return t('hud.swing', { value: Math.round(gain.speed * 3.6) });
+    return state.body.ground && nextExit() !== undefined ? t('hud.exit') : '';
   };
   const renderHud = () => {
     const m = mountainOf(state.mountain);
@@ -272,7 +278,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     put(speedEl, t('hud.speed', { value: Math.round(length(b.v) * 3.6) }));
     put(leftEl, t('hud.left', { value: Math.max(0, Math.ceil((m.def.end - b.p[0]) / 10) * 10) }));
     const snow = m.snow(b.p[0], b.p[1]);
-    put(groundEl, b.ground ? t(snow.ice > 0.5 ? 'hud.ice' : snow.piste > 0.5 ? 'hud.piste' : 'hud.powder') : t('hud.high', { value: Math.round(heightOver(m, b)) }));
+    put(groundEl, b.ground ? t(`hud.${THEMES[m.def.theme].words}.${snow.ice > 0.5 ? 'ice' : snow.piste > 0.5 ? 'piste' : 'loose'}`) : t('hud.high', { value: Math.round(heightOver(m, b)) }));
     put(litEl, t('hud.lanterns', { lit: state.lit.length, count: m.def.lanterns.length }));
     const text = notice();
     // While counting, the number stands in its place.
@@ -356,7 +362,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       return;
     }
     const before = state;
-    const [edge, field] = [nextEdge(), nextField()];
+    const [edge, exit] = [nextEdge(), nextExit()];
     prev = before.body;
     // While counting down nothing moves; a press then is meant for later and must not be a jump at the start.
     input = readInput();
@@ -372,7 +378,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (change && state.body.wing) announce(live, t('announce.open'));
     if (state.landing !== before.landing) announce(live, t('announce.landed'));
     if (edge === undefined && nextEdge() !== undefined) announce(live, t('announce.edge'));
-    if (!field && nextField() && state.body.wing) announce(live, t('announce.field'));
+    if (exit === undefined && nextExit() !== undefined && state.body.ground) announce(live, t('hud.exit'));
+    // Legs straight again: was it worth it?
+    if (state.body.legs === 0 && before.body.legs > 0 && state.body.swing > SWING) gain = { speed: state.body.swing, until: state.clock + HZ };
     if (++sinceSave >= SAVE_EVERY || change || state.lit.length > before.lit.length || state.mishaps > before.mishaps) {
       sinceSave = 0;
       context.requestSave();
@@ -516,6 +524,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     after = null;
     coasted = 0;
     input = IDLE;
+    gain = { speed: 0, until: 0 };
     bestBefore = state.phase === 'finished' ? bestOf(best, state) : null;
     inMenu = o.menu;
     paused = restored = o.restored === true;

@@ -14,19 +14,6 @@
 .wp-sg__panel :is(h2, p) {
   margin: 0;
 }
-.wp-sg__slope {
-  overflow: hidden;
-  border: 1px solid var(--wp-border);
-  border-radius: var(--wp-radius);
-  background: var(--wp-surface);
-}
-.wp-sg__slope > svg {
-  display: block;
-  inline-size: 100%;
-}
-.wp-sg__about {
-  padding: 0.6rem 0.9rem;
-}
 .wp-sg__choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
@@ -80,6 +67,52 @@
 .wp-sg__picture svg {
   block-size: 5.2rem;
   max-inline-size: 100%;
+}
+.wp-sg__choices.is-mountain {
+  grid-template-columns: repeat(auto-fill, minmax(max(9rem, 30%), 1fr));
+}
+.is-mountain .wp-sg__picture {
+  padding: 0;
+}
+.is-mountain .wp-sg__picture svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.is-mountain .wp-sg__label {
+  padding: 0.35rem 0.6rem;
+}
+.wp-sg__told {
+  min-block-size: 3em;
+}
+.wp-sg__tricks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-sg__tricks li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.wp-sg__tricks .wp-sg__picture {
+  flex: none;
+  inline-size: 7.5rem;
+  background: none;
+}
+.wp-sg__tricks .wp-sg__picture svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+.wp-sg__tricks small {
+  display: block;
+  font-size: 0.95em;
 }
 .wp-sg__best:empty {
   display: none;

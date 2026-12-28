@@ -20,6 +20,10 @@ export interface Body {
   readonly ground: boolean;
   /** The glider is open. */
   readonly wing: boolean;
+  /** Legs: 0 standing … 1 crouched. */
+  readonly legs: number;
+  /** Speed won by working with the legs since the last crouch, m/s. */
+  readonly swing: number;
   /** Ticks since the last change between snow, air and glider. */
   readonly since: number;
 }
@@ -47,7 +51,12 @@ export const HARD_WING = 7.5;
 /** Speed into a solid thing that ends in a tumble; slower ones glance off. */
 export const BUMP = 4;
 const FRICTION = 0.045;
-const GLIDE = { trim: 14.5, fast: 20, slow: 9, bank: 0.78 } as const;
+const GLIDE = { trim: 14.5, fast: 24, slow: 8.5, bank: 0.78 } as const;
+/** Way of the legs, m, and how much more than real they give: one should feel it. */
+const LEG = 0.45;
+const PUMP = 5;
+/** Legs from standing to crouched and back, 1/s. */
+const LEGS_RATE = 4.5;
 
 /** Rate of sinking for an airspeed, m/s: least when slow, much when fast. */
 export function sinkAt(speed: number): number {
@@ -77,6 +86,25 @@ export function under(m: Mountain, p: Vec3, v: Vec3): Vec3 {
   return unit([-(rise * c - tilt * s), -(rise * s + tilt * c), 1]);
 }
 
+const stretched = (b: Body, i: Input): number => {
+  const d = Math.max(0, i.pace) - b.legs;
+  return b.legs + Math.sign(d) * Math.min(Math.abs(d), LEGS_RATE * DT);
+};
+/** Pressure under the feet, m/s²: more in a hollow, less over a crest; G on an even slope. */
+export function loadAt(m: Mountain, p: Vec3, v: Vec3): number {
+  const flat = Math.hypot(v[0], v[1]);
+  if (flat < 2) return G;
+  const e = 5;
+  const [c, s] = [(v[0] / flat) * e, (v[1] / flat) * e];
+  const bend = (m.height(p[0] + c, p[1] + s) + m.height(p[0] - c, p[1] - s) - 2 * m.height(p[0], p[1])) / (e * e);
+  return clamp(G + bend * flat * flat, 0, 45);
+}
+/**
+ * Work of the legs: standing up against more pressure than usual gives speed, crouching under it costs; where it is light it is the
+ * other way round. m/s for a change of `up` in the legs.
+ */
+export const pump = (load: number, up: number, speed: number): number => (PUMP * load * LEG * up) / Math.max(6, speed);
+
 function ride(m: Mountain, gear: Gear, b: Body, i: Input): Body {
   const [x, y] = b.p;
   const n = under(m, b.p, b.v);
@@ -85,8 +113,9 @@ function ride(m: Mountain, gear: Gear, b: Body, i: Input): Body {
   const lean = b.lean + (i.steer - b.lean) * Math.min(1, gear.edge * DT);
   let v = along(b.v, [n[0] * n[2], n[1] * n[2], n[2] * n[2] - 1], G * DT);
   const speed = length(v);
+  const load = loadAt(m, b.p, b.v);
   // The edge draws a bend as tight as the snow holds; crouched it is wider.
-  const rate = lean * Math.min(gear.turn, (grip * G) / Math.max(4, speed)) * (i.pace > 0 ? 1 - 0.3 * i.pace : 1);
+  const rate = lean * Math.min(gear.turn, (grip * G * Math.sqrt(clamp(load / G, 0.5, 2))) / Math.max(4, speed)) * (i.pace > 0 ? 1 - 0.3 * i.pace : 1);
   let h = wrap(b.h + rate * DT);
   // Slow and pointing uphill, the tips swing down by themselves.
   if (speed < 4) h = wrap(h + wrap(Math.atan2(n[1], n[0]) - h) * Math.min(1, 0.8 * DT * (4 - speed)));
@@ -99,10 +128,18 @@ function ride(m: Mountain, gear: Gear, b: Body, i: Input): Body {
   let slow = FRICTION * G * (1 - 0.6 * snow.ice) + drag * speed * speed + gear.sink * powder * speed;
   if (i.pace < 0) slow -= i.pace * 7 * (1 - 0.6 * snow.ice);
   forward = Math.sign(forward) * Math.max(0, Math.abs(forward) - slow * DT);
+  const legs = stretched(b, i);
+  const up = b.legs - legs;
+  // A bend presses, too: standing up on its way out is what racers do.
+  const pressed = Math.hypot(load, rate * speed);
+  // Only what differs from an even slope counts: crouching there costs nothing, standing up gives nothing.
+  const won = pump(pressed - G, up, forward);
+  if (forward > 2) forward += won;
+  const swing = up < 0 && b.legs === 0 ? won : b.swing + won;
   // On flat snow it pushes itself along, so that nobody is ever stuck.
   if (forward < gear.push && i.pace >= 0) forward += 3 * DT;
   v = add(scale(f, forward), scale(l, side));
-  return { ...b, v, h, lean };
+  return { ...b, v, h, lean, legs, swing };
 }
 
 function fall(gear: Gear, b: Body, i: Input): Body {
@@ -113,7 +150,7 @@ function fall(gear: Gear, b: Body, i: Input): Body {
   const [c, s] = flat > 1 ? [b.v[0] / flat, b.v[1] / flat] : [1, 0];
   const v: Vec3 = [b.v[0] - s * push, b.v[1] + c * push, b.v[2] - G * DT];
   const k = 1 - 0.0025 * length(v) * DT;
-  return { ...b, v: scale(v, k), h: wrap(b.h + wrap(Math.atan2(v[1], v[0]) - b.h) * Math.min(1, 3 * DT)), lean };
+  return { ...b, v: scale(v, k), h: wrap(b.h + wrap(Math.atan2(v[1], v[0]) - b.h) * Math.min(1, 3 * DT)), lean, legs: stretched(b, i) };
 }
 
 function glide(m: Mountain, b: Body, i: Input, wind: Vec3): Body {
@@ -125,25 +162,30 @@ function glide(m: Mountain, b: Body, i: Input, wind: Vec3): Body {
   const h = wrap(b.h + ((G * Math.tan(bank) * 1.35) / Math.max(8, speed)) * DT);
   const change = (speedFor(i.pace) - speed) * Math.min(1, 1.15 * DT);
   // Speed given away carries for a moment: that is how one lands softly. Speeding up costs height.
-  const carry = clamp((-speed * change) / DT / G, -5, 6.5) * 0.62;
-  const want = -sinkAt(speed) / Math.cos(bank) ** 1.5 + carry + m.lift(b.p) + wind[2];
+  const carry = clamp((-speed * change) / DT / G, -14, 14) * 0.8;
+  // Close to the ground the air carries better.
+  const cushion = 1 - 0.26 * clamp(1 - heightOver(m, b) / CUSHION, 0, 1);
+  const want = (-sinkAt(speed) * cushion) / Math.cos(bank) ** 1.5 + carry + m.lift(b.p) + wind[2];
   const next = speed + change;
   const side = Math.min(1, 3.2 * DT);
   // Where it still slides sideways, it follows its nose within a moment.
   const [wx, wy] = [mix(air[0] / speed, Math.cos(h), side), mix(air[1] / speed, Math.sin(h), side)];
   const k = next / Math.max(0.2, Math.hypot(wx, wy));
   const [vx, vy] = [wx * k, wy * k];
-  return { ...b, h, lean, v: [vx + wind[0], vy + wind[1], b.v[2] + (want - b.v[2]) * Math.min(1, 3 * DT)] };
+  return { ...b, h, lean, legs: 0, swing: 0, v: [vx + wind[0], vy + wind[1], b.v[2] + (want - b.v[2]) * Math.min(1, 3 * DT)] };
 }
 
+/** Below this height the glider rides on a cushion of air, m. */
+export const CUSHION = 6;
+
 /** Beyond this distance from the way the valley's wind leads back, m. */
-export const edgeAt = (m: Mountain, x: number): number => m.half(x) + 58;
+export const edgeAt = (m: Mountain, x: number, u = -1): number => m.half(x, u) + 58;
 
 /** One tick. `wind` acts on the glider only. */
 export function move(m: Mountain, gear: Gear, from: Body, i: Input, wind: Vec3 = [0, 0, 0]): Moved {
   let b = from.ground ? ride(m, gear, from, i) : from.wing ? glide(m, from, i, wind) : fall(gear, from, i);
   const u = b.p[1] - m.centre(b.p[0]);
-  const over = Math.abs(u) - edgeAt(m, b.p[0]);
+  const over = Math.abs(u) - edgeAt(m, b.p[0], u);
   if (over > 0) b = { ...b, v: [b.v[0], b.v[1] - Math.sign(u) * Math.min(14, 2 + over) * DT * 1.6, b.v[2]] };
   if (b.p[0] < -60 && b.v[0] < 0) b = { ...b, v: [b.v[0] + 12 * DT, b.v[1], b.v[2]] };
 

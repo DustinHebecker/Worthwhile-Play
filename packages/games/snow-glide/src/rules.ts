@@ -8,7 +8,7 @@ import { MOUNTAIN_IDS, mountainOf, type MountainId } from './mountains';
 import { DT, heightOver, HZ, HARD, impact, MIDDLE, move, type Body, type Hit, type Input } from './physics';
 import { drive } from './pilot';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 export const MODES = ['timed', 'journey'] as const;
 export type Mode = (typeof MODES)[number];
 export const HELPS = ['guided', 'free'] as const;
@@ -70,7 +70,7 @@ export interface RunOptions {
 const standing = (m: Mountain, x: number, u: number, speed = 0): Body => {
   const y = m.centre(x) + u;
   const h = Math.atan2(m.centre(x + 5) - m.centre(x), 5);
-  return { p: [x, y, m.height(x, y)], v: [Math.cos(h) * speed, Math.sin(h) * speed, 0], h, lean: 0, ground: true, wing: false, since: 0 };
+  return { p: [x, y, m.height(x, y)], v: [Math.cos(h) * speed, Math.sin(h) * speed, 0], h, lean: 0, ground: true, wing: false, legs: 0, swing: 0, since: 0 };
 };
 export function newRun(o: RunOptions): RunState {
   const mountain = o.mountain ?? 'lights';
@@ -97,8 +97,8 @@ export function deedOf(s: RunState): Deed {
 
 /** A free place near the way, where a figure goes on after a mishap. */
 export function freeSpot(m: Mountain, x: number, u: number): number {
-  const wide = m.half(x) - 2;
-  const from = clamp(u, -wide, wide);
+  const [low, high] = [2 - m.half(x, -1), m.half(x, 1) - 2];
+  const from = clamp(u, low, high);
   const free = (v: number): boolean => {
     for (let s = 0; s <= 14; s += 2) {
       const y = m.centre(x + s) + v;
@@ -107,7 +107,7 @@ export function freeSpot(m: Mountain, x: number, u: number): number {
     }
     return true;
   };
-  for (let k = 0; k <= wide * 2; k += 1) for (const v of [from + k, from - k]) if (Math.abs(v) <= wide && free(v)) return v;
+  for (let k = 0; k <= high - low; k += 1) for (const v of [from + k, from - k]) if (v >= low && v <= high && free(v)) return v;
   return m.lane(x);
 }
 
@@ -173,7 +173,13 @@ export const isDown = (s: RunState): boolean => s.lit.length === mountainOf(s.mo
 /* ---------- Saves ---------- */
 const num = (v: unknown, limit = 1e5): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
 const vec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((x) => num(x));
-const isBody = (b: unknown): b is Body => isRecord(b) && vec(b.p) && vec(b.v) && num(b.h, 4) && num(b.lean, 1.001) && typeof b.ground === 'boolean' && typeof b.wing === 'boolean' && !(b.ground && b.wing) && isInt(b.since, 0);
+const isBody = (b: unknown): b is Body => isRecord(b) && vec(b.p) && vec(b.v) && num(b.h, 4) && num(b.lean, 1.001) && typeof b.ground === 'boolean' && typeof b.wing === 'boolean' && !(b.ground && b.wing) && num(b.legs, 1.001) && b.legs >= 0 && num(b.swing) && isInt(b.since, 0);
+/** Version 1 knew nothing of legs: they stand. Everything else goes on as it was. */
+export function migrateState(old: unknown, from: number): RunState | undefined {
+  if (from !== 1 || !isRecord(old) || old.v !== 1 || !isRecord(old.body)) return undefined;
+  const next = { ...old, v: STATE_VERSION, body: { ...old.body, legs: 0, swing: 0 } };
+  return isValidState(next) ? next : undefined;
+}
 export function isValidState(s: unknown): s is RunState {
   if (!isRecord(s) || s.v !== STATE_VERSION || !isUint32(s.seed)) return false;
   if (!isOneOf(s.mountain, MOUNTAIN_IDS) || !isOneOf(s.mode, MODES) || !isOneOf(s.gear, GEAR_IDS) || !isOneOf(s.figure, FIGURE_IDS) || !isOneOf(s.help, HELPS) || !isOneOf(s.phase, PHASES)) return false;

@@ -33,7 +33,7 @@ function blocked(m: Mountain, b: Body, x: number, u: number, room: number, fall:
         if (d < room) bad += (room - d) * (2 - s / far);
       }
     }
-    if (b.wing && Math.abs(qu) > m.half(qx) - 4 && pz - s * fall < m.height(qx, qy) + 1) bad += 4;
+    if (b.wing && Math.abs(qu) > m.half(qx, qu) - 4 && pz - s * fall < m.height(qx, qy) + 1) bad += 4;
   }
   return bad;
 }
@@ -41,10 +41,9 @@ function blocked(m: Mountain, b: Body, x: number, u: number, room: number, fall:
 /** Stick towards a good way. */
 export function steerFor(m: Mountain, b: Body, offset = 0): number {
   const speed = length([b.v[0], b.v[1], 0]);
-  const ahead = b.wing ? 14 + speed * 1.7 : 6 + speed * 0.95;
+  const ahead = (b.wing ? 14 + speed * 1.7 : 6 + speed * 0.95) / m.stretch(b.p[0]) ** 1.5;
   const x = b.p[0] + ahead;
   const wanted = m.lane(x) + offset;
-  const wide = m.half(x) - (b.wing ? 8 : 1.5);
   const step = b.wing ? 4 : 1.6;
   let best = wanted;
   let least = Infinity;
@@ -52,7 +51,7 @@ export function steerFor(m: Mountain, b: Body, offset = 0): number {
   for (let i = 0; i <= 20; i++) {
     const k = (i % 2 ? -1 : 1) * Math.ceil(i / 2);
     const u = wanted + k * step;
-    if (Math.abs(u) > wide) continue;
+    if (Math.abs(u) > m.half(x, u) - (b.wing ? 8 : 1.5)) continue;
     const detour = Math.abs(k * step) * 0.22;
     if (detour >= least) continue;
     const cost = detour + blocked(m, b, x, u, b.wing ? ROOM_WING : ROOM, 0.19, (least - detour) / 6) * 6;
@@ -77,7 +76,7 @@ function dodge(m: Mountain, b: Body): number {
   return 0;
 }
 
-/** Bar or brake under the glider so that it comes down on the landing field. */
+/** Bar or brake under the glider so that it comes down where the snow is steeper again. */
 export function paceFor(m: Mountain, b: Body): number {
   const field = m.def.fields.find(([, to]) => to > b.p[0]);
   const high = heightOver(m, b);

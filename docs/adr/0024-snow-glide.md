@@ -31,3 +31,9 @@ any tick, also in the middle of a change. RC-Racer (ADR 0022) drives in the plan
 − No overhangs in the ground: tunnels, caves and bridges are solids on top of it (planned for the ruins and the glacier).
 − The way cannot turn back; a mountain with hairpins would need another ground.
 − Saves are exact on the same browser engine only (`Math.sin`), as in ADR 0022.
+
+## Amendment (2026-12-28): six mountains, themes, legs
+- `themes.ts` separates what a mountain is made of from its shape. Rules know groomed, loose and slippery ground only.
+- Widths may be measured across the way (`bends`), sides may differ (`left`), and a chasm (`trench`) or rollers (`waves`) belong to the height function, so
+  physics, picture and tests still ask the same function.
+- `Body` gained `legs` and `swing` (state version 2, `migrateState`).
