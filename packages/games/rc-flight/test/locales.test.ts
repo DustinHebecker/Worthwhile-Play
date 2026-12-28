@@ -22,7 +22,7 @@ describe.each(SUPPORTED_LOCALES)('texts in %s', (locale) => {
     for (const key of ['hud.height', 'hud.throttle', 'hud.gate', 'hud.tank', 'hud.deck']) expect(all[key], key).not.toMatch(/\} (?:m|м|م|मी|%)(?!\p{L})/u);
   });
   it('name the letter keys that work', () => {
-    for (const key of ['W/S', 'A/D', 'C', 'E', 'G', 'H', 'M', 'P']) expect(all['ready.keys']).toMatch(new RegExp(`· ${key}[ :：]`));
+    for (const key of ['W/S', 'A/D', 'C', 'E', 'G', 'H', 'M', 'P']) expect(all['ready.keys']).toMatch(new RegExp(`· ${key}[\\s:：]`));
   });
   it.skipIf(locale === 'en')('are translated: no whole sentence is left in English', () => {
     for (const [key, text] of Object.entries(all)) if (plain(english[key]!).split(' ').length > 3) expect(plain(text), key).not.toBe(plain(english[key]!));
