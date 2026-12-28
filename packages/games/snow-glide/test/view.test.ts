@@ -129,6 +129,23 @@ describe('view', () => {
     m.frames(600);
     expect(m.instance.serialize().phase).toBe('finished');
   });
+  it('fills the screen if the option says so; leaving by the button counts for this run only', () => {
+    const m = mount();
+    m.ctx.preferences.set('fullscreen', 'on');
+    m.instance.newGame({ seed: 4 });
+    const full = () => m.q('stage')!.classList.contains('is-full');
+    m.q('start')!.click();
+    expect(full()).toBe(true);
+    m.q('fullscreen')!.click();
+    m.key('keydown', 'p');
+    m.q('continue-run')!.click();
+    expect(full()).toBe(false);
+    expect(m.ctx.preferences.get('fullscreen')).toBe('on');
+    m.key('keydown', 'p');
+    m.q('end-run')!.click();
+    m.q('again')!.click();
+    expect(full()).toBe(true);
+  });
   it('writes clocks', () => {
     expect([formatClock(0), formatClock(90), formatClock(3661)]).toEqual(['0:00.00', '0:01.50', '1:01.02']);
   });

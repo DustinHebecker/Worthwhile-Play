@@ -163,7 +163,8 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   };
   const pauseIcon = icon('pause', '❚❚', t('button.pause'), () => pauseRun());
   const fullIcon = icon('fullscreen', '⛶', t('button.fullscreen'), () => {
-    context.preferences?.set('fullscreen', full.active ? 'off' : 'on');
+    // The button counts for this run only; the menu's option stays.
+    small = full.active;
     if (full.active) full.leave();
     else full.enter();
   });
@@ -172,9 +173,14 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     const label = t(active ? 'button.exitFullscreen' : 'button.fullscreen');
     fullIcon.setAttribute('aria-label', label);
     fullIcon.title = label;
-    if (byBrowser) pauseRun();
+    if (byBrowser) {
+      small = true;
+      pauseRun();
+    }
     fit();
   });
+  /** The player left the full screen during this run. */
+  let small = false;
   const wantsFull = (): boolean => {
     const wish = context.preferences?.get('fullscreen');
     return coarse() ? wish !== 'off' : wish === 'on';
@@ -413,6 +419,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   /* ---------- Actions ---------- */
   /** From the menu to the top. By touch the picture fills the screen and waits for a tap: the phone is turned first. */
   function begin(): void {
+    small = false;
     if (wantsFull()) full.enter();
     show(state, { menu: false });
     if (!coarse()) go();
@@ -439,7 +446,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   }
   function unpause(): void {
     if (!paused) return;
-    if (wantsFull()) full.enter();
+    if (wantsFull() && !small) full.enter();
     paused = restored = false;
     // Hands and eyes need a moment before it goes on at speed.
     if (state.phase !== 'countdown') resumeIn = RESUME_SECONDS;
