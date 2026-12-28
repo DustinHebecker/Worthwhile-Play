@@ -87,6 +87,16 @@ export function moverAt(def: MoverDef, tick: number): MoverPart[] {
   });
 }
 
+/** How steep the bend is that a swinging thing follows, where it is at (x, y): its rise along its line, rad. */
+export function steepness(def: MoverDef, x: number, y: number): number {
+  const { total, points } = lineOf(def);
+  const [a, b] = [points[0] as Vec2, points[points.length - 1] as Vec2];
+  if (!def.swing || total <= 0) return 0;
+  // It hangs lowest in the middle and rises with the square of the way from there.
+  const past = ((x - (a[0] + b[0]) / 2) * (b[0] - a[0]) + (y - (a[1] + b[1]) / 2) * (b[1] - a[1])) / total;
+  return Math.atan((8 * def.swing * past) / (total * total));
+}
+
 /** So high above a car's wheels something passes over it, m. */
 const CLEAR = 0.3;
 /** Share of the closing speed that comes back from a moving thing. */
