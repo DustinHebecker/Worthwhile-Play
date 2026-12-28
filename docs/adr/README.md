@@ -24,3 +24,4 @@ Short, durable records of decisions that are not obvious from the code. New ADR:
 | [0021](0021-mutation-budget.md) | Mutation-testing budget: changed lines on PRs, a rotating weekly sample, full runs on demand |
 | [0022](0022-rc-racing.md) | RC-Racer: three.js in the game chunk, own arcade physics, tracks as data |
 | [0023](0023-rc-flight.md) | RC Flyer: own flight model, places as solids with distances, shared `@wp/scene3d` |
+| [0024](0024-snow-glide.md) | Snow glide: one body for riding, falling and gliding; the mountain as a function of the way |
