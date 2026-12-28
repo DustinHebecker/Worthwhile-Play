@@ -227,6 +227,9 @@ importers:
       '@wp/game-slitherlink':
         specifier: workspace:*
         version: link:../../packages/games/slitherlink
+      '@wp/game-snow-glide':
+        specifier: workspace:*
+        version: link:../../packages/games/snow-glide
       '@wp/game-sokoban':
         specifier: workspace:*
         version: link:../../packages/games/sokoban

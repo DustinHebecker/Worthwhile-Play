@@ -20,6 +20,8 @@ SCRATCH=${SCRATCH:-/tmp/wp-orch}
 W=$SCRATCH/publish-wt
 mkdir -p "$SCRATCH"
 cd "$REPO"
+# Only HEAD is published: anything uncommitted would be left out without a word.
+if [ -n "$(git status --porcelain)" ]; then echo "ABORT: uncommitted changes, commit them first:"; git status --short; exit 1; fi
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 git fetch -q origin main
 rm -rf "$W"; git worktree prune
