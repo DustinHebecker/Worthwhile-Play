@@ -48,6 +48,7 @@ import {
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
+import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
@@ -78,7 +79,7 @@ export function environmentOf(id: TrackId): Environment {
   return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
 }
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
 export const LAP_CHOICES = [3, 5, 8] as const;
@@ -119,6 +120,8 @@ export interface CarState extends CarBody {
   way?: number;
   /** Inside a looping. */
   loop?: LoopRide;
+  /** Drifting: ticks it goes on without steering. */
+  drift?: number;
 }
 
 export interface RaceState {
@@ -253,10 +256,10 @@ export function newRace(options: RaceOptions): RaceState {
 /** The player's car. */
 export const playerOf = (state: RaceState): CarState => state.cars[0] as CarState;
 
-/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes; brake and steering together make a slide. */
+/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes; on the earlier layouts brake and steering together make a slide (`drift.ts` elsewhere). */
 export function assisted(state: RaceState, input: DriveInput): DriveInput {
   const car = playerOf(state);
-  if (wantsDrift(car, input)) return { ...input, drift: true };
+  if (!trackById(state.track).paced && wantsDrift(car, input)) return { ...input, drift: true };
   if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
   const spec = specOf(state, 0);
   return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(trackOn(trackById(state.track), car.way), car.x, car.y, windowOf(trackOn(trackById(state.track), car.way), car.nextGate))), input.steer) };
@@ -325,6 +328,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
     const track = on[i] as CompiledTrack;
+    if (c.loop || (c.out ?? 0) > 0 || c.tip) delete c.drift;
     if (c.loop) return;
     if ((c.out ?? 0) > 0 || c.tip) {
       // Lying there or rolling over: nothing to steer, it slides to a stop.
@@ -352,6 +356,9 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (used.oil) oil = [...oil, { ...used.oil, ...g }];
       if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g, ...(c.way ? { way: c.way } : {}) }];
     }
+    const drifts = i === 0 && !rolling && track.paced && c.boost.spin === 0 ? (airborne(c.boost) ? (c.drift ?? 0) : driftOn(c, input, c.drift ?? 0)) : 0;
+    if (drifts > 0) c.drift = drifts;
+    else delete c.drift;
     if (airborne(c.boost) && c.boost.spin === 0) return;
     // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
     const [gx, gy] = groundVelocity(track, c.x, c.y, part);
@@ -359,7 +366,10 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
     const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part)), c.boost);
-    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced));
+    const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
+    // The automatic throttle keeps its foot down in a drift.
+    if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);
+    else drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, mods);
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
     if (track.hilly) {
@@ -813,6 +823,7 @@ function validCar(p: unknown, track: CompiledTrack, laps: number, tick: number, 
   if (!finite(p.x) || !finite(p.y) || p.x < b.minX - EDGE || p.x > b.maxX + EDGE || p.y < b.minY - EDGE || p.y > b.maxY + EDGE) return false;
   if ((p.out !== undefined && (!int(p.out, -BACK_TICKS, OUT_TICKS) || p.out === 0)) || (p.tip !== undefined && !int(p.tip, 1, TIP_TICKS)) || (p.falls !== undefined && !int(p.falls, 1, 1000))) return false;
   if (p.way !== undefined && !int(p.way, 1, track.ways.length)) return false;
+  if (p.drift !== undefined && !(isPlayer && track.paced && int(p.drift, 1, DRIFT_TICKS))) return false;
   if (p.loop !== undefined && !validRide(p.loop, typeof p.way === 'number' ? trackOn(track, p.way) : track)) return false;
   if (!finite(p.h, 4) || !finite(p.vx, 100) || !finite(p.vy, 100) || !finite(p.w, 100)) return false;
   if (!finite(p.lane, MAX_LANE) || (isPlayer && p.lane !== 0)) return false;
@@ -871,14 +882,14 @@ export function isValidState(value: unknown): value is RaceState {
 }
 
 /**
- * Older saves → version 6. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
+ * Older saves → version 7. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
  * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts;
  * version 4 (R7–R22) only lacks what may be absent: rockets that follow the road and the time after a hit.
- * Version 5 (R24–R29) only lacks rides through a loop. Each continues exactly as it was.
+ * Version 5 (R24–R29) only lacks rides through a loop, version 6 (R30) drifts that go on. Each continues exactly as it was.
  */
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
-    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4, 5] as const)) return undefined;
+    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4, 5, 6] as const)) return undefined;
     let s: Record<string, unknown> = state;
     if (fromVersion === 1) {
       if (!isObj(state.player)) return undefined;

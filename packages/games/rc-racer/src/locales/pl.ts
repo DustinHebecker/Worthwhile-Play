@@ -162,7 +162,7 @@ export const pl: Catalogue = {
   'ready.start': 'Start',
   'ready.keys': 'Strzałki lub WASD: jazda · Spacja: dopalacz · P: pauza · C: zmiana widoku · M: dźwięk',
   'ready.touch': 'Lewa połowa: w lewo · prawa połowa: w prawo · dolna krawędź: hamulec · auto przyspiesza samo',
-  'ready.drift': 'Hamuj podczas skręcania, aby wejść w poślizg.',
+  'ready.drift': 'Przyhamuj krótko podczas skręcania: auto ślizga się, dopóki skręcasz.',
   'ready.turn': 'Obróć telefon poziomo, aby widzieć więcej toru.',
   'countdown.go': 'Start!',
   'paused.title': 'Pauza',

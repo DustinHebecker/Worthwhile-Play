@@ -162,7 +162,7 @@ export const es: Catalogue = {
   'ready.start': 'Empezar',
   'ready.keys': 'Flechas o WASD: conducir · Espacio: potenciador · P: pausa · C: cambiar vista · M: sonido',
   'ready.touch': 'Mitad izquierda: girar a la izquierda · mitad derecha: girar a la derecha · borde inferior: frenar · el coche acelera solo',
-  'ready.drift': 'Frena mientras giras para derrapar.',
+  'ready.drift': 'Toca el freno mientras giras: el coche derrapa mientras sigas girando.',
   'ready.turn': 'Gira el teléfono en horizontal para ver más pista.',
   'countdown.go': '¡Ya!',
   'paused.title': 'En pausa',

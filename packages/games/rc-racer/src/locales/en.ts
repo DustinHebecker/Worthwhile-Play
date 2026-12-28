@@ -162,7 +162,7 @@ export const en = {
   'ready.start': 'Start',
   'ready.keys': 'Arrows or WASD: drive · Space: booster · P: pause · C: change view · M: sound',
   'ready.touch': 'Left half: steer left · right half: steer right · bottom edge: brake · the car accelerates by itself',
-  'ready.drift': 'Brake while steering to drift.',
+  'ready.drift': 'Tap the brake while steering: the car drifts for as long as you steer.',
   'ready.turn': 'Turn the phone sideways to see more of the track.',
   'countdown.go': 'Go!',
   'paused.title': 'Paused',

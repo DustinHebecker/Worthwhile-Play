@@ -162,7 +162,7 @@ export const tr: Catalogue = {
   'ready.start': 'Başla',
   'ready.keys': 'Oklar veya WASD: sür · Boşluk: güçlendirici · P: duraklat · C: görünümü değiştir · M: ses',
   'ready.touch': 'Sol yarı: sola · sağ yarı: sağa · alt kenar: fren · araba kendiliğinden hızlanır',
-  'ready.drift': 'Dönerken fren yaparsan araba kayar.',
+  'ready.drift': 'Dönerken frene kısaca dokun: araba sen döndükçe kayar.',
   'ready.turn': 'Pistin daha fazlasını görmek için telefonu yan çevir.',
   'countdown.go': 'Başla!',
   'paused.title': 'Duraklatıldı',
