@@ -69,7 +69,7 @@ export const GARDEN: Environment = {
       movers: [
         { path: circle(4.4), loop: true, period: 430, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },
         { path: circle(4.4), loop: true, period: 430, phase: 215, parts: [{ back: 0, radius: 0.85 }], soft: 'water' },
-        { path: [[6, 8.2], [6.4, 13.6]], period: 1500, parts: [{ back: 0, radius: 0.36 }] }
+        { path: [[30, 13], [34, 13.4]], period: 1500, parts: [{ back: 0, radius: 0.36 }] }
       ],
       pads: [[[15, 3.6], 'turbo', 'rocket', 'oil'], [[32, 15.4], 'spikes', 'turbo', 'rocket'], [[17, 21], 'tape', 'spring', 'turbo'], [[3.8, 7.6], 'fan', 'oil', 'bumper']],
       ways: [

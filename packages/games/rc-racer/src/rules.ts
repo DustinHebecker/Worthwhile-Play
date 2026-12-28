@@ -48,8 +48,9 @@ import {
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
 import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
+import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
-import { BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
+import { CUT, BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
@@ -78,7 +79,7 @@ export function environmentOf(id: TrackId): Environment {
   return ENVIRONMENTS.find((e) => e.tracks.some((t) => t.id === id)) ?? (ENVIRONMENTS[0] as Environment);
 }
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 /** Countdown before the start, in ticks (3 s). Not a pressure timer: it only runs after the player presses start. */
 export const COUNTDOWN_TICKS = 3 * HZ;
 export const LAP_CHOICES = [3, 5, 8] as const;
@@ -119,6 +120,8 @@ export interface CarState extends CarBody {
   way?: number;
   /** Inside a looping. */
   loop?: LoopRide;
+  /** Drifting: ticks it goes on without steering. */
+  drift?: number;
 }
 
 export interface RaceState {
@@ -253,10 +256,10 @@ export function newRace(options: RaceOptions): RaceState {
 /** The player's car. */
 export const playerOf = (state: RaceState): CarState => state.cars[0] as CarState;
 
-/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes; brake and steering together make a slide. */
+/** The input the simulation sees after assists: with automatic throttle the car minds the gas unless the player brakes; on the earlier layouts brake and steering together make a slide (`drift.ts` elsewhere). */
 export function assisted(state: RaceState, input: DriveInput): DriveInput {
   const car = playerOf(state);
-  if (wantsDrift(car, input)) return { ...input, drift: true };
+  if (!trackById(state.track).paced && wantsDrift(car, input)) return { ...input, drift: true };
   if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
   const spec = specOf(state, 0);
   return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(trackOn(trackById(state.track), car.way), car.x, car.y, windowOf(trackOn(trackById(state.track), car.way), car.nextGate))), input.steer) };
@@ -325,6 +328,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     const spec = specs[i] as TunedSpec;
     const part = parts[i];
     const track = on[i] as CompiledTrack;
+    if (c.loop || (c.out ?? 0) > 0 || c.tip) delete c.drift;
     if (c.loop) return;
     if ((c.out ?? 0) > 0 || c.tip) {
       // Lying there or rolling over: nothing to steer, it slides to a stop.
@@ -352,6 +356,9 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (used.oil) oil = [...oil, { ...used.oil, ...g }];
       if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g, ...(c.way ? { way: c.way } : {}) }];
     }
+    const drifts = i === 0 && !rolling && track.paced && c.boost.spin === 0 ? (airborne(c.boost) ? (c.drift ?? 0) : driftOn(c, input, c.drift ?? 0)) : 0;
+    if (drifts > 0) c.drift = drifts;
+    else delete c.drift;
     if (airborne(c.boost) && c.boost.spin === 0) return;
     // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
     const [gx, gy] = groundVelocity(track, c.x, c.y, part);
@@ -359,7 +366,10 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
     const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part)), c.boost);
-    drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced));
+    const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
+    // The automatic throttle keeps its foot down in a drift.
+    if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);
+    else drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, mods);
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
     if (track.hilly) {
@@ -435,10 +445,12 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (way === (c.way ?? 0)) return;
       if (way) {
         c.way = way;
-        // A gate at its mouth can lie where the car was still on the road: it counts as passed.
-        const { track: own, from, to } = track.ways[way - 1] as CompiledTrack['ways'][number];
-        const next = gateAfter(own, nearestSample(own, c.x, c.y, [from, to - from]));
-        if (c.lap > 0 && c.nextGate !== 0 && next > c.nextGate) c.nextGate = next;
+        // A gate at its mouth can lie where the car was still on the road: it counts as passed (a second one: `flewPast`). Never more than what lies right there:
+        // who drives backwards comes in at the other end, or with gates still to go.
+        const { track: own, from, to, mouth } = track.ways[way - 1] as CompiledTrack['ways'][number];
+        const here = nearestSample(own, c.x, c.y, [from, to - from]);
+        const due = own.gateSample[c.nextGate] as number;
+        if (c.lap > 0 && c.nextGate !== 0 && here < mouth + MOUTH && due >= from - MOUTH && due <= here) c.nextGate = Math.min(gateAfter(own, here) || c.nextGate, c.nextGate + 1);
       } else delete c.way;
       on[i] = trackOn(track, way);
       parts[i] = windowOf(on[i], c.nextGate);
@@ -641,6 +653,9 @@ function flewPast(track: CompiledTrack, c: CarState): boolean {
   return past >= 2 && past < (c.way ? 40 : 12) && whereIs(track, c.x, c.y, part).place === 'road';
 }
 
+/** So many samples (0.1 m) before and behind it the mouth of another way still counts as one. */
+const MOUTH = 12;
+
 /** The gate a car at this sample passes next. */
 function gateAfter(track: CompiledTrack, sample: number): number {
   const g = track.gateSample.findIndex((s) => s > sample);
@@ -655,6 +670,9 @@ function sameLayer(track: CompiledTrack, car: CarState, o: { readonly x: number;
   if (!track.windows || o.g === undefined) return true;
   return Math.abs(heightAt(track, car.x, car.y, windowOf(track, car.nextGate)) - heightAt(track, o.x, o.y, windowOf(track, o.g))) < LAYER;
 }
+
+/** Does a sample lie in a part of a track with `m` samples? */
+const within = ([from, count]: Window, sample: number, m: number): boolean => (((sample - from) % m) + m) % m < count;
 
 /** So many samples before a fork a car starts again. */
 const BEFORE_FORK = 12;
@@ -671,7 +689,10 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
     // The line counts as the end of the lap here: whoever has only that gate left passes those behind the fork again, too.
     const g = (main.gateSample[c.nextGate] as number) || main.centre.length;
     if (g > leaves) c.nextGate = gateAfter(main, leaves);
-    putDown(main, c, leaves - BEFORE_FORK);
+    // Who came in backwards at its end has its next gate elsewhere: back there.
+    const near = windowOf(main, c.nextGate);
+    if (main.paced && near && !within(near, leaves - BEFORE_FORK, main.centre.length)) setBack(main, c, near, false, main.gateSample[c.nextGate]);
+    else putDown(main, c, leaves - BEFORE_FORK);
     delete c.way;
     c.boost = { ...NO_BOOST, held: c.boost.held };
     c.out = -BACK_TICKS;
@@ -681,10 +702,10 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
   if (c.out === 1) {
     const over = (c.falls ?? 0) >= MAX_FALLS;
     const i = setBack(track, c, part, over, track.gateSample[c.nextGate]);
-    // Set down behind a gap with a gate in it: that gate counts as passed.
-    if (over && !(c.nextGate === 0 && c.lap === 0)) {
+    // Set down behind a gap with a gate in it: that gate counts as passed. (The line has to be driven over.)
+    if (over && c.nextGate !== 0) {
       const m = track.centre.length;
-      if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < 60 && c.nextGate !== 0) c.nextGate = gateAfter(track, i);
+      if ((((i - (track.gateSample[c.nextGate] as number)) % m) + m) % m < (track.paced ? m / 4 : 60)) c.nextGate = gateAfter(track, i);
     }
     // Set back to the run-up of a loop: the gates it flew past on the way are before it again.
     const next = atRunUp(track, i) ? gateAfter(track, i) : 0;
@@ -718,6 +739,8 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
 function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, part: Window | undefined, level: number): boolean {
   if (c.lap === 0 || c.nextGate === 0) return false;
   const from = c.way ? (main.ways[c.way - 1] as CompiledTrack['ways'][number]).leaves : nearestSample(track, c.x, c.y, part);
+  // Not for who has driven backwards past gates it has still to come to.
+  if (from > (main.gateSample[c.nextGate] as number) + CUT) return false;
   const height = level + c.boost.z;
   const to = landsAhead(main, c.x, c.y, height, from);
   if (!to) return false;
@@ -813,6 +836,7 @@ function validCar(p: unknown, track: CompiledTrack, laps: number, tick: number, 
   if (!finite(p.x) || !finite(p.y) || p.x < b.minX - EDGE || p.x > b.maxX + EDGE || p.y < b.minY - EDGE || p.y > b.maxY + EDGE) return false;
   if ((p.out !== undefined && (!int(p.out, -BACK_TICKS, OUT_TICKS) || p.out === 0)) || (p.tip !== undefined && !int(p.tip, 1, TIP_TICKS)) || (p.falls !== undefined && !int(p.falls, 1, 1000))) return false;
   if (p.way !== undefined && !int(p.way, 1, track.ways.length)) return false;
+  if (p.drift !== undefined && !(isPlayer && track.paced && int(p.drift, 1, DRIFT_TICKS))) return false;
   if (p.loop !== undefined && !validRide(p.loop, typeof p.way === 'number' ? trackOn(track, p.way) : track)) return false;
   if (!finite(p.h, 4) || !finite(p.vx, 100) || !finite(p.vy, 100) || !finite(p.w, 100)) return false;
   if (!finite(p.lane, MAX_LANE) || (isPlayer && p.lane !== 0)) return false;
@@ -871,14 +895,14 @@ export function isValidState(value: unknown): value is RaceState {
 }
 
 /**
- * Older saves → version 6. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
+ * Older saves → version 7. Version 1 (R1: time trial, one `player`) keeps the R1 track layout its gates refer to;
  * version 2 (R2: no boosters) gains booster fields with boosters off; version 3 (R3–R6: no garage) gets standard parts;
  * version 4 (R7–R22) only lacks what may be absent: rockets that follow the road and the time after a hit.
- * Version 5 (R24–R29) only lacks rides through a loop. Each continues exactly as it was.
+ * Version 5 (R24–R29) only lacks rides through a loop, version 6 (R30) drifts that go on. Each continues exactly as it was.
  */
 export function migrateState(state: unknown, fromVersion: number): RaceState | undefined {
   try {
-    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4, 5] as const)) return undefined;
+    if (!isObj(state) || !isOneOf(fromVersion, [1, 2, 3, 4, 5, 6] as const)) return undefined;
     let s: Record<string, unknown> = state;
     if (fromVersion === 1) {
       if (!isObj(state.player)) return undefined;

@@ -20,11 +20,14 @@ export const at = (id: string, sample: number, off: number, v: number, turn = 0)
   return { x: c[0] - g[1] * off, y: c[1] + g[0] * off, h, vx: Math.cos(h) * v, vy: Math.sin(h) * v, lap: 1, nextGate: Math.max(0, next) };
 };
 
-/** What the reference driver does with the player's car: on the way it is on, minding everything that moves. `way`: the one it wants to take. */
+/**
+ * What the reference driver does with the player's car: on the way it is on, minding everything that moves. `way`: the one it wants to take.
+ * It drives on its tyres' grip like the computer's cars: brake and steering together do not make it drift.
+ */
 export const reference = (r: RaceState, skill: DriverSkill = DEFAULT_SKILL, way?: number): DriveInput => {
   const track = trackById(r.track);
   const c = r.cars[0]!;
-  return autopilot(c, specOf(r, 0), trackOn(track, way ?? c.way), skill, 0, (t) => solidParts(track, r.tick + t));
+  return { ...autopilot(c, specOf(r, 0), trackOn(track, way ?? c.way), skill, 0, (t) => solidParts(track, r.tick + t)), drift: false };
 };
 
 /**

@@ -14,7 +14,7 @@ const MAIZE: readonly BorderItem[] = [
   { shape: 'maize', w: 0.38, d: 0.38, h: 1.25, colours: [0x86ab4c, 0x739c42], often: 1 }
 ];
 /** The tractor goes up the straight on one side and comes back on the other. */
-const LAP: readonly Vec2[] = [[8, 2.6], [31, 2.6], [32.6, 3.6], [32.6, 5.4], [31, 6.4], [8, 6.4], [6.6, 5.4], [6.6, 3.6]];
+const LAP: readonly Vec2[] = [[12, 2.6], [31, 2.6], [32.6, 3.6], [32.6, 5.4], [31, 6.4], [12, 6.4], [10.6, 5.4], [10.6, 3.6]];
 const GREEN = 0x3f7f3a;
 const TRACTOR: readonly Prop[] = [
   { shape: 'box', x: 0.2, y: 0, z: 0.42, w: 1.2, d: 0.5, h: 0.5, colour: GREEN, look: 'gloss' },
@@ -74,7 +74,7 @@ export const FIELD: Environment = {
       pits: [[[28.5, 22.8], [27.1, 22.8]]],
       open: [[[4, 5.4], [36.4, 9], 0], [[36.4, 15], [36.2, 18.4], 0]],
       floors: [[[36.4, 10], [36.4, 12.6], 'mud'], [[4, 14.4], [4.4, 14], 'mud']],
-      movers: [{ path: LAP, loop: true, period: 2900, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
+      movers: [{ path: LAP, loop: true, period: 2480, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
       pads: [[[14, 4.5], 'turbo', 'rocket', 'oil'], [[36.4, 16], 'spikes', 'turbo', 'rocket'], [[16.6, 17.4], 'tape', 'spring', 'turbo'], [[4, 19], 'fan', 'oil', 'bumper']],
       ways: [
         {

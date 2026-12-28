@@ -2,7 +2,7 @@ import { Box3, MeshBasicMaterial, Vector3, type Group, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ENVIRONMENTS } from '../src/environments';
 import { between, createMovers } from '../src/gfx/moving';
-import { moverAt } from '../src/movers';
+import { moverAt, steepness } from '../src/movers';
 import { trackById } from '../src/rules';
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -47,5 +47,35 @@ describe('what moves and the view', () => {
       }
     }
     expect(checked).toBeGreaterThan(12);
+  });
+
+  // Owner, 2026-12-28: "Das Skateboard im Skatepark sieht aus wie ein hoverboard und hat keinen Fahrer".
+  it('leans the skater with the half-pipe: level at the bottom, wheels on the slope at both sides', () => {
+    const env = ENVIRONMENTS.find((e) => e.id === 'skate-park')!;
+    const track = trackById(env.tracks[0]!.id);
+    const [def] = track.movers;
+    const movers = createMovers(track, env.makeshift!.movers!, () => new MeshBasicMaterial());
+    const rider = movers.group.children[0] as Group;
+    const [side, bottom, other] = [0, def!.period / 4, def!.period / 2].map((tick) => {
+      movers.update(tick);
+      const p = moverAt(def!, tick)[0]!;
+      expect(rider.rotation.z).toBeCloseTo(steepness(def!, p.x, p.y), 9);
+      return rider.rotation.z;
+    }) as [number, number, number];
+    expect(side).toBeLessThan(-0.6);
+    expect(bottom).toBeCloseTo(0, 6);
+    expect(other).toBeCloseTo(-side, 6);
+    // The same slope as from one moment to the next.
+    for (const tick of [10, 30, 60, 75]) {
+      const [a, b] = [moverAt(def!, tick)[0]!, moverAt(def!, tick + 0.01)[0]!];
+      expect(Math.tan(steepness(def!, a.x, a.y))).toBeCloseTo((b.z - a.z) / ((b.x - a.x) * a.dir[0] + (b.y - a.y) * a.dir[1]), 2);
+    }
+    // A head as high as a child's, over a board.
+    movers.update(def!.period / 4);
+    const box = new Box3().setFromObject(rider);
+    expect(box.max.y).toBeGreaterThan(1.15);
+    // What does not swing stays level.
+    const train = trackById('kids-room-4').movers[0]!;
+    expect(steepness(train, 9, 4.75)).toBe(0);
   });
 });

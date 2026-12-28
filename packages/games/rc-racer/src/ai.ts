@@ -134,8 +134,12 @@ function around(track: CompiledTrack, car: CarBody, spec: CarSpec, speed: number
     const reach = o.radius + spec.radius;
     const gap = Math.hypot(dx, dy) - reach;
     if (front < 0 || gap > 0.6 || Math.abs(left) > reach + 0.05) continue;
-    const out = (left > 0 ? -1 : 1) * (reach + 0.3);
-    return { aim: [o.x - fy * out, o.y + fx * out], back: (gap < 0.06 && speed < 0.4) || speed < -0.1 };
+    const beside = (side: number): Vec2 => [o.x - fy * side * (reach + 0.3), o.y + fx * side * (reach + 0.3)];
+    const near = left > 0 ? -1 : 1;
+    // Not into the corner between it and the edge of the road, where no car fits through.
+    const [c, t] = [track.centre[o.sample] as Vec2, track.tangent[o.sample] as Vec2];
+    const fits = ([x, y]: Vec2) => Math.abs(-(x - c[0]) * t[1] + (y - c[1]) * t[0]) + spec.radius < (track.half[o.sample] as number) + 0.3;
+    return { aim: beside(fits(beside(near)) || !fits(beside(-near)) ? near : -near), back: (gap < 0.06 && speed < 0.4) || speed < -0.1 };
   }
   return undefined;
 }

@@ -22,6 +22,8 @@ const PAST_END = 0.3;
 /** Run-up a car gets back before a gap, and the way back anywhere else, in samples (0.1 m). */
 const RUN_UP = 60;
 const STEP_BACK = 14;
+/** So far a car that was set down has rolled before anybody can have taken over, in samples. */
+const ROLL = 12;
 /** Speed a car is set down with, m/s: enough not to stand in everybody's way. */
 const BACK_SPEED = 2.5;
 /** On the newer tracks a car is back sooner and quicker: a mistake costs time, not the race. */
@@ -89,6 +91,13 @@ export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over 
     i = wrap(besideAt(track, car.x, car.y, lead).i + 2);
     while (track.pit[i]) i = wrap(i + 1);
     i = wrap(i + 4);
+    if (track.paced) {
+      // Nor right before the next gap, where it would only roll into it.
+      const gap = () => Array.from({ length: ROLL + 5 }, (_, k) => wrap(i - 4 + k)).some((k) => track.pit[k]);
+      for (let k = 0; k < m && gap(); k++) i = wrap(i + 1);
+      // Never beyond the line: it has to be driven over, and the stretch that counts for a car ends there.
+      if (gate === 0 && i < m / 4) i = wrap(-4);
+    }
   } else {
     i = wrap(i - back);
     if (gate !== undefined && wrap(i - gate) < m / 4) i = wrap(gate - 4);
