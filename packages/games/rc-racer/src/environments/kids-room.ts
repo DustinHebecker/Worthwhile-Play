@@ -12,7 +12,7 @@ import type { BorderItem, Environment, Prop } from './types';
 /** Where the bed's legs stand: clear of the way under it. */
 const LEGS = [10.4, 15.35, 20.7, 19.5] as const;
 /** The railway: a round of rails through the two loops of the eight, a train every fifteen seconds or so at each crossing. */
-const RAILS: readonly Vec2[] = along([[5.4, 4.75, 1.2], [21.4, 4.75, 1.2], [21.4, 13.85, 1.2], [5.4, 13.85, 1.2]]);
+const RAILS: readonly Vec2[] = along([[5.4, 4.75, 1.2], [19.9, 4.75, 1.2], [19.9, 13.85, 1.2], [5.4, 13.85, 1.2]]);
 const TRAIN = [
   { back: 0, radius: 0.24 },
   { back: 0.62, radius: 0.23 },
@@ -99,8 +99,8 @@ export const KIDS_ROOM: Environment = {
       floors: [[[9, 2.4], [2.7, 13.8], 'floor'], [[25.7, 13.8], [8.8, 2.4], 'floor']],
       obstacles: [[[17.6, 2.4], 0.35, 0.42]],
       movers: [
-        { path: RAILS, loop: true, period: 1740, parts: TRAIN, z: 0.02 },
-        { path: RAILS, loop: true, period: 1740, phase: 870, parts: TRAIN, z: 0.02 }
+        { path: RAILS, loop: true, period: 2160, parts: TRAIN, z: 0.02 },
+        { path: RAILS, loop: true, period: 2160, phase: 1080, parts: TRAIN, z: 0.02 }
       ],
       pads: [[[13, 2.4], 'turbo', 'rocket', 'oil'], [[5.6, 11.7], 'spikes', 'turbo', 'rocket'], [[25.7, 14.2], 'tape', 'spring', 'turbo'], [[5.8, 6.9], 'fan', 'oil', 'bumper']],
       ways: [
@@ -141,7 +141,7 @@ export const KIDS_ROOM: Environment = {
     // Houses, trees and a block tower inside the loops.
     ...tower(13.4, 5.1, [0xd23c3c, 0xe8b020, 0x2f7fd1]),
     ...tower(7.2, 9.3, [0x2f9e5a, 0xd23c3c, 0xe8b020, 0x2f7fd1]),
-    ...tower(19.6, 9.3, [0x2f7fd1, 0xe8b020, 0x2f9e5a]),
+    ...tower(21.8, 9.3, [0x2f7fd1, 0xe8b020, 0x2f9e5a]),
     // The bed: legs, frame, head and foot board, pillow, blanket hanging down.
     ...legs(LEGS, 0.62, 0.24, { colour: 0x7a5a3c, look: 'wood' }),
     { shape: 'box', x: 7.98, y: 17.4, z: 0.2, w: 0.14, d: 0.3, h: 0.1, colour: 0x8a6a4a, look: 'wood' },

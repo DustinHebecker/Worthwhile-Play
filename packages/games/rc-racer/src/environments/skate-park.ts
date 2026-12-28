@@ -5,7 +5,7 @@ import type { BorderItem, Environment, Prop } from './types';
 
 /**
  * Skate park: a launcher and the looping right after the start, up onto the deck, a leap from one half of it to the other, down
- * into the half-pipe where a board swings from side to side, over bumps, under the deck and back round a box to jump off. Two risks:
+ * into the half-pipe where a skater rides from side to side, over bumps, under the deck and back round a box to jump off. Two risks:
  * down a rail as narrow as a car, and through a concrete pipe (see docs/design/rc-racer.md §40).
  */
 const DECK = 1.7;
@@ -22,12 +22,41 @@ const RIM: readonly BorderItem[] = [
   { shape: 'box', w: 0.9, d: 0.16, h: 0.13, colours: [RED, BLUE, LIME], look: 'gloss', often: 2 }
 ];
 
-/** A skateboard on its wheels, along x. */
+/** A skateboard along x: a deck with both ends turned up and a grip sheet, two axles, four wheels. */
 const board = (colour: number, long = 0.9): Prop[] => [
-  { shape: 'box', x: 0, y: 0, z: 0.13, w: long * 0.72, d: long * 0.27, h: 0.03, colour, look: 'gloss' },
-  ...[-1, 1].map((s) => beam([s * long * 0.36, 0, 0.16], [s * long * 0.5, 0, 0.22], long * 0.25, 0.03, { colour, look: 'gloss' })),
-  ...[-1, 1].flatMap((s) => [-1, 1].map((o): Prop => ({ shape: 'box', x: s * long * 0.27, y: o * long * 0.1, w: 0.11, d: 0.07, h: 0.11, colour: 0xf4f1ea, look: 'gloss' })))
+  { shape: 'box', x: 0, y: 0, z: 0.13, w: long * 0.68, d: long * 0.27, h: 0.024, colour, look: 'gloss' },
+  { shape: 'box', x: 0, y: 0, z: 0.154, w: long * 0.68, d: long * 0.26, h: 0.005, colour: 0x24272c },
+  ...[-1, 1].map((s) => beam([s * long * 0.33, 0, 0.142], [s * long * 0.52, 0, 0.23], long * 0.25, 0.024, { colour, look: 'gloss' })),
+  ...[-1, 1].flatMap((s): Prop[] => [
+    { shape: 'box', x: s * long * 0.25, y: 0, z: 0.07, w: 0.07, d: 0.08, h: 0.06, colour: 0xc4c9ce, look: 'metal' },
+    { shape: 'cylinder', axis: 'y', x: s * long * 0.25, y: 0, z: 0.036, w: 0.036, d: long * 0.27, h: 0.036, colour: 0xc4c9ce, look: 'metal' },
+    ...[-1, 1].map((o): Prop => ({ shape: 'cylinder', axis: 'y', x: s * long * 0.25, y: o * long * 0.125, w: 0.11, d: 0.06, h: 0.11, colour: 0xf4f1ea, look: 'gloss' }))
+  ])
 ];
+/** Who rides it: knees bent, sideways on the board, arms out for balance, with a helmet and pads. */
+const skater: readonly Prop[] = (() => {
+  const [trousers, shirt, skin, shoe] = [0x3b4f73, 0xf2c230, 0xb97f56, 0xf4f1ea];
+  const limb = (a: readonly [number, number, number], b: readonly [number, number, number], thick: number, colour: number) => beam(a, b, thick, thick, { colour, look: 'fabric' });
+  const ball = (x: number, y: number, z: number, w: number, h: number, colour: number, look: Prop['look'] = 'fabric'): Prop => ({ shape: 'sphere', x, y, z, w, d: w, h, colour, look });
+  return [
+    ...[-1, 1].flatMap((s): Prop[] => [
+      { shape: 'box', x: s * 0.23, y: 0.02, z: 0.16, w: 0.1, d: 0.24, h: 0.08, colour: shoe },
+      limb([s * 0.23, -0.02, 0.22], [s * 0.27, 0.12, 0.45], 0.1, trousers),
+      ball(s * 0.27, 0.13, 0.39, 0.14, 0.14, 0x24272c, 'gloss'),
+      limb([s * 0.27, 0.12, 0.45], [s * 0.08, -0.08, 0.62], 0.13, trousers)
+    ]),
+    ball(0, -0.08, 0.52, 0.32, 0.24, trousers),
+    beam([0, -0.09, 0.62], [0.05, 0.04, 1.02], 0.3, 0.19, { colour: shirt, look: 'fabric' }),
+    ball(0.05, 0.03, 0.9, 0.36, 0.2, shirt),
+    ...[-1, 1].flatMap((s): Prop[] => [
+      limb([0.05 + s * 0.15, 0.03, 1], [0.05 + s * 0.38, 0.07, 0.95], 0.09, shirt),
+      limb([0.05 + s * 0.38, 0.07, 0.95], [0.05 + s * 0.58, 0.12, 1.06], 0.07, skin),
+      ball(0.05 + s * 0.6, 0.13, 1.03, 0.1, 0.1, skin)
+    ]),
+    ball(0.07, 0.07, 1.06, 0.21, 0.24, skin),
+    ball(0.07, 0.06, 1.15, 0.27, 0.2, BLUE, 'gloss')
+  ];
+})();
 const set = (props: readonly Prop[], x: number, y: number, z = 0): Prop[] => props.map((p) => ({ ...p, x: p.x + x, y: p.y + y, z: (p.z ?? 0) + z }));
 /** A wall with sprayed shapes: blocks of colour, a ring, a bolt. */
 const mural = (x: number, y: number, long: number, seed: number): Prop[] => [
@@ -84,8 +113,8 @@ export const SKATE_PARK: Environment = {
       bowls: [[[14.4, 22.6], [26.6, 22.6], 0.6]],
       flows: [[[14.6, 3], [19, 3], 1.4]],
       loops: [[[19.6, 3], 0.8]],
-      // A board swings from side to side of the half-pipe.
-      movers: [{ path: [[20.4, 21], [20.4, 24.2]], period: 170, parts: [{ back: 0, radius: 0.3 }], z: 0.05, swing: 0.74 }],
+      // A skater rides from side to side of the half-pipe.
+      movers: [{ path: [[22.8, 21], [22.8, 24.2]], period: 170, parts: [{ back: 0, radius: 0.3 }], z: 0.05, swing: 0.74 }],
       pads: [[[12, 3], 'turbo', 'rocket', 'oil'], [[17.6, 13], 'spikes', 'turbo', 'rocket'], [[29, 18.6], 'tape', 'spring', 'turbo'], [[14, 12], 'fan', 'oil', 'bumper']],
       ways: [
         {
@@ -123,7 +152,7 @@ export const SKATE_PARK: Environment = {
       { border: [], decks: [{ from: [13, 13], to: [11.9, 20.2], look: 'gloss', colour: 0xf2c230, under: 'none', ledge: 0.02, thick: 0.12, panel: 30, bare: true }, { from: [11.9, 20.2], to: [12.1, 21], look: 'concrete', colour: GREY, under: 'solid', ledge: 0.02, panel: 30, bare: true }, { from: [12.1, 21], to: [13.8, 22.6], look: 'concrete', colour: GREY, under: 'prop' }] },
       { border: RIM, worn: true, bare: [{ from: [19.6, 10.8], to: [14.4, 10.8], side: 0 }] }
     ],
-    movers: [{ parts: [board(RED, 0.8)] }],
+    movers: [{ parts: [[...board(RED), ...skater]], tips: true }],
     covers: [{ rect: [15, 10, 19, 11.6], clearance: 0.9, props: [{ shape: 'pipe', x: 17, y: 10.8, z: -0.12, w: 3.6, d: 1.4, h: 1.4, colour: 0xaeb2b4, look: 'concrete' }] }]
   },
   props: [

@@ -2,7 +2,7 @@
 import type { Mesh } from 'three';
 import { Box3, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
 import type { MoverLook } from '../environments';
-import { moverAt } from '../movers';
+import { moverAt, steepness } from '../movers';
 import { type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch } from '@wp/scene3d/batch';
 import { hash, type Look } from '@wp/scene3d/textures';
@@ -81,7 +81,7 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
           const g = parts[i];
           if (!g) return;
           g.position.set(p.x, p.z, -p.y);
-          if (!look?.still) g.rotation.y = Math.atan2(p.dir[1], p.dir[0]);
+          if (!look?.still) g.rotation.set(0, Math.atan2(p.dir[1], p.dir[0]), look?.tips ? steepness(def, p.x, p.y) : 0, 'YXZ');
           if (i > 0 || !rope || !look?.hang) return;
           const [x, y, z] = look.hang.from;
           rope.position.set(p.x, p.z + look.hang.at, -p.y);

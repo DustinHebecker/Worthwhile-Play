@@ -133,7 +133,7 @@ export const TREE_HOUSE: Environment = {
       { from: 74.6, to: 95.4, look: 'boards', colour: 0xb58350, under: 'none', ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17, glass: true },
       { from: [20.4, 15.4], to: [14.6, 15.4], look: 'wood', colour: 0xcaa06a, under: 'none', ledge: 0.03, thick: 0.05, panel: 2, bare: true, glass: true, rope: ROPE },
       { from: [14.6, 15.4], to: [12.6, 22.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.14, thick: 0.08, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3, glass: true },
-      { from: [12.6, 22.6], to: [20.2, 24], look: 'gloss', colour: 0xd8403a, under: 'none', ledge: 0.04, thick: 0.05, panel: 400, bare: true },
+      { from: [12.6, 22.6], to: [20.2, 24], look: 'gloss', colour: 0xd8403a, under: 'none', ledge: 0.05, thick: 0.05, panel: 400, rail: 0xf2c230, railHeight: 0.24 },
       { from: [32, 17.4], to: [32, 15.4], look: 'boards', colour: PLANK, under: 'posts', post: 0x8a6844, ledge: 0.04, thick: 0.05, panel: 4, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.12 }
     ],
     ways: [

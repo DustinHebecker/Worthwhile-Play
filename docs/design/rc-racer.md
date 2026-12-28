@@ -918,3 +918,42 @@ The second part of the wish in §39.
 - **Found in the running app**: the barrier between the lanes was only drawn, so one could drive past the loop on the left (tracks with other ways took over only
   the outer barriers); now a test drives straight on from everywhere. Once the lawn showed through the road for one frame; the ground of a place gives way in depth now.
 - **Not checked**: the looping on people prone to motion sickness; frame rate on real phones; the 14 machine-drafted translations.
+
+## 41. R31 as built (2026-12-28): seen in time, a drift that goes on, a rider in the half-pipe
+
+Owner, 2026-12-28: "Das Parkhaus ist grundlegend gut, aber einige Hindernisse kommen nach Kurven wo man eigentlich kaum darauf reagieren
+kann. Der Spieler sollte immer die möglichkeit haben mit normalen Reflexen auf Hindernisse zu reagieren." "Auch beim driften wird zu stark
+gebremst, die Idee ist, driften wird getriggert durch kurzes bremsen in einer Kurve und dauert so lange wie gelenkt wird +0.5 Sekunden,
+sodass man z.b. auch die Lenkrichtung beim driften ändern kann bzw. durch tippen den Kurvenradius beeinflussen kann." "Die Rutsche beim
+Baumhaus sollte einen Rand haben." "Das Skateboard im Skatepark sieht aus wie ein hoverboard und hat keinen Fahrer".
+
+- **The rule**: whatever stands or moves in the way can be seen for at least 1.05 s before a car driven by the hard computer driver is there:
+  up to 0.7 s to notice something unexpected, the rest to steer a metre aside or brake. `test/sight.ts` drives every way of every track,
+  looks through the game's own camera (field of view, everything that hides something, covers that turn to glass) and sends each moving
+  thing across at 16 moments of its round; `test/sight.slow.test.ts` holds all twelve tracks to it on a phone held sideways, the car park
+  also upright. Before: 0–0.4 s for the car that pulls out, 1.0 s for the dustbin after the leap, 0.4 s for the trains.
+- **The camera looks into the bend** (`gfx/camera.ts`, `gazeOf`): towards where the car will be in 1.2 s, 70 % of the way there, 40° at the
+  most; not while a car is turned round. An upright phone gets a wider field of view (`fieldOf`: 48° across, 88° upright at the most; it was 28°).
+- **Car park**: the car pulls out later on the middle floor, with nothing parked before it; the rolling dustbin is on the roof, on the
+  outside of the way; the shutters stand before the ramp, striped, seen from the bend on; two dustbins stand beside the road instead of on it;
+  the moving cars go straight on where the course turns off, instead of round the same bend.
+- **Elsewhere** only things that move were moved: trains cross further from the bends (and more slowly), the cars of the roundabout keep to its far
+  side (and are slower; a house that hid them is shorter), the tractor turns later, the robot goes to and fro, ducks, hedgehog and skater
+  are further from the bend before them. Roads, gates and widths are the same, so the ids of the tracks stay and saved races go on.
+- **Drift** (`drift.ts`): brake and 30 % steering start it; it lasts while the car is steered by 10 % or more, and 30 ticks longer. The way the car
+  goes and where its nose points are guided instead of left to the tyres: so taps make one long, wide drift, the tail swings over with the steering, and
+  nobody spins. It keeps 77 % of the top speed at full lock (a buggy 5.4 m/s; it fell to 3 m/s). The brake held on makes it tighter and slower,
+  down to 2.4 m/s; the brake alone ends it. Player only, as before. The earlier layouts keep the old slide.
+- **Saves**: version 7 adds `drift` (ticks left, 1–30) to the player's car.
+- **Slide**: a yellow edge 24 cm high along both sides. The road was closed there before, one just could not see it.
+- **Skater**: a rider with helmet and pads on a board with axles, wheels and turned-up ends, who leans with the half-pipe (`tips`, `steepness`).
+- **Full screen** (owner, 2026-12-28: "Racer und fly nur auf Touch geräten im Vollbildmodus"): leaving it by the button counts for the race under way;
+  for good it is chosen in the menu (`fill-screen`; the old `fullscreen`, which one tap could switch off for ever, is not read any more).
+- **Found in review** (orchestrator; `test/fair.test.ts`, checked on every way of every track): driving backwards into the end of a short cut counted all
+  gates of the lap as passed (a lap of 11 s in the car park, possible since §40). Now only a gate at the mouth of the way counts (`CompiledWay.mouth`: where its
+  line leaves the road), one a tick; and nobody who has driven backwards "goes on ahead" over gates still to come. A car lost beside the line was set
+  down behind it, outside the stretch that counts for it, for ever; now before it. Nor is a car set down right before a gap, or beyond the reach of its
+  next gate. Computer drivers crosswise before a thing go past it on the side where a car fits through.
+- **Not checked**: people prone to motion sickness with the view that turns into bends; real phones; the 14 machine-drafted translations of the hint.
+  Upright, things that come from the side (trains, the roundabout's cars) are seen later than the rule asks: the picture is too narrow; the start
+  screen asks to turn the phone.

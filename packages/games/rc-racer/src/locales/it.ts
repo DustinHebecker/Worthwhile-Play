@@ -162,7 +162,7 @@ export const it: Catalogue = {
   'ready.start': 'Via',
   'ready.keys': 'Frecce o WASD: guida · Spazio: potenziamento · P: pausa · C: cambia vista · M: audio',
   'ready.touch': 'Metà sinistra: sterza a sinistra · metà destra: sterza a destra · bordo inferiore: frena · l’auto accelera da sola',
-  'ready.drift': 'Frena mentre sterzi per derapare.',
+  'ready.drift': "Tocca il freno mentre sterzi: l'auto derapa finché sterzi.",
   'ready.turn': 'Gira il telefono in orizzontale per vedere più pista.',
   'countdown.go': 'Via!',
   'paused.title': 'In pausa',

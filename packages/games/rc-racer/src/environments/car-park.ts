@@ -22,8 +22,8 @@ const KERB: readonly BorderItem[] = [
   { shape: 'pylon', w: 0.3, d: 0.3, h: 0.42, colours: [0xe8622a], often: 1 }
 ];
 
-/** Two cars go round and round: up the right-hand side, through the bottom floor and out behind the building. */
-const ROUND: readonly Vec2[] = along([[34.95, -8, 1.4], [34.95, 17.7, 2.4], [23.35, 17.7, 2.2], [23.35, 12.05, 2], [14.6, 12.05, 2], [14.6, 26, 2], [44, 26, 2], [44, -8, 2]]);
+/** Two cars go round and round: up the right-hand side, straight on where the course turns off, and out behind the building. */
+const ROUND: readonly Vec2[] = along([[34.95, -8, 1.4], [34.95, 17.7, 2.4], [15.3, 17.7, 2], [15.3, 26, 2], [44, 26, 2], [44, -8, 2]]);
 const CAR = [{ back: 0, radius: 0.62 }, { back: 0.95, radius: 0.62 }, { back: 1.9, radius: 0.62 }];
 const drives = (colour: number): MoverLook => ({ parts: [vehicle(colour, false), [], []] });
 
@@ -48,7 +48,7 @@ const wreck = (k: 0 | 1, colour: number, more: readonly Prop[]): Prop[] => [...p
 
 const SHUTTER: MoverLook = {
   still: true,
-  parts: [[...row(5, (i): Prop => ({ shape: 'box', x: 0, y: 0, z: 0.02, w: 0.09, d: 1.42, h: 0.2, colour: i % 2 ? 0xc9cdd0 : 0xb5babd, look: 'metal' }), 0, 0).map((p, i): Prop => ({ ...p, z: 0.14 + i * 0.21 })), { shape: 'box', x: 0, y: 0, z: 0, w: 0.12, d: 1.42, h: 0.13, colour: YELLOW }]]
+  parts: [[...row(3, (i): Prop => ({ shape: 'box', x: 0, y: 0, z: 0.02, w: 0.09, d: 1.3, h: 0.2, colour: i % 2 ? YELLOW : DARK, look: 'metal' }), 0, 0).map((p, i): Prop => ({ ...p, z: 0.14 + i * 0.21 })), { shape: 'box', x: 0, y: 0, z: 0, w: 0.12, d: 1.3, h: 0.13, colour: YELLOW }]]
 };
 
 export const CAR_PARK: Environment = {
@@ -68,9 +68,8 @@ export const CAR_PARK: Environment = {
     ...[[12.2, 12.2], [21.6, 12.2], [25.4, 12.2], [28.6, 12.2]].flatMap(([x, y]) => pillar(x as number, y as number, ONE, ROOF - ONE - 0.12)),
     ...[[12.6, 21.6], [18, 21.6], [23.4, 21.6], [28.6, 21.6], [33, 21.6], [18, 15.6], [31.6, 14.9], [27, 15.1]].flatMap(([x, y]) => pillar(x as number, y as number, 0, ROOF - 0.12)),
     // Bottom floor: bays with cars, a row of dustbins, a heap of tyres.
-    ...bays(16.4, 17.5, -0.002, 4, 1.9, 3.4),
-    ...parked(17.4, 17.6, 0, Math.PI / 2, 0x3f8f6a),
-    ...parked(21.1, 17.6, 0, -Math.PI / 2, 0xe6e8ea, true),
+    ...parked(15.6, 14.7, 0, 0, 0x3f8f6a),
+    ...parked(20.1, 14.8, 0, Math.PI, 0xe6e8ea, true),
     ...parked(29.4, 14, 0, 0, 0x6a5fa8),
     ...parked(27, 8.3, 0, Math.PI, 0xe08a2e),
     ...parked(21.4, 7.6, 0, 0.1, 0x4a4f57),
@@ -81,9 +80,10 @@ export const CAR_PARK: Environment = {
     // Floor between: parked cars, a pay machine, a trolley of cartons.
     ...bays(13.2, 10.6, ONE, 5, 1.9, 3),
     ...parked(14.2, 10.7, ONE, -Math.PI / 2, 0xc8382e),
-    ...parked(18, 10.7, ONE, Math.PI / 2, 0x5fb0c8),
-    { shape: 'box', x: 20.6, y: 9.4, z: ONE, w: 0.5, d: 0.4, h: 1, colour: 0x2f6fb8, look: 'gloss' },
-    { shape: 'box', x: 20.6, y: 9.18, z: ONE + 0.6, w: 0.34, d: 0.03, h: 0.24, colour: 0xbfe0f0, look: 'glow' },
+    ...[bin(12.75, 8.95, ONE, 0xd9b21e, -0.2), bin(12.7, 9.6, ONE, 0x2f5f9a, 0.5)],
+    { shape: 'sack', x: 13.2, y: 9.3, z: ONE, w: 0.44, d: 0.34, h: 0.3, colour: 0x3b3f45 },
+    { shape: 'box', x: 12.7, y: 10.3, z: ONE, w: 0.5, d: 0.4, h: 1, colour: 0x2f6fb8, look: 'gloss' },
+    { shape: 'box', x: 12.7, y: 10.08, z: ONE + 0.6, w: 0.34, d: 0.03, h: 0.24, colour: 0xbfe0f0, look: 'glow' },
     ...railing(12.2, 12.4, ONE, 9.4, 'x'),
     ...railing(25.2, 12.4, ONE, 3.4, 'x'),
     // The roof: bays, cars, lamps, a hut with the lift, railings.
@@ -139,13 +139,14 @@ export const CAR_PARK: Environment = {
       pits: [[[30.4, 13], [30.4, 11]]],
       // Soot and foam round the accident.
       floors: [[[16, 18.2], [21, 18.2], 'dust']],
-      obstacles: [[[14.4, 18.2], -1.15, 0.42], ...WRECKS.flatMap(([x, y, rot]) => [-1, 0, 1].map((k): readonly [Vec2, number, number] => [[x + Math.cos(rot) * k, 18.2], y + Math.sin(rot) * k - 18.2, 0.68])), [[26.6, 18.2], 1.05, 0.26], [[18.6, 11.4], 0.66, 0.26], [[25, 7.2], 0.72, 0.28]],
+      obstacles: [[[15.7, 18.2], -1.3, 0.42], ...WRECKS.flatMap(([x, y, rot]) => [-1, 0, 1].map((k): readonly [Vec2, number, number] => [[x + Math.cos(rot) * k, 18.2], y + Math.sin(rot) * k - 18.2, 0.68]))],
       movers: [
-        ...[0, 1].map((i) => ({ path: ROUND, loop: true, period: 3000, phase: 300 + i * 1500, parts: CAR })),
-        // Pulls out of its bay and back in, on the floor between; a dustbin rolls to and fro; two shutters take turns.
-        { path: [[27, 11.6], [27, 8.7]], period: 520, parts: CAR, z: ONE },
-        { path: [[18.8, 6.2], [18.8, 8.2]], period: 340, parts: [{ back: 0, radius: 0.27 }], z: ONE },
-        ...[6.45, 7.95].map((y, i): { path: Vec2[]; period: number; phase: number; parts: { back: number; radius: number }[]; z: number; press: { up: number; down: number } } => ({ path: [[15.6, y], [15.6, y + 0.01]], period: 360, phase: i * 180, parts: [{ back: 0, radius: 0.62 }], z: ONE, press: { up: 1.05, down: 0.34 } }))
+        ...[0, 1].map((i) => ({ path: ROUND, loop: true, period: 2700, phase: 300 + i * 1350, parts: CAR })),
+        // All of it stands where one can see it coming (`sight.slow.test.ts`): a car pulls out of its bay and back in, well behind the
+        // place where one comes down from the roof; a dustbin rolls to and fro at the far end of the roof; two shutters before the ramp take turns.
+        { path: [[16.05, 11.6], [16.05, 8.7]], period: 520, parts: CAR, z: ONE },
+        { path: [[27.4, 19.4], [27.4, 18.3]], period: 340, parts: [{ back: 0, radius: 0.27 }], z: ROOF },
+        ...[10.74, 12.06].map((y, i): { path: Vec2[]; period: number; phase: number; parts: { back: number; radius: number }[]; press: { up: number; down: number } } => ({ path: [[13.5, y], [13.5, y + 0.01]], period: 360, phase: i * 180, parts: [{ back: 0, radius: 0.6 }], press: { up: 0.56, down: 0.34 } }))
       ],
       pads: [[[17.2, 2.8], 'turbo', 'rocket', 'oil'], [[14.8, 11.4], 'spikes', 'turbo', 'rocket'], [[14.4, 18.2], 'tape', 'spring', 'turbo'], [[23, 7.2], 'fan', 'oil', 'bumper']],
       ways: [
@@ -194,9 +195,6 @@ export const CAR_PARK: Environment = {
       [],
       wreck(1, 0x2f5f9a, [{ shape: 'cylinder', x: -0.2, y: -0.9, w: 0.2, d: 0.2, h: 0.5, colour: 0xd23c3c, look: 'gloss' }]),
       [],
-      [bin(0, 0, 0, 0x3f6f4a, 0.3)],
-      [bin(0, 0, 0, 0xd9b21e, -0.2)],
-      [bin(0, 0, 0, 0x2f5f9a, 0.5), { shape: 'sack', x: 0.34, y: 0.3, w: 0.44, d: 0.34, h: 0.3, colour: 0x3b3f45 }]
     ],
     fires: [
       { x: 18.6, y: 17.4, z: ROOF + 0.74, size: 0.8 },
