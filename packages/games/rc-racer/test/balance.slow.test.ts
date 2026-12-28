@@ -89,5 +89,5 @@ describe('two thumbs', () => {
 
   it('bring every car round every track without the brake, at most 60 % slower than the reference driver (falls off a beam or into a brook included)', () => {
     for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car), `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
-  }, 120_000);
+  }, 300_000);
 });

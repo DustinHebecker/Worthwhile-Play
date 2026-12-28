@@ -42,7 +42,12 @@ jobs:
           retention-days: 7
 
   long:
-    name: Long and slow suites (AI tournaments, strength, statistics, oracle searches)
+    name: Long and slow suites ${{ matrix.part }}/3 (AI tournaments, strength, statistics, oracle searches)
+    # In one job they took 32 of 40 allowed minutes on a slow runner (Dec 2026).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -54,7 +59,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The chess puzzle data file has its own job (full re-verification).
-      - run: pnpm vitest run $(git ls-files '*.long.test.ts' '*.slow.test.ts' ':!packages/games/chess/test/puzzle-data.slow.test.ts')
+      - run: pnpm vitest run --shard=${{ matrix.part }}/3 $(git ls-files '*.long.test.ts' '*.slow.test.ts' ':!packages/games/chess/test/puzzle-data.slow.test.ts')
 
   puzzles:
     name: Chess puzzles (full re-verification)
