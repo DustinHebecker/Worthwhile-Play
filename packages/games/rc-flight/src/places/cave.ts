@@ -5,9 +5,10 @@
 import { createRng } from '@wp/game-core';
 import { lineOf, type Gate } from '../course';
 import { once } from '../lazy';
-import { clamp, type Vec3 } from '../math';
+import { add, clamp, dot, length, scale, type Vec3 } from '../math';
 import { heightAt, rockOf, underRock, type Lamp } from '../rock';
 import type { Mouth, Mover, PlaceDef, Strip, Thing } from '../place';
+import { distanceTo } from '../solids';
 import { along, ball, bar, box, woods } from './build';
 import { houses } from './village';
 
@@ -168,25 +169,43 @@ function dripstones(): Thing[] {
   put(HALLS.crystals, 14, 0.9);
   return out;
 }
-/** Crystals in bunches along the walls of their hall. */
+/** How far a point lies from a straight piece of a way. */
+const fromWay = ([x, y]: readonly [number, number], [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]): number =>
+  distanceTo({ kind: 'bar', a: [ax, ay, 0], b: [bx, by, 0], r: 0 }, [x, y, 0]);
+const unit = (v: Vec3): Vec3 => scale(v, 1 / length(v));
+/** Rock crystal is clear or milky white; here and there a vein is violet or smoky. */
+const QUARTZ: readonly (readonly [number, number])[] = [[0xf4f9fc, 0xdfe8ec], [0xecf1f1, 0xf8fbfc], [0xe4eef6, 0xf6f8f6], [0xf1ecf8, 0xc9b2ec], [0xf5f8fa, 0xe6e4dc], [0xd9c6a6, 0xeee6d8]];
+/** Crystals as they grow: no bunch like the next, needles beside thick ones, upright and almost flat. */
 function crystals(): Thing[] {
   const out: Thing[] = [];
-  const rng = createRng(8012);
+  const rng = createRng(8014);
   const h = HALLS.crystals;
-  for (let k = 0; k < 17; k++) {
-    const a = (k / 17) * 2 * Math.PI + 0.1;
-    const [x, y] = [h.x + Math.cos(a) * h.a * 0.86, h.y + Math.sin(a) * h.b * 0.86];
-    if (!aside(x, y, 0, 8, 7)) continue;
-    const [colour, mixed] = ([[0x9fd6f2, 0xc6e8fa], [0xc7a6f0, 0xe0cdfa], [0x8ff0d8, 0xc4f8ea]] as const)[k % 3]!;
-    // Thick ones, short and long, close together on a lump of rock: the longest in the middle.
-    out.push(ball({ ...LIME, draw: 'rock' }, [x, y, 0], 1.5));
-    for (let i = 0; i < 6; i++) {
-      const [b, long] = [(i / 5) * 6.28 + rng.next(), i ? 1.8 + rng.next() * 2.4 : 5 + rng.next() * 1.8];
-      const lean = i ? 0.55 : 0.12;
-      const foot: Vec3 = [x + Math.cos(b) * lean, y + Math.sin(b) * lean, 0.2];
-      const tip: Vec3 = [x + Math.cos(b) * long * lean - Math.cos(a) * 0.6, y + Math.sin(b) * long * lean - Math.sin(a) * 0.6, 0.6 + long * 0.9];
-      out.push({ ...bar({ look: 'glow', colour: i % 2 ? colour : mixed }, foot, tip, i ? 0.3 + rng.next() * 0.25 : 0.75), draw: 'crystal' });
+  // `up` is the way the rock faces there, `big` the scale of the whole bunch.
+  const bunch = (foot: Vec3, up: Vec3, big: number, n: number, colours: readonly [number, number]): void => {
+    out.push(ball({ ...LIME, draw: 'rock' }, add(foot, up, -0.45 * big), 0.75 * big + 0.35));
+    for (let i = 0; i < n; i++) {
+      // Few are long, most are short; thick or thin has nothing to do with it.
+      const long = big * (0.7 + 3.6 * rng.next() ** 2.4 + (i ? 0 : 1.2 * rng.next()));
+      const r = clamp(long * (0.055 + 0.13 * rng.next() ** 1.6), 0.09, 0.8);
+      const [a, out2, lean] = [rng.next() * 6.28, big * 0.85 * Math.sqrt(rng.next()), 0.15 + 0.95 * rng.next()];
+      const side: Vec3 = [Math.cos(a), Math.sin(a), 0.5 * Math.sin(a * 2 + i)];
+      // Outer ones lean outwards, some lie almost flat, none points into the rock.
+      const way = unit(add(add(up, side, lean * (0.35 + out2 / big)), [rng.next() - 0.5, rng.next() - 0.5, rng.next() - 0.5], 0.5));
+      const from = add(add(foot, side, out2), up, -0.25 * big);
+      const straight = dot(way, up) < 0.25 ? unit(add(way, up, 0.5)) : way;
+      out.push({ ...bar({ look: 'glow', colour: colours[rng.next() < 0.7 ? 0 : 1] }, from, add(from, straight, long), r), draw: 'crystal' });
     }
+  };
+  const taken: (readonly [number, number, number])[] = [];
+  for (let tries = 0; taken.length < 17 && tries < 900; tries++) {
+    const [a, d] = [rng.next() * 6.28, 0.5 + 0.46 * Math.sqrt(rng.next())];
+    const [x, y] = [h.x + Math.cos(a) * h.a * d, h.y + Math.sin(a) * h.b * d];
+    // A few giants, many small ones; none on the visitors' way.
+    const big = taken.length < 4 ? 1.5 + 0.4 * rng.next() : 0.55 + 0.9 * rng.next() ** 1.6;
+    if (PASSAGES.some(([line]) => line.some((q, i) => i > 0 && fromWay([x, y], line[i - 1]!, q) < 2.6 + big))) continue;
+    if (roofAt(x, y) < 5 * big + 1 || !aside(x, y, 0, 5 * big + 1, 3.5 + 2.4 * big) || taken.some(([u, v, b]) => Math.hypot(u - x, v - y) < 1 + 1.8 * (b + big))) continue;
+    taken.push([x, y, big]);
+    bunch([x, y, 0], unit([-Math.cos(a) * 0.35 * rng.next(), -Math.sin(a) * 0.35 * rng.next(), 1]), big, 3 + Math.floor(8 * rng.next() ** 1.4), QUARTZ[taken.length % QUARTZ.length]!);
   }
   return out;
 }
@@ -221,18 +240,43 @@ const lamps = (): Thing[] => [
   ...COLOURED.filter((l) => l.p[2] < 10).map((l) => box({ look: 'glow', colour: l.colour }, [l.p[0] - 0.5, l.p[0] + 0.5], [l.p[1] - 0.5, l.p[1] + 0.5], [0, 0.5]))
 ];
 
-/** Green arrows on both walls of the passages that lead out, pointing the way: only drawn. */
-export const ARROWS: readonly { readonly p: Vec3; readonly h: number }[] = MOUTHS.flatMap(({ p, h }, i) =>
-  (i ? [10, 26] : [10, 24]).map((far) => ({ p: [p[0] + Math.cos(h) * far, p[1] + Math.sin(h) * far, 5] as Vec3, h: h + Math.PI }))
-);
-const arrows = (): Thing[] =>
-  ARROWS.flatMap(({ p, h }) =>
-    [-1, 1].flatMap((s): Thing[] => {
-      const at = (ahead: number, up: number): Vec3 => [p[0] + Math.cos(h) * ahead - Math.sin(h) * s * 8.7, p[1] + Math.sin(h) * ahead + Math.cos(h) * s * 8.7, p[2] + up];
-      const green: Paint = { look: 'glow', colour: 0x4fe58a, soft: true };
-      return [bar(green, at(-1.6, 0), at(1.6, 0), 0.17), bar(green, at(1.6, 0), at(0.6, 0.95), 0.17), bar(green, at(1.6, 0), at(0.6, -0.95), 0.17)];
-    })
-  );
+/** Green arrows painted on the rock of both walls of the passages that lead out, pointing the way: only drawn. None is hidden behind a stone. */
+const GREEN: Paint = { look: 'glow', colour: 0x4fe58a, soft: true };
+function arrows(stones: readonly Thing[]): Thing[] {
+  const out: Thing[] = [];
+  for (const { p, h } of MOUTHS)
+    for (const side of [-1, 1]) {
+      let last = -9;
+      for (const wish of [11, 25]) {
+        const [c, n] = [Math.cos(h), Math.sin(h)];
+        /** The point of the wall `far` behind the mouth at this height, a hand's breadth before the rock. */
+        const wallAt = (far: number, z: number): Vec3 | null => {
+          for (let d = 2; d < 13; d += 0.05) {
+            const [x, y] = [p[0] + c * far - n * side * d, p[1] + n * far + c * side * d];
+            if (roofAt(x, y) < z) return [x + n * side * 0.16, y - c * side * 0.16, z];
+          }
+          return null;
+        };
+        // As near as may be to the wish: where all of it finds rock that runs along the way.
+        for (let k = 0; k < 26; k++) {
+          const far = wish + (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+          if (far < 7 || far - last < 7) continue;
+          // In short pieces, so that it follows the wall.
+          const lines = [[1.6, 0.8, 0, -0.8, -1.6].map((u) => wallAt(far + u, 4.4)), ...[1, -1].map((v) => [0, 0.5, 1].map((u) => wallAt(far - 1.6 + u, 4.4 + 0.95 * u * v)))];
+          const all = lines.flat().filter((q) => q !== null);
+          if (all.length < 11) continue;
+          const across = all.map((q) => (q[1] - p[1]) * c - (q[0] - p[0]) * n);
+          if (Math.max(...across) - Math.min(...across) > 2) continue;
+          const before = all.map((q): Vec3 => [q[0] + n * side * 1.5, q[1] - c * side * 1.5, q[2]]);
+          if (stones.some((s) => [...all, ...before].some((q) => distanceTo(s.solid, q) < 0.8))) continue;
+          for (const line of lines) for (let i = 0; i + 1 < line.length; i++) out.push(bar(GREEN, line[i]!, line[i + 1]!, 0.17));
+          last = far;
+          break;
+        }
+      }
+    }
+  return out;
+}
 
 /** Walks for visitors with rails, a bridge across the lake's end, a jetty; a little train on its rails. */
 export const BRIDGE = { x: 27, y: [2, 48], z: 3.4 } as const;
@@ -299,7 +343,7 @@ function outside(): Thing[] {
     return top > 6 && steep < 0.9 && low < top - 4 && Math.hypot(x - SHAFT.x, y - SHAFT.y) > 22 && Math.min(...MOUTHS.map(({ p: [u, v] }) => Math.hypot(u - x, v - y))) > 24;
   };
   return [
-    ...woods(8013, 46, [-166, 166], [-132, 132], () => 0, free), ...woods(8014, 58, [-140, 140], [-104, 104], (x, y) => heightAt(rock(), 'over', x, y)![0], wooded),
+    ...woods(8013, 46, [-166, 166], [-132, 132], () => 0, free), ...woods(8014, 44, [-140, 140], [-104, 104], (x, y) => heightAt(rock(), 'over', x, y)![0], wooded),
     ...houses(() => 0, [{ x: -150, y: -92, yaw: 0.4, long: 5.4, wide: 3.8, high: 3.8, wall: 0xf0e4cc, roof: 0x8f4632 }, { x: -140, y: -106, yaw: 1.3, long: 4.4, wide: 3.2, high: 3.4, wall: 0xc9d3d0, roof: 0x59636b }]),
     box({ look: 'boards', colour: 0xb48a5c }, [-168, -162], [-52, -47], [0, 3]), { look: 'tiles', colour: 0x2f6b57, solid: { kind: 'gable', at: [-165, -49.5, 3], half: [3.5, 3, 1.6] } }
   ];
@@ -313,7 +357,10 @@ const strips: readonly Strip[] = [
   { look: 'gravel', colour: 0x8f8574, width: 2.2, z: 0.06, points: track }, ...[-0.45, 0.45].map((s): Strip => ({ look: 'metal', colour: 0xb9bec4, width: 0.12, z: 0.1, points: Array.from({ length: 49 }, (_, k) => [LOOP_LINE.x + (LOOP_LINE.a + s) * Math.cos((k / 48) * 2 * Math.PI), LOOP_LINE.y + (LOOP_LINE.b + s) * Math.sin((k / 48) * 2 * Math.PI)] as const) }))
 ];
 
-const everything = once((): Thing[] => [...dripstones(), ...crystals(), ...lamps(), ...arrows(), ...built(), ...outside()]);
+const everything = once((): Thing[] => {
+  const stones = [...dripstones(), ...crystals()];
+  return [...stones, ...lamps(), ...arrows(stones), ...built(), ...outside()];
+});
 export const cave: PlaceDef = {
   id: 'cave',
   half: HALF,

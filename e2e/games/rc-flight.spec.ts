@@ -46,6 +46,10 @@ test('draws the place in 3D', async ({ page }) => {
   await takeOff(page);
   await expect(id(page, 'stage').locator('canvas')).toBeVisible();
   await expect(id(page, 'no-webgl')).toHaveCount(0);
+  // The flight has filled the screen from its start.
+  const stage = (await id(page, 'stage').boundingBox())!;
+  const view = await page.evaluate(() => [innerWidth, innerHeight]);
+  expect([Math.round(stage.width), Math.round(stage.height)]).toEqual(view);
 });
 
 test('a timed flight at another place with another aircraft shows its first gate and survives a reload', async ({ page }) => {

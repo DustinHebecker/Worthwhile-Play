@@ -576,3 +576,43 @@ it('formats time', () => {
   expect(formatClock(60 * 75 + 30)).toBe('1:15.50');
   expect(formatClock(1)).toBe('0:00.02');
 });
+
+describe('full screen', () => {
+  const full = (m: ReturnType<typeof mount>) => m.q('stage')!.classList.contains('is-full');
+  const start = (m: ReturnType<typeof mount>) => m.q('start')!.click();
+  it('begins with the flight, on every device, and not before', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(full(m)).toBe(false);
+    start(m);
+    expect(full(m)).toBe(true);
+  });
+  it('left by its button it stays left for this flight, the next one fills the screen again', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    start(m);
+    m.q('fullscreen')!.click();
+    expect(full(m)).toBe(false);
+    m.frames(Math.ceil(COUNTDOWN * 60) + 60);
+    m.key('keydown', 'p');
+    m.q('continue-flight')!.click();
+    expect(full(m)).toBe(false);
+    m.key('keydown', 'p');
+    m.q('end-flight')!.click();
+    m.q('to-menu')!.click();
+    start(m);
+    expect(full(m)).toBe(true);
+  });
+  it('can be switched off for good in the menu; an old wish from the button does not count', () => {
+    const m = mount();
+    m.ctx.preferences.set('fullscreen', 'off');
+    m.instance.newGame({ seed: 4 });
+    start(m);
+    expect(full(m)).toBe(true);
+    const other = mount();
+    other.ctx.preferences.set('fill-screen', 'off');
+    other.instance.newGame({ seed: 4 });
+    start(other);
+    expect(full(other)).toBe(false);
+  });
+});

@@ -101,6 +101,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let camera: CameraMode = pref('camera', CAMERAS, 'chase');
   let quality: QualityPref = pref('quality', QUALITIES, 'auto');
   let touch = coarse();
+  /** The player has left the full screen during this flight. */
+  let small = false;
   let soundLevel: SoundLevel = pref('sound', SOUND_LEVELS, 'normal');
   /** What M brings back. */
   let louder: SoundLevel = soundLevel === 'off' ? 'normal' : soundLevel;
@@ -238,7 +240,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const qualityBtn = button('quality', '', () => setQuality(QUALITIES[(QUALITIES.indexOf(quality) + 1) % QUALITIES.length] as QualityPref));
   const pauseIcon = icon('pause', '❚❚', t('button.pause'), () => pauseFlight());
   const fullIcon = icon('fullscreen', '⛶', t('button.fullscreen'), () => {
-    context.preferences?.set('fullscreen', full.active ? 'off' : 'on');
+    // Counts for this flight; for good it is chosen in the menu.
+    small = full.active;
     if (full.active) full.leave();
     else full.enter();
   });
@@ -323,12 +326,10 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     renderOverlay();
     fit();
   });
-  const wantsFull = (): boolean => {
-    const wish = context.preferences?.get('fullscreen');
-    return coarse() ? wish !== 'off' : wish === 'on';
-  };
+  // Until December 2026 leaving once by the button was kept as a wish under 'fullscreen': that name is not read any more.
+  const wantsFull = (): boolean => context.preferences?.get('fill-screen') !== 'off';
   const fillScreen = () => {
-    if (wantsFull()) full.enter();
+    if (wantsFull() && !small) full.enter();
   };
 
   /* ---------- Menu ---------- */
@@ -343,7 +344,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     { id: 'camera', legend: t('option.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('option.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
     { id: 'sound', legend: t('option.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
-    { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
+    { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fill-screen', v) }
   ];
   const menuView = createMenu({
     t,
@@ -706,6 +707,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /* ---------- Actions ---------- */
   /** From the menu to the field. By touch the picture fills the screen and waits for a tap: the phone is turned first. */
   const takeOff = () => {
+    small = false;
     fillScreen();
     show(state, { menu: false });
     if (!coarse()) throwIt();
