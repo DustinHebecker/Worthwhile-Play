@@ -46,6 +46,8 @@ export const GAMES: readonly GameEntry[] = [
   entry('rc-racer', () => import('@wp/game-rc-racer')),
   // Owner (2026-12-24, "Ja jetzt schon als wip in die vorschau"): RC Flyer public as a work-in-progress preview (en/de), next to RC-Racer (place 12).
   entry('rc-flight', () => import('@wp/game-rc-flight')),
+  // Owner (2026-12-28, "Ohne Vorschau auf der Webseite kann ich nicht testen, also ja"): Talwärts public as a work-in-progress preview (en/de), place 13.
+  entry('snow-glide', () => import('@wp/game-snow-glide')),
   entry('chess', () => import('@wp/game-chess')),
   entry('minesweeper', () => import('@wp/game-minesweeper')),
   entry('word-guess', () => import('@wp/game-word-guess')),
