@@ -48,19 +48,19 @@ export function figurePicture(id: FigureId): SVGSVGElement {
   const [fur, scarf, ink] = [hex(f.fur), hex(f.scarf), '#1f2430'];
   const line = { stroke: ink, 'stroke-width': 2, 'stroke-linejoin': 'round' } as const;
   const top: Record<FigureId, readonly Part[]> = {
-    pomm: [path('M31 38C31 16 69 16 69 38Z', scarf, line), path('M28 36H72V44H28Z', '#f3ead8', line), ['circle', { cx: 50, cy: 15, r: 7, fill: '#f3ead8', ...line }]],
-    zipf: [path('M30 40C34 14 60 10 74 24C82 32 84 42 84 48C74 40 70 36 68 40Z', scarf, line), path('M28 37H71V45H28Z', '#f3ead8', line), path('M84 46L87 52L94 53L89 58L90 65L84 61L78 65L79 58L74 53L81 52Z', '#f3ead8', line)],
-    lapp: [path('M34 34C16 26 6 40 8 60C18 62 30 52 36 42Z', fur, line), path('M66 34C84 26 94 40 92 60C82 62 70 52 64 42Z', fur, line)],
-    zott: [path('M30 40L22 26L36 30L38 14L48 27L56 12L61 28L74 20L70 36L82 38L70 46Z', fur, line)]
+    mika: [path('M31 38C31 16 69 16 69 38Z', scarf, line), path('M28 36H72V44H28Z', '#f3ead8', line), ['circle', { cx: 50, cy: 15, r: 7, fill: '#f3ead8', ...line }]],
+    nilo: [path('M30 40C34 14 60 10 74 24C82 32 84 42 84 48C74 40 70 36 68 40Z', scarf, line), path('M28 37H71V45H28Z', '#f3ead8', line), path('M84 46L87 52L94 53L89 58L90 65L84 61L78 65L79 58L74 53L81 52Z', '#f3ead8', line)],
+    tilda: [path('M34 34C16 26 6 40 8 60C18 62 30 52 36 42Z', fur, line), path('M66 34C84 26 94 40 92 60C82 62 70 52 64 42Z', fur, line)],
+    odo: [path('M30 40L22 26L36 30L38 14L48 27L56 12L61 28L74 20L70 36L82 38L70 46Z', fur, line)]
   };
   return svg('0 0 100 100', [
-    ...(id === 'lapp' ? top.lapp : []),
+    ...(id === 'tilda' ? top.tilda : []),
     path('M50 24C66 24 72 36 70 48C82 56 86 70 80 82C74 92 26 92 20 82C14 70 18 56 30 48C28 36 34 24 50 24Z', fur, line),
     ['ellipse', { cx: 50, cy: 73, rx: 19, ry: 14, fill: '#fff', opacity: 0.35 }],
     path('M28 50C40 58 60 58 72 50L73 58C60 66 40 66 27 58Z', scarf, line),
     ['ellipse', { cx: 42, cy: 43, rx: 3, ry: 4.4, fill: ink }],
     ['ellipse', { cx: 58, cy: 43, rx: 3, ry: 4.4, fill: ink }],
-    ...(id === 'lapp' ? [] : top[id])
+    ...(id === 'tilda' ? [] : top[id])
   ]);
 }
 export function gearPicture(id: GearId): SVGSVGElement {

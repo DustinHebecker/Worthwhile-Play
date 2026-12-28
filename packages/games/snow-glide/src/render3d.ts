@@ -9,7 +9,7 @@ import { FIGURES, type FigureId } from './figures';
 import type { GearId } from './gear';
 import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack } from './gfx/air';
 import { buildDoll } from './gfx/figure';
-import { groundPiece, lightAt, makeGrid, PIECE, shadowGeometry, snowMaterial, snowTexture } from './gfx/ground';
+import { groundPiece, heightOn, lightAt, makeGrid, PIECE, settled, shadowGeometry, snowMaterial, snowTexture } from './gfx/ground';
 import { addFields, addLanterns, addSigns, addSolids, addTwigs, addVillage, lanternPlaces } from './gfx/props';
 import { clamp, mix, wrap } from './math';
 import { distance, type Mountain } from './mountain';
@@ -116,7 +116,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   /* ---------- Light and sky ---------- */
   const sky = makeSky();
   const peaks = makePeaks(rich);
-  scene.add(sky.mesh, peaks);
+  scene.add(sky.mesh, peaks.group);
   /** How far one sees, m. */
   const sight = rich ? 560 : 400;
   const haze = new Fog(0xffffff, rich ? 110 : 90, sight - 30);
@@ -132,6 +132,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
 
   /* ---------- The mountain, in pieces ---------- */
   const grid = makeGrid(m, rich);
+  const surface = heightOn(grid);
   const shade = keep(new MeshBasicMaterial({ color: 0x35518f, transparent: true, opacity: 0.36, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   /** Pieces and what stands on them, drawn only as far as the haze lets one see. */
   const pieces: { readonly from: number; readonly to: number; readonly group: Group }[] = [];
@@ -144,14 +145,14 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
     group.add(groundPiece(m, grid, from, to, snow));
     const here = m.solids.filter((s) => s.a[0] >= x0 && s.a[0] < x1);
     const b = new Batch(3);
-    addSolids(b, here, rich);
+    addSolids(b, here.map((s) => settled(m, surface, s)), rich);
     addTwigs(b, m, x0, Math.min(x1, m.def.end));
     for (const l of m.def.lanterns) if (l >= x0 && l < x1 && l !== m.def.end) addLanterns(b, m, l);
     const things = b.meshes(material);
     things.traverse((o) => (o.castShadow = false));
     group.add(things);
     if (here.length) {
-      const dark = new Mesh(shadowGeometry(m, here), shade);
+      const dark = new Mesh(shadowGeometry(m, here, surface), shade);
       dark.renderOrder = 1;
       group.add(dark);
     }
@@ -178,7 +179,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
     scene.add(group);
   }
   scene.traverse((o) => {
-    if (o === sun || o === sun.target || o === peaks || o === sky.mesh) return;
+    if (o === sun || o === sun.target || o === peaks.group || o === sky.mesh) return;
     o.updateMatrix();
     o.matrixAutoUpdate = false;
   });
@@ -266,12 +267,12 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       const l = lightAt(m.def.light, p[0]);
       const [horizon, zenith, warm] = [new Color(l.horizon), new Color(l.zenith), new Color(l.sun)];
       const way = new Vector3(l.from[0], l.from[2], -l.from[1]).normalize();
-      sky.set(horizon, zenith, warm, way);
-      haze.color.copy(horizon).lerp(zenith, 0.22);
+      haze.color.copy(horizon).lerp(zenith, 0.22).lerp(new Color(0xffffff), 0.1);
+      sky.set(horizon, zenith, warm, way, haze.color);
       ambient.color.set(l.shade).lerp(horizon, 0.18);
       ambient.groundColor.copy(horizon).lerp(new Color(l.shade), 0.55);
       ambient.intensity = l.ambient * 1.4;
-      peaks.children.forEach((o, i) => ((o as Mesh).material as MeshBasicMaterial).color.copy(horizon).lerp(new Color(0xffffff), 0.35 + 0.25 * i).multiplyScalar(0.72 + 0.09 * l.power));
+      peaks.tint(horizon, haze.color, l.power);
       sun.color.copy(warm);
       sun.intensity = l.power;
       sun.target.position.copy(at);
@@ -366,7 +367,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
         camera.updateProjectionMatrix();
       }
       sky.mesh.position.copy(eye);
-      peaks.position.set(eye.x, 40, eye.z);
+      peaks.group.position.set(eye.x, 40, eye.z);
       if (!calm) flakes.update(eye, s.seconds + (alpha - 1) * DT);
       fresh = false;
       doll.root.updateMatrixWorld(true);

@@ -1,6 +1,6 @@
 # 0024 — Snow glide: one body for riding, falling and gliding; the mountain as a function of the way
 
-Status: Proposed (2026-12-28, for orchestrator review). Design: `docs/design/snow-glide.md`.
+Status: Accepted (2026-12-28, orchestrator review of #229). Design: `docs/design/snow-glide.md`.
 
 ## Context
 The owner asked for a game that goes down a snowy mountain by turns on skis or a snowboard and under a paraglider, with obstacles, speed,

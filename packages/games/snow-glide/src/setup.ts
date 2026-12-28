@@ -12,7 +12,7 @@ export interface Setup {
   readonly figure: FigureId;
   readonly help: Help;
 }
-export const DEFAULT_SETUP: Setup = { mountain: 'lights', mode: 'timed', gear: 'ski', figure: 'pomm', help: 'guided' };
+export const DEFAULT_SETUP: Setup = { mountain: 'lights', mode: 'timed', gear: 'ski', figure: 'mika', help: 'guided' };
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);

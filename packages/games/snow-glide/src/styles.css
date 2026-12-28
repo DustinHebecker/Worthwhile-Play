@@ -267,7 +267,7 @@
 }
 .wp-sg__overlay.is-clear {
   align-content: space-between;
-  padding-block: 16% 1rem;
+  padding-block: 5.2rem 1rem;
   background: none;
   pointer-events: none;
 }
@@ -297,8 +297,8 @@
   text-shadow: 0 2px 10px rgb(0 0 0 / 75%);
 }
 .is-clear > .wp-sg__help {
-  max-inline-size: calc(100% - 9rem);
-  margin: 0;
+  /* Ends before the button, which stands on the right in every language. */
+  margin: 0 8rem 0 0;
   padding: 0.4rem 0.9rem;
   border-radius: var(--wp-radius);
   background: color-mix(in srgb, var(--wp-surface) 88%, transparent);
@@ -311,4 +311,17 @@
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+/* A phone held sideways: the number stays above the figure. */
+@media (max-height: 30rem) {
+  .wp-sg__overlay.is-clear {
+    padding-block-start: 3.4rem;
+  }
+  .wp-sg__count {
+    font-size: 3.4rem;
+  }
+  .is-clear > .wp-sg__help {
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
 }

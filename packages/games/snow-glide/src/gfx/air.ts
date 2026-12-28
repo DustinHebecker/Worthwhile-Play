@@ -15,16 +15,16 @@ export function dotTexture(soft = 1.6, n = 48): DataTexture {
 
 export interface Sky {
   readonly mesh: Mesh;
-  set(horizon: Color, zenith: Color, sun: Color, from: Vector3): void;
+  set(horizon: Color, zenith: Color, sun: Color, from: Vector3, haze: Color): void;
 }
 export function makeSky(): Sky {
-  const uniforms = { horizon: { value: new Color() }, zenith: { value: new Color() }, sun: { value: new Color() }, from: { value: new Vector3(0, 1, 0) } };
+  const uniforms = { horizon: { value: new Color() }, zenith: { value: new Color() }, sun: { value: new Color() }, from: { value: new Vector3(0, 1, 0) }, haze: { value: new Color() } };
   const material = new ShaderMaterial({
     uniforms,
     side: BackSide,
     depthWrite: false,
     vertexShader: 'varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 horizon; uniform vec3 zenith; uniform vec3 sun; uniform vec3 from; varying vec3 way;
+    fragmentShader: `uniform vec3 horizon; uniform vec3 zenith; uniform vec3 sun; uniform vec3 from; uniform vec3 haze; varying vec3 way;
       float cell(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
       float soft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cell(i), cell(i + vec2(1, 0)), f.x), mix(cell(i + vec2(0, 1)), cell(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -36,6 +36,8 @@ export function makeSky(): Sky {
         vec2 p = d.xz / (up + 0.16);
         float veil = soft(p * vec2(0.9, 2.6)) * 0.6 + soft(p * vec2(2.1, 6.0) + 4.0) * 0.4;
         c = mix(c, mix(vec3(1.0), sun, 0.45), smoothstep(0.52, 0.9, veil) * 0.55 * smoothstep(0.02, 0.2, up));
+        // Mist lies in the valley: the same colour as the haze over the snow.
+        c = mix(haze, c, smoothstep(0.0, 0.09, d.y));
         gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
         #include <colorspace_fragment>
       }`
@@ -45,7 +47,8 @@ export function makeSky(): Sky {
   mesh.frustumCulled = false;
   return {
     mesh,
-    set(horizon, zenith, sun, from) {
+    set(horizon, zenith, sun, from, haze) {
+      uniforms.haze.value.copy(haze);
       uniforms.horizon.value.copy(horizon);
       uniforms.zenith.value.copy(zenith);
       uniforms.sun.value.copy(sun);
@@ -55,8 +58,9 @@ export function makeSky(): Sky {
 }
 
 /** Ranges all around, far away: ridges and gullies in light and shade, snow above and rock where it is steep. */
-export function makePeaks(rich: boolean): Group {
+export function makePeaks(rich: boolean): { readonly group: Group; tint(colour: Color, haze: Color, power: number): void } {
   const group = new Group();
+  const haze = { value: new Color() };
   const light = new Vector3(0.3, 0.45, -0.85).normalize();
   for (const [r0, wide, high, seed, order] of [[720, 170, 175, 3, -2], [560, 120, 82, 9, -1]] as const) {
     const n = rich ? 220 : 130;
@@ -98,12 +102,25 @@ export function makePeaks(rich: boolean): Group {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
-    const m = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false, depthWrite: false }));
+    const material = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false, depthWrite: false });
+    // Their feet stand in the mist.
+    material.onBeforeCompile = (s) => {
+      s.uniforms.haze = haze;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;\nvarying float vHigh;').replace('#include <opaque_fragment>', `outgoingLight = mix(haze, outgoingLight, smoothstep(4.0, ${(high * 0.62).toFixed(1)}, vHigh) * 0.92);\n#include <opaque_fragment>`);
+    };
+    const m = new Mesh(g, material);
     m.renderOrder = order;
     m.frustumCulled = false;
     group.add(m);
   }
-  return group;
+  return {
+    group,
+    tint(colour, mist, power) {
+      haze.value.copy(mist);
+      group.children.forEach((o, i) => ((o as Mesh).material as MeshBasicMaterial).color.copy(colour).lerp(new Color(0xffffff), 0.35 + 0.25 * i).multiplyScalar(0.72 + 0.09 * power));
+    }
+  };
 }
 
 /** Flakes in a box that goes along with the camera and repeats in every direction. */

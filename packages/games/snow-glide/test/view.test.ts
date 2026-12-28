@@ -58,13 +58,13 @@ describe('view', () => {
     m.instance.newGame({ seed: 4 });
     m.q('menu-figure')!.click();
     m.q('choose-gear')!.querySelector<HTMLInputElement>('input[value="board"]')!.click();
-    m.q('choose-figure')!.querySelector<HTMLInputElement>('input[value="zott"]')!.click();
+    m.q('choose-figure')!.querySelector<HTMLInputElement>('input[value="odo"]')!.click();
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-figure'));
     m.q('menu-settings')!.click();
     m.q('choose-help')!.querySelector<HTMLInputElement>('input[value="free"]')!.click();
-    expect(m.instance.serialize()).toMatchObject({ gear: 'board', figure: 'zott', help: 'free' });
-    expect(m.ctx.preferences.get('setup')).toMatchObject({ gear: 'board', figure: 'zott', help: 'free' });
+    expect(m.instance.serialize()).toMatchObject({ gear: 'board', figure: 'odo', help: 'free' });
+    expect(m.ctx.preferences.get('setup')).toMatchObject({ gear: 'board', figure: 'odo', help: 'free' });
   });
   it('steers with keys and with the left thumb; right on the screen is right', () => {
     const m = running();

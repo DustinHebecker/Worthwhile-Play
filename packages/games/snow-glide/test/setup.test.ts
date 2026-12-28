@@ -7,7 +7,7 @@ import { deflect, follow, REACH, thumbInput, towards } from '../src/touch';
 describe('choices', () => {
   it('are read back, nonsense is replaced', () => {
     expect(readSetup(null)).toEqual(DEFAULT_SETUP);
-    expect(readSetup({ gear: 'board', figure: 'zott', help: 7, mode: 'journey' })).toEqual({ ...DEFAULT_SETUP, gear: 'board', figure: 'zott', mode: 'journey' });
+    expect(readSetup({ gear: 'board', figure: 'odo', help: 7, mode: 'journey' })).toEqual({ ...DEFAULT_SETUP, gear: 'board', figure: 'odo', mode: 'journey' });
     expect(setupOf(newRun({ seed: 1, gear: 'board' }))).toEqual({ ...DEFAULT_SETUP, gear: 'board' });
   });
   it('keep the best time of whole timed runs, per gear', () => {

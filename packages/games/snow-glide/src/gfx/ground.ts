@@ -57,6 +57,32 @@ export function makeGrid(m: Mountain, rich: boolean): Grid {
   return { xs, cols, pos, nor };
 }
 
+/** Height of the drawn surface. Far beside the way its meshes are wide, and it lies a little off the exact mountain. */
+export function heightOn(g: Grid): (x: number, y: number) => number {
+  const at = (i: number, j: number, k: number) => g.pos[(i * g.cols + j) * 3 + k]!;
+  return (x, y) => {
+    let [lo, hi] = [0, g.xs.length - 1];
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (g.xs[mid]! <= x) lo = mid;
+      else hi = mid;
+    }
+    const t = clamp((x - g.xs[lo]!) / (g.xs[hi]! - g.xs[lo]!), 0, 1);
+    const side = (j: number) => -mix(at(lo, j, 2), at(hi, j, 2), t);
+    let j = 0;
+    while (j < g.cols - 2 && side(j + 1) < y) j++;
+    const s = clamp((y - side(j)) / (side(j + 1) - side(j)), 0, 1);
+    return mix(mix(at(lo, j, 1), at(lo, j + 1, 1), s), mix(at(hi, j, 1), at(hi, j + 1, 1), s), t);
+  };
+}
+/** A tree or rock beside the way, set down on the drawn surface, so that it neither floats nor sinks in. On the way nothing is moved. */
+export function settled(m: Mountain, surface: (x: number, y: number) => number, s: Solid): Solid {
+  const [x, y] = s.a;
+  if (s.kind === 'bridge' || Math.abs(y - m.centre(x)) < m.half(x)) return s;
+  const d = surface(x, y) - m.height(x, y);
+  return { ...s, a: [x, y, s.a[2] + d], b: [s.b[0], s.b[1], s.b[2] + d] };
+}
+
 /** Light at a place of the way, evenly between the points given. */
 export function lightAt(all: readonly Light[], x: number): Light {
   let i = 0;
@@ -181,7 +207,7 @@ export function groundPiece(m: Mountain, g: Grid, from: number, to: number, mate
 }
 
 /** Long soft shadows of trees and rocks, laid on the snow. They show slope and distance in every graphics level. */
-export function shadowGeometry(m: Mountain, solids: readonly Solid[]): BufferGeometry {
+export function shadowGeometry(m: Mountain, solids: readonly Solid[], surface: (x: number, y: number) => number): BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
@@ -200,9 +226,9 @@ export function shadowGeometry(m: Mountain, solids: readonly Solid[]): BufferGeo
       const t = i / n;
       const w = tree ? wide * (1 - t * 0.85) : mix(wide, s.rb * 1.2, t);
       for (const side of [-1, 1]) {
-        const px = x + dx * (t * long - wide * 0.5) - dy * w * side;
-        const py = y + dy * (t * long - wide * 0.5) + dx * w * side;
-        pos.push(px, m.height(px, py) + 0.07, -py);
+        const px = x + dx * (t * long - wide * 0.9) - dy * w * side;
+        const py = y + dy * (t * long - wide * 0.9) + dx * w * side;
+        pos.push(px, surface(px, py) + 0.09, -py);
         uv.push(t, (side + 1) / 2);
       }
       if (i < n) index.push(first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 1, first + i * 2 + 3, first + i * 2 + 2);
