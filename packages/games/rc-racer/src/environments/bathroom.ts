@@ -65,8 +65,8 @@ export const BATHROOM: Environment = {
       floors: [[[27.2, 4.4], [27.2, 7.2], 'water'], [[27.2, 7.4], [27.2, 11.4], 'carpet'], [[5.8, 15.5], [3, 11.6], 'carpet'], [[10.2, 8.4], [14, 8.4], 'water']],
       movers: [
         // Ducks drift to and fro along both sides of the tub; two jets wander through the shower.
-        { path: [[13, 14.2], [20, 14.5]], period: 900, parts: [{ back: 0, radius: 0.36 }], z: 0.4 },
-        { path: [[19.4, 16.8], [12.6, 16.6]], period: 780, parts: [{ back: 0, radius: 0.28 }], z: 0.4 },
+        { path: [[11.6, 14.2], [17.4, 14.45]], period: 900, parts: [{ back: 0, radius: 0.36 }], z: 0.4 },
+        { path: [[17.6, 16.8], [11.8, 16.6]], period: 780, parts: [{ back: 0, radius: 0.28 }], z: 0.4 },
         { path: [[25.9, 5], [28.5, 6.4]], period: 300, parts: [{ back: 0, radius: 0.75 }], soft: 'water' },
         { path: [[28.4, 4.9], [26, 6.8]], period: 420, phase: 90, parts: [{ back: 0, radius: 0.75 }], soft: 'water' }
       ],

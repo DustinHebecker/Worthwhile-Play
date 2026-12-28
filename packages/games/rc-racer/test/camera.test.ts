@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { roadUnder } from '../src/gfx/camera';
+import { fieldOf, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
 import { trackById } from '../src/rules';
 import { windowAround, type CompiledTrack } from '../src/track';
 
@@ -32,5 +32,63 @@ describe('the camera behind a car that drops off an edge', () => {
     expect(roadUnder(t, u, v, windowAround(t, 40), 0)).toBe(0);
     expect(roadUnder({ ...t, hilly: false }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
     expect(roadUnder({ ...t, pit: t.pit.map(() => true) }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
+  });
+});
+
+// Owner, 2026-12-28: "Der Spieler sollte immer die möglichkeit haben mit normalen Reflexen auf Hindernisse zu reagieren."
+describe('where the camera looks', () => {
+  const on = (id: string, i: number, turn = 0) => {
+    const t = trackById(id);
+    const [c, g] = [t.centre[i]!, t.tangent[i]!];
+    return { t, x: c[0], y: c[1], h: Math.atan2(g[1], g[0]) + turn, part: windowAround(t, i) };
+  };
+  const off = (id: string, i: number, turn = 0, speed = 5.5) => {
+    const { t, x, y, h, part } = on(id, i, turn);
+    return gazeOf(t, x, y, h, speed, part) - h;
+  };
+  /** The sample next to a place. */
+  const near = (id: string, x: number, y: number) => trackById(id).centre.reduce((best, c, i, all) => (Math.hypot(c[0] - x, c[1] - y) < Math.hypot(all[best]![0] - x, all[best]![1] - y) ? i : best), 0);
+
+  it('straight on along a straight, into the bend before it begins, further with speed', () => {
+    // The long straight of the field, then its left-hand bend.
+    expect(Math.abs(off('field-4', near('field-4', 18, 4.5)))).toBeLessThan(0.03);
+    const before = near('field-4', 30, 4.5);
+    expect(off('field-4', before)).toBeGreaterThan(0.1);
+    expect(off('field-4', before, 0, 2)).toBeLessThan(off('field-4', before));
+    // A right-hand bend: to the right.
+    expect(off('car-park-4', near('car-park-4', 30.4, 16))).toBeLessThan(0.7);
+  });
+
+  it('never far from where the car points, and only at the car when it has turned round', () => {
+    for (const id of ['tree-house-4', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
+    const i = near('field-4', 18, 4.5);
+    expect(off('field-4', i, Math.PI)).toBe(0);
+    expect(off('field-4', i, 1.6)).toBe(0);
+    // Crosswise it comes back little by little.
+    expect(Math.abs(off('field-4', i, 1.2))).toBeGreaterThan(0.3);
+    expect(Math.abs(off('field-4', i, 1.45))).toBeLessThan(0.3);
+  });
+
+  it('with a wider view on an upright phone', () => {
+    const across = (aspect: number) => (Math.atan(Math.tan((fieldOf(aspect, 0) * Math.PI) / 360) * aspect) * 360) / Math.PI;
+    expect(fieldOf(844 / 390, 0)).toBe(58);
+    expect(fieldOf(844 / 390, 8)).toBe(66);
+    expect(across(3 / 4)).toBeCloseTo(48, 0);
+    expect(across(390 / 844)).toBeGreaterThan(46);
+    expect(fieldOf(0.2, 0)).toBe(88);
+  });
+
+  it('from further away and more slowly with reduced motion, from higher up on an upright phone', () => {
+    const plain = viewOf('chase', false, false);
+    const [calm, tall] = [viewOf('chase', false, true), viewOf('chase', true, false)];
+    expect(calm.back).toBeGreaterThan(plain.back);
+    expect(calm.up).toBeGreaterThan(plain.up);
+    expect(calm.follow).toBe(plain.follow / 2);
+    expect(tall.up).toBeGreaterThan(2 * plain.up);
+    expect(tall.ahead).toBeGreaterThan(plain.ahead);
+    expect(tall.follow).toBe(plain.follow);
+    // From above nothing but the pace changes.
+    expect(viewOf('overhead', true, true)).toEqual({ ...viewOf('overhead', false, false), follow: viewOf('overhead', false, false).follow / 2 });
+    expect(viewOf('high', false, false).up).toBeGreaterThan(plain.up);
   });
 });

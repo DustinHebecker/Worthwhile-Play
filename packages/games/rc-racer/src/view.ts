@@ -14,7 +14,7 @@ import { boosterIcon, draftIcon } from './icons';
 import { createMenu, type DisplayChoice } from './menu';
 import { createMiniMap, type MiniMap } from './minimap';
 import { DT, HZ, NO_INPUT, type DriveInput } from './physics';
-import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type Pose, type RaceRenderer } from './render3d';
+import { CAMERAS, createRaceRenderer, OPPONENT_COLOURS, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type Pose, type RaceRenderer } from './render3d';
 import { softAt } from './movers';
 import { cruise, draftsOf, environmentOf, hasFinished, isValidState, lapTimes, newRace, playerOf, playerPlace, rocketComing, standings, startCountdown, step, trackById, type CarState, type RaceState } from './rules';
 import { DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from './setup';
@@ -22,6 +22,7 @@ import { frameOf, soundsBetween } from './sound';
 import { addRecord, NO_STATS, readStats, recordOf, type Stats } from './stats';
 import { TIP_TICKS, whereIs } from './mishap';
 import { groundHeight, groundVelocity, levelAt, surfaceAt, trackOn, windowOf } from './track';
+import type { CameraMode } from './gfx/camera';
 import { Fingers, steerCurve, steerTowards, touchZone, type Zone } from './touch';
 import './styles.css';
 

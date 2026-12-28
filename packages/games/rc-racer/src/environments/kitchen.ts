@@ -97,7 +97,7 @@ export const KITCHEN: Environment = {
       floors: [[[9.4, 23], [6.2, 23], 'water']],
       kicks: [[[29.3, 23], 3, { period: 260, on: 0.3 }]],
       movers: [
-        { path: [[17.6, 8], [22.4, 8], [22.4, 11.8], [17.6, 11.8]], loop: true, period: 1080, parts: [{ back: 0, radius: 0.56 }] },
+        { path: [[22.4, 8], [22.4, 11.3]], period: 580, parts: [{ back: 0, radius: 0.56 }] },
         ...([[33.2, 17.8, 0], [34.8, 17.8, 1], [33.2, 19.5, 1], [34.8, 19.5, 0]] as const).map(([x, y, k]) => ({ path: [[x, y], [x, y + 0.01]] as [number, number][], period: 600, phase: k * 300, parts: [{ back: 0, radius: 0.66 }], z: TOP, press: { up: -0.3, down: 0.4 }, soft: 'carpet' as const })),
         { path: [[29.4, 22.5], [29.4, 22.51]], period: 260, parts: [{ back: 0, radius: 0.1 }], z: TOP - 0.3, press: { up: 0.6, down: 0.7 }, soft: 'floor' },
         { path: [[29.4, 23.5], [29.4, 23.51]], period: 260, parts: [{ back: 0, radius: 0.1 }], z: TOP - 0.3, press: { up: 0.6, down: 0.7 }, soft: 'floor' }
