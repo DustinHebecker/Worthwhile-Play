@@ -185,7 +185,7 @@
 .wp-sg__hud {
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
-  inset-inline: max(0.5rem, env(safe-area-inset-left)) 7.5rem;
+  inset-inline: max(0.5rem, env(safe-area-inset-left)) 10.7rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
@@ -228,6 +228,19 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--wp-surface) 85%, transparent);
   color: var(--wp-text);
+}
+/* Crossed out, so that off is told by shape. */
+.wp-sg__icon.is-off {
+  position: relative;
+}
+.wp-sg__icon.is-off::after {
+  position: absolute;
+  inset-block-start: calc(50% - 1.5px);
+  inset-inline: 9px;
+  block-size: 3px;
+  rotate: -45deg;
+  background: currentColor;
+  content: '';
 }
 /* Physical sides: thumbs do not change places with the language. */
 .wp-sg__deed {

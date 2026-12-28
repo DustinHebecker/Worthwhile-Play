@@ -38,7 +38,7 @@ export const en: Readonly<Record<string, string>> = {
   'ready.title': 'At the top',
   'ready.go': 'Off we go',
   'ready.touch': 'Left thumb: sideways to steer, up for fast, down to brake. Tap on the right: jump, open or pack the glider.',
-  'ready.keys': 'Left and right steer, up is fast, down brakes. Space: jump, open or pack the glider. P pauses.',
+  'ready.keys': 'Left and right steer, up is fast, down brakes. Space: jump, open or pack the glider. P pauses, M switches the sound. A gamepad works, too.',
   'ready.turn': 'Turn the phone sideways.',
   'button.pause': 'Pause',
   'button.fullscreen': 'Full screen',
@@ -111,5 +111,11 @@ export const en: Readonly<Record<string, string>> = {
   'trick.cushion': 'On a cushion of air',
   'trick.cushion.how': 'Close to the ground the air carries better. Gliding low takes you farther, but asks for a steady hand.',
   'trick.land': 'Landing fast',
-  'trick.land.how': 'Land where it is steep, or pack the glider just above the ground. The softer you touch down, the more speed you keep.'
+  'trick.land.how': 'Land where it is steep, or pack the glider just above the ground. The softer you touch down, the more speed you keep.',
+  'option.sound': 'Sound',
+  'sound.off': 'Off',
+  'sound.quiet': 'Quiet',
+  'sound.normal': 'Normal',
+  'sound.loud': 'Loud',
+  'button.sound': 'Sound: {name}'
 };

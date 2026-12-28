@@ -10,13 +10,50 @@ import { at, away } from './run';
 
 const mounted: GameInstance<RunState>[] = [];
 afterEach(() => mounted.splice(0).forEach((m) => m.dispose()));
+/** Web Audio that only counts. */
+function fakeAudio() {
+  const log = { made: 0, suspended: 0, closed: 0, started: 0 };
+  const param = () => ({ value: 0, setTargetAtTime: () => undefined, setValueAtTime: () => undefined, linearRampToValueAtTime: () => undefined, exponentialRampToValueAtTime: () => undefined });
+  const node = () => ({ gain: param(), frequency: param(), Q: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: () => undefined, disconnect: () => undefined, start: () => void log.started++, stop: () => undefined });
+  class Context {
+    currentTime = 0;
+    sampleRate = 800;
+    state = 'running';
+    destination = node();
+    createGain = node;
+    createBiquadFilter = node;
+    createOscillator = node;
+    createBufferSource = node;
+    createDynamicsCompressor = node;
+    createBuffer = (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) });
+    constructor() {
+      log.made++;
+    }
+    resume = () => Promise.resolve();
+    suspend = () => Promise.resolve(void log.suspended++);
+    close = () => Promise.resolve(void log.closed++);
+  }
+  return { log, ctor: Context as never };
+}
+/** A gamepad whose stick and buttons the test moves. */
+function plugIn() {
+  const pad = { connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) };
+  const pads: (typeof pad)[] = [pad];
+  Object.defineProperty(navigator, 'getGamepads', { value: () => pads, configurable: true });
+  return { pad, hold: (i: number, on: boolean) => void (pad.buttons[i] = { pressed: on, value: Number(on) }), pullOut: () => {
+    pads.length = 0;
+    window.dispatchEvent(new Event('gamepaddisconnected'));
+  } };
+}
+afterEach(() => void Reflect.deleteProperty(navigator, 'getGamepads'));
 function mount() {
+  const sound = fakeAudio();
   const calls = { renders: 0, cuts: 0, disposed: 0 };
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
   const renderer: SnowRenderer = { canvas: document.createElement('canvas'), render: () => void calls.renders++, resize: () => undefined, setQuality: () => undefined, cut: () => void calls.cuts++, dispose: () => void calls.disposed++, triangles: () => 0 };
   const ctx = createTestContext(game as never);
-  const instance = createSnowGlide(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+  const instance = createSnowGlide(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []), audio: sound.ctor });
   mounted.push(instance);
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -29,7 +66,7 @@ function mount() {
   const q = <T extends HTMLElement = HTMLElement>(id: string) => ctx.context.root.querySelector<T>(`[data-testid="${id}"]`);
   const key = (type: 'keydown' | 'keyup', k: string) => q('stage')!.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
   const pointer = (type: string, id: number, x: number, y: number) => q('pad')!.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: id, pointerType: 'touch' }));
-  return { ctx, calls, instance, frames, q, key, pointer };
+  return { ctx, sound: sound.log, calls, instance, frames, q, key, pointer };
 }
 const running = () => {
   const m = mount();
@@ -175,5 +212,87 @@ describe('view', () => {
   });
   it('writes clocks', () => {
     expect([formatClock(0), formatClock(90), formatClock(3661)]).toEqual(['0:00.00', '0:01.50', '1:01.02']);
+  });
+});
+
+describe('sound', () => {
+  it('makes no audio before a press, and none at all while it is off', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.sound.made).toBe(0);
+    m.q('menu-settings')!.click();
+    m.q('choose-sound')!.querySelector<HTMLInputElement>('input[value="off"]')!.click();
+    expect(m.ctx.preferences.get('sound')).toBe('off');
+    m.q('menu-back')!.click();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 60);
+    expect(m.sound.made).toBe(0);
+  });
+  it('sounds during the run, rests in the pause and ends with the game', async () => {
+    const m = running();
+    expect(m.sound.made).toBe(1);
+    const count = m.sound.started;
+    m.key('keydown', ' ');
+    m.frames(90);
+    expect(m.sound.started).toBeGreaterThan(count);
+    m.q('pause')!.click();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(m.sound.suspended).toBe(1);
+    m.instance.dispose();
+    expect(m.sound.closed).toBe(1);
+  });
+  it('M and the button switch it, say so, and bring back the chosen level', () => {
+    const m = mount();
+    m.ctx.context.preferences!.set('sound', 'quiet');
+    m.instance.newGame({ seed: 4 });
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 2);
+    m.key('keydown', 'm');
+    expect(m.q('sound')!.classList.contains('is-off')).toBe(true);
+    expect(m.q('sound')!.getAttribute('aria-label')).toBe('Sound: Off');
+    m.q('sound')!.click();
+    expect(m.q('sound')!.getAttribute('aria-label')).toMatch(/^Sound: (Normal|Quiet)$/);
+    expect(document.activeElement).toBe(m.q('stage'));
+  });
+});
+
+describe('gamepad', () => {
+  it('steers, jumps once per press, and leaves the keys their say', () => {
+    const { pad, hold } = plugIn();
+    const m = running();
+    m.frames(60);
+    pad.axes = [1, 0];
+    m.frames(20);
+    expect(m.instance.serialize().body.lean).toBeLessThan(-0.5);
+    pad.axes = [0, 0];
+    m.frames(30);
+    hold(0, true);
+    m.frames(3);
+    expect(m.instance.serialize().body.ground).toBe(false);
+    const wing = m.instance.serialize().body.wing;
+    m.frames(3);
+    expect(m.instance.serialize().body.wing).toBe(wing);
+  });
+  it('pauses, goes on and starts from its buttons, also while nothing moves', async () => {
+    const { hold } = plugIn();
+    const m = running();
+    hold(9, true);
+    m.frames(2);
+    expect(m.q('continue-run')).not.toBeNull();
+    hold(9, false);
+    await new Promise((r) => setTimeout(r, 120));
+    hold(0, true);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(m.q('continue-run')).toBeNull();
+    const clock = m.instance.serialize().clock;
+    m.frames(RESUME_SECONDS * 60 + 30);
+    expect(m.instance.serialize().clock).toBeGreaterThan(clock);
+  });
+  it('pulled out, the run waits', () => {
+    const { pullOut } = plugIn();
+    const m = running();
+    m.frames(10);
+    pullOut();
+    expect(m.q('continue-run')).not.toBeNull();
   });
 });
