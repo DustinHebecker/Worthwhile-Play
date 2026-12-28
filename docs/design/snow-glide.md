@@ -1,6 +1,6 @@
-# Snow glide (working titles Talwärts / Valleyward) — design
+# Talwärts (en Valleyward) — design
 
-Status: P0, prototype for the owner's first look. Package `packages/games/snow-glide`, id `snow-glide`. Not registered in the app.
+Status: P0 merged (#229), released by the owner as a preview (en/de). Package `packages/games/snow-glide`, id `snow-glide`.
 Decision record: `docs/adr/0024-snow-glide.md`.
 
 ## 0. Owner's words and open decisions
@@ -8,8 +8,9 @@ Decision record: `docs/adr/0024-snow-glide.md`.
   Snowboard/skii und paraglideschirm einen mit Schnee bedeckten Berg herunter fahren. Spielfiguren können fiktive bitte blobs oder so sein. Man
   muss Hindernissen ausweichen und gleichzeitig möglichst schnell sein. Gerne auch als rennen gestalten. Ich freu mich auf den ersten Vorschlag.
   Ein abendteuer/adventure feeling sollte aufkommen."
-- **Open: the title.** Proposed: Talwärts (en Valleyward), Firnlicht, Snow & Silk. A short web search found no game of these names; "Valleyward"
-  was not searched. "Lanternfall" was dropped: several games have it. A web search, not a trademark search. The id does not depend on it.
+- 2026-12-28, after the first proposal: "Ohne Vorschau auf der Webseite kann ich nicht testen, also ja. Talwärts klingt gut." So the title is **Talwärts**
+  and the game goes into the catalogue as a preview. "Valleyward" in English is our translation. A web search for both names found no game or
+  trademark; it was no trademark search.
 - Everything below that is not quoted is our proposal.
 
 ## 1. Concept
