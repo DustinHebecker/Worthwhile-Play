@@ -2,11 +2,12 @@
 import type { FigureId } from './figures';
 import { FIGURES } from './figures';
 import type { GearId } from './gear';
+import type { MountainId } from './mountains';
 
 const NS = 'http://www.w3.org/2000/svg';
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-type Part = readonly [tag: string, attrs: Readonly<Record<string, string | number>>];
-function svg(box: string, parts: readonly Part[]): SVGSVGElement {
+export type Part = readonly [tag: string, attrs: Readonly<Record<string, string | number>>];
+export function svg(box: string, parts: readonly Part[]): SVGSVGElement {
   const el = document.createElementNS(NS, 'svg');
   el.setAttribute('viewBox', box);
   el.setAttribute('aria-hidden', 'true');
@@ -17,30 +18,88 @@ function svg(box: string, parts: readonly Part[]): SVGSVGElement {
   }
   return el;
 }
-const path = (d: string, fill: string, more: Readonly<Record<string, string | number>> = {}): Part => ['path', { d, fill, ...more }];
+export const path = (d: string, fill: string, more: Readonly<Record<string, string | number>> = {}): Part => ['path', { d, fill, ...more }];
 
-export function slopePicture(): SVGSVGElement {
-  const tree = (x: number, y: number, s: number): Part[] => [0, 1, 2].flatMap((i): Part[] => {
-    const [w, top] = [(9 - i * 2.2) * s, y - (i * 7 + 12) * s];
-    return [path(`M${x - w} ${top + 12 * s}L${x} ${top}L${x + w} ${top + 12 * s}Z`, '#33594b'), path(`M${x - w * 0.55} ${top + 6.6 * s}L${x} ${top}L${x + w * 0.55} ${top + 6.6 * s}Z`, '#fff')];
+interface Scene {
+  readonly sky: readonly [string, string];
+  readonly far: string;
+  readonly near: string;
+  readonly deep: string;
+  readonly more: readonly Part[];
+}
+const fir = (x: number, y: number, s: number, cap = '#fff'): Part[] => [0, 1, 2].flatMap((i): Part[] => {
+  const [w, top] = [(9 - i * 2.2) * s, y - (i * 7 + 12) * s];
+  return [path(`M${x - w} ${top + 12 * s}L${x} ${top}L${x + w} ${top + 12 * s}Z`, '#33594b'), path(`M${x - w * 0.55} ${top + 6.6 * s}L${x} ${top}L${x + w * 0.55} ${top + 6.6 * s}Z`, cap)];
+});
+/** A glider with its figure, `s` large. */
+const flyer = (x: number, y: number, s: number, colour = '#e8743b'): Part[] => [
+  path(`M${x - 32 * s} ${y}C${x - 22 * s} ${y - 26 * s} ${x + 22 * s} ${y - 26 * s} ${x + 32 * s} ${y}C${x + 16 * s} ${y - 10 * s} ${x - 16 * s} ${y - 10 * s} ${x - 32 * s} ${y}Z`, colour, { stroke: '#2b2f3d', 'stroke-width': 1.5 }),
+  path(`M${x - 30 * s} ${y - 1}L${x} ${y + 30 * s}L${x + 30 * s} ${y - 1}M${x - 14 * s} ${y - 7 * s}L${x} ${y + 30 * s}L${x + 14 * s} ${y - 7 * s}`, 'none', { stroke: '#2b2f3d', 'stroke-width': 1 }),
+  ['circle', { cx: x, cy: y + 35 * s, r: 7.5 * s, fill: colour, stroke: '#2b2f3d', 'stroke-width': 1.5 }]
+];
+const post = (x: number, y: number): Part[] => [path(`M${x} ${y}V${y - 22}H${x + 7}`, 'none', { stroke: '#4a3a30', 'stroke-width': 2 }), ['rect', { x: x + 4, y: y - 21, width: 7, height: 9, fill: '#ffd27a', stroke: '#4a3a30' }]];
+
+const SCENES: Readonly<Record<MountainId, Scene>> = {
+  lights: {
+    sky: ['#8d9ccc', '#f6bd8c'],
+    far: '#b9c3e0',
+    near: '#f4f7fc',
+    deep: '#77748a',
+    more: [path('M0 62C50 66 90 84 146 92L150 150H0Z', '#f4f7fc'), path('M146 92L158 150H138L128 104Z', '#77748a'), path('M158 150C210 138 250 134 300 126C340 120 370 120 400 122V150Z', '#dfe6f5'), ...fir(26, 84, 1.1), ...fir(58, 92, 1.25), ...fir(96, 104, 1.1), ...fir(350, 132, 1), ...fir(378, 134, 1.2), ...flyer(228, 62, 1), path('M296 126V112L307 103L318 112V126Z', '#7c4a35'), path('M293 113L307 101L321 113L318 115L307 106L296 115Z', '#fff'), ['rect', { x: 303, y: 114, width: 8, height: 7, fill: '#ffc56b' }]]
+  },
+  serpent: {
+    sky: ['#5f9fdc', '#dcefff'],
+    far: '#a9cfe8',
+    near: '#eaf6ff',
+    deep: '#4f9cc4',
+    more: [path('M0 150V104C70 60 330 60 400 104V150Z', '#8cc6e2'), path('M150 78C230 70 330 82 300 98C262 116 120 104 96 122C80 134 140 146 190 150H330C250 142 190 136 200 128C230 112 400 116 380 90C366 72 220 64 150 78Z', '#f4faff', { stroke: '#4f9cc4', 'stroke-width': 3 }), path('M40 104L56 58L72 100Z M330 92L350 44L372 96Z', '#6fb4d6'), path('M50 76L56 58L62 76L56 72Z M340 68L350 44L360 70L350 64Z', '#fff'), ['circle', { cx: 214, cy: 118, r: 8, fill: '#e8743b', stroke: '#2b2f3d', 'stroke-width': 1.5 }], path('M200 128L232 122', 'none', { stroke: '#2b4a7a', 'stroke-width': 3 })]
+  },
+  gorge: {
+    sky: ['#7596cc', '#f3d3c6'],
+    far: '#c3aab8',
+    near: '#f8f2f0',
+    deep: '#a8705c',
+    more: [path('M0 40L60 48L92 150H0Z', '#a8705c'), path('M0 40L60 48L66 66L0 58Z M0 84L74 92L78 104L0 98Z', '#f8f2f0'), path('M92 150L108 78C140 72 172 74 196 80L206 150Z', '#f8f2f0'), path('M196 80L206 150H224L212 84Z', '#8f5c50'), path('M400 34L318 60L300 150H400Z', '#a8705c'), path('M400 34L318 60L314 76L400 54Z M400 92L306 108L304 120L400 108Z', '#f8f2f0'), path('M206 96C240 88 280 88 312 94L310 104C280 98 240 98 208 106Z', '#8f5c50'), ...fir(132, 104, 1), ...fir(170, 126, 1.2), ['circle', { cx: 148, cy: 134, r: 7, fill: '#3fa39a', stroke: '#2b2f3d', 'stroke-width': 1.5 }], ...flyer(262, 34, 0.9, '#3fa39a')]
+  },
+  springs: {
+    sky: ['#101a44', '#4d5f9c'],
+    far: '#3b4a80',
+    near: '#cdd8f4',
+    deep: '#2b3868',
+    more: [path('M0 40C80 10 160 54 240 26C300 6 360 30 400 16V34C350 46 300 26 240 46C160 72 80 32 0 60Z', '#4fd6a0', { opacity: 0.45 }), ...[[40, 18], [96, 12], [150, 24], [210, 9], [300, 50], [376, 42], [268, 14]].map(([x, y]): Part => ['circle', { cx: x!, cy: y!, r: 1.4, fill: '#fff' }]), ['circle', { cx: 340, cy: 26, r: 10, fill: '#f4f2dc' }], path('M0 104C120 92 260 116 400 100V150H0Z', '#b9c8ee'), ...[120, 250].flatMap((x): Part[] => [['ellipse', { cx: x, cy: 126, rx: 24, ry: 6, fill: '#4fd6c8' }], path(`M${x - 12} 124C${x - 26} 98 ${x + 2} 92 ${x - 12} 66C${x + 14} 78 ${x + 22} 100 ${x + 12} 124Z`, '#e4eeff', { opacity: 0.55 })]), ...fir(30, 116, 1.3, '#cdd8f4'), ...fir(330, 122, 1.2, '#cdd8f4'), ...fir(372, 128, 1.5, '#cdd8f4'), ...post(186, 142), ...flyer(196, 56, 0.9, '#7e6bb8')]
+  },
+  mats: {
+    sky: ['#4f9be0', '#e2f1fb'],
+    far: '#a9c8b0',
+    near: '#86b25a',
+    deep: '#5d8a45',
+    more: [path('M0 92C60 78 90 108 140 94C190 80 210 112 262 98C310 86 340 112 400 100V150H0Z', '#7aa84e'), path('M60 150L128 97C176 88 206 108 236 102L330 150Z', '#cfe8b4'), path('M112 110C160 100 200 118 262 114M92 126C160 112 220 134 290 130M74 140C160 128 230 148 316 144', 'none', { stroke: '#86b25a', 'stroke-width': 3 }), ...[[44, 92], [352, 98], [384, 90]].flatMap(([x, y]): Part[] => [path(`M${x} ${y}V${y! - 24}`, 'none', { stroke: '#765840', 'stroke-width': 4 }), ['circle', { cx: x!, cy: y! - 32, r: 14, fill: '#4f8a3e' }]]), ['rect', { x: 150, y: 116, width: 26, height: 14, fill: '#e2bf62', stroke: '#9a5b3a', 'stroke-width': 2 }], ['circle', { cx: 214, cy: 106, r: 8, fill: '#d9b36a', stroke: '#2b2f3d', 'stroke-width': 1.5 }], path('M200 116L230 112', 'none', { stroke: '#b8433a', 'stroke-width': 3 }), ...flyer(300, 32, 0.8, '#d8543a')]
+  },
+  dunes: {
+    sky: ['#7a92c8', '#ffd9a4'],
+    far: '#d9a08c',
+    near: '#eec07c',
+    deep: '#b9784f',
+    more: [['circle', { cx: 320, cy: 44, r: 16, fill: '#fff0cc' }], path('M0 96C50 60 96 62 130 84C160 104 180 112 214 112L190 150H0Z', '#eec07c'), path('M96 64C112 90 100 120 74 150H190C196 132 200 122 214 112C180 112 160 104 130 84C118 74 108 68 96 64Z', '#c98a58'), path('M190 150C230 108 280 84 316 96C350 108 370 118 400 120V150Z', '#e4ae68'), path('M300 93C312 112 300 134 284 150H400V120C370 118 350 108 316 96Z', '#c07f52'), ...flyer(216, 40, 0.95, '#2f8f9a'), path('M366 122C368 108 366 100 362 92', 'none', { stroke: '#765840', 'stroke-width': 3 }), path('M362 92C350 86 344 92 342 98M362 92C370 82 380 86 384 92M362 92C356 80 348 80 342 84M362 92C372 90 380 98 380 104', 'none', { stroke: '#4f7c4a', 'stroke-width': 4 })]
+  }
+};
+let serial = 0;
+export function slopePicture(id: MountainId): SVGSVGElement {
+  const { sky, far, near, deep, more } = SCENES[id];
+  const el = svg('0 0 400 150', [['rect', { width: 400, height: 150, fill: sky[1] }], path('M0 96L46 48L78 74L128 26L176 78L220 50L270 92L330 44L400 96V150H0Z', far), path('M0 150V120C120 104 280 104 400 120V150Z', near), path('M128 26L112 42L126 40L134 52L142 40Z M330 44L318 55L330 54L338 62L346 57Z M46 48L36 58L46 57L54 64L60 59Z', near, { opacity: 0.7 }), path('M0 150H400V147H0Z', deep), ...more]);
+  // From the zenith's colour to the horizon's.
+  const name = `wp-sg-sky-${++serial}`;
+  const g = document.createElementNS(NS, 'linearGradient');
+  for (const [k, v] of [['id', name], ['x1', '0'], ['x2', '0'], ['y1', '0'], ['y2', '0.7']] as const) g.setAttribute(k, v);
+  sky.forEach((c, i) => {
+    const stop = document.createElementNS(NS, 'stop');
+    stop.setAttribute('offset', String(i));
+    stop.setAttribute('stop-color', c);
+    g.append(stop);
   });
-  return svg('0 0 400 150', [
-    ['rect', { width: 400, height: 150, fill: '#f6bd8c' }],
-    ['rect', { width: 400, height: 60, fill: '#8d9ccc', opacity: 0.55 }],
-    path('M0 96L46 48L78 74L128 26L176 78L220 50L270 92L330 44L400 96V150H0Z', '#b9c3e0'),
-    path('M128 26L112 42L126 40L134 52L142 40Z M330 44L318 55L330 54L338 62L346 57Z M46 48L36 58L46 57L54 64L60 59Z', '#fff'),
-    path('M0 62C50 66 90 84 146 92L150 150H0Z', '#f4f7fc'),
-    path('M146 92L158 150H138L128 104Z', '#77748a'),
-    path('M158 150C210 138 250 134 300 126C340 120 370 120 400 122V150Z', '#dfe6f5'),
-    ...tree(26, 84, 1.1), ...tree(58, 92, 1.25), ...tree(96, 104, 1.1), ...tree(350, 132, 1), ...tree(378, 134, 1.2),
-    path('M196 62C206 36 252 36 262 62C246 52 212 52 196 62Z', '#e8743b', { stroke: '#2b2f3d', 'stroke-width': 1.5 }),
-    path('M198 61L228 92L260 61M214 55L228 92L244 55', 'none', { stroke: '#2b2f3d', 'stroke-width': 1 }),
-    ['circle', { cx: 228, cy: 97, r: 7.5, fill: '#e8743b', stroke: '#2b2f3d', 'stroke-width': 1.5 }],
-    ['rect', { x: 217, y: 95, width: 5, height: 6, fill: '#ffd27a', stroke: '#2b2f3d' }],
-    path('M296 126V112L307 103L318 112V126Z', '#7c4a35'),
-    path('M293 113L307 101L321 113L318 115L307 106L296 115Z', '#fff'),
-    ['rect', { x: 303, y: 114, width: 8, height: 7, fill: '#ffc56b' }]
-  ]);
+  el.prepend(g);
+  el.querySelector('rect')!.setAttribute('fill', `url(#${name})`);
+  return el;
 }
 
 export function figurePicture(id: FigureId): SVGSVGElement {

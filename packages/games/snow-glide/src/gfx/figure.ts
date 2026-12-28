@@ -1,5 +1,5 @@
 /** The snow folk with skis, board and glider. Local axes: x forward, y up, z to the right. */
-import { BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments, Mesh, SphereGeometry, TorusGeometry, ConeGeometry, BoxGeometry, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Mesh, SphereGeometry, TorusGeometry, ConeGeometry, BoxGeometry, type Material } from 'three';
 import { ball, bar, Batch, softBox, spike, turned } from '@wp/scene3d/batch';
 import type { Look } from '@wp/scene3d/textures';
 import type { FigureSpec } from '../figures';
@@ -103,7 +103,8 @@ function buildWing(f: FigureSpec, material: (look: Look) => Material): Group {
   return g;
 }
 
-export function buildDoll(f: FigureSpec, gear: GearId, material: (look: Look) => Material): Doll {
+/** `rolled` is the colour of what it rolls itself into: snow, straw or sand. */
+export function buildDoll(f: FigureSpec, gear: GearId, rolled: number, material: (look: Look) => Material): Doll {
   const root = new Group();
   const tilt = new Group();
   const body = new Group();
@@ -147,8 +148,9 @@ export function buildDoll(f: FigureSpec, gear: GearId, material: (look: Look) =>
   const wing = buildWing(f, material);
   tilt.add(wing);
   const snowball = new Mesh(new SphereGeometry(0.72, 14, 10), material('plain'));
-  const white = new Float32Array(snowball.geometry.getAttribute('position').count * 3).fill(0.93);
-  snowball.geometry.setAttribute('color', new BufferAttribute(white, 3));
+  const tone = new Color(rolled);
+  const shell = Float32Array.from({ length: snowball.geometry.getAttribute('position').count * 3 }, (_, i) => [tone.r, tone.g, tone.b][i % 3]! * 0.94);
+  snowball.geometry.setAttribute('color', new BufferAttribute(shell, 3));
   snowball.position.y = 0.6;
   root.add(snowball);
   root.traverse((o) => (o.castShadow = true));

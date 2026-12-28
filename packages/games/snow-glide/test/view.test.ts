@@ -110,7 +110,7 @@ describe('view', () => {
     m.frames(30);
     expect(m.instance.serialize()).toEqual(s);
   });
-  it('tells of the edge and the landing field in words', () => {
+  it('tells of the edge in words', () => {
     const m = mount();
     m.instance.restore(at(away(), 463, 0));
     expect(m.q('hud-notice')!.textContent).toBe('Edge in 100 m: glider!');
@@ -120,9 +120,6 @@ describe('view', () => {
     expect(m.q('hud-notice')!.hidden).toBe(true);
     m.frames(RESUME_SECONDS * 60 + 5);
     expect(m.q('hud-notice')!.hidden).toBe(false);
-    const base = at(away(), 950, 0);
-    m.instance.restore({ ...base, body: { ...base.body, ground: false, wing: true, p: [950, base.body.p[1], base.body.p[2] + 20] } });
-    expect(m.q('hud-notice')!.textContent).toBe('Landing field in 100 m');
   });
   it('shows time and best time in the village and never starts again by itself', () => {
     const m = mount();
@@ -131,7 +128,7 @@ describe('view', () => {
     m.frames(RESUME_SECONDS * 60 + 60);
     expect(m.instance.serialize().phase).toBe('finished');
     expect(m.q('result-time')!.textContent).toMatch(/^Your time: \d:\d\d\.\d\d$/);
-    expect(m.ctx.preferences.get('best')).toEqual({ 'lights@1/ski': m.instance.serialize().clock });
+    expect(m.ctx.preferences.get('best')).toEqual({ 'lights@2/ski': m.instance.serialize().clock });
     m.frames(600);
     expect(m.instance.serialize().phase).toBe('finished');
   });
@@ -151,6 +148,30 @@ describe('view', () => {
     m.q('end-run')!.click();
     m.q('again')!.click();
     expect(full()).toBe(true);
+  });
+  it('tells where one may fly beside the piste, and of speed won with the legs', () => {
+    const m = mount();
+    m.instance.restore(at(away({ mountain: 'gorge', help: 'free' }), 200, 0));
+    expect(m.q('hud-notice')!.textContent).toBe('To the right: into the gorge');
+    const k = mount();
+    k.instance.restore({ ...at(away({ mountain: 'mats', help: 'free' }), 143, 0, { v: [15, 0, -4] }) });
+    k.q('continue-run')!.click();
+    k.frames(RESUME_SECONDS * 60 + 2);
+    k.key('keydown', 'ArrowUp');
+    k.frames(30);
+    k.key('keyup', 'ArrowUp');
+    k.frames(24);
+    expect(k.q('hud-notice')!.textContent).toMatch(/^Swing! \+\d km\/h$/);
+  });
+  it('offers every mountain with its picture and says what it is like', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('choose-mountain')!.querySelectorAll('svg')).toHaveLength(6);
+    m.q('choose-mountain')!.querySelector<HTMLInputElement>('input[value="dunes"]')!.click();
+    expect(m.q('about-mountain')!.textContent).toContain('oasis');
+    expect(m.instance.serialize().mountain).toBe('dunes');
+    m.q('menu-tricks')!.click();
+    expect(m.q('menu')!.querySelectorAll('li svg')).toHaveLength(6);
   });
   it('writes clocks', () => {
     expect([formatClock(0), formatClock(90), formatClock(3661)]).toEqual(['0:00.00', '0:01.50', '1:01.02']);

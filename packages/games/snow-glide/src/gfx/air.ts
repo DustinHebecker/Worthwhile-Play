@@ -1,8 +1,9 @@
 /** Sky, far peaks, falling snow, spray, tracks and the signs of rising air: drawn only, never hit. */
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, ConeGeometry, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
 import { hash } from '@wp/scene3d/textures';
 import { clamp, type Vec3 } from '../math';
 import type { Mountain } from '../mountain';
+import type { Theme } from '../themes';
 
 /** A soft round dot. */
 export function dotTexture(soft = 1.6, n = 48): DataTexture {
@@ -17,14 +18,14 @@ export interface Sky {
   readonly mesh: Mesh;
   set(horizon: Color, zenith: Color, sun: Color, from: Vector3, haze: Color): void;
 }
-export function makeSky(): Sky {
-  const uniforms = { horizon: { value: new Color() }, zenith: { value: new Color() }, sun: { value: new Color() }, from: { value: new Vector3(0, 1, 0) }, haze: { value: new Color() } };
+export function makeSky(stars: boolean): Sky {
+  const uniforms = { horizon: { value: new Color() }, zenith: { value: new Color() }, sun: { value: new Color() }, from: { value: new Vector3(0, 1, 0) }, haze: { value: new Color() }, night: { value: stars ? 1 : 0 } };
   const material = new ShaderMaterial({
     uniforms,
     side: BackSide,
     depthWrite: false,
     vertexShader: 'varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 horizon; uniform vec3 zenith; uniform vec3 sun; uniform vec3 from; uniform vec3 haze; varying vec3 way;
+    fragmentShader: `uniform vec3 horizon; uniform vec3 zenith; uniform vec3 sun; uniform vec3 from; uniform vec3 haze; uniform float night; varying vec3 way;
       float cell(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
       float soft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cell(i), cell(i + vec2(1, 0)), f.x), mix(cell(i + vec2(0, 1)), cell(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -36,6 +37,17 @@ export function makeSky(): Sky {
         vec2 p = d.xz / (up + 0.16);
         float veil = soft(p * vec2(0.9, 2.6)) * 0.6 + soft(p * vec2(2.1, 6.0) + 4.0) * 0.4;
         c = mix(c, mix(vec3(1.0), sun, 0.45), smoothstep(0.52, 0.9, veil) * 0.55 * smoothstep(0.02, 0.2, up));
+        if (night > 0.0) {
+          // Stars stand still; a band of polar light hangs over the mountains.
+          vec3 g = d * 150.0;
+          vec3 i = floor(g);
+          float h = fract(sin(dot(i, vec3(12.99, 78.23, 37.72))) * 43758.5);
+          c += step(0.985, h) * smoothstep(0.42, 0.05, length(fract(g) - 0.5)) * smoothstep(0.08, 0.3, up) * (0.5 + 0.5 * fract(h * 91.0));
+          float fold = soft(vec2(atan(d.z, d.x) * 5.0, 1.0)) * 0.1 + 0.1;
+          float curtain = smoothstep(0.0, 0.03, up - fold) * exp(-(up - fold) * 7.0) * (0.55 + 0.45 * soft(vec2(atan(d.z, d.x) * 34.0, up * 2.0)));
+          c += mix(vec3(0.12, 0.85, 0.55), vec3(0.45, 0.3, 0.8), clamp((up - fold) * 3.0, 0.0, 1.0)) * curtain * 0.42;
+          c += vec3(0.95, 0.96, 0.85) * smoothstep(0.99925, 0.99945, dot(d, from));
+        }
         // Mist lies in the valley: the same colour as the haze over the snow.
         c = mix(haze, c, smoothstep(0.0, 0.09, d.y));
         gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
@@ -58,7 +70,7 @@ export function makeSky(): Sky {
 }
 
 /** Ranges all around, far away: ridges and gullies in light and shade, snow above and rock where it is steep. */
-export function makePeaks(rich: boolean): { readonly group: Group; tint(colour: Color, haze: Color, power: number): void } {
+export function makePeaks(rich: boolean, tones: Theme['peaks']): { readonly group: Group; tint(colour: Color, haze: Color, power: number): void } {
   const group = new Group();
   const haze = { value: new Color() };
   const light = new Vector3(0.3, 0.45, -0.85).normalize();
@@ -92,7 +104,7 @@ export function makePeaks(rich: boolean): { readonly group: Group; tint(colour: 
           if (normal.y < 0) normal.negate();
           const sun = Math.max(0, normal.dot(light));
           const steep = clamp((0.72 - normal.y) * 4 + (hash(i, j, 31) - 0.5) * 0.7, 0, 1) * 0.55;
-          c.set(0x7f93c4).lerp(new Color(0xfff6ea), clamp(sun * 1.35, 0, 1)).lerp(new Color(0x7a7a94), steep);
+          c.set(tones[1]).lerp(new Color(tones[0]), clamp(sun * 1.35, 0, 1)).lerp(new Color(tones[2]), steep);
           for (const v of [p, q, w]) {
             pos.push(v.x, v.y, v.z);
             col.push(c.r, c.g, c.b);
@@ -124,12 +136,12 @@ export function makePeaks(rich: boolean): { readonly group: Group; tint(colour: 
 }
 
 /** Flakes in a box that goes along with the camera and repeats in every direction. */
-export function makeFlakes(count: number, map: Texture): { readonly points: Points; update(eye: Vector3, seconds: number): void } {
+export function makeFlakes(count: number, map: Texture, colour: number): { readonly points: Points; update(eye: Vector3, seconds: number): void } {
   const wide = [60, 34, 60] as const;
   const at = new BufferAttribute(new Float32Array(count * 3), 3);
   const g = new BufferGeometry();
   g.setAttribute('position', at);
-  const points = new Points(g, new PointsMaterial({ color: 0xffffff, map, size: 0.17, transparent: true, opacity: 0.85, depthWrite: false }));
+  const points = new Points(g, new PointsMaterial({ color: colour, map, size: 0.17, transparent: true, opacity: 0.85, depthWrite: false }));
   points.frustumCulled = false;
   return {
     points,
@@ -148,14 +160,14 @@ export function makeFlakes(count: number, map: Texture): { readonly points: Poin
 }
 
 /** Snow thrown up by edges and landings. */
-export function makeSpray(count: number, map: Texture): { readonly points: Points; throwUp(at: Vector3, v: Vector3, n: number, wild: number): void; update(dt: number, floor: (x: number, z: number) => number): void } {
+export function makeSpray(count: number, map: Texture, colour: number): { readonly points: Points; throwUp(at: Vector3, v: Vector3, n: number, wild: number): void; update(dt: number, floor: (x: number, z: number) => number): void } {
   const at = new Float32Array(count * 3).fill(-9999);
   const speed = new Float32Array(count * 3);
   const age = new Float32Array(count).fill(9);
   const g = new BufferGeometry();
   const attr = new BufferAttribute(at, 3).setUsage(DynamicDrawUsage);
   g.setAttribute('position', attr);
-  const points = new Points(g, new PointsMaterial({ color: 0xffffff, map, size: 0.42, transparent: true, opacity: 0.7, depthWrite: false }));
+  const points = new Points(g, new PointsMaterial({ color: colour, map, size: 0.42, transparent: true, opacity: 0.7, depthWrite: false }));
   points.frustumCulled = false;
   let next = 0;
   let n = 0;
@@ -191,7 +203,7 @@ export function makeSpray(count: number, map: Texture): { readonly points: Point
 }
 
 /** The track a figure leaves: bands of shade pressed into the snow, `lanes` beside each other. */
-export function makeTrack(m: Mountain, lanes: readonly (readonly [offset: number, half: number])[], length = 260): { readonly mesh: Mesh; add(p: Vec3, h: number, down: boolean): void; clear(): void } {
+export function makeTrack(m: Mountain, lanes: readonly (readonly [offset: number, half: number])[], colour: number, length = 260): { readonly mesh: Mesh; add(p: Vec3, h: number, down: boolean): void; clear(): void } {
   const per = lanes.length * 2;
   const pos = new Float32Array(length * per * 3);
   const index: number[] = [];
@@ -203,7 +215,7 @@ export function makeTrack(m: Mountain, lanes: readonly (readonly [offset: number
   const attr = new BufferAttribute(pos, 3).setUsage(DynamicDrawUsage);
   g.setAttribute('position', attr);
   g.setIndex(index);
-  const mesh = new Mesh(g, new MeshBasicMaterial({ color: 0x5f7fb8, transparent: true, opacity: 0.36, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+  const mesh = new Mesh(g, new MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.36, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
   mesh.frustumCulled = false;
   let count = 0;
   let last: Vec3 | null = null;
@@ -237,7 +249,7 @@ export function makeTrack(m: Mountain, lanes: readonly (readonly [offset: number
 }
 
 /** Rising air carries small arrow-heads up, sinking air takes them down: direction and shape tell, not colour. */
-export function makeAirs(m: Mountain): { readonly group: Group; update(seconds: number): void } {
+export function makeAirs(m: Mountain, map: Texture, steam: boolean): { readonly group: Group; update(seconds: number): void } {
   const group = new Group();
   const each = 26;
   const put = new Matrix4();
@@ -245,12 +257,28 @@ export function makeAirs(m: Mountain): { readonly group: Group; update(seconds: 
     const mesh = new InstancedMesh(new ConeGeometry(0.62, 1.7, 4), new MeshBasicMaterial({ color: a.up > 0 ? 0xffd884 : 0x3d5688, transparent: true, opacity: 0.85, fog: true }), each);
     mesh.frustumCulled = false;
     group.add(mesh);
-    return { a, mesh, foot: m.height(a.x, m.centre(a.x) + a.u), y: m.centre(a.x) + a.u };
+    // Hot springs: a glowing pool, and steam that shows how wide the rising air is.
+    let clouds: BufferAttribute | null = null;
+    if (steam && a.up > 0) {
+      clouds = new BufferAttribute(new Float32Array(each * 3), 3);
+      const g = new BufferGeometry();
+      g.setAttribute('position', clouds);
+      const puffs = new Points(g, new PointsMaterial({ color: 0xd4e4ff, map, size: 15, transparent: true, opacity: 0.55, depthWrite: false, fog: true }));
+      puffs.frustumCulled = false;
+      const pool = new Mesh(new CircleGeometry(a.r * 0.55, 24), new MeshBasicMaterial({ color: 0x4fd6c8, transparent: true, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -30 }));
+      pool.rotation.x = -Math.PI / 2;
+      const [px, py] = [a.x, m.centre(a.x) + a.u];
+      let top = -1e9;
+      for (let i = 0; i < 8; i++) top = Math.max(top, m.height(px + Math.cos(i) * a.r * 0.5, py + Math.sin(i) * a.r * 0.5));
+      pool.position.set(px, top + 0.06, -py);
+      group.add(puffs, pool);
+    }
+    return { a, clouds, mesh, foot: m.height(a.x, m.centre(a.x) + a.u), y: m.centre(a.x) + a.u };
   });
   return {
     group,
     update(seconds) {
-      for (const { a, mesh, foot, y } of list) {
+      for (const { a, clouds, mesh, foot, y } of list) {
         for (let i = 0; i < each; i++) {
           const speed = a.up * (0.7 + 0.5 * hash(i, 1, 21));
           const way = (((hash(i, 2, 21) * a.top + speed * seconds) % a.top) + a.top) % a.top;
@@ -259,8 +287,10 @@ export function makeAirs(m: Mountain): { readonly group: Group; update(seconds: 
           const size = Math.min(1, way / 6, (a.top - way) / 6);
           put.makeRotationX(a.up > 0 ? 0 : Math.PI).scale(new Vector3(size, size, size)).setPosition(a.x + Math.cos(turn) * r, foot + way, -(y + Math.sin(turn) * r));
           mesh.setMatrixAt(i, put);
+          clouds?.setXYZ(i, a.x + Math.cos(turn) * r * 0.8, foot + way * 0.9 + 1, -(y + Math.sin(turn) * r * 0.8));
         }
         mesh.instanceMatrix.needsUpdate = true;
+        if (clouds) clouds.needsUpdate = true;
       }
     }
   };

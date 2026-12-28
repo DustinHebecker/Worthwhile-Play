@@ -2,7 +2,7 @@
  * three.js renderer (only in the game's lazy chunk). Draws a mountain from its data and the figure between two ticks. World
  * (x, y, z up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
  */
-import { NeutralToneMapping, BoxGeometry, Color, DataTexture, DirectionalLight, DoubleSide, FrontSide, Fog, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D } from 'three';
+import { NeutralToneMapping, BoxGeometry, Color, DataTexture, DirectionalLight, DoubleSide, FrontSide, Fog, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D } from 'three';
 import { Batch } from '@wp/scene3d/batch';
 import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
 import { FIGURES, type FigureId } from './figures';
@@ -10,10 +10,11 @@ import type { GearId } from './gear';
 import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack } from './gfx/air';
 import { buildDoll } from './gfx/figure';
 import { groundPiece, heightOn, lightAt, makeGrid, PIECE, settled, shadowGeometry, snowMaterial, snowTexture } from './gfx/ground';
-import { addFields, addLanterns, addSigns, addSolids, addTwigs, addVillage, lanternPlaces } from './gfx/props';
+import { addExits, addFoot, addLanterns, addSigns, addSolids, addTwigs, lanternPlaces } from './gfx/props';
 import { clamp, mix, wrap } from './math';
 import { distance, type Mountain } from './mountain';
 import { DT, type Body } from './physics';
+import { THEMES } from './themes';
 
 export interface RenderQuality {
   /** Fraction of the device pixel ratio used (capped at 2). */
@@ -64,6 +65,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.type = PCFShadowMap;
+  const theme = THEMES[m.def.theme];
   const { rich } = options.quality;
   const calm = options.reducedMotion;
   const scene = new Scene();
@@ -108,14 +110,14 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
     made.set(look, x);
     return x;
   };
-  const snowMap = keep(snowTexture(rich ? 512 : 256));
+  const snowMap = keep(snowTexture(rich ? 512 : 256, theme));
   snowMap.anisotropy = sharp;
-  const snow = keep(snowMaterial(snowMap));
+  const snow = keep(snowMaterial(snowMap, theme));
   const soft = keep(dotTexture());
 
   /* ---------- Light and sky ---------- */
-  const sky = makeSky();
-  const peaks = makePeaks(rich);
+  const sky = makeSky(theme.stars === true);
+  const peaks = makePeaks(rich, theme.peaks);
   scene.add(sky.mesh, peaks.group);
   /** How far one sees, m. */
   const sight = rich ? 560 : 400;
@@ -133,7 +135,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   /* ---------- The mountain, in pieces ---------- */
   const grid = makeGrid(m, rich);
   const surface = heightOn(grid);
-  const shade = keep(new MeshBasicMaterial({ color: 0x35518f, transparent: true, opacity: 0.36, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const shade = keep(new MeshBasicMaterial({ color: theme.shadow, transparent: true, opacity: 0.36, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   /** Pieces and what stands on them, drawn only as far as the haze lets one see. */
   const pieces: { readonly from: number; readonly to: number; readonly group: Group }[] = [];
   for (let from = 0; from < grid.xs.length - 1; ) {
@@ -145,7 +147,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
     group.add(groundPiece(m, grid, from, to, snow));
     const here = m.solids.filter((s) => s.a[0] >= x0 && s.a[0] < x1);
     const b = new Batch(3);
-    addSolids(b, here.map((s) => settled(m, surface, s)), rich);
+    addSolids(b, here.map((s) => settled(m, surface, s)), theme, rich);
     addTwigs(b, m, x0, Math.min(x1, m.def.end));
     for (const l of m.def.lanterns) if (l >= x0 && l < x1 && l !== m.def.end) addLanterns(b, m, l);
     const things = b.meshes(material);
@@ -162,16 +164,9 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   }
   const special = new Batch(2);
   addSigns(special, m);
-  // Cloth on the snow is drawn over it: two surfaces so close would flicker.
-  const cloth = new Batch();
-  addFields(special, cloth, m);
-  const laid = keep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
-  const field = cloth.meshes(() => laid);
-  field.traverse((o) => (o.castShadow = false));
-  field.renderOrder = 1;
-  scene.add(field);
+  addExits(special, m);
   const village = new Batch(2);
-  addVillage(village, m);
+  addFoot(village, m);
   for (const [b, from, to] of [[special, 0, m.def.end], [village, m.def.end - 10, m.def.end + 160]] as const) {
     const group = b.meshes(material);
     group.traverse((o) => (o.castShadow = false));
@@ -205,18 +200,22 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   });
 
   /* ---------- The figure and what it throws up ---------- */
-  const doll = buildDoll(FIGURES[options.figure], options.gear, material);
+  const doll = buildDoll(FIGURES[options.figure], options.gear, theme.words === 'mats' ? theme.block : theme.ground, material);
   scene.add(doll.root);
   // Straight below: how high it flies and over what.
   const spot = new Mesh(keep(new SphereGeometry(1, 16, 8)), keep(new MeshBasicMaterial({ color: 0x2c4478, transparent: true, opacity: 0.5, depthWrite: false })));
   spot.scale.set(0.8, 0.02, 0.8);
   spot.renderOrder = 2;
   scene.add(spot);
-  const track = makeTrack(m, options.gear === 'ski' ? [[-0.2, 0.055], [0.2, 0.055]] : [[0, 0.15]]);
-  const spray = makeSpray(rich ? 320 : 160, soft);
-  const flakes = makeFlakes(calm ? 0 : rich ? 700 : 260, soft);
-  const airs = makeAirs(m);
+  const track = makeTrack(m, options.gear === 'ski' ? [[-0.2, 0.055], [0.2, 0.055]] : [[0, 0.15]], theme.track);
+  const spray = makeSpray(rich ? 320 : 160, soft, theme.spray);
+  const flakes = makeFlakes(calm ? 0 : Math.round((rich ? 700 : 260) * theme.air.much), soft, theme.air.colour);
+  const airs = makeAirs(m, soft, theme.stars === true);
   scene.add(track.mesh, spray.points, flakes.points, airs.group);
+
+  // By night the lantern on the pack lights the way.
+  const lamp = theme.lamp ? new PointLight(0xffd08a, 60, 34, 1.4) : null;
+  if (lamp) scene.add(lamp);
 
   /* ---------- Camera ---------- */
   const camera = new PerspectiveCamera(60, 1, 0.2, 1000);
@@ -309,6 +308,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       doll.tilt.rotation.z = -roll;
       doll.tilt.position.set(Math.sin(roll) * -0.6, 0.6 - 0.6 * Math.cos(roll), 0);
 
+      lamp?.position.set(p[0] + Math.cos(h) * 5, p[2] + 3, -p[1] - Math.sin(h) * 5);
       spot.position.set(p[0], ground + 0.08, -p[1]);
       spot.visible = high > 0.4;
       spot.scale.set(0.8 + high * 0.03, 0.02, 0.8 + high * 0.03);
@@ -329,6 +329,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
         // The light jumps over a little ahead, where one still sees it.
         r.on.visible = i < s.lit || m.def.lanterns[i]! < p[0] + 26;
         r.off.visible = !r.on.visible;
+        if (Math.abs(m.def.lanterns[i]! - p[0]) > sight) r.on.visible = r.off.visible = false;
       });
       for (const o of pieces) o.group.visible = o.to > p[0] - 40 && o.from < p[0] + sight;
       airs.update(s.seconds);
