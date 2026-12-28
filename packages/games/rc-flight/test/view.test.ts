@@ -195,10 +195,10 @@ describe('start', () => {
     m.instance.restore(s);
     m.q('continue-flight')!.click();
     m.frames(200);
-    expect(m.q('hud-tank')!.textContent).toBe('Tank 60 %');
+    expect(m.q('hud-tank')!.textContent).toBe('Tank 60\u00a0%');
     m.q('device')!.click();
     m.frames(90);
-    expect(m.q('hud-tank')!.textContent).toBe('Tank 0 %');
+    expect(m.q('hud-tank')!.textContent).toBe('Tank 0\u00a0%');
     expect(m.q('device')!.hidden).toBe(true);
   });
   it('leaves the passenger aircraft out between the high-rise houses, and says so', () => {
@@ -382,7 +382,7 @@ describe('timed flight', () => {
     m.q('start')!.click();
     m.frames(COUNTDOWN + 70);
     expect(m.instance.serialize().mode).toBe('timed');
-    expect(m.q('hud-gate')!.textContent).toMatch(/^Gate 1\/13 · \d+ m$/);
+    expect(m.q('hud-gate')!.textContent).toMatch(/^Gate 1\/13 · \d+\u00a0m$/);
     expect(m.q('hud-clock')!.textContent).toBe('Time 0:01');
   });
   it('points to a gate out of view', () => {
