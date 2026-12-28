@@ -10,6 +10,24 @@ import { heightOver, sinkAt, speedFor, type Body, type Input } from './physics';
 const ROOM = 2.1;
 const ROOM_WING = 5;
 
+/** Shallower than this the chasm is left again, m. */
+const SHALLOW = 2.5;
+/** Room to its walls. */
+const WALL = 7;
+/** Is the figure in the chasm: over it in the air, or on its floor? */
+export function inChasm(m: Mountain, b: Body): boolean {
+  const t = m.def.trench;
+  const [x, y, z] = b.p;
+  if (!t || m.deep(x) <= SHALLOW || Math.abs(y - m.centre(x) - t.u) >= t.half) return false;
+  return !b.ground || z < m.height(x, m.centre(x)) - SHALLOW;
+}
+/** Middle and half width of what the figure may use at x: the chasm as long as it is in it and it goes on, else the way. */
+function room(m: Mountain, x: number, chasm: boolean): { readonly line: number; readonly low: number; readonly high: number } {
+  const t = m.def.trench;
+  if (chasm && t && m.deep(x) > SHALLOW) return { line: t.u, low: t.u - t.half + WALL, high: t.u + t.half - WALL };
+  return { line: m.lane(x), low: -m.half(x), high: m.half(x, 1) };
+}
+
 /** Could the solid be nearer than `room` to a point at this y? Cheap, and never wrongly no. */
 const beside = (o: Solid, y: number, room: number): boolean => {
   const r = Math.max(o.ra, o.rb) + room;
@@ -43,7 +61,10 @@ export function steerFor(m: Mountain, b: Body, offset = 0): number {
   const speed = length([b.v[0], b.v[1], 0]);
   const ahead = (b.wing ? 14 + speed * 1.7 : 6 + speed * 0.95) / m.stretch(b.p[0]) ** 1.5;
   const x = b.p[0] + ahead;
-  const wanted = m.lane(x) + offset;
+  const chasm = inChasm(m, b);
+  const { line, low, high } = room(m, x, chasm);
+  const wanted = line + offset;
+  const margin = b.wing ? 8 : 1.5;
   const step = b.wing ? 4 : 1.6;
   let best = wanted;
   let least = Infinity;
@@ -51,7 +72,7 @@ export function steerFor(m: Mountain, b: Body, offset = 0): number {
   for (let i = 0; i <= 20; i++) {
     const k = (i % 2 ? -1 : 1) * Math.ceil(i / 2);
     const u = wanted + k * step;
-    if (Math.abs(u) > m.half(x, u) - (b.wing ? 8 : 1.5)) continue;
+    if (u < low + margin || u > high - margin) continue;
     const detour = Math.abs(k * step) * 0.22;
     if (detour >= least) continue;
     const cost = detour + blocked(m, b, x, u, b.wing ? ROOM_WING : ROOM, 0.19, (least - detour) / 6) * 6;
@@ -110,5 +131,6 @@ export function drive(m: Mountain, b: Body, speed: number, offset = 0): Hand {
     const field = m.def.fields.some(([from, to]) => b.p[0] > from - 4 && b.p[0] < to + 60);
     return { steer, pace: paceFor(m, b), act: field && heightOver(m, b) < 5 && b.since > 60 };
   }
-  return { steer, pace: 0, act: m.def.launches.some((x) => b.p[0] > x && b.p[0] < x + 60) && b.since > 12 && heightOver(m, b) > 6 };
+  const over = m.def.launches.some((x) => b.p[0] > x && b.p[0] < x + 60) || inChasm(m, b);
+  return { steer, pace: 0, act: over && b.since > 12 && heightOver(m, b) > 6 };
 }

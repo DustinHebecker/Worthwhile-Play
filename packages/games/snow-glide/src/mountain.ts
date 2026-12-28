@@ -147,6 +147,8 @@ export interface Mountain {
   snow(x: number, y: number): Snow;
   /** Vertical speed of the air, m/s. */
   lift(p: Vec3): number;
+  /** Depth of the chasm beside the piste, m; 0 where there is none. */
+  readonly deep: (x: number) => number;
   /** On rollers: 0 in the hollow … 1 on the crest; undefined elsewhere. */
   crest(x: number): number | undefined;
   readonly solids: readonly Solid[];
@@ -326,7 +328,7 @@ export function compile(def: MountainDef): Mountain {
     }
     return up;
   };
-  return { def, centre, half, piste, stretch, lane, height, normal, snow, lift, crest: (x) => crest(x)?.share, solids, near };
+  return { def, centre, half, piste, stretch, lane, height, normal, snow, lift, deep, crest: (x) => crest(x)?.share, solids, near };
 }
 
 /** Unit vectors on the snow for a heading: forward and left. */

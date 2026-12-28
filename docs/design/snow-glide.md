@@ -83,7 +83,8 @@ None is needed to get down; the menu explains them on a page of its own.
 
 ## 6. Help
 "With a helping hand" (default) steers and brakes while the player does nothing and opens the glider. Tested: with no input at all a figure comes down
-on every mountain without a tumble, on skis and on a board; the table in section 3 has the times. "On my own" leaves everything to the player.
+on every mountain without a tumble, on skis and on a board; the table in section 3 has the times. In the chasm of the
+Twin Gorge it keeps to the middle and goes back to the piste where the floor comes up (24 starts tested, in the air and on the floor). "On my own" leaves everything to the player.
 
 ## 7. Fairness and reading the snow
 - Tests check that every obstacle on the piste can be seen from the camera's height 45 m ahead (about two seconds at 24 m/s) and that at least five

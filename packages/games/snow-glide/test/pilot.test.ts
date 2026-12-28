@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MountainDef } from '../src/mountain';
 import type { Body } from '../src/physics';
-import { drive, paceFor, steerFor } from '../src/pilot';
+import { drive, inChasm, paceFor, steerFor } from '../src/pilot';
 import { plain, SLANTED } from './plain';
 
 const at = (m: ReturnType<typeof plain>, x: number, y: number, more: Partial<Body> = {}): Body => ({ p: [x, y, m.height(x, y)], v: [15, 0, -3.75], h: 0, lean: 0, ground: true, wing: false, legs: 0, swing: 0, since: 100, ...more });
@@ -83,6 +83,62 @@ describe('the stick', () => {
     const steps = [1.6, 3.2, 4.8, 6.4].map((u) => Math.atan2(-u, 20.25) * 3.2);
     expect(steps.some((s) => Math.abs(s - steer) < 1e-6)).toBe(true);
     expect(steer).toBeCloseTo(steps[2]!, 6);
+  });
+});
+
+describe('in a chasm beside the piste', () => {
+  // Level ground, a floor 40 m down from 100 to 600, coming up until 700.
+  const more: Partial<MountainDef> = { grade: [[-200, 0], [2000, 0]], half: [[0, 80], [1000, 80]], left: [[0, 14], [1000, 14]], trench: { u: -42, half: 28, deep: [[90, 0], [100, 40], [600, 40], [700, 0]] } };
+  const m = plain(more);
+  it('knows whether it is in there', () => {
+    const cases: readonly (readonly [Body, boolean])[] = [
+      [at(m, 300, -42), true],
+      [aloft(m, 300, -42, 70), true],
+      [aloft(m, 300, -42, 70, { wing: false }), true],
+      [at(m, 300, 0), false],
+      [aloft(m, 300, 0, 20), false],
+      [aloft(m, 300, -71, 20), false],
+      [aloft(m, 300, -13, 20), false],
+      [aloft(m, 80, -42, 20), false],
+      [at(m, 697, -42), false]
+    ];
+    cases.forEach(([b, wanted], i) => expect(inChasm(m, b), `case ${i}`).toBe(wanted));
+    expect(inChasm(plain(), at(plain(), 300, -42))).toBe(false);
+    // On its brink one is still on the piste: what counts is how far below it one stands.
+    for (let x = 200; x < 500; x += 10)
+      for (const y of [-14.2, -14.8, -15.6, -17]) expect(inChasm(m, at(m, x, y)), `${x} ${y}`).toBe(m.height(x, y) < m.height(x, 0) - 2.5);
+  });
+  it('keeps to its middle, in the air and on the floor', () => {
+    expect(steerFor(m, at(m, 300, -42))).toBeCloseTo(0, 6);
+    expect(steerFor(m, at(m, 300, -45))).toBeCloseTo(Math.atan2(3, 20.25) * 3.2, 6);
+    expect(steerFor(m, aloft(m, 300, -46, 20))).toBeCloseTo(Math.atan2(4, 39.5) * 2.4, 6);
+    // Beside it the line of the piste counts.
+    expect(steerFor(m, at(m, 300, 2))).toBeCloseTo(Math.atan2(-2, 20.25) * 3.2, 6);
+  });
+  it('goes back to the piste where the floor comes up', () => {
+    expect(steerFor(m, at(m, 660, -42))).toBeCloseTo(0, 6);
+    expect(steerFor(m, at(m, 676, -42))).toBe(1);
+  });
+  it('never aims at its walls, whatever stands in the way', () => {
+    // Free would be farther out only: it stays within what the walls leave.
+    const row = (from: number, to: number) => plain({ ...more, place: (b) => {
+      for (let u = from; u <= to; u += 2) b.crag(318, u, 1, 60);
+    } });
+    const left = row(-60, -38);
+    const right = row(-46, -24);
+    for (const [n, side] of [[left, 1], [right, -1]] as const) {
+      const steer = steerFor(n, at(n, 300, -42));
+      expect(Math.sign(steer)).toBe(side);
+      // 21 m of room less a margin of 1.5.
+      expect(Math.abs(steer)).toBeLessThanOrEqual(Math.min(1, Math.atan2(19.5, 20.25) * 3.2));
+    }
+    const wing = plain({ ...more, lane: [[0, 0], [1000, 0]] });
+    expect(steerFor(wing, aloft(wing, 300, -42, 20), 40)).toBeCloseTo(Math.atan2(12, 39.5) * 2.4, 6);
+    expect(steerFor(wing, aloft(wing, 300, -42, 20), -40)).toBeCloseTo(Math.atan2(-12, 39.5) * 2.4, 6);
+  });
+  it('opens the glider for who falls in, once there is room', () => {
+    const act = (x: number, y: number, high: number, since: number) => drive(m, aloft(m, x, y, high, { wing: false, since }), 15).act;
+    expect([act(300, -42, 30, 20), act(300, -42, 30, 5), act(300, -42, 5, 20), act(300, 0, 30, 20)]).toEqual([true, false, false, false]);
   });
 });
 
