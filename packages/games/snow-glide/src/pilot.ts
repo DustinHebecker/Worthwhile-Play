@@ -3,29 +3,37 @@
  * looks along a good line and past what stands in the way; it knows nothing a player cannot see.
  */
 import { clamp, length, mix, wrap, type Vec3 } from './math';
-import { distance, type Mountain } from './mountain';
+import { distance, type Mountain, type Solid } from './mountain';
 import { heightOver, sinkAt, speedFor, type Body, type Input } from './physics';
 
 /** Room left between figure and things, m. */
 const ROOM = 2.1;
 const ROOM_WING = 5;
 
-/** How much is in the way from p to (x, u) and on from there, 0 = free. */
-function blocked(m: Mountain, b: Body, x: number, u: number, room: number, fall: number): number {
+/** Could the solid be nearer than `room` to a point at this y? Cheap, and never wrongly no. */
+const beside = (o: Solid, y: number, room: number): boolean => {
+  const r = Math.max(o.ra, o.rb) + room;
+  return y > Math.min(o.a[1], o.b[1]) - r && y < Math.max(o.a[1], o.b[1]) + r;
+};
+/** How much is in the way from p to (x, u) and on from there, 0 = free. Stops looking once it is more than `limit`. */
+function blocked(m: Mountain, b: Body, x: number, u: number, room: number, fall: number, limit: number): number {
   const [px, py, pz] = b.p;
   const u0 = py - m.centre(px);
   const far = x - px;
   let bad = 0;
-  for (let s = 2; s < far * 1.7; s += 2) {
+  for (let s = 2; s < far * 1.7 && bad <= limit; s += 2) {
     const t = Math.min(1, s / far);
     const [qx, qu] = [px + s, mix(u0, u, t)];
     const qy = m.centre(qx) + qu;
-    const at: Vec3 = [qx, qy, b.wing ? pz - s * fall : m.height(qx, qy) + 0.8];
-    for (const o of m.near(qx, room)) {
-      const { d } = distance(o, at);
-      if (d < room) bad += (room - d) * (2 - s / far);
+    const close = m.near(qx, room).filter((o) => beside(o, qy, room));
+    if (close.length) {
+      const at: Vec3 = [qx, qy, b.wing ? pz - s * fall : m.height(qx, qy) + 0.8];
+      for (const o of close) {
+        const { d } = distance(o, at);
+        if (d < room) bad += (room - d) * (2 - s / far);
+      }
     }
-    if (b.wing && at[2] < m.height(qx, qy) + 1 && Math.abs(qu) > m.half(qx) - 4) bad += 4;
+    if (b.wing && Math.abs(qu) > m.half(qx) - 4 && pz - s * fall < m.height(qx, qy) + 1) bad += 4;
   }
   return bad;
 }
@@ -40,10 +48,14 @@ export function steerFor(m: Mountain, b: Body, offset = 0): number {
   const step = b.wing ? 4 : 1.6;
   let best = wanted;
   let least = Infinity;
-  for (let k = -10; k <= 10; k++) {
+  // From the middle outwards: once a way is found, most others are given up early.
+  for (let i = 0; i <= 20; i++) {
+    const k = (i % 2 ? -1 : 1) * Math.ceil(i / 2);
     const u = wanted + k * step;
     if (Math.abs(u) > wide) continue;
-    const cost = Math.abs(k * step) * 0.22 + blocked(m, b, x, u, b.wing ? ROOM_WING : ROOM, 0.19) * 6;
+    const detour = Math.abs(k * step) * 0.22;
+    if (detour >= least) continue;
+    const cost = detour + blocked(m, b, x, u, b.wing ? ROOM_WING : ROOM, 0.19, (least - detour) / 6) * 6;
     if (cost < least) [least, best] = [cost, u];
   }
   const aim = Math.atan2(m.centre(x) + best - b.p[1], ahead);

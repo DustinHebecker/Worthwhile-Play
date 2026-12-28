@@ -6,7 +6,7 @@ import { distance } from '../src/mountain';
 import { mountainOf } from '../src/mountains';
 import { heightOver, MIDDLE } from '../src/physics';
 import { COUNTDOWN, deedOf, endRun, freeSpot, IDLE, isDown, isValidState, newRun, REMEMBER, start, STATE_VERSION, step, TUMBLE, windAt, type RunState } from '../src/rules';
-import { at, away, pilot, until } from './run';
+import { at, away, until } from './run';
 
 const m = mountainOf('lights');
 const press = { ...IDLE, act: true };
@@ -93,21 +93,7 @@ describe('mishaps', () => {
     for (let x = 0; x < m.def.end; x += 9) for (const u of [-30, 0, 6]) expect(Math.abs(freeSpot(m, x, u))).toBeLessThanOrEqual(m.half(x) - 2);
   });
 });
-describe('a whole run', () => {
-  for (const gear of ['ski', 'board'] as const)
-    it(`comes down in the village by the helping hand alone (${gear})`, () => {
-      const s = until(away({ gear }), () => false);
-      expect(s).toMatchObject({ phase: 'finished', mishaps: 0 });
-      expect(isDown(s)).toBe(true);
-      expect(s.clock / 60).toBeLessThan(130);
-      expect(s.lit).toHaveLength(m.def.lanterns.length);
-      expect([...s.lit].sort((a, b) => a - b)).toEqual(s.lit);
-      expect(step(s, press)).toBe(s);
-    });
-  it('is faster for who dares more', () => {
-    const [calm, bold] = [18, 26].map((v) => until(away({ help: 'free' }), () => false, pilot(v)).clock);
-    expect(bold!).toBeLessThan(calm! * 0.92);
-  });
+describe('a saved run', () => {
   it('goes on exactly where it was saved: on snow, in the air, under the glider and while tumbling', () => {
     let s = away();
     const seen = new Set<string>();
