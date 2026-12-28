@@ -95,7 +95,10 @@ Twin Gorge it keeps to the middle and goes back to the piste where the floor com
 
 ## 8. Controls
 Touch: left half a stick that follows the thumb (sideways steer, up fast, down brake), right half one button for everything: jump, open, pack; it says
-what it does now. Keys: arrows or WASD, space, P, F. A press up to 0.25 s before it can work is remembered. Gamepad: P1.
+what it does now. Keys: arrows or WASD, space, P (pause), M (sound), F (full screen). A press up to 0.25 s before it can work is remembered.
+Gamepad: left stick like the thumb, or the triggers for fast and brake; the lower button is the one button and also starts and continues; the menu
+button pauses. Thumb and keys come first while they are used. Pulling the gamepad out pauses the run. The menu itself needs keys, mouse or touch.
+Tested with simulated gamepads only, not with a real one.
 
 ## 9. Camera
 Behind the direction of travel, horizon always level, no shake. Small bumps are smoothed out, it keeps 1.3 m above the snow and moves out of solids.
@@ -110,11 +113,25 @@ opening and packing of the glider, and every 2 s. A restored run is paused and g
 Light level: 0.75 of the resolution (pixel ratio capped at 2), no shadow map. Counted triangles per picture, light level: 45,000 to 66,000 at four places looked at;
 not measured along the whole way. **Frame rates on phones are not measured**; the container has no GPU.
 
-## 12. Not done yet
-Sound, gamepad, race, discoveries, a look back at the chain of lights, statistics, 14 languages,
+## 12. Sound
+On by default at "normal" (off, quiet, normal, loud in the display settings; button and M on the way). Everything is computed (`audio.ts`), there are no
+recordings and no music. `sound.ts` tells from the run's states alone what is heard, so it is tested without audio.
+- Lasting: wind by speed, louder close to the ground under the glider; the ground (hard, loose, ice sound different); edges in bends and
+  when braking; the cloth of the glider; beeps while climbing, quicker and higher the faster, as real gliders' instruments do; a quiet bed and rare
+  calls for each of the six places.
+- Events: countdown, start, jump, opening, packing, landing by its hardness, bump, speed won with the legs, an edge 50 m ahead, finish. Each lantern
+  rings one note higher than the one before.
+- Nothing is told by sound alone: all of it is also in the picture or in the text.
+- No audio is made before a press or while the sound is off; pause, menu and a hidden page silence it.
+- Measured on 60 s of each mountain ridden by the computer at "loud", rendered in Chromium: no sample over full scale (peak 0.92), loudest half second
+  −17 dB, lanterns mostly 6 to 10 dB above the noise just before. The gain from the legs is the faintest event (0 to 4 dB).
+  **Nobody has listened to it yet**; small phone loudspeakers will swallow most of the low part.
+
+## 13. Not done yet
+Race, discoveries, a look back at the chain of lights, statistics, 14 languages,
 finer tuning by hand: so far only computer pilots have ridden it.
 
-## 13. Parts of the sister games that would serve here
+## 14. Parts of the sister games that would serve here
 - `packages/games/rc-flight/src/view.ts`: `keyOf` (input methods), and the automatic graphics steps (`judge`), nearly the same in RC-Racer.
 - `packages/games/rc-flight/src/gamepad.ts`: `readPad`, `padsOf`.
 - Renderer set-up (`tiled`, `material` in `rc-flight/src/render3d.ts`): written again here in the same form, now for the third time.

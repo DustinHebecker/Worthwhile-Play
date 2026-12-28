@@ -38,7 +38,7 @@ export const de: Readonly<Record<string, string>> = {
   'ready.title': 'Oben',
   'ready.go': 'Los geht’s',
   'ready.touch': 'Linker Daumen: seitlich lenken, hoch für schnell, runter zum Bremsen. Rechts tippen: springen, Schirm auf oder zu.',
-  'ready.keys': 'Links und rechts lenken, hoch ist schnell, runter bremst. Leertaste: springen, Schirm auf oder zu. P macht Pause.',
+  'ready.keys': 'Links und rechts lenken, hoch ist schnell, runter bremst. Leertaste: springen, Schirm auf oder zu. P macht Pause, M schaltet den Ton. Ein Gamepad geht auch.',
   'ready.turn': 'Dreh das Handy quer.',
   'button.pause': 'Pause',
   'button.fullscreen': 'Vollbild',
@@ -111,5 +111,11 @@ export const de: Readonly<Record<string, string>> = {
   'trick.cushion': 'Auf dem Luftpolster',
   'trick.cushion.how': 'Dicht über dem Boden trägt die Luft besser. Wer tief gleitet, kommt weiter, muss aber genau steuern.',
   'trick.land': 'Schnell landen',
-  'trick.land.how': 'Lande, wo es steil ist, oder pack den Schirm knapp über dem Boden ein. Je sanfter du aufsetzt, desto mehr Tempo bleibt.'
+  'trick.land.how': 'Lande, wo es steil ist, oder pack den Schirm knapp über dem Boden ein. Je sanfter du aufsetzt, desto mehr Tempo bleibt.',
+  'option.sound': 'Ton',
+  'sound.off': 'Aus',
+  'sound.quiet': 'Leise',
+  'sound.normal': 'Normal',
+  'sound.loud': 'Laut',
+  'button.sound': 'Ton: {name}'
 };

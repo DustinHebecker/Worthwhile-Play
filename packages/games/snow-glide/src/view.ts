@@ -7,6 +7,8 @@ import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } fro
 import { announce, clear, h, steeringKey } from '@wp/ui';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { createAutoQuality } from '@wp/scene3d/quality';
+import { audioConstructor, createSnowAudio, SOUND_LEVELS, type SoundLevel } from './audio';
+import { padsOf, readPad, type PadInput } from './gamepad';
 import { GEAR } from './gear';
 import { length } from './math';
 import { createMenu, type DisplayChoice } from './menu';
@@ -14,6 +16,7 @@ import { mountainOf } from './mountains';
 import { DT, heightOver, HZ, move, type Body } from './physics';
 import { createSnowRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type SnowRenderer } from './render3d';
 import { deedOf, endRun, IDLE, isDown, isValidState, newRun, start, step, type Press, type RunState } from './rules';
+import { frameOf, HEARD_SWING, SILENCE, soundsBetween } from './sound';
 import { THEMES } from './themes';
 import { bestOf, readBest, readSetup, setupOf, withTime, type Best, type Setup } from './setup';
 import { follow, REACH, thumbInput, towards, type Thumb } from './touch';
@@ -26,6 +29,8 @@ export interface SnowDeps {
   readonly createRenderer?: typeof createSnowRenderer;
   readonly schedule?: (fn: (now: number) => void) => number;
   readonly cancel?: (id: number) => void;
+  /** Constructor of the audio context (default: the browser's). */
+  readonly audio?: ReturnType<typeof audioConstructor>;
 }
 export const SAVE_EVERY = 2 * HZ;
 export const RESUME_SECONDS = 3;
@@ -33,8 +38,6 @@ export const RESUME_SECONDS = 3;
 const COAST = 6;
 /** From here on signs and text tell of an edge or a field, m. */
 export const NOTICE = 160;
-/** From this gain on the text tells of it, m/s. */
-export const SWING = 0.55;
 
 const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const clone = (s: RunState): RunState => JSON.parse(JSON.stringify(s)) as RunState;
@@ -71,6 +74,11 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const storedQuality = context.preferences?.get('quality');
   let quality: QualityPref = isOneOf(storedQuality, QUALITIES) ? storedQuality : 'auto';
   let touch = coarse();
+  const storedSound = context.preferences?.get('sound');
+  let soundLevel: SoundLevel = isOneOf(storedSound, SOUND_LEVELS) ? storedSound : 'normal';
+  /** What M and the button bring back. */
+  let louder: SoundLevel = soundLevel === 'off' ? 'normal' : soundLevel;
+  const audio = createSnowAudio(deps.audio ?? audioConstructor(), soundLevel);
 
   /* ---------- Input ---------- */
   const held = new Set<Held>();
@@ -79,6 +87,34 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   /** A press waits here until the next tick reads it. */
   let pressed = false;
   let input: Press = IDLE;
+  /** The gamepad as last read: a button that is held is one press. */
+  let gamepad: PadInput | null = null;
+  const lookAtPad = () => {
+    const before = gamepad;
+    gamepad = readPad(padsOf());
+    const menuButton = gamepad?.pause === true && !before?.pause;
+    if (gamepad?.act && !before?.act) {
+      if (paused) unpause();
+      else if (state.phase === 'ready') go();
+      else act();
+    } else if (menuButton) {
+      if (paused) unpause();
+      else pauseRun();
+    }
+  };
+  /** While the picture stands still, a gamepad still has to be asked: it sends no events. */
+  let padWatch: ReturnType<typeof setInterval> | undefined;
+  const watchPad = () => {
+    padWatch ??= setInterval(() => !inMenu && !document.hidden && !shouldRun() && lookAtPad(), 80);
+  };
+  const padGone = () => {
+    if (readPad(padsOf())) return;
+    clearInterval(padWatch);
+    padWatch = undefined;
+    // Nobody steers any more.
+    if (gamepad) pauseRun();
+    gamepad = null;
+  };
   const letGo = () => {
     held.clear();
     thumb = null;
@@ -89,7 +125,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const readInput = (): Press => {
     const on = (a: Held, b: Held) => Number(held.has(a)) - Number(held.has(b));
     keys = { steer: towards(keys.steer, on('left', 'right'), DT), pace: towards(keys.pace, on('fast', 'brake'), DT) };
-    const now = { ...(thumb ? thumbInput(thumb.at) : keys), act: pressed };
+    const idle = keys.steer === 0 && keys.pace === 0;
+    const { steer, pace } = thumb ? thumbInput(thumb.at) : gamepad && idle ? gamepad : keys;
+    const now = { steer, pace, act: pressed };
     pressed = false;
     return now;
   };
@@ -171,7 +209,30 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (full.active) full.leave();
     else full.enter();
   });
-  overlay.before(h('div', { class: 'wp-sg__icons' }, pauseIcon, fullIcon));
+  const setSound = (next: SoundLevel) => {
+    soundLevel = next;
+    if (next !== 'off') louder = next;
+    context.preferences?.set('sound', soundLevel);
+    audio.setLevel(soundLevel);
+    // Inside a press: a short sound tells how loud it is now.
+    audio.wake();
+    audio.play([{ id: 'lantern', level: 1 }]);
+    if (!shouldRun()) setTimeout(() => !shouldRun() && audio.rest(), 900);
+    showSound();
+  };
+  const soundIcon = icon('sound', '♪', '', () => {
+    setSound(soundLevel === 'off' ? louder : 'off');
+    // Back to riding: the space bar must not press this button again.
+    if (going() && !paused) stage.focus({ preventScroll: true });
+  });
+  const showSound = () => {
+    const label = t('button.sound', { name: t(`sound.${soundLevel}`) });
+    soundIcon.setAttribute('aria-label', label);
+    soundIcon.title = label;
+    soundIcon.classList.toggle('is-off', soundLevel === 'off');
+  };
+  showSound();
+  overlay.before(h('div', { class: 'wp-sg__icons' }, soundIcon, pauseIcon, fullIcon));
   const full = createFullScreen(stage, (active, byBrowser) => {
     const label = t(active ? 'button.exitFullscreen' : 'button.fullscreen');
     fullIcon.setAttribute('aria-label', label);
@@ -194,6 +255,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       quality = v as QualityPref;
       context.preferences?.set('quality', quality);
     } },
+    { id: 'sound', legend: t('option.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
     { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fullscreen', v) }
   ];
   const menu = createMenu({
@@ -363,6 +425,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     // While counting down nothing moves; a press then is meant for later and must not be a jump at the start.
     input = readInput();
     state = step(state, input);
+    audio.play(soundsBetween(before, state));
     if (state.phase === 'running' && before.phase === 'tumble') {
       prev = state.body;
       renderer?.cut();
@@ -376,7 +439,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (edge === undefined && nextEdge() !== undefined) announce(live, t('announce.edge'));
     if (exit === undefined && nextExit() !== undefined && state.body.ground) announce(live, t('hud.exit'));
     // Legs straight again: was it worth it?
-    if (state.body.legs === 0 && before.body.legs > 0 && state.body.swing > SWING) gain = { speed: state.body.swing, until: state.clock + HZ };
+    if (state.body.legs === 0 && before.body.legs > 0 && state.body.swing > HEARD_SWING) gain = { speed: state.body.swing, until: state.clock + HZ };
     if (++sinceSave >= SAVE_EVERY || change || state.lit.length > before.lit.length || state.mishaps > before.mishaps) {
       sinceSave = 0;
       context.requestSave();
@@ -384,6 +447,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   };
   const tick = (now: number) => {
     frame = 0;
+    lookAtPad();
     if (!shouldRun()) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
@@ -396,10 +460,12 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       }
     }
     auto.frame(dt);
+    audio.update(resumeIn > 0 || after ? SILENCE : frameOf(state, input.steer, input.pace));
     renderHud();
     renderOverlay();
     draw();
     run();
+    if (!frame) audio.rest();
   };
   function run(): void {
     if (!frame && shouldRun()) frame = schedule(tick);
@@ -420,6 +486,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   }
   function go(): void {
     if (state.phase !== 'ready' || inMenu) return;
+    audio.wake();
     state = start(state);
     context.requestSave();
     renderAll();
@@ -430,6 +497,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (paused || inMenu || !going()) return;
     paused = true;
     resumeIn = 0;
+    audio.rest();
     stop();
     letGo();
     context.requestSave();
@@ -440,6 +508,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   function unpause(): void {
     if (!paused) return;
     if (wantsFull() && !small) full.enter();
+    audio.wake();
     paused = restored = false;
     // Hands and eyes need a moment before it goes on at speed.
     if (state.phase !== 'countdown') resumeIn = RESUME_SECONDS;
@@ -457,7 +526,10 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (isDown(state)) {
       after = state.body;
       announce(live, `${t('finished.title')}.${state.mode === 'timed' ? ` ${t('finished.time', { time: formatClock(state.clock) })}` : ''}`);
-    } else stop();
+    } else {
+      stop();
+      audio.rest();
+    }
     context.requestSave();
     context.finished({ outcome: 'completed', stats: { seconds: Math.floor(state.clock / HZ), mishaps: state.mishaps, ...(isDown(state) && state.mode === 'timed' ? { timeMs: Math.round((state.clock * 1000) / HZ) } : {}) } });
     renderAll();
@@ -478,6 +550,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       if (paused) unpause();
       else pauseRun();
       e.preventDefault();
+    } else if (letter === 'm') {
+      soundIcon.click();
+      e.preventDefault();
     } else if (letter === 'f') {
       fullIcon.click();
       e.preventDefault();
@@ -493,16 +568,23 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     if (k) held.delete(k);
   };
   const onVisibility = () => {
-    if (document.hidden) pauseRun();
-    else run();
+    if (document.hidden) {
+      pauseRun();
+      audio.rest();
+    } else run();
   };
   root.addEventListener('keydown', onKeyDown);
   root.addEventListener('keyup', onKeyUp);
+  window.addEventListener('gamepadconnected', watchPad);
+  window.addEventListener('gamepaddisconnected', padGone);
+  if (readPad(padsOf())) watchPad();
   window.addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', onVisibility);
 
   function show(next: RunState, o: { menu: boolean; restored?: boolean }): void {
     stop();
+    audio.rest();
+    audio.setScene(mountainOf(next.mountain).def.theme);
     state = next;
     prev = state.body;
     after = null;
@@ -546,7 +628,11 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       observer?.disconnect();
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('gamepadconnected', watchPad);
+      window.removeEventListener('gamepaddisconnected', padGone);
+      clearInterval(padWatch);
       window.removeEventListener('blur', letGo);
+      audio.dispose();
       document.removeEventListener('visibilitychange', onVisibility);
       renderer?.dispose();
       renderer = null;
