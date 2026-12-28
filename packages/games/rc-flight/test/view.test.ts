@@ -578,9 +578,25 @@ it('formats time', () => {
 });
 
 describe('full screen', () => {
+  const byTouch = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
+  afterEach(() => vi.unstubAllGlobals());
   const full = (m: ReturnType<typeof mount>) => m.q('stage')!.classList.contains('is-full');
   const start = (m: ReturnType<typeof mount>) => m.q('start')!.click();
-  it('begins with the flight, on every device, and not before', () => {
+  it('stays off elsewhere, until it is asked for by the button or in the menu', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    start(m);
+    expect(full(m)).toBe(false);
+    m.q('fullscreen')!.click();
+    expect(full(m)).toBe(true);
+    const other = mount();
+    other.ctx.preferences.set('fill-screen', 'on');
+    other.instance.newGame({ seed: 4 });
+    start(other);
+    expect(full(other)).toBe(true);
+  });
+  it('begins with the flight by touch, and not before', () => {
+    byTouch();
     const m = mount();
     m.instance.newGame({ seed: 4 });
     expect(full(m)).toBe(false);
@@ -588,11 +604,13 @@ describe('full screen', () => {
     expect(full(m)).toBe(true);
   });
   it('left by its button it stays left for this flight, the next one fills the screen again', () => {
+    byTouch();
     const m = mount();
     m.instance.newGame({ seed: 4 });
     start(m);
     m.q('fullscreen')!.click();
     expect(full(m)).toBe(false);
+    m.q('throw')!.click();
     m.frames(Math.ceil(COUNTDOWN * 60) + 60);
     m.key('keydown', 'p');
     m.q('continue-flight')!.click();
@@ -604,6 +622,7 @@ describe('full screen', () => {
     expect(full(m)).toBe(true);
   });
   it('can be switched off for good in the menu; an old wish from the button does not count', () => {
+    byTouch();
     const m = mount();
     m.ctx.preferences.set('fullscreen', 'off');
     m.instance.newGame({ seed: 4 });

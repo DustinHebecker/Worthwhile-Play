@@ -327,7 +327,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     fit();
   });
   // Until December 2026 leaving once by the button was kept as a wish under 'fullscreen': that name is not read any more.
-  const wantsFull = (): boolean => context.preferences?.get('fill-screen') !== 'off';
+  // By touch a flight fills the screen unless it is switched off, elsewhere only where it is switched on.
+  const wantsFull = (): boolean => {
+    const wish = context.preferences?.get('fill-screen');
+    return coarse() ? wish !== 'off' : wish === 'on';
+  };
   const fillScreen = () => {
     if (wantsFull() && !small) full.enter();
   };
