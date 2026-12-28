@@ -11,8 +11,10 @@
  *   a falling piece ends the attempt.
  *
  * Step cap: if the bodies have not all fallen asleep after `MAX_STEPS` (10 simulated
- * seconds), the poses at that moment are stored as the settled state (velocities are
- * dropped; the next simulation starts from rest). A drop that makes a piece fall is
+ * seconds), a dropped piece is watched `WATCH_STEPS` longer, from the poses at that moment and
+ * from rest, as the next piece would find them: a tower that tips over by itself counts for
+ * the player who dropped, not for the next one. If nothing falls, the poses are stored as the
+ * settled state. A drop that makes a piece fall is
  * simulated `TAIL_STEPS` further (for the animation) and then stopped.
  */
 import { createRng, createRngFromState, isInt, isOneOf, isRecord, isUint32, type Rng } from '@wp/game-core';
@@ -42,6 +44,10 @@ export const DROP_GAP = 0.5;
 export const FALL_Y = -1;
 export const MAX_STEPS = 600;
 export const TAIL_STEPS = 45;
+/** A tower still moving at the step cap is watched this much longer (30 simulated seconds). */
+export const WATCH_STEPS = 1800;
+/** Of a fall in that time this much is shown before the tail; the slow leaning before it is left out. */
+const SHOWN_STEPS = 120;
 /** Animation frames are recorded every this many physics steps (1/30 s). */
 export const RECORD_EVERY = 2;
 export const MAX_DUEL_PIECES = 40;
@@ -318,6 +324,20 @@ export function simulateDrop(bodies: readonly Placed[], kind: number, cursor: Cu
   return runWorld(world, [...bodies.map((b) => b.k), kind], options);
 }
 
+/** What becomes of a tower that was still moving at the step cap: it falls, comes to rest, or goes on swaying a little. */
+export function watchOn(outcome: DropOutcome, record = false): DropOutcome {
+  if (outcome.settled) return outcome;
+  const later = runWorld(buildWorld(outcome.bodies, true), outcome.bodies.map((b) => b.k), { maxSteps: WATCH_STEPS, record });
+  const { frames, ...rest } = later;
+  if (!rest.settled) return outcome;
+  const seen: DropOutcome = { ...rest, steps: outcome.steps + rest.steps };
+  if (record) {
+    const last = rest.fallen.length > 0 ? frames!.slice(-Math.round((SHOWN_STEPS + TAIL_STEPS) / RECORD_EVERY)) : frames!.slice(-1);
+    seen.frames = [...(outcome.frames ?? []), ...last];
+  }
+  return seen;
+}
+
 /* ---------------- Turns ---------------- */
 
 /** Index of the player to move: always 0 in solo, alternating in a duel. */
@@ -350,7 +370,9 @@ export function drop(state: StackDuelState, cursor: Cursor = state.cursor, optio
   const by = playerToMove(state);
   const kind = state.queue[0];
   const clean = { x: snapX(cursor.x), rot: wrapRot(cursor.rot) };
-  const outcome = simulateDrop(state.bodies, kind, clean, { maxSteps: options.maxSteps ?? MAX_STEPS, record: options.record === true });
+  const record = options.record === true;
+  const first = simulateDrop(state.bodies, kind, clean, { maxSteps: options.maxSteps ?? MAX_STEPS, record });
+  const outcome = options.maxSteps === undefined ? watchOn(first, record) : first;
   const rng = createRngFromState(state.rng);
   const nextKind = drawKind(rng, state.difficulty);
   const result = judge(state, outcome.bodies, outcome.fallen.length > 0, by);

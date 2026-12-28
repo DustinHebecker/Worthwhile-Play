@@ -8,6 +8,7 @@ import {
   FALL_Y,
   MAX_DUEL_PIECES,
   MAX_STEPS,
+  WATCH_STEPS,
   MODES,
   PLATFORM_HALF,
   RECORD_EVERY,
@@ -35,6 +36,7 @@ import {
   snapX,
   spawnPose,
   towerHeight,
+  watchOn,
   withCursor,
   wrapRot,
   type Cursor,
@@ -303,6 +305,28 @@ describe('dropping', () => {
     const restored = json(live);
     const next = { x: 0.1, rot: 3 };
     expect(drop(restored, next)!.state).toEqual(drop(live, next)!.state);
+  });
+
+  it('a tower still leaning over at the step cap falls for the player who dropped, not for the next one', () => {
+    // Found by the property below (2026-12-28): the last stone needs 10.8 s to tip over.
+    const cursors = [0, 20, 0, 19, 2].map((rot) => ({ x: 0, rot }));
+    const before = playAll(newState(4056204662, 'hard', 'human'), cursors);
+    expect(before.result).toBeNull();
+    const cut = simulateDrop(before.bodies, before.queue[0], { x: 0, rot: 2 });
+    expect(cut).toMatchObject({ settled: false, steps: MAX_STEPS, fallen: [] });
+    const { state, outcome } = drop(before, { x: 0, rot: 2 }, { record: true })!;
+    expect(outcome.fallen.length).toBeGreaterThan(0);
+    expect(state.result).toEqual({ kind: 'fell', by: playerToMove(before) });
+    expect(outcome.steps).toBeGreaterThan(MAX_STEPS);
+    expect(outcome.steps).toBeLessThanOrEqual(MAX_STEPS + WATCH_STEPS);
+    // The fall is shown, up to the poses that are stored, without the slow leaning before it.
+    const frames = outcome.frames!;
+    expect(frames.at(-1)).toEqual(outcome.bodies.flatMap((b) => [b.x, b.y, b.a]));
+    expect(frames.length).toBeLessThan((MAX_STEPS + 240) / RECORD_EVERY);
+    // The same with and without pictures; settled drops are left alone.
+    expect(drop(before, { x: 0, rot: 2 })!.state).toEqual(state);
+    const calm = simulateDrop([], kindById('block'), { x: 0, rot: 0 });
+    expect(watchOn(calm)).toBe(calm);
   });
 
   it('settled towers stay put when woken cold, and stones never deeply interpenetrate (property)', () => {
