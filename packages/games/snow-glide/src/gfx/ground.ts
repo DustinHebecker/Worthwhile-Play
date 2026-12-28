@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, Line
 import { noise } from '@wp/scene3d/textures';
 import { clamp, mix, smooth, type Vec3 } from '../math';
 import type { Light, Mountain, Solid } from '../mountain';
+import { THEMES, type Theme } from '../themes';
 
 export const PIECE = 80;
 export const FROM = -80;
@@ -23,8 +24,17 @@ export interface Grid {
 }
 const across = (m: Mountain, x: number, j: number): number => {
   const k = j - OUTER.length - INNER;
-  const w = m.half(x);
-  if (Math.abs(k) <= INNER) return (k / INNER) * w;
+  const w = m.half(x, k);
+  if (Math.abs(k) <= INNER) {
+    const t = m.def.trench;
+    if (!t) return (k / INNER) * w;
+    // A chasm beside the way: narrow strips on its edges, or they would be drawn as slopes.
+    const [far, near] = [Math.max(t.u - t.half, -m.half(x) * 0.95), Math.min(t.u + t.half, -2)];
+    if (far > near - 12) return (k / INNER) * w;
+    const strips = [-m.half(x), far, far + 2.4, far + 5, mix(far, near, 0.36), mix(far, near, 0.64), near - 5, near - 2.4, near];
+    if (k + INNER < strips.length) return strips[k + INNER]!;
+    return mix(near, w, (k + INNER - strips.length + 1) / (INNER * 2 - strips.length + 1));
+  }
   return Math.sign(k) * (w + OUTER[Math.abs(k) - INNER - 1]!);
 };
 export function makeGrid(m: Mountain, rich: boolean): Grid {
@@ -78,7 +88,7 @@ export function heightOn(g: Grid): (x: number, y: number) => number {
 /** A tree or rock beside the way, set down on the drawn surface, so that it neither floats nor sinks in. On the way nothing is moved. */
 export function settled(m: Mountain, surface: (x: number, y: number) => number, s: Solid): Solid {
   const [x, y] = s.a;
-  if (s.kind === 'bridge' || Math.abs(y - m.centre(x)) < m.half(x)) return s;
+  if (s.kind === 'bridge' || Math.abs(y - m.centre(x)) < m.half(x, y - m.centre(x))) return s;
   const d = surface(x, y) - m.height(x, y);
   return { ...s, a: [x, y, s.a[2] + d], b: [s.b[0], s.b[1], s.b[2] + d] };
 }
@@ -94,7 +104,7 @@ export function lightAt(all: readonly Light[], x: number): Light {
 }
 
 /** One texture for all of it. Red: drifted powder. Green: grooves of the piste. Blue: rock. Alpha: streaks and cracks of ice. */
-export function snowTexture(size: number): DataTexture {
+export function snowTexture(size: number, look: Pick<Theme, 'grooves' | 'loose'>): DataTexture {
   const px = new Uint8Array(size * size * 4);
   const fbm = (u: number, v: number, n: number, seed: number) => noise(u, v, n, n, seed) * 0.55 + noise(u, v, n * 2, n * 2, seed + 1) * 0.28 + noise(u, v, n * 4, n * 4, seed + 2) * 0.17;
   for (let j = 0; j < size; j++)
@@ -106,7 +116,9 @@ export function snowTexture(size: number): DataTexture {
       const layers = noise(u, v, 2, 11, 31) * 0.6 + noise(u, v, 9, 23, 33) * 0.4;
       const crack = Math.abs(fbm(u, v, 3, 41) - 0.5) < 0.018 ? 0 : 1;
       const streak = noise(u, v, 3, 26, 47);
-      px.set([205 + drift * 34 + ripple * 16, 206 + groove * 40 + (drift - 0.5) * 16, 96 + layers * 150, (0.55 + streak * 0.4) * 255 * (0.62 + 0.38 * crack)].map((c) => clamp(Math.round(c), 0, 255)), (j * size + i) * 4);
+      const blade = Math.max(noise(u + v * 0.2, v, 60, 21, 53), noise(u - v * 0.3, v, 54, 17, 57));
+      const loose = look.loose === 'grass' ? 150 + blade * 80 + drift * 30 : 205 + drift * 34 + ripple * 16;
+      px.set([loose, 206 + 40 * (1 - look.grooves) * 0.5 + groove * 40 * look.grooves + (drift - 0.5) * 16, 96 + layers * 150, (0.55 + streak * 0.4) * 255 * (0.62 + 0.38 * crack)].map((c) => clamp(Math.round(c), 0, 255)), (j * size + i) * 4);
     }
   const t = new DataTexture(px, size, size, RGBAFormat);
   t.wrapS = t.wrapT = RepeatWrapping;
@@ -117,7 +129,8 @@ export function snowTexture(size: number): DataTexture {
   return t;
 }
 
-export function snowMaterial(map: DataTexture): MeshLambertMaterial {
+const vec = (c: readonly number[]): string => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
+export function snowMaterial(map: DataTexture, theme: Theme): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ map, vertexColors: true });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 kind;\nvarying vec3 vKind;\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = kind;\nvHigh = position.y;');
@@ -127,16 +140,17 @@ export function snowMaterial(map: DataTexture): MeshLambertMaterial {
        vec4 wide = texture2D(map, vMapUv.yx * 0.043 + 0.3);
        float powder = mix(near.r, wide.r, 0.55);
        vec3 tint = vec3(powder);
-       tint = mix(tint, vec3(near.g) * mix(0.9, 1.04, wide.r), clamp(vKind.x, 0.0, 1.0));
-       tint = mix(tint, vec3(0.50, 0.72, 0.86) * (0.55 + 0.6 * near.a) , clamp(vKind.y, 0.0, 1.0));
+       tint = mix(tint, ${vec(theme.groomed)} * near.g * mix(0.9, 1.04, wide.r), clamp(vKind.x, 0.0, 1.0));
+       tint = mix(tint, ${vec(theme.slick)} * (0.55 + 0.6 * near.a) , clamp(vKind.y, 0.0, 1.0));
        vec4 strata = texture2D(map, vec2(vMapUv.x * 0.017, vHigh * 0.031 + vMapUv.x * 0.004));
        vec4 cracks = texture2D(map, vec2(vHigh * 0.02, vMapUv.x * 0.045));
        float stone = strata.b * 0.62 + cracks.b * 0.38;
        float ledge = smoothstep(0.66, 0.74, stone);
-       tint = mix(tint, mix(vec3(0.56, 0.53, 0.60) * (0.25 + 1.05 * stone), vec3(0.93), ledge), smoothstep(0.35, 0.65, vKind.z + (wide.r - 0.86) * 0.9));
+       tint = mix(tint, mix(${vec(theme.stone)} * (0.25 + 1.05 * stone), ${vec(theme.ledge)}, ledge), smoothstep(0.35, 0.65, vKind.z + (wide.r - 0.86) * 0.9));
        diffuseColor.rgb *= tint;`
     );
   };
+  m.customProgramCacheKey = () => vec([...theme.groomed, ...theme.slick, ...theme.stone]);
   return m;
 }
 
@@ -168,8 +182,9 @@ export function groundPiece(m: Mountain, g: Grid, from: number, to: number, mate
   const kind = new Float32Array(n * 3);
   const uv = new Float32Array(n * 2);
   const index: number[] = [];
-  const snow = new Color(0xf4f7fc);
-  const hollow = new Color(0xa3bbe2);
+  const theme = THEMES[m.def.theme];
+  const snow = new Color(theme.ground);
+  const hollow = new Color(theme.hollow);
   const c = new Color();
   for (let r = 0; r < rows; r++) {
     const i = from + r;
@@ -186,7 +201,10 @@ export function groundPiece(m: Mountain, g: Grid, from: number, to: number, mate
       // Lower than its neighbours: less sky, bluer.
       const deep = clamp(((h(i - 2, j) + h(i + 2, j)) / 2 - z) * 0.5 + ((h(i, j - 1) + h(i, j + 1)) / 2 - z) * 0.55, -0.4, 1);
       const dark = shadeOf(g, m, i, j, sun);
+      // Rollers are told by light crests and dark hollows, however flat the light is.
+      const crest = Math.abs(y - mid) < m.half(x, y - mid) ? m.crest(x) : undefined;
       c.copy(snow).lerp(hollow, clamp(deep * 0.55 + dark * 0.5, 0, 0.72));
+      if (crest !== undefined) c.multiplyScalar(0.62 + 0.46 * crest);
       colour.set([c.r, c.g, c.b], k * 3);
       const s = m.snow(x, y);
       kind.set([s.piste, s.ice, 1 - smooth(0.5, 0.74, nz)], k * 3);
@@ -211,8 +229,29 @@ export function shadowGeometry(m: Mountain, solids: readonly Solid[], surface: (
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
+  const disc = (s: Solid): void => {
+    const from = lightAt(m.def.light, s.a[0]).from;
+    const high = Math.min(14, s.a[2] - surface(s.a[0], s.a[1]));
+    const [cx, cy] = [s.a[0] - (from[0] / from[2]) * high, s.a[1] - (from[1] / from[2]) * high];
+    const first = pos.length / 3;
+    pos.push(cx, surface(cx, cy) + 0.1, -cy);
+    uv.push(0, 0);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const r = s.ra * (0.9 + 0.2 * (i % 2));
+      const [px, py] = [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+      pos.push(px, surface(px, py) + 0.1, -py);
+      uv.push(1, 1);
+      index.push(first, first + 1 + i, first + 1 + ((i + 1) % 10));
+    }
+  };
   for (const s of solids) {
     if (s.kind === 'bridge') continue;
+    if (s.kind === 'crown') {
+      // The shadow of a crown lies where its height throws it.
+      disc(s);
+      continue;
+    }
     const [x, y] = [s.a[0], s.a[1]];
     const from = lightAt(m.def.light, x).from;
     const flat = Math.hypot(from[0], from[1]);

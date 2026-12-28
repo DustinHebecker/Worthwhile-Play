@@ -1,3 +1,3 @@
 import { descends } from './descent';
 
-descends('ski');
+descends('serpent');
