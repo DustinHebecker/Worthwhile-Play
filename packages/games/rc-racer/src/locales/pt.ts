@@ -162,7 +162,7 @@ export const pt: Catalogue = {
   'ready.start': 'Começar',
   'ready.keys': 'Setas ou WASD: dirigir · Espaço: impulso · P: pausa · C: mudar a visão · M: som',
   'ready.touch': 'Metade esquerda: virar à esquerda · metade direita: virar à direita · borda inferior: frear · o carro acelera sozinho',
-  'ready.drift': 'Trave enquanto vira para derrapar.',
+  'ready.drift': 'Toque no travão enquanto vira: o carro derrapa enquanto continuar a virar.',
   'ready.turn': 'Vire o celular na horizontal para ver mais da pista.',
   'countdown.go': 'Já!',
   'paused.title': 'Pausado',

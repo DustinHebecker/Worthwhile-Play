@@ -12,6 +12,5 @@ export const metadata: GameMetadata = {
   // Computer pilots in races: the speed they hold, nothing else.
   difficulties: ['easy', 'medium', 'hard'],
   setupInGame: true,
-  status: 'preview',
-  locales: ['en', 'de']
+  status: 'preview'
 };

@@ -162,7 +162,7 @@ export const fr: Catalogue = {
   'ready.start': 'Départ',
   'ready.keys': 'Flèches ou WASD : conduire · Espace : bonus · P : pause · C : changer de vue · M : son',
   'ready.touch': 'Moitié gauche : tourner à gauche · moitié droite : tourner à droite · bord inférieur : freiner · la voiture accélère seule',
-  'ready.drift': 'Freinez en tournant pour déraper.',
+  'ready.drift': 'Freinez brièvement en tournant : la voiture dérape tant que vous tournez.',
   'ready.turn': 'Tourne le téléphone à l’horizontale pour voir plus de piste.',
   'countdown.go': 'Partez !',
   'paused.title': 'En pause',

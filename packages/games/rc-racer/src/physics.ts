@@ -31,7 +31,7 @@ export interface DriveInput {
   readonly brake: number;
   /** The car minds the throttle itself (touch driving): full on straights, off the gas in tight bends. */
   readonly auto?: boolean;
-  /** Brake and steering together: the tail slides round instead of the car coming to a stop (`wantsDrift`). */
+  /** On the earlier layouts: the tail slides round instead of the car coming to a stop. `false`: never, also not with brake and steering together (`wantsDrift`). */
   readonly drift?: boolean;
   /** Use the held booster this tick. */
   readonly boost?: boolean;
@@ -87,7 +87,7 @@ export const DRIFT_STEER = 0.3;
 
 /** Does this input ask for a slide? Below walking pace the same pedal just brakes and reverses. */
 export const wantsDrift = (car: CarBody, input: DriveInput): boolean =>
-  input.brake > 0 && Math.abs(input.steer) >= DRIFT_STEER && car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h) > DRIFT_SPEED;
+  input.drift !== false && input.brake > 0 && Math.abs(input.steer) >= DRIFT_STEER && car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h) > DRIFT_SPEED;
 
 /** Forces are integrated in this many steps per tick (tyres react faster than 60 Hz). */
 const TYRE_STEPS = 4;

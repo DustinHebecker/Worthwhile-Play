@@ -133,7 +133,7 @@ describe('running into them', () => {
   it('a train shoves a car off its rails on the crossing, and the race goes on the same way after a reload', () => {
     const id = 'kids-room-4';
     const t = trackById(id);
-    const crossing = t.centre.findIndex((c, i) => i > 200 && Math.abs(c[0] - 21.4) < 0.06);
+    const crossing = t.centre.findIndex((c, i) => i > 200 && Math.abs(c[0] - 19.9) < 0.06);
     const [x, y] = t.centre[crossing]!;
     let r = started(id, { x, y, h: Math.PI, lap: 1, nextGate: t.gateSample.findIndex((s) => s > crossing) });
     let moved = 0;

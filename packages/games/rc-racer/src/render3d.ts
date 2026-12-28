@@ -53,7 +53,7 @@ import type { Environment } from './environments';
 import { bar, Batch, drum, softBox } from '@wp/scene3d/batch';
 import { buildCar } from './gfx/car';
 import { free, Grains, TyreMarks } from './gfx/effects';
-import { CLEARANCE, roadUnder } from './gfx/camera';
+import { CLEARANCE, fieldOf, GAZE, gazeOf, roadUnder, viewOf, type CameraMode } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
@@ -65,7 +65,6 @@ import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
-export type CameraMode = (typeof CAMERAS)[number];
 
 export interface RenderQuality {
   /** Fraction of the device pixel ratio used (capped at 2 in total). */
@@ -480,13 +479,6 @@ export function buildSymbol(kind: BoosterKind | null): Group {
   }
   return g;
 }
-
-/** Camera offsets per view: distance behind the car, height, look-ahead, follow rate (1/s: the same at 20 and at 120 frames per second). */
-const VIEW: Readonly<Record<CameraMode, { back: number; up: number; ahead: number; follow: number }>> = {
-  chase: { back: 1.15, up: 0.62, ahead: 0.85, follow: 9.8 },
-  high: { back: 2.0, up: 1.6, ahead: 0.6, follow: 6.3 },
-  overhead: { back: 0.01, up: 4.2, ahead: 0, follow: 13.4 }
-};
 
 /** Past this angle of a loop its own band hides the car from beside, radians. */
 const DESCENT = 3.6;
@@ -1070,19 +1062,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       sun.target.position.z = Math.round(sun.target.position.z / texel) * texel;
       sun.position.copy(sun.target.position).add(sunFrom);
 
-      const v = VIEW[mode];
       const tilt = mode !== 'overhead';
-      // Reduced motion: farther, higher and slower to follow. Portrait: much higher and looking farther ahead, so the
-      // narrow picture shows the road rather than the walls.
-      const k = options.reducedMotion && tilt ? 1.35 : 1;
-      const back = v.back * k * (portrait && tilt ? 1.15 : 1);
-      const up = v.up * k * (portrait && tilt ? 2.1 : 1);
-      const ahead = v.ahead + (portrait && tilt ? 0.9 : 0);
-      const follow = 1 - Math.exp(-(options.reducedMotion ? v.follow * 0.5 : v.follow) * dt);
-      gaze = camInit && dt > 0 ? lerpAngle(gaze, h, 1 - Math.exp(-(mode === 'overhead' ? 5 : 9) * dt)) : h;
+      const v = viewOf(mode, portrait, options.reducedMotion);
+      const { back, up, ahead } = v;
+      const follow = 1 - Math.exp(-v.follow * dt);
+      const [own, part] = [trackOn(track, curPoses[0]?.way), curPoses[0]?.g];
+      // Into the bend that comes: what stands behind it is to be seen in time.
+      const towards = tilt && !looping ? gazeOf(own, x, y, h, speed, part === undefined ? undefined : windowOf(own, part)) : h;
+      gaze = camInit && dt > 0 ? lerpAngle(gaze, towards, 1 - Math.exp(-(mode === 'overhead' ? 5 : GAZE) * dt)) : towards;
       gaze -= Math.round(gaze / (2 * Math.PI)) * 2 * Math.PI;
       // Off an edge the camera stays up until it has passed the edge itself.
-      const [own, part] = [trackOn(track, curPoses[0]?.way), curPoses[0]?.g];
       const under = (px: number, py: number) => (mode === 'overhead' ? floor : roadUnder(own, px, py, part === undefined ? undefined : windowOf(own, part), floor));
       const [bx, by] = [x - Math.cos(gaze) * back, y - Math.sin(gaze) * back];
       const target = new Vector3(bx, under(camInit ? camPos.x : bx, camInit ? -camPos.z : by) + up, -by);
@@ -1111,7 +1100,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       if (mode === 'overhead') camera.up.set(Math.cos(gaze), 0, -Math.sin(gaze));
       else camera.up.set(0, 1, 0);
       camera.lookAt(look);
-      const fov = 58 + (options.reducedMotion || mode === 'overhead' ? 0 : Math.min(10, speed * 1.3));
+      const wider = options.reducedMotion || mode === 'overhead' ? 0 : Math.min(10, speed * 1.3);
+      const fov = tilt ? fieldOf(camera.aspect, wider) : 58;
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * (options.reducedMotion ? 1 : Math.min(1, dt * 6));
         camera.updateProjectionMatrix();

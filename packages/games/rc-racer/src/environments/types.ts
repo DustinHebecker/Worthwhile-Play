@@ -77,6 +77,8 @@ export interface MoverLook {
   readonly hang?: { readonly from: readonly [number, number, number]; readonly at: number; readonly size: number; readonly colour: number };
   /** Turns about the upright axis with its direction (default) or keeps its position. */
   readonly still?: boolean;
+  /** Leans with the bend it swings along (a board in a half-pipe) instead of staying level. */
+  readonly tips?: boolean;
 }
 
 /** A track laid out with what lies around in the place, instead of a race track with barriers (drawn only; the driving data is in the track). */

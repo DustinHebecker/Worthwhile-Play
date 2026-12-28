@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attitude, length, sub, type Vec3 } from '../src/math';
+import { add, attitude, length, sub, type Vec3 } from '../src/math';
 import { NO_STICKS } from '../src/physics';
 import { courseLine } from '../src/pilot';
 import { planeOf } from '../src/planes';
@@ -100,6 +100,44 @@ describe('a hillside', () => {
     const land = (steep: number) => touch(plane, { p: [10, 0, 10 * steep + 0.15], v: [0, 0, -1], q: attitude(Math.PI / 2, 0, 0), w: [0, 0, 0] }, { ...NO_STICKS, throttle: 0 }, { ...slope, rock: rockOf([40, 40], () => 0, (x) => Math.max(0, x * steep)) }, 1 / 120);
     expect(land(0.1)).toMatchObject({ ground: true, crash: null });
     expect(land(0.95).ground).toBe(false);
+  });
+});
+
+describe('arrows and crystals', () => {
+  it('has green arrows on the rock itself, on both walls of every passage that leads out', () => {
+    const strokes = cave.things.filter((t) => t.soft && t.colour === 0x4fe58a).map((t) => t.solid as Extract<typeof t.solid, { kind: 'bar' }>);
+    // Eight strokes each; one or two arrows on either wall.
+    for (const { p, h } of MOUTHS)
+      for (const side of [-1, 1]) {
+        const here = strokes.filter(({ a: q }) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 34 && ((q[1] - p[1]) * Math.cos(h) - (q[0] - p[0]) * Math.sin(h)) * side > 0);
+        expect([8, 16], `${p.join()} ${side}`).toContain(here.length);
+      }
+    expect(strokes.length).toBeGreaterThanOrEqual(104);
+    for (const s of strokes) for (const u of [0, 0.5, 1]) {
+      const p = add(s.a, sub(s.b, s.a), u);
+      expect(underRock(rock(), p)).toBe(true);
+      // Neither in the air nor sunk into the rock.
+      expect(clearance(still, p), p.join()).toBeLessThan(0.3);
+      expect(clearance(still, p), p.join()).toBeGreaterThan(-0.15);
+    }
+    // The tip is nearer to the mouth than the tail.
+    for (let k = 0; k < strokes.length; k += 8) {
+      const out = (p: Vec3) => Math.min(...MOUTHS.map((m) => Math.hypot(m.p[0] - p[0], m.p[1] - p[1])));
+      expect(out(strokes[k + 3]!.b)).toBeLessThan(out(strokes[k]!.a) - 1.5);
+    }
+  });
+  it('has rock crystals of many sizes, angles and shapes', () => {
+    const all = cave.things.filter((t) => t.draw === 'crystal').map((t) => t.solid as Extract<typeof t.solid, { kind: 'bar' }>);
+    const spread = (of: (s: (typeof all)[number]) => number) => {
+      const v = all.map(of).sort((a, b) => a - b);
+      return v[Math.floor(v.length * 0.95)]! / v[Math.floor(v.length * 0.05)]!;
+    };
+    expect(all.length).toBeGreaterThan(90);
+    expect(spread((s) => length(sub(s.b, s.a)))).toBeGreaterThan(4);
+    expect(spread((s) => length(sub(s.b, s.a)) / s.r)).toBeGreaterThan(2);
+    const steep = all.map((s) => (s.b[2] - s.a[2]) / length(sub(s.b, s.a)));
+    expect(steep.filter((v) => v > 0.9).length).toBeGreaterThan(10);
+    expect(steep.filter((v) => v < 0.7).length).toBeGreaterThan(10);
   });
 });
 

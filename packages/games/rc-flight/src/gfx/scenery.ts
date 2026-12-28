@@ -300,22 +300,30 @@ function addStump(b: Batch, s: Bar, t: Thing, seed: number, rich: boolean): void
     return (hash(seed, j, 48) < 0.3 ? 0.66 : 0.9) + 0.14 * hash(seed + j, Math.round(u * tiers * 2), 49);
   });
 }
-/** A crystal: six flat sides, each in its own light, and a point. */
+/** A crystal: six flat sides of unequal width, each in its own light, milky at its foot and clear at its slanting point; some have lost it. */
 function addCrystal(b: Batch, s: Bar, t: Thing, seed: number): void {
   const [foot, end] = [new Vector3(s.a[0], s.a[2], -s.a[1]), new Vector3(s.b[0], s.b[2], -s.b[1])];
-  const way = end.clone().sub(foot).normalize();
+  const way = end.clone().sub(foot);
+  const long = way.length();
+  way.divideScalar(long);
   const side = new Vector3(0, 0, 1).cross(way).normalize();
   const over = way.clone().cross(side);
-  const at = (from: Vector3, k: number, r: number): [number, number, number] => {
-    const a = (k / 6) * 2 * Math.PI + seed;
-    return from.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r).toArray();
+  const any = (k: number, of: number) => hash(seed, k, of);
+  const flat = 0.68 + 0.32 * any(0, 32);
+  const corner = (from: Vector3, k: number, r: number, up: number): Vector3 => {
+    const a = ((k + 0.55 * (any(k % 6, 33) - 0.5)) / 6) * 2 * Math.PI + seed;
+    return from.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(over, Math.sin(a) * r * flat).addScaledVector(way, up);
   };
-  const tip = end.clone().addScaledVector(way, s.r).toArray();
+  const broken = any(1, 34) < 0.12;
+  // Its point lies beside its middle, its sides end at different heights.
+  const tip = end.clone().addScaledVector(way, s.r * (broken ? 0.1 : 0.7 + 1.1 * any(2, 35))).addScaledVector(side, s.r * 0.7 * (any(3, 36) - 0.5)).addScaledVector(over, s.r * 0.5 * (any(4, 37) - 0.5));
+  const top = (k: number) => corner(end, k, s.r, s.r * (broken ? 0.5 : 0.9) * (any(k % 6, 38) - 0.7));
   for (let k = 0; k < 6; k++) {
-    const [p, q, u, v] = [at(foot, k, s.r * 0.85), at(foot, k + 1, s.r * 0.85), at(end, k, s.r), at(end, k + 1, s.r)];
-    const light = 0.42 + 0.5 * hash(seed, k, 31);
-    b.tris([...p, ...q, ...u, ...q, ...v, ...u], t.look, t.colour, () => light);
-    b.tris([...u, ...v, ...tip], t.look, t.colour, () => light + 0.12);
+    const [p, q, u, v] = [corner(foot, k, s.r * 0.9, 0), corner(foot, k + 1, s.r * 0.9, 0), top(k), top(k + 1)];
+    const light = 0.62 + 0.38 * any(k, 31);
+    const shade = (x: number, y: number, z: number) => light * (0.5 + 0.5 * clamp(((x - foot.x) * way.x + (y - foot.y) * way.y + (z - foot.z) * way.z) / long, 0, 1) ** 0.8);
+    b.tris([p, q, u, q, v, u].flatMap((c) => c.toArray()), t.look, t.colour, shade);
+    b.tris([u, v, tip].flatMap((c) => c.toArray()), t.look, t.colour, () => Math.min(1, light + 0.12));
   }
 }
 

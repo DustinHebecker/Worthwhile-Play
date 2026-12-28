@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: in the catalogue as a preview (en/de). P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: in the catalogue as a preview, in all 16 languages. P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound in review. Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)
@@ -540,4 +540,30 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   round, narrower towards the top, which is broken off slanting. A first version, smooth columns with round tops, was turned down in the review of #226: their outline was unfit for a family site. Tests hold the
   shape and the groups. What hangs (`'drip'`) tapers, pillars (`'pillar'`) widen at both ends. Limestone is grey and white; the lamps give it warmth.
 - **Crystals** (`draw: 'crystal'`) have six flat sides, each in its own light, a point and a lump of rock at their foot; they were thin sticks before and looked like tufts of grass in grey.
-- **Rule from now on**: pictures of a new place are looked at in shades of grey as well. Shape has to tell what a thing is, not colour alone.
+
+## 36. Crystals as they grow, arrows on the rock, full screen by touch (2026-12-28)
+
+- **Rock crystals** looked too much alike and so not natural (the owner): 17 bunches of six in a ring, each with its longest in the middle. Now up to 17 bunches of very different size lie at uneven distances
+  all over the hall, with three to ten crystals each: many short, few long, needles beside thick ones, upright to almost flat. Each has sides of unequal width, a slanting point beside its
+  middle or a broken one, is milky at its foot and clear at its tip. The colours are those of quartz: mostly clear and white, some violet, some smoky. The dripstones stay as they are.
+- **Arrows** to the ways out are painted on the rock: every stroke follows the wall. They stood at a fixed distance from the middle of the way before and hung in the air where the passage is wider.
+  Where a stone would hide one it moves along the wall. Each wall has one or two.
+- The black and white picture that led to section 35 came from the night mode of the owner's phone; pictures in shades of grey are no rule for development.
+- **Full screen**: "Das Spiel sollte im Vollbildmodus starten", then narrowed on the same day for both games: "Racer und fly nur auf Touch geräten im Vollbildmodus". So a flight fills the screen from its start
+  by touch; elsewhere it starts in the page, and full screen comes by the button or, for every flight, by the option in the menu. A browser allows it only on a tap or key of the player, so the menu before it stays
+  in the page. Leaving by the button counts for this flight only (before, it was kept for good without being said); for good it is switched off in the menu. The wish has a new name in the store (`fill-screen`), so
+  that a forgotten tap on the old button does not count any more.
+
+## 37. All 16 languages (2026-12-28)
+
+- **The owner's decision** (2026-12-28, asked by the orchestrator whether RC Flyer shall be translated into all 16 languages now): "Ja übersetze bitte."
+- **Texts**: `src/locales/<locale>.ts`, one file for each locale, typed against the English keys (218 each). They are **machine made and not checked by native speakers**; the owner knows that.
+- **Same words as RC-Racer** where both have them (view, graphics, sound, pause, full screen, difficulty). One word for each thing within a language: throttle, landing gear, hover, gate, the stick's "climb" and "dive".
+  In Arabic the throttle is called engine power, because the usual word for it reads like a fuel gauge.
+- **Points** are plain numbers without plural forms: languages with several forms name the thing first ("Punkty: 5").
+- **Tests** (`locales.test.ts`, for every locale): the same keys and placeholders as in English, names of the aircraft kept, a value and its unit do not part at the end of a line, letter keys named as they work, no
+  sentence left in English. Numbers were compared by script once.
+- **Layout check** (Chromium, all 16 locales, touch, 320 x 640, 412 x 880, 640 x 320 and 880 x 412: all pages of the menu, all modes, flight with hover and gear buttons, countdown, pause, results): a script looks for texts
+  that are cut off, stick out or lie on each other; it was tried on faults put in on purpose. Found and mended: values parted from their units, words in cards broken anywhere (soft hyphens now, where browsers
+  have no rules for hyphens).
+- **Arabic** runs from right to left; throttle lever, thumbs, pointer and aircraft keep their sides. Letter keys work on every layout through the shared `shortcutKey`.

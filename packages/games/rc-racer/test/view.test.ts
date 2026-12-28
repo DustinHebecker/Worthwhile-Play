@@ -448,18 +448,52 @@ describe('view', () => {
     expect(speed()).toBeLessThan(auto);
   });
 
-  it('full screen: the button and F fill the screen and leave it; the choice is remembered', () => {
+  it('full screen: the button and F fill the screen and leave it, for this race', () => {
     const { instance, q, key, ctx } = mount();
     instance.newGame({ seed: 1, begin: true, settings: {} });
     const isFull = () => q('stage')!.classList.contains('is-full');
+    // With a mouse a race never starts in full screen by itself.
     expect(isFull()).toBe(false);
     q('fullscreen')!.click();
     expect(isFull()).toBe(true);
     expect(q('fullscreen')!.getAttribute('aria-label')).toBe('Leave full screen');
-    expect(ctx.context.preferences?.get('fullscreen')).toBe('on');
     key('keydown', 'f');
     expect(isFull()).toBe(false);
-    expect(ctx.context.preferences?.get('fullscreen')).toBe('off');
+    expect(ctx.context.preferences?.get('fill-screen')).toBeUndefined();
+  });
+
+  // Owner, 2026-12-28: "Racer und fly nur auf Touch geräten im Vollbildmodus".
+  it('full screen on a touch device: left once, it stays out for this race and is back with the next, until turned off in the menu', () => {
+    const media = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({ matches: query.includes('coarse') })) as never;
+    try {
+      const { instance, q, f, ctx } = mount();
+      // What the button kept in earlier versions does not count any more.
+      ctx.context.preferences?.set('fullscreen', 'off');
+      const isFull = () => q('stage')!.classList.contains('is-full');
+      const race = () => instance.newGame({ seed: 1, begin: true, settings: { mode: 'time' } });
+      race();
+      expect(isFull()).toBe(true);
+      q('start')!.click();
+      f.frames(3 * 60 + 60);
+      for (const out of ['fullscreen', 'exit-fullscreen']) {
+        q('pause-icon')!.click();
+        q(out)!.click();
+        expect(isFull(), out).toBe(false);
+        q('continue-race')!.click();
+        expect(isFull(), out).toBe(false);
+        race();
+        expect(isFull(), out).toBe(true);
+        q('start')!.click();
+        f.frames(3 * 60 + 60);
+      }
+      q('fullscreen')!.click();
+      ctx.context.preferences?.set('fill-screen', 'off');
+      race();
+      expect(isFull()).toBe(false);
+    } finally {
+      globalThis.matchMedia = media;
+    }
   });
 
   it('in full screen the pause panel holds view, graphics and the way out, and they return below the picture', () => {
