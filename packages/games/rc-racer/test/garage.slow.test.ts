@@ -37,5 +37,6 @@ describe('garage balance (reference driver, every car on every track)', () => {
         expect(Math.max(...d), name).toBeGreaterThan(0.02);
       } else expect(Math.abs(mean(d)), name).toBeLessThan(0.007);
     }
-  }, 120_000);
+    // 324 races of three laps a car: about 110 s on a CI runner, 140 s on a slow one.
+  }, 400_000);
 });
