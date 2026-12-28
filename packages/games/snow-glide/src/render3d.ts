@@ -2,9 +2,9 @@
  * three.js renderer (only in the game's lazy chunk). Draws a mountain from its data and the figure between two ticks. World
  * (x, y, z up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
  */
-import { NeutralToneMapping, BoxGeometry, Color, DataTexture, DirectionalLight, DoubleSide, FrontSide, Fog, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D } from 'three';
+import { NeutralToneMapping, BoxGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { Batch } from '@wp/scene3d/batch';
-import { drawLook, drawNormals, FINISH, type Look } from '@wp/scene3d/textures';
+import { createMaterials } from '@wp/scene3d/materials';
 import { FIGURES, type FigureId } from './figures';
 import type { GearId } from './gear';
 import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack } from './gfx/air';
@@ -76,40 +76,15 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   };
 
   /* ---------- Materials ---------- */
-  const size = rich ? 256 : 128;
   const sharp = Math.min(rich ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
-  const tiled = (data: Uint8Array, srgb: boolean): DataTexture => {
-    const t = keep(new DataTexture(data, size, size, RGBAFormat));
-    if (srgb) t.colorSpace = SRGBColorSpace;
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.magFilter = LinearFilter;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = sharp;
-    t.needsUpdate = true;
-    return t;
-  };
-  const made = new Map<Look, Material>();
-  const material = (look: Look): Material => {
-    const known = made.get(look);
-    if (known) return known;
-    const f = FINISH[look];
-    const px = drawLook(look, size);
-    const map = px ? tiled(px.colour, true) : null;
-    let x: Material;
-    if (look === 'glow') x = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    else if (look === 'plain' || look === 'foliage' || (!rich && f.rough > 0.5)) x = new MeshLambertMaterial({ vertexColors: true, map, side: look === 'plain' || look === 'foliage' ? DoubleSide : FrontSide });
-    else {
-      const s = new MeshStandardMaterial({ vertexColors: true, map, roughness: Math.max(0.35, f.rough), metalness: (f.metal ?? 0) * 0.4 });
-      if (rich && px && f.bump) {
-        s.normalMap = tiled(drawNormals(px, f.bump), false);
-        s.normalScale = new Vector2(0.9, 0.9);
-      }
-      x = s;
-    }
-    made.set(look, x);
-    return x;
-  };
+  const { made, of: material } = createMaterials({
+    rich,
+    anisotropy: sharp,
+    sheets: ['plain', 'foliage'],
+    // Without surroundings to mirror, metal would be black.
+    shine: (_, f) => ({ roughness: Math.max(0.35, f.rough), metalness: (f.metal ?? 0) * 0.4 }),
+    own: keep
+  });
   const snowMap = keep(snowTexture(rich ? 512 : 256, theme));
   snowMap.anisotropy = sharp;
   const snow = keep(snowMaterial(snowMap, theme));

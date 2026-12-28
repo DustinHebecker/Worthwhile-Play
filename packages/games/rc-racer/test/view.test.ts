@@ -6,7 +6,7 @@ import { BOOSTERS, padPositions } from '../src/boosters';
 import game from '../src/index';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
-import { autoStartsLight, BANNER_SECONDS, createRcRacer, formatTicks, keyOf, ROLL_SECONDS, SAVE_EVERY } from '../src/view';
+import { autoStartsLight, BANNER_SECONDS, createRcRacer, formatTicks, ROLL_SECONDS, SAVE_EVERY } from '../src/view';
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
@@ -93,15 +93,6 @@ describe('letter keys', () => {
     expect(q('camera')!.textContent).toBe(before);
     expect(press({})).toBe(true);
     expect(q('camera')!.textContent).not.toBe(before);
-  });
-
-  it('work on layouts without Latin letters and with an input method, and follow the label on Latin ones', () => {
-    // Russian, Arabic and Korean W; a Japanese input method; French AZERTY, where the W label sits on another key.
-    for (const key of ['ц', 'Ц', 'ص', 'ㅈ', 'Process']) expect(keyOf({ key, code: 'KeyW' })).toBe('w');
-    expect(keyOf({ key: 'w', code: 'KeyZ' })).toBe('w');
-    expect(keyOf({ key: 'z', code: 'KeyW' })).toBe('z');
-    expect(keyOf({ key: 'P', code: 'KeyP' })).toBe('p');
-    for (const key of ['ArrowUp', ' ', 'Escape', 'Enter']) expect(keyOf({ key, code: key === ' ' ? 'Space' : key })).toBe(key);
   });
 });
 

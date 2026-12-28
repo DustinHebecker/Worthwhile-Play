@@ -25,10 +25,8 @@ import {
   Group,
   HemisphereLight,
   LinearFilter,
-  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   MeshStandardMaterial,
   PCFShadowMap,
   PerspectiveCamera,
@@ -40,11 +38,10 @@ import {
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
-  Vector2,
   Vector3,
   WebGLRenderer,
-  type Material,
-  type Texture
+  type Material
+  
 } from 'three';
 import { FAN_RADIUS, OIL_RADIUS, PAD_RADIUS, type BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
@@ -56,7 +53,8 @@ import { free, Grains, TyreMarks } from './gfx/effects';
 import { CLEARANCE, fieldOf, GAZE, gazeOf, roadUnder, viewOf, type CameraMode } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
-import { drawLook, drawNormals, FINISH, hash, type Look } from '@wp/scene3d/textures';
+import { createMaterials } from '@wp/scene3d/materials';
+import { hash, type Look } from '@wp/scene3d/textures';
 import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
 import { createFires } from './gfx/fire';
 import { between, createMovers, createStreaks, leaning } from './gfx/moving';
@@ -525,39 +523,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     scene.fog = new Fog(new Color(env.colours.sky).lerp(new Color(0xffffff), 0.25), 16, 44);
   } else scene.background = new Color(env.colours.wall).multiplyScalar(0.8);
 
-  const size = rich ? 256 : 128;
-  const sharp = Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy());
-  const tiled = (data: Uint8Array, srgb: boolean): Texture => {
-    const t = texture(data, size, size, srgb);
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.generateMipmaps = true;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.anisotropy = sharp;
-    return t;
-  };
-  const made = new Map<string, Material>();
-  /** The material of a look. Cars and shiny things always mirror their surroundings; matt ground only needs that in rich mode. */
-  const material = (look: Look): Material => {
-    const key = look;
-    const known = made.get(key);
-    if (known) return known;
-    const f = FINISH[look];
-    const px = drawLook(look, size);
-    const map = px ? tiled(px.colour, true) : null;
-    let m: Material;
-    if (look === 'glow') m = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    else if (!rich && f.rough > 0.5) m = new MeshLambertMaterial({ vertexColors: true, map });
-    else {
-      const s = new MeshStandardMaterial({ vertexColors: true, map, roughness: f.rough, metalness: f.metal ?? 0, envMap: around.texture, envMapIntensity: look === 'glass' ? 1.3 : f.rough < 0.5 ? 0.85 : 0.5 });
-      if (rich && px && f.bump) {
-        s.normalMap = tiled(drawNormals(px, f.bump), false);
-        s.normalScale = new Vector2(0.9, 0.9);
-      }
-      m = s;
-    }
-    made.set(key, m);
-    return m;
-  };
+  // Cars and shiny things always mirror their surroundings; matt ground only needs that in rich mode.
+  const { made, of: material } = createMaterials({
+    rich,
+    anisotropy: Math.min(rich ? 8 : 2, renderer.capabilities.getMaxAnisotropy()),
+    shine: (look, f) => ({ envMap: around.texture, envMapIntensity: look === 'glass' ? 1.3 : f.rough < 0.5 ? 0.85 : 0.5 }),
+    own: (t) => owned.push(t)
+  });
 
   scene.add(new HemisphereLight(open ? 0xdcebff : 0xffffff, open ? env.colours.ground : 0xb0a08a, rich ? 0.9 : 1.5));
   const sun = new DirectionalLight(open ? 0xfff0d6 : 0xfff4e4, rich ? 2.6 : 2.1);

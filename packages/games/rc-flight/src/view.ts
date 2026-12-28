@@ -4,8 +4,9 @@
  * every 2 s of flight; a restored flight starts paused. Without WebGL the game shows a message.
  */
 import { isOneOf, type GameContext, type GameInstance, type NewGameOptions } from '@wp/game-core';
-import { announce, clear, h, shortcutKey } from '@wp/ui';
+import { announce, clear, h, steeringKey } from '@wp/ui';
 import { createFullScreen } from '@wp/scene3d/fullscreen';
+import { createAutoQuality } from '@wp/scene3d/quality';
 import { audioConstructor, createFlightAudio, SOUND_LEVELS, type SoundLevel } from './audio';
 import { padsOf, readPad } from './gamepad';
 import { createMenu, type DisplayChoice } from './menu';
@@ -34,8 +35,6 @@ export interface FlightDeps {
 }
 /** Ticks between saves in flight (2 s). */
 export const SAVE_EVERY = 2 * HZ;
-/** Seconds of drawing after which automatic graphics judges the frame rate. */
-export const AUTO_SPAN = 1.5;
 /** Seconds before a paused flight moves again. */
 export const RESUME_SECONDS = 3;
 
@@ -60,11 +59,6 @@ export function formatClock(ticks: number): string {
 
 type Held = 'left' | 'right' | 'up' | 'down' | 'more' | 'less' | 'yawLeft' | 'yawRight';
 const KEYS: Readonly<Record<string, Held>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', w: 'more', s: 'less', a: 'yawLeft', d: 'yawRight' };
-/** The key's letter on any layout, also while an input method takes the key ("Process"). */
-export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code'>): string {
-  const physical = e.key === 'Process' ? /^Key([A-Z])$/.exec(e.code) : null;
-  return physical ? (physical[1] as string).toLowerCase() : shortcutKey(e);
-}
 
 export function createRcFlight(context: GameContext, deps: FlightDeps = {}): GameInstance<FlightState> {
   const { root, t } = context;
@@ -374,14 +368,10 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let renderer: FlightRenderer | null = null;
   let rendererKey = '';
   let webglFailed = false;
-  let autoSamples: number[] = [];
-  let autoDecided = false;
-  let autoLevel = -1;
+  const auto = createAutoQuality([QUALITY_LOW, QUALITY_LEAST], (q) => renderer?.setQuality(q));
   const light = () => quality === 'low' || (quality === 'auto' && coarse());
   const ensureRenderer = () => {
-    autoSamples = [];
-    autoDecided = quality !== 'auto';
-    autoLevel = light() ? 0 : -1;
+    auto.reset(quality === 'auto', light() ? 0 : -1);
     const key = `${state.place}|${state.plane}|${light()}`;
     if (renderer && key === rendererKey) return renderer.setQuality(light() ? QUALITY_LOW : QUALITY_HIGH);
     renderer?.dispose();
@@ -664,18 +654,6 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       context.requestSave();
     }
   };
-  const judge = (dt: number) => {
-    if (autoDecided || dt <= 0) return;
-    autoSamples.push(dt);
-    const time = autoSamples.reduce((a, b) => a + b, 0);
-    if (time < AUTO_SPAN) return;
-    const slow = time / autoSamples.length > 1 / 45;
-    autoSamples = [];
-    autoLevel++;
-    const next = [QUALITY_LOW, QUALITY_LEAST][autoLevel];
-    if (slow && next) renderer?.setQuality(next);
-    else autoDecided = true;
-  };
   const tick = (now: number) => {
     frame = 0;
     if (!shouldRun()) return;
@@ -689,7 +667,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
         acc -= DT;
       }
     }
-    judge(dt);
+    auto.frame(dt);
     if (resumeIn === 0) audio.update(frameOf(shown(), pull(shown()), ears()));
     renderHud();
     renderTools();
@@ -792,7 +770,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (inMenu || e.ctrlKey || e.metaKey || e.altKey) return;
-    const letter = keyOf(e);
+    const letter = steeringKey(e);
     const k = KEYS[letter];
     if (k) {
       // Paused or finished, the arrows belong to the page again (scrolling).
@@ -829,7 +807,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
-    const k = KEYS[keyOf(e)];
+    const k = KEYS[steeringKey(e)];
     if (k) held.delete(k);
   };
   const onBlur = () => clearHeld();
