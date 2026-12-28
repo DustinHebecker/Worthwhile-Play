@@ -367,7 +367,8 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
         camera.updateProjectionMatrix();
       }
       sky.mesh.position.copy(eye);
-      peaks.group.position.set(eye.x, 40, eye.z);
+      // The ranges rise with the viewer, or from the top they would lie below the horizon.
+      peaks.group.position.set(eye.x, 40 + Math.max(0, eye.y - 90) * 0.92, eye.z);
       if (!calm) flakes.update(eye, s.seconds + (alpha - 1) * DT);
       fresh = false;
       doll.root.updateMatrixWorld(true);

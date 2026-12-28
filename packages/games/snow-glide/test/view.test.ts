@@ -114,6 +114,12 @@ describe('view', () => {
     const m = mount();
     m.instance.restore(at(away(), 463, 0));
     expect(m.q('hud-notice')!.textContent).toBe('Edge in 100 m: glider!');
+    // The number of the countdown takes its place.
+    m.q('continue-run')!.click();
+    expect(m.q('countdown')!.textContent).toBe('3');
+    expect(m.q('hud-notice')!.hidden).toBe(true);
+    m.frames(RESUME_SECONDS * 60 + 5);
+    expect(m.q('hud-notice')!.hidden).toBe(false);
     const base = at(away(), 950, 0);
     m.instance.restore({ ...base, body: { ...base.body, ground: false, wing: true, p: [950, base.body.p[1], base.body.p[2] + 20] } });
     expect(m.q('hud-notice')!.textContent).toBe('Landing field in 100 m');

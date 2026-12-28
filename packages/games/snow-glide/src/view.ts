@@ -275,7 +275,8 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     put(groundEl, b.ground ? t(snow.ice > 0.5 ? 'hud.ice' : snow.piste > 0.5 ? 'hud.piste' : 'hud.powder') : t('hud.high', { value: Math.round(heightOver(m, b)) }));
     put(litEl, t('hud.lanterns', { lit: state.lit.length, count: m.def.lanterns.length }));
     const text = notice();
-    noticeEl.hidden = !text;
+    // While counting, the number stands in its place.
+    noticeEl.hidden = !text || count() > 0;
     put(noticeEl, text);
     const deed = deedOf(state);
     deedBtn.hidden = paused || !going();

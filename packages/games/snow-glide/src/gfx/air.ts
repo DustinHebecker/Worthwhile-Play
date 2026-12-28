@@ -103,11 +103,11 @@ export function makePeaks(rich: boolean): { readonly group: Group; tint(colour: 
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
     const material = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, fog: false, depthWrite: false });
-    // Their feet stand in the mist.
+    // Their feet stand in the mist, and so does whatever lies near the horizon seen from high up: hazy walls in front would cut them off sharply.
     material.onBeforeCompile = (s) => {
       s.uniforms.haze = haze;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;\nvarying float vHigh;').replace('#include <opaque_fragment>', `outgoingLight = mix(haze, outgoingLight, smoothstep(4.0, ${(high * 0.62).toFixed(1)}, vHigh) * 0.92);\n#include <opaque_fragment>`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;\nvarying vec3 vWay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;\nvWay = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 haze;\nvarying float vHigh;\nvarying vec3 vWay;').replace('#include <opaque_fragment>', `outgoingLight = mix(haze, outgoingLight, smoothstep(4.0, ${(high * 0.62).toFixed(1)}, vHigh) * smoothstep(-0.01, 0.06, normalize(vWay).y) * 0.92);\n#include <opaque_fragment>`);
     };
     const m = new Mesh(g, material);
     m.renderOrder = order;
