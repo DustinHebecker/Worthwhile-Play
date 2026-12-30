@@ -30,8 +30,8 @@ export interface DrawnRider {
   readonly right: Vector3;
   /** Place, heading and edge between the two ticks. */
   pose(from: Body, cur: Body, alpha: number, o: Pose): { readonly p: Vec3; readonly h: number; readonly lean: number };
-  /** What depends on the eye: the size of the name, and nobody hides the player's own figure, `own` m away. */
-  see(eye: Vector3, own: number): void;
+  /** What depends on the eye: the size of the name, and nobody hides the player's own figure, which stands at `own`. */
+  see(eye: Vector3, own: Vector3): void;
   /** Next time it stands at once as it should, without swinging there. */
   cut(): void;
 }
@@ -91,6 +91,9 @@ export function createRider(m: Mountain, look: RiderLook, rolled: number, materi
   const ahead = new Vector3();
   const right = new Vector3();
   const axes = new Matrix4();
+  const view = new Vector3();
+  const side = new Vector3();
+  let hidden = false;
   return {
     group,
     at,
@@ -143,11 +146,19 @@ export function createRider(m: Mountain, look: RiderLook, rolled: number, materi
     },
     see(eye, own) {
       const d = eye.distanceTo(at);
-      if (d < own * 0.65) group.visible = false;
+      view.subVectors(own, eye);
+      const whole = view.length();
+      view.normalize();
+      // How far along the line from the eye to the player's figure, and how far beside it.
+      const along = side.subVectors(at, eye).dot(view);
+      const beside = side.addScaledVector(view, -along).length();
+      // Who is hidden comes back a little later than it went, so that nobody flickers.
+      hidden = along < whole * (hidden ? 1.02 : 0.96) && (d < whole * 0.55 || beside < (tall > 3 ? 3.6 : 1.3) + (hidden ? 0.5 : 0));
+      if (hidden) group.visible = false;
       if (!tag) return;
       // Far away the name keeps a size one can read; behind the player it would only be in the way.
       const size = Math.max(1.5, d * 0.16);
-      tag.visible = d > own + 0.5 && d < 330;
+      tag.visible = along > whole + 0.5 && d < 330;
       tag.scale.set(size, size * (80 / 256), 1);
       tag.position.set(at.x, at.y + tall, at.z);
     },

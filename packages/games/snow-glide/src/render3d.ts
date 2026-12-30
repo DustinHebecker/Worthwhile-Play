@@ -312,7 +312,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       peaks.group.position.set(eye.x, 40 + Math.max(0, eye.y - 90) * 0.92, eye.z);
       if (!calm) flakes.update(eye, s.seconds + (alpha - 1) * DT);
       fresh = false;
-      for (const o of others) o.see(eye, eye.distanceTo(at));
+      for (const o of others) o.see(eye, at);
       renderer.render(scene, camera);
     },
     resize(width, height) {

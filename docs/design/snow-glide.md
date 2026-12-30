@@ -37,19 +37,19 @@ Owner, 2026-12-30: "Stelle sicher, dass es live ist dann Bau das rennen. Feedbac
 - **Who**: always the three figures the player did not choose, on their own gear, with their own temper (up to 7 % slower, 4 % faster), a form of the day
   (±3 %, from the seed) and a favourite line. The seed also shuffles who stands where.
 - **Same physics** (tested): they are moved by the same function as the player and press the same stick and button. Nobody is pulled along or held back.
-  They look 15 times a second and pass whoever is slower in front of them.
+  They keep their lanes for the first 40 m, then draw in to their line. They look 15 times a second and pass whoever is slower in front of them.
 - **Levels** say which speed they hold on snow. Measured with 3 seeds on all six mountains, the player on skis:
 
 | Level | Holds | Helping hand alone (15 m/s) | Scripted player 20 m/s | 25 m/s |
 | --- | --- | --- | --- | --- |
 | Leisurely | 13.5 m/s | 1st | 1st | 1st |
-| Brisk (preset) | 17.5 m/s | mostly 4th, once 2nd | 1st | 1st |
-| Wild | 23.5 m/s | 4th | 1st to 4th, evenly | 13 of 18 times 1st |
+| Brisk (preset) | 17.5 m/s | 3rd or 4th | 1st, once 2nd | 1st |
+| Wild | 23.5 m/s | 4th | 2nd to 4th | 15 of 18 times 1st |
 
 - **Slipstream**: up to 40 % less drag within 14 m behind somebody, on the ground, for everybody. This is a technique, and it brings the field together
   by a real effect.
 - **Touching**: riders share the speed with which they met and stand apart; nobody falls because of it. Open gliders lead each other apart.
-- **Picture**: names above the others, readable from afar and through hills; who comes between camera and player is not drawn, the text tells the
+- **Picture**: names above the others, readable from afar and through hills; who comes between camera and player is not drawn while there, the text tells the
   distance to the next one ahead (or, in the lead, behind).
 - **End**: when the player is down. The others' times are worked out in small portions within the next pictures, so the list is whole after about a second.
 - Not there: the others never choose the chasm of the Twin Gorge, and they do not pump on rollers. No best times for races, because the slipstream

@@ -6,7 +6,7 @@ import { GEAR } from '../src/gear';
 import { length, type Vec3 } from '../src/math';
 import { mountainOf } from '../src/mountains';
 import { DT, move, SHELTER, type Body } from '../src/physics';
-import { formOf, handOf, isHand, LANES, LEE, leeOf, LEVELS, lineUp, LOOK, nextTo, PACE, passing, placeOf, ranking, shove, TOUCH, WINGS, type Rival } from '../src/race';
+import { formOf, handOf, isHand, LANES, LEE, leeOf, LEVELS, lineUp, LOOK, nextTo, PACE, passing, placeOf, ranking, shove, STRAIGHT, TOUCH, WINGS, type Rival } from '../src/race';
 import { goOn, IDLE, isSettled, isValidState, newRun, rollOut, settle, start, step, TUMBLE, type RunState } from '../src/rules';
 import { at, away, until } from './run';
 
@@ -81,6 +81,16 @@ describe('the others', () => {
     expect(handOf(m, { ...quick, clock: 0 }, 0, 5, 'easy', []).pace).toBeLessThan(0);
     expect(handOf(m, { ...quick, clock: 0 }, 0, 5, 'wild', []).pace).toBe(1);
     expect(handOf(m, { ...quick, clock: 3 }, 1, 5, 'easy', []).pace).toBeLessThan(0);
+  });
+  it('keep their lanes after the start and only then draw in', () => {
+    let s = race({ help: 'free' });
+    s = { ...s, body: body(300, 0) };
+    const u = (x: RunState) => x.rivals.map((r) => r.body.p[1] - m.centre(r.body.p[0]) - m.lane(r.body.p[0]));
+    const first = u(s);
+    s = until(s, (x) => x.rivals.every((r) => r.body.p[0] > STRAIGHT * 0.9), undefined, 20);
+    u(s).forEach((v, i) => expect(Math.abs(v - first[i]!)).toBeLessThan(1.5));
+    s = until(s, (x) => x.rivals.every((r) => r.body.p[0] > STRAIGHT * 2.5), undefined, 20);
+    expect(Math.max(...u(s).map(Math.abs))).toBeLessThan(4.6);
   });
   it('pass who is slower in front on the free side', () => {
     const b = body(0, 0, { v: [18, 0, -4] });

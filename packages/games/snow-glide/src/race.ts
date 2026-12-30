@@ -5,7 +5,7 @@
 import { createRng, isRecord } from '@wp/game-core';
 import { FIGURE_IDS, type FigureId } from './figures';
 import type { GearId } from './gear';
-import { add, clamp, dot, length, scale, unit, type Vec3 } from './math';
+import { add, clamp, dot, length, mix, scale, unit, type Vec3 } from './math';
 import type { Mountain } from './mountain';
 import { DT, type Body, type Input } from './physics';
 import { drive, type Hand } from './pilot';
@@ -51,6 +51,8 @@ export function passing(b: Body, bodies: readonly Body[]): number {
   }
   return side;
 }
+/** They keep to their lanes this far after the start, then draw in over the same length again, m. */
+export const STRAIGHT = 40;
 /** They look every fourth tick, one after the other: fifteen times a second is quick enough for anybody. */
 export const LOOK = 4;
 /** What one of the others does with stick and button. It passes whoever is in its way. */
@@ -58,7 +60,10 @@ export function handOf(m: Mountain, r: Rival, i: number, seed: number, level: Le
   if ((r.clock + i) % LOOK !== 0) return { ...r.hand, act: false };
   const temper = TEMPER[r.figure];
   const b = r.body;
-  const line = (b.ground ? temper.line : 0) + passing(b, bodies);
+  // 1 at the start … 0 on the favourite line.
+  const lane = clamp(2 - b.p[0] / STRAIGHT, 0, 1);
+  const here = b.p[1] - m.centre(b.p[0]) - m.lane(b.p[0]);
+  const line = (b.ground ? mix(temper.line, here, lane) : 0) + passing(b, bodies);
   return drive(m, b, PACE[level] * temper.pace * formOf(seed, i), clamp(line, -6, 6));
 }
 
