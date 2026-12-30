@@ -13,3 +13,11 @@ test('a returning visitor learns that an unknown game does not exist after looki
   await expect(page.getByTestId('missing')).toContainText('This game does not exist.');
   await expect(page.getByTestId('missing').getByRole('link')).toHaveAttribute('href', '/');
 });
+
+test('a build file missing for a moment, as while a new release goes live, heals by itself', async ({ page }) => {
+  // The server answers with the app's HTML instead of the script.
+  const missing = { times: 2 };
+  await page.route(/\/static\/index-[^/]*\.js$/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }), missing);
+  await page.goto('/games/chess');
+  await expect(page.locator('h1')).toHaveText('Chess', { timeout: 20_000 });
+});
