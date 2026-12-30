@@ -11,6 +11,5 @@ export const metadata: GameMetadata = {
   messages,
   // Computer pilots in races: the speed they hold, nothing else.
   difficulties: ['easy', 'medium', 'hard'],
-  setupInGame: true,
-  status: 'preview'
+  setupInGame: true
 };
