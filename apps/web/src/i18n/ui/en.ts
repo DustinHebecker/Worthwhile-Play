@@ -53,6 +53,7 @@ const en = {
   'game.difficulty': 'Difficulty',
   'game.loading': 'Loading…',
   'game.notFound': 'This game does not exist.',
+  'game.lookingForNewer': 'Looking for a newer version of Worthwhile Play …',
   'game.loadError': 'The game could not be loaded. Please reload the page.',
   'game.saveCorrupt': 'A saved game could not be read and was discarded. You can start a new game.',
   'game.saveNewer': 'This game was saved by a newer version of Worthwhile Play. The update is being loaded; your game is kept.',

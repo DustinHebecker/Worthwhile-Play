@@ -54,6 +54,7 @@ const ja: UiCatalogue = {
   'game.difficulty': '難易度',
   'game.loading': '読み込み中…',
   'game.notFound': 'このゲームは存在しません。',
+  'game.lookingForNewer': 'Worthwhile Play の新しいバージョンを探しています…',
   'game.loadError': 'ゲームを読み込めませんでした。ページを再読み込みしてください。',
   'game.saveCorrupt': 'セーブデータを読み込めなかったため、破棄しました。新しいゲームを始めることができます。',
   'game.saveNewer': 'このゲームは新しいバージョンの Worthwhile Play で保存されました。更新を読み込んでいます。ゲームはそのまま残ります。',

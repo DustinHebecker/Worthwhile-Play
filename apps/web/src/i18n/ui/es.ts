@@ -54,6 +54,7 @@ const es: UiCatalogue = {
   'game.difficulty': 'Dificultad',
   'game.loading': 'Cargando…',
   'game.notFound': 'Este juego no existe.',
+  'game.lookingForNewer': 'Buscando una versión más reciente de Worthwhile Play…',
   'game.loadError': 'No se pudo cargar el juego. Vuelve a cargar la página.',
   'game.saveCorrupt': 'No se pudo leer una partida guardada y se ha descartado. Puedes empezar una nueva partida.',
   'game.saveNewer': 'Esta partida se guardó con una versión más reciente de Worthwhile Play. Se está cargando la actualización; tu partida se conserva.',

@@ -1,6 +1,6 @@
 import { h } from '@wp/ui';
 import type { UiTranslator } from './app';
-import { setUpdateHandler } from './lib/update';
+import { newerRelease, setUpdateHandler } from './lib/update';
 import { createUpdateGate, type UpdateGate } from './lib/update-gate';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -14,8 +14,13 @@ let offlineReady = false;
 let registered = false;
 let rerender: (() => void) | undefined;
 let registration: ServiceWorkerRegistration | undefined;
-/** A game page holds a save from a newer release: apply the next update at once, game page or not. */
+/** The page shown needs a newer release (a save written by one, an unknown game): apply the next update at once, game page or not. */
 let updateWanted = false;
+/** Pages shown so far. */
+let pages = 0;
+/** Resolves when the service worker is registered, or could not be. */
+let settled: (reg: ServiceWorkerRegistration | undefined) => void;
+const settling = new Promise<ServiceWorkerRegistration | undefined>((resolve) => (settled = resolve));
 let gate: UpdateGate | undefined;
 
 /**
@@ -26,6 +31,7 @@ let gate: UpdateGate | undefined;
  * coming back after a long time in the background (an update check runs then). During active
  * play the update waits and is offered via a footer button, so a running game is never
  * interrupted; it is applied automatically on the next navigation away from the game.
+ * A page for a game this release does not know looks for a newer one itself and applies it (`look`).
  */
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -55,6 +61,9 @@ const isGamePage = (path = location.pathname) => path.startsWith('/games/');
 
 /** Called by the router after every navigation: apply a waiting update once the user leaves a game. */
 export function applyPendingUpdateIfIdle(): void {
+  // What the page before needed is over; the next one asks for itself.
+  updateWanted = false;
+  pages++;
   if (needRefresh && updateSW && !isGamePage()) void applyUpdate();
 }
 
@@ -77,7 +86,24 @@ function requestUpdate(reload: boolean): void {
   else if (reload) location.reload();
 }
 
-setUpdateHandler(requestUpdate);
+/** See `lookForUpdate` in `lib/update.ts`. A page that no service worker controls came from the network and is current. */
+function look(): Promise<void> | undefined {
+  if (!navigator.serviceWorker?.controller) return undefined;
+  updateWanted = true;
+  if (needRefresh) {
+    void applyUpdate();
+    return new Promise(() => undefined);
+  }
+  const page = pages;
+  return (async () => {
+    const reg = await settling;
+    // It is applied, and the page reloaded, by `onNeedRefresh`.
+    if (reg && (await newerRelease(reg))) await new Promise(() => undefined);
+    if (page === pages) updateWanted = false;
+  })();
+}
+
+setUpdateHandler({ request: requestUpdate, look });
 
 export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
   const render = () => {
@@ -129,10 +155,12 @@ export function setupPwa(slot: HTMLElement, t: UiTranslator): void {
       },
       onRegisteredSW: (_url, reg) => {
         registration = reg;
+        settled(reg);
         // Long-lived tabs and installed apps also pick up new releases.
         if (reg) setInterval(() => void reg.update(), UPDATE_CHECK_INTERVAL_MS);
         if (reg && updateWanted) void reg.update().catch(() => undefined);
       },
+      onRegisterError: () => settled(undefined),
       onOfflineReady: () => {
         offlineReady = true;
         rerender?.();

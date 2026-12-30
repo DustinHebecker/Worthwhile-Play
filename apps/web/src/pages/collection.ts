@@ -4,6 +4,7 @@ import type { AppContext } from '../app';
 import { findCollection } from '../collections';
 import { gamePreview } from '../previews';
 import { findGame } from '../registry';
+import { showMissing } from './not-found';
 import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
 
 /**
@@ -15,7 +16,7 @@ export function renderCollection(main: HTMLElement, app: AppContext, id: string)
   const back = h('nav', { class: 'breadcrumb' }, h('a', { href: '/' }, `${t.direction === 'rtl' ? '→' : '←'} ${t('game.back')}`));
   const collection = findCollection(id);
   if (!collection) {
-    main.append(h('section', { class: 'prose' }, h('h1', {}, t('game.notFound')), h('p', {}, h('a', { href: '/' }, t('game.back')))));
+    showMissing(main, app);
     return;
   }
   const entries = collection.members.flatMap((gameId) => {

@@ -54,6 +54,7 @@ const ar: UiCatalogue = {
   'game.difficulty': 'الصعوبة',
   'game.loading': 'جارٍ التحميل…',
   'game.notFound': 'هذه اللعبة غير موجودة.',
+  'game.lookingForNewer': 'يجري البحث عن إصدار أحدث من Worthwhile Play…',
   'game.loadError': 'تعذّر تحميل اللعبة. يُرجى إعادة تحميل الصفحة.',
   'game.saveCorrupt': 'تعذّرت قراءة لعبة محفوظة فحُذفت. يمكنك بدء لعبة جديدة.',
   'game.saveNewer': 'حُفظت هذه اللعبة بإصدار أحدث من Worthwhile Play. يجري تحميل التحديث، وستبقى لعبتك محفوظة.',

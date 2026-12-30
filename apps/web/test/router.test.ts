@@ -56,6 +56,18 @@ describe('parseRoute', () => {
     expect(routeHref({ name: 'not-found' })).toBe('/');
   });
 
+  it('forgives what a chat or a text leaves at the end of a link', () => {
+    for (const tail of ['.', ',', '**', ')', ').', '!', '%22', '%E2%80%9C.', '/.', '%20', '>', '_'])
+      expect(parseRoute(`/games/snow-glide${tail}`), tail).toEqual({ name: 'game', id: 'snow-glide' });
+    expect(parseRoute('/decks/first-words.')).toEqual({ name: 'deck', id: 'first-words' });
+    expect(parseRoute('/about.')).toEqual({ name: 'about' });
+    expect(parseRoute('/.')).toEqual({ name: 'home' });
+    // Only the end, and only what cannot belong to a name.
+    expect(parseRoute('/games/snow.glide')).toEqual({ name: 'not-found' });
+    expect(parseRoute('/games/snow-glide-2.')).toEqual({ name: 'game', id: 'snow-glide-2' });
+    expect(parseRoute('/games/%')).toEqual({ name: 'not-found' });
+  });
+
   it('never throws on arbitrary input', () => {
     fc.assert(fc.property(fc.string(), fc.string(), (p, q) => void parseRoute(p, q)));
   });

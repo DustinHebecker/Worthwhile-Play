@@ -54,6 +54,7 @@ const ko: UiCatalogue = {
   'game.difficulty': '난이도',
   'game.loading': '불러오는 중…',
   'game.notFound': '존재하지 않는 게임이에요.',
+  'game.lookingForNewer': 'Worthwhile Play의 더 새로운 버전을 찾고 있어요…',
   'game.loadError': '게임을 불러올 수 없어요. 페이지를 새로 고침해 주세요.',
   'game.saveCorrupt': '저장된 게임을 읽을 수 없어 삭제했어요. 새 게임을 시작할 수 있어요.',
   'game.saveNewer': '이 게임은 더 새로운 버전의 Worthwhile Play로 저장되었어요. 업데이트를 불러오는 중이고, 게임은 그대로 남아 있어요.',

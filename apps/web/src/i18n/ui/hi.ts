@@ -54,6 +54,7 @@ const hi: UiCatalogue = {
   'game.difficulty': 'कठिनाई',
   'game.loading': 'लोड हो रहा है…',
   'game.notFound': 'यह खेल मौजूद नहीं है।',
+  'game.lookingForNewer': 'Worthwhile Play का नया संस्करण खोजा जा रहा है…',
   'game.loadError': 'खेल लोड नहीं हो सका। कृपया पेज फिर से लोड करें।',
   'game.saveCorrupt': 'एक सहेजा गया खेल पढ़ा नहीं जा सका, इसलिए उसे हटा दिया गया। आप नया खेल शुरू कर सकते हैं।',
   'game.saveNewer': 'यह खेल Worthwhile Play के नए संस्करण से सहेजा गया था। अपडेट लोड हो रहा है; आपका खेल सुरक्षित रहेगा।',
