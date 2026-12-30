@@ -1,6 +1,6 @@
 # RC Flyer — design
 
-Status: in the catalogue as a preview, in all 16 languages. P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound in review. Package `packages/games/rc-flight`, game id `rc-flight`.
+Status: released (preview badge removed on 2026-12-30 by the owner), in all 16 languages. P0 (concept, flight model, flyable prototype) done (#192); P1 (timed mode, three aircraft, gamepad, menu) done (#193); P2 (race, stunt flying) done (#194); sound done (#195). Package `packages/games/rc-flight`, game id `rc-flight`.
 Decision record: `docs/adr/0023-rc-flight.md`.
 
 ## 0. Owner decisions so far (quoted)

@@ -73,6 +73,8 @@
     "packages/games/snow-glide/src/pilot.ts",
     "packages/games/snow-glide/src/setup.ts",
     "packages/games/snow-glide/src/touch.ts",
+    "packages/games/snow-glide/src/sound.ts",
+    "packages/games/snow-glide/src/gamepad.ts",
     "packages/games/atlas-explorer/src/build/*.ts",
     "packages/games/timeline/src/time.ts",
     "packages/games/timeline/src/score.ts",
