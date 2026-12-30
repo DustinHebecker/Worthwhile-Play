@@ -54,6 +54,7 @@ const tr: UiCatalogue = {
   'game.difficulty': 'Zorluk',
   'game.loading': 'Yükleniyor…',
   'game.notFound': 'Böyle bir oyun yok.',
+  'game.lookingForNewer': 'Worthwhile Play’in daha yeni bir sürümü aranıyor…',
   'game.loadError': 'Oyun yüklenemedi. Lütfen sayfayı yenile.',
   'game.saveCorrupt': 'Kayıtlı bir oyun okunamadığı için silindi. Yeni bir oyun başlatabilirsin.',
   'game.saveNewer': 'Bu oyun Worthwhile Play’in daha yeni bir sürümüyle kaydedildi. Güncelleme yükleniyor; oyunun korunuyor.',

@@ -13,9 +13,20 @@ export type Route =
 const SEED = /^\d{1,10}$/;
 const SLUG = '([a-z0-9]+(?:-[a-z0-9]+)*)';
 
+/** Slashes and punctuation stuck to the end of a link: a full stop after it in a text, a bracket, a quotation mark. */
+function withoutTail(pathname: string): string {
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // Not a valid encoding: taken as it is.
+  }
+  return path.replace(/[^\p{L}\p{N}]+$/u, '');
+}
+
 /** Pure URL → route mapping. `?seed=…&difficulty=…` make a game reproducible (bug reports, sharing). */
 export function parseRoute(pathname: string, search = ''): Route {
-  const path = pathname.replace(/\/+$/, '') || '/';
+  const path = withoutTail(pathname) || '/';
   if (path === '/' || path === '/index.html') return { name: 'home' };
   if (path === '/about') return { name: 'about' };
   if (path === '/settings') return { name: 'settings' };

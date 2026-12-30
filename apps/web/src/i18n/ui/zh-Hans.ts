@@ -54,6 +54,7 @@ const zhHans: UiCatalogue = {
   'game.difficulty': '难度',
   'game.loading': '加载中…',
   'game.notFound': '该游戏不存在。',
+  'game.lookingForNewer': '正在查找更新版本的 Worthwhile Play……',
   'game.loadError': '无法加载游戏。请刷新页面。',
   'game.saveCorrupt': '有一个存档无法读取，已被丢弃。你可以开始新游戏。',
   'game.saveNewer': '此游戏由更新版本的 Worthwhile Play 保存。正在加载更新，你的游戏会被保留。',

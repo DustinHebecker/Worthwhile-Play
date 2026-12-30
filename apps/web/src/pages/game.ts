@@ -11,6 +11,7 @@ import { hostLearning, loadLearningRecords, type HostLearning } from '../lib/lea
 import { createPreferences } from '../lib/preferences';
 import { collectionOf } from '../collections';
 import { requestUpdate } from '../lib/update';
+import { showMissing } from './not-found';
 import { safeStorage, sessionNoteEnabled } from './settings';
 import { renderSetupForm, settingsSummary } from './setup-form';
 import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
@@ -43,7 +44,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   const { t } = app;
   const entry = findGame(route.id);
   if (!entry) {
-    main.append(h('section', { class: 'prose' }, h('h1', {}, t('game.notFound')), h('p', {}, h('a', { href: '/' }, t('game.back')))));
+    showMissing(main, app);
     return async () => undefined;
   }
   const { metadata } = entry;

@@ -54,6 +54,7 @@ const ru: UiCatalogue = {
   'game.difficulty': 'Сложность',
   'game.loading': 'Загрузка…',
   'game.notFound': 'Такой игры нет.',
+  'game.lookingForNewer': 'Ищем более новую версию Worthwhile Play…',
   'game.loadError': 'Не удалось загрузить игру. Перезагрузите страницу.',
   'game.saveCorrupt': 'Сохранённую игру не удалось прочитать, поэтому она удалена. Можно начать новую игру.',
   'game.saveNewer': 'Эта игра сохранена более новой версией Worthwhile Play. Обновление загружается, игра сохранится.',

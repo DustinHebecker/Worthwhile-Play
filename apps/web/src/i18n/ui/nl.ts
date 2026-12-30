@@ -54,6 +54,7 @@ const nl: UiCatalogue = {
   'game.difficulty': 'Moeilijkheid',
   'game.loading': 'Laden…',
   'game.notFound': 'Dit spel bestaat niet.',
+  'game.lookingForNewer': 'Er wordt gezocht naar een nieuwere versie van Worthwhile Play …',
   'game.loadError': 'Het spel kon niet worden geladen. Laad de pagina opnieuw.',
   'game.saveCorrupt': 'Een opgeslagen spel kon niet worden gelezen en is verwijderd. Je kunt een nieuw spel starten.',
   'game.saveNewer': 'Dit spel is opgeslagen met een nieuwere versie van Worthwhile Play. De update wordt geladen; je spel blijft bewaard.',

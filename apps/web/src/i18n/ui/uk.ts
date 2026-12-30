@@ -54,6 +54,7 @@ const uk: UiCatalogue = {
   'game.difficulty': 'Складність',
   'game.loading': 'Завантаження…',
   'game.notFound': 'Такої гри немає.',
+  'game.lookingForNewer': 'Шукаємо новішу версію Worthwhile Play…',
   'game.loadError': 'Не вдалося завантажити гру. Перезавантажте сторінку.',
   'game.saveCorrupt': 'Збережену гру не вдалося прочитати, тому її видалено. Можна почати нову гру.',
   'game.saveNewer': 'Цю гру збережено новішою версією Worthwhile Play. Оновлення завантажується, гру буде збережено.',
