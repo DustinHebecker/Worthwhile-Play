@@ -42,6 +42,35 @@ export async function recoverFromLoadFailure(env: RecoveryEnv): Promise<boolean>
   } catch {
     return false;
   }
+  await freshStart(env);
+  return true;
+}
+
+const START_KEY = 'wp-start-tries';
+const FORGET_MS = 3 * 60 * 1000;
+const START_TRIES = 5;
+/**
+ * The texts of the app itself did not load. While a new release goes live a build file can be missing for some seconds
+ * (2026-12-30: the page then came in English, or stayed empty): reloads after 1, 2, 4, 8 and 16 s, as `public/boot.js`
+ * does for the start file and with the same count. False offline and after the last try: go on with what there is.
+ */
+export async function recoverStart(env: RecoveryEnv, wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))): Promise<boolean> {
+  try {
+    if (!env.storage) return false;
+    const [tries = 0, last = 0] = (env.storage.getItem(START_KEY) ?? '0 0').split(' ').map(Number);
+    const count = Math.abs(env.now() - last) < FORGET_MS && Number.isInteger(tries) ? tries : 0;
+    if (count >= START_TRIES || !(await env.online())) return false;
+    await wait(1000 * 2 ** count);
+    env.storage.setItem(START_KEY, `${count + 1} ${env.now()}`);
+  } catch {
+    return false;
+  }
+  await freshStart(env);
+  return true;
+}
+
+/** Offline caches and service worker away, then the page again. */
+async function freshStart(env: RecoveryEnv): Promise<void> {
   try {
     const names = (await env.caches?.keys()) ?? [];
     await Promise.all(names.map((name) => env.caches?.delete(name)));
@@ -56,7 +85,6 @@ export async function recoverFromLoadFailure(env: RecoveryEnv): Promise<boolean>
     // No service worker: reload anyway.
   }
   env.reload();
-  return true;
 }
 
 /** The browser's own services (each optional: private modes and old browsers may lack them). */

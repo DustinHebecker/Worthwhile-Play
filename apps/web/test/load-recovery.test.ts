@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { recoverFromLoadFailure, RECOVERY_PAUSE_MS, type RecoveryEnv } from '../src/lib/load-recovery';
+import { recoverFromLoadFailure, recoverStart, RECOVERY_PAUSE_MS, type RecoveryEnv } from '../src/lib/load-recovery';
 
 function env(over: Partial<RecoveryEnv> = {}) {
   const store = new Map<string, string>();
@@ -60,5 +60,36 @@ describe('recoverFromLoadFailure', () => {
     const { e, reload } = env({ caches: undefined, serviceWorker: { getRegistration: async () => { throw new Error('offline'); } } });
     expect(await recoverFromLoadFailure(e)).toBe(true);
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('recoverStart', () => {
+  it('starts afresh up to five times with growing pauses, then goes on with what there is', async () => {
+    let t = 5_000_000;
+    const waits: number[] = [];
+    const wait = async (ms: number) => {
+      waits.push(ms);
+      t += ms;
+    };
+    const { e, reload, unregister, store } = env({ now: () => t });
+    for (let i = 0; i < 5; i++) expect(await recoverStart(e, wait)).toBe(true);
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000]);
+    expect(await recoverStart(e, wait)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(5);
+    expect(unregister).toHaveBeenCalledTimes(5);
+    expect(store.get('wp-start-tries')).toBe(`5 ${t}`);
+    // Long ago does not count.
+    t += 3 * 60 * 1000;
+    expect(await recoverStart(e, wait)).toBe(true);
+    expect(waits.at(-1)).toBe(1000);
+  });
+  it('leaves everything as it is offline or without storage', async () => {
+    const offline = env({ online: async () => false });
+    expect(await recoverStart(offline.e, async () => undefined)).toBe(false);
+    const failing = env({ online: async () => { throw new Error('offline'); } });
+    expect(await recoverStart(failing.e, async () => undefined)).toBe(false);
+    expect(await recoverStart(env({ storage: undefined }).e, async () => undefined)).toBe(false);
+    expect([offline.reload, failing.reload].every((f) => f.mock.calls.length === 0)).toBe(true);
+    expect(offline.deleted).toEqual([]);
   });
 });

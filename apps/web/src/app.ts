@@ -22,6 +22,7 @@ import {
 import { announce, clear, h } from '@wp/ui';
 import { APP_NAME } from './config';
 import { loadLocale, UI_MESSAGES, type UiKey } from './i18n';
+import { browserRecoveryEnv, recoverStart } from './lib/load-recovery';
 import { renderAbout } from './pages/about';
 import { renderCollection } from './pages/collection';
 import type * as DeckPages from './pages/decks';
@@ -66,7 +67,13 @@ const noopStorage = { getItem: () => null, setItem: () => undefined };
 
 /** Loads the messages of the UI locale (and the English fallback), then renders the app. */
 export async function startApp(root: HTMLElement): Promise<void> {
-  let locale = await loadLocale(readUiLocale(storage() ?? noopStorage, navigator.languages ?? [navigator.language]));
+  const wanted = readUiLocale(storage() ?? noopStorage, navigator.languages ?? [navigator.language]);
+  const loaded = await loadLocale(wanted).catch(() => undefined);
+  // While a new release goes live a file can be missing for some seconds: a fresh start brings the texts. Offline, or
+  // when that did not help, it is English.
+  if (loaded !== wanted && (await recoverStart(browserRecoveryEnv()))) return;
+  if (!loaded) throw new Error('no texts');
+  let locale = loaded;
   let localeRequest = 0;
   let route: Route = { name: 'home' };
   let cleanup: void | (() => void | Promise<void>);

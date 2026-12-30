@@ -32,3 +32,5 @@ pnpm deploy:cloudflare                  # checks legal env → build → wrangle
 ## Why Pages?
 
 See [ADR 0008](adr/0008-cloudflare-pages.md): clean `*.pages.dev` URL without the account-wide workers.dev subdomain, same setup as Home Workout.
+
+While a release goes live, the start page can already be the new one and a build file still missing for some seconds (the server then answers with the app's HTML). The page heals itself: `apps/web/public/boot.js` (start file, styles) and `apps/web/src/lib/load-recovery.ts` (texts, games).
