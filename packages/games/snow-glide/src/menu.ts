@@ -5,6 +5,7 @@ import { FIGURE_IDS } from './figures';
 import { GEAR_IDS } from './gear';
 import { figurePicture, gearPicture, slopePicture } from './pictures';
 import { MOUNTAIN_IDS } from './mountains';
+import { LEVELS } from './race';
 import { HELPS, MODES } from './rules';
 import { TRICKS, trickPicture } from './tricks';
 import { bestOf, type Best, type Setup } from './setup';
@@ -54,8 +55,10 @@ export function createMenu(o: MenuOptions): { readonly el: HTMLElement; show(): 
     if (page === 'main') {
       const best = h('p', { class: 'wp-sg__best', 'data-testid': 'best' });
       const about = h('p', { class: 'wp-sg__told', 'data-testid': 'about-mountain', 'aria-live': 'polite' });
+      const level = choice('level', t('option.level'), LEVELS.map((value) => ({ value, label: t(`level.${value}`), about: t(`level.${value}.about`) })), s.level, (v) => set({ level: v as Setup['level'] }));
       const tell = () => {
         const now = o.setup();
+        level.hidden = now.mode !== 'race';
         about.textContent = t(`mountain.${now.mountain}.about`);
         const time = bestOf(o.best(), now);
         best.textContent = now.mode === 'timed' && time !== null ? t('menu.best', { time: o.time(time) }) : '';
@@ -71,6 +74,7 @@ export function createMenu(o: MenuOptions): { readonly el: HTMLElement; show(): 
           set({ mode: v as Setup['mode'] });
           tell();
         }),
+        level,
         best,
         h('div', { class: 'wp-sg__tools' }, button('start', t('menu.start'), o.start, 'wp-sg__primary'), button('menu-figure', t('menu.figure'), () => open('figure', 'menu-back')), button('menu-tricks', t('menu.tricks'), () => open('tricks', 'menu-back')), button('menu-settings', t('menu.settings'), () => open('settings', 'menu-back')))
       );

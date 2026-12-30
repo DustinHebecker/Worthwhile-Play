@@ -9,13 +9,13 @@ import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { createAutoQuality } from '@wp/scene3d/quality';
 import { audioConstructor, createSnowAudio, SOUND_LEVELS, type SoundLevel } from './audio';
 import { padsOf, readPad, type PadInput } from './gamepad';
-import { GEAR } from './gear';
 import { length } from './math';
 import { createMenu, type DisplayChoice } from './menu';
 import { mountainOf } from './mountains';
-import { DT, heightOver, HZ, move, type Body } from './physics';
+import { DT, heightOver, HZ, type Body } from './physics';
+import { leeOf, nextTo, placeOf, ranking } from './race';
 import { createSnowRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type SnowRenderer } from './render3d';
-import { deedOf, endRun, IDLE, isDown, isValidState, newRun, start, step, type Press, type RunState } from './rules';
+import { deedOf, endRun, goOn, IDLE, isDown, isSettled, isValidState, newRun, rollOut, settle, start, step, type Press, type Rider, type RunState } from './rules';
 import { frameOf, HEARD_SWING, SILENCE, soundsBetween } from './sound';
 import { THEMES } from './themes';
 import { bestOf, readBest, readSetup, setupOf, withTime, type Best, type Setup } from './setup';
@@ -70,6 +70,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   let bestBefore: number | null = null;
   /** The figure behind the results (picture only). */
   let after: Body | null = null;
+  /** The others as drawn: behind the results they are still on their way there, while `state` already knows their times. */
+  let field: RunState = state;
+  let fieldBefore: readonly Body[] = [];
   let coasted = 0;
   const storedQuality = context.preferences?.get('quality');
   let quality: QualityPref = isOneOf(storedQuality, QUALITIES) ? storedQuality : 'auto';
@@ -135,9 +138,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-sg__live', 'aria-live': 'polite', 'data-testid': 'live' });
   const chip = (id: string) => h('span', { 'data-testid': `hud-${id}` });
-  const [clockEl, speedEl, leftEl, groundEl, litEl, noticeEl] = ['clock', 'speed', 'left', 'ground', 'lanterns', 'notice'].map(chip) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+  const [placeEl, clockEl, speedEl, leftEl, groundEl, litEl, noticeEl] = ['place', 'clock', 'speed', 'left', 'ground', 'lanterns', 'notice'].map(chip) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   noticeEl.classList.add('wp-sg__notice');
-  const hud = h('div', { class: 'wp-sg__hud' }, clockEl, speedEl, leftEl, groundEl, litEl);
+  const hud = h('div', { class: 'wp-sg__hud' }, placeEl, clockEl, speedEl, leftEl, groundEl, litEl);
   const canvasBox = h('div', { class: 'wp-sg__canvas' });
   const knob = h('div', { class: 'wp-sg__knob' });
   const stick = h('div', { class: 'wp-sg__stick' }, knob);
@@ -283,7 +286,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const light = () => quality === 'low' || (quality === 'auto' && coarse());
   const ensureRenderer = () => {
     auto.reset(quality === 'auto', light() ? 0 : -1);
-    const key = [state.mountain, state.figure, state.gear, light()].join('|');
+    const key = [state.mountain, state.figure, state.gear, light(), state.mode === 'race'].join('|');
     if (renderer && key === rendererKey) return;
     renderer?.dispose();
     renderer = null;
@@ -291,7 +294,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     rendererKey = key;
     noPicture = false;
     try {
-      renderer = makeRenderer(mountainOf(state.mountain), { reducedMotion: context.reducedMotion, quality: light() ? QUALITY_LOW : QUALITY_HIGH, figure: state.figure, gear: state.gear });
+      renderer = makeRenderer(mountainOf(state.mountain), { reducedMotion: context.reducedMotion, quality: light() ? QUALITY_LOW : QUALITY_HIGH, rider: { figure: state.figure, gear: state.gear }, others: state.rivals.map(({ figure, gear }) => ({ figure, gear, name: t(`name.${figure}`) })) });
       canvasBox.append(renderer.canvas);
     } catch {
       noPicture = true;
@@ -308,7 +311,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   observer?.observe(canvasBox);
   const draw = () => {
     const seconds = state.clock * DT + coasted;
-    renderer?.render(prev, after ?? state.body, paused ? 1 : Math.min(1, acc / DT), { seconds, pace: after ? -0.5 : input.pace, lit: state.lit.length, tumbling: state.phase === 'tumble' });
+    renderer?.render(prev, after ?? state.body, paused ? 1 : Math.min(1, acc / DT), { seconds, pace: after ? -0.5 : input.pace, lit: state.lit.length, tumbling: state.phase === 'tumble', others: field.rivals.map((r, i) => ({ prev: fieldBefore[i] ?? r.body, cur: r.body, pace: r.phase === 'finished' ? -0.5 : r.hand.pace, tumbling: r.phase === 'tumble' })) });
   };
 
   /* ---------- Texts ---------- */
@@ -320,24 +323,34 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const nextExit = () => mountainOf(state.mountain).def.exits?.map((x) => x - state.body.p[0]).find((d) => d > -12 && d < 70);
   /** A gain worth telling, and the tick until which it stands. */
   let gain = { speed: 0, until: 0 };
+  /** The place last announced, and when: not at every change. */
+  let toldPlace = 0;
+  let toldAt = 0;
   const notice = (): string => {
     if (state.phase === 'tumble' && state.lastHit) return t(`hud.mishap.${state.lastHit}`);
     if (state.phase !== 'running') return '';
     const edge = nextEdge();
     if (edge !== undefined && state.body.ground) return t('hud.edge', { value: Math.ceil(edge / 10) * 10 });
     if (state.clock < gain.until) return t('hud.swing', { value: Math.round(gain.speed * 3.6) });
-    return state.body.ground && nextExit() !== undefined ? t('hud.exit') : '';
+    if (state.body.ground && nextExit() !== undefined) return t('hud.exit');
+    return state.rivals.length && leeOf(state.body, state.rivals.map((r) => r.body)) > 0.3 ? t('hud.lee') : '';
   };
   const renderHud = () => {
     const m = mountainOf(state.mountain);
     const b = state.body;
-    clockEl.hidden = state.mode !== 'timed';
+    clockEl.hidden = state.mode === 'journey';
     put(clockEl, formatClock(state.clock).slice(0, -1));
     put(speedEl, t('hud.speed', { value: Math.round(length(b.v) * 3.6) }));
     put(leftEl, t('hud.left', { value: Math.max(0, Math.ceil((m.def.end - b.p[0]) / 10) * 10) }));
     const snow = m.snow(b.p[0], b.p[1]);
     put(groundEl, b.ground ? t(`hud.${THEMES[m.def.theme].words}.${snow.ice > 0.5 ? 'ice' : snow.piste > 0.5 ? 'piste' : 'loose'}`) : t('hud.high', { value: Math.round(heightOver(m, b)) }));
-    put(litEl, t('hud.lanterns', { lit: state.lit.length, count: m.def.lanterns.length }));
+    // In a race the lanterns only shine; who is where counts.
+    const near = nextTo(state, state.rivals);
+    put(litEl, near ? t(near.ahead ? 'hud.ahead' : 'hud.behind', { name: t(`name.${near.figure}`), value: Math.round(near.metres) }) : t('hud.lanterns', { lit: state.lit.length, count: m.def.lanterns.length }));
+    // Before the start nobody is ahead.
+    placeEl.hidden = !near || state.clock === 0;
+    litEl.hidden = near !== null && (state.clock === 0 || state.phase === 'finished');
+    if (near) put(placeEl, t('hud.place', { place: placeOf(state, state.rivals), count: state.rivals.length + 1 }));
     const text = notice();
     // While counting, the number stands in its place.
     noticeEl.hidden = !text || count() > 0;
@@ -355,7 +368,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   let overlayKey = '';
   function renderOverlay(): void {
     if (inMenu) return;
-    const key = [state.phase, paused, restored, count(), upright(), touch, noPicture].join('|');
+    const key = [state.phase, paused, restored, count(), upright(), touch, noPicture, isSettled(state)].join('|');
     if (key === overlayKey) return;
     overlayKey = key;
     clear(overlay);
@@ -366,9 +379,17 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       overlay.classList.add('is-aside');
       const all = mountainOf(state.mountain).def.lanterns.length;
       const done = isDown(state);
+      const race = done && state.rivals.length > 0;
+      const order = race
+        ? h('ol', { class: 'wp-sg__order', 'aria-label': t('finished.others'), 'data-testid': 'order' }, ...ranking<Rider>(state, state.rivals).map((r) => {
+          const name = t(`name.${r.figure}`);
+          return h('li', { class: r === state ? 'is-own' : '' }, h('span', {}, r === state ? t('finished.you', { name }) : name), h('span', {}, r.phase === 'finished' ? formatClock(r.clock) : t('finished.out')));
+        }))
+        : null;
       const times = done && state.mode === 'timed' ? [h('p', { class: 'wp-sg__time', 'data-testid': 'result-time' }, t('finished.time', { time: formatClock(state.clock) })), h('p', {}, bestBefore === null ? t('finished.first') : t(state.clock < bestBefore ? 'finished.faster' : 'finished.slower', { time: formatClock(bestBefore) }))] : [];
       return panel(
-        t(done ? 'finished.title' : 'finished.ended'),
+        race ? t('finished.place', { place: placeOf(state, state.rivals), count: state.rivals.length + 1 }) : t(done ? 'finished.title' : 'finished.ended'),
+        order,
         ...times,
         h('p', {}, t('finished.lit', { lit: state.lit.length, count: all }), h('br', {}), t('finished.mishaps', { count: state.mishaps })),
         h('div', { class: 'wp-sg__tools' }, button('again', t('finished.again'), () => {
@@ -415,7 +436,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const advance = () => {
     if (after) {
       prev = after;
-      after = move(mountainOf(state.mountain), GEAR[state.gear], after, { steer: 0, pace: coasted > 1 ? -0.5 : 0 }).body;
+      after = rollOut(mountainOf(state.mountain), { gear: state.gear, body: after });
+      fieldBefore = field.rivals.map((r) => r.body);
+      if (field.rivals.length) field = goOn({ ...field, body: after });
       coasted += DT;
       return;
     }
@@ -425,6 +448,8 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     // While counting down nothing moves; a press then is meant for later and must not be a jump at the start.
     input = readInput();
     state = step(state, input);
+    fieldBefore = before.rivals.map((r) => r.body);
+    field = state;
     audio.play(soundsBetween(before, state));
     if (state.phase === 'running' && before.phase === 'tumble') {
       prev = state.body;
@@ -436,6 +461,10 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     const change = state.body.wing !== before.body.wing;
     if (change && state.body.wing) announce(live, t('announce.open'));
     if (state.landing !== before.landing) announce(live, t('announce.landed'));
+    if (state.rivals.length && state.clock > toldAt + 4 * HZ && placeOf(state, state.rivals) !== toldPlace) {
+      [toldPlace, toldAt] = [placeOf(state, state.rivals), state.clock];
+      announce(live, t('hud.place', { place: toldPlace, count: state.rivals.length + 1 }));
+    }
     if (edge === undefined && nextEdge() !== undefined) announce(live, t('announce.edge'));
     if (exit === undefined && nextExit() !== undefined && state.body.ground) announce(live, t('hud.exit'));
     // Legs straight again: was it worth it?
@@ -458,6 +487,11 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
         advance();
         acc -= DT;
       }
+    }
+    // The others' times, a little in every picture, so that nothing stutters at the finish.
+    if (after && !isSettled(state)) {
+      state = settle(state, 90);
+      if (isSettled(state)) context.requestSave();
     }
     auto.frame(dt);
     audio.update(resumeIn > 0 || after ? SILENCE : frameOf(state, input.steer, input.pace));
@@ -518,14 +552,14 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   }
   function finish(done: RunState): void {
     letGo();
-    state = done;
+    state = field = done;
     paused = false;
     bestBefore = bestOf(best, state);
     best = withTime(best, state);
     context.preferences?.set('best', best);
     if (isDown(state)) {
       after = state.body;
-      announce(live, `${t('finished.title')}.${state.mode === 'timed' ? ` ${t('finished.time', { time: formatClock(state.clock) })}` : ''}`);
+      announce(live, `${state.rivals.length ? t('finished.place', { place: placeOf(state, state.rivals), count: state.rivals.length + 1 }) : t('finished.title')}.${state.mode === 'timed' ? ` ${t('finished.time', { time: formatClock(state.clock) })}` : ''}`);
     } else {
       stop();
       audio.rest();
@@ -585,7 +619,10 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     stop();
     audio.rest();
     audio.setScene(mountainOf(next.mountain).def.theme);
-    state = next;
+    // The page may have been left before the others were down.
+    state = field = next.phase === 'finished' ? settle(next) : next;
+    fieldBefore = [];
+    toldPlace = toldAt = 0;
     prev = state.body;
     after = null;
     coasted = 0;

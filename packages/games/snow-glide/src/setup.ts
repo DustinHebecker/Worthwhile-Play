@@ -2,6 +2,7 @@
 import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { FIGURE_IDS, type FigureId } from './figures';
 import { GEAR_IDS, type GearId } from './gear';
+import { LEVELS, type Level } from './race';
 import { MOUNTAIN_IDS, mountainOf, type MountainId } from './mountains';
 import { HELPS, isDown, MODES, type Help, type Mode, type RunState } from './rules';
 
@@ -11,14 +12,15 @@ export interface Setup {
   readonly gear: GearId;
   readonly figure: FigureId;
   readonly help: Help;
+  readonly level: Level;
 }
-export const DEFAULT_SETUP: Setup = { mountain: 'lights', mode: 'timed', gear: 'ski', figure: 'mika', help: 'guided' };
+export const DEFAULT_SETUP: Setup = { mountain: 'lights', mode: 'timed', gear: 'ski', figure: 'mika', help: 'guided', level: 'even' };
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);
-  return { mountain: pick(value.mountain, MOUNTAIN_IDS, base.mountain), mode: pick(value.mode, MODES, base.mode), gear: pick(value.gear, GEAR_IDS, base.gear), figure: pick(value.figure, FIGURE_IDS, base.figure), help: pick(value.help, HELPS, base.help) };
+  return { mountain: pick(value.mountain, MOUNTAIN_IDS, base.mountain), mode: pick(value.mode, MODES, base.mode), gear: pick(value.gear, GEAR_IDS, base.gear), figure: pick(value.figure, FIGURE_IDS, base.figure), help: pick(value.help, HELPS, base.help), level: pick(value.level, LEVELS, base.level) };
 }
-export const setupOf = ({ mountain, mode, gear, figure, help }: Setup): Setup => ({ mountain, mode, gear, figure, help });
+export const setupOf = ({ mountain, mode, gear, figure, help, level }: Setup): Setup => ({ mountain, mode, gear, figure, help, level });
 
 /** Best time in ticks by mountain, its edition and gear. */
 export type Best = Readonly<Record<string, number>>;
