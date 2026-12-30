@@ -58,6 +58,9 @@ const PUMP = 5;
 /** Legs from standing to crouched and back, 1/s. */
 const LEGS_RATE = 4.5;
 
+/** Share of the drag that is gone right behind somebody. */
+export const SHELTER = 0.4;
+
 /** Rate of sinking for an airspeed, m/s: least when slow, much when fast. */
 export function sinkAt(speed: number): number {
   const over = (speed - 10) / 10;
@@ -105,7 +108,7 @@ export function loadAt(m: Mountain, p: Vec3, v: Vec3): number {
  */
 export const pump = (load: number, up: number, speed: number): number => (PUMP * load * LEG * up) / Math.max(6, speed);
 
-function ride(m: Mountain, gear: Gear, b: Body, i: Input): Body {
+function ride(m: Mountain, gear: Gear, b: Body, i: Input, lee: number): Body {
   const [x, y] = b.p;
   const n = under(m, b.p, b.v);
   const snow = m.snow(x, y);
@@ -124,7 +127,7 @@ function ride(m: Mountain, gear: Gear, b: Body, i: Input): Body {
   // Holding sideways costs what is slid away; on ice little holds and much slides.
   const side = dot(v, l) * Math.exp(-grip * 5.5 * DT);
   const powder = 1 - snow.piste - snow.ice;
-  const drag = i.pace > 0 ? mix(gear.drag, gear.tuck, i.pace) : gear.drag;
+  const drag = (i.pace > 0 ? mix(gear.drag, gear.tuck, i.pace) : gear.drag) * (1 - SHELTER * lee);
   let slow = FRICTION * G * (1 - 0.6 * snow.ice) + drag * speed * speed + gear.sink * powder * speed;
   if (i.pace < 0) slow -= i.pace * 7 * (1 - 0.6 * snow.ice);
   forward = Math.sign(forward) * Math.max(0, Math.abs(forward) - slow * DT);
@@ -181,9 +184,9 @@ export const CUSHION = 6;
 /** Beyond this distance from the way the valley's wind leads back, m. */
 export const edgeAt = (m: Mountain, x: number, u = -1): number => m.half(x, u) + 58;
 
-/** One tick. `wind` acts on the glider only. */
-export function move(m: Mountain, gear: Gear, from: Body, i: Input, wind: Vec3 = [0, 0, 0]): Moved {
-  let b = from.ground ? ride(m, gear, from, i) : from.wing ? glide(m, from, i, wind) : fall(gear, from, i);
+/** One tick. `wind` acts on the glider only, `lee` (0 … 1, somebody close in front) on the ground only. */
+export function move(m: Mountain, gear: Gear, from: Body, i: Input, wind: Vec3 = [0, 0, 0], lee = 0): Moved {
+  let b = from.ground ? ride(m, gear, from, i, lee) : from.wing ? glide(m, from, i, wind) : fall(gear, from, i);
   const u = b.p[1] - m.centre(b.p[0]);
   const over = Math.abs(u) - edgeAt(m, b.p[0], u);
   if (over > 0) b = { ...b, v: [b.v[0], b.v[1] - Math.sign(u) * Math.min(14, 2 + over) * DT * 1.6, b.v[2]] };

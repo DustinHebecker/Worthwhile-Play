@@ -4,7 +4,8 @@ import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import type { SnowRenderer } from '../src/render3d';
-import { COUNTDOWN, type RunState } from '../src/rules';
+import { mountainOf } from '../src/mountains';
+import { COUNTDOWN, isSettled, newRun, type RunState } from '../src/rules';
 import { createSnowGlide, formatClock, RESUME_SECONDS } from '../src/view';
 import { at, away } from './run';
 
@@ -48,12 +49,18 @@ function plugIn() {
 afterEach(() => void Reflect.deleteProperty(navigator, 'getGamepads'));
 function mount() {
   const sound = fakeAudio();
-  const calls = { renders: 0, cuts: 0, disposed: 0 };
+  const calls = { renders: 0, cuts: 0, disposed: 0, others: 0, names: [] as (string | undefined)[] };
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
-  const renderer: SnowRenderer = { canvas: document.createElement('canvas'), render: () => void calls.renders++, resize: () => undefined, setQuality: () => undefined, cut: () => void calls.cuts++, dispose: () => void calls.disposed++, triangles: () => 0 };
+  const renderer: SnowRenderer = { canvas: document.createElement('canvas'), render: (_p, _c, _a, scene) => {
+    calls.renders++;
+    calls.others = scene.others?.length ?? 0;
+  }, resize: () => undefined, setQuality: () => undefined, cut: () => void calls.cuts++, dispose: () => void calls.disposed++, triangles: () => 0 };
   const ctx = createTestContext(game as never);
-  const instance = createSnowGlide(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []), audio: sound.ctor });
+  const instance = createSnowGlide(ctx.context, { createRenderer: (_m, o) => {
+    calls.names = (o.others ?? []).map((x) => x.name);
+    return renderer;
+  }, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []), audio: sound.ctor });
   mounted.push(instance);
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) {
@@ -208,7 +215,7 @@ describe('view', () => {
     expect(m.q('about-mountain')!.textContent).toContain('oasis');
     expect(m.instance.serialize().mountain).toBe('dunes');
     m.q('menu-tricks')!.click();
-    expect(m.q('menu')!.querySelectorAll('li svg')).toHaveLength(6);
+    expect(m.q('menu')!.querySelectorAll('li svg')).toHaveLength(7);
   });
   it('writes clocks', () => {
     expect([formatClock(0), formatClock(90), formatClock(3661)]).toEqual(['0:00.00', '0:01.50', '1:01.02']);
@@ -294,5 +301,58 @@ describe('gamepad', () => {
     m.frames(10);
     pullOut();
     expect(m.q('continue-run')).not.toBeNull();
+  });
+});
+
+describe('race', () => {
+  const racing = () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('choose-mode')!.querySelector<HTMLInputElement>('input[value="race"]')!.click();
+    return m;
+  };
+  it('asks how fast the others are only where it matters, and remembers it', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    expect(m.q('choose-level')!.hidden).toBe(true);
+    m.q('choose-mode')!.querySelector<HTMLInputElement>('input[value="race"]')!.click();
+    expect(m.q('choose-level')!.hidden).toBe(false);
+    m.q('choose-level')!.querySelector<HTMLInputElement>('input[value="easy"]')!.click();
+    expect(m.instance.serialize()).toMatchObject({ mode: 'race', level: 'easy' });
+    expect(m.instance.serialize().rivals).toHaveLength(3);
+    expect(m.ctx.preferences.get('setup')).toMatchObject({ mode: 'race', level: 'easy' });
+  });
+  it('shows the place and who is next, and draws the others', () => {
+    const m = racing();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 240);
+    expect(m.q('hud-place')!.textContent).toMatch(/^Place [1-4]\/4$/);
+    expect(m.q('hud-lanterns')!.textContent).toMatch(/^(Nilo|Tilda|Odo) \d+ m (ahead|behind)$/);
+    expect(m.calls.others).toBe(3);
+    expect(m.calls.names).toEqual(['Nilo', 'Tilda', 'Odo']);
+  });
+  it('has no place without others', () => {
+    const m = running();
+    expect(m.q('hud-place')!.hidden).toBe(true);
+    expect(m.q('hud-lanterns')!.textContent).toMatch(/^Lanterns/);
+    expect(m.calls.others).toBe(0);
+  });
+  it('ends with place and order; the times of who is still on the way follow', () => {
+    const m = racing();
+    const s = away({ mode: 'race', help: 'free' });
+    const { def } = mountainOf('lights');
+    const lit = def.lanterns.slice(1).map(() => 0);
+    m.instance.restore({ ...s, body: { ...at(s, def.end - 2, 0).body, v: [12, 0, -3] }, lit, rivals: s.rivals.map((r, i) => ({ ...r, body: at(s, def.end - 60 - 5 * i, 0).body, lit })) });
+    m.q('continue-run')!.click();
+    m.frames(RESUME_SECONDS * 60 + 20);
+    expect(m.q('overlay')!.querySelector('h2')!.textContent).toBe('Place 1 of 4');
+    m.frames(60);
+    const rows = [...m.q('order')!.querySelectorAll('li')].map((li) => li.textContent);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatch(/^Mika \(you\)0:/);
+    for (const row of rows.slice(1)) expect(row).toMatch(/\d:\d\d\.\d\d$/);
+    expect(isSettled(m.instance.serialize())).toBe(true);
+    m.q('again')!.click();
+    expect(m.instance.serialize()).toMatchObject({ mode: 'race', phase: 'countdown', seed: newRun({ seed: s.seed + 1 }).seed });
   });
 });

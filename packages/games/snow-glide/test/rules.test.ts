@@ -111,14 +111,22 @@ describe('a saved run', () => {
     expect(seen).toEqual(new Set(['snow', 'air', 'wing']));
   });
 });
-describe('runs saved by version 1', () => {
-  it('go on where they were, on straight legs', () => {
+describe('runs saved before', () => {
+  it('by version 1 go on where they were, on straight legs', () => {
     const s = until(away(), () => false, undefined, 6);
     const { legs: _l, swing: _w, ...body } = s.body;
     const save = { ...createSave(game, 7, s), stateVersion: 1, state: { ...s, v: 1, body } };
     const read = interpretSave(JSON.parse(JSON.stringify(save)), game);
-    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { v: 2, clock: s.clock, body: { ...body, legs: 0, swing: 0 } } } });
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { v: 3, level: 'even', rivals: [], clock: s.clock, body: { ...body, legs: 0, swing: 0 } } } });
     expect(interpretSave({ ...save, state: { v: 1 } }, game).status).toBe('corrupt');
+  });
+  it('and by version 2, which knew no races', () => {
+    const s = until(away({ mode: 'journey' }), () => false, undefined, 6);
+    const { level: _l, rivals: _r, ...old } = s;
+    const save = { ...createSave(game, 7, s), stateVersion: 2, state: { ...old, v: 2 } };
+    const read = interpretSave(JSON.parse(JSON.stringify(save)), game);
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: JSON.parse(JSON.stringify(s)) } });
+    for (const state of [{ ...old, v: 1 }, { ...old, v: 2, mode: 'race' }, { ...old, v: 2, body: null }]) expect(interpretSave({ ...save, state }, game).status).toBe('corrupt');
   });
 });
 describe('states', () => {
@@ -133,7 +141,7 @@ describe('states', () => {
     expect(isValidState(s)).toBe(true);
     expect(s.v).toBe(STATE_VERSION);
     expect(game.metadata.stateVersion).toBe(STATE_VERSION);
-    const bad: unknown[] = [null, 3, {}, { ...s, v: 3 }, { ...s, mountain: 'x' }, { ...s, gear: 'sled' }, { ...s, phase: 'x' }, { ...s, timer: -1 }, { ...s, clock: 0.5 }, { ...s, wish: 99 }, { ...s, lastHit: 'x' }, { ...s, landing: {} }, { ...s, lit: [5] }, { ...s, lit: 3 }, { ...s, body: null }, { ...s, body: { ...s.body, p: [1, 2] } }, { ...s, body: { ...s.body, v: [NaN, 0, 0] } }, { ...s, body: { ...s.body, wing: true, ground: true } }, { ...s, body: { ...s.body, legs: 2 } }, { ...s, body: { ...s.body, swing: 'x' } }, { ...s, clock: 9, lit: [5, 3] }];
+    const bad: unknown[] = [null, 3, {}, { ...s, v: 4 }, { ...s, level: 'x' }, { ...s, rivals: null }, { ...s, mode: 'race' }, { ...s, mountain: 'x' }, { ...s, gear: 'sled' }, { ...s, phase: 'x' }, { ...s, timer: -1 }, { ...s, clock: 0.5 }, { ...s, wish: 99 }, { ...s, lastHit: 'x' }, { ...s, landing: {} }, { ...s, lit: [5] }, { ...s, lit: 3 }, { ...s, body: null }, { ...s, body: { ...s.body, p: [1, 2] } }, { ...s, body: { ...s.body, v: [NaN, 0, 0] } }, { ...s, body: { ...s.body, wing: true, ground: true } }, { ...s, body: { ...s.body, legs: 2 } }, { ...s, body: { ...s.body, swing: 'x' } }, { ...s, clock: 9, lit: [5, 3] }];
     for (const b of bad) expect(isValidState(b), JSON.stringify(b)).toBe(false);
   });
   it('have light air that depends on seed and clock only', () => {

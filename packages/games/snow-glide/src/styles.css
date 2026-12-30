@@ -80,7 +80,11 @@
   block-size: auto;
 }
 .is-mountain .wp-sg__label {
-  padding: 0.35rem 0.6rem;
+  gap: 0.4rem;
+  min-inline-size: 0;
+  padding: 0.35rem 0.5rem;
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .wp-sg__told {
   min-block-size: 3em;
@@ -113,6 +117,20 @@
 .wp-sg__tricks small {
   display: block;
   font-size: 0.95em;
+}
+.wp-sg__order {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding-inline-start: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.wp-sg__order li > span:last-child {
+  float: inline-end;
+  padding-inline-start: 1.5rem;
+}
+.wp-sg__order .is-own {
+  font-weight: 700;
 }
 .wp-sg__best:empty {
   display: none;
@@ -185,12 +203,21 @@
 .wp-sg__hud {
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
-  inset-inline: max(0.5rem, env(safe-area-inset-left)) 10.7rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  inset-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+}
+/* Room for the round buttons; below them the values use the whole width again. */
+.wp-sg__hud::before {
+  float: inline-end;
+  inline-size: 10.2rem;
+  block-size: 46px;
+  content: '';
+}
+.wp-sg__hud > span {
+  display: inline-block;
+  margin-block-end: 0.3rem;
+  margin-inline-end: 0.35rem;
 }
 .wp-sg__hud > span,
 .wp-sg__notice {
@@ -369,5 +396,11 @@
   .is-clear > .wp-sg__help {
     font-size: 0.9rem;
     line-height: 1.35;
+  }
+}
+/* Narrow phones upright: the values take three or four rows. */
+@media (max-width: 480px) {
+  .wp-sg__notice {
+    inset-block-start: max(19%, 9.6rem);
   }
 }

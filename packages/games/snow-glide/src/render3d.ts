@@ -2,16 +2,14 @@
  * three.js renderer (only in the game's lazy chunk). Draws a mountain from its data and the figure between two ticks. World
  * (x, y, z up) → three (x, z, −y). Two levels: rich and, for touch devices, light.
  */
-import { NeutralToneMapping, BoxGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Quaternion, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { NeutralToneMapping, BoxGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { Batch } from '@wp/scene3d/batch';
 import { createMaterials } from '@wp/scene3d/materials';
-import { FIGURES, type FigureId } from './figures';
-import type { GearId } from './gear';
 import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack } from './gfx/air';
-import { buildDoll } from './gfx/figure';
 import { groundPiece, heightOn, lightAt, makeGrid, PIECE, settled, shadowGeometry, snowMaterial, snowTexture } from './gfx/ground';
 import { addExits, addFoot, addLanterns, addSigns, addSolids, addTwigs, lanternPlaces } from './gfx/props';
-import { clamp, mix, wrap } from './math';
+import { createRider, type RiderLook } from './gfx/rider';
+import { clamp, wrap } from './math';
 import { distance, type Mountain } from './mountain';
 import { DT, type Body } from './physics';
 import { THEMES } from './themes';
@@ -32,6 +30,8 @@ export interface Scenery {
   readonly lit: number;
   /** Rolling as a snowball. */
   readonly tumbling: boolean;
+  /** The others, in the order given to the renderer. */
+  readonly others?: readonly { readonly prev: Body; readonly cur: Body; readonly pace: number; readonly tumbling: boolean }[];
 }
 export interface SnowRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -47,8 +47,8 @@ export interface SnowRenderer {
 export interface RendererOptions {
   readonly reducedMotion: boolean;
   readonly quality: RenderQuality;
-  readonly figure: FigureId;
-  readonly gear: GearId;
+  readonly rider: RiderLook;
+  readonly others?: readonly RiderLook[];
 }
 
 function free(root: Object3D): void {
@@ -175,14 +175,11 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   });
 
   /* ---------- The figure and what it throws up ---------- */
-  const doll = buildDoll(FIGURES[options.figure], options.gear, theme.words === 'mats' ? theme.block : theme.ground, material);
-  scene.add(doll.root);
-  // Straight below: how high it flies and over what.
-  const spot = new Mesh(keep(new SphereGeometry(1, 16, 8)), keep(new MeshBasicMaterial({ color: 0x2c4478, transparent: true, opacity: 0.5, depthWrite: false })));
-  spot.scale.set(0.8, 0.02, 0.8);
-  spot.renderOrder = 2;
-  scene.add(spot);
-  const track = makeTrack(m, options.gear === 'ski' ? [[-0.2, 0.055], [0.2, 0.055]] : [[0, 0.15]], theme.track);
+  const rolled = theme.words === 'mats' ? theme.block : theme.ground;
+  const own = createRider(m, options.rider, rolled, material, keep);
+  const others = (options.others ?? []).map((o) => createRider(m, o, rolled, material, keep));
+  scene.add(own.group, ...others.map((o) => o.group));
+  const track = makeTrack(m, options.rider.gear === 'ski' ? [[-0.2, 0.055], [0.2, 0.055]] : [[0, 0.15]], theme.track);
   const spray = makeSpray(rich ? 320 : 160, soft, theme.spray);
   const flakes = makeFlakes(calm ? 0 : Math.round((rich ? 700 : 260) * theme.air.much), soft, theme.air.colour);
   const airs = makeAirs(m, soft, theme.stars === true);
@@ -201,18 +198,10 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   let up = 2.6;
   let nose = 0;
   let floorY = 0;
-  let open = 0;
-  let squash = 0;
-  let roll = 0;
   let portrait = false;
-  const at = new Vector3();
+  const { at, right } = own;
   const eye = new Vector3();
   const aim = new Vector3();
-  const upward = new Vector3();
-  const ahead = new Vector3();
-  const right = new Vector3();
-  const pose = new Matrix4();
-  const turn = new Quaternion();
 
   const setQuality = (q: RenderQuality) => {
     renderer.setPixelRatio(Math.min(2, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * q.resolution);
@@ -230,11 +219,21 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       const jump = Math.hypot(cur.p[0] - prev.p[0], cur.p[1] - prev.p[1]) > 2;
       const from = jump ? cur : prev;
       if (jump) fresh = true;
-      const p = [0, 1, 2].map((k) => mix(from.p[k]!, cur.p[k]!, alpha)) as unknown as [number, number, number];
-      const h = from.h + wrap(cur.h - from.h) * alpha;
-      at.set(p[0], p[2], -p[1]);
-      const ground = m.height(p[0], p[1]);
-      const high = p[2] - ground;
+      if (fresh) for (const o of [own, ...others]) o.cut();
+      const pose = { pace: s.pace, tumbling: s.tumbling, seconds: s.seconds, calm, dt };
+      const { p, h, lean } = own.pose(from, cur, alpha, pose);
+      s.others?.forEach((o, i) => {
+        const r = others[i];
+        if (!r) return;
+        // Set back after a mishap: it stands there at once.
+        const moved = Math.hypot(o.cur.p[0] - o.prev.p[0], o.cur.p[1] - o.prev.p[1]) > 2;
+        if (moved) r.cut();
+        const q = r.pose(moved ? o.cur : o.prev, o.cur, alpha, { ...pose, pace: o.pace, tumbling: o.tumbling, seconds: s.seconds + i * 3.7 });
+        const far = Math.abs(q.p[0] - p[0]);
+        r.group.visible = far < sight;
+        // Enough to see where they carve; far away nobody would.
+        if (dt > 0 && far < 45 && o.cur.ground && Math.hypot(...o.cur.v) > 5 && (Math.abs(o.cur.lean) > 0.35 || o.tumbling)) spray.throwUp(r.at, new Vector3(o.cur.v[0] * 0.5, 1, -o.cur.v[1] * 0.5), 1, 2.4);
+      });
       const speed = Math.hypot(...cur.v);
 
       /* Light of the hour. */
@@ -252,41 +251,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       sun.target.position.copy(at);
       sun.position.copy(at).addScaledVector(way, 70);
 
-      /* Figure: stands on the snow, hangs under the glider. */
-      const n = cur.ground ? m.normal(p[0], p[1]) : ([0, 0, 1] as const);
-      upward.lerp(new Vector3(n[0], n[2], -n[1]), fresh ? 1 : 1 - Math.exp(-12 * dt)).normalize();
-      ahead.set(Math.cos(h), 0, -Math.sin(h));
-      if (!cur.ground && !cur.wing) ahead.y = clamp(cur.v[2] / Math.max(8, speed), -0.35, 0.3);
-      right.crossVectors(ahead, upward).normalize();
-      ahead.crossVectors(upward, right);
-      doll.root.position.copy(at);
-      doll.root.quaternion.setFromRotationMatrix(pose.makeBasis(ahead, upward, right));
-      const lean = mix(from.lean, cur.lean, alpha);
-      doll.tilt.rotation.set(-lean * (cur.wing ? 0.6 : cur.ground ? 0.55 : 0.2), 0, 0);
-      open = cur.wing ? Math.min(1, open + (dt || 1) * 2.4) : Math.max(0, open - (dt || 1) * 5);
-      doll.wing.visible = open > 0.02;
-      const swell = open * (2 - open);
-      doll.wing.scale.set(0.3 + 0.7 * swell, 0.2 + 0.8 * swell, 0.12 + 0.88 * swell);
-      doll.wing.rotation.z = (1 - swell) * 1.1 + (cur.wing ? -0.1 * s.pace : 0);
-      const press = cur.ground ? (s.pace > 0 ? 0.16 * s.pace : 0) + (cur.since < 14 ? 0.28 * (1 - cur.since / 14) : 0) : -0.05;
-      squash += (press - squash) * (fresh ? 1 : 1 - Math.exp(-14 * dt));
-      doll.body.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
-      doll.body.rotation.z = cur.ground ? -0.12 - 0.22 * Math.max(0, s.pace) + 0.2 * Math.max(0, -s.pace) : 0.05;
-      const flutter = calm ? 0 : Math.sin(s.seconds * 17) * 0.13 + Math.sin(s.seconds * 11) * 0.1;
-      doll.tails.rotation.set(flutter, 0.12 + flutter * 0.6, -0.5 + Math.min(0.55, speed * 0.03));
-      const raise = cur.wing ? 2.5 : cur.ground ? 0.35 - Math.max(0, s.pace) * 0.3 : 1.35;
-      doll.arms[0].rotation.x += (raise + lean * 0.4 - doll.arms[0].rotation.x) * (fresh ? 1 : 1 - Math.exp(-10 * dt));
-      doll.arms[1].rotation.x += (-raise + lean * 0.4 - doll.arms[1].rotation.x) * (fresh ? 1 : 1 - Math.exp(-10 * dt));
-      doll.snowball.visible = s.tumbling;
-      if (s.tumbling && !calm) roll += dt * 9;
-      if (!s.tumbling) roll = 0;
-      doll.tilt.rotation.z = -roll;
-      doll.tilt.position.set(Math.sin(roll) * -0.6, 0.6 - 0.6 * Math.cos(roll), 0);
-
       lamp?.position.set(p[0] + Math.cos(h) * 5, p[2] + 3, -p[1] - Math.sin(h) * 5);
-      spot.position.set(p[0], ground + 0.08, -p[1]);
-      spot.visible = high > 0.4;
-      spot.scale.set(0.8 + high * 0.03, 0.02, 0.8 + high * 0.03);
 
       /* Tracks, spray, lanterns. */
       if (fresh) track.clear();
@@ -347,8 +312,7 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       peaks.group.position.set(eye.x, 40 + Math.max(0, eye.y - 90) * 0.92, eye.z);
       if (!calm) flakes.update(eye, s.seconds + (alpha - 1) * DT);
       fresh = false;
-      doll.root.updateMatrixWorld(true);
-      turn.identity();
+      for (const o of others) o.see(eye, at);
       renderer.render(scene, camera);
     },
     resize(width, height) {
