@@ -30,7 +30,31 @@ skiing, avalanches or paragliding. Not playable without sight.
 | --- | --- | --- |
 | Against the clock (P0) | own best time per mountain and gear | in the village |
 | Journey (P0) | the same way without a clock; discoveries follow | in the village |
-| Race (P2) | 1–3 computer figures by the same physics, no catching up by gifts | when the player is down |
+| Race (P2) | against the three other figures, see 2a | when the player is down |
+
+## 2a. Race
+Owner, 2026-12-30: "Stelle sicher, dass es live ist dann Bau das rennen. Feedback kommt danach".
+- **Who**: always the three figures the player did not choose, on their own gear, with their own temper (up to 7 % slower, 4 % faster), a form of the day
+  (±3 %, from the seed) and a favourite line. The seed also shuffles who stands where.
+- **Same physics** (tested): they are moved by the same function as the player and press the same stick and button. Nobody is pulled along or held back.
+  They look 15 times a second and pass whoever is slower in front of them.
+- **Levels** say which speed they hold on snow. Measured with 3 seeds on all six mountains, the player on skis:
+
+| Level | Holds | Helping hand alone (15 m/s) | Scripted player 20 m/s | 25 m/s |
+| --- | --- | --- | --- | --- |
+| Leisurely | 13.5 m/s | 1st | 1st | 1st |
+| Brisk (preset) | 17.5 m/s | mostly 4th, once 2nd | 1st | 1st |
+| Wild | 23.5 m/s | 4th | 1st to 4th, evenly | 13 of 18 times 1st |
+
+- **Slipstream**: up to 40 % less drag within 14 m behind somebody, on the ground, for everybody. This is a technique, and it brings the field together
+  by a real effect.
+- **Touching**: riders share the speed with which they met and stand apart; nobody falls because of it. Open gliders lead each other apart.
+- **Picture**: names above the others, readable from afar and through hills; who comes between camera and player is not drawn, the text tells the
+  distance to the next one ahead (or, in the lead, behind).
+- **End**: when the player is down. The others' times are worked out in small portions within the next pictures, so the list is whole after about a second.
+- Not there: the others never choose the chasm of the Twin Gorge, and they do not pump on rollers. No best times for races, because the slipstream
+  would make them incomparable.
+- **Not checked**: whether a person finds the levels right, and frame rates on a phone. Light level at the start line with all four: 86,000 triangles.
 
 ## 3. Mountains
 | Mountain | What is special | Edges | Hand / quick pilot on skis |
@@ -79,6 +103,7 @@ None is needed to get down; the menu explains them on a page of its own.
   least 3 more than both (tested). The text tells the gain.
 - **Dive and pull up**: speed and height change into each other at 80 %. A test makes sure that this never gains height.
 - **Lift**: slow in rising air, fast in between. **Air cushion**: up to 26 % less sinking below 6 m, as the ground effect.
+- **Slipstream**: only in a race, see 2a.
 - **Landing**: the softer, the more speed stays; steep ground makes it soft.
 
 ## 6. Help
@@ -104,9 +129,9 @@ Tested with simulated gamepads only, not with a real one.
 Behind the direction of travel, horizon always level, no shake. Small bumps are smoothed out, it keeps 1.3 m above the snow and moves out of solids.
 Reduced motion: farther away, slower turning, no widening of the view, no falling snow, no rolling.
 
-## 10. State (version 2)
+## 10. State (version 3)
 Seed, mountain, mode, gear, figure, help, phase, timer, clock, body, remembered press, lantern times, mishaps, last landing. Version 2 added the legs; runs of version 1
-go on with straight legs. Best times of Lantern Slope start anew (edition 2), because the glider flies differently. Saved on pause, at lanterns, at each
+go on with straight legs. Version 3 added the level and the others, each with what the player has for themselves. Best times of Lantern Slope start anew (edition 2), because the glider flies differently. Saved on pause, at lanterns, at each
 opening and packing of the glider, and every 2 s. A restored run is paused and goes on after three seconds.
 
 ## 11. Graphics
@@ -128,7 +153,7 @@ recordings and no music. `sound.ts` tells from the run's states alone what is he
   **Nobody has listened to it yet**; small phone loudspeakers will swallow most of the low part.
 
 ## 13. Not done yet
-Race, discoveries, a look back at the chain of lights, statistics, 14 languages,
+Discoveries, a look back at the chain of lights, statistics, 14 languages,
 finer tuning by hand: so far only computer pilots have ridden it.
 
 ## 14. Parts of the sister games that would serve here
