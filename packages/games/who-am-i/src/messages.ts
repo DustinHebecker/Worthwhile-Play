@@ -1,5 +1,6 @@
 import type { GameMessages } from '@wp/game-core';
 import { withPartyMessages } from '@wp/party/messages';
+import { FRONT, FRONT_KEYS } from './front';
 
 /** Texts in all 16 UI languages, one row per language in the order of `KEYS`. "Give the device to …" comes from @wp/party. */
 const KEYS = [
@@ -190,4 +191,9 @@ const ROWS = {
   ]
 } satisfies Record<string, Row>;
 
-export const messages: GameMessages = withPartyMessages(Object.fromEntries(Object.entries(ROWS).map(([locale, row]) => [locale, Object.fromEntries(KEYS.map((k, i) => [k, row[i] as string]))])));
+export const messages: GameMessages = withPartyMessages(Object.fromEntries(Object.entries(ROWS).map(([locale, row]) => {
+  const own = Object.fromEntries(KEYS.map((k, i) => [k, row[i] as string]));
+  const front = Object.fromEntries(FRONT_KEYS.map((k, i) => [k, (FRONT[locale] as readonly string[])[i] as string]));
+  // Chinese and Japanese put no space between sentences.
+  return [locale, { ...own, ...front, rules: `${own.rules}${locale === 'ja' || locale === 'zh-Hans' ? '' : ' '}${front['rules.front']}` }];
+})));

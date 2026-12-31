@@ -12,9 +12,12 @@ Status: first version, `status: 'preview'` (2026-12-31). Binding: ADR 0025. Owne
 | Way | Who sees a figure | Who asks |
 |---|---|---|
 | "I know who I am" (default, the owner's) | only its person | the others |
-| "The others know who I am" (the classic one) | everybody else | the person |
+| "Phone on the forehead" (the classic one for one phone, added 2026-12-31) | everybody else, from the phone | the person whose turn it is |
+| "The others know who I am" (the classic one without holding anything) | everybody else | everybody in turn |
 
 In the classic way the figures are shown one after the other while that person looks away. "Look again" then shows one person all figures but the own one, so one device is enough to remind anybody.
+
+**Phone on the forehead.** Owner, 2026-12-31: the classic way is hard to imagine on a phone, but welcome if there is a good form of it. The phone takes the place of the paper: nothing is dealt and nobody looks away. "Next: Anna" holds no secret. Anna holds the phone to her forehead, *somebody else* presses "Show the figure", and the name fills the screen with its explanation below. Any touch covers it, also one by mistake, before the phone comes down. Then: guessed, keep guessing, on to the next one (Anna keeps her figure for the next lap) or another figure. No clock, so nobody has to be quick. While a figure is shown the screen stays on (Wake Lock, where the browser has it) and fills the display, held across where that can be locked. Not tried by real people yet: whether fingers at the edge cover it too often.
 
 ## Decisions
 - **No turns, no clock, no points.** The table decides who is asked next and when somebody is guessed. The device cannot know, so it does not pretend to.

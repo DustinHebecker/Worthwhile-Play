@@ -1,8 +1,9 @@
 import type { GameContext, GameInstance } from '@wp/game-core';
 import { createHandover, createPeek, createPeopleEditor, seatNames, type Peek } from '@wp/party';
+import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { clear, h } from '@wp/ui';
 import { figuresFor } from './content';
-import { allFound, KINDS, looked, MAX_PEOPLE, MIN_PEOPLE, readChoices, readUsed, reveal, setup, start, swap, toggleFound, toggleKind, visibleTo, WAYS, type Held, type WhoState } from './rules';
+import { allFound, KINDS, looked, MAX_PEOPLE, MIN_PEOPLE, onward, passOn, readChoices, readUsed, reveal, setup, start, swap, toggleFound, toggleKind, visibleTo, WAYS, type Held, type WhoState } from './rules';
 import './styles.css';
 
 /** Remembered on this device: the choices of the last round, and what was dealt lately. */
@@ -15,6 +16,8 @@ type Look =
   | { readonly at: 'open' }
   | { readonly at: 'who' }
   | { readonly at: 'again'; readonly seat: number; readonly open: boolean }
+  /** The phone was on a forehead and is covered again. */
+  | { readonly at: 'asked' }
   | { readonly at: 'sure' };
 
 export function createWhoAmI(context: GameContext): GameInstance<WhoState> {
@@ -141,6 +144,74 @@ export function createWhoAmI(context: GameContext): GameInstance<WhoState> {
     });
   }
 
+  /* ---------- Phone on the forehead ---------- */
+  /** The screen for the others: the figure as large as it fits. It exists only while it is shown. */
+  let sign: { readonly cover: () => void } | null = null;
+  function showSign(): void {
+    if (sign) return;
+    const f = shown(state.figures[state.seat] as Held);
+    const name = h('strong', { class: 'who__big' }, f.name);
+    // One large button: whoever touches the screen covers it, also by mistake.
+    const stage = h('button', { type: 'button', class: 'who__sign', 'data-testid': 'sign' }, name, f.hint ? h('span', { class: 'who__under' }, f.hint) : null, h('span', { class: 'who__tap' }, t('front.tap')));
+    const fit = () => {
+      for (let size = 220; size >= 24; size *= 0.92) {
+        name.style.fontSize = `${size}px`;
+        if (stage.scrollWidth <= stage.clientWidth && stage.scrollHeight <= stage.clientHeight) break;
+      }
+    };
+    el.append(stage);
+    const full = createFullScreen(stage, (active, byBrowser) => {
+      fit();
+      if (!active && byBrowser) cover();
+    });
+    // Nobody touches the phone for minutes: without this the screen goes dark. Not every browser has it.
+    let awake: WakeLockSentinel | null = null;
+    let gone = false;
+    navigator.wakeLock?.request('screen').then((lock) => (gone ? void lock.release() : (awake = lock)), () => undefined);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cover();
+    };
+    function cover(): void {
+      if (gone) return;
+      gone = true;
+      sign = null;
+      removeEventListener('resize', fit);
+      document.removeEventListener('keydown', onKey);
+      void awake?.release();
+      full.dispose();
+      stage.remove();
+      go(state, { at: 'asked' });
+    }
+    sign = { cover };
+    stage.addEventListener('click', cover);
+    addEventListener('resize', fit);
+    document.addEventListener('keydown', onKey);
+    full.enter();
+    fit();
+    stage.focus({ preventScroll: true });
+  }
+  function frontScreen(): Node[] {
+    const name = nameOf(state.seat);
+    const next = onward(state);
+    const show = (label: string, cls: string) => button('show', label, showSign, cls);
+    const other = button('swap', t('swap'), () => {
+      save(swap(state, all()));
+      remember(state);
+      go(state);
+    });
+    const asked = look.at === 'asked';
+    const pass = (guessed: boolean) => {
+      const then = passOn(state, guessed);
+      if (allFound(then)) {
+        save(then);
+        finish();
+      } else go(then);
+    };
+    return [h('section', { class: 'wp-party__pass', 'data-testid': 'front' }, h('h2', { tabindex: '-1' }, t(asked ? 'front.asked' : 'front.turn', { name })), ...(asked
+      ? [button('guessed', t('front.yes'), () => pass(true), 'primary wp-party__big'), show(t('front.again'), 'wp-party__big'), next === state.seat ? null : button('onward', t('front.next', { name: nameOf(next) }), () => pass(false), 'wp-party__big'), other]
+      : [h('p', { class: 'who__rule' }, t('front.how')), show(t('front.show'), 'primary wp-party__big')]).filter((x) => x !== null))];
+  }
+
   function playScreen(): Node[] {
     const { way, names, found } = state;
     if (look.at === 'again') {
@@ -172,7 +243,8 @@ export function createWhoAmI(context: GameContext): GameInstance<WhoState> {
     const uncover = button('reveal', t('reveal'), () => (allFound(state) ? finish() : go(state, { at: 'sure' })), found.every(Boolean) ? 'primary' : '');
     const end = look.at === 'sure'
       ? h('div', { class: 'who__sure' }, h('p', {}, t('reveal.sure')), h('div', { class: 'wp-row' }, button('reveal-yes', t('reveal.yes'), finish, 'primary'), button('back', t('back'), () => go(state))))
-      : h('div', { class: 'wp-row' }, button('again', t('again'), () => go(state, { at: 'who' })), uncover);
+      : h('div', { class: 'wp-row' }, way === 'front' ? null : button('again', t('again'), () => go(state, { at: 'who' })), uncover);
+    if (way === 'front') return [...frontScreen(), end];
     return [h('section', { class: 'who__table', 'data-testid': 'table' }, h('h2', { tabindex: '-1' }, t(`play.${way}`)), h('p', { class: 'who__rule' }, t(`play.${way}.how`)),
       h('p', { class: 'wp-muted' }, t('people')), seats), end];
   }
@@ -217,12 +289,14 @@ export function createWhoAmI(context: GameContext): GameInstance<WhoState> {
     serialize: () => state,
     // Whatever was open is covered when the page goes to the background; the next look starts at the handover.
     pause() {
+      sign?.cover();
       if (state.phase === 'deal' && look.at === 'open') open(state);
       else if (look.at === 'again') open(state);
     },
     resume() {},
     reset: () => open(initial),
     dispose() {
+      sign?.cover();
       el.remove();
     }
   };

@@ -1728,6 +1728,9 @@ importers:
       '@wp/party':
         specifier: workspace:*
         version: link:../../party
+      '@wp/scene3d':
+        specifier: workspace:*
+        version: link:../../scene3d
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui

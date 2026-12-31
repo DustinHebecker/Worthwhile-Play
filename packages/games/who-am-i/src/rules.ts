@@ -1,6 +1,7 @@
 /**
  * Who am I? (pure). Everybody gets a figure. In the way `secret` each person sees only the own one and is asked by the
- * others; in the way `guess` everybody else sees it and the person asks. The device deals, reminds and uncovers; asking and
+ * others; in the way `guess` everybody else sees it and the person asks; in the way `front` it is the same with the phone on
+ * the person's forehead, one after the other, and without dealing. The device deals, reminds and uncovers; asking and
  * answering happen at the table, so nothing here knows who is right.
  */
 import { createRng, createRngFromState, isArrayOf, isInt, isOneOf, isRecord, isUint32, type Rng } from '@wp/game-core';
@@ -8,7 +9,7 @@ import { areNames } from '@wp/party/people';
 
 export const MIN_PEOPLE = 2;
 export const MAX_PEOPLE = 12;
-export const WAYS = ['secret', 'guess'] as const;
+export const WAYS = ['secret', 'front', 'guess'] as const;
 export type Way = (typeof WAYS)[number];
 export const KINDS = ['history', 'tales', 'animals', 'jobs', 'things'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -43,7 +44,7 @@ export interface WhoState extends Choices {
   readonly names: readonly string[];
   /** One for each seat; empty during the setup. */
   readonly figures: readonly Held[];
-  /** Whose figure is being shown (phase `deal`). */
+  /** Whose figure is being shown (phase `deal`, and `play` in the way `front`). */
   readonly seat: number;
   /** Ticked at the table as guessed; for the overview only. */
   readonly found: readonly boolean[];
@@ -97,12 +98,15 @@ export function start(state: WhoState, all: readonly Figure[]): WhoState {
   const rng = createRngFromState(state.rng);
   const figures = draw(choose(all, state), state.used, state.names.length, rng).map(held);
   if (state.phase !== 'setup' || figures.length < state.names.length) return state;
-  return { ...state, phase: 'deal', figures, seat: 0, found: figures.map(() => false), used: remember(state.used, figures), rng: rng.state() };
+  return { ...state, phase: state.way === 'front' ? 'play' : 'deal', figures, seat: 0, found: figures.map(() => false), used: remember(state.used, figures), rng: rng.state() };
 }
+
+/** Is one seat's figure the matter now? */
+const bySeat = (state: Pick<WhoState, 'phase' | 'way'>): boolean => state.phase === 'deal' || (state.phase === 'play' && state.way === 'front');
 
 /** Another figure for the seat that is being shown; none that lies on the table already. */
 export function swap(state: WhoState, all: readonly Figure[]): WhoState {
-  if (state.phase !== 'deal') return state;
+  if (!bySeat(state)) return state;
   const rng = createRngFromState(state.rng);
   const free = choose(all, state).filter((f) => !state.figures.some((g) => g.id === f.id));
   const next = draw(free, state.used, 1, rng).map(held);
@@ -120,11 +124,24 @@ export function toggleFound(state: WhoState, seat: number): WhoState {
   return state.phase === 'play' ? { ...state, found: state.found.map((f, i) => (i === seat ? !f : f)) } : state;
 }
 
+/** The next seat after this one that is not guessed yet; the same one when it is the last. */
+export function onward(state: WhoState): number {
+  const n = state.names.length;
+  for (let k = 1; k <= n; k++) if (!state.found[(state.seat + k) % n]) return (state.seat + k) % n;
+  return state.seat;
+}
+/** The phone goes to the next forehead; with `guessed` this one is done. */
+export function passOn(state: WhoState, guessed: boolean): WhoState {
+  if (state.phase !== 'play' || state.way !== 'front') return state;
+  const now = guessed ? { ...state, found: state.found.map((f, i) => f || i === state.seat) } : state;
+  return { ...now, seat: onward(now) };
+}
+
 export const allFound = (state: WhoState): boolean => state.found.length > 0 && state.found.every(Boolean);
 
-export const reveal = (state: WhoState): WhoState => (state.phase === 'play' ? { ...state, phase: 'reveal' } : state);
+export const reveal = (state: WhoState): WhoState => (state.phase === 'play' ? { ...state, phase: 'reveal', seat: 0 } : state);
 
-/** The seats whose figures `seat` may see: only the own one, or in the way `guess` all but the own one. */
+/** The seats whose figures `seat` may see: only the own one, or in the other ways all but the own one. */
 export const visibleTo = (state: Pick<WhoState, 'way' | 'names'>, seat: number): number[] => state.names.map((_, i) => i).filter((i) => (i === seat) === (state.way === 'secret'));
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v);
@@ -140,5 +157,5 @@ export function isValidState(v: unknown): v is WhoState {
   if (!isArrayOf(v.used, isId) || v.used.length > USED_MAX || !distinct(v.used)) return false;
   const seats = v.phase === 'setup' ? 0 : v.names.length;
   if (!isArrayOf(v.figures, isHeld, seats) || !distinct(v.figures.map((f) => f.id)) || !isArrayOf(v.found, isBoolean, seats)) return false;
-  return isInt(v.seat, 0, v.phase === 'deal' ? seats - 1 : 0);
+  return isInt(v.seat, 0, bySeat({ phase: v.phase, way: v.way }) ? seats - 1 : 0);
 }

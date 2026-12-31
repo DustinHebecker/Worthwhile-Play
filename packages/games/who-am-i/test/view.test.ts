@@ -259,3 +259,71 @@ describe('another language', () => {
     expect(ja.state().figures[0]!.name).toBe('Cleopatra');
   });
 });
+
+describe('the phone on the forehead', () => {
+  const begin = (o: Parameters<typeof open>[0] = {}) => {
+    const g = open({ prefs: { choices: { way: 'front', kinds: ['history'] } }, ...o });
+    if (!o.state) g.q('start').click();
+    return g;
+  };
+  it('shows a figure only between two presses, and never to its person afterwards', () => {
+    const g = begin();
+    expect(g.root.textContent).toContain('Next: Anna');
+    expect(g.inPage()).toEqual([]);
+    g.q('show').click();
+    expect(g.inPage()).toEqual([0]);
+    expect(g.q('sign').textContent).toContain(g.state().figures[0]!.hint);
+    g.q('sign').click();
+    expect(g.inPage()).toEqual([]);
+    expect(g.root.textContent).toContain('Anna: guessed?');
+    g.q('show').click();
+    expect(g.inPage()).toEqual([0]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(g.inPage()).toEqual([]);
+    g.q('onward').click();
+    expect(g.root.textContent).toContain('Next: Ben');
+    expect(g.state()).toMatchObject({ seat: 1, found: [false, false, false, false] });
+  });
+  it('goes round until everybody is guessed, then uncovers all', () => {
+    const g = begin({ names: ['Anna', 'Ben'] });
+    for (const last of [false, true]) {
+      g.q('show').click();
+      g.q('sign').click();
+      expect(g.q('onward') === null).toBe(last);
+      g.q('guessed').click();
+    }
+    expect(g.state().phase).toBe('reveal');
+    expect(g.inPage()).toEqual([0, 1]);
+    expect(g.ctx.results).toHaveLength(1);
+  });
+  it('covers in the background and after a reload; another figure is not shown to its person', () => {
+    const g = begin();
+    g.q('show').click();
+    g.instance.pause();
+    expect(g.inPage()).toEqual([]);
+    const before = g.state().figures[0]!.id;
+    g.q('swap').click();
+    expect(g.state().figures[0]!.id).not.toBe(before);
+    expect(g.inPage()).toEqual([]);
+    const again = begin({ state: g.state() });
+    expect(again.inPage()).toEqual([]);
+    expect(again.q('show')).not.toBeNull();
+  });
+  it('keeps the screen on while it is shown, and lets it go', async () => {
+    const release = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: vi.fn(async () => ({ release })) } });
+    const g = begin();
+    g.q('show').click();
+    await Promise.resolve();
+    expect(release).not.toHaveBeenCalled();
+    g.q('sign').click();
+    expect(release).toHaveBeenCalledOnce();
+    // Covered before the browser answered.
+    g.q('show').click();
+    g.q('sign').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledTimes(2);
+    Reflect.deleteProperty(navigator, 'wakeLock');
+  });
+});
