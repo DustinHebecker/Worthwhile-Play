@@ -42,6 +42,25 @@ Measured (2 000 rounds each, one player against easy ones): normal wins 54–57 
 There is no "hard": one that remembered who lacks which suit won 48–51 % against normal with two players and 24–26 % with four; one that played every
 move to the end 16 times with guessed hands won 51 % and 21–22 % (400 rounds, ±2.5 points). The game is mostly luck, and the level says so.
 
+## For the next card game on one device
+Reuse (all in `packages/games/crazy-eights`; `card-bluff` in #241 follows the same pattern):
+- **View state apart from game state** (`src/view.ts`): whether a hand is open lives only in the view, never in the save. `pause`, `restore` and every
+  move to another seat go through one place (`go`, `close`), which also tells the live region only what everybody may know.
+- **Handover with the table**: `createHandover`, and below it one function that draws what lies openly. It is given the news for a seat, never a hand.
+- **Hand on a phone**: `renderHand` wraps by itself (15 cards at 360 px: three rows). Pile and wish stand directly above the hand; below it they were
+  off the screen with a large hand. The first card that fits gets the focus.
+- **Double taps**: one capturing click listener drops clicks with `detail > 1` on cards and "I am …". Without it the second tap can lay a card or open
+  the next person's hand, because the page under the finger has changed.
+- **Privacy test** (`test/view.test.ts`, `expectPrivate`): play whole rounds by pressing buttons and search the HTML for the name of every hidden card.
+- **Texts**: names and ranks before a colon, numbers after it; no sentence then depends on gender, case or plural.
+- **e2e**: poll for the page width, `renderHand` finds its rows only just before the first paint.
+
+Tried and dropped:
+- A stronger computer level, twice (see above).
+- A "how to play" of our own: the host's page shows `rules` already.
+- A press to draw when nothing fits: one press more for every useless turn.
+- The host's "Another round" for the next round: the game cannot tell it from "New game", so the button is in the game.
+
 ## Names and languages
 de Mau-Mau, en Crazy Eights, nl Pesten, fr 8 américain, es Ocho loco, pt Mau-mau, it Mau Mau, pl Makao, ru/uk Мау-мау, tr Pis Yedili, ko 원카드,
 ja アメリカンページワン, zh 疯狂八点, ar الثمانية المجنونة, hi क्रेज़ी एट्स.
