@@ -1,4 +1,5 @@
 import { decide } from '../src/ai';
+import { advance } from '../src/driver';
 import { actorOf, DEFAULT_SETTINGS, newGame, observe, step, type CardQuestState, type Player, type Settings } from '../src/rules';
 import { worldDecks } from '../src/worlds';
 
@@ -52,3 +53,31 @@ export function take(s: CardQuestState, card: string, to: string[]): void {
 }
 
 export const me = (s: CardQuestState): Player => s.players[0]!;
+
+/* Several people at one device (design § 10.5f). */
+
+export const NAMES = ['Anna', 'Ben', 'Cara', 'Dana', 'Emil', 'Fe'];
+
+export function startTogether(seed: number, people: number, opponents: number): CardQuestState {
+  const settings: Settings = { ...DEFAULT_SETTINGS, people, opponents };
+  return step(newGame(seed, settings), 0, { a: 'start', settings, names: NAMES.slice(0, people) })!;
+}
+
+/** Anna on turn with empty hands and tables (Anna, Ben, Cara and one computer player); `patch` deals what the test wants. */
+export function arrangedTogether(patch: (s: CardQuestState) => void, people = 3, opponents = 1): CardQuestState {
+  const s = startTogether(1, people, opponents);
+  const all = worldDecks(s.settings.worlds);
+  Object.assign(s, { encounter: [...all.encounter], loot: [...all.loot], encounterDiscard: [], lootDiscard: [], active: 0, phase: 'prepare', fight: null });
+  for (const p of s.players) Object.assign(p, { level: 1, hand: [], equipped: [], pack: [], upgrades: [], origins: [], professions: [], doubles: [], malus: 0 });
+  patch(s);
+  return s;
+}
+
+/** Anna opens the Cave Slime (level 2) and lets it be: the fight window moves on to Ben. */
+export function fightAtBen(patch: (s: CardQuestState) => void = () => {}): CardQuestState {
+  const s = arrangedTogether((s) => {
+    take(s, 'kz.cave-slime', s.encounter);
+    patch(s);
+  });
+  return advance(step(step(s, 0, { a: 'open' })!, 0, { a: 'pass' })!);
+}

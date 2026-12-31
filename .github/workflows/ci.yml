@@ -79,8 +79,8 @@ jobs:
 
   e2e:
     name: E2E (Playwright, desktop + mobile, offline)
-    # Pinned (all jobs): ubuntu-latest moved to 26.04, for which Playwright 1.56 has no Chromium build.
-    # Move on together with a Playwright upgrade.
+    # Pinned (all jobs): ubuntu-latest moved to 26.04, for which older Playwright versions had no Chromium build.
+    # Keep Playwright recent: Chromium 141 of 1.56 died in about 1 of 60 clicks on RC Flyer's menu (12 of 700, Dec 2026).
     runs-on: ubuntu-24.04
     # 865+ tests incl. RC-Racer's software-rendered 3D (about 20 min in Dec 2026); room for slow runners.
     timeout-minutes: 40

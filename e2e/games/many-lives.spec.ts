@@ -35,10 +35,10 @@ test('many lives: a life in the South Asian region starts at school with its own
   expect(saved.state.life.householdId).toBe('street');
 });
 
-test('many lives: other UI languages show the preview badge and the game in English', async ({ page }) => {
+test('many lives: other UI languages show the preview badge and the game in that language', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('worthwhile-play:ui-locale', 'fr'));
-  await startGame(page, 'many-lives');
+  await startGame(page, 'many-lives', { settings: { household: 'de' } });
   await expect(page.locator('[data-testid="preview-badge"]').first()).toBeVisible();
-  await expect(page.getByTestId('shown-in-english')).toBeVisible();
-  await expect(root(page)).toHaveAttribute('lang', 'en');
+  await expect(page.getByTestId('shown-in-english')).toHaveCount(0);
+  await expect(root(page).getByTestId('ml-event-title')).toHaveText('Le premier jour d’école');
 });

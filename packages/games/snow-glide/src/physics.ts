@@ -50,7 +50,9 @@ export const HARD = 12;
 export const HARD_WING = 7.5;
 /** Speed into a solid thing that ends in a tumble; slower ones glance off. */
 export const BUMP = 4;
-const FRICTION = 0.045;
+export const FRICTION = 0.045;
+/** How quickly sideways sliding dies away for each g of grip, 1/s. */
+export const SKID = 5.5;
 const GLIDE = { trim: 14.5, fast: 24, slow: 8.5, bank: 0.78 } as const;
 /** Way of the legs, m, and how much more than real they give: one should feel it. */
 const LEG = 0.45;
@@ -125,7 +127,7 @@ function ride(m: Mountain, gear: Gear, b: Body, i: Input, lee: number): Body {
   const { f, l } = onSlope(n, h);
   let forward = dot(v, f);
   // Holding sideways costs what is slid away; on ice little holds and much slides.
-  const side = dot(v, l) * Math.exp(-grip * 5.5 * DT);
+  const side = dot(v, l) * Math.exp(-grip * SKID * DT);
   const powder = 1 - snow.piste - snow.ice;
   const drag = (i.pace > 0 ? mix(gear.drag, gear.tuck, i.pace) : gear.drag) * (1 - SHELTER * lee);
   let slow = FRICTION * G * (1 - 0.6 * snow.ice) + drag * speed * speed + gear.sink * powder * speed;

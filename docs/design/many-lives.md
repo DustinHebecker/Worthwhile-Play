@@ -43,7 +43,7 @@ Owned by the life-sim workstream (ADR 0006 pattern, like ADR 0009/0014). Shared 
 | O25 (Q9) | MVP: two contrasting profiles (calibrated on Germany and India) with the full market and all core systems; further profiles step by step. |
 | O26 (Q10) | Local currency per profile; comparisons in purchasing-power-adjusted units; **the relative change of purchasing power between profiles over the years (inflation differentials, exchange rates) is modelled and shown — important for migration planning** (section 5.13). |
 | O27 (Q11) | Later: a new game may start from a descendant's start (never automatic). |
-| O28 (Q12) | **Early release in English and German**, marked **"Work in progress"**; the other 14 locales follow afterwards (owner, confirmed 2026-10-21: "Früh auf englisch und deutsch und dann die anderen sprachen"). The technical route (registration for en/de, language fallback, WIP marker) is proposed in the MVP PR (section 15.1). |
+| O28 (Q12) | **Early release in English and German**, marked **"Work in progress"**; the other 14 locales follow afterwards (owner, confirmed 2026-10-21: "Früh auf englisch und deutsch und dann die anderen sprachen"). **Done 2026-12-31: all 16 locales** (glossary: `many-lives-glossary.md`). The technical route (registration for en/de, language fallback, WIP marker) is proposed in the MVP PR (section 15.1). |
 
 ---
 
