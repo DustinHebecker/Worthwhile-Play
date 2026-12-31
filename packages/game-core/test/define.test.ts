@@ -25,12 +25,21 @@ describe('validateMetadata', () => {
     [{ typicalMinutes: [5, 1] as const }, 'typicalMinutes'],
     [{ typicalMinutes: [0, 1] as const }, 'typicalMinutes'],
     [{ inputMethods: [] }, 'input method'],
-    [{ setupInGame: 'yes' as never }, 'setupInGame']
+    [{ setupInGame: 'yes' as never }, 'setupInGame'],
+    [{ players: { min: 0, max: 4, device: 'pass' } as never }, 'players must satisfy'],
+    [{ players: { min: 3, max: 2, device: 'pass' } as never }, 'players must satisfy'],
+    [{ players: { min: 1, max: 1, device: 'pass' } as never }, 'players must satisfy'],
+    [{ players: { min: 2, max: 2.5, device: 'pass' } as never }, 'players must satisfy'],
+    [{ players: { min: 2, max: 4, device: 'cloud' } as never }, 'players.device']
   ])('reports %o', (patch, fragment) => {
     const problems = validateMetadata({ ...base, ...patch } as GameMetadata, ['en']);
     expect(problems.join('\n')).toContain(fragment);
   });
 
+  it('accepts how many people can play at one device', () => {
+    expect(validateMetadata({ ...base, players: { min: 1, max: 2, device: 'shared' } }, ['en'])).toEqual([]);
+    expect(validateMetadata({ ...base, players: { min: 3, max: 12, device: 'start' } }, ['en'])).toEqual([]);
+  });
   it('accepts the optional setupInGame flag', () => {
     expect(validateMetadata({ ...base, setupInGame: true }, ['en'])).toEqual([]);
     expect(validateMetadata({ ...base, setupInGame: false }, ['en'])).toEqual([]);

@@ -17,6 +17,7 @@ export const metadata: GameMetadata = {
     pauseable: true
   },
   messages,
+  players: { min: 1, max: 2, device: 'shared' },
   // Search depth and care of the built-in (deterministic, alpha-beta) computer opponent; easy → hard.
   difficulties: ['easy', 'medium', 'hard']
 };

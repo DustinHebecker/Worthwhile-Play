@@ -81,6 +81,12 @@ export interface GameMetadata {
    * the host offers "Continue" and "New game" (which starts the game's own setup with `begin`).
    */
   readonly setupInGame?: boolean;
+  /**
+   * Optional (ADR 0025): several people can play at one device, `min` to `max` of them (1 = also alone), and how much they
+   * need it. `start`: it gives everybody something at the beginning and is hardly needed after that; `pass`: it is handed on
+   * from turn to turn; `shared`: all play at the same screen. Absent: for one person.
+   */
+  readonly players?: { readonly min: number; readonly max: number; readonly device: 'start' | 'pass' | 'shared' };
 }
 
 export interface Translator {
@@ -225,6 +231,11 @@ export interface GameContext {
    * a reload even when the player starts a fresh game. Small JSON values only; never game state.
    */
   readonly preferences?: GamePreferences;
+  /**
+   * Optional (ADR 0025): the names of the people around this device, shared by all games for several people so that nobody
+   * types them twice. Kept on the device only. Untrusted: read them with `seatNames` of `@wp/party`.
+   */
+  readonly people?: { get(): unknown; set(names: readonly string[]): void };
   /**
    * Optional learning languages chosen in Settings (any BCP-47 tags, independent of the UI language `t.locale`).
    * Either may be missing; games must fall back explicitly (e.g. to the UI language).
