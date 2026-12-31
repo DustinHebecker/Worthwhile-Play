@@ -1,0 +1,193 @@
+.wp-who-am-i {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 44rem;
+}
+.wp-who-am-i h2 {
+  overflow-wrap: anywhere;
+}
+.wp-who-am-i button {
+  overflow-wrap: anywhere;
+}
+.who__set {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.who__set > legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  font-weight: 700;
+}
+.who__option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: var(--wp-touch);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  cursor: pointer;
+}
+.who__option:has(:checked) {
+  border-color: var(--wp-accent);
+}
+.who__option input {
+  flex: none;
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--wp-accent);
+}
+.who__option > span {
+  min-inline-size: 0;
+}
+.who__option strong,
+.who__option .wp-muted {
+  display: block;
+}
+.who__kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+}
+.who__note {
+  margin: 0;
+}
+.who__note:empty {
+  display: none;
+}
+.who__step {
+  margin: 0;
+  color: var(--wp-muted);
+  text-align: center;
+}
+.who__tools {
+  justify-content: center;
+}
+.who__toggle[aria-pressed='true'] {
+  border: 2px solid var(--wp-accent);
+  font-weight: 700;
+}
+.who__toggle[aria-pressed='true']::before {
+  content: '✓';
+}
+.who__figure {
+  display: grid;
+  gap: 0.25rem;
+}
+.who__one strong {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+.who__hint,
+.who__whose {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.who__whose {
+  color: var(--wp-muted);
+}
+.who__many {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  inline-size: 100%;
+  font-size: 1.1rem;
+}
+/* The table: for everybody around it, so as large as the screen allows. */
+.who__table {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.who__table > * {
+  margin: 0;
+}
+.who__table > h2 {
+  font-size: clamp(2.25rem, 11vw, 4.5rem);
+  line-height: 1.1;
+  text-align: center;
+}
+.who__rule {
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  line-height: 1.35;
+  text-align: center;
+}
+.who__seats,
+.who__choice,
+.who__all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who__seat {
+  inline-size: 100%;
+  min-block-size: 56px;
+  justify-content: flex-start;
+  text-align: start;
+}
+.who__name {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.who__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 2px solid var(--wp-line);
+  border-radius: 6px;
+  font-weight: 700;
+}
+[aria-pressed='true'] > .who__mark {
+  border-color: var(--wp-accent);
+  background: var(--wp-accent);
+  color: var(--wp-accent-contrast);
+}
+.who__choice > button {
+  min-block-size: 56px;
+  font-size: 1.2rem;
+}
+.who__sure {
+  display: grid;
+  gap: 0.75rem;
+}
+.who__sure > p {
+  margin: 0;
+  font-weight: 600;
+}
+.who__all > li {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  overflow-wrap: anywhere;
+}
+.who__all strong {
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+/* A text field asks for more width than a small phone has; the list of names must not widen the page. */
+.wp-who-am-i .wp-party__set,
+.wp-who-am-i .wp-party__people {
+  grid-template-columns: minmax(0, 1fr);
+}
