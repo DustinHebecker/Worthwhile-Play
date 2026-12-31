@@ -17,6 +17,7 @@ The product reference conversation (`docs/product/reference-conversation.md`) ex
 - **Orchestrator**: owns `packages/{game-core,persistence,localization,ui,learning-content,testing,scene3d,party}`, future shared engines (except `packages/strategy-engine`, owned by the strategy agent — ADR 0009 — and `packages/adventure-engine`, owned by the adventure agent together with both adventures — ADR 0014), `apps/web`, root configs, CI, backlog, ADRs, merges. Decomposes work, writes the agent briefs, integrates.
 - **Feature agent** (one game): may only touch `packages/games/<id>/` and `e2e/games/<id>.spec.ts`; adds no dependencies; reports needed shared changes instead of making them. Registers nothing in the app — the orchestrator adds the registry line in `apps/web/src/registry.ts` and the dependency in `apps/web/package.json`.
 - **Large-system agents** (strategy engine, adventure engine, each adventure, local AI): fresh context; get the spec, ADRs and the relevant interfaces only.
+- **Own session or subagent** (owner, 2026-12-31): a session of its own only for elaborate work (a 3D game, demanding logic, a large system). Small games, translations and reviews are done by subagents of the orchestrator, in worktrees.
 - **QA agent**: independent review of tests, mutation reports and e2e coverage.
 
 ## How to add a game
