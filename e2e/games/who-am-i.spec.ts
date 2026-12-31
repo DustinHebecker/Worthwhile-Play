@@ -121,9 +121,11 @@ test('the phone on the forehead: a figure fills the screen, a touch covers it, t
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto(`/games/${GAME}`);
   await deal(page, 'front');
+  // Saved a moment after the start.
+  await expect.poll(async () => ((await readSave(page, GAME)) as Saved | undefined)?.state.figures.length).toBe(3);
   const names = await figures(page);
   await expect(page.getByTestId('front')).toContainText('Anna');
-  expect(await page.content()).not.toContain(names[0]);
+  expect(await page.content()).not.toContain(names[0]!);
   await page.getByTestId('show').click();
   const sign = page.getByTestId('sign');
   await expect(sign).toContainText(names[0]!);
@@ -132,7 +134,7 @@ test('the phone on the forehead: a figure fills the screen, a touch covers it, t
   await expect.poll(fits).toBe(true);
   await sign.click();
   await expect(sign).toHaveCount(0);
-  expect(await page.content()).not.toContain(names[0]);
+  expect(await page.content()).not.toContain(names[0]!);
   await page.getByTestId('onward').click();
   await expect(page.getByTestId('front')).toContainText('Ben');
   await page.getByTestId('show').click();
