@@ -31,7 +31,7 @@ Left out, because not cheap: direction change, "seven again", a wished rank (jac
 - **No choice, no handover**: whoever is skipped, or takes two while passing on is off, is not handed the device. When an eight brings the same
   person back, the hand stays open.
 - The open hand is never in the save, only in the view. Pause, page in the background, reload and coming back lead to the handover.
-- The second tap of a double tap on "I am Anna" lays no card (click count of the browser, no timer).
+- The second tap of a double tap neither lays a card after "I am Anna" nor opens the next hand after a card (click count of the browser, no timer).
 - One person against computers keeps the hand open all the time. All computer moves are done at once and listed; nothing runs on a clock.
 - An evening is a chain of rounds in the game ("Another round"); only "Stop here" reports the end to the host.
 - Computers sit after the people. The editor of `@wp/party` knows only people; a computer between two of them would need support there.

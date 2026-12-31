@@ -36,6 +36,11 @@ export function createMau(context: GameContext): GameInstance<MauState> {
   const body = h('div', { class: 'mau-body' });
   const el = h('div', { class: 'wp-mau', dir: t.direction }, body, live);
   root.append(el);
+  // The second tap of a double tap must neither lay the card that has just come up under the finger, nor say "I am Ben" and
+  // open the next hand after a card was laid.
+  body.addEventListener('click', (e) => {
+    if (e.detail > 1 && (e.target as Element).closest('.wp-hand-card, [data-testid="i-am"]')) e.stopPropagation();
+  }, { capture: true });
 
   const nameOf = (seat: number) => state.seats[seat]?.name ?? '';
   const persons = () => state.seats.filter((s) => !s.computer).length;
@@ -226,16 +231,11 @@ export function createMau(context: GameContext): GameInstance<MauState> {
     }
     if (mayDraw(state)) buttons.append(h('button', { type: 'button', 'data-testid': 'draw', onclick: () => move({ kind: 'draw' }) }, due ? t('btn.take', { n: due }) : t('btn.draw')));
     if (drew !== 'no') buttons.append(h('button', { type: 'button', class: can.length ? '' : 'primary', 'data-testid': 'keep', 'data-autofocus': true, onclick: () => move({ kind: 'keep' }) }, can.length ? t('btn.keep') : alone() ? t('btn.on') : t('btn.done')));
-    const mine = h('section', { class: 'mau-mine', 'data-testid': 'mine' },
+    return h('section', { class: 'mau-mine', 'data-testid': 'mine' },
       h('h2', {}, nameOf(state.turn)), renderPile(),
       h('p', { class: 'mau-say', 'data-testid': 'say' }, text),
       state.fresh.length ? h('p', { class: 'mau-fresh', 'data-testid': 'fresh' }, ...state.fresh.map((c) => renderCard(c, { t, style: 'index' }))) : null,
       hand.element, buttons);
-    // The second tap of a double tap on "I am Anna" must not lay the card that has just come up under the finger.
-    mine.addEventListener('click', (e) => {
-      if (e.detail > 1 && (e.target as Element).closest('.wp-hand-card')) e.stopPropagation();
-    }, { capture: true });
-    return mine;
   }
 
   const overText = () => (state.hands[state.winners[0] ?? 0]?.length ? t('over.pack', { names: list(state.winners.map(nameOf)) }) : t('over.out', { name: nameOf(state.winners[0] ?? 0) }));

@@ -168,6 +168,9 @@ describe('a turn', () => {
     press('i-am');
     free()[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
     expect(g.state().turn).toBe(0);
+    lie('9 of Hearts');
+    q('i-am')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(q('handover')).not.toBeNull();
   });
   it('asks for a suit after the card that wishes, but not when it is the last', () => {
     const g = given(lay(['JC 9D', '7C KC'], 'KH'), ['Anna', 'Ben']);

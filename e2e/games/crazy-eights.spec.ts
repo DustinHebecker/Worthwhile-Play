@@ -81,9 +81,11 @@ test('one person plays against computers without handing on, also with the keybo
   await expect.poll(() => page.getByTestId('since').locator('li').count()).toBeGreaterThan(1);
 });
 
-test('a double tap on “I am …” lays no card', async ({ page }) => {
+test('a double tap on “I am …” lays no card, wherever the cards come up', async ({ page }) => {
   await startGame(page, GAME);
   await sitDown(page);
+  // Every card lies under the finger: the whole hand is moved to where the button was.
+  await page.addStyleTag({ content: '.wp-hand-card { position: fixed !important; inset: 0; inline-size: 100vw !important; block-size: 100vh; }' });
   await page.getByTestId('i-am').dblclick();
   await expect.poll(async () => (await saved(page))?.turn).toBe(0);
   await expect(page.getByTestId('mine')).toBeVisible();
@@ -125,12 +127,12 @@ const tooWide = (page: Page) => page.evaluate(() => document.documentElement.scr
 test('a hand of 15 cards fits on a small screen, and targets are large enough', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await startGame(page, GAME);
-  expect(await tooWide(page)).toBeLessThanOrEqual(0);
+  await expect.poll(() => tooWide(page)).toBeLessThanOrEqual(0);
   await sitDown(page);
   await manyCards(page);
   await page.getByTestId('i-am').click();
   await expect(page.locator('.wp-hand-card')).toHaveCount(15);
-  expect(await tooWide(page)).toBeLessThanOrEqual(0);
+  await expect.poll(() => tooWide(page)).toBeLessThanOrEqual(0);
   const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.wp-mau button')].filter((b) => {
     const r = b.getBoundingClientRect();
     return r.width < 44 || r.height < 44;
