@@ -15,6 +15,8 @@ export const ROUND_LIMITS = [0, 20, 30, 40] as const;
 export const DIFFICULTIES = ['easy', 'normal', 'sharp'] as const;
 export const PERSONALITIES = ['cautious', 'opportunist', 'grudge', 'showoff'] as const;
 export const MAX_OPPONENTS = 5;
+/** Seats at the table in all, people and computer players together (ADR 0025). */
+export const MAX_SEATS = 6;
 export const HAND_LIMIT = 5;
 export const START_CARDS = 4;
 /** Value points per level when selling. */
@@ -37,8 +39,13 @@ export interface Settings {
   worlds: WorldId[];
   /** The worlds were drawn at random from the seed (start screen "Random"); absent in older saves. */
   randomWorlds?: true;
-  /** Computer players, 1–5. */
+  /** Computer players, 0–5 (at least 1 when one person plays alone). */
   opponents: number;
+  /**
+   * People at this device, 2–6, sitting on the first seats (design § 10.5f); absent = one person, as in every
+   * older save. People and computer players are 2–6 seats in all.
+   */
+  people?: number;
   target: Target;
   /** 0 = no round limit. */
   roundLimit: RoundLimit;
@@ -66,7 +73,7 @@ export interface Player {
   doubles: string[];
   /** Penalty for the player's next fight (curses). */
   malus: number;
-  /** Computer personality; `null` for the person (seat 0). */
+  /** Computer personality; `null` for a person (seat 0, and with several people the first `settings.people` seats). */
   personality: Personality | null;
   /** Reputation, 0–REP_MAX (public). */
   rep: number;
@@ -184,10 +191,21 @@ export interface CardQuestState {
    * corner, curses from others; the view shows them until "Continue"). Absent in older saves.
    */
   revealed?: number;
+  /** Names of the people, one per person seat (only with several people; design § 10.5f). */
+  names?: string[];
+  /** Per seat: `seen` of each person (with several people; the others' entries stay 0). */
+  seenBy?: number[];
+  /** Per seat: `revealed` of each person (with several people). */
+  revealedBy?: number[];
+  /**
+   * People who answered "Nobody" (or let someone else take the device) to the fight question; they are passed
+   * automatically while `logSeq` is still `seq`, i.e. until a card is played or an offer made.
+   */
+  declined?: { seats: number[]; seq: number };
 }
 
 export type Action =
-  | { a: 'start'; settings: Settings }
+  | { a: 'start'; settings: Settings; names?: string[] }
   | { a: 'equip'; card: string }
   | { a: 'unequip'; card: string }
   | { a: 'sell'; cards: string[] }
@@ -256,13 +274,29 @@ export function newGame(seed: number, settings: Settings = DEFAULT_SETTINGS): Ca
 
 const cloneSettings = (s: Settings): Settings => ({ ...s, worlds: [...s.worlds] });
 
+/** People at the device (1 in single games and all older saves). */
+export const peopleOf = (settings: Settings): number => settings.people ?? 1;
+/** Seats at the table: people and computer players. */
+export const seatsOf = (settings: Settings): number => peopleOf(settings) + settings.opponents;
+/** Whether several people share the device (design § 10.5f). */
+export const together = (state: CardQuestState): boolean => peopleOf(state.settings) > 1;
+/** Whether a seat is played by a person (not by a computer player). */
+export const isPerson = (state: CardQuestState, seat: number): boolean => state.players[seat]?.personality === null;
+
+/** Names of a deal for `people` people: one per person, non-empty, short, all different (they are untrusted). */
+export const isValidNames = (v: unknown, people: number): v is string[] =>
+  Array.isArray(v) && v.length === people && v.every((n) => typeof n === 'string' && n.length > 0 && n.length <= 200) && new Set(v).size === v.length;
+
 export function isValidSettings(value: unknown): value is Settings {
   if (!isRecord(value)) return false;
   return (
     isArrayOf(value.worlds, (w): w is WorldId => isOneOf(w, WORLD_IDS)) &&
     value.worlds.length >= 1 &&
     new Set(value.worlds).size === value.worlds.length &&
-    isInt(value.opponents, 1, MAX_OPPONENTS) &&
+    isInt(value.opponents, 0, MAX_OPPONENTS) &&
+    (value.people === undefined || isInt(value.people, 2, MAX_SEATS)) &&
+    (value.people ?? 1) + value.opponents >= 2 &&
+    (value.people ?? 1) + value.opponents <= MAX_SEATS &&
     isOneOf(value.target, TARGETS) &&
     isOneOf(value.roundLimit, ROUND_LIMITS) &&
     isOneOf(value.difficulty, DIFFICULTIES) &&
@@ -276,10 +310,15 @@ function deal(state: CardQuestState, settings: Settings): void {
   const decks = worldDecks(settings.worlds);
   state.encounter = rng.shuffle(decks.encounter);
   state.loot = rng.shuffle(decks.loot);
-  const count = settings.opponents + 1;
+  const count = seatsOf(settings);
+  const people = peopleOf(settings);
   state.players = [];
   for (let seat = 0; seat < count; seat++) {
-    state.players.push(emptyPlayer(seat === 0 ? null : (PERSONALITIES[rng.int(0, PERSONALITIES.length - 1)] as Personality), count));
+    state.players.push(emptyPlayer(seat < people ? null : (PERSONALITIES[rng.int(0, PERSONALITIES.length - 1)] as Personality), count));
+  }
+  if (people > 1) {
+    state.seenBy = Array.from({ length: count }, () => 0);
+    state.revealedBy = Array.from({ length: count }, () => 0);
   }
   for (let i = 0; i < START_CARDS; i++) {
     for (const p of state.players) {
@@ -813,6 +852,9 @@ function apply(s: CardQuestState, seat: number, action: Action): boolean {
   const player = s.players[seat];
   if (action.a === 'start') {
     if (s.phase !== 'setup' || !isValidSettings(action.settings)) return false;
+    const people = peopleOf(action.settings);
+    if (people > 1 ? !isValidNames(action.names, people) : action.names !== undefined) return false;
+    if (people > 1) s.names = [...(action.names as string[])];
     deal(s, action.settings);
     return true;
   }
@@ -1258,6 +1300,19 @@ export function stateFromObservation(obs: Observation): CardQuestState {
 
 /* ---------------------------------------------------------------- validation */
 
+/** The fields of several people (design § 10.5f): all absent with one person; names from the deal on, per-seat marks. */
+function validTogether(state: CardQuestState): boolean {
+  const people = peopleOf(state.settings);
+  const extra = [state.names, state.seenBy, state.revealedBy, state.declined];
+  if (people === 1) return extra.every((x) => x === undefined);
+  if (state.phase === 'setup') return extra.every((x) => x === undefined);
+  const seats = seatsOf(state.settings);
+  const marks = (m: unknown) => isArrayOf(m, (x): x is number => isInt(x, 0) && x <= state.logSeq) && m.length === seats;
+  if (!isValidNames(state.names, people) || !marks(state.seenBy) || !marks(state.revealedBy)) return false;
+  const d = state.declined as unknown;
+  return d === undefined || (isRecord(d) && isInt(d.seq, 0) && d.seq <= state.logSeq && isArrayOf(d.seats, (x): x is number => isInt(x, 0, people - 1)) && new Set(d.seats).size === d.seats.length);
+}
+
 const PHASES: readonly Phase[] = ['setup', 'prepare', 'after', 'fight', 'flee', 'end', 'over'];
 const isStr = (v: unknown): v is string => typeof v === 'string';
 
@@ -1340,14 +1395,16 @@ function check(v: unknown): v is CardQuestState {
   if (!isInt(v.counter, 0) || !isArrayOf(v.log, isRecord) || !isArrayOf(v.hints, isStr) || !isArrayOf(v.winners, (w): w is number => isInt(w, 0, 5))) return false;
   if (!isInt(v.round, 0, 100000) || !isInt(v.logSeq, 0) || !isInt(v.seen, 0) || v.seen > v.logSeq || v.log.length > Math.min(LOG_LIMIT, v.logSeq)) return false;
   if (v.revealed !== undefined && !(isInt(v.revealed, 0) && v.revealed <= v.logSeq)) return false;
+  if (!validTogether(v as unknown as CardQuestState)) return false;
   if (!v.log.every((e) => isValidEvent(e, instanceSet((v.settings as Settings).worlds), (v.players as unknown[]).length))) return false;
   const state = v as unknown as CardQuestState;
   if (state.phase === 'setup') {
     return state.players.length === 0 && state.fight === null && piles.every((p) => state[p].length === 0);
   }
-  const seats = state.settings.opponents + 1;
+  const seats = seatsOf(state.settings);
+  const people = peopleOf(state.settings);
   if (state.players.length !== seats || !isInt(state.active, 0, seats - 1) || !isInt(state.starter, 0, seats - 1) || state.round < 1) return false;
-  if (state.players[0]!.personality !== null || state.players.slice(1).some((p) => p.personality === null)) return false;
+  if (state.players.some((p, seat) => (p.personality === null) !== seat < people)) return false;
   const inFight = state.phase === 'fight' || state.phase === 'flee';
   if (inFight ? !isValidFight(state.fight, known, seats) || !fightSeatsConsistent(state) : state.fight !== null) return false;
   // A fight window has no flee rolls yet; while fleeing, at least one roll (fighter's or helper's) is still to come.

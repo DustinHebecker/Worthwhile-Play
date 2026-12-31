@@ -508,6 +508,53 @@ K1 is large (140 cards × 16 locales). If it becomes too big for one review, it 
   Monsters"), then the verdict (▲/▼ and text, no colour-only information); each monster's own number reads
   "Strength 8".
 
+### 10.5f Several people at one device (2026-12-31, ADR 0025)
+
+Owner (via the orchestrator): a family-friendly game "where the device is always handed on and only then the
+player's cards become visible". Today one person plays against 1–5 computer players; now 1–6 people and 0–5
+computer players, 2–6 seats in all, at least one person (`players: { min: 1, max: 6, device: 'pass' }`).
+
+**Does it work with one device? Yes, with bundling.** Your own turn is one handover. The hard part is what other
+people do in your turn. Players do not remember their cards (they never hold them), so every *private* decision
+needs the device, but most decisions in other people's turns are *public* and do not.
+
+| Moment in someone else's turn | Who must decide | Device? |
+|---|---|---|
+| The fight window (play a card or let it be) | every other seat in turn | **one question to the table**: "Does anybody want to play a card?" Names as buttons plus "Nobody". Only the person who taps their name takes the device. |
+| An offer (help, called favour, pay to stay out) | the person addressed | **no**: the offer is public. They answer at the table (Accept/Decline). "Let me look at my cards first" is one handover. |
+| Flee rolls (fighter, then helper) | the roller | **no**: one public "Roll for Ben" button. |
+| Surplus cards given away, curses received | nobody | shown at that person's next handover ("since your last turn", reveal). |
+
+- **Fight window in detail.** The rules keep their strict order (computers decide instantly). When the order reaches a
+  person who is not the fighter, the table sees the question. It lists the people still to answer before the window
+  closes. "Nobody" marks them all as *declined*. Tapping one name marks the others as declined and hands the device
+  to that one. A declined person is passed automatically until the fight changes. Any card played or offer made
+  writes the log, and a new `logSeq` asks the table again, because people may want to answer the new card. The
+  fighter is never in the question: when the order comes back to the fighter, the device goes back to them (one
+  handover, like answering interference at a real table). Every person is listed even with nothing to play, so the
+  question leaks nothing about hands. With one person nothing changes: they are passed automatically when nothing is
+  playable, as before.
+- **The table in the middle.** It is always on the page: round, worlds, all players (level, strength, number of cards,
+  reputation, items laid out), the fight, what happened since, the log. Hand, own card details and private actions
+  are on the page only for the person who said "I am Anna" (`createHandover`) and only while a decision of theirs
+  is due. Everything else is the public table with the question, the handover, the offer or the roll. Texts on the
+  public table name everybody in the third person; "you" means only the person holding the device.
+- **Secrets and saves.** Who holds the device is never saved. After a reload, a pause or the page going to the
+  background (`pause`), the next private decision starts at "Give the device to …". Saved per person:
+  `seenBy`/`revealedBy` ("since your last turn", reveals of traps and curses that hit them), so Ben sees Anna's curse
+  on him when he next takes the device. `declined: { seats, seq }` is saved so a reload does not ask again.
+- **Set-up.** The start screen gets "People at this device" (1–6, default 1). "Computer players" now also allows
+  0, and is clamped to 1–5 with one person and to 6 seats in all. With one person the game is dealt at once as
+  before. With several, a names screen comes first (`createPeopleEditor`, as many names as people, with the last
+  names on this device already filled in, order = order at the table), then "Deal". The phase stays `setup` and is
+  saved, so a reload comes back to the names. People sit first, computer players after them; who starts is drawn.
+- **Data.** A person is a seat with `personality: null`, as it already was for seat 0. New and optional (no state
+  version bump): `settings.people`, `names`, `seenBy`, `revealedBy`, `declined`. A save without them is one person,
+  so old saves play exactly as before.
+- **End.** Shared wins name everybody. The result reported to the host is "won" if a person won, "draw" if a person
+  shares the win, otherwise "lost". Nobody is called a loser on the screen.
+- **Open / not built.** No timer, no points table across games. Computer players treat people like any other seat.
+
 ### 10.5 Owner feedback after the first play-test (2026-10-15) — backlog
 
 - **B1 Card text while choosing cards to give away or sell.** In the give-away and sell modes a tap selects the card, so its description cannot be read before choosing. Fix: an info button on every tile (or a long press) that opens the card detail in every mode; selection stays on the tile itself.
