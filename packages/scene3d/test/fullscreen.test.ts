@@ -50,3 +50,19 @@ it('gives the full screen back when it was left before the browser was ready', a
   expect(full.active).toBe(false);
   full.dispose();
 });
+
+it('holds the screen across, or as it is', async () => {
+  const lock = vi.fn(async () => undefined);
+  vi.stubGlobal('screen', { orientation: { type: 'portrait-primary', lock } });
+  for (const hold of [undefined, 'asIs'] as const) {
+    const stage = document.createElement('div');
+    stage.requestFullscreen = async () => native(stage) as unknown as void;
+    const full = createFullScreen(stage, () => undefined, hold);
+    full.enter();
+    await settled();
+    native(null);
+    full.dispose();
+  }
+  expect(lock.mock.calls).toEqual([['landscape'], ['portrait-primary']]);
+  vi.unstubAllGlobals();
+});

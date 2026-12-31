@@ -12,7 +12,8 @@ export interface FullScreen {
 
 type Lockable = ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
 
-export function createFullScreen(stage: HTMLElement, onChange: (active: boolean, byBrowser: boolean) => void): FullScreen {
+/** `hold`: held across, or as it is now (a phone that lies flat on the table does not know which way is up). */
+export function createFullScreen(stage: HTMLElement, onChange: (active: boolean, byBrowser: boolean) => void, hold: 'landscape' | 'asIs' = 'landscape'): FullScreen {
   let active = false;
   let native = false;
   const set = (on: boolean, byBrowser = false) => {
@@ -45,7 +46,8 @@ export function createFullScreen(stage: HTMLElement, onChange: (active: boolean,
           // Left again before the browser was ready.
           if (!active) return document.exitFullscreen();
           native = true;
-          return orientation()?.lock?.('landscape');
+          const screenNow = orientation();
+          return screenNow?.lock?.(hold === 'asIs' ? screenNow.type : hold);
         })
         .catch(() => undefined);
     },

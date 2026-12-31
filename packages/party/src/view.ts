@@ -23,7 +23,9 @@ export function createPeopleEditor(o: PeopleOptions): PeopleEditor {
   const { t } = o;
   const seat = (n: number) => t('party.player', { n });
   const known = Array.isArray(o.names) ? o.names.filter((n): n is string => typeof n === 'string').slice(0, o.max) : [];
-  let typed = known.length >= o.min ? known : [...known, ...Array.from({ length: o.min - known.length }, () => '')];
+  // "Player 2" is no name anybody typed: the seat is empty, and stays right in another language or at another place.
+  const given = known.map((n) => (Array.from({ length: o.max }, (_, i) => seat(i + 1)).includes(n) ? '' : n));
+  let typed = given.length >= o.min ? given : [...given, ...Array.from({ length: o.min - given.length }, () => '')];
   const names = () => seatNames(typed, o.min, o.max, seat);
   const list = h('ol', { class: 'wp-party__people' });
   const add = h('button', { type: 'button', 'data-testid': 'add-player' }, `+ ${t('party.add')}`);

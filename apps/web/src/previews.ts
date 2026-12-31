@@ -188,6 +188,32 @@ const PREVIEWS: Record<string, () => string> = {
     P('M32 62v-7a16 12 0 0 1 32 0v7z', 'i') + C(48, 34, 12, 'fsk') + C(43.5, 37, 1.4, 'fn') + C(52.5, 37, 1.4, 'fn') + P('M44 42q4 3 8 0', 'fn') +
     R(37, 5, 22, 25, 'ob', 2) + T(48, 18, '?', 't tl') +
     R(8, 47, 16, 13, 'ob', 2) + P('M12 53.5L15 56.5L20.5 50.5', 'okl') + R(72, 47, 16, 13, 'ob', 2) + P('M77 50.5L83 56.5M83 50.5L77 56.5', 'dn'),
+  // Impostor: four cards on the table; three show the same picture, one shows none.
+  impostor: () =>
+    [0, 1, 2, 3].map((i) => {
+      const x = 5 + i * 22, odd = i === 2;
+      return C(x + 10, 13, 6.5, 'fsk') + C(x + 8, 12.5, 0.9, 'fn') + C(x + 12, 12.5, 0.9, 'fn') + P(odd ? `M${x + 8} 16.5h4` : `M${x + 7.5} 15.5q2.5 2.5 5 0`, 'fn') +
+        R(x, 24, 20, 32, odd ? 'ob ds' : 'ob', 2) +
+        (odd ? T(x + 10, 40.5, '?', 't tl') : P(`M${x + 10} 32v13M${x + 5} 48h10M${x + 10} 45v3`, 'k') + P(`M${x + 3} 38a7 7 0 0 1 14 0z`, 'a'));
+    }).join(''),
+  // Somewhere in Between: a line between two posts with signs, a bird on it, the flag of the others below.
+  'same-wave': () =>
+    L(10, 62, 10, 20, 'gk') + L(86, 62, 86, 20, 'gk') + R(3, 9, 18, 11, 'ob', 1.5) + R(75, 9, 18, 11, 'ob', 1.5) + L(7, 14.5, 17, 14.5, 'mu') + L(79, 14.5, 89, 14.5, 'mu') +
+    P('M10 27Q48 41 86 27', 'k') + P('M55 32.5q-1-10 7-11q4 0 4.5 4l3 1.500l-3 1q-1 5-6 5.500l-9 2z', 'w') + C(63.5, 24.5, 0.9, 'fn') +
+    P('M38 33.500V52', 'k') + P('M38 40H22l4 6l-4 6H38Z', 'a'),
+  // Crazy Eights: pack and pile in the middle, the own hand below.
+  'crazy-eights': () =>
+    back(28, 5, 15, 21) + back(26, 4, 15, 21) + card(52, 4, 15, 21, '8', 'H') + P('M74 10a7 7 0 1 1-1 9M73 23v-4.500h4.5', 'al') +
+    ([['7', 'S'], ['8', 'C'], ['J', 'D'], ['K', 'H'], ['A', 'S']] as const).map(([r, k], i) => G(`rotate(${(i - 2) * 9} 48 110)`, card(39, 34, 18, 26, r, k))).join(''),
+  // Cheat: cards face down with a claim, and one of them turned over: something else.
+  'card-bluff': () =>
+    P('M10 5H58a3 3 0 0 1 3 3V20a3 3 0 0 1-3 3H34l-6 6v-6H10a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z', 'ob') + ([['Q', 'S'], ['Q', 'H'], ['Q', 'C']] as const).map(([r, k], i) => card(14 + i * 13, 7, 10, 14, r, k)).join('') +
+    G('rotate(-8 24 48)', back(14, 34, 17, 24)) + G('rotate(3 42 48)', back(33, 34, 17, 24)) + G('rotate(10 72 46)', card(62, 31, 20, 28, '7', 'D')) + P('M66 38L79 52M79 38L66 52', 'dn'),
+  // Loose Threads: four threads on a cloth, with gaps.
+  'trail-duel': () =>
+    R(3, 3, 90, 58, 'c', 4) + P('M10 52C20 20 34 18 42 30S58 50 66 42', 'x1') + P('M71 37Q76 30 74 22', 'x1') + C(74, 21, 2.6, 'p1') +
+    P('M88 12C70 4 58 10 52 18', 'x2') + P('M48 23Q38 34 26 28', 'x2') + C(25, 27.5, 2.6, 'p2') +
+    P('M12 12C24 6 34 8 40 13', 'okl') + P('M88 54C76 60 60 58 50 52', 'pr ds'),
   'stack-duel': () =>
     R(4, 3, 88, 58, 'c', 3) +
     P('M26 47H70V53H62L63 61H33L34 53H26Z', 'pf') + R(35, 39, 22, 8, 's1', 1) + P('M38 39L42 32H53L56 39Z', 's2') +
