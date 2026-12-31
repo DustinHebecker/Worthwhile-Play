@@ -1,0 +1,48 @@
+.mau-body, .mau-setup, .mau-house, .mau-robots { display: grid; gap: 1rem; min-inline-size: 0; }
+.mau-body { max-inline-size: 46rem; margin-inline: auto; }
+.mau-body > *, .mau-setup > * { min-inline-size: 0; }
+.mau-main { min-block-size: 56px; font-size: 1.1rem; }
+.mau-robots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.mau-house { padding-block-start: 0.5rem; }
+.mau-house > p { margin: 0; }
+.mau-field { display: grid; gap: 0.25rem; min-inline-size: 0; }
+.mau-field > select { inline-size: 100%; min-inline-size: 0; text-overflow: ellipsis; }
+.mau-tick { display: flex; align-items: center; gap: 0.6rem; min-block-size: var(--wp-touch); }
+.mau-tick > input { inline-size: 1.4rem; block-size: 1.4rem; min-block-size: 0; flex: none; margin: 0; accent-color: var(--wp-accent); }
+.mau-rules > summary { min-block-size: var(--wp-touch); display: list-item; align-content: center; cursor: pointer; font-weight: 600; }
+/* An input asks for more than a small phone has. */
+.mau-setup, .wp-mau .wp-party__set, .wp-mau .wp-party__people { grid-template-columns: minmax(0, 1fr); }
+
+/* What everybody may see: lies open on the table while the device is handed on. */
+.mau-table { display: grid; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--wp-border); border-radius: var(--wp-radius); background: var(--wp-surface-2); }
+.mau-pile { display: flex; gap: 1rem; align-items: center; --wp-card-w: 72px; }
+.mau-facts { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; min-inline-size: 0; overflow-wrap: anywhere; }
+.mau-loud { font-size: 1.15rem; font-weight: 700; }
+.mau-seats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.mau-seats > li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0.6rem; border: 1px solid var(--wp-border); border-radius: 8px; background: var(--wp-surface); min-inline-size: 0; }
+.mau-seats > .is-turn { border: 2px solid var(--wp-accent); font-weight: 700; }
+.mau-who { min-inline-size: 0; overflow-wrap: anywhere; }
+.mau-count { display: inline-flex; align-items: center; gap: 0.35rem; font-variant-numeric: tabular-nums; }
+.mau-back { inline-size: 0.75rem; block-size: 1.05rem; border-radius: 2px; background: var(--wp-pc-back); border: 1px solid var(--wp-pc-back-line); }
+.mau-news > h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.mau-news > ol { margin: 0; padding: 0; list-style: none; }
+
+.mau-mine, .mau-over { display: grid; gap: 0.5rem; min-inline-size: 0; }
+.mau-mine > h2, .mau-over > h2 { margin: 0; font-size: 1.3rem; overflow-wrap: anywhere; }
+.mau-mine > .mau-pile { --wp-card-w: 60px; }
+.mau-mine > .mau-pile > .mau-facts { gap: 0; }
+.mau-say { margin: 0; min-block-size: 1.5em; }
+.mau-over > p { margin: 0; }
+.mau-fresh { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; --wp-card-w: 52px; }
+.mau-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.mau-buttons > button { flex: 1 1 9rem; min-block-size: 52px; }
+.mau-buttons > [aria-pressed='true'] { border: 2px solid var(--wp-accent); font-weight: 700; }
+.mau-buttons > [aria-pressed='true']::before { content: '✓'; }
+.mau-suits { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.mau-suits > button { min-block-size: 64px; font-size: 1.1rem; }
+.mau-suits .is-red > .mau-suit { color: var(--wp-pc-red); }
+.mau-suit { font-size: 1.7rem; line-height: 1; }
+/* Across on a phone: the hand beside the table instead of above it. */
+@media (min-width: 700px) and (max-height: 520px) {
+  .mau-body:has(> .mau-table) { grid-template-columns: 3fr 2fr; align-items: start; max-inline-size: none; }
+}
