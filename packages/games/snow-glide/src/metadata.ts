@@ -10,6 +10,5 @@ export const metadata: GameMetadata = {
   capabilities: { offline: true, audio: 'optional', aiOptional: false, webgpu: 'none', network: 'none', pauseable: true },
   messages,
   setupInGame: true,
-  status: 'preview',
-  locales: ['en', 'de']
+  status: 'preview'
 };
