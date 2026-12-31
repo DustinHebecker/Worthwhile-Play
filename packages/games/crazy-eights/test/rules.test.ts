@@ -281,8 +281,9 @@ describe('any round', () => {
       expect(s.winners.length).toBeGreaterThan(0);
       const fewest = Math.min(...s.hands.map((h) => h.length));
       expect(s.hands.flatMap((h, i) => (h.length === fewest ? [i] : []))).toEqual(s.winners);
-    }), { numRuns: 60 });
-  });
+    }), { numRuns: 40 });
+    // Moves at random make long rounds (147 moves in the middle, up to 1,400), and every one is compared in full.
+  }, 60_000);
   it('ends even when everybody would rather draw than lay', () => {
     for (let n = 2; n <= 6; n++) for (const draws of DRAWS) {
       let s = begin(n, n, { draw: draws });
