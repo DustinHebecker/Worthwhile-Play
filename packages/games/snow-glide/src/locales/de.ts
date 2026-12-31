@@ -1,4 +1,6 @@
-export const de: Readonly<Record<string, string>> = {
+import type { MessageKey } from './en';
+
+export const de: Readonly<Record<MessageKey, string>> = {
   title: 'Talwärts',
   tagline: 'Trag das Abendlicht den Berg hinunter: auf Ski oder Snowboard und unter dem Gleitschirm.',
   rules: 'Fahre den Berg hinab, auf Schnee, Matten oder Sand, weiche Hindernissen aus und nimm den Gleitschirm, wo der Berg abbricht. Landen darfst du überall. Jede Laterne, an der du vorbeikommst, geht an. Ein Spiel mit vereinfachter Physik: keine Übung fürs Skifahren oder Gleitschirmfliegen. Ohne Sehen nicht spielbar.',
@@ -48,10 +50,10 @@ export const de: Readonly<Record<string, string>> = {
   'deed.pack': 'Schirm zu',
   'deed.none': 'Warten',
   'hud.speed': '{value} km/h',
-  'hud.left': 'noch {value} m',
-  'hud.high': '{value} m hoch',
+  'hud.left': 'noch {value}\u00a0m',
+  'hud.high': '{value}\u00a0m hoch',
   'hud.lanterns': 'Laternen {lit}/{count}',
-  'hud.edge': 'Kante in {value} m: Schirm!',
+  'hud.edge': 'Kante in {value}\u00a0m: Schirm!',
   'hud.mishap.solid': 'Angestoßen! Kurz durchschütteln …',
   'hud.mishap.fall': 'Hart gelandet! Kurz durchschütteln …',
   'paused.title': 'Pause',
@@ -99,7 +101,7 @@ export const de: Readonly<Record<string, string>> = {
   'hud.sand.loose': 'Tiefer Sand',
   'hud.sand.ice': 'Glatter Sand',
   'hud.exit': 'Rechts geht es in die Schlucht',
-  'hud.swing': 'Schwung! +{value} km/h',
+  'hud.swing': 'Schwung! +{value}\u00a0km/h',
   'trick.pump': 'Schwung holen',
   'trick.pump.how': 'Geh auf dem Wellenkamm in die Hocke (Daumen hoch) und lass in der Mulde los. Wer sich dort streckt, wo es drückt, wird schneller.',
   'trick.bend': 'Aus der Kurve drücken',
@@ -132,8 +134,8 @@ export const de: Readonly<Record<string, string>> = {
   'name.tilda': 'Tilda',
   'name.odo': 'Odo',
   'hud.place': 'Platz {place}/{count}',
-  'hud.ahead': '{name} {value} m voraus',
-  'hud.behind': '{name} {value} m dahinter',
+  'hud.ahead': '{name} {value}\u00a0m voraus',
+  'hud.behind': '{name} {value}\u00a0m dahinter',
   'hud.lee': 'Windschatten',
   'finished.place': 'Platz {place} von {count}',
   'finished.you': '{name} (du)',

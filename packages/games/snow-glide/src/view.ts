@@ -147,7 +147,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   const pad = h('div', { class: 'wp-sg__pad', 'aria-hidden': 'true', 'data-testid': 'pad' }, stick);
   const deedBtn = h('button', { type: 'button', class: 'wp-sg__deed', 'data-testid': 'deed' });
   const overlay = h('div', { class: 'wp-sg__overlay', 'data-testid': 'overlay' });
-  const stage = h('div', { class: 'wp-sg__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pad, hud, noticeEl, deedBtn, overlay);
+  const stage = h('div', { class: 'wp-sg__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pad, h('div', { class: 'wp-sg__top' }, hud, noticeEl), deedBtn, overlay);
 
   function showThumb(): void {
     stick.classList.toggle('is-down', thumb !== null);

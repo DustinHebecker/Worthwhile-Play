@@ -157,7 +157,7 @@ describe('view', () => {
   it('tells of the edge in words', () => {
     const m = mount();
     m.instance.restore(at(away(), 463, 0));
-    expect(m.q('hud-notice')!.textContent).toBe('Edge in 100 m: glider!');
+    expect(m.q('hud-notice')!.textContent).toBe('Edge in 100\u00a0m: glider!');
     // The number of the countdown takes its place.
     m.q('continue-run')!.click();
     expect(m.q('countdown')!.textContent).toBe('3');
@@ -205,7 +205,7 @@ describe('view', () => {
     k.frames(30);
     k.key('keyup', 'ArrowUp');
     k.frames(24);
-    expect(k.q('hud-notice')!.textContent).toMatch(/^Swing! \+\d km\/h$/);
+    expect(k.q('hud-notice')!.textContent).toMatch(/^Swing! \+\d\skm\/h$/);
   });
   it('offers every mountain with its picture and says what it is like', () => {
     const m = mount();
@@ -327,7 +327,7 @@ describe('race', () => {
     m.q('start')!.click();
     m.frames(COUNTDOWN + 240);
     expect(m.q('hud-place')!.textContent).toMatch(/^Place [1-4]\/4$/);
-    expect(m.q('hud-lanterns')!.textContent).toMatch(/^(Nilo|Tilda|Odo) \d+ m (ahead|behind)$/);
+    expect(m.q('hud-lanterns')!.textContent).toMatch(/^(Nilo|Tilda|Odo) \d+\sm (ahead|behind)$/);
     expect(m.calls.others).toBe(3);
     expect(m.calls.names).toEqual(['Nilo', 'Tilda', 'Odo']);
   });
