@@ -4,6 +4,7 @@ import type { AppContext } from '../app';
 import { findCollection } from '../collections';
 import { gamePreview } from '../previews';
 import { findGame } from '../registry';
+import { homeHref } from '../lib/visits';
 import { showMissing } from './not-found';
 import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
 
@@ -13,7 +14,7 @@ import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
  */
 export function renderCollection(main: HTMLElement, app: AppContext, id: string): void {
   const { t } = app;
-  const back = h('nav', { class: 'breadcrumb' }, h('a', { href: '/' }, `${t.direction === 'rtl' ? '→' : '←'} ${t('game.back')}`));
+  const back = h('nav', { class: 'breadcrumb' }, h('a', { href: homeHref() }, `${t.direction === 'rtl' ? '→' : '←'} ${t('game.back')}`));
   const collection = findCollection(id);
   if (!collection) {
     showMissing(main, app);

@@ -28,15 +28,63 @@ main select { max-width: 100%; }
 main:focus { outline: none; }
 .app-footer { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; justify-content: center; padding: 1rem; border-block-start: 1px solid var(--wp-border); color: var(--wp-muted); font-size: 0.9rem; }
 .app-footer a { min-height: var(--wp-touch); display: inline-flex; align-items: center; }
-.hero h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin-block: 0.5rem; }
+.hero h1 { font-size: clamp(1.25rem, 3.4vw, 1.9rem); margin-block: 0.25rem 0.5rem; }
 .lead { font-size: 1.1rem; color: var(--wp-muted); max-width: 46rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-block: 0.5rem 1rem; }
 .chip { min-height: 40px; padding: 0.3rem 0.85rem; border-radius: 999px; font-size: 0.9rem; }
+.chip { display: inline-flex; align-items: center; border: 1px solid var(--wp-border); background: var(--wp-surface); color: var(--wp-text); text-decoration: none; }
+a.chip:hover { border-color: var(--wp-accent); }
+/* Sections of the start page: all in sight, nothing to scroll sideways for. */
+.sections { gap: 0.4rem; margin-block: 0.25rem 1rem; }
+.sections .chip { gap: 0.4rem; min-height: var(--wp-touch); }
+.count { color: var(--wp-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.chip[aria-current] { background: var(--wp-accent); color: var(--wp-accent-contrast); border-color: var(--wp-accent); font-weight: 600; }
+.chip[aria-current] .count { color: inherit; }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.section-head h2 { margin: 0; }
+.section-tools > input { inline-size: min(100%, 22rem); }
+.section-about { margin-block: 0.25rem 0.5rem; }
+.resume h2 { margin-block: 0 0.25rem; font-size: 1rem; }
+.resume .chips { margin-block-start: 0; }
+.resume .chip { min-height: var(--wp-touch); border-color: var(--wp-accent); font-weight: 600; }
+.filter summary, .transfer summary { min-height: var(--wp-touch); display: inline-flex; align-items: center; cursor: pointer; color: var(--wp-muted); }
+.filter summary::before, .transfer summary::before { content: '▸'; margin-inline-end: 0.4rem; }
+.filter[open] > summary::before, .transfer[open] > summary::before { content: '▾'; }
+.section-body h3 { margin-block: 1.25rem 0.5rem; }
+.fav-tools { display: grid; gap: 0.5rem; justify-items: start; margin-block: 1.25rem; }
+.fav-tools button[aria-pressed='true'] { border-color: var(--wp-accent); font-weight: 600; }
+.transfer form input { flex: 1 1 14rem; min-inline-size: 0; }
+.transfer [role='status'] { overflow-wrap: anywhere; }
+.game-title { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.star { padding: 0; border-color: transparent; background: none; font-size: 1.5rem; line-height: 1; color: var(--wp-muted); }
+.star.is-on { color: var(--wp-focus); }
 .chip[aria-pressed='true'] { background: var(--wp-accent); color: var(--wp-accent-contrast); border-color: var(--wp-accent); font-weight: 600; }
 .chip[aria-pressed='true']::before { content: '✓ '; }
 /* The saved-game badge is one unbreakable pill: if it does not fit beside the title it moves to its own line as a whole. */
 .badge.saved { display: inline-flex; align-items: center; white-space: nowrap; max-inline-size: 100%; font-weight: 600; border-color: var(--wp-accent); font-size: 0.75rem; vertical-align: middle; }
-.game-grid { list-style: none; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.game-grid { list-style: none; margin-block: 0.5rem; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.game-grid > li { position: relative; min-inline-size: 0; }
+/* Beside the link, not in it: two controls, one card. On a surface of its own, as it may lie on a picture. */
+.game-grid > li > :is(.star, .order) { position: absolute; inset-block-start: 0.25rem; inset-inline-end: 0.25rem; }
+.game-grid .star { border-radius: 50%; background: color-mix(in srgb, var(--wp-surface) 80%, transparent); }
+.order { display: flex; }
+.order button { padding: 0; }
+/* Phones: two cards side by side, so that a section is a few screens instead of dozens. */
+@media (max-width: 40rem) {
+  .game-grid { gap: 0.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-grid .game-card { gap: 0.2rem; padding: 0.5rem; }
+  .game-grid .game-card-title { font-size: 1rem; line-height: 1.25; hyphens: auto; }
+  .game-grid .game-card-tagline { display: -webkit-box; overflow: hidden; font-size: 0.85rem; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 3; align-self: start; }
+  .game-grid .badge { font-size: 0.72rem; }
+  /* The marked chip says already which section it is; the search and the filter share a line. */
+  .hero h1 { font-size: 1.1rem; }
+  .sections { gap: 0.3rem; margin-block-end: 0.5rem; }
+  .sections .chip { padding-inline: 0.65rem; gap: 0.3rem; }
+  .section-head h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .section-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; }
+  .section-tools > input { flex: 1 1 9rem; min-inline-size: 0; }
+  .section-tools > .filter[open] { flex-basis: 100%; }
+}
 /* Card: the preview is a band across the top, then title, tagline and badges. */
 .game-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'preview' 'title' 'tagline' 'badges'; grid-template-rows: auto auto 1fr auto; gap: 0.35rem; align-content: start; height: 100%; padding: 1rem; border-radius: var(--wp-radius); border: 1px solid var(--wp-border); background: var(--wp-surface); color: var(--wp-text); text-decoration: none; }
 .game-card:hover { border-color: var(--wp-accent); }

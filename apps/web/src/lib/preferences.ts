@@ -59,3 +59,11 @@ export function clearPreferences(storage: KeyValueStorage | undefined): number {
     return 0;
   }
 }
+
+export const safeStorage = (): Storage | undefined => {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
+};

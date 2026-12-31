@@ -36,7 +36,7 @@ test.describe('app shell', () => {
     test(`home at 360 px (${locale}): every card shows its decorative preview, no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 780 });
       await page.addInitScript((l) => localStorage.setItem('worthwhile-play:ui-locale', l), locale);
-      await page.goto('/');
+      await page.goto('/?section=all');
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
       const cards = page.locator('.game-card');
       // The catalogue renders after the locale has loaded: wait for the cards before counting them.
@@ -107,7 +107,8 @@ test.describe('app shell', () => {
   }
 
   test('skill filter narrows the catalogue and saved games are marked', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?section=all');
+    await page.getByTestId('filter').locator('summary').click();
     await page.getByTestId('filter-memory').click();
     await expect(page).toHaveURL(/\?skill=memory$/);
     await expect(page.getByTestId('game-card-memory')).toBeVisible();
@@ -118,9 +119,34 @@ test.describe('app shell', () => {
     await expect(page.getByTestId('game-root')).toBeVisible();
     // Leave only once the new game is stored (the write is asynchronous).
     await expect.poll(() => readSave(page, 'memory')).toBeTruthy();
-    await page.goto('/');
+    await page.goto('/?section=all');
     await expect(page.getByTestId('saved-memory')).toBeVisible();
     await expect(page.getByTestId('saved-tic-tac-toe')).toBeHidden();
+  });
+
+  test('sections: from the start page to a small game and back to its section; the star keeps it', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('section-recommended')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('game-card-tic-tac-toe')).toHaveCount(0);
+    await page.getByTestId('section-mini').click();
+    await expect(page).toHaveURL(/\?section=mini$/);
+    await page.getByTestId('star-tic-tac-toe').click();
+    await page.getByTestId('game-card-tic-tac-toe').click();
+    await expect(page.getByTestId('star-tic-tac-toe')).toHaveClass(/is-on/);
+    await page.locator('.breadcrumb a').click();
+    await expect(page).toHaveURL(/\?section=mini$/);
+    await page.getByTestId('section-favourites').click();
+    await expect(page.locator('.game-card')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByTestId('game-card-tic-tac-toe')).toBeVisible();
+  });
+
+  test('favourites travel by a link, and only after a yes', async ({ page }) => {
+    await page.goto('/?favourites=chess,skat');
+    await expect(page.locator('.game-card')).toHaveCount(0);
+    await page.getByTestId('fav-yes').click();
+    await expect(page.locator('.game-card')).toHaveCount(2);
+    await expect(page).toHaveURL(/\?section=favourites$/);
   });
 
   test('every game is reachable by direct URL', async ({ page }) => {

@@ -26,8 +26,7 @@ import { APP_NAME } from '../config';
 import { LEARNING_UI_MESSAGES, type LearningUiKey, type UiKey } from '../i18n';
 import { deckLanguages, importErrorText, importWarningText, loadUserDecks, newDeckId, type StoredDeck } from '../lib/decks';
 import { loadLearningRecords } from '../lib/learning';
-import { createPreferences } from '../lib/preferences';
-import { safeStorage } from './settings';
+import { createPreferences, safeStorage } from '../lib/preferences';
 
 /**
  * The host's remembered start-screen settings of a game (REMEMBERED_SETTINGS in pages/game.ts, ADR 0017); Memory's
