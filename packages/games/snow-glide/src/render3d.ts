@@ -5,7 +5,7 @@
 import { NeutralToneMapping, BoxGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, PointLight, Scene, SphereGeometry, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { Batch } from '@wp/scene3d/batch';
 import { createMaterials } from '@wp/scene3d/materials';
-import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack } from './gfx/air';
+import { dotTexture, makeAirs, makeFlakes, makeHalo, makePeaks, makeSky, makeSpray, makeTrack, makeWind } from './gfx/air';
 import { groundPiece, heightOn, lightAt, makeGrid, PIECE, settled, shadowGeometry, snowMaterial, snowTexture } from './gfx/ground';
 import { addExits, addFoot, addLanterns, addSigns, addSolids, addTwigs, lanternPlaces } from './gfx/props';
 import { createRider, type RiderLook } from './gfx/rider';
@@ -30,6 +30,9 @@ export interface Scenery {
   readonly lit: number;
   /** Rolling as a snowball. */
   readonly tumbling: boolean;
+  /** Somebody keeps the wind off, 0 … 1, and speed is just won with the legs, 0 … 1. */
+  readonly lee?: number;
+  readonly glow?: number;
   /** The others, in the order given to the renderer. */
   readonly others?: readonly { readonly prev: Body; readonly cur: Body; readonly pace: number; readonly tumbling: boolean }[];
 }
@@ -183,7 +186,11 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
   const spray = makeSpray(rich ? 320 : 160, soft, theme.spray);
   const flakes = makeFlakes(calm ? 0 : Math.round((rich ? 700 : 260) * theme.air.much), soft, theme.air.colour);
   const airs = makeAirs(m, soft, theme.stars === true);
+  // Dark on snow by day, light on everything else. Not with reduced motion: the gauge tells the same.
+  const wind = calm ? null : makeWind(rich ? 90 : 60, theme.words === 'snow' && !theme.stars ? 0x5c74a8 : 0xffffff);
   scene.add(track.mesh, spray.points, flakes.points, airs.group);
+  if (wind) scene.add(wind.lines);
+  const course = new Vector3(1, 0, 0);
 
   // By night the lantern on the pack lights the way.
   const lamp = theme.lamp ? new PointLight(0xffd08a, 60, 34, 1.4) : null;
@@ -273,6 +280,8 @@ export function createSnowRenderer(m: Mountain, options: RendererOptions): SnowR
       });
       for (const o of pieces) o.group.visible = o.to > p[0] - 40 && o.from < p[0] + sight;
       airs.update(s.seconds);
+      if (speed > 1) course.set(cur.v[0], cur.v[2], -cur.v[1]).normalize();
+      wind?.update(at, course, { speed: s.tumbling ? 0 : speed, crouch: cur.wing ? 1 : clamp(s.pace, 0, 1), calm: s.lee ?? 0, glow: s.glow ?? 0, dt, seconds: s.seconds });
 
       /* Camera: behind the way the figure moves, the horizon always level, never in snow or rock. */
       const flat = Math.hypot(cur.v[0], cur.v[1]);

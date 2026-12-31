@@ -9,13 +9,15 @@ import { createFullScreen } from '@wp/scene3d/fullscreen';
 import { createAutoQuality } from '@wp/scene3d/quality';
 import { audioConstructor, createSnowAudio, SOUND_LEVELS, type SoundLevel } from './audio';
 import { padsOf, readPad, type PadInput } from './gamepad';
+import { GEAR } from './gear';
 import { length } from './math';
 import { createMenu, type DisplayChoice } from './menu';
 import { mountainOf } from './mountains';
 import { DT, heightOver, HZ, type Body } from './physics';
+import { arrowsOf, barOf, CALM, sense, type Feel } from './pace';
 import { leeOf, nextTo, placeOf, ranking } from './race';
 import { createSnowRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type SnowRenderer } from './render3d';
-import { deedOf, endRun, goOn, IDLE, isDown, isSettled, isValidState, newRun, rollOut, settle, start, step, type Press, type Rider, type RunState } from './rules';
+import { deedOf, endRun, goOn, IDLE, isDown, isSettled, isValidState, newRun, pressOf, rollOut, settle, start, step, type Press, type Rider, type RunState } from './rules';
 import { frameOf, HEARD_SWING, SILENCE, soundsBetween } from './sound';
 import { THEMES } from './themes';
 import { bestOf, readBest, readSetup, setupOf, withTime, type Best, type Setup } from './setup';
@@ -90,6 +92,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   /** A press waits here until the next tick reads it. */
   let pressed = false;
   let input: Press = IDLE;
+  /** What the figure does with the help of the hand, and what comes of it. */
+  let doing: Press = IDLE;
+  let feel: Feel = CALM;
   /** The gamepad as last read: a button that is held is one press. */
   let gamepad: PadInput | null = null;
   const lookAtPad = () => {
@@ -138,16 +143,22 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   /* ---------- DOM ---------- */
   const live = h('div', { class: 'wp-sg__live', 'aria-live': 'polite', 'data-testid': 'live' });
   const chip = (id: string) => h('span', { 'data-testid': `hud-${id}` });
-  const [placeEl, clockEl, speedEl, leftEl, groundEl, litEl, noticeEl] = ['place', 'clock', 'speed', 'left', 'ground', 'lanterns', 'notice'].map(chip) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+  const [placeEl, clockEl, leftEl, groundEl, litEl, noticeEl] = ['place', 'clock', 'left', 'ground', 'lanterns', 'notice'].map(chip) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   noticeEl.classList.add('wp-sg__notice');
-  const hud = h('div', { class: 'wp-sg__hud' }, placeEl, clockEl, speedEl, leftEl, groundEl, litEl);
+  const hud = h('div', { class: 'wp-sg__hud' }, placeEl, clockEl, leftEl, groundEl, litEl);
+  /** Speed, whether it grows or shrinks, and why: near the figure, where one looks anyway. Told by shape and word, not by colour. */
+  const [upEl, downEl] = [h('span', { class: 'is-up', 'data-testid': 'why-up' }), h('span', { class: 'is-down', 'data-testid': 'why-down' })];
+  const speedEl = h('span', { 'data-testid': 'hud-speed' });
+  const arrowEl = h('span', { class: 'wp-sg__arrow', 'aria-hidden': 'true', 'data-testid': 'trend' });
+  const bar = h('div', { class: 'wp-sg__bar', 'aria-hidden': 'true' }, h('span', {}), h('span', {}));
+  const gauge = h('div', { class: 'wp-sg__gauge', 'data-testid': 'gauge' }, h('div', { class: 'wp-sg__speed' }, speedEl, arrowEl), bar, h('div', { class: 'wp-sg__why' }, upEl, downEl));
   const canvasBox = h('div', { class: 'wp-sg__canvas' });
   const knob = h('div', { class: 'wp-sg__knob' });
   const stick = h('div', { class: 'wp-sg__stick' }, knob);
   const pad = h('div', { class: 'wp-sg__pad', 'aria-hidden': 'true', 'data-testid': 'pad' }, stick);
   const deedBtn = h('button', { type: 'button', class: 'wp-sg__deed', 'data-testid': 'deed' });
   const overlay = h('div', { class: 'wp-sg__overlay', 'data-testid': 'overlay' });
-  const stage = h('div', { class: 'wp-sg__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pad, h('div', { class: 'wp-sg__top' }, hud, noticeEl), deedBtn, overlay);
+  const stage = h('div', { class: 'wp-sg__stage', tabindex: '0', role: 'application', 'aria-label': t('stage.label'), 'data-testid': 'stage' }, canvasBox, pad, h('div', { class: 'wp-sg__top' }, hud, noticeEl), gauge, deedBtn, overlay);
 
   function showThumb(): void {
     stick.classList.toggle('is-down', thumb !== null);
@@ -311,7 +322,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
   observer?.observe(canvasBox);
   const draw = () => {
     const seconds = state.clock * DT + coasted;
-    renderer?.render(prev, after ?? state.body, paused ? 1 : Math.min(1, acc / DT), { seconds, pace: after ? -0.5 : input.pace, lit: state.lit.length, tumbling: state.phase === 'tumble', others: field.rivals.map((r, i) => ({ prev: fieldBefore[i] ?? r.body, cur: r.body, pace: r.phase === 'finished' ? -0.5 : r.hand.pace, tumbling: r.phase === 'tumble' })) });
+    renderer?.render(prev, after ?? state.body, paused ? 1 : Math.min(1, acc / DT), { seconds, pace: after ? -0.5 : doing.pace, lee: leeNow(), glow: Math.min(1, feel.legs / 3), lit: state.lit.length, tumbling: state.phase === 'tumble', others: field.rivals.map((r, i) => ({ prev: fieldBefore[i] ?? r.body, cur: r.body, pace: r.phase === 'finished' ? -0.5 : r.hand.pace, tumbling: r.phase === 'tumble' })) });
   };
 
   /* ---------- Texts ---------- */
@@ -332,15 +343,32 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     const edge = nextEdge();
     if (edge !== undefined && state.body.ground) return t('hud.edge', { value: Math.ceil(edge / 10) * 10 });
     if (state.clock < gain.until) return t('hud.swing', { value: Math.round(gain.speed * 3.6) });
-    if (state.body.ground && nextExit() !== undefined) return t('hud.exit');
-    return state.rivals.length && leeOf(state.body, state.rivals.map((r) => r.body)) > 0.3 ? t('hud.lee') : '';
+    return state.body.ground && nextExit() !== undefined ? t('hud.exit') : '';
+  };
+  const leeNow = () => (state.rivals.length ? leeOf(state.body, state.rivals.map((r) => r.body)) : 0);
+  const renderGauge = () => {
+    const b = after ?? state.body;
+    const speed = length(b.v);
+    gauge.hidden = count() > 0 || !(going() || after !== null) || paused;
+    put(speedEl, t('hud.speed', { value: Math.round(speed * 3.6) }));
+    const arrows = arrowsOf(feel.trend);
+    put(arrowEl, arrows === 0 ? '＝' : (arrows > 0 ? '▲' : '▼').repeat(Math.abs(arrows)));
+    gauge.classList.toggle('is-faster', arrows > 0);
+    gauge.classList.toggle('is-slower', arrows < 0);
+    const { now, soon } = barOf(speed, feel.trend);
+    bar.style.setProperty('--now', `${(now * 100).toFixed(1)}%`);
+    bar.style.setProperty('--from', `${(Math.min(now, soon) * 100).toFixed(1)}%`);
+    bar.style.setProperty('--to', `${(Math.max(now, soon) * 100).toFixed(1)}%`);
+    const { words } = THEMES[mountainOf(state.mountain).def.theme];
+    put(upEl, feel.up ? `▲ ${t(feel.up === 'lee' ? 'hud.lee' : `why.${feel.up}`)}` : '');
+    put(downEl, feel.down ? `▼ ${t(feel.down === 'loose' ? `hud.${words}.loose` : `why.${feel.down}`)}` : '');
   };
   const renderHud = () => {
     const m = mountainOf(state.mountain);
     const b = state.body;
     clockEl.hidden = state.mode === 'journey';
     put(clockEl, formatClock(state.clock).slice(0, -1));
-    put(speedEl, t('hud.speed', { value: Math.round(length(b.v) * 3.6) }));
+    renderGauge();
     put(leftEl, t('hud.left', { value: Math.max(0, Math.ceil((m.def.end - b.p[0]) / 10) * 10) }));
     const snow = m.snow(b.p[0], b.p[1]);
     put(groundEl, b.ground ? t(`hud.${THEMES[m.def.theme].words}.${snow.ice > 0.5 ? 'ice' : snow.piste > 0.5 ? 'piste' : 'loose'}`) : t('hud.high', { value: Math.round(heightOver(m, b)) }));
@@ -447,7 +475,9 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     prev = before.body;
     // While counting down nothing moves; a press then is meant for later and must not be a jump at the start.
     input = readInput();
+    doing = pressOf(state, input);
     state = step(state, input);
+    feel = state.phase === 'running' && before.phase === 'running' ? sense(mountainOf(state.mountain), GEAR[state.gear], feel, before.body, state.body, doing, leeNow()) : CALM;
     fieldBefore = before.rivals.map((r) => r.body);
     field = state;
     audio.play(soundsBetween(before, state));
@@ -494,7 +524,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
       if (isSettled(state)) context.requestSave();
     }
     auto.frame(dt);
-    audio.update(resumeIn > 0 || after ? SILENCE : frameOf(state, input.steer, input.pace));
+    audio.update(resumeIn > 0 || after ? SILENCE : frameOf(state, doing.steer, doing.pace));
     renderHud();
     renderOverlay();
     draw();
@@ -559,6 +589,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     context.preferences?.set('best', best);
     if (isDown(state)) {
       after = state.body;
+      feel = CALM;
       announce(live, `${state.rivals.length ? t('finished.place', { place: placeOf(state, state.rivals), count: state.rivals.length + 1 }) : t('finished.title')}.${state.mode === 'timed' ? ` ${t('finished.time', { time: formatClock(state.clock) })}` : ''}`);
     } else {
       stop();
@@ -626,7 +657,8 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     prev = state.body;
     after = null;
     coasted = 0;
-    input = IDLE;
+    input = doing = IDLE;
+    feel = CALM;
     gain = { speed: 0, until: 0 };
     bestBefore = state.phase === 'finished' ? bestOf(best, state) : null;
     inMenu = o.menu;

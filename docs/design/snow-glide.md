@@ -111,6 +111,20 @@ None is needed to get down; the menu explains them on a page of its own.
 - **Slipstream**: only in a race, see 2a.
 - **Landing**: the softer, the more speed stays; steep ground makes it soft.
 
+## 5b. Seeing what makes fast
+The owner's wish of 2026-12-31: to find it out by trying, without reading. Three things show the same, so that no one depends on one of them.
+- **Gauge** below the figure (`pace.ts`): speed, one or two arrows for the trend, a bar whose end shows where the speed will be in a moment if it goes on
+  like this (striped forwards, hollow backwards), and in a word what helps and what brakes most: swing, crouching, slipstream, pushing off, steep;
+  braking, skidding, loose ground by its name, flat, headwind. What the player does counts three times as much as the mountain, so that every try is
+  answered. A word stays at least 0.6 s. The shares are the terms of the physics; a test compares their sum with the real change of speed.
+- **Lines of wind** pass the figure, more and longer with speed; round a standing figure the near ones flutter, crouched they lie close, in the slipstream
+  they fade. Dark on snow by day, light elsewhere. Not with reduced motion.
+- **The figure** is pressed together in hollows and stretches on crests: there the legs win speed. It also shows what the helping hand does.
+- Under the glider only speed, trend and lines: the owner found the feedback there good enough.
+- **Tried** by a script that knows nothing and pushes the stick at random (`tries.slow.test.ts`, 3 seeds on each mountain, helping hand on): within one run it
+  is told of crouching and braking for more than a second each, and of the legs and loose ground for more than half a second each.
+- **Not checked**: whether a person learns from it.
+
 ## 6. Help
 "With a helping hand" (default) steers and brakes while the player does nothing and opens the glider. Tested: with no input at all a figure comes down
 on every mountain without a tumble, on skis and on a board; the table in section 3 has the times. In the chasm of the

@@ -129,19 +129,24 @@ export function freeSpot(m: Mountain, x: number, u: number): number {
   return m.lane(x);
 }
 
+/** The player's inputs with those of the helping hand where the player gives none; `open` = the hand wants the button. */
+function aided(m: Mountain, s: RunState, input: Press, all: readonly Body[]): { readonly press: Press; readonly open: boolean } {
+  if (s.help !== 'guided' || s.phase !== 'running') return { press: input, open: false };
+  const hand = drive(m, s.body, GUIDED_SPEED, passing(s.body, all));
+  // The hand never holds back who wants to be fast.
+  return { press: { steer: Math.abs(input.steer) < 0.05 ? hand.steer : input.steer, pace: Math.abs(input.pace) < 0.05 ? hand.pace : input.pace, act: input.act }, open: hand.act };
+}
+/** What the figure really does with its edges and legs, for picture and sound. */
+export const pressOf = (s: RunState, input: Press): Press => aided(mountainOf(s.mountain), s, input, [s.body, ...s.rivals.map((r) => r.body)]).press;
+
 export function step(s: RunState, input: Press): RunState {
   if (s.phase === 'ready' || s.phase === 'finished') return s;
   if (s.phase === 'countdown') return s.timer > 1 ? { ...s, timer: s.timer - 1 } : { ...s, phase: 'running', timer: 0 };
   const m = mountainOf(s.mountain);
   const wind = windAt(s);
   const all = [s.body, ...s.rivals.map((r) => r.body)];
-  let press = input;
-  if (s.help === 'guided' && s.phase === 'running') {
-    const hand = drive(m, s.body, GUIDED_SPEED, passing(s.body, all));
-    // The hand never holds back who wants to be fast.
-    press = { steer: Math.abs(input.steer) < 0.05 ? hand.steer : input.steer, pace: Math.abs(input.pace) < 0.05 ? hand.pace : input.pace, act: input.act };
-    if (hand.act && s.wish <= 1 && !press.act) s = { ...s, wish: 2 };
-  }
+  const { press, open } = aided(m, s, input, all);
+  if (open && s.wish <= 1 && !press.act) s = { ...s, wish: 2 };
   const me = onward(m, s, press, wind, leeOf(s.body, all));
   return s.rivals.length ? withRivals(m, s, me, all, wind) : me;
 }
