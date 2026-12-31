@@ -63,6 +63,10 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   let chosen: { seat: number; seq: number } | null = null;
   let lookFor: number | null = null;
   let me = HUMAN;
+  /** The start screen asked for another number of computer players than fit (2–6 seats): said once, until the first move. */
+  let clamped: { from: number; to: number } | null = null;
+  /** What was due at the last redraw (several people): when it changes, the page brings the new one into view. */
+  let shownDue = '';
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status', 'data-testid': 'announcer' });
   const main = h('div', { class: 'cq', 'data-testid': 'card-quest' });
@@ -83,6 +87,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   /** Forgets who holds the device (after a reload, a pause, a new game). */
   function letGo(): void {
+    shownDue = '';
     holder = null;
     chosen = null;
     lookFor = null;
@@ -118,6 +123,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   /** Applies the person's action, lets the computer players answer, saves and re-renders. */
   function act(action: Action, seat: number = me): void {
     me = viewer();
+    clamped = null;
     const hint = seat === me ? currentHint() : null;
     const before = state.logSeq;
     const next = step(state, seat, action);
@@ -521,6 +527,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     // Whose private view is on the page: "private" (alone always) or "table" (several people, nobody's cards).
     main.dataset.view = me < 0 ? 'table' : 'private';
     main.append(...renderPlay());
+    if ((together(state) || state.phase === 'setup') && bringDueIntoView()) return;
     if (!focusKey) return;
     // Keep focus on the same control; if it is gone (the step moved on), go to the next main action or its text.
     const same = main.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`);
@@ -529,6 +536,36 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       main.querySelector<HTMLElement>('.cq-actions button.primary:not([disabled])') ??
       main.querySelector<HTMLElement>('.cq-next-text');
     (same ?? fallback)?.focus();
+  }
+
+  /**
+   * Several people (design § 10.5f): with six seats the players alone fill a phone screen, so whoever takes the device
+   * would see nothing to do. When whose move it is or what is asked changes (deal, "I am …", a reveal, "Continue", the
+   * table's turn, giving cards away), the control that is due comes into view and gets the focus; no smooth scrolling
+   * for people who asked for reduced motion. One person alone keeps today's behaviour.
+   */
+  function bringDueIntoView(): boolean {
+    if (!together(state) || state.phase === 'over') return false;
+    const d = due(state);
+    const key = [state.phase, d.k, 'seat' in d ? d.seat : (d.k === 'ask' ? d.seats.join() : ''), me, pendingReveals().length, mode, chosenNow(), lookFor].join('|');
+    if (key === shownDue) return false;
+    shownDue = key;
+    const pick = (sel: string) => main.querySelector<HTMLElement>(sel);
+    let target: HTMLElement | null;
+    let block: ScrollLogicalPosition = 'center';
+    if (state.phase === 'setup') target = pick('[data-testid="deal"]');
+    else if (pick('[data-testid="reveal-continue"]')) target = pick('[data-testid="reveal-continue"]');
+    else if (me < 0) target = pick('[data-testid="i-am"]') ?? pick('[data-testid="table-turn"]');
+    else if (mode === 'give') {
+      // The cards to choose are below the actions: the actions at the top, the hand under them.
+      target = pick('[data-testid="actions"]');
+      block = 'start';
+    } else target = pick('.cq-actions button.primary:not([disabled])') ?? pick('.cq-next-text');
+    if (!target) return false;
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView?.({ block, behavior: reduced ? 'auto' : 'smooth' });
+    (target.matches('button, [tabindex]') ? target : target.querySelector<HTMLElement>('button:not([disabled])') ?? target).focus({ preventScroll: true });
+    return true;
   }
 
   /** The card's picture: its illustration (small in tiles), or the pictogram for cards without one. */
@@ -601,6 +638,9 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     );
     // A "Random" game names the worlds it drew (the start screen only said "Random").
     if (s.randomWorlds) out.push(h('p', { class: 'cq-worlds', 'data-testid': 'worlds' }, t('status.worlds', { worlds: s.worlds.map(worldName).join(t('r.separator')) })));
+    if (together(state)) out.push(seatsLine());
+    const note = clampedNote();
+    if (note) out.push(note);
     out.push(renderPlayers());
     const next = h('div', { class: 'cq-next', 'data-testid': 'next' }, h('p', { class: 'cq-next-text', tabindex: '-1' }, nextText()));
     const hint = currentHint();
@@ -644,7 +684,6 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
         holder = seat;
         lookFor = null;
         render();
-        main.querySelector<HTMLElement>('.cq-next-text')?.focus();
       }
     });
   }
@@ -701,7 +740,6 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
           button(t('offer.look', { name: seatName(d.seat) }), () => {
             lookFor = d.seat;
             render();
-            main.querySelector<HTMLElement>('[data-testid="i-am"]')?.focus();
           }, { testid: 'offer-look' })
         );
         break;
@@ -713,6 +751,12 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     }
     return box;
   }
+
+  /** How many sit at the table, people and computer players (several people; design § 10.5f). */
+  const seatsLine = () => h('p', { class: 'cq-worlds', 'data-testid': 'seats' }, t('status.seats', { people: peopleOf(state.settings), computers: state.settings.opponents }));
+
+  /** Never changes a number silently: the start screen's computer players were clamped to 2–6 seats. */
+  const clampedNote = () => (clamped ? h('p', { class: 'cq-hint', role: 'status', 'data-testid': 'clamped' }, t('status.clamped', clamped)) : null);
 
   /** Names before the deal (several people): as many as people, the last names of this device filled in. */
   function renderNames(): HTMLElement {
@@ -727,17 +771,18 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       const next = step(state, HUMAN, { a: 'start', settings: state.settings, names });
       if (!next) return;
       letGo();
+      clamped = null;
       state = advance(next);
       context.requestSave();
       render();
-      main.querySelector<HTMLElement>('.cq-next-text')?.focus();
     }, { primary: true, testid: 'deal' });
     return h(
       'section',
       { class: 'cq-names wp-stack', 'data-testid': 'names' },
       editor.el,
       h('p', { class: 'cq-muted' }, t('names.order')),
-      state.settings.opponents > 0 ? h('p', { 'data-testid': 'names-computers' }, t('names.computers', { n: state.settings.opponents })) : null,
+      seatsLine(),
+      clampedNote(),
       h('div', { class: 'cq-actions' }, deal)
     );
   }
@@ -1221,6 +1266,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     newGame(options: NewGameOptions) {
       state = started(options.seed, { ...readSettings(options.settings, options.difficulty, options.seed), coach: coachPreference() });
       letGo();
+      const asked = (options.settings as Record<string, unknown> | undefined)?.opponents;
+      clamped = typeof asked === 'number' && asked !== state.settings.opponents ? { from: asked, to: state.settings.opponents } : null;
       selected = null;
       mode = 'play';
       picked.clear();

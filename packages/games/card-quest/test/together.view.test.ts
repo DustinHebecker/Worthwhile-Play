@@ -40,7 +40,8 @@ describe('several people at one device', () => {
     expect(q(root, 'player-1')!.value).toBe('Anna');
     expect(q(root, 'player-2')!.value).toBe('Ben');
     expect(q(root, 'player-3')).toBeNull();
-    expect(q(root, 'names-computers')!.textContent).toContain('1');
+    expect(q(root, 'seats')!.textContent).toBe('At the table: people 2 · computer players 1');
+    expect(q(root, 'clamped')).toBeNull();
     q(root, 'deal')!.click();
     const s = instance.serialize();
     expect(s.names).toEqual(['Anna', 'Ben']);
@@ -86,7 +87,7 @@ describe('several people at one device', () => {
     again.instance.restore(saved);
     expect(again.instance.serialize().phase).toBe('setup');
     expect(q(again.root, 'names')).not.toBeNull();
-    expect(q(again.root, 'names-computers')).toBeNull();
+    expect(q(again.root, 'seats')!.textContent).toContain('computer players 0');
     q(again.root, 'deal')!.click();
     expect(again.instance.serialize().players).toHaveLength(3);
     again.instance.dispose();
@@ -100,6 +101,9 @@ describe('several people at one device', () => {
     expect(q(root, 'ask-1')!.textContent).toBe('Ben');
     expect(q(root, 'ask-2')!.textContent).toBe('Cara');
     expect(q(root, 'ask-0')).toBeNull();
+    // Every person is a name, none greyed out; "Nobody" is the main button.
+    expect(q(root, 'ask-1')!.disabled).toBe(false);
+    expect(q(root, 'ask-nobody')!.classList.contains('primary')).toBe(true);
     expect(q(root, 'next')!.textContent).toContain('Anna is fighting');
     noHandInPage(root, s);
     q(root, 'ask-nobody')!.click();
@@ -188,6 +192,21 @@ describe('several people at one device', () => {
     expect(instance.serialize().phase).toBe('end');
     expect(q(root, 'handover')!.textContent).toContain('Anna');
     noHandInPage(root, instance.serialize());
+    instance.dispose();
+  });
+
+  it('a clamped number of computer players is said, never changed silently', () => {
+    const { instance, root } = open();
+    instance.newGame({ seed: 6, settings: { people: 4, opponents: 5 } });
+    expect(instance.serialize().settings).toMatchObject({ people: 4, opponents: 2 });
+    expect(q(root, 'clamped')!.textContent).toContain('5 → 2');
+    q(root, 'deal')!.click();
+    expect(q(root, 'clamped')).toBeNull();
+    expect(q(root, 'seats')!.textContent).toContain('people 4');
+    // Alone with no computer player: one joins, and the page says so.
+    instance.newGame({ seed: 6, settings: { people: 1, opponents: 0 } });
+    expect(instance.serialize().settings.opponents).toBe(1);
+    expect(q(root, 'clamped')!.textContent).toContain('0 → 1');
     instance.dispose();
   });
 

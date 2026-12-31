@@ -291,3 +291,37 @@ test('card-quest: several people hand the device on; nobody’s cards before "I 
   await expect(root).toHaveAttribute('data-view', 'table');
   await expect(page.getByTestId('hand')).toHaveCount(0);
 });
+
+test('card-quest: with six seats on a phone, what is due is in view after every press that hands the device on', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startGame(page, GAME, { settings: { people: 3, opponents: 3 } });
+  await page.getByTestId('deal').click();
+  // Right after the deal: the handover or the table's question, not the top of the page.
+  const due = page.locator('[data-testid="i-am"], [data-testid="ask-nobody"], [data-testid="accept"], [data-testid="roll"]').first();
+  await expect(due).toBeInViewport();
+  for (let i = 0; i < 40; i++) {
+    if ((await page.getByTestId('card-quest').getAttribute('data-phase')) === 'over') break;
+    const end = page.getByTestId('end');
+    if ((await end.count()) > 0 && (await end.isDisabled())) {
+      // Giving cards away: the actions are in view, the cards to choose below them.
+      await expect(page.getByTestId('actions')).toBeInViewport();
+      const tiles = page.locator('[data-testid="hand"] .cq-tile[aria-pressed="false"]');
+      while (await end.isDisabled()) await tiles.first().click();
+      await end.click();
+      continue;
+    }
+    let pressed = false;
+    for (const id of ['reveal-continue', 'i-am', 'ask-nobody', 'accept', 'roll', 'open', 'rummage', 'pass', 'end']) {
+      const b = page.getByTestId(id);
+      if ((await b.count()) > 0 && (await b.isEnabled())) {
+        // After "I am …" a reveal comes first: its "Continue" is in view; so is the handover after a deal or a turn.
+        if (id === 'reveal-continue' || id === 'i-am') await expect(b).toBeInViewport();
+        await b.click();
+        pressed = true;
+        break;
+      }
+    }
+    expect(pressed).toBe(true);
+  }
+});
