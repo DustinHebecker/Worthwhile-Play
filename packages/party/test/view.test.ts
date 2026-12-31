@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { COMMON_MESSAGES, createTranslator, SUPPORTED_LOCALES } from '@wp/localization';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPeek, createPeopleEditor, createSecretTurn, PARTY_MESSAGES, withPartyMessages } from '../src';
+import { createHandover, createPeek, createPeopleEditor, createSecretTurn, PARTY_MESSAGES, withPartyMessages } from '../src';
 
 const t = createTranslator({ locale: 'en', sources: [PARTY_MESSAGES, COMMON_MESSAGES] });
 const q = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`)!;
@@ -120,5 +120,15 @@ describe('one person’s look', () => {
     q('peek').click();
     q('looked').click();
     expect(done).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the handover', () => {
+  it('has its own words when it is not to one person', () => {
+    const open = vi.fn();
+    document.body.append(createHandover({ t, name: 'Anna', open, head: 'Everybody looks, except Anna', note: 'Anna looks away.', button: 'Anna is looking away' }));
+    expect(q('handover').textContent).toBe('Everybody looks, except AnnaAnna looks away.Anna is looking away');
+    q('i-am').click();
+    expect(open).toHaveBeenCalledOnce();
   });
 });

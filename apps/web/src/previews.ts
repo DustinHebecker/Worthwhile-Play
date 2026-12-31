@@ -182,6 +182,12 @@ const PREVIEWS: Record<string, () => string> = {
       xs.map((x) => R(x, 41, s, s, 'c', 2)).join('');
   },
   // Stack Duel: the dark platform, stones in the game's colours stacked on it, the next stone hovering (dashed) above.
+  // Who Am I?: somebody with a card on the forehead; the two others hold up "yes" and "no".
+  'who-am-i': () =>
+    P('M3 62v-8a13 10 0 0 1 26 0v8z', 'a') + C(16, 35, 8, 'fsk') + P('M67 62v-8a13 10 0 0 1 26 0v8z', 'w') + C(80, 35, 8, 'fsk') +
+    P('M32 62v-7a16 12 0 0 1 32 0v7z', 'i') + C(48, 34, 12, 'fsk') + C(43.5, 37, 1.4, 'fn') + C(52.5, 37, 1.4, 'fn') + P('M44 42q4 3 8 0', 'fn') +
+    R(37, 5, 22, 25, 'ob', 2) + T(48, 18, '?', 't tl') +
+    R(8, 47, 16, 13, 'ob', 2) + P('M12 53.5L15 56.5L20.5 50.5', 'okl') + R(72, 47, 16, 13, 'ob', 2) + P('M77 50.5L83 56.5M83 50.5L77 56.5', 'dn'),
   'stack-duel': () =>
     R(4, 3, 88, 58, 'c', 3) +
     P('M26 47H70V53H62L63 61H33L34 53H26Z', 'pf') + R(35, 39, 22, 8, 's1', 1) + P('M38 39L42 32H53L56 39Z', 's2') +

@@ -73,6 +73,7 @@
     "@wp/game-timeline": "workspace:*",
     "@wp/game-tower-defense": "workspace:*",
     "@wp/game-visual-search": "workspace:*",
+    "@wp/game-who-am-i": "workspace:*",
     "@wp/game-word-guess": "workspace:*",
     "@wp/learning-content": "workspace:*",
     "@wp/localization": "workspace:*",

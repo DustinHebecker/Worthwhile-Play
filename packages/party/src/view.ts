@@ -78,12 +78,23 @@ export function createPeopleEditor(o: PeopleOptions): PeopleEditor {
   return { el, names };
 }
 
+export interface HandoverOptions {
+  readonly t: Translator;
+  /** Who takes the device. */
+  readonly name: string;
+  readonly open: () => void;
+  /** Stands below the heading instead of "nobody else looks". */
+  readonly note?: string;
+  /** Heading and button for a handover that is not to one person, e.g. "Everybody looks, except Anna". */
+  readonly head?: string;
+  readonly button?: string;
+}
 /** "Give the device to …": nothing of the next player's is on the page until that person says so. */
-export function createHandover(o: { readonly t: Translator; readonly name: string; readonly open: () => void; readonly note?: string }): HTMLElement {
+export function createHandover(o: HandoverOptions): HTMLElement {
   const { t, name } = o;
-  const button = h('button', { type: 'button', class: 'primary wp-party__big', 'data-testid': 'i-am' }, t('party.open', { name }));
+  const button = h('button', { type: 'button', class: 'primary wp-party__big', 'data-testid': 'i-am' }, o.button ?? t('party.open', { name }));
   button.addEventListener('click', o.open);
-  return h('section', { class: 'wp-party__pass', 'data-testid': 'handover' }, h('h2', { tabindex: '-1' }, t('party.give', { name })), h('p', {}, o.note ?? t('party.alone')), button);
+  return h('section', { class: 'wp-party__pass', 'data-testid': 'handover' }, h('h2', { tabindex: '-1' }, o.head ?? t('party.give', { name })), h('p', {}, o.note ?? t('party.alone')), button);
 }
 
 export interface Peek {

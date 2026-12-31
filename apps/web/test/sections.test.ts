@@ -26,7 +26,7 @@ describe('sections of the start page', () => {
     expect(kindOf('a-new-game')).toBe('mini');
   });
   it('games for several people are found by what they say themselves', () => {
-    expect(ids('together')).toEqual(expect.arrayContaining(['chess', 'connect-four', 'tic-tac-toe', 'stack-duel', 'relay-command']));
+    expect(ids('together')).toEqual(expect.arrayContaining(['who-am-i', 'chess', 'connect-four', 'tic-tac-toe', 'stack-duel', 'relay-command']));
     expect(ids('together')).not.toContain('nonogram');
   });
   it('favourites stand in the player’s order, unknown ones are left out', () => {
