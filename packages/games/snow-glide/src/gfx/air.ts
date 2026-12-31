@@ -1,5 +1,5 @@
 /** Sky, far peaks, falling snow, spray, tracks and the signs of rising air: drawn only, never hit. */
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, LineBasicMaterial, LineSegments, MeshBasicMaterial, Points, PointsMaterial, RGBAFormat, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3, type Texture } from 'three';
 import { hash } from '@wp/scene3d/textures';
 import { clamp, type Vec3 } from '../math';
 import type { Mountain } from '../mountain';
@@ -244,6 +244,55 @@ export function makeTrack(m: Mountain, lanes: readonly (readonly [offset: number
       );
       attr.needsUpdate = true;
       g.setDrawRange(0, Math.max(0, count - 1) * lanes.length * 6);
+    }
+  };
+}
+
+/**
+ * Lines of wind that pass the figure: more, longer and clearer the faster it is. Standing up, the near ones flutter round it;
+ * crouched they lie close and straight. So one sees what the crouch is good for.
+ */
+export function makeWind(count: number, colour: number): { readonly lines: LineSegments; update(at: Vector3, way: Vector3, o: { readonly speed: number; readonly crouch: number; readonly calm: number; readonly glow: number; readonly dt: number; readonly seconds: number }): void } {
+  const LONG = 30;
+  const near = Math.round(count * 0.3);
+  const pos = new BufferAttribute(new Float32Array(count * 6), 3);
+  const g = new BufferGeometry();
+  g.setAttribute('position', pos);
+  const material = new LineBasicMaterial({ color: colour, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const lines = new LineSegments(g, material);
+  lines.frustumCulled = false;
+  lines.renderOrder = 3;
+  let gone = 0;
+  const side = new Vector3();
+  const up = new Vector3();
+  return {
+    lines,
+    update(at, way, { speed, crouch, calm, glow, dt, seconds }) {
+      const much = Math.min(1, Math.max(0, (speed - 8) / 16));
+      material.opacity = Math.min(0.85, 0.6 * much * (1 - 0.7 * calm) + 0.35 * glow);
+      lines.visible = material.opacity > 0.02;
+      if (!lines.visible) return;
+      gone += speed * dt;
+      side.set(-way.z, 0, way.x).normalize();
+      up.crossVectors(side, way).normalize();
+      const long = 0.35 + speed * 0.06;
+      for (let i = 0; i < count; i++) {
+        const close = i < near;
+        const s = ((((hash(i, 1, 33) * LONG - gone * (0.9 + 0.2 * hash(i, 5, 33))) % LONG) + LONG) % LONG) - LONG * 0.4;
+        // Only as many as the speed is worth; the others hide below the ground.
+        const shown = hash(i, 2, 33) < 0.35 + 0.65 * much;
+        const turn = Math.PI * (0.04 + 0.92 * hash(i, 3, 33));
+        const loose = 1 - crouch;
+        const r = close ? 0.95 + 0.5 * loose + 0.35 * hash(i, 4, 33) : 2.4 + 5.5 * hash(i, 4, 33);
+        for (const end of [0, 1]) {
+          const a = s + end * long;
+          // Torn behind a body that stands in the wind.
+          const wild = close && a < 0.4 ? loose * 0.3 * Math.sin(seconds * 23 + i * 2.1 + a * 2.6) : 0;
+          const [c, h] = [Math.cos(turn) * (r + wild), 0.25 + Math.sin(turn) * (r + wild) * (close ? 1 : 0.75)];
+          pos.setXYZ(i * 2 + end, at.x + way.x * a + side.x * c + up.x * h, shown ? at.y + way.y * a + side.y * c + up.y * h : -999, at.z + way.z * a + side.z * c + up.z * h);
+        }
+      }
+      pos.needsUpdate = true;
     }
   };
 }

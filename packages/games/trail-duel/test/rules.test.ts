@@ -191,6 +191,23 @@ describe('touching', () => {
       expect((a!.p.at(-2)! - a!.p[0]!) / FINE).toBeCloseTo(30, 0);
     }
   });
+  it('a trail ends and begins exactly where the head is at that moment', () => {
+    // Ends between two points of the trail, too.
+    for (const left of [7, 8, 9]) {
+      const { s, trails } = setUp([{ x: 20, y: 70 }, far]);
+      const line = s.lines[0]!;
+      line.left = left;
+      go(s, trails, left);
+      expect(line.drawing).toBe(false);
+      expect(line.strokes.at(-1)!.p.slice(-2)).toEqual([line.x, line.y]);
+      const steps = line.left;
+      expect(steps).toBeGreaterThanOrEqual(stepsFor(GAP[0] + 2 * RADIUS, s.speed));
+      expect(steps).toBeLessThanOrEqual(stepsFor(GAP[1] + 2 * RADIUS, s.speed));
+      go(s, trails, steps);
+      expect(line.drawing).toBe(true);
+      expect(line.strokes.at(-1)).toEqual({ t: s.t, p: [line.x, line.y] });
+    }
+  });
   it('a thread in a gap still hits others and is hit, but leaves nothing', () => {
     const { s, trails } = setUp([{ x: 40, y: 70, drawing: false }, wall(null)]);
     expect(growing(s, 0)).toBeNull();
@@ -308,6 +325,12 @@ describe('saves', () => {
     expect(s.hits.length).toBeGreaterThan(0);
     expect(isValidState(cloneState(s))).toBe(true);
     expect(isValidState(newState(1))).toBe(true);
+  });
+  it('accepts a round in which everybody was out at once', () => {
+    const { s, trails } = setUp([{ x: 40, y: 70 }, { x: 60, y: 70, h: 180 }]);
+    go(s, trails, 100);
+    expect(s.hits).toHaveLength(2);
+    expect(isValidState(cloneState(s))).toBe(true);
   });
   it('refuses broken parts, one by one', () => {
     const breaks: ((s: Record<string, any>) => void)[] = [ // eslint-disable-line @typescript-eslint/no-explicit-any

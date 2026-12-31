@@ -57,6 +57,15 @@
 .cq-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .cq-actions button.primary { flex: 1 1 12rem; font-weight: 700; }
 
+/* Several people at one device (design § 10.5f): the table's turn, the fight question, the names */
+.cq-table-turn { display: grid; gap: 0.5rem; }
+.cq-table-turn > .wp-party__pass { margin: 0; }
+.cq-ask-names { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cq-ask-names button { flex: 1 1 8rem; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; }
+/* "Nobody" is the biggest button: it is the usual answer. */
+.cq-table-turn [data-testid='ask-nobody'] { min-block-size: 3.5rem; font-size: 1.15rem; }
+.cq-names { max-width: 36rem; }
+
 /* Fight */
 .cq-fight { border: 2px solid var(--cq-monster); border-radius: var(--wp-radius); padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; background: var(--wp-surface); }
 .cq-compare { display: flex; align-items: center; gap: 0.5rem; }

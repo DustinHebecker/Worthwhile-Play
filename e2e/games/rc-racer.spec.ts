@@ -267,7 +267,8 @@ test('rc-racer: on a touch screen the race fills the screen and two thumbs drive
 
 test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, and keeps the choices and the own races', async ({ page }) => {
   await page.goto('/games/rc-racer');
-  await expect(id(page, 'menu').locator('svg[data-preview]')).toHaveCount(12);
+  // They are drawn one after the other so that the menu itself is there at once: on a busy machine that takes a while.
+  await expect(id(page, 'menu').locator('svg[data-preview]')).toHaveCount(12, { timeout: 30_000 });
   // Nothing is wider than the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.

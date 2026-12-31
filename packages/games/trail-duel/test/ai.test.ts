@@ -39,6 +39,26 @@ describe('looking ahead', () => {
     expect(right.end.y / FINE).toBeGreaterThan(84);
     expect(walk(s, trails, 0, s.lines[0]!, { turn: -100, angle: 90 }, 0, 30, 0.4).end.h).toBe(-9000);
   });
+  it('sees its own old trail, but not what it has only just laid', () => {
+    const { s, trails } = setUp([{ x: 20, y: 70, old: [[[60, 40], [60, 100]]] }, far]);
+    const way = walk(s, trails, 0, s.lines[0]!, STRAIGHT, 0, 80, 0.4).way;
+    expect(way).toBeGreaterThan(40 - 1.7 - 0.4 - 1.3);
+    expect(way).toBeLessThanOrEqual(40 - 1.7 - 0.4);
+    for (let i = 0; i < 30; i++) step(s, trails, [0]);
+    expect(walk(s, trails, 0, s.lines[0]!, STRAIGHT, 0, 20, 0.4).way).toBeGreaterThan(18);
+    // A whole circle ends at the own trail that was laid at its beginning.
+    const round = walk(s, trails, 0, s.lines[0]!, { turn: 100, angle: 360 }, 0, 60, 0.4).way;
+    expect(round).toBeGreaterThan(30);
+    expect(round).toBeLessThan(44);
+  });
+  it('sees all four edges', () => {
+    const { s, trails } = setUp([{ x: 50, y: 70 }, { ...far, x: 5, y: 5 }]);
+    for (const [h, room] of [[0, 50], [9000, 70], [18000, 50], [27000, 70]] as const) {
+      const { way } = walk(s, trails, 0, { ...s.lines[0]!, h }, STRAIGHT, 0, 90, 0.4);
+      expect(way, `towards ${h}`).toBeLessThanOrEqual(room - 0.85 - 0.4);
+      expect(way, `towards ${h}`).toBeGreaterThan(room - 0.85 - 0.4 - 1.3);
+    }
+  });
   it('takes others to go straight on', () => {
     // The other crosses the way ahead just when we get there.
     const { s, trails } = setUp([{ x: 20, y: 70 }, { x: 50, y: 40, h: 90 }]);

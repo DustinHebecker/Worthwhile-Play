@@ -565,7 +565,7 @@ describe('view', () => {
       expect(s.settings).toMatchObject({ difficulty: 'sharp', opponents: 5, target: 10, roundLimit: 20, coach: true });
       // No worlds chosen: random worlds (owner 2026-10-21), drawn from the seed.
       expect(s.settings.worlds).toEqual(randomWorlds(4));
-      expect(game.settingsOf!(s)).toEqual({ worlds: 'random', difficulty: 'sharp', opponents: 5, roundLimit: 20 });
+      expect(game.settingsOf!(s)).toEqual({ worlds: 'random', difficulty: 'sharp', people: 1, opponents: 5, roundLimit: 20 });
       expect(q(ctx.context.root, 'start')).toBeNull();
       expect(q(ctx.context.root, 'setup-opponents')).toBeNull();
       instance.dispose();
@@ -648,7 +648,7 @@ describe('view', () => {
     it('declares its settings with the setup older versions remembered as defaults', () => {
       const specs = typeof game.settings === 'function' ? game.settings({ preferences: { get: () => ({ opponents: 5, target: 12, roundLimit: 30, coach: false }), set: () => undefined } } as never) : game.settings!;
       const defaults = Object.fromEntries(specs.map((sp) => [sp.kind === 'difficulty' ? 'difficulty' : sp.id, sp.default]));
-      expect(defaults).toEqual({ worlds: 'random', 'world-kz': true, 'world-sl': false, 'world-of': false, 'world-fd': false, 'world-rw': false, 'world-bg': false, 'world-sc': false, 'world-fa': false, difficulty: 'normal', opponents: 5, roundLimit: 30 });
+      expect(defaults).toEqual({ worlds: 'random', 'world-kz': true, 'world-sl': false, 'world-of': false, 'world-fd': false, 'world-rw': false, 'world-bg': false, 'world-sc': false, 'world-fa': false, difficulty: 'normal', people: 1, opponents: 5, roundLimit: 30 });
       // The world toggles are only shown for "Choose".
       for (const sp of specs) if (sp.kind === 'toggle') expect(sp.when, sp.id).toEqual({ worlds: ['pick'] });
       expect(game.metadata.setupInGame).toBeUndefined();
