@@ -55,12 +55,11 @@ test('four people round one phone, with their thumbs', async ({ page, isMobile, 
   await expect(id(page, 'stage')).toHaveAttribute('data-mode', 'play');
   // Everybody points up the screen, whichever way they sit.
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touchPoints.map((p) => ({ ...p, y: p.y - 30 })) });
-  await page.waitForTimeout(1200);
+  // The two at the far end set out down the screen and have to turn round; saved every two seconds.
+  await expect.poll(async () => Math.max(...((await saved(page))?.lines ?? [{ h: 0 }]).map((line) => Math.abs(line.h - 27000)))).toBeLessThan(500);
   // One lifts the thumb: all threads stop.
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: touchPoints.slice(0, 3) });
   await expect(id(page, 'stage')).toHaveAttribute('data-mode', 'wait');
-  await expect.poll(async () => (await saved(page))?.t ?? 0).toBeGreaterThan(30);
-  for (const line of (await saved(page))!.lines) expect(Math.abs(line.h - 27000)).toBeLessThan(2500);
 });
 
 test('two people at one keyboard play a round to its end', async ({ page, isMobile }) => {
