@@ -1,4 +1,4 @@
-export const en: Readonly<Record<string, string>> = {
+export const en = {
   title: 'Valleyward',
   tagline: 'Carry the evening light down the mountain: on skis or a snowboard, and under a glider.',
   rules: 'Ride down the mountain, on snow, mats or sand, avoid what stands in the way, and take the glider where the mountain breaks off. You may land anywhere. Every lantern you pass lights up. A game with simplified physics: no training for skiing or paragliding. Not playable without sight.',
@@ -48,10 +48,10 @@ export const en: Readonly<Record<string, string>> = {
   'deed.pack': 'Pack glider',
   'deed.none': 'Wait',
   'hud.speed': '{value} km/h',
-  'hud.left': '{value} m to go',
-  'hud.high': '{value} m up',
+  'hud.left': '{value}\u00a0m to go',
+  'hud.high': '{value}\u00a0m up',
   'hud.lanterns': 'Lanterns {lit}/{count}',
-  'hud.edge': 'Edge in {value} m: glider!',
+  'hud.edge': 'Edge in {value}\u00a0m: glider!',
   'hud.mishap.solid': 'Bumped! A quick shake …',
   'hud.mishap.fall': 'Hard landing! A quick shake …',
   'paused.title': 'Pause',
@@ -99,7 +99,7 @@ export const en: Readonly<Record<string, string>> = {
   'hud.sand.loose': 'Deep sand',
   'hud.sand.ice': 'Smooth sand',
   'hud.exit': 'To the right: into the gorge',
-  'hud.swing': 'Swing! +{value} km/h',
+  'hud.swing': 'Swing! +{value}\u00a0km/h',
   'trick.pump': 'Pumping',
   'trick.pump.how': 'Crouch on the crest of a roller (thumb up) and let go in the hollow. Standing up where it presses makes you faster.',
   'trick.bend': 'Pushing out of a bend',
@@ -132,8 +132,8 @@ export const en: Readonly<Record<string, string>> = {
   'name.tilda': 'Tilda',
   'name.odo': 'Odo',
   'hud.place': 'Place {place}/{count}',
-  'hud.ahead': '{name} {value} m ahead',
-  'hud.behind': '{name} {value} m behind',
+  'hud.ahead': '{name} {value}\u00a0m ahead',
+  'hud.behind': '{name} {value}\u00a0m behind',
   'hud.lee': 'Slipstream',
   'finished.place': 'Place {place} of {count}',
   'finished.you': '{name} (you)',
@@ -141,4 +141,5 @@ export const en: Readonly<Record<string, string>> = {
   'finished.others': 'Order in the valley',
   'trick.lee': 'In the slipstream',
   'trick.lee.how': 'In a race, ride close behind somebody: the air brakes you less there. Then pass at the side.'
-};
+} as const;
+export type MessageKey = keyof typeof en;

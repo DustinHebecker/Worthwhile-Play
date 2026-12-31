@@ -50,7 +50,17 @@
   align-items: center;
   gap: 0.7rem;
   flex: 1;
+  min-inline-size: 0;
   padding: 0.5rem 0.8rem;
+  overflow-wrap: break-word;
+}
+/* Names may part, whole sentences need not. */
+.wp-sg__label strong {
+  hyphens: auto;
+}
+/* Korean parts between words, not within them. */
+.wp-sg:lang(ko) {
+  word-break: keep-all;
 }
 .wp-sg__label input {
   flex: none;
@@ -81,10 +91,7 @@
 }
 .is-mountain .wp-sg__label {
   gap: 0.4rem;
-  min-inline-size: 0;
   padding: 0.35rem 0.5rem;
-  hyphens: auto;
-  overflow-wrap: anywhere;
 }
 .wp-sg__told {
   min-block-size: 3em;
@@ -200,11 +207,14 @@
   margin: 0;
   padding: 1.5rem;
 }
-.wp-sg__hud {
+.wp-sg__top {
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
   inset-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
   pointer-events: none;
+}
+.wp-sg__hud {
+  display: flow-root;
   font-variant-numeric: tabular-nums;
 }
 /* Room for the round buttons; below them the values use the whole width again. */
@@ -229,12 +239,11 @@
   font-weight: 600;
 }
 .wp-sg__notice {
-  position: absolute;
-  inset-block-start: 19%;
-  inset-inline: 0;
+  display: block;
   inline-size: fit-content;
-  max-inline-size: 90%;
-  margin-inline: auto;
+  max-inline-size: 95%;
+  /* Below the values, however many rows they take in a language. */
+  margin: clamp(0.2rem, 3vh, 2rem) auto 0;
   border: 2px solid var(--wp-text);
   font-size: 1.15rem;
   text-align: center;
@@ -398,9 +407,12 @@
     line-height: 1.35;
   }
 }
-/* Narrow phones upright: the values take three or four rows. */
+/* Narrow phones upright, without the full screen: room for the rows of values and for the button. */
 @media (max-width: 480px) {
-  .wp-sg__notice {
-    inset-block-start: max(19%, 9.6rem);
+  .wp-sg__stage {
+    min-block-size: 420px;
+  }
+  .wp-sg__overlay.is-clear {
+    padding-block-start: 9rem;
   }
 }
