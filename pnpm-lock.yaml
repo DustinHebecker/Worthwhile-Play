@@ -254,6 +254,9 @@ importers:
       '@wp/game-visual-search':
         specifier: workspace:*
         version: link:../../packages/games/visual-search
+      '@wp/game-who-am-i':
+        specifier: workspace:*
+        version: link:../../packages/games/who-am-i
       '@wp/game-word-guess':
         specifier: workspace:*
         version: link:../../packages/games/word-guess

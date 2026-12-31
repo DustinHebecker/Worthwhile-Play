@@ -4,20 +4,13 @@ import { clear, h } from '@wp/ui';
 import type { Page } from '../app';
 import { SESSION_NOTE_KEY } from '../config';
 import { loadLearningRecords, removeUserDeckRecords } from '../lib/learning';
-import { clearPreferences } from '../lib/preferences';
+import { clearPreferences, safeStorage } from '../lib/preferences';
 import { findGame } from '../registry';
 import { gameTranslator } from './shared';
 
 /** A small list of common learning languages; content languages are not limited to the 16 UI locales. */
 const CONTENT_LANGUAGES = ['ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'he', 'hi', 'hu', 'id', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'vi', 'zh-Hans'];
 
-export const safeStorage = (): Storage | undefined => {
-  try {
-    return localStorage;
-  } catch {
-    return undefined;
-  }
-};
 
 export function sessionNoteEnabled(): boolean {
   return safeStorage()?.getItem(SESSION_NOTE_KEY) !== 'off';

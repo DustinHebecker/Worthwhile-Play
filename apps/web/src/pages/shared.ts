@@ -2,6 +2,8 @@ import { bcp47Tag, gameLocale, type GameMetadata, type Translator } from '@wp/ga
 import { COMMON_MESSAGES, createTranslator, type SupportedLocale } from '@wp/localization';
 import { h } from '@wp/ui';
 import type { UiTranslator } from '../app';
+import { createFavourites, type Favourites } from '../lib/favourites';
+import { safeStorage } from '../lib/preferences';
 
 /**
  * Translator of a game's namespace (its messages, then `common.*`) for the UI locale. A game that declares
@@ -26,6 +28,38 @@ export function gameTextAttrs(gt: Translator, uiLocale: SupportedLocale): { lang
   return gt.locale === uiLocale ? {} : { lang: bcp47Tag(gt.locale), dir: gt.direction };
 }
 
+export const favourites: Favourites = createFavourites(safeStorage());
+
+/** The star of a card or game page: favourite or not, told by its shape (outline or filled) and its name. */
+export function starButton(id: string, title: string, t: UiTranslator, changed?: (now: boolean) => void): HTMLButtonElement {
+  const button = h('button', { type: 'button', class: 'star', 'data-testid': `star-${id}` });
+  const show = (now: boolean) => {
+    const label = t(now ? 'fav.remove' : 'fav.add', { title });
+    button.textContent = now ? '★' : '☆';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.classList.toggle('is-on', now);
+  };
+  button.addEventListener('click', () => {
+    const now = favourites.toggle(id);
+    show(now);
+    changed?.(now);
+  });
+  show(favourites.has(id));
+  return button;
+}
+
+/** What tells cards apart at a glance; everything else stands on the game's page. */
+export function cardBadges(metadata: GameMetadata, t: UiTranslator): HTMLElement {
+  const [min, max] = metadata.typicalMinutes;
+  return h('span', { class: 'badges' },
+    metadata.status === 'preview' ? h('span', { class: 'badge preview', 'data-testid': 'preview-badge' }, t('game.preview')) : null,
+    h('span', { class: 'badge' }, t('game.duration', { min, max })),
+    metadata.players ? h('span', { class: 'badge', 'data-testid': 'players-badge' }, t('game.players', { min: metadata.players.min, max: metadata.players.max })) : null,
+    metadata.capabilities.network === 'required' ? h('span', { class: 'badge warn' }, t('game.network')) : null
+  );
+}
+
 /** Duration, skills and requirement badges. Text, not icons only. */
 export function gameBadges(metadata: GameMetadata, t: UiTranslator): HTMLElement {
   const [min, max] = metadata.typicalMinutes;
@@ -34,6 +68,7 @@ export function gameBadges(metadata: GameMetadata, t: UiTranslator): HTMLElement
     // A game released early (owner decision): a text badge, not colour only.
     metadata.status === 'preview' ? h('span', { class: 'badge preview', 'data-testid': 'preview-badge' }, t('game.preview')) : null,
     h('span', { class: 'badge' }, t('game.duration', { min, max })),
+    metadata.players ? h('span', { class: 'badge' }, t('game.players', { min: metadata.players.min, max: metadata.players.max })) : null,
     ...metadata.skills.map((skill) => h('span', { class: 'badge skill' }, t(`skill.${skill}` as never))),
     caps.offline && caps.network !== 'required' ? h('span', { class: 'badge' }, t('game.offline')) : h('span', { class: 'badge warn' }, t('game.network')),
     caps.aiOptional ? h('span', { class: 'badge' }, t('game.aiOptional')) : null

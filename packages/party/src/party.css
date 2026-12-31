@@ -74,8 +74,10 @@
 .wp-party__hint {
   min-block-size: 1.5em;
 }
+/* A text field asks for a width of its own: the column must be allowed to be narrower than that. */
 .wp-party__set {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-inline-size: 0;
   margin: 0;
@@ -93,6 +95,7 @@
 }
 .wp-party__people {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   margin: 0;
   padding: 0;

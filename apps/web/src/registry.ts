@@ -98,7 +98,9 @@ export const GAMES: readonly GameEntry[] = [
   entry('timeline', () => import('@wp/game-timeline')),
   entry('ecosystem', () => import('@wp/game-ecosystem')),
   entry('harmony', () => import('@wp/game-harmony')),
-  entry('balance-lab', () => import('@wp/game-balance-lab'))
+  entry('balance-lab', () => import('@wp/game-balance-lab')),
+  // For several people at one device (ADR 0025).
+  entry('who-am-i', () => import('@wp/game-who-am-i'))
 ];
 
 export const findGame = (id: string): GameEntry | undefined => GAMES.find((g) => g.metadata.id === id);
