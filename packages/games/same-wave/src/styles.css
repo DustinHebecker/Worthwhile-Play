@@ -1,0 +1,195 @@
+.wp-between {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 44rem;
+}
+.wp-between h2,
+.wp-between button {
+  overflow-wrap: anywhere;
+}
+/* A text field asks for more width than a small phone has; the list of names must not widen the page. */
+.wp-between .wp-party__set,
+.wp-between .wp-party__people {
+  grid-template-columns: minmax(0, 1fr);
+}
+.between__option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: var(--wp-touch);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  cursor: pointer;
+}
+.between__option:has(:checked) {
+  border-color: var(--wp-accent);
+}
+.between__option input {
+  flex: none;
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--wp-accent);
+}
+.between__step {
+  margin: 0;
+  color: var(--wp-muted);
+  text-align: center;
+}
+/* The table: for everybody around it, so as large as the screen allows. */
+.between__table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  text-align: center;
+}
+.between__table > * {
+  margin: 0;
+}
+.between__table > h2 {
+  font-size: clamp(1.8rem, 8.5vw, 3.5rem);
+  line-height: 1.15;
+}
+.between__rule {
+  font-size: clamp(1.15rem, 4.5vw, 1.7rem);
+  line-height: 1.35;
+}
+/* Slats like a garden fence: the tall ones stand round the mark, so that height tells it and not only colour. */
+.between__scale {
+  --slats: 21;
+  display: grid;
+  gap: 0.4rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+/* Each side takes what its longest word needs; `break-word` cuts a word only when there is no other way. */
+.between__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: end;
+  font-size: clamp(1.05rem, 4.6vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.between__ends > span {
+  flex: 0 1 auto;
+  max-inline-size: 62%;
+}
+.between__ends > :first-child {
+  text-align: start;
+}
+.between__ends > :last-child {
+  text-align: end;
+}
+.between__slats {
+  display: grid;
+  grid-template-columns: repeat(var(--slats), minmax(0, 1fr));
+  align-items: end;
+  block-size: 5.5rem;
+  border-block-end: 3px solid var(--wp-line);
+}
+.between__slat {
+  block-size: var(--tall);
+  margin-inline: 12%;
+  border: 1px solid var(--wp-line);
+  border-block-end: 0;
+  border-start-start-radius: 40%;
+  border-start-end-radius: 40%;
+  background: var(--wp-surface-2);
+}
+.between__slat.is-mark {
+  border-color: var(--wp-accent);
+  background: var(--wp-accent);
+}
+.between__slat.is-guess:not(.is-mark) {
+  margin-inline: 0;
+  border: 2px solid var(--wp-text);
+  border-block-end: 0;
+  background: repeating-linear-gradient(45deg, var(--wp-text) 0 2px, var(--wp-surface) 2px 5px);
+}
+/* A tag stands at its slat, but never beyond the ends: the free space beside it is shared out like the slats. */
+.between__tag {
+  display: flex;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.between__tag::before,
+.between__tag::after {
+  content: '';
+  flex: calc(var(--at) + 0.5) 0 0;
+}
+.between__tag::after {
+  flex-grow: calc(var(--slats) - var(--at) - 0.5);
+}
+.between__tag.is-mark {
+  color: var(--wp-accent);
+}
+.between__move {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.between__move > button {
+  min-inline-size: 5rem;
+}
+/* As wide as the slats, so that its knob stands under the chosen one. */
+.between__move > input {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  min-block-size: var(--wp-touch);
+  padding: 0;
+  accent-color: var(--wp-accent);
+}
+.wp-between .wp-party__peek {
+  inline-size: min(100%, 34rem);
+}
+.wp-between .wp-party__face {
+  min-block-size: 15rem;
+  padding-inline: 0.75rem;
+}
+.between__all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.between__all > li {
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--wp-border);
+  border-radius: var(--wp-radius);
+}
+.between__all p {
+  margin: 0 0 0.5rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.between__all .between__ends {
+  font-size: 1rem;
+}
+.between__all .between__slats {
+  block-size: 3rem;
+}
+.between__all .between__tag {
+  font-size: 0.875rem;
+}
+/* Korean breaks between words, Japanese between phrases, where the browser can. */
+.between__ends:lang(ko) {
+  word-break: keep-all;
+}
+.between__ends:lang(ja) {
+  word-break: auto-phrase;
+}
