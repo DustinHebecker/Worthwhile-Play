@@ -72,7 +72,16 @@ describe('the table on a screen', () => {
     expect(layoutOf(360, 740, 4, true, null).pads.map((p) => p.facing)).toEqual([0, 18000, 0, 18000]);
     expect(layoutOf(740, 360, 4, true, null).pads.map((p) => p.facing)).toEqual([27000, 9000, 27000, 9000]);
     expect(layoutOf(740, 360, 1, true, null).pads[0]!.facing).toBe(0);
-    expect(layoutOf(740, 360, 3, false, null).pads.map((p) => p.facing)).toEqual([0, 0, 0]);
+      });
+  it('without touch the names stand in one row below the cloth, wide enough to read', () => {
+    for (const [w, h] of [[740, 660], [1100, 700], [500, 800]] as const) {
+      const l = layoutOf(w, h, 3, false, null);
+      expect(l.pads.map((p) => p.facing)).toEqual([0, 0, 0]);
+      for (const p of l.pads) {
+        expect(p.w).toBeGreaterThan(140);
+        expect(p.y).toBeGreaterThanOrEqual(l.field.y + l.field.h);
+      }
+    }
   });
   it('a place is found by touch; one person alone may touch anywhere', () => {
     const l = layoutOf(360, 740, 4, true, null);

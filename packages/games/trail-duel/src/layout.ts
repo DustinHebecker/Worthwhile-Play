@@ -34,10 +34,11 @@ const near = (seat: number): boolean => seat % 2 === 0;
 
 /** `field`: the cloth of a round under way, which keeps its shape; null picks the shape that fits. */
 export function layoutOf(width: number, height: number, people: number, touch: boolean, field: { readonly w: number; readonly h: number } | null): Layout {
+  if (!touch) return withNames(width, height, people, field);
   const turned = width > height;
   const [long, short] = turned ? [width, height] : [height, width];
-  const depth = touch ? Math.round(Math.max(STRIP.least, Math.min(STRIP.most, long * STRIP.share))) : STRIP.names;
-  const far = people > 1 && touch ? depth : 0;
+  const depth = Math.round(Math.max(STRIP.least, Math.min(STRIP.most, long * STRIP.share)));
+  const far = people > 1 ? depth : 0;
   const room = { long: Math.max(60, long - depth - far - 2 * SPACE), short: Math.max(60, short - 2 * SPACE) };
   const { w, h } = field ?? fieldFor(Math.min(room.short, room.long), room.long);
   const scale = Math.min(room.long / h, room.short / w);
@@ -46,22 +47,38 @@ export function layoutOf(width: number, height: number, people: number, touch: b
   const middle = (a: number, b: number) => (a - b) / 2;
   const box = place(far + SPACE + middle(room.long, h * scale), SPACE + middle(room.short, w * scale), h * scale, w * scale);
   const seats = Array.from({ length: people }, (_, i) => i);
-  // Without touch everybody sits before the screen: one row of names.
   const row = (at: readonly number[], along: number, wide: number, facing: number): Pad[] => {
     const button = wide < short ? BUTTON + SPACE : 0;
     const each = wide / at.length;
     return at.map((seat, i) => ({ seat, facing, ...place(along, i * each + (at.length === 1 || i >= at.length / 2 ? button : 0), depth, each) }));
   };
-  const upright = people === 1 || !touch;
-  const facing = upright ? 0 : turned ? (CIRCLE * 3) / 4 : 0;
-  const close = touch ? seats.filter(near) : seats;
+  const facing = people > 1 && turned ? (CIRCLE * 3) / 4 : 0;
+  const close = seats.filter(near);
   const pads = [
     ...row(close, long - depth, short - BUTTON - SPACE, facing),
     // The person opposite sees the cloth from the other side: left and right change places.
-    ...(touch ? row(seats.filter((s) => !near(s)).reverse(), 0, short, turnOf(facing + CIRCLE / 2)) : [])
+    ...(people > 1 ? row(seats.filter((s) => !near(s)).reverse(), 0, short, turnOf(facing + CIRCLE / 2)) : [])
   ].sort((a, b) => a.seat - b.seat);
-  const left = close.length === 1 ? 0 : Math.ceil(close.length / 2) * ((short - BUTTON - SPACE) / close.length);
+  const left = close.length === 1 ? 0 : (short - BUTTON - SPACE) / 2;
   return { turned, scale, field: box, pads, pause: place(long - depth + (depth - BUTTON) / 2, left + SPACE / 2, BUTTON, BUTTON) };
+}
+
+/** Without touch everybody sits before the screen: the cloth, and one row of names and keys below it, never turned. */
+function withNames(width: number, height: number, people: number, field: { readonly w: number; readonly h: number } | null): Layout {
+  const depth = STRIP.names;
+  const [wide, tall] = [Math.max(60, width - 2 * SPACE), Math.max(60, height - depth - 2 * SPACE)];
+  const turned = wide > tall;
+  const { w, h } = field ?? fieldFor(wide, tall);
+  const [across, down] = turned ? [h, w] : [w, h];
+  const scale = Math.min(wide / across, tall / down);
+  const each = (width - BUTTON - SPACE) / people;
+  return {
+    turned,
+    scale,
+    field: { x: SPACE + (wide - across * scale) / 2, y: SPACE + (tall - down * scale) / 2, w: across * scale, h: down * scale },
+    pads: Array.from({ length: people }, (_, seat) => ({ seat, facing: 0, x: BUTTON + SPACE + seat * each, y: height - depth, w: each, h: depth })),
+    pause: { x: SPACE / 2, y: height - depth + (depth - BUTTON) / 2, w: BUTTON, h: BUTTON }
+  };
 }
 
 /** Which person's place is this? One person alone may put the thumb anywhere. */

@@ -86,6 +86,12 @@ test('fits a phone held either way without scrolling sideways', async ({ page })
     await page.setViewportSize(size);
     await page.goto(`/games/${GAME}?new=1`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    // The app cuts off what sticks out, so look at the controls themselves.
+    for (const control of ['player-1', 'up-1', 'down-1', 'remove-2', 'start']) {
+      const box = (await id(page, control).boundingBox())!;
+      expect(box.x, control).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, control).toBeLessThanOrEqual(size.width);
+    }
     const start = (await id(page, 'start').boundingBox())!;
     expect(start.height).toBeGreaterThanOrEqual(44);
     await id(page, 'start').click();

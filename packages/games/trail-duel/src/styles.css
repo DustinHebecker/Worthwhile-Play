@@ -20,8 +20,18 @@
   display: grid;
   gap: 1rem;
 }
+/* Long names and wide fields must not push the buttons beside them off a small phone. */
+.wp-td__menu,
+.wp-td__rest,
+.wp-td .wp-party__set,
+.wp-td .wp-party__people {
+  grid-template-columns: minmax(0, 1fr);
+}
 .wp-td__menu {
   max-inline-size: 40rem;
+}
+.wp-td__choices {
+  min-inline-size: 0;
 }
 .wp-td__choices {
   margin: 0;
