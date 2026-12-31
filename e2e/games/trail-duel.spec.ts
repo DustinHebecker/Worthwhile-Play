@@ -79,9 +79,10 @@ test('two people at one keyboard play a round to its end', async ({ page, isMobi
   await expect(id(page, 'first')).toContainText('Bo');
 });
 
-test('fits a phone held either way without scrolling sideways', async ({ page }) => {
-  await sit(page, ['Ann', 'Bo']);
-  for (const size of [{ width: 360, height: 740 }, { width: 740, height: 360 }]) {
+// One page each: a window in full screen cannot be resized.
+for (const size of [{ width: 360, height: 740 }, { width: 740, height: 360 }]) {
+  test(`fits a phone of ${size.width} × ${size.height} without scrolling sideways`, async ({ page }) => {
+    await sit(page, ['Ann', 'Bo']);
     await page.setViewportSize(size);
     await page.goto(`/games/${GAME}?new=1`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -96,5 +97,5 @@ test('fits a phone held either way without scrolling sideways', async ({ page })
     await id(page, 'start').click();
     await expect(id(page, 'pad-2')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  }
-});
+  });
+}

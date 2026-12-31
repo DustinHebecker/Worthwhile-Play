@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GameInstance } from '@wp/game-core';
+import { SUPPORTED_LOCALES, type GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import { isOver, type ManyLivesState } from '../src/rules';
@@ -79,6 +79,30 @@ describe('Many Lives view', () => {
     instance.restore(instance.serialize());
     expect(ctx.results).toHaveLength(1);
   });
+
+  it.each(['de', 'in'])('shows whole lives (%s) with every text in all 16 languages', (household) => {
+    // Lives with different choices, looked at in every language at every new event and at the end.
+    for (const seed of [4, 9]) {
+      const { root, instance } = setup(seed, 'en', household);
+      const seen = new Map<string, ManyLivesState>();
+      for (let guard = 0; guard < 3000 && !isOver(instance.serialize()); guard++) {
+        const choices = root.querySelectorAll<HTMLElement>('.ml-choices button');
+        const title = byId(root, 'ml-event-title')?.textContent ?? 'time';
+        if (!seen.has(title)) seen.set(title, instance.serialize());
+        (choices[(seed + guard) % Math.max(1, choices.length)] ?? byId(root, 'ml-next-event')!).click();
+      }
+      const end = instance.serialize();
+      expect(isOver(end)).toBe(true);
+      expect(seen.size).toBeGreaterThan(8);
+      for (const locale of SUPPORTED_LOCALES) {
+        const { ctx, root: translated, instance: other } = setup(seed, locale, household);
+        for (const state of [...seen.values(), end]) other.restore(state);
+        expect(ctx.missingKeys, locale).toEqual([]);
+        expect(translated.querySelector('.ml-table')).not.toBeNull();
+        expect(translated.textContent, locale).not.toMatch(/\{\w+\}|review\.|event\.|choice\./);
+      }
+    }
+  }, 30_000);
 
   it('shows the Indian region with its own scene, events and rupees', () => {
     const { root, instance } = setup(4, 'en', 'street');
