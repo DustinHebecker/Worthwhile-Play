@@ -14,76 +14,13 @@ permissions:
   contents: read
 
 jobs:
-  quality:
-    name: Lint, types, unit & property tests
+  hang:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check:licenses
-      - run: pnpm lint
-      - run: pnpm typecheck
-      # The long AI-vs-AI suites (*.long.test.ts) and the slow suites (*.slow.test.ts: AI strength,
-      # statistics, oracle searches, seconds each) run in the `long` job below, without coverage
-      # instrumentation, which made them time out here (ADR 0021 amendment 2026-10-24).
-      - run: pnpm coverage --exclude '**/*.long.test.ts' --exclude '**/*.slow.test.ts'
-      - name: Development build (no legal data; must still succeed)
-        run: pnpm build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage
-          path: coverage/
-          retention-days: 7
-
-  long:
-    name: Long and slow suites ${{ matrix.part }}/3 (AI tournaments, strength, statistics, oracle searches)
-    # In one job they took 32 of 40 allowed minutes on a slow runner (Dec 2026).
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # The chess puzzle data file has its own job (full re-verification).
-      - run: pnpm vitest run --shard=${{ matrix.part }}/3 $(git ls-files '*.long.test.ts' '*.slow.test.ts' ':!packages/games/chess/test/puzzle-data.slow.test.ts')
-
-  puzzles:
-    name: Chess puzzles (full re-verification)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm vitest run packages/games/chess/test/puzzle-data.slow.test.ts
-        env:
-          CHESS_VERIFY_PUZZLES: '1'
-
-  e2e:
-    name: E2E (Playwright, desktop + mobile, offline)
-    # Pinned (all jobs): ubuntu-latest moved to 26.04, for which Playwright 1.56 has no Chromium build.
-    # Move on together with a Playwright upgrade.
-    runs-on: ubuntu-24.04
-    # 865+ tests incl. RC-Racer's software-rendered 3D (about 20 min in Dec 2026); room for slow runners.
-    timeout-minutes: 40
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -94,71 +31,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm e2e
+      - run: pnpm exec playwright test e2e/zz-hang.spec.ts --project mobile --repeat-each 700 --reporter dot
         env:
           CI: 'true'
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
-
-  deploy:
-    name: Deploy to Cloudflare
-    needs: [quality, long, puzzles, e2e]
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.url }}
-    steps:
-      - name: Check deployment configuration
-        id: config
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::notice::Cloudflare secrets are not configured; skipping deployment (see docs/deployment.md)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v7
-        if: steps.config.outputs.enabled == 'true'
-      - uses: pnpm/action-setup@v6
-        if: steps.config.outputs.enabled == 'true'
-      - uses: actions/setup-node@v7
-        if: steps.config.outputs.enabled == 'true'
-        with:
-          node-version: 22
-          cache: pnpm
-      - if: steps.config.outputs.enabled == 'true'
-        run: pnpm install --frozen-lockfile
-      - name: Release build with legal notice (values come from secrets, never logged)
-        if: steps.config.outputs.enabled == 'true'
-        env:
-          WP_LEGAL: ${{ secrets.WP_LEGAL }}
-          WP_LEGAL_NAME: ${{ secrets.WP_LEGAL_NAME }}
-          WP_LEGAL_ADDRESS: ${{ secrets.WP_LEGAL_ADDRESS }}
-          WP_LEGAL_EMAIL: ${{ secrets.WP_LEGAL_EMAIL }}
-        run: |
-          node scripts/check-release-env.mjs
-          pnpm build
-      - name: Deploy (Cloudflare Pages)
-        id: deploy
-        if: steps.config.outputs.enabled == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          # The account ID is optional: with a token limited to one account, wrangler detects it.
-          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then unset CLOUDFLARE_ACCOUNT_ID; fi
-          set -o pipefail
-          # Create the Pages project on first deploy (no-op afterwards).
-          if ! pnpm exec wrangler pages project list 2>/dev/null | grep -q 'worthwhile-play'; then
-            pnpm exec wrangler pages project create worthwhile-play --production-branch main
-          fi
-          pnpm exec wrangler pages deploy --branch main --commit-dirty=true 2>&1 | tee deploy.log
-          echo "url=$(pnpm exec wrangler pages project list 2>/dev/null | grep -oE 'worthwhile-play[a-z0-9-]*\.pages\.dev' | head -1 | sed 's#^#https://#')" >> "$GITHUB_OUTPUT"
