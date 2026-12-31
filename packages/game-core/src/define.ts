@@ -44,6 +44,11 @@ export function validateMetadata(metadata: GameMetadata, requiredLocales: readon
   if (!(min > 0 && max >= min)) problems.push('typicalMinutes must satisfy 0 < min <= max');
   if (metadata.inputMethods.length === 0) problems.push('at least one input method is required');
   if (metadata.setupInGame !== undefined && typeof metadata.setupInGame !== 'boolean') problems.push('setupInGame must be a boolean');
+  if (metadata.players !== undefined) {
+    const { min: least, max: most, device } = metadata.players;
+    if (!(Number.isInteger(least) && Number.isInteger(most) && least >= 1 && most >= 2 && least <= most)) problems.push('players must satisfy 1 <= min <= max with whole numbers, and max >= 2');
+    if (!['start', 'pass', 'shared'].includes(device)) problems.push('players.device must be start, pass or shared');
+  }
   problems.push(...localeProblems(metadata));
   for (const locale of shipped(metadata, requiredLocales)) {
     const catalogue = metadata.messages[locale];

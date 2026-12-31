@@ -1,0 +1,14 @@
+{
+  "name": "@wp/party",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./people": "./src/people.ts", "./messages": "./src/messages.ts", "./party.css": "./src/party.css" },
+  "dependencies": {
+    "@wp/game-core": "workspace:*",
+    "@wp/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@wp/localization": "workspace:*"
+  }
+}

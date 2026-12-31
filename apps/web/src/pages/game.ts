@@ -92,6 +92,9 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   /** The start screen is shown over a running (paused) game after "New game" / "Change settings". */
   let onStartScreen = false;
   const preferences: GamePreferences = createPreferences(safeStorage(), metadata.id);
+  // One list of names for all games for several people (ADR 0025); no game id contains a tilde.
+  const together = createPreferences(safeStorage(), '~together');
+  const people = { get: () => together.get('people'), set: (names: readonly string[]) => together.set('people', names) };
   let disposed = false;
   // The game's own creations (ADR 0012), scoped to its id; asynchronous, so it needs no loading before `create`.
   const library = createGameLibrary(app.library, metadata.id);
@@ -246,6 +249,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
         autosave?.request();
       },
       preferences,
+      ...(metadata.players ? { people } : {}),
       contentLanguages: contentLanguages(),
       ...(userDecks ? { userDecks } : {}),
       ...(learning ? { learning } : {}),

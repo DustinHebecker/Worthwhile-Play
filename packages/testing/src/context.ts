@@ -23,7 +23,7 @@ export interface TestContext {
  * (e.g. to check that a map saved in one session can be loaded in the next), or `library: undefined` to test a
  * host without one.
  */
-export type TestContextExtras = Partial<Pick<GameContext, 'contentLanguages' | 'userDecks' | 'learning' | 'launch'>> & { library?: GameLibrary | undefined };
+export type TestContextExtras = Partial<Pick<GameContext, 'contentLanguages' | 'userDecks' | 'learning' | 'launch' | 'people'>> & { library?: GameLibrary | undefined };
 
 /**
  * An in-memory `GameContext.library` for one game, with the same validation and bounds as the app (ADR 0012).

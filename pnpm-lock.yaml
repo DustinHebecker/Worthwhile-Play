@@ -526,6 +526,31 @@ importers:
         specifier: workspace:*
         version: link:../../testing
 
+  packages/games/card-bluff:
+    dependencies:
+      '@wp/cards':
+        specifier: workspace:*
+        version: link:../../cards
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
   packages/games/card-quest:
     dependencies:
       '@wp/game-core':
@@ -626,6 +651,31 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../game-core
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
+  packages/games/crazy-eights:
+    dependencies:
+      '@wp/cards':
+        specifier: workspace:*
+        version: link:../../cards
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -806,6 +856,28 @@ importers:
       '@wp/td-core':
         specifier: workspace:*
         version: link:../../td-core
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
+  packages/games/impostor:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -1274,6 +1346,28 @@ importers:
         specifier: workspace:*
         version: link:../../testing
 
+  packages/games/same-wave:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
   packages/games/sequence-memory:
     dependencies:
       '@wp/game-core':
@@ -1561,11 +1655,55 @@ importers:
         specifier: workspace:*
         version: link:../../testing
 
+  packages/games/trail-duel:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
   packages/games/visual-search:
     dependencies:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../game-core
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../../localization
+      '@wp/persistence':
+        specifier: workspace:*
+        version: link:../../persistence
+      '@wp/testing':
+        specifier: workspace:*
+        version: link:../../testing
+
+  packages/games/who-am-i:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui
@@ -1616,6 +1754,19 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../game-core
+
+  packages/party:
+    dependencies:
+      '@wp/game-core':
+        specifier: workspace:*
+        version: link:../game-core
+      '@wp/ui':
+        specifier: workspace:*
+        version: link:../ui
+    devDependencies:
+      '@wp/localization':
+        specifier: workspace:*
+        version: link:../localization
 
   packages/persistence:
     dependencies:

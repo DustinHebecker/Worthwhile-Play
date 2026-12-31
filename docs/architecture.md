@@ -15,12 +15,14 @@
 apps/web (shell)  ──uses──►  game-core · persistence · localization · ui · learning-content
      │ lazy import()
      ▼
-packages/games/<id>  ──uses──►  game-core · ui · (learning-content | puzzle-core | strategy-engine | adventure-engine | cards | scene3d …)
+packages/games/<id>  ──uses──►  game-core · ui · (learning-content | puzzle-core | strategy-engine | adventure-engine | cards | party | scene3d …)
 ```
 
 Future shared engines (`puzzle-core`, `strategy-engine`, `adventure-engine`, `ai`, `audio`) are separate packages owned by the orchestrator. Exceptions: `strategy-engine` (ADR 0009) and `adventure-engine` (ADR 0014: declarative adventure content, a pure `step`/`available` core, a content checker that proves completability) are owned by their workstreams.
 
 `packages/scene3d` (orchestrator) holds what the 3D games draw with: textures computed in code, shapes batched by material, the materials themselves, sky, full screen, automatic graphics. It has one entry point per module and no index, so pure rules never load three.js.
+
+`packages/party` (orchestrator, ADR 0025) holds what games for several people at one device share: the list of names, "Give the device to …", secrets that are on the page only while they are held, and their texts in 16 languages.
 
 ## The GameModule contract
 

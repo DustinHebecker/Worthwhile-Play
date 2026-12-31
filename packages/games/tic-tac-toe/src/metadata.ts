@@ -17,6 +17,7 @@ export const metadata: GameMetadata = {
     pauseable: true
   },
   messages,
+  players: { min: 1, max: 2, device: 'shared' },
   // Strength of the built-in deterministic computer opponent ("perfect" is shown as "Hard").
   difficulties: ['easy', 'medium', 'perfect']
 };

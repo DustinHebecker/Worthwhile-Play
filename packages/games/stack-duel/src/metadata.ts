@@ -16,6 +16,7 @@ export const metadata: GameMetadata = {
     pauseable: true
   },
   messages,
+  players: { min: 1, max: 2, device: 'shared' },
   // Computer skill and piece irregularity (easy → hard); never time pressure.
   difficulties: ['easy', 'medium', 'hard']
 };

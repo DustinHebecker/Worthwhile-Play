@@ -18,5 +18,6 @@ export const metadata: GameMetadata = {
   difficulties: ['easy', 'normal', 'hard'],
   // The game's own setup (map, length, opponents, seats) is its start screen (ADR 0015).
   setupInGame: true,
+  players: { min: 1, max: 4, device: 'pass' },
   messages
 };
