@@ -556,6 +556,9 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../game-core
+      '@wp/party':
+        specifier: workspace:*
+        version: link:../../party
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui

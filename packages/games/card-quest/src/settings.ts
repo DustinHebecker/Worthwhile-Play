@@ -1,5 +1,5 @@
 import { createRng, isOneOf, isRecord, type SettingSpec, type SettingValue, type SettingsEnv } from '@wp/game-core';
-import { DEFAULT_SETTINGS, DIFFICULTIES, MAX_OPPONENTS, ROUND_LIMITS, type CardQuestState, type Settings } from './rules';
+import { DEFAULT_SETTINGS, DIFFICULTIES, MAX_OPPONENTS, MAX_SEATS, ROUND_LIMITS, peopleOf, type CardQuestState, type Settings } from './rules';
 import { WORLD_IDS, type WorldId } from './worlds';
 
 /** `context.preferences` key under which versions before the start screen (ADR 0017) remembered the setup. */
@@ -25,7 +25,10 @@ export function randomWorlds(seed: number): WorldId[] {
   return WORLD_IDS.filter((w) => drawn.includes(w));
 }
 
-export const OPPONENT_COUNTS = Array.from({ length: MAX_OPPONENTS }, (_, i) => i + 1);
+/** Computer players on the start screen: 0 only goes with several people (design § 10.5f). */
+export const OPPONENT_COUNTS = Array.from({ length: MAX_OPPONENTS + 1 }, (_, i) => i);
+/** People at this device on the start screen. */
+export const PEOPLE_COUNTS = Array.from({ length: MAX_SEATS }, (_, i) => i + 1);
 
 /**
  * Reads untrusted settings (start screen or a remembered preference), keeping each valid field and the default
@@ -41,10 +44,13 @@ export function readSettings(value: unknown, difficulty?: unknown, seed?: number
   else if (seed !== undefined) Object.assign(s, { worlds: randomWorlds(seed), randomWorlds: true });
   if (isRecord(value)) {
     if (isOneOf(value.opponents, OPPONENT_COUNTS)) s.opponents = value.opponents;
+    if (isOneOf(value.people, PEOPLE_COUNTS) && value.people > 1) s.people = value.people;
     if (isOneOf(value.roundLimit, ROUND_LIMITS)) s.roundLimit = value.roundLimit;
     if (typeof value.coach === 'boolean') s.coach = value.coach;
   }
   if (isOneOf(difficulty, DIFFICULTIES)) s.difficulty = difficulty;
+  // 2–6 seats: alone at least one computer player, together at most six in all.
+  s.opponents = Math.max(peopleOf(s) > 1 ? 0 : 1, Math.min(s.opponents, MAX_SEATS - peopleOf(s)));
   return s;
 }
 
@@ -67,7 +73,8 @@ export function cardQuestSettings(env?: Pick<SettingsEnv, 'preferences'>): reado
       ...(i === WORLD_IDS.length - 1 ? { hintKey: 'setup.worlds.hint' } : {})
     })),
     { kind: 'difficulty', default: DEFAULT_SETTINGS.difficulty },
-    { kind: 'choice', id: 'opponents', labelKey: 'setup.opponents', valueKey: 'setup.opponentCount', values: OPPONENT_COUNTS, default: old.opponents, display: 'radio' },
+    { kind: 'choice', id: 'people', labelKey: 'setup.people', valueKey: 'setup.peopleCount', values: PEOPLE_COUNTS, default: 1, display: 'radio', hintKey: 'setup.people.hint' },
+    { kind: 'choice', id: 'opponents', labelKey: 'setup.opponents', valueKey: 'setup.opponentCount', values: OPPONENT_COUNTS, default: old.opponents, display: 'radio', hintKey: 'setup.opponents.hint' },
     { kind: 'choice', id: 'roundLimit', labelKey: 'setup.roundLimit', valueKey: 'setup.roundLimits', values: ROUND_LIMITS, default: old.roundLimit, hintKey: 'setup.roundLimit.hint' }
   ];
 }
@@ -76,5 +83,5 @@ export function cardQuestSettings(env?: Pick<SettingsEnv, 'preferences'>): reado
 export function cardQuestSettingsOf(state: CardQuestState): Record<string, SettingValue> {
   const { worlds, randomWorlds: random, difficulty, opponents, roundLimit } = state.settings;
   const chosen = random ? { worlds: 'random' } : { worlds: 'pick', ...Object.fromEntries(WORLD_IDS.map((w) => [worldSetting(w), worlds.includes(w)])) };
-  return { ...chosen, difficulty, opponents, roundLimit };
+  return { ...chosen, difficulty, people: peopleOf(state.settings), opponents, roundLimit };
 }
