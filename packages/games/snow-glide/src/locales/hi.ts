@@ -142,6 +142,7 @@ export const hi: Readonly<Record<MessageKey, string>> = {
   'why.push': 'धक्का',
   'why.steep': 'खड़ी ढलान',
   'why.brake': 'ब्रेक',
+  'why.help': 'मदद रोक रही है',
   'why.slide': 'बगल की फिसलन',
   'why.flat': 'समतल',
   'why.wind': 'सामने की हवा',

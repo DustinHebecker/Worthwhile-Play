@@ -136,6 +136,8 @@ function aided(m: Mountain, s: RunState, input: Press, all: readonly Body[]): { 
   // The hand never holds back who wants to be fast.
   return { press: { steer: Math.abs(input.steer) < 0.05 ? hand.steer : input.steer, pace: Math.abs(input.pace) < 0.05 ? hand.pace : input.pace, act: input.act }, open: hand.act };
 }
+/** The hand brakes, not the player. */
+export const brakesByHand = (own: Press, doing: Press): boolean => doing.pace < 0 && own.pace >= 0;
 /** What the figure really does with its edges and legs, for picture and sound. */
 export const pressOf = (s: RunState, input: Press): Press => aided(mountainOf(s.mountain), s, input, [s.body, ...s.rivals.map((r) => r.body)]).press;
 

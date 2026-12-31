@@ -142,6 +142,7 @@ export const nl: Readonly<Record<MessageKey, string>> = {
   'why.push': 'Afzetten',
   'why.steep': 'Steil',
   'why.brake': 'Remmen',
+  'why.help': 'Hulp remt',
   'why.slide': 'Slippen',
   'why.flat': 'Vlak',
   'why.wind': 'Tegenwind',

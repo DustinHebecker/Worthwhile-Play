@@ -142,6 +142,7 @@ export const ar: Readonly<Record<MessageKey, string>> = {
   'why.push': 'دفع',
   'why.steep': 'انحدار شديد',
   'why.brake': 'كبح',
+  'why.help': 'المساعدة تكبح',
   'why.slide': 'انزلاق جانبي',
   'why.flat': 'أرض مستوية',
   'why.wind': 'ريح معاكسة',

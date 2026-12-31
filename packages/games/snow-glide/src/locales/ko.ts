@@ -142,6 +142,7 @@ export const ko: Readonly<Record<MessageKey, string>> = {
   'why.push': '밀기',
   'why.steep': '가파름',
   'why.brake': '제동',
+  'why.help': '도움이 제동',
   'why.slide': '옆 미끄러짐',
   'why.flat': '평지',
   'why.wind': '맞바람',

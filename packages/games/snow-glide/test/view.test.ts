@@ -375,6 +375,14 @@ describe('the gauge', () => {
     expect(m.q('trend')!.textContent).toMatch(/^▼/);
     expect(m.q('gauge')!.classList.contains('is-slower')).toBe(true);
   });
+  it('says that the hand brakes while the player does nothing', () => {
+    const m = running();
+    m.frames(600);
+    expect(m.q('why-down')!.textContent).toBe('▼ Help brakes');
+    m.key('keydown', 'ArrowDown');
+    m.frames(60);
+    expect(m.q('why-down')!.textContent).toBe('▼ Braking');
+  });
   it('names the ground in the words of the place', () => {
     const m = mount();
     const s = away({ mountain: 'dunes', help: 'free' });

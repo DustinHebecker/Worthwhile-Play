@@ -142,6 +142,7 @@ export const zhHans: Readonly<Record<MessageKey, string>> = {
   'why.push': '蹬地',
   'why.steep': '陡坡',
   'why.brake': '刹车',
+  'why.help': '辅助刹车',
   'why.slide': '侧滑',
   'why.flat': '平地',
   'why.wind': '迎面风',

@@ -142,6 +142,7 @@ export const tr: Readonly<Record<MessageKey, string>> = {
   'why.push': 'İtme',
   'why.steep': 'Dik',
   'why.brake': 'Fren',
+  'why.help': 'Yardım frenliyor',
   'why.slide': 'Yana kayma',
   'why.flat': 'Düz',
   'why.wind': 'Karşı rüzgâr',

@@ -4,6 +4,7 @@ import { length, scale } from '../src/math';
 import { onSlope } from '../src/mountain';
 import { DT, move, under, type Body } from '../src/physics';
 import { arrowsOf, barOf, CALM, causesOf, sense, HOLD, sharesOn, sumOf, type Feel } from '../src/pace';
+import { brakesByHand } from '../src/rules';
 import { plain } from './plain';
 
 const slope = plain();
@@ -46,6 +47,15 @@ describe('the words', () => {
     expect(told(slope, down(20), 0, 1)).toMatchObject({ up: 'lee' });
     expect(told(slope, down(14), 0, 0, 2)).toMatchObject({ up: 'legs' });
     expect(told(slope, down(5), 0)).toMatchObject({ up: 'push' });
+  });
+  it('tell the helping hand from the player when somebody brakes', () => {
+    const i = at(0, -1);
+    const shares = sharesOn(slope, GEAR.ski, down(20), i, 0);
+    expect(causesOf(GEAR.ski, down(20), i, 0, shares, 0, true).down).toBe('help');
+    expect(causesOf(GEAR.ski, down(20), i, 0, shares, 0, false).down).toBe('brake');
+    expect(sense(slope, GEAR.ski, CALM, down(20), down(20), i, 0, true).down).toBe('help');
+    const press = (pace: number) => ({ steer: 0, pace, act: false });
+    expect([brakesByHand(press(0), press(-0.6)), brakesByHand(press(-1), press(-1)), brakesByHand(press(0), press(0)), brakesByHand(press(1), press(1))]).toEqual([true, false, false, false]);
   });
   it('name what brakes most', () => {
     expect(told(slope, down(20), -1).down).toBe('brake');

@@ -142,6 +142,7 @@ export const uk: Readonly<Record<MessageKey, string>> = {
   'why.push': 'Відштовхування',
   'why.steep': 'Круто',
   'why.brake': 'Гальмо',
+  'why.help': 'Допомога гальмує',
   'why.slide': 'Ковзання вбік',
   'why.flat': 'Рівно',
   'why.wind': 'Зустрічний вітер',

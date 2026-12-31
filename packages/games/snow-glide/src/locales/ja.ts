@@ -142,6 +142,7 @@ export const ja: Readonly<Record<MessageKey, string>> = {
   'why.push': 'けり出し',
   'why.steep': '急斜面',
   'why.brake': 'ブレーキ',
+  'why.help': '補助がブレーキ',
   'why.slide': '横すべり',
   'why.flat': '平ら',
   'why.wind': '向かい風',

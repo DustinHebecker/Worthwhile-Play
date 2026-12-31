@@ -142,6 +142,7 @@ export const de: Readonly<Record<MessageKey, string>> = {
   'why.push': 'Anschieben',
   'why.steep': 'Steil',
   'why.brake': 'Bremse',
+  'why.help': 'Hilfe bremst',
   'why.slide': 'Rutschen',
   'why.flat': 'Flach',
   'why.wind': 'Fahrtwind',

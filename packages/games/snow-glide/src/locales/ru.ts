@@ -142,6 +142,7 @@ export const ru: Readonly<Record<MessageKey, string>> = {
   'why.push': 'Отталкивание',
   'why.steep': 'Круто',
   'why.brake': 'Тормоз',
+  'why.help': 'Помощь тормозит',
   'why.slide': 'Занос',
   'why.flat': 'Ровно',
   'why.wind': 'Встречный ветер',

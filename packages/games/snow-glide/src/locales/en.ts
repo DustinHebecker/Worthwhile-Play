@@ -140,6 +140,7 @@ export const en = {
   'why.push': 'Pushing off',
   'why.steep': 'Steep',
   'why.brake': 'Braking',
+  'why.help': 'Help brakes',
   'why.slide': 'Skidding',
   'why.flat': 'Flat',
   'why.wind': 'Headwind',

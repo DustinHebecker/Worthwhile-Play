@@ -17,7 +17,7 @@ import { DT, heightOver, HZ, type Body } from './physics';
 import { arrowsOf, barOf, CALM, sense, type Feel } from './pace';
 import { leeOf, nextTo, placeOf, ranking } from './race';
 import { createSnowRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type SnowRenderer } from './render3d';
-import { deedOf, endRun, goOn, IDLE, isDown, isSettled, isValidState, newRun, pressOf, rollOut, settle, start, step, type Press, type Rider, type RunState } from './rules';
+import { brakesByHand, deedOf, endRun, goOn, IDLE, isDown, isSettled, isValidState, newRun, pressOf, rollOut, settle, start, step, type Press, type Rider, type RunState } from './rules';
 import { frameOf, HEARD_SWING, SILENCE, soundsBetween } from './sound';
 import { THEMES } from './themes';
 import { bestOf, readBest, readSetup, setupOf, withTime, type Best, type Setup } from './setup';
@@ -477,7 +477,7 @@ export function createSnowGlide(context: GameContext, deps: SnowDeps = {}): Game
     input = readInput();
     doing = pressOf(state, input);
     state = step(state, input);
-    feel = state.phase === 'running' && before.phase === 'running' ? sense(mountainOf(state.mountain), GEAR[state.gear], feel, before.body, state.body, doing, leeNow()) : CALM;
+    feel = state.phase === 'running' && before.phase === 'running' ? sense(mountainOf(state.mountain), GEAR[state.gear], feel, before.body, state.body, doing, leeNow(), brakesByHand(input, doing)) : CALM;
     fieldBefore = before.rivals.map((r) => r.body);
     field = state;
     audio.play(soundsBetween(before, state));

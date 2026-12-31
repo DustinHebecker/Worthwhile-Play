@@ -116,7 +116,7 @@ The owner's wish of 2026-12-31: to find it out by trying, without reading. Three
 - **Gauge** below the figure (`pace.ts`): speed, one or two arrows for the trend, a bar whose end shows where the speed will be in a moment if it goes on
   like this (striped forwards, hollow backwards), and in a word what helps and what brakes most: swing, crouching, slipstream, pushing off, steep;
   braking, skidding, loose ground by its name, flat, headwind. What the player does counts three times as much as the mountain, so that every try is
-  answered. A word stays at least 0.6 s. The shares are the terms of the physics; a test compares their sum with the real change of speed.
+  answered. When the helping hand brakes and not the player, it says so ("help brakes"). A word stays at least 0.6 s. The shares are the terms of the physics; a test compares their sum with the real change of speed.
 - **Lines of wind** pass the figure, more and longer with speed; round a standing figure the near ones flutter, crouched they lie close, in the slipstream
   they fade. Dark on snow by day, light elsewhere. Not with reduced motion.
 - **The figure** is pressed together in hollows and stretches on crests: there the legs win speed. It also shows what the helping hand does.

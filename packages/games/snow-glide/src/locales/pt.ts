@@ -142,6 +142,7 @@ export const pt: Readonly<Record<MessageKey, string>> = {
   'why.push': 'Empurrão',
   'why.steep': 'Íngreme',
   'why.brake': 'Freio',
+  'why.help': 'A ajuda freia',
   'why.slide': 'Derrapagem',
   'why.flat': 'Plano',
   'why.wind': 'Vento contra',
