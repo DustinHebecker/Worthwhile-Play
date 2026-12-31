@@ -8,7 +8,6 @@ const click = (root: HTMLElement, selector: string) => {
   el.click();
 };
 
-// English and German first (owner decision O28): the contract takes the locales from the metadata.
 runGameContract(game, {
   // Decide the first event (first option), then let time run to the next event.
   interact: (root) => {

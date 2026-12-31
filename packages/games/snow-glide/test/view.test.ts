@@ -356,3 +356,49 @@ describe('race', () => {
     expect(m.instance.serialize()).toMatchObject({ mode: 'race', phase: 'countdown', seed: newRun({ seed: s.seed + 1 }).seed });
   });
 });
+
+describe('the gauge', () => {
+  it('shows speed, trend and cause while riding, and helps to find out by trying', () => {
+    const m = running();
+    expect(m.q('gauge')!.hidden).toBe(false);
+    m.frames(240);
+    expect(m.q('hud-speed')!.textContent).toMatch(/^\d+ km\/h$/);
+    m.key('keydown', 'ArrowUp');
+    m.frames(150);
+    expect(m.q('why-up')!.textContent).toBe('▲ Crouching');
+    expect(m.q('trend')!.textContent).toMatch(/^▲/);
+    expect(m.q('gauge')!.classList.contains('is-faster')).toBe(true);
+    m.key('keyup', 'ArrowUp');
+    m.key('keydown', 'ArrowDown');
+    m.frames(45);
+    expect(m.q('why-down')!.textContent).toBe('▼ Braking');
+    expect(m.q('trend')!.textContent).toMatch(/^▼/);
+    expect(m.q('gauge')!.classList.contains('is-slower')).toBe(true);
+  });
+  it('says that the hand brakes while the player does nothing', () => {
+    const m = running();
+    m.frames(600);
+    expect(m.q('why-down')!.textContent).toBe('▼ Help brakes');
+    m.key('keydown', 'ArrowDown');
+    m.frames(60);
+    expect(m.q('why-down')!.textContent).toBe('▼ Braking');
+  });
+  it('names the ground in the words of the place', () => {
+    const m = mount();
+    const s = away({ mountain: 'dunes', help: 'free' });
+    m.instance.restore(at(s, 60, 21, { v: [14, 0, -3] }));
+    m.q('continue-run')!.click();
+    m.frames(RESUME_SECONDS * 60 + 40);
+    expect(m.q('why-down')!.textContent).toBe('▼ Deep sand');
+  });
+  it('is not there while counting, in the pause and in the menu', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('start')!.click();
+    m.frames(5);
+    expect(m.q('gauge')!.hidden).toBe(true);
+    m.frames(COUNTDOWN);
+    m.q('pause')!.click();
+    expect(m.q('gauge')!.hidden).toBe(true);
+  });
+});
