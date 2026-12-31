@@ -8,13 +8,15 @@ import { SESSION_NOTE_MINUTES } from '../config';
 import { findGame } from '../registry';
 import type { Route } from '../router';
 import { hostLearning, loadLearningRecords, type HostLearning } from '../lib/learning';
-import { createPreferences } from '../lib/preferences';
+import { createPreferences, safeStorage } from '../lib/preferences';
+import { homeHref, noteGame } from '../lib/visits';
 import { collectionOf } from '../collections';
 import { requestUpdate } from '../lib/update';
 import { showMissing } from './not-found';
-import { safeStorage, sessionNoteEnabled } from './settings';
+import { sessionNoteEnabled } from './settings';
 import { renderSetupForm, settingsSummary } from './setup-form';
-import { gameBadges, gameTextAttrs, gameTranslator } from './shared';
+import { cardOf } from '../sections';
+import { gameBadges, gameTextAttrs, gameTranslator, starButton } from './shared';
 import { browserRecoveryEnv, recoverFromLoadFailure } from '../lib/load-recovery';
 
 type GameRoute = Extract<Route, { name: 'game' }>;
@@ -50,7 +52,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   const { metadata } = entry;
   // A game in a collection (the adventure campaigns) leads back to its chooser.
   const collection = collectionOf(metadata.id);
-  const backHref = collection ? `/collections/${collection.id}` : '/';
+  const backHref = collection ? `/collections/${collection.id}` : homeHref();
   const backLabel = collection ? t(`collection.${collection.id}.title` as never) : t('game.back');
   // Until the game's chunk is loaded, only its catalogue messages are available (title, tagline, rules,
   // difficulty labels); the game itself always gets a translator over its complete messages.
@@ -59,6 +61,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   // the game root included — say so with `lang`/`dir` (empty for every other game, which inherits the page's).
   const own = gameTextAttrs(gt, app.locale);
 
+  noteGame(safeStorage(), metadata.id);
   const status = h('div', { class: 'host-status' });
   const panel = h('div', { class: 'host-panel' });
   const gameRoot = h('div', { class: 'game-root', 'data-testid': 'game-root', hidden: true, ...own });
@@ -66,7 +69,7 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
   main.append(
     h('nav', { class: 'breadcrumb' }, h('a', { href: backHref }, `${t.direction === 'rtl' ? '→' : '←'} ${backLabel}`)),
     h('header', { class: 'game-header' },
-      h('h1', own, gt('title')),
+      h('div', { class: 'game-title' }, h('h1', own, gt('title')), starButton(cardOf(metadata.id), collection ? backLabel : gt('title'), t)),
       h('p', { class: 'lead', ...own }, gt('tagline')),
       gameBadges(metadata, t),
       own.lang ? h('p', { class: 'wp-muted', 'data-testid': 'shown-in-english' }, t('game.shownInEnglish')) : null,
