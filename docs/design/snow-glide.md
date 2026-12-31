@@ -1,6 +1,6 @@
 # Talwärts (en Valleyward) — design
 
-Status: P0 merged (#229), released by the owner as a preview (en/de). Package `packages/games/snow-glide`, id `snow-glide`.
+Status: P0 merged (#229), a preview in all 16 languages. Package `packages/games/snow-glide`, id `snow-glide`.
 Decision record: `docs/adr/0024-snow-glide.md`.
 
 ## 0. Owner's words and open decisions
@@ -17,6 +17,11 @@ Decision record: `docs/adr/0024-snow-glide.md`.
   interessant wenn man durch fahrt/flug-techniken noch vorteile erlangen kann" "Alles läuft flüssig" "Bau gerne schon weitere strecken. Vll auch 1-2 die
   nicht schne haben sondern kunstrasen oder so. Jede strecke sollte eine besonderheit haben. Auch kurven im verlauf wären interessant oder eine schlucht mit
   zusatz flugoption neben der piste. Sei kreativ." About the helping hand the owner wants to test more before anything changes there.
+- 2026-12-31, to the orchestrator: "Übersetze Talwärts in die übrigen 14 Sprachen."
+- 2026-12-31, after riding on the phone: "Alles läuft auf dem handy flüssig. Während der fahrt, insbesondere wenn es kein rennen ist, braucht es noch en
+  optisches feedback dazu was die geschwindigkeit erhöht und was nicht. vll eine geschwindigkeitsanzeige, oder windlinien oder so. Sodass man ohne die
+  anleitung zu lesen auch über try und error das spiel intuitiv erkunden kann und sitchbar feedback erhält. Beim fliegen passt es schon einigermaßen,
+  beim fahren noch nicht so." This is the next increment.
 - Everything below that is not quoted is our proposal.
 
 ## 1. Concept
@@ -152,8 +157,18 @@ recordings and no music. `sound.ts` tells from the run's states alone what is he
   −17 dB, lanterns mostly 6 to 10 dB above the noise just before. The gain from the legs is the faintest event (0 to 4 dB).
   **Nobody has listened to it yet**; small phone loudspeakers will swallow most of the low part.
 
+## 12a. Languages
+All 16, one file each in `src/locales`, typed against the English keys. **Machine made, not read by native speakers.**
+- Counts are plain numbers without plural forms; the thing is named first ("Fikołki: 5"), so ru, uk, pl and ar need no forms.
+- Unwanted meanings avoided: the usual word for mats means swearing, too, in Russian and Ukrainian, so the meadow has carpets there; the Korean word for a
+  windbreak is also a jacket, so it says slipstream. No name of a figure has a bad meaning that we know of.
+- `test/locales.test.ts`: keys, placeholders, values with their units, letter keys, one name for each figure, short texts on button and notice line.
+- Layout checked by script in Chromium, all 16 locales at 320×640, 360×740 and 740×360: every page of the menu, start, countdown, pause, result, and every
+  notice together with every word on the button. The notice line now stands below the values instead of at a fixed height; before, it lay on them where
+  they take four or five rows.
+
 ## 13. Not done yet
-Discoveries, a look back at the chain of lights, statistics, 14 languages,
+Discoveries, a look back at the chain of lights, statistics,
 finer tuning by hand: so far only computer pilots have ridden it.
 
 ## 14. Parts of the sister games that would serve here
