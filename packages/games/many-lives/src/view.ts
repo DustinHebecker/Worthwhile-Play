@@ -155,7 +155,7 @@ export function createManyLives(context: GameContext): GameInstance<ManyLivesSta
       ...(years.length > 1 ? [
         h('h3', {}, t('review.timeline')),
         timeline(years),
-        h('p', { class: 'ml-muted' }, t('review.legend')),
+        h('p', { class: 'ml-muted' }, t('review.legend', { year })),
         h('details', {}, h('summary', {}, t('review.table')), h('table', { class: 'ml-table' },
           h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, t('review.col.age')), h('th', { scope: 'col' }, t('review.col.satisfaction')), h('th', { scope: 'col' }, t('review.col.money', { year })))),
           h('tbody', {}, ...years.filter((y, i) => y.age % 5 === 0 || i === years.length - 1).map((y) => h('tr', {},

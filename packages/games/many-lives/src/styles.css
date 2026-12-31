@@ -13,6 +13,7 @@
   --ml-neg: #a1301f;
   --ml-pos: #2f6b3a;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   max-inline-size: 46rem;
   margin-inline: auto;
@@ -50,6 +51,7 @@
   border-radius: var(--wp-radius);
   padding: 0.75rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 .ml-status-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-weight: 600; }
@@ -97,7 +99,7 @@
 .ml-choices, .ml-time { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ml-choices button, .ml-time button { min-block-size: var(--wp-touch, 44px); flex: 1 1 12rem; text-align: start; }
 .ml-help { font-size: 0.85rem; color: var(--wp-muted); border-block-start: 1px dashed var(--wp-border); padding-block-start: 0.5rem; }
-.ml-budget-list { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; margin: 0; }
+.ml-budget-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; margin: 0; }
 .ml-budget-list dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .ml-neg { color: var(--ml-neg); }
 .ml-pos { color: var(--ml-pos); }
@@ -110,5 +112,8 @@
 .ml-t-sat { fill: none; stroke: var(--ml-accent); stroke-width: 2.5; stroke-linejoin: round; }
 .ml-t-axis { stroke: var(--ml-ink); stroke-width: 1; }
 .ml-table { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; }
-.ml-table th, .ml-table td { text-align: end; padding: 0.15rem 0.5rem; border-block-end: 1px solid var(--wp-border); }
+.ml-table th, .ml-table td { text-align: end; padding: 0.15rem 0.35rem; border-block-end: 1px solid var(--wp-border); }
+/* Smaller heads, so that long words and the amounts fit side by side at 360 px. */
+.ml-table th { font-size: 0.85rem; }
+.ml-table th:first-child { white-space: nowrap; }
 .ml-table th:first-child, .ml-table td:first-child { text-align: start; }
