@@ -63,6 +63,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   let chosen: { seat: number; seq: number } | null = null;
   let lookFor: number | null = null;
   let me = HUMAN;
+  /** The start screen asked for another number of computer players than fit (2–6 seats): said once, until the first move. */
+  let clamped: { from: number; to: number } | null = null;
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status', 'data-testid': 'announcer' });
   const main = h('div', { class: 'cq', 'data-testid': 'card-quest' });
@@ -118,6 +120,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   /** Applies the person's action, lets the computer players answer, saves and re-renders. */
   function act(action: Action, seat: number = me): void {
     me = viewer();
+    clamped = null;
     const hint = seat === me ? currentHint() : null;
     const before = state.logSeq;
     const next = step(state, seat, action);
@@ -601,6 +604,9 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     );
     // A "Random" game names the worlds it drew (the start screen only said "Random").
     if (s.randomWorlds) out.push(h('p', { class: 'cq-worlds', 'data-testid': 'worlds' }, t('status.worlds', { worlds: s.worlds.map(worldName).join(t('r.separator')) })));
+    if (together(state)) out.push(seatsLine());
+    const note = clampedNote();
+    if (note) out.push(note);
     out.push(renderPlayers());
     const next = h('div', { class: 'cq-next', 'data-testid': 'next' }, h('p', { class: 'cq-next-text', tabindex: '-1' }, nextText()));
     const hint = currentHint();
@@ -714,6 +720,12 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     return box;
   }
 
+  /** How many sit at the table, people and computer players (several people; design § 10.5f). */
+  const seatsLine = () => h('p', { class: 'cq-worlds', 'data-testid': 'seats' }, t('status.seats', { people: peopleOf(state.settings), computers: state.settings.opponents }));
+
+  /** Never changes a number silently: the start screen's computer players were clamped to 2–6 seats. */
+  const clampedNote = () => (clamped ? h('p', { class: 'cq-hint', role: 'status', 'data-testid': 'clamped' }, t('status.clamped', clamped)) : null);
+
   /** Names before the deal (several people): as many as people, the last names of this device filled in. */
   function renderNames(): HTMLElement {
     const people = peopleOf(state.settings);
@@ -727,6 +739,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       const next = step(state, HUMAN, { a: 'start', settings: state.settings, names });
       if (!next) return;
       letGo();
+      clamped = null;
       state = advance(next);
       context.requestSave();
       render();
@@ -737,7 +750,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       { class: 'cq-names wp-stack', 'data-testid': 'names' },
       editor.el,
       h('p', { class: 'cq-muted' }, t('names.order')),
-      state.settings.opponents > 0 ? h('p', { 'data-testid': 'names-computers' }, t('names.computers', { n: state.settings.opponents })) : null,
+      seatsLine(),
+      clampedNote(),
       h('div', { class: 'cq-actions' }, deal)
     );
   }
@@ -1221,6 +1235,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     newGame(options: NewGameOptions) {
       state = started(options.seed, { ...readSettings(options.settings, options.difficulty, options.seed), coach: coachPreference() });
       letGo();
+      const asked = (options.settings as Record<string, unknown> | undefined)?.opponents;
+      clamped = typeof asked === 'number' && asked !== state.settings.opponents ? { from: asked, to: state.settings.opponents } : null;
       selected = null;
       mode = 'play';
       picked.clear();

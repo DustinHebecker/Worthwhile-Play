@@ -532,7 +532,11 @@ needs the device, but most decisions in other people's turns are *public* and do
   writes the log, and a new `logSeq` asks the table again, because people may want to answer the new card. The
   fighter is never in the question: when the order comes back to the fighter, the device goes back to them (one
   handover, like answering interference at a real table). Every person is listed even with nothing to play, so the
-  question leaks nothing about hands. With one person nothing changes: they are passed automatically when nothing is
+  question leaks nothing about hands; no name is ever greyed out. "Nobody" is the biggest button.
+- **How often the question comes.** At most once per change of the fight, and only when the order reaches a person.
+  Computer players' cards in a row come before one question, and whoever took the device plays as many cards as
+  they like before letting it be. With six people, a quiet fight costs one press ("Nobody"); each card played costs
+  one more question to those still to answer, which is the price of letting them answer it. With one person nothing changes: they are passed automatically when nothing is
   playable, as before.
 - **The table in the middle.** It is always on the page: round, worlds, all players (level, strength, number of cards,
   reputation, items laid out), the fight, what happened since, the log. Hand, own card details and private actions
@@ -544,7 +548,9 @@ needs the device, but most decisions in other people's turns are *public* and do
   `seenBy`/`revealedBy` ("since your last turn", reveals of traps and curses that hit them), so Ben sees Anna's curse
   on him when he next takes the device. `declined: { seats, seq }` is saved so a reload does not ask again.
 - **Set-up.** The start screen gets "People at this device" (1–6, default 1). "Computer players" now also allows
-  0, and is clamped to 1–5 with one person and to 6 seats in all. With one person the game is dealt at once as
+  0, and is clamped to 1–5 with one person and to 6 seats in all. A clamp is never silent: the names screen (or the
+  first screen alone) says "Computer players 5 → 2" until the first move. One line, "At the table: people 4 · computer
+  players 2", stands on the names screen and under the round. With one person the game is dealt at once as
   before. With several, a names screen comes first (`createPeopleEditor`, as many names as people, with the last
   names on this device already filled in, order = order at the table), then "Deal". The phase stays `setup` and is
   saved, so a reload comes back to the names. People sit first, computer players after them; who starts is drawn.

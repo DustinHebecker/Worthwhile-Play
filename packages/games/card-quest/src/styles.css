@@ -62,6 +62,8 @@
 .cq-table-turn > .wp-party__pass { margin: 0; }
 .cq-ask-names { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cq-ask-names button { flex: 1 1 8rem; min-height: 44px; font-weight: 700; overflow-wrap: anywhere; }
+/* "Nobody" is the biggest button: it is the usual answer. */
+.cq-table-turn [data-testid='ask-nobody'] { min-block-size: 3.5rem; font-size: 1.15rem; }
 .cq-names { max-width: 36rem; }
 /* The list is a grid item of the fieldset: without this its text fields keep their intrinsic width and overflow 360 px. */
 .cq-names .wp-party__people, .cq-names .wp-party__people > li { min-inline-size: 0; }
