@@ -1,7 +1,7 @@
 import { createRng } from '@wp/game-core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { allFound, choose, DEFAULT_KINDS, draw, isValidState, KINDS, looked, readChoices, readUsed, reveal, setup, start, swap, toggleFound, toggleKind, USED_MAX, visibleTo, WAYS, type Figure, type WhoState } from '../src/rules';
+import { allFound, choose, DEFAULT_KINDS, draw, isValidState, KINDS, looked, onward, passOn, readChoices, readUsed, reveal, setup, start, swap, toggleFound, toggleKind, USED_MAX, visibleTo, WAYS, type Figure, type WhoState } from '../src/rules';
 
 /** 20 figures of each kind, every second one easy. */
 const ALL: Figure[] = KINDS.flatMap((kind) => Array.from({ length: 20 }, (_, i) => ({ id: `${kind}-${i}`, name: `The ${kind} ${i}`, hint: i % 3 ? `hint ${i}` : '', kind, easy: i % 2 === 0 })));
@@ -46,7 +46,7 @@ describe('dealing', () => {
     fc.assert(fc.property(fc.nat(), fc.integer({ min: 2, max: 12 }), fc.subarray([...KINDS], { minLength: 1 }), fc.boolean(), fc.constantFrom(...WAYS), (seed, n, kinds, easy, way) => {
       const s = start(fresh(n, seed, { way, kinds, easy }), ALL);
       if (easy && kinds.length === 1 && n > 10) return void expect(s.phase).toBe('setup');
-      expect(s.phase).toBe('deal');
+      expect(s.phase).toBe(way === 'front' ? 'play' : 'deal');
       expect(s.seat).toBe(0);
       expect(new Set(ids(s)).size).toBe(n);
       expect(s.found).toEqual(people(n).map(() => false));
@@ -189,5 +189,38 @@ describe('isValidState', () => {
       expect(() => isValidState(junk)).not.toThrow();
       expect(() => isValidState({ ...good, [key]: junk })).not.toThrow();
     }));
+  });
+});
+
+describe('the phone on the forehead', () => {
+  const begin = (n = 4) => start(fresh(n, 7, { way: 'front', kinds: DEFAULT_KINDS, easy: false }), ALL);
+  it('needs no dealing, and goes from one to the next who is not guessed yet', () => {
+    let s = begin();
+    expect(s).toMatchObject({ phase: 'play', seat: 0, found: [false, false, false, false] });
+    s = passOn(s, false);
+    s = passOn(s, true);
+    expect(s).toMatchObject({ seat: 2, found: [false, true, false, false] });
+    s = passOn(passOn(s, true), false);
+    expect(s).toMatchObject({ seat: 0, found: [false, true, true, false] });
+    s = passOn(s, false);
+    expect(s.seat).toBe(3);
+    expect(isValidState(s)).toBe(true);
+    s = passOn(s, true);
+    expect([s.seat, onward(s)]).toEqual([0, 0]);
+    s = passOn(s, true);
+    expect(allFound(s)).toBe(true);
+    expect(reveal(passOn(begin(), false))).toMatchObject({ phase: 'reveal', seat: 0 });
+  });
+  it('gives another figure to the one whose turn it is, and to nobody else', () => {
+    const s = passOn(begin(), false);
+    const next = swap(s, ALL);
+    expect(next.figures.map((f, i) => f.id !== s.figures[i]!.id)).toEqual([false, true, false, false]);
+  });
+  it('is not mixed up with the other ways', () => {
+    const other = { ...begin(), way: 'guess' as const };
+    expect(passOn(other, true)).toBe(other);
+    expect(swap(other, ALL)).toBe(other);
+    expect(isValidState({ ...other, seat: 2 })).toBe(false);
+    expect(isValidState({ ...begin(), seat: 4 })).toBe(false);
   });
 });
