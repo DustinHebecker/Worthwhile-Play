@@ -71,6 +71,7 @@
     "packages/games/snow-glide/src/physics.ts",
     "packages/games/snow-glide/src/rules.ts",
     "packages/games/snow-glide/src/race.ts",
+    "packages/games/snow-glide/src/pace.ts",
     "packages/games/snow-glide/src/pilot.ts",
     "packages/games/snow-glide/src/setup.ts",
     "packages/games/snow-glide/src/touch.ts",

@@ -3,9 +3,9 @@ import { CanvasTexture, Group, Matrix4, Mesh, MeshBasicMaterial, SphereGeometry,
 import type { Look } from '@wp/scene3d/textures';
 import { FIGURES, type FigureId } from '../figures';
 import type { GearId } from '../gear';
-import { clamp, mix, wrap, type Vec3 } from '../math';
+import { clamp, G, mix, wrap, type Vec3 } from '../math';
 import type { Mountain } from '../mountain';
-import type { Body } from '../physics';
+import { loadAt, type Body } from '../physics';
 import { buildDoll } from './figure';
 
 export interface RiderLook {
@@ -120,7 +120,9 @@ export function createRider(m: Mountain, look: RiderLook, rolled: number, materi
       const swell = open * (2 - open);
       doll.wing.scale.set(0.3 + 0.7 * swell, 0.2 + 0.8 * swell, 0.12 + 0.88 * swell);
       doll.wing.rotation.z = (1 - swell) * 1.1 + (cur.wing ? -0.1 * pace : 0);
-      const press = cur.ground ? (pace > 0 ? 0.16 * pace : 0) + (cur.since < 14 ? 0.28 * (1 - cur.since / 14) : 0) : -0.05;
+      // Heavy in a hollow, light on a crest: where the legs can win speed shows on the figure itself.
+      const heavy = cur.ground ? clamp((loadAt(m, p, cur.v) / G - 1) * 0.14, -0.12, 0.2) : 0;
+      const press = cur.ground ? (pace > 0 ? 0.22 * pace : 0) + heavy + (cur.since < 14 ? 0.28 * (1 - cur.since / 14) : 0) : -0.05;
       squash += (press - squash) * soft(14);
       doll.body.scale.set(1 + squash * 0.45, 1 - squash, 1 + squash * 0.45);
       doll.body.rotation.z = cur.ground ? -0.12 - 0.22 * Math.max(0, pace) + 0.2 * Math.max(0, -pace) : 0.05;

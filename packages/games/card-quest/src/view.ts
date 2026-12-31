@@ -1,10 +1,11 @@
 import type { GameContext, GameInstance, GameResult, NewGameOptions } from '@wp/game-core';
+import { createHandover, createPeopleEditor, seatNames } from '@wp/party';
 import { announce, clear, h } from '@wp/ui';
 import { pictogram } from './art';
 import { illustration, illustrationsLoaded, loadIllustrations } from './illustrations';
 import { baseId, type MonsterCard } from './cards';
 import { cardBlunder, cardFlavour, cardName, cardRules, keyNumber, penaltyText } from './cardtext';
-import { HUMAN, advance, computerToAct } from './driver';
+import { HUMAN, advance, computerToAct, decline, due } from './driver';
 import {
   FLEE_TARGET,
   SELL_RATE,
@@ -14,16 +15,19 @@ import {
   fleeBonus,
   fleeTurn,
   heroParts,
+  isPerson,
   legalActions,
   monsterLoot,
   monsterStrength,
   newGame,
+  peopleOf,
   playerParts,
   step,
   sum,
   surplus,
   REP_MAX,
   tableStrength,
+  together,
   type Action,
   type Terms,
   type CardQuestState,
@@ -48,6 +52,21 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   let offerSeat = -1;
   const picked = new Set<string>();
   let finishedSent = false;
+  /*
+   * Several people at one device (design § 10.5f). `holder`: who said "I am …" last; never saved, so a reload, a
+   * pause or a page in the background starts at the handover again. `chosen`: who tapped their name at the fight
+   * question (valid while the fight is unchanged). `lookFor`: who wants to look at their cards before answering an
+   * offer. `me`: the seat whose private view is on the page — alone always the person, together the holder while a
+   * decision of theirs is due, otherwise nobody (−1: the table that everybody may see).
+   */
+  let holder: number | null = null;
+  let chosen: { seat: number; seq: number } | null = null;
+  let lookFor: number | null = null;
+  let me = HUMAN;
+  /** The start screen asked for another number of computer players than fit (2–6 seats): said once, until the first move. */
+  let clamped: { from: number; to: number } | null = null;
+  /** What was due at the last redraw (several people): when it changes, the page brings the new one into view. */
+  let shownDue = '';
 
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status', 'data-testid': 'announcer' });
   const main = h('div', { class: 'cq', 'data-testid': 'card-quest' });
@@ -61,25 +80,58 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   /** Deals a new game with the start-screen settings (ADR 0017); computer players who start move at once. */
   function started(seed: number, settings: Settings): CardQuestState {
+    // With several people the names come first (phase `setup`, saved); they deal with "Deal" (design § 10.5f).
+    if (peopleOf(settings) > 1) return newGame(seed, settings);
     return advance(step(newGame(seed, settings), HUMAN, { a: 'start', settings })!);
   }
 
+  /** Forgets who holds the device (after a reload, a pause, a new game). */
+  function letGo(): void {
+    shownDue = '';
+    holder = null;
+    chosen = null;
+    lookFor = null;
+  }
+
+  /** The seat whose private view may be on the page now (see `me`). */
+  function viewer(): number {
+    if (!together(state)) return HUMAN;
+    const d = due(state);
+    if (holder === null) return -1;
+    if (d.k === 'turn' || d.k === 'offer') return d.seat === holder ? holder : -1;
+    if (d.k === 'ask') return state.fight?.actor === holder && d.seats.includes(holder) ? holder : -1;
+    // The fighter who still holds the device rolls in private view; a helper's roll is the table's.
+    if (d.k === 'roll') return d.seat === holder ? holder : -1;
+    return -1;
+  }
+
+  /** "Since your last move" and reveals: per person with several people. */
+  const seenOf = (seat: number) => (together(state) ? (state.seenBy?.[seat] ?? 0) : state.seen);
+  const revealedOf = (seat: number) => (together(state) ? (state.revealedBy?.[seat] ?? 0) : (state.revealed ?? state.seen));
+
   /* ---------------------------------------------------------------- names */
 
-  const seatName = (seat: number) => (seat === HUMAN ? t('you') : t(`npc.${seat}`));
+  const seatName = (seat: number) => {
+    if (seat === me) return t('you');
+    if (isPerson(state, seat)) return state.names?.[seat] ?? t('you');
+    return t(`npc.${seat}`);
+  };
   const name = (card: string) => cardName(t, card);
 
   /* ---------------------------------------------------------------- acting */
 
   /** Applies the person's action, lets the computer players answer, saves and re-renders. */
-  function act(action: Action): void {
-    const hint = currentHint();
+  function act(action: Action, seat: number = me): void {
+    me = viewer();
+    clamped = null;
+    const hint = seat === me ? currentHint() : null;
     const before = state.logSeq;
-    const next = step(state, HUMAN, action);
+    const next = step(state, seat, action);
     if (!next) return;
     // A new choice of helper starts from the strongest again after anything but choosing.
     offerSeat = -1;
     next.seen = before;
+    if (next.seenBy) next.seenBy[seat] = before;
     if (hint && !next.hints.includes(hint)) next.hints.push(hint);
     state = advance(next);
     if (action.a !== 'equip' && action.a !== 'unequip' && action.a !== 'upgrade') selected = null;
@@ -104,17 +156,18 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     // A finished game shows its end (the log still tells what hit the person last).
     if (state.phase === 'over') return out;
     const firstSeq = state.logSeq - state.log.length;
-    const since = state.revealed ?? state.seen;
+    if (me < 0) return out;
+    const since = revealedOf(me);
     state.log.forEach((e, i) => {
       if (firstSeq + i < since) return;
-      const found = e.e === 'open' && e.seat === HUMAN && defOf(e.card).type !== 'monster';
-      const cursed = e.e === 'curse' && e.target === HUMAN;
+      const found = e.e === 'open' && e.seat === me && defOf(e.card).type !== 'monster';
+      const cursed = e.e === 'curse' && e.target === me;
       if (!found && !cursed) return;
       const lines: string[] = [];
       let j = i + 1;
       for (; j < state.log.length; j++) {
         const f = state.log[j]!;
-        if (f.e !== 'penalty' || f.seat !== HUMAN) break;
+        if (f.e !== 'penalty' || f.seat !== me) break;
         lines.push(eventText(f));
       }
       if (found && defOf(e.card).type !== 'curse') lines.push(t('reveal.toHand'));
@@ -150,7 +203,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   /** "Continue" after a reveal: acknowledged in the save; a held-down Enter (key repeat) does not skip it. */
   function continueButton(end: number): HTMLElement {
     const b = button(t('btn.continue'), () => {
-      state = { ...state, revealed: end };
+      state = state.revealedBy ? { ...state, revealedBy: state.revealedBy.map((v, i) => (i === me ? end : v)) } : { ...state, revealed: end };
       context.requestSave();
       render();
     }, { primary: true, testid: 'reveal-continue' });
@@ -163,14 +216,17 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   function finishIfOver(): void {
     if (state.phase !== 'over' || finishedSent) return;
     finishedSent = true;
-    const human = state.winners.includes(HUMAN);
+    // With several people: "won" if a person won alone, "draw" if a person shares the win (design § 10.5f).
+    const people = state.players.flatMap((p, seat) => (p.personality === null ? [seat] : []));
+    const human = state.winners.some((w) => people.includes(w));
     const outcome: GameResult['outcome'] = human ? (state.winners.length > 1 ? 'draw' : 'won') : 'lost';
-    context.finished({ outcome, stats: { rounds: state.round, level: (state.players[HUMAN] as Player).level } });
+    context.finished({ outcome, stats: { rounds: state.round, level: Math.max(...people.map((seat) => (state.players[seat] as Player).level)) } });
   }
 
   /* ---------------------------------------------------------------- texts */
 
   function nextText(): string {
+    if (me < 0 && state.phase !== 'over') return tableText();
     if (pendingReveals().length > 0) return t('next.reveal');
     switch (state.phase) {
       case 'setup': // Unreachable: the view deals at once (ADR 0017); kept for the type.
@@ -180,20 +236,20 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
         return t('next.after');
       case 'fight': {
         const offer = state.fight?.offer;
-        if (offer && offer.to === HUMAN) {
+        if (offer && offer.to === me) {
           const from = seatName(state.active);
           if (offer.terms.t === 'free') return t('offer.you.free', { name: from });
           if (offer.terms.t === 'stay') return t('offer.you.stay', { name: from, card: name(offer.terms.card) });
           return t('offer.you.help', { name: from, terms: termsOf(offer.terms) });
         }
-        if (state.active === HUMAN) return t(someoneInterfered() ? 'next.fight.youAgain' : 'next.fight.you');
+        if (state.active === me) return t(someoneInterfered() ? 'next.fight.youAgain' : 'next.fight.you');
         return t('next.fight.react', { name: seatName(state.active) });
       }
       case 'flee': {
         // The helper flees after the fighter (owner 2026-10-27); the texts say whose roll it is.
-        const helping = fleeTurn(state).seat === HUMAN && state.active !== HUMAN;
+        const helping = fleeTurn(state).seat === me && state.active !== me;
         if (currentMonsterNoFlee()) return t(helping ? 'next.flee.helper.none' : 'next.flee.none');
-        return t(helping ? 'next.flee.helper' : 'next.flee', { need: Math.max(1, FLEE_TARGET - fleeBonus(state, HUMAN) - fleeMod()) });
+        return t(helping ? 'next.flee.helper' : 'next.flee', { need: Math.max(1, FLEE_TARGET - fleeBonus(state, me) - fleeMod()) });
       }
       case 'end': {
         const n = surplus(state);
@@ -204,11 +260,42 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       }
       case 'over': {
         if (state.winners.length > 1) return t('next.over.shared', { names: state.winners.map(seatName).join(t('r.separator')) });
-        if (state.winners[0] === HUMAN) return t('next.over.won', { target: state.settings.target });
+        if (state.winners[0] === me) return t('next.over.won', { target: state.settings.target });
         return t('next.over.lost', { name: seatName(state.winners[0] ?? 1) });
       }
     }
   }
+
+  /** What the table sees while nobody's private view is on the page (several people, design § 10.5f). */
+  function tableText(): string {
+    const d = due(state);
+    const fighter = seatName(state.active);
+    switch (d.k) {
+      case 'turn':
+        return t(state.phase === 'fight' ? 'pass.fight' : 'pass.turn', { name: seatName(d.seat) });
+      case 'ask':
+        return chosenNow() === d.seats[0] ? t('pass.react', { name: seatName(d.seats[0]!) }) : t('ask.text', { name: fighter });
+      case 'offer': {
+        if (lookFor === d.seat) return t('pass.look', { name: seatName(d.seat) });
+        const offer = state.fight!.offer!;
+        const to = seatName(d.seat);
+        if (offer.terms.t === 'free') return t('offer.other.free', { name: fighter, to });
+        if (offer.terms.t === 'stay') return t('offer.other.stay', { name: fighter, to, card: name(offer.terms.card) });
+        return t('offer.other.help', { name: fighter, to, terms: termsOf(offer.terms) });
+      }
+      case 'roll': {
+        const helping = d.seat !== state.active;
+        const params = { name: seatName(d.seat), need: Math.max(1, FLEE_TARGET - fleeBonus(state, d.seat) - fleeMod()) };
+        if (currentMonsterNoFlee()) return t(helping ? 'next.flee.other.helper.none' : 'next.flee.other.none', params);
+        return t(helping ? 'next.flee.other.helper' : 'next.flee.other', params);
+      }
+      case 'none':
+        return '';
+    }
+  }
+
+  /** The person who tapped their name at the fight question, while the fight is as it was then. */
+  const chosenNow = (): number | null => (chosen && chosen.seq === state.logSeq ? chosen.seat : null);
 
   const someoneInterfered = () => (state.fight?.against.length ?? 0) > 0 || (state.fight?.monsters.some((m) => m.boosters.length > 0) ?? false) || (state.fight?.monsters.length ?? 0) > 1;
 
@@ -227,7 +314,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   const newEvents = (): LogEvent[] => {
     const firstSeq = state.logSeq - state.log.length;
-    return state.log.filter((_, i) => firstSeq + i >= state.seen);
+    const since = me < 0 ? state.seen : seenOf(me);
+    return state.log.filter((_, i) => firstSeq + i >= since);
   };
 
   /** Whether every penalty line that followed this failed flee in the log actually took something. */
@@ -265,8 +353,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
    * (`.toYou`, no {to}), or two computer players (the plain key). The verbs agree in every language that way.
    */
   function dealLine(key: string, seat: number, to: number, params: Record<string, string | number> = {}): string {
-    if (seat === HUMAN) return t(`${key}.you`, { to: seatName(to), ...params });
-    if (to === HUMAN) return t(`${key}.toYou`, { name: seatName(seat), ...params });
+    if (seat === me) return t(`${key}.you`, { to: seatName(to), ...params });
+    if (to === me) return t(`${key}.toYou`, { name: seatName(seat), ...params });
     return t(key, { name: seatName(seat), to: seatName(to), ...params });
   }
 
@@ -290,17 +378,17 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       case 'escape':
         return t('log.escape', { name: n(e.seat), card: name(e.card) });
       case 'curse':
-        if (e.target === HUMAN) return t('log.curse.toYou', { name: n(e.seat), card: name(e.card) });
+        if (e.target === me) return t('log.curse.toYou', { name: n(e.seat), card: name(e.card) });
         return t('log.curse', { name: n(e.seat), card: name(e.card), target: n(e.target) });
       case 'won':
         return t('log.won', { name: n(e.seat), levels: e.levels, loot: e.loot });
       case 'lost':
         if (e.helper === undefined) return t('log.lost', { name: n(e.seat) });
-        return e.helper === HUMAN ? t('log.lost.helper.you', { name: n(e.seat) }) : t('log.lost.helper', { name: n(e.seat), helper: n(e.helper) });
+        return e.helper === me ? t('log.lost.helper.you', { name: n(e.seat) }) : t('log.lost.helper', { name: n(e.seat), helper: n(e.helper) });
       case 'flee': {
         const line = t(e.ok ? 'log.flee.ok' : 'log.flee.fail', { name: n(e.seat), roll: e.roll, total: e.total, monster: name(e.monster) });
         // The sentence speaks to the person ("you …"): only for their own loss, and only when the Blunder fully hit.
-        const blunder = !e.ok && e.seat === HUMAN && blunderHit(e) ? cardBlunder(t, e.monster) : '';
+        const blunder = !e.ok && e.seat === me && blunderHit(e) ? cardBlunder(t, e.monster) : '';
         return blunder ? `${line} ${blunder}` : line;
       }
       case 'penalty':
@@ -329,7 +417,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       case 'upgrade':
         return t('log.upgrade', { name: n(e.seat), card: name(e.card), item: name(e.item) });
       case 'give':
-        if (e.to === HUMAN) return t('log.give.toYou', { name: n(e.seat), n: e.count });
+        if (e.to === me) return t('log.give.toYou', { name: n(e.seat), n: e.count });
         return t('log.give', { name: n(e.seat), n: e.count, to: n(e.to) });
       case 'offer':
         if (e.t === 'stay') return dealLine('log.offer.stay', e.seat, e.to, { card: e.card ? name(e.card) : '' });
@@ -359,12 +447,12 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   /** The coach hint for the current situation (shown once each, design § 7.1), or null. */
   function currentHint(): string | null {
-    if (!state.settings.coach || state.phase === 'setup' || state.phase === 'over') return null;
-    const me = state.players[HUMAN] as Player;
+    if (!state.settings.coach || state.phase === 'setup' || state.phase === 'over' || me < 0) return null;
+    const self = state.players[me] as Player;
     const fresh = (id: string) => !state.hints.includes(id);
-    const has = (type: string) => me.hand.some((c) => defOf(c).type === type);
-    const myTurn = state.active === HUMAN;
-    if (state.phase === 'fight' && state.fight?.offer?.to === HUMAN && fresh('offer')) return 'offer';
+    const has = (type: string) => self.hand.some((c) => defOf(c).type === type);
+    const myTurn = state.active === me;
+    if (state.phase === 'fight' && state.fight?.offer?.to === me && fresh('offer')) return 'offer';
     if (myTurn && state.phase === 'fight' && fresh('fight')) return 'fight';
     if (myTurn && state.phase === 'fight' && !state.fight?.offer && fightTotals(state).hero <= fightTotals(state).monsters && fresh('help')) return 'help';
     if (!myTurn && state.phase === 'fight' && fresh('react')) return 'react';
@@ -374,7 +462,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     if (myTurn && (state.phase === 'prepare' || state.phase === 'after' || state.phase === 'end')) {
       if (has('item') && fresh('items')) return 'items';
       if (has('curse') && fresh('curse')) return 'curse';
-      if (legalActions(state, HUMAN).some((a) => a.a === 'sell') && fresh('sell')) return 'sell';
+      if (legalActions(state, me).some((a) => a.a === 'sell') && fresh('sell')) return 'sell';
     }
     return null;
   }
@@ -388,7 +476,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
    * itself is entered only by "End turn": until then the person may still equip, play and sell (like the classic rules).
    */
   function syncMode(): void {
-    if (mode === 'give' && !(state.phase === 'end' && actorOf(state) === HUMAN && surplus(state) > 0)) {
+    if (mode === 'give' && !(state.phase === 'end' && actorOf(state) === me && surplus(state) > 0)) {
       mode = 'play';
       picked.clear();
     }
@@ -424,6 +512,10 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   }
 
   function render(): void {
+    me = viewer();
+    // Once the table is on the page the device lies in the middle: the next private decision starts at the handover,
+    // even for the same person (their cards must not come back without "I am …").
+    if (me < 0) holder = null;
     ensurePictures();
     syncMode();
     const focusKey = keyOf(document.activeElement && root.contains(document.activeElement) ? document.activeElement : null);
@@ -432,7 +524,10 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     // Phase and seat on turn, for tests and styling (public information only).
     main.dataset.phase = state.phase;
     main.dataset.active = String(state.active);
+    // Whose private view is on the page: "private" (alone always) or "table" (several people, nobody's cards).
+    main.dataset.view = me < 0 ? 'table' : 'private';
     main.append(...renderPlay());
+    if ((together(state) || state.phase === 'setup') && bringDueIntoView()) return;
     if (!focusKey) return;
     // Keep focus on the same control; if it is gone (the step moved on), go to the next main action or its text.
     const same = main.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`);
@@ -441,6 +536,36 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       main.querySelector<HTMLElement>('.cq-actions button.primary:not([disabled])') ??
       main.querySelector<HTMLElement>('.cq-next-text');
     (same ?? fallback)?.focus();
+  }
+
+  /**
+   * Several people (design § 10.5f): with six seats the players alone fill a phone screen, so whoever takes the device
+   * would see nothing to do. When whose move it is or what is asked changes (deal, "I am …", a reveal, "Continue", the
+   * table's turn, giving cards away), the control that is due comes into view and gets the focus; no smooth scrolling
+   * for people who asked for reduced motion. One person alone keeps today's behaviour.
+   */
+  function bringDueIntoView(): boolean {
+    if (!together(state) || state.phase === 'over') return false;
+    const d = due(state);
+    const key = [state.phase, d.k, 'seat' in d ? d.seat : (d.k === 'ask' ? d.seats.join() : ''), me, pendingReveals().length, mode, chosenNow(), lookFor].join('|');
+    if (key === shownDue) return false;
+    shownDue = key;
+    const pick = (sel: string) => main.querySelector<HTMLElement>(sel);
+    let target: HTMLElement | null;
+    let block: ScrollLogicalPosition = 'center';
+    if (state.phase === 'setup') target = pick('[data-testid="deal"]');
+    else if (pick('[data-testid="reveal-continue"]')) target = pick('[data-testid="reveal-continue"]');
+    else if (me < 0) target = pick('[data-testid="i-am"]') ?? pick('[data-testid="table-turn"]');
+    else if (mode === 'give') {
+      // The cards to choose are below the actions: the actions at the top, the hand under them.
+      target = pick('[data-testid="actions"]');
+      block = 'start';
+    } else target = pick('.cq-actions button.primary:not([disabled])') ?? pick('.cq-next-text');
+    if (!target) return false;
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView?.({ block, behavior: reduced ? 'auto' : 'smooth' });
+    (target.matches('button, [tabindex]') ? target : target.querySelector<HTMLElement>('button:not([disabled])') ?? target).focus({ preventScroll: true });
+    return true;
   }
 
   /** The card's picture: its illustration (small in tiles), or the pictogram for cards without one. */
@@ -501,6 +626,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   /* ---------------------------------------------------------------- play screen */
 
   function renderPlay(): HTMLElement[] {
+    if (state.phase === 'setup') return [renderNames()];
     const out: HTMLElement[] = [];
     const s = state.settings;
     out.push(
@@ -512,14 +638,25 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     );
     // A "Random" game names the worlds it drew (the start screen only said "Random").
     if (s.randomWorlds) out.push(h('p', { class: 'cq-worlds', 'data-testid': 'worlds' }, t('status.worlds', { worlds: s.worlds.map(worldName).join(t('r.separator')) })));
+    if (together(state)) out.push(seatsLine());
+    const note = clampedNote();
+    if (note) out.push(note);
     out.push(renderPlayers());
     const next = h('div', { class: 'cq-next', 'data-testid': 'next' }, h('p', { class: 'cq-next-text', tabindex: '-1' }, nextText()));
     const hint = currentHint();
     if (hint) next.append(h('p', { class: 'cq-hint', 'data-testid': 'hint' }, t(`hint.${hint}`)));
     out.push(next);
-    const recent = newEvents().filter((e) => e.e !== 'turn' || e.seat !== HUMAN);
+    const recent = newEvents().filter((e) => e.e !== 'turn' || e.seat !== me);
     if (recent.length > 0 && state.phase !== 'over') {
-      out.push(h('section', { class: 'cq-recent', 'aria-labelledby': 'cq-recent-title' }, h('h3', { id: 'cq-recent-title' }, t('log.new')), h('ul', {}, ...recent.slice(-12).map((e) => h('li', {}, eventText(e))))));
+      out.push(h('section', { class: 'cq-recent', 'aria-labelledby': 'cq-recent-title' }, h('h3', { id: 'cq-recent-title' }, t(me < 0 ? 'log.new.table' : 'log.new')), h('ul', {}, ...recent.slice(-12).map((e) => h('li', {}, eventText(e))))));
+    }
+    // Several people and nobody's decision in private: the table that everybody may see (design § 10.5f).
+    if (me < 0) {
+      if (state.fight) out.push(renderFight());
+      out.push(renderTableTurn());
+      out.push(renderLog());
+      out.push(renderCoachToggle());
+      return out;
     }
     // While a card is revealed, only the reveal and the log: the hand, the actions and the coach switch wait.
     if (pendingReveals().length > 0) {
@@ -534,6 +671,120 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     out.push(renderLog());
     out.push(renderCoachToggle());
     return out;
+  }
+
+  /* ---------------------------------------------------------------- several people (design § 10.5f) */
+
+  /** Hands the device to `seat`: nothing of theirs is on the page until they say "I am …". */
+  function handover(seat: number): HTMLElement {
+    return createHandover({
+      t,
+      name: seatName(seat),
+      open: () => {
+        holder = seat;
+        lookFor = null;
+        render();
+      }
+    });
+  }
+
+  /** What the table does while nobody's private view is on the page: a handover, the fight question, an offer, a roll. */
+  function renderTableTurn(): HTMLElement {
+    const box = h('div', { class: 'cq-actions cq-table-turn', 'data-testid': 'table-turn' });
+    const d = due(state);
+    switch (d.k) {
+      case 'turn':
+        box.append(handover(d.seat));
+        break;
+      case 'ask': {
+        const first = d.seats[0]!;
+        if (chosenNow() === first) {
+          box.append(handover(first));
+          break;
+        }
+        chosen = null;
+        const names = h('div', { class: 'cq-ask-names', role: 'group', 'aria-label': t('ask.label') });
+        for (const seat of d.seats) {
+          names.append(button(seatName(seat), () => {
+            chosen = { seat, seq: state.logSeq };
+            const others = d.seats.filter((x) => x !== seat);
+            if (others.length > 0) state = decline(state, others);
+            if (chosen.seq !== state.logSeq) chosen = null;
+            context.requestSave();
+            render();
+            finishIfOver();
+          }, { testid: `ask-${seat}` }));
+        }
+        box.append(
+          h('p', { class: 'cq-muted' }, t('ask.label')),
+          names,
+          button(t('ask.nobody'), () => {
+            state = decline(state, d.seats);
+            context.requestSave();
+            render();
+            announce(live, [...newEvents().slice(-6).map(eventText), nextText()].join(' '));
+            finishIfOver();
+          }, { primary: true, testid: 'ask-nobody' })
+        );
+        break;
+      }
+      case 'offer':
+        if (lookFor === d.seat) {
+          box.append(handover(d.seat));
+          break;
+        }
+        box.append(
+          h('p', { class: 'cq-offer-text', 'data-testid': 'offer-text' }, nextText()),
+          button(t('btn.accept'), () => act({ a: 'accept' }, d.seat), { primary: true, testid: 'accept' }),
+          button(t('btn.decline'), () => act({ a: 'decline' }, d.seat), { primary: true, testid: 'decline' }),
+          button(t('offer.look', { name: seatName(d.seat) }), () => {
+            lookFor = d.seat;
+            render();
+          }, { testid: 'offer-look' })
+        );
+        break;
+      case 'roll':
+        box.append(button(t(currentMonsterNoFlee() ? 'btn.blunder.for' : 'btn.roll.for', { name: seatName(d.seat) }), () => act({ a: 'roll' }, d.seat), { primary: true, testid: 'roll' }));
+        break;
+      case 'none':
+        break;
+    }
+    return box;
+  }
+
+  /** How many sit at the table, people and computer players (several people; design § 10.5f). */
+  const seatsLine = () => h('p', { class: 'cq-worlds', 'data-testid': 'seats' }, t('status.seats', { people: peopleOf(state.settings), computers: state.settings.opponents }));
+
+  /** Never changes a number silently: the start screen's computer players were clamped to 2–6 seats. */
+  const clampedNote = () => (clamped ? h('p', { class: 'cq-hint', role: 'status', 'data-testid': 'clamped' }, t('status.clamped', clamped)) : null);
+
+  /** Names before the deal (several people): as many as people, the last names of this device filled in. */
+  function renderNames(): HTMLElement {
+    const people = peopleOf(state.settings);
+    const editor = createPeopleEditor({ t, min: people, max: people, names: context.people?.get(), change: () => {} });
+    const deal = button(t('names.deal'), () => {
+      const names = seatNames(editor.names(), people, people, (n) => t('party.player', { n }));
+      // Keep the other names of this device for games with more people.
+      const known = context.people?.get();
+      const rest = Array.isArray(known) ? known.filter((n): n is string => typeof n === 'string' && !names.includes(n)) : [];
+      context.people?.set([...names, ...rest].slice(0, 6));
+      const next = step(state, HUMAN, { a: 'start', settings: state.settings, names });
+      if (!next) return;
+      letGo();
+      clamped = null;
+      state = advance(next);
+      context.requestSave();
+      render();
+    }, { primary: true, testid: 'deal' });
+    return h(
+      'section',
+      { class: 'cq-names wp-stack', 'data-testid': 'names' },
+      editor.el,
+      h('p', { class: 'cq-muted' }, t('names.order')),
+      seatsLine(),
+      clampedNote(),
+      h('div', { class: 'cq-actions' }, deal)
+    );
   }
 
   function strengthOf(seat: number): number {
@@ -584,7 +835,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     const fight = state.fight!;
     const totals = fightTotals(state);
     const hero = seatName(state.active);
-    const mine = state.active === HUMAN;
+    const mine = state.active === me;
     const win = totals.hero > totals.monsters;
     const verdict = mine ? t(win ? 'fight.verdict.win' : 'fight.verdict.lose') : t(win ? 'fight.verdict.other.win' : 'fight.verdict.other.lose', { name: hero });
     // Hero against monsters side by side, each number under its label (owner UX review 2026-12-22).
@@ -635,8 +886,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   /** The fighter's offers (design § 5.6): one player and one of the fixed terms, then "Make the offer". */
   function renderHelpForm(): HTMLElement | null {
     const fight = state.fight;
-    if (!fight || state.phase !== 'fight' || state.active !== HUMAN || actorOf(state) !== HUMAN || fight.offer) return null;
-    const offers = legalActions(state, HUMAN).filter((a): a is Extract<Action, { a: 'offer' }> => a.a === 'offer');
+    if (!fight || state.phase !== 'fight' || state.active !== me || actorOf(state) !== me || fight.offer) return null;
+    const offers = legalActions(state, me).filter((a): a is Extract<Action, { a: 'offer' }> => a.a === 'offer');
     if (offers.length === 0) return null;
     // Strongest possible helper first (ties: seat order).
     const seats = [...new Set(offers.map((o) => o.to))].sort((a, b) => tableStrength(state, b) - tableStrength(state, a) || a - b);
@@ -671,7 +922,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   function renderActions(): HTMLElement {
     const bar = h('div', { class: 'cq-actions', 'data-testid': 'actions' });
     const actor = actorOf(state);
-    const calm = state.active === HUMAN && (state.phase === 'prepare' || state.phase === 'after' || state.phase === 'end');
+    const calm = state.active === me && (state.phase === 'prepare' || state.phase === 'after' || state.phase === 'end');
     if (mode === 'sell') {
       const { total, levels } = sellValue();
       bar.append(
@@ -685,7 +936,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       );
       return bar;
     }
-    if (state.phase === 'over' || actor !== HUMAN) return bar;
+    if (state.phase === 'over' || actor !== me) return bar;
     switch (state.phase) {
       case 'prepare':
         bar.append(button(t('btn.open'), () => act({ a: 'open' }), { primary: true, testid: 'open' }));
@@ -703,7 +954,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
           );
           break;
         }
-        bar.append(button(t(state.active === HUMAN ? 'btn.fight' : 'btn.letBe'), () => act({ a: 'pass' }), { primary: true, testid: 'pass' }));
+        bar.append(button(t(state.active === me ? 'btn.fight' : 'btn.letBe'), () => act({ a: 'pass' }), { primary: true, testid: 'pass' }));
         break;
       case 'flee':
         bar.append(button(t(currentMonsterNoFlee() ? 'btn.blunder' : 'btn.roll'), () => act({ a: 'roll' }), { primary: true, testid: 'roll' }));
@@ -735,7 +986,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
         break;
       }
     }
-    if (calm && legalActions(state, HUMAN).some((a) => a.a === 'sell') && mode === 'play') {
+    if (calm && legalActions(state, me).some((a) => a.a === 'sell') && mode === 'play') {
       bar.append(
         button(t('btn.sellMode'), () => {
           mode = 'sell';
@@ -749,18 +1000,18 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   }
 
   function sellValue(): { total: number; levels: number } {
-    const me = state.players[HUMAN] as Player;
-    const extra = me.professions.reduce((a, p) => a + ((defOf(p) as { sell?: number }).sell ?? 0), 0);
+    const self = state.players[me] as Player;
+    const extra = self.professions.reduce((a, p) => a + ((defOf(p) as { sell?: number }).sell ?? 0), 0);
     const total = [...picked].reduce((a, c) => a + ((defOf(c) as { value?: number }).value ?? 0) + extra, 0);
-    return { total, levels: Math.max(0, Math.min(Math.floor(total / SELL_RATE), state.settings.target - 1 - me.level)) };
+    return { total, levels: Math.max(0, Math.min(Math.floor(total / SELL_RATE), state.settings.target - 1 - self.level)) };
   }
 
-  const sellLegal = () => picked.size > 0 && step(state, HUMAN, { a: 'sell', cards: [...picked] }) !== null;
+  const sellLegal = () => picked.size > 0 && step(state, me, { a: 'sell', cards: [...picked] }) !== null;
 
   /** Legal actions of the person that involve `card`. */
   function actionsFor(card: string): { label: string; action: Action; testid: string }[] {
     const out: { label: string; action: Action; testid: string }[] = [];
-    for (const a of legalActions(state, HUMAN)) {
+    for (const a of legalActions(state, me)) {
       switch (a.a) {
         case 'equip':
           if (a.card === card) out.push({ label: t('act.equip'), action: a, testid: 'act-equip' });
@@ -796,7 +1047,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
               ? t('act.escape')
               : a.side === 'monster'
                 ? t('act.monster')
-                : state.active === HUMAN
+                : state.active === me
                   ? t('act.hero.you')
                   : t('act.hero.other', { name: seatName(state.active) });
           out.push({ label, action: a, testid: `act-oneshot-${a.side}` });
@@ -834,9 +1085,9 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   /** Whether a card can be picked in the current give-away or sell mode. */
   function pickable(card: string): boolean {
-    const me = state.players[HUMAN] as Player;
-    if (mode === 'give') return me.hand.includes(card);
-    if (mode === 'sell') return ['item', 'oneshot'].includes(defOf(card).type) && (me.hand.includes(card) || me.pack.includes(card) || me.equipped.includes(card));
+    const self = state.players[me] as Player;
+    if (mode === 'give') return self.hand.includes(card);
+    if (mode === 'sell') return ['item', 'oneshot'].includes(defOf(card).type) && (self.hand.includes(card) || self.pack.includes(card) || self.equipped.includes(card));
     return false;
   }
 
@@ -855,9 +1106,9 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       focusCard(card);
     }, { testid: 'detail-close' });
     const big = bigPic(card);
-    const me = state.players[HUMAN] as Player;
-    const onItem = me.upgrades.find((u) => u.card === card)?.item;
-    const ups = upgradesOf(me, card);
+    const self = state.players[me] as Player;
+    const onItem = self.upgrades.find((u) => u.card === card)?.item;
+    const ups = upgradesOf(self, card);
     return h(
       'section',
       { class: 'cq-detail', id: 'cq-detail', 'data-card': card, 'data-type': defOf(card).type, tabindex: '-1', 'data-testid': 'detail', 'aria-labelledby': 'cq-detail-title' },
@@ -874,18 +1125,18 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
         'div',
         { class: 'cq-detail-actions' },
         ...actions.map((a) => button(a.label, () => (a.action ? act(a.action) : toggle(card)), { primary: true, testid: a.testid, key: `${a.testid}-${card}` })),
-        actions.length === 0 && mode === 'play' && (state.players[HUMAN] as Player).hand.includes(card) ? h('p', { class: 'cq-muted' }, why(card)) : null,
+        actions.length === 0 && mode === 'play' && (state.players[me] as Player).hand.includes(card) ? h('p', { class: 'cq-muted' }, why(card)) : null,
         close
       )
     );
   }
 
   function renderHand(): HTMLElement {
-    const me = state.players[HUMAN] as Player;
-    const legal = legalActions(state, HUMAN);
+    const self = state.players[me] as Player;
+    const legal = legalActions(state, me);
     const playable = (c: string) => legal.some((a) => ('card' in a && a.card === c) || (a.a === 'reinforce' && a.monster === c));
     const grid = h('div', { class: 'cq-grid', role: 'group', 'aria-labelledby': 'cq-hand-title' });
-    for (const c of me.hand) {
+    for (const c of self.hand) {
       grid.append(
         pickOrTile(c, 'hand', {
           pressed: mode === 'play' ? selected === c : undefined,
@@ -896,10 +1147,10 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     const section = h(
       'section',
       { class: 'cq-hand', 'data-testid': 'hand' },
-      h('h3', { id: 'cq-hand-title' }, t('hand.title', { n: me.hand.length })),
-      me.hand.length === 0 ? h('p', { class: 'cq-muted' }, t('hand.empty')) : grid
+      h('h3', { id: 'cq-hand-title' }, t('hand.title', { n: self.hand.length })),
+      self.hand.length === 0 ? h('p', { class: 'cq-muted' }, t('hand.empty')) : grid
     );
-    if (selected && (isVisible(selected) || me.origins.includes(selected) || me.professions.includes(selected) || me.doubles.includes(selected))) {
+    if (selected && (isVisible(selected) || self.origins.includes(selected) || self.professions.includes(selected) || self.doubles.includes(selected))) {
       section.append(renderDetail(selected));
     } else if (selected && !isVisible(selected)) selected = null;
     return section;
@@ -907,8 +1158,8 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
 
   const isInFight = (card: string) => state.fight?.monsters.some((m) => m.card === card) ?? false;
   const isVisible = (card: string) => {
-    const me = state.players[HUMAN] as Player;
-    return me.hand.includes(card) || me.equipped.includes(card) || me.pack.includes(card) || me.upgrades.some((u) => u.card === card) || isInFight(card);
+    const self = state.players[me] as Player;
+    return self.hand.includes(card) || self.equipped.includes(card) || self.pack.includes(card) || self.upgrades.some((u) => u.card === card) || isInFight(card);
   };
 
   function toggle(card: string): void {
@@ -946,18 +1197,18 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   }
 
   function renderMine(): HTMLElement {
-    const me = state.players[HUMAN] as Player;
+    const self = state.players[me] as Player;
     const tiles = (cards: string[], prefix: string) => h('div', { class: 'cq-grid' }, ...cards.map((c) => stack(c, prefix)));
-    const character = [...me.origins, ...me.professions, ...me.doubles];
+    const character = [...self.origins, ...self.professions, ...self.doubles];
     return h(
       'section',
       { class: 'cq-mine', 'data-testid': 'mine', 'aria-labelledby': 'cq-mine-title' },
       h('h3', { id: 'cq-mine-title' }, t('mine.title')),
-      me.equipped.length > 0 ? tiles(me.equipped, 'eq') : h('p', { class: 'cq-muted' }, t('table.nothing')),
+      self.equipped.length > 0 ? tiles(self.equipped, 'eq') : h('p', { class: 'cq-muted' }, t('table.nothing')),
       h('h4', {}, t('mine.character')),
       character.length > 0 ? tiles(character, 'ch') : h('p', { class: 'cq-muted' }, t('mine.none')),
-      me.pack.length > 0 ? h('h4', {}, t('mine.pack')) : null,
-      me.pack.length > 0 ? tiles(me.pack, 'pack') : null
+      self.pack.length > 0 ? h('h4', {}, t('mine.pack')) : null,
+      self.pack.length > 0 ? tiles(self.pack, 'pack') : null
     );
   }
 
@@ -973,7 +1224,7 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
    * shows the total bonus and its parts, the upgrades hang below it as their own small tiles that open their detail.
    */
   function stack(card: string, prefix: string): HTMLElement {
-    const ups = upgradesOf(state.players[HUMAN] as Player, card);
+    const ups = upgradesOf(state.players[me] as Player, card);
     if (ups.length === 0) return pickOrTile(card, prefix);
     return h(
       'div',
@@ -1014,6 +1265,9 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
   return {
     newGame(options: NewGameOptions) {
       state = started(options.seed, { ...readSettings(options.settings, options.difficulty, options.seed), coach: coachPreference() });
+      letGo();
+      const asked = (options.settings as Record<string, unknown> | undefined)?.opponents;
+      clamped = typeof asked === 'number' && asked !== state.settings.opponents ? { from: asked, to: state.settings.opponents } : null;
       selected = null;
       mode = 'play';
       picked.clear();
@@ -1023,12 +1277,13 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
     restore(saved) {
       // Saves from before the start screen (ADR 0017) may still be in the game's own setup: deal with its settings.
       state = saved.phase === 'setup' ? started(saved.seed, saved.settings) : saved;
+      letGo();
       selected = null;
       mode = 'play';
       picked.clear();
       finishedSent = state.phase === 'over';
       render();
-      if (saved.phase === 'setup') context.requestSave();
+      if (saved.phase === 'setup' && state.phase !== 'setup') context.requestSave();
       // Saves are written after the computer players moved; an older save may still owe their moves.
       if (computerToAct(state)) {
         state = advance(state);
@@ -1038,10 +1293,17 @@ export function createCardQuest(context: GameContext): GameInstance<CardQuestSta
       }
     },
     serialize: () => JSON.parse(JSON.stringify(state)) as CardQuestState,
-    pause() {},
+    pause() {
+      // Several people: whoever held the device lets go; the next decision starts at the handover (ADR 0025).
+      if (!together(state) || holder === null) return;
+      letGo();
+      selected = null;
+      render();
+    },
     resume() {},
     reset() {
       state = started(state.seed, { ...state.settings, worlds: [...state.settings.worlds] });
+      letGo();
       selected = null;
       mode = 'play';
       picked.clear();
