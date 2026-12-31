@@ -132,3 +132,11 @@ describe('the handover', () => {
     expect(open).toHaveBeenCalledOnce();
   });
 });
+
+describe('names nobody typed', () => {
+  it('are shown as empty seats, wherever they stood', () => {
+    const people = createPeopleEditor({ t, min: 2, max: 4, names: ['Player 2', 'Anna', 'Player 1'], change: () => undefined });
+    expect([...people.el.querySelectorAll('input')].map((i) => i.value)).toEqual(['', 'Anna', '']);
+    expect(people.names()).toEqual(['Player 1', 'Anna', 'Player 3']);
+  });
+});

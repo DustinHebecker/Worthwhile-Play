@@ -1,0 +1,336 @@
+.wp-same-wave {
+  --sw-size: 64px;
+  --sw-sag: 28px;
+  max-inline-size: 60rem;
+  margin-inline: auto;
+}
+.wp-same-wave {
+  scroll-margin-block: 0.5rem;
+}
+.sw-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.sw-choice {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sw-choice > legend {
+  margin-block-end: 0.5rem;
+  padding: 0;
+  font-weight: 700;
+}
+.sw-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sw-options > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--wp-touch);
+  padding: 0.25rem 0.9rem 0.25rem 0.75rem;
+  border: 1px solid var(--wp-line);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+  cursor: pointer;
+}
+.sw-options > label:dir(rtl) {
+  padding: 0.25rem 0.75rem 0.25rem 0.9rem;
+}
+.sw-options > label:has(:checked) {
+  border-color: var(--wp-accent);
+  box-shadow: inset 0 0 0 1px var(--wp-accent);
+}
+.sw-options input {
+  min-block-size: 0;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  margin: 0;
+  accent-color: var(--wp-accent);
+}
+/* With many names the start stays in reach. */
+.sw-go {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: 0.75rem;
+  background: var(--wp-bg);
+}
+.sw-who {
+  margin: 0 0 0.5rem;
+  overflow: hidden;
+  color: var(--wp-muted);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sw-go > button {
+  inline-size: 100%;
+}
+.sw-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.sw-row > button {
+  min-block-size: 56px;
+}
+.sw-words {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+/* As high covered as open: the button must not slide away under the finger that holds it. */
+.wp-same-wave .wp-party__face {
+  block-size: 20rem;
+  padding: 0.75rem;
+}
+.sw-secret {
+  display: grid;
+  gap: 0.75rem;
+  inline-size: 100%;
+}
+.sw-secret .sw-stage {
+  block-size: calc(var(--sw-size) * 1.4 + var(--sw-sag));
+}
+.sw-ask {
+  display: grid;
+  scroll-margin-block: 1rem;
+  gap: 0.75rem;
+  justify-items: center;
+  align-content: center;
+  min-block-size: 5.75rem;
+}
+.sw-ask > p {
+  margin: 0;
+  font-weight: 700;
+}
+.sw-both > p {
+  margin: 0;
+}
+
+/* The line: two posts, a slack rope between them, the bird on top of it, the flag below it: never on top of each other. */
+.sw-line {
+  inline-size: 100%;
+}
+.sw-stage {
+  position: relative;
+  block-size: calc(var(--sw-size) * 2.2 + var(--sw-sag));
+  margin-inline: calc(var(--sw-size) / 2);
+}
+.sw-post {
+  position: absolute;
+  inset-block: calc(var(--sw-size) * 0.75) 0;
+  inset-inline-start: -4px;
+  inline-size: 8px;
+  border-start-start-radius: 4px;
+  border-start-end-radius: 4px;
+  background: var(--wp-line);
+}
+.sw-post--end {
+  inset-inline: auto -4px;
+}
+.sw-rope {
+  position: absolute;
+  inset-block-start: var(--sw-size);
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: var(--sw-sag);
+  overflow: visible;
+}
+.sw-rope__path {
+  fill: none;
+  stroke: var(--wp-text);
+  stroke-width: 3px;
+}
+.sw-on {
+  position: absolute;
+  inset-inline-start: calc(var(--at) * 100%);
+  inset-block-start: calc(var(--sw-size) + var(--slack) * var(--sw-sag));
+  inline-size: var(--sw-size);
+  margin-inline-start: calc(var(--sw-size) / -2);
+  pointer-events: none;
+}
+.sw-on > svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+.sw-bird {
+  translate: 0 -100%;
+  animation: sw-land 0.5s ease-out;
+}
+.sw-flag {
+  translate: 0 -8%;
+}
+@keyframes sw-land {
+  from {
+    opacity: 0;
+    translate: 0 -150%;
+  }
+}
+.sw-body {
+  fill: var(--wp-p1);
+}
+.sw-beak {
+  fill: var(--wp-focus);
+}
+.sw-eye {
+  fill: var(--wp-surface);
+}
+.sw-wing,
+.sw-legs,
+.sw-grip {
+  fill: none;
+  stroke: var(--wp-surface);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sw-legs {
+  stroke: var(--wp-text);
+  stroke-width: 3px;
+}
+.sw-cloth {
+  fill: var(--wp-p2);
+}
+.sw-peg {
+  fill: var(--wp-surface);
+  stroke: var(--wp-text);
+  stroke-width: 2px;
+}
+/* The slider itself is not seen: its thumb is as wide as the flag and as high as the stage, so the flag is taken hold of anywhere. */
+.sw-range {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--sw-size) / -2);
+  inline-size: calc(100% + var(--sw-size));
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  appearance: none;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.sw-range:active {
+  cursor: grabbing;
+}
+.sw-range::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--sw-size);
+  block-size: calc(var(--sw-size) * 2.2 + var(--sw-sag));
+}
+.sw-range::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: var(--sw-size);
+  block-size: 100%;
+  border: 0;
+}
+.sw-range:focus-visible + .sw-flag {
+  border-radius: 6px;
+  outline: 3px solid var(--wp-focus);
+  outline-offset: 4px;
+}
+.sw-ends {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.sw-ends > span {
+  min-inline-size: calc(var(--sw-size) + 0.5rem);
+  max-inline-size: 48%;
+  padding: 0.4rem 0.7rem;
+  border: 2px solid var(--wp-line);
+  border-radius: 6px;
+  background: var(--wp-surface);
+  font-size: clamp(1.15rem, 0.8rem + 1.9vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Only one person reads the secret, from near: smaller signs, so that the longest ends fit a covered face of the same size. */
+.sw-secret .sw-ends {
+  gap: 0.4rem;
+}
+.sw-secret .sw-ends > span {
+  max-inline-size: 49%;
+  padding: 0.3rem 0.4rem;
+  font-size: 1.05rem;
+}
+.sw-secret > .sw-words {
+  font-size: 1rem;
+}
+
+/* On a tablet the line is read from across the table. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .sw-table {
+    --sw-size: 104px;
+    --sw-sag: 52px;
+    font-size: 1.25rem;
+  }
+  .sw-table > h2 {
+    font-size: 2rem;
+  }
+}
+/* A phone lying on its side: the line and what can be pressed are in sight together. */
+@media (max-height: 480px) {
+  .wp-same-wave {
+    --sw-size: 48px;
+    --sw-sag: 14px;
+  }
+  .wp-same-wave .wp-party__pass {
+    gap: 0.5rem;
+    padding-block: 0.6rem;
+  }
+  .wp-same-wave .wp-party__pass > h2 {
+    font-size: 1.2rem;
+  }
+  .wp-same-wave .wp-party__peek {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    inline-size: 100%;
+  }
+  .wp-same-wave .wp-party__face {
+    grid-row: span 2;
+    block-size: 13rem;
+  }
+  .wp-same-wave .wp-party__hint {
+    min-block-size: 0;
+  }
+  .sw-secret .sw-ends > span {
+    font-size: 1rem;
+  }
+  /* The picture says it; the words stay for screen readers. */
+  .sw-secret > .sw-words {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sw-table {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .sw-table > h2,
+  .sw-table > h2 + p,
+  .sw-table > .sw-line {
+    grid-column: 1 / -1;
+  }
+  .sw-ask {
+    min-block-size: 0;
+  }
+}

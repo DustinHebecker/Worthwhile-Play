@@ -95,6 +95,9 @@ importers:
       '@wp/game-briefing-game':
         specifier: workspace:*
         version: link:../../packages/games/briefing-game
+      '@wp/game-card-bluff':
+        specifier: workspace:*
+        version: link:../../packages/games/card-bluff
       '@wp/game-card-quest':
         specifier: workspace:*
         version: link:../../packages/games/card-quest
@@ -116,6 +119,9 @@ importers:
       '@wp/game-core':
         specifier: workspace:*
         version: link:../../packages/game-core
+      '@wp/game-crazy-eights':
+        specifier: workspace:*
+        version: link:../../packages/games/crazy-eights
       '@wp/game-debug-system':
         specifier: workspace:*
         version: link:../../packages/games/debug-system
@@ -143,6 +149,9 @@ importers:
       '@wp/game-hold-the-line':
         specifier: workspace:*
         version: link:../../packages/games/hold-the-line
+      '@wp/game-impostor':
+        specifier: workspace:*
+        version: link:../../packages/games/impostor
       '@wp/game-laser-circuit':
         specifier: workspace:*
         version: link:../../packages/games/laser-circuit
@@ -209,6 +218,9 @@ importers:
       '@wp/game-rule-discovery':
         specifier: workspace:*
         version: link:../../packages/games/rule-discovery
+      '@wp/game-same-wave':
+        specifier: workspace:*
+        version: link:../../packages/games/same-wave
       '@wp/game-sequence-memory':
         specifier: workspace:*
         version: link:../../packages/games/sequence-memory
@@ -251,6 +263,9 @@ importers:
       '@wp/game-tower-defense':
         specifier: workspace:*
         version: link:../../packages/games/tower-defense
+      '@wp/game-trail-duel':
+        specifier: workspace:*
+        version: link:../../packages/games/trail-duel
       '@wp/game-visual-search':
         specifier: workspace:*
         version: link:../../packages/games/visual-search
@@ -1666,6 +1681,9 @@ importers:
       '@wp/party':
         specifier: workspace:*
         version: link:../../party
+      '@wp/scene3d':
+        specifier: workspace:*
+        version: link:../../scene3d
       '@wp/ui':
         specifier: workspace:*
         version: link:../../ui

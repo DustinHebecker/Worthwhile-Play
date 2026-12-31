@@ -100,7 +100,12 @@ export const GAMES: readonly GameEntry[] = [
   entry('harmony', () => import('@wp/game-harmony')),
   entry('balance-lab', () => import('@wp/game-balance-lab')),
   // For several people at one device (ADR 0025).
-  entry('who-am-i', () => import('@wp/game-who-am-i'))
+  entry('who-am-i', () => import('@wp/game-who-am-i')),
+  entry('impostor', () => import('@wp/game-impostor')),
+  entry('same-wave', () => import('@wp/game-same-wave')),
+  entry('crazy-eights', () => import('@wp/game-crazy-eights')),
+  entry('card-bluff', () => import('@wp/game-card-bluff')),
+  entry('trail-duel', () => import('@wp/game-trail-duel'))
 ];
 
 export const findGame = (id: string): GameEntry | undefined => GAMES.find((g) => g.metadata.id === id);
