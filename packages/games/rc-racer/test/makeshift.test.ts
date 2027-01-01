@@ -196,6 +196,14 @@ describe('makeshift tracks', () => {
     }
   });
 
+  it('show something on everything that stands on the road, and on the other ways, too', () => {
+    for (const { def, make, t } of laid().filter((p) => !p.def.legacy)) {
+      const standing = [...t.obstacles, ...t.ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to))];
+      expect(make.obstacles?.length ?? 0, def.id).toBe(standing.length);
+      make.obstacles?.forEach((things) => expect(things.length, def.id).toBeGreaterThan(0));
+    }
+  });
+
   it('of the earlier layouts each offer something to jump off or climb and to drive around', () => {
     for (const { def, make, t } of laid().filter((p) => p.def.legacy && !p.def.widths)) {
       expect(t.ramps.length + (t.hilly ? 1 : 0), def.id).toBeGreaterThan(0);
