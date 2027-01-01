@@ -982,28 +982,36 @@ in real life, too. The other ten are laid out anew, in two parts; this is the fi
   as far as 32 m of road; gates reach as far as the verge. A car is set back from deep water (over 22 cm), from off a high bridge or from too far out. A ford is only slow.
   Trees, stones and houses stand in the way. Bridges with a railing have a barrier where the railing is, and no barrier stands where nothing is to be seen.
 - **Nobody gets caught** out there: a slow car with its foot down always gets up a slope, forwards or in reverse (loose ground in a hollow held it for ever), and one that meets a tree or
-  the end of a railing head-on slips past it towards the road (`slipsPast`; with the automatic throttle one would have to find the brake first). Computer drivers go round trees and look behind them.
-- **Cars**: on wide tracks top speed decided too much (racer −8 %, truck +9 % of the mean lap). On uneven ground out on the land the truck is now 5.5 % quicker and the racer 5 % slower (`footing`),
-  and a strong motor or a short gear holds on better uphill: −3.4 … +3.7 %.
+  the end of a railing head-on slips past it towards the road (`slipsPast`; with the automatic throttle one would have to find the brake first). Computer drivers go round trees and houses and look behind them; where a house or a fence lies between them and the road, or they stand against something out there, they are taken back (the player never is, except out of a corner).
+- **Cars**: on wide tracks top speed decided too much (racer −8 %, truck +9 % of the mean lap). On uneven ground out on the land the truck is now 6.5 % quicker (half of it on road tyres) and the racer 5 % slower (`footing`),
+  and a strong motor or a short gear holds on better uphill: −3.7 … +4.4 %.
 - **Three places laid out anew**
 
   | Place | Area | Lap | Road + 1 m | Bends < 4 m | Height | Climb per lap | Lap times |
   | --- | --- | --- | --- | --- | --- | --- | --- |
-  | Garden | 80 × 60 m | 202 m | 26 % | 1 % | −0.5 … 3.6 m | 8.0 m | 33–40 s |
+  | Garden | 80 × 60 m | 202 m | 26 % | 1 % | −0.5 … 3.6 m | 7.7 m | 33–40 s |
   | Field | 100 × 70 m | 254 m | 24 % | 0 % | −1.1 … 4.1 m | 13.7 m | 37–45 s |
-  | Tree house | 92 × 74 m | 326 m | 27 % | 0 % | −1.0 … 4.5 m | 15 m | 52–64 s |
-  | Car park (format kept) | 37 × 23 m | 166 m | 77 % | 37 % | −0.8 … 3.3 m | 6.3 m | 29–33 s |
+  | Tree house | 92 × 74 m | 342 m | 27 % | 0 % | −1.0 … 6.7 m | 14.8 m | 54–66 s |
+  | Car park (format kept) | 37 × 23 m | 166 m | 77 % | 37 % | −0.8 … 3.3 m | 6.1 m | 29–33 s |
   | Skate park (format kept) | 36 × 27 m | 146 m | 67 % | 29 % | −0.5 … 1.9 m | 5.5 m | 28–32 s |
 
-  *Garden*: round a pond, over a hill and off its crest, a humpback bridge, an orchard. Other ways: a plank over pond and brook; over a hillock among the trees.
-  *Field*: long waves, a windmill's hill, a sunken lane, a kicker before the bales. Other ways: down the bed of the brook; through the maize.
-  *Tree house*: a path through woods up a hill, a rope bridge to the tree house, a slide, the brook twice, under the rope bridge and home. Other ways: straight up
-  the steep side; a branch off the slide and through a hollow oak.
+  While they were being built the owner added what they should be (2027-01-01): "Garten trotzdem nicht nur Wiese sondern z.b. durch einen
+  geräteschuppen, Treibhaus, Zaun fahren etc. Kompost, Sitzecke, Terrasse etc. könnten weitere Elemente sein." "Baumhaus könnte ein riesen
+  Baumhaus über einen Jungle sein. Mit unterkünften, etc." "Ein Feld wie ein realistisches Maisfeld mit Bauernhof, Traktor etc."
+
+  *Garden*: from the terrace before the house through the tool shed, past the seat by the pond, under a rose arch, over the hill, a humpback bridge, through the gate in the
+  fence, over what fell off the compost, through the greenhouse. Other ways: a plank over pond and brook; a hole in the orchard's fence and over the hillock behind it.
+  *Field*: from the farmyard through the barn, past silos and pasture over long waves, where the tractor crosses; a ford, the windmill's hill, maize higher than a car can
+  see, a sunken lane, hay bales. Other ways: down the bed of the brook; a narrow lane through the maize.
+  *Tree house*: from a camp up a ramp on stilts to a village square five metres up, a rope bridge, right through a giant's trunk, over planks to the lookout (6.3 m), off its
+  edge onto the slide, home through the jungle, twice over the river and under the village. Fifteen huts. Other ways: a bare log past the lookout; off the slide on a branch of its own and through a hollow tree.
+- **Buildings one drives through** (`environments/halls.ts`): two walls a car bounces off, a roof that turns to glass while it hides the car; panes of a greenhouse one always sees through (`panes`).
+  Things up in the trees have their true height (`high`). New shapes: maize in rows, palm, fern, cow.
 - **Car park**: the floor sinks into a basement, the roof is wavy, the middle floor slopes; speed bumps, a drain, potholes. **Skate park**: mounds of grass, a pump track of growing waves, a hollow
   under the deck, a wavy deck, leaning bends.
 - **Ids**: the new layouts end in `-5`. The `-4` layouts stay for saved races (`environments/old/fourth/`), which go on exactly as they were: the same hash over 100 races on the 25 older layouts.
 - **Found on the way**: the edge between two decks pulled a car down instead of letting it fly on as it came (`bridgeSlope`: an edge is no slope); two short cuts whose mouths lay a metre and more under the rope bridge and the slide; another that crossed the brook beside its bridge; computer drivers who drifted into the maize without meaning to; barriers on two other ways that nobody could see; the four just named under “nobody gets caught”.
-  Held by `test/land.test.ts`; 7,000 random starts and 72 long drives with a clumsy thumb found nobody stuck.
-- **Picture**: the land is drawn in squares of 12 m, only those in view (light graphics 137,000–168,000 triangles a frame, high 330,000–477,000; the kitchen had 154,000 and 342,000); its points near a road lie exactly on the road's edge, so that grass never pokes through. New shapes: fir, rock, reeds.
+  Held by `test/land.test.ts`; 7,400 computer cars put down anywhere beside the road and 100 long drives with a clumsy thumb: nobody stuck for good on the wide places (two in the car park's railings, where no race leads).
+- **Picture**: the land is drawn in squares of 12 m, only those in view (light graphics 113,000–180,000 triangles a frame; the kitchen had 154,000); long bridges go into the squares, too; its points near a road lie exactly on the road's edge, so that grass never pokes through. New shapes: fir, rock, reeds. Compiling a wide place takes about twice as long as the kitchen (0.5–0.6 s against 0.3 s on the build machine).
   The picture of a place in the menu and the small map show hills as light and shade.
 - **Not checked**: frame rate on real phones; whether the longer laps (up to a minute) feel right; people prone to motion sickness on the waves.

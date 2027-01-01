@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SKILLS } from '../src/ai';
 import { NO_BOOST } from '../src/boosters';
 import { NO_INPUT } from '../src/physics';
+import { OUT_SHORT, walledOff } from '../src/mishap';
 import { isValidState, RACE_TRACK_IDS, step, trackById } from '../src/rules';
 import { at, reference, started } from './drive';
 
@@ -27,6 +28,9 @@ describe('falling, rolling over and getting back', () => {
         let passed = false;
         for (let i = 0; i < 1500 && !passed; i++) {
           r = step(r, reference(r, SKILLS.easy));
+          // It does not know the way round a house: as in a race, its car is taken back from there.
+          const car = r.cars[0]!;
+          if (i === 60 && t.ground && !car.out && !car.way && walledOff(t, car)) r = { ...r, cars: [{ ...car, out: OUT_SHORT }] };
           passed = r.cars[0]!.nextGate !== gate;
         }
         expect(passed, `${id} from ${sample}`).toBe(true);

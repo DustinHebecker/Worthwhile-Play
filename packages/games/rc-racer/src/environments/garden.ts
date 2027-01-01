@@ -299,8 +299,8 @@ export const GARDEN: Environment = {
   colours: { ...GARDEN_THIRD.colours, ground: 0x6fa044, road: 0xb08a5c, surfaces: { ...GARDEN_THIRD.colours.surfaces, grass: 0x8fba5c, floor: 0xc4b59c, gravel: 0xb9b0a0, dust: 0xa08a6c, leaves: 0x5b4128, mud: 0x6b4a33, water: 0x4f9fc0 } },
   looks: { ...GARDEN_THIRD.looks, ground: 'grass', road: 'earth' },
   scatter: [
-    { kind: 'grass', count: 1500, colour: 0x5f9440 },
-    { kind: 'daisy', count: 130, colour: 0xf6f6f0 },
+    { kind: 'grass', count: 1000, colour: 0x5f9440 },
+    { kind: 'daisy', count: 80, colour: 0xf6f6f0 },
     { kind: 'stone', count: 200, colour: 0x9a958a }
   ],
   tracks: [{ ...PLAN, ...solidOf(PROPS, off) }],

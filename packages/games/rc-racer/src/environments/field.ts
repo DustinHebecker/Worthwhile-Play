@@ -205,8 +205,8 @@ export const FIELD: Environment = {
   colours: { ...FIELD_THIRD.colours, ground: 0x93a04a, road: 0xa98355, surfaces: { ...FIELD_THIRD.colours.surfaces, gravel: 0xb3aa98, mud: 0x6b4a33, floor: 0xa39c8e, dust: 0x9a8a6c, water: 0x5fa0b8 } },
   looks: { ...FIELD_THIRD.looks, ground: 'grass', road: 'earth' },
   scatter: [
-    { kind: 'grass', count: 1400, colour: 0xa39a4a },
-    { kind: 'straw', count: 500, colour: 0xd9b65c },
+    { kind: 'grass', count: 900, colour: 0xa39a4a },
+    { kind: 'straw', count: 300, colour: 0xd9b65c },
     { kind: 'stone', count: 260, colour: 0x9a958a }
   ],
   tracks: [{ ...PLAN, ...solidOf(PROPS.filter((p) => p.shape !== 'corn'), off) }],
