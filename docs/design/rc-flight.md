@@ -617,3 +617,7 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Manual**: 60 % of the former turning speed (`CALMER`), and a lever that is gentle round its middle, where the aircraft is carried (`SOFT`). All the way round is still possible.
 - **Rotors** are drawn turning as long as the aircraft flies (`whirl`): air that streams through keeps them going, and they are heard. The gyroplane's rotor turns with the speed of its flight; it was tied to the motor by
   mistake.
+- **Racing drone** (the same day, the owner: "Die renndrohne reagiert sehr stark auf links und rechts, aber geht nur schwer auf und ab im vorwärtsflug in der default steuerung."): measured and true. Flying ahead it leans 63
+  degrees and needed almost all of its lift for that: after half a second of climbing 3.8 m/s instead of 7.0 standing still. All rotors now have a third more lift in reserve (`BY_HAND`: the lever in manual gives what it gave
+  before), so climbing ahead is as quick as on the spot. To the sides no more than 10.5 m/s² (`ASIDE_PULL`) and less turning on the spot: round a bend about a third calmer, at half speed 82 instead of 131 degrees
+  in a second. The other helicopters never pulled that hard and go round as before.
