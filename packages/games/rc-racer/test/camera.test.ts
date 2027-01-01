@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fieldOf, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
+import { fieldOf, gazeOf, roadUnder, viewFloor, viewOf } from '../src/gfx/camera';
 import { groundZ } from '../src/land';
 import { trackById } from '../src/rules';
 import { windowAround, type CompiledTrack } from '../src/track';
@@ -54,6 +54,17 @@ describe('the camera behind a car that drops off an edge', () => {
     const [x, y] = v.centre[700]!;
     expect(groundZ(v.ground!, x, y)).toBeLessThan(1);
     expect(roadUnder(v, x, y, windowAround(v, 700), 0)).toBeCloseTo(v.height[700]!, 1);
+  });
+});
+
+describe('the view of a car in the air', () => {
+  it('keeps to the ground for a hop, and goes up with the car above that, without a jump in between', () => {
+    expect(viewFloor(0.2, 0.2)).toBe(0.2);
+    expect(viewFloor(0.2, 0.5)).toBe(0.2);
+    expect(viewFloor(0.2, 0.55)).toBeCloseTo(0.2, 9);
+    // Over the gap in the skate park, two metres up: the car stays in the middle of the picture.
+    expect(viewFloor(-0.4, 1.5)).toBeCloseTo(1.15, 9);
+    expect(viewFloor(-0.4, 1.6) - viewFloor(-0.4, 1.5)).toBeCloseTo(0.1, 9);
   });
 });
 

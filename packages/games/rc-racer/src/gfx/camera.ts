@@ -19,6 +19,11 @@ export function roadUnder(track: CompiledTrack, x: number, y: number, part: Wind
   return Math.max(floor, levelAt(track, i, off));
 }
 
+/** So high a car may fly before the view goes up with it, m: a short hop is seen from the road. */
+const RISES = 0.35;
+/** The height the view keeps to: the ground under the car, and high above it (over a gap, off a deck) the car itself, which would else leave the picture. */
+export const viewFloor = (level: number, lift: number): number => Math.max(level, lift - RISES);
+
 /** The view looks towards where the car will be in so many seconds, between a nearest and a farthest point, m. */
 const LEAD = { time: 1.2, near: 2.6, far: 7 } as const;
 /** So much of the way there it turns, and never further than this from the car's own direction, rad. */

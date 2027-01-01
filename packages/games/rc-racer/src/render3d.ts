@@ -51,7 +51,7 @@ import type { Environment } from './environments';
 import { bar, Batch, drum, softBox } from '@wp/scene3d/batch';
 import { buildCar } from './gfx/car';
 import { free, Grains, TyreMarks } from './gfx/effects';
-import { CLEARANCE, fieldOf, GAZE, gazeOf, roadUnder, viewOf, type CameraMode } from './gfx/camera';
+import { CLEARANCE, fieldOf, GAZE, gazeOf, roadUnder, viewFloor, viewOf, type CameraMode } from './gfx/camera';
 import { addBackdrop, addProps, addScatter } from './gfx/props';
 import { drawSky } from '@wp/scene3d/sky';
 import { createMaterials } from '@wp/scene3d/materials';
@@ -1084,7 +1084,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         if (i === 0) {
           [x, y] = cur.loop ? cur.loop.foot : [cx, cy];
           h = ch;
-          floor = level;
+          floor = cur.loop || mode === 'overhead' ? level : viewFloor(level, lift);
           looping = cur.loop?.radius ?? 0;
           steep = cur.loop?.pitch ?? 0;
         }
