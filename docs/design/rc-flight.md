@@ -607,3 +607,13 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   reason more to keep the classes apart.
 - **Water**: the fire-fighting helicopter fills its tank through a hose while it hovers up to 2.4 m above water (`HOSE`); the button that drops it is the one of the fire-fighting plane.
 - **State**: version 5 as before; the new names are an addition. Saved flights and choices load as they are.
+
+## 40. Helicopters: brisker up and down, calmer by hand, rotors that turn on (2027-01-01)
+
+- **The owner**, after flying them: "Die steuerungsunterstützung bremst das auf und ab fliegen zu sehr. Die manuelle steuerung ist etwas zu reaktiv. Auch dreht der hauptrotor sich nicht mehr wenn man den schub ausstellt
+  und weiter gleitet." Read as being about the new aircraft; aeroplanes fly as before.
+- **Up and down with help**: climbing about 1.5 times as fast (5.5 to 8 m/s, racing drone 13), sinking about 1.7 times (4.5 to 6, racing drone 9), and sooner. The lever that springs back has a shorter way: 125 instead
+  of 170 pixels, and a third of a second by key instead of almost a whole one. Close to the floor it still slows down by itself, so that full lever down remains a soft landing.
+- **Manual**: 60 % of the former turning speed (`CALMER`), and a lever that is gentle round its middle, where the aircraft is carried (`SOFT`). All the way round is still possible.
+- **Rotors** are drawn turning as long as the aircraft flies (`whirl`): air that streams through keeps them going, and they are heard. The gyroplane's rotor turns with the speed of its flight; it was tied to the motor by
+  mistake.
