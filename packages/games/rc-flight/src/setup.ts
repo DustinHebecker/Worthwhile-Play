@@ -4,6 +4,7 @@ import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
 import { CLASSES, classOf, PLANE_IDS, planeOf, planesAt, RETIRED, successorOf, type PlaneClass, type PlaneId } from './planes';
+import { TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export const STUNT_ASSISTS = ['helped', 'manual'] as const;
@@ -18,8 +19,11 @@ export interface Setup {
   readonly stunt: StuntAssist;
   readonly skill: Skill;
   readonly rivals: number;
+  /** Time of day and weather of free flight. */
+  readonly time: Time;
+  readonly weather: Weather;
 }
-export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assists: {}, stunt: 'helped', skill: 'medium', rivals: 3 };
+export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assists: {}, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' };
 
 /** Before there was a help per aircraft one choice (`assist`) counted for all. `steady` was its default, so it tells nothing. */
 function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists'] {
@@ -34,7 +38,7 @@ function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists']
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string | number>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);
-  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(successorOf(value.plane), PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals) };
+  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(successorOf(value.plane), PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals), time: pick(value.time, TIMES, base.time), weather: pick(value.weather, WEATHERS, base.weather) };
 }
 /** The help that counts in the chosen mode, the ones to choose from, and the choices with another one. */
 export const assistOf = (s: Setup): Assist => (s.mode === 'stunt' ? s.stunt : (s.assists[s.plane] ?? planeOf(s.plane).help));
@@ -48,10 +52,10 @@ export function withHelp(s: Setup, assist: Assist): Setup {
 export const flownBy = (s: Setup): Setup => (planesAt(s.place).includes(s.plane) ? s : { ...s, plane: 'trainer' });
 /** What `newFlight` needs of the choices. */
 export const optionsOf = (chosen: Setup) => optionsAs(flownBy(chosen));
-const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals });
+const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals, time: s.time, weather: s.weather });
 
 /** The choices a flight was started with; what it cannot tell comes from `base`. */
-export const setupOf = ({ place, mode, plane, assist, skill, rivals }: FlightState, base: Setup = DEFAULT_SETUP): Setup => withHelp({ ...base, place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
+export const setupOf = ({ place, mode, plane, assist, skill, rivals, time, weather }: FlightState, base: Setup = DEFAULT_SETUP): Setup => withHelp({ ...base, ...(mode === 'free' ? { time, weather } : {}), place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
 
 /** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place and class. */
 export type Best = Readonly<Record<string, number>>;

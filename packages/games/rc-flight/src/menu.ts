@@ -8,6 +8,7 @@ import { CLASSES, classOf, PLANE_IDS, planeOf, planesAt, type PlaneClass } from 
 import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
+import { TIMES, WEATHERS } from './weather';
 import { assistOf, assistsFor, bestOf, bestShow, withHelp, type Best, type Setup, flownBy } from './setup';
 
 /** A choice that belongs to the device, not to the flight. */
@@ -182,6 +183,12 @@ export function createMenu(o: MenuOptions): Menu {
           again('place', place);
         }, false, placeText),
         placeText,
+        mode === 'free'
+          ? h('div', { class: 'wp-rcf__extra' },
+              cards('time', t('menu.time'), TIMES.map((x) => ({ value: x, title: t(`time.${x}`) })), s.time, (x) => set({ time: x as Setup['time'] }), true),
+              cards('weather', t('menu.weather'), WEATHERS.map((x) => ({ value: x, title: t(`weather.${x}`) })), s.weather, (x) => set({ weather: x as Setup['weather'] }), true),
+              h('p', { class: 'wp-rcf__honest', 'data-testid': 'yard-about' }, t('menu.yard')))
+          : null,
         h('div', { class: 'wp-rcf__assist' },
           cards('assist', t('menu.assist'), assistsFor(mode).map((a) => ({ value: a, title: t(`assist.${a}`) })), assistOf(s), (a) => {
             o.change(withHelp(o.setup(), a as Assist));

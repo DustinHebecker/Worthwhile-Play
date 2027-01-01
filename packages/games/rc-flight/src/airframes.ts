@@ -339,7 +339,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     props: [], rotors: [{ at: [0.08, 0.235, 0], r: 0.6, blades: 4, mast: 0.1, single: true }, { at: [-0.6, 0.14, -0.035], r: 0.105, blades: 4, tail: true, single: true }],
     struts: skids(0.42, -0.24, 0.17), wheels: []
   },
-  // A cabin at the front of a bare beam, engines on top, a crate slung below, long legs.
+  // A cabin at the front of a bare beam, engines on top, long legs with room for a module between them.
   crane: {
     body: [{ x: 0.34, lo: -0.1, hi: 0.08, half: 0.075, p: 4 }, { x: 0.46, lo: -0.12, hi: 0.085, half: 0.09, p: 3.6 }, { x: 0.58, lo: -0.11, hi: 0.03, half: 0.082, p: 2.8 }, { x: 0.66, lo: -0.085, hi: -0.01, half: 0.055 }, { x: 0.7, lo: -0.06, hi: -0.035, half: 0.022 }],
     bodyColour: 'paint',
@@ -349,8 +349,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
       { at: [-0.67, 0.25, 0], to: [-0.02, 0, 0.18], root: 0.09, tip: 0.07, thick: 0.1, colour: 'light', single: true }
     ],
     pods: [
-      { at: [-0.1, 0.075, 0], ribs: [{ x: -0.63, lo: -0.016, hi: 0.018, half: 0.016 }, { x: -0.2, lo: -0.035, hi: 0.03, half: 0.035, p: 4 }, { x: 0.4, lo: -0.045, hi: 0.03, half: 0.05, p: 4 }, { x: 0.52, lo: -0.03, hi: 0.01, half: 0.04, p: 4 }], colour: 'paint', single: true }, { at: [0.16, 0.135, 0.055], ribs: nacelle(0.045, 0.26), colour: 'grey' },
-      { at: [0.06, -0.09, 0], ribs: [{ x: -0.2, lo: -0.075, hi: 0.075, half: 0.09, p: 14 }, { x: 0.2, lo: -0.075, hi: 0.075, half: 0.09, p: 14 }], colour: 'light', single: true }
+      { at: [-0.1, 0.075, 0], ribs: [{ x: -0.63, lo: -0.016, hi: 0.018, half: 0.016 }, { x: -0.2, lo: -0.035, hi: 0.03, half: 0.035, p: 4 }, { x: 0.4, lo: -0.045, hi: 0.03, half: 0.05, p: 4 }, { x: 0.52, lo: -0.03, hi: 0.01, half: 0.04, p: 4 }], colour: 'paint', single: true }, { at: [0.16, 0.135, 0.055], ribs: nacelle(0.045, 0.26), colour: 'grey' }
     ],
     props: [], rotors: [{ at: [0.12, 0.28, 0], r: 0.72, blades: 6, mast: 0.18, single: true }, { at: [-0.72, 0.2, 0.035], r: 0.14, blades: 4, tail: true, single: true }],
     struts: [[[-0.02, 0.07, 0.04], [-0.04, -0.06, 0.28]], [[-0.04, -0.06, 0.28], [-0.04, -0.15, 0.28]], [[0.14, -0.01, 0.07], [0.14, 0.05, 0.03]], [[-0.02, -0.01, 0.07], [-0.02, 0.05, 0.03]]], wheels: [[0.5, 0], [-0.04, 0.28]]
