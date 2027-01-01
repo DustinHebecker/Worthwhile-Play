@@ -748,7 +748,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const long = along ? bx1 - bx0 : by1 - by0;
     const wide = along ? by1 - by0 : bx1 - bx0;
     const band = new Batch();
-    band.tris([bx0, 0.0025, -by0, bx1, 0.0025, -by0, bx0, 0.0025, -by1, bx0, 0.0025, -by1, bx1, 0.0025, -by0, bx1, 0.0025, -by1], 'rubber', 0x33373c);
+    // On the land the road itself lies a little above the ground.
+    const up = track.ground ? 0.03 : 0.0025;
+    band.tris([bx0, up, -by0, bx1, up, -by0, bx0, up, -by1, bx0, up, -by1, bx1, up, -by0, bx1, up, -by1], 'rubber', 0x33373c);
     scene.add(band.meshes(material));
     const step = 0.4;
     const s = 0.09;
@@ -757,7 +759,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       for (const side of [-wide / 4, wide / 4]) {
         const px = (bx0 + bx1) / 2 + d[0] * (-long / 2 + s + a * step) - d[1] * side;
         const py = (by0 + by1) / 2 + d[1] * (-long / 2 + s + a * step) + d[0] * side;
-        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, 0.0035, -(py + d[1] * f + d[0] * o));
+        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, up + (track.ground ? 0.006 : 0.001), -(py + d[1] * f + d[0] * o));
       }
     const arrows = new Batch();
     arrows.tris(pos, 'plain', 0xf5c832);
