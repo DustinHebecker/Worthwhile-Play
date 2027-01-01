@@ -26,7 +26,7 @@ import { aheadOf, flyRotor, leverFor, rotorWish } from './rotor';
 import { airAt, TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { yardOf, type Fire } from './yard';
 import { MISSION_IDS, missionOf, type MissionId } from './missions';
-import { beginStory, fulfilled, given, isStory, stepOf, storyAfter, wanted, type Story } from './story';
+import { beginStory, fulfilled, given, isStory, storyAfter, wanted, type Story } from './story';
 
 export const STATE_VERSION = 6;
 export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle } as const satisfies Readonly<Record<string, PlaceDef>>;
@@ -191,7 +191,7 @@ export function newFlight(o: FlightOptions): FlightState {
     heat: yard.fires.map(() => 1),
     ...story
   };
-  return s.story ? { ...s, ...given(s, wanted(stepOf(s.story), items)) } : s;
+  return s.story ? { ...s, ...given(s, wanted(s.story, items)) } : s;
 }
 
 const NOTHING: ReturnType<typeof yardOf> = { items: [], ring: null, fires: [] };

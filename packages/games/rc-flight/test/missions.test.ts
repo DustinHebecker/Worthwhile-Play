@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { carryOf, ITEMS, liftOfPlane } from '../src/cargo';
+import { MISSION_IDS, missionOf, numberOf } from '../src/missions';
+import { clearance, floorAt } from '../src/place';
+import { planeOf, planesAt } from '../src/planes';
+import { PLACES, type PlaceId } from '../src/rules';
+import { goalAt } from '../src/story';
+
+describe.each(MISSION_IDS)('mission %s', (id) => {
+  const m = missionOf(id);
+  const { place } = m;
+  it('is at a known place, with aircraft that fly there and can do the work', () => {
+    expect(Object.keys(PLACES)).toContain(place.id);
+    expect(missionOf(id)).toBe(m);
+    expect(m.planes.length).toBeGreaterThan(0);
+    for (const p of m.planes) {
+      expect(planesAt(place.id as PlaceId)).toContain(p);
+      const spec = planeOf(p);
+      for (const i of m.items) {
+        expect(carryOf(spec)).not.toBe('none');
+        expect(liftOfPlane(spec)).toBeGreaterThanOrEqual(ITEMS[i.kind].weight);
+      }
+      if (m.steps.some((s) => s.do === 'fill')) expect(spec.tank).toBe(true);
+      // Filming needs to stand still, fetching as well.
+      if (m.steps.some((s) => s.do === 'film' || s.do === 'take')) expect(spec.rotor).toBeDefined();
+    }
+  });
+  it('has goals inside the place, on something, with room around the aircraft', () => {
+    for (const s of m.steps) {
+      if ('zone' in s) {
+        const [x, y, z] = s.zone.p;
+        expect(Math.abs(x)).toBeLessThan(place.half[0] - 30);
+        expect(Math.abs(y)).toBeLessThan(place.half[1] - 30);
+        expect(Math.abs(floorAt(place, x, y, z + 0.5) - z)).toBeLessThan(0.3);
+        // What is set down or dropped has open sky above it.
+        if (s.do === 'bring') expect(clearance(place, [x, y, z + 6])).toBeGreaterThan(1.9);
+      }
+      if (s.do === 'film') expect(goalAt(place, s.goal, 0) ?? goalAt(place, s.goal, 900)).not.toBeNull();
+      if (s.do === 'take') expect(m.items[s.item]).toBeDefined();
+      if (s.do === 'bring') for (const i of s.items) expect(m.items[i]).toBeDefined();
+      if (s.do === 'pour') for (const i of s.fires) expect(m.fires[i]).toBeDefined();
+    }
+  });
+  it('starts away from its first goal', () => {
+    const first = m.steps[0]!;
+    const from = m.start?.p ?? place.start.p;
+    if ('zone' in first) expect(Math.hypot(first.zone.p[0] - from[0], first.zone.p[1] - from[1])).toBeGreaterThan(first.zone.r + 10);
+  });
+});
+it('the missions are counted from 1 in the order in which they open', () => {
+  expect(numberOf(MISSION_IDS[0])).toBe(1);
+  expect(MISSION_IDS.map(numberOf)).toEqual(MISSION_IDS.map((_, i) => i + 1));
+});
+it('the first ones teach one thing each: drop, set down, pick up, film', () => {
+  const kinds = MISSION_IDS.slice(0, 4).map((id) => missionOf(id).steps.map((s) => s.do));
+  expect(kinds).toEqual([['reach', 'reach', 'bring'], ['bring', 'bring'], ['take', 'bring'], ['film', 'film']]);
+  for (const id of MISSION_IDS.slice(0, 4)) expect(missionOf(id).limit).toBeUndefined();
+});
+it('every mission is flown by the test pilot at its place', () => {
+  const places = [...new Set(MISSION_IDS.map((id) => missionOf(id).place.id))].sort();
+  expect(places).toEqual(Object.keys(import.meta.glob('./story-*.slow.test.ts')).map((f) => /story-(\w+)/.exec(f)![1]).sort());
+});

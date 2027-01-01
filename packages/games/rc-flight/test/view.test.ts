@@ -111,7 +111,7 @@ describe('start', () => {
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assists: { trainer: 'helped' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assists: { trainer: 'helped' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear', mission: 'parcel', flyer: 'trainer' });
     expect(m.ctx.preferences.get('invert')).toBe(false);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);

@@ -22,6 +22,7 @@ import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 import type { Time, Weather } from './weather';
 import { createLoads, type LoadsShown } from './gfx/loads';
+import { createMark, type Mark } from './gfx/mark';
 import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
 
@@ -66,6 +67,8 @@ export interface Scenery {
   readonly weather?: Weather;
   /** Loads, rope, ring and fires. */
   readonly loads?: LoadsShown;
+  /** Where a mission wants the aircraft. */
+  readonly mark?: Mark | null;
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -391,6 +394,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     at.needsUpdate = true;
   };
   const loads = createLoads(scene, place.rock ? (look) => shaded(material(look)) : material);
+  const mark = createMark(scene);
 
   /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
   const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
@@ -538,6 +542,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       lantern?.position.set(at.x, at.y + 1.2, at.z);
       const { u: top } = axesOf(cur.q);
       loads.show(s.loads, alpha, goal.set(at.x - top[0] * 0.12, at.y - top[2] * 0.12, at.z + top[1] * 0.12), s.seconds, calm);
+      mark.show(s.mark, at, camera.quaternion, s.seconds, calm);
       const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);
       spot.position.set(at.x, floor + 0.06, at.z);

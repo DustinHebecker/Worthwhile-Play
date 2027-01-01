@@ -66,8 +66,8 @@ export function near(place: PlaceDef, x: number, y: number, room: number, top = 
   return [x, y, floorAt(place, x, y, top)];
 }
 const stands = (kind: ItemKind, p: Vec3, h = 0): Item => itemAt(kind, [p[0], p[1], p[2] + ITEMS[kind].half[2]], h);
-/** Loads that are aboard from the start: until then they wait at the start, and go back there only in name. */
-const aboard = (place: PlaceDef, kind: ItemKind, n = 1): Item[] => Array.from({ length: n }, () => itemAt(kind, place.start.p));
+/** Loads that are aboard from the start: whatever waits for its turn is out of sight, deep below the start. */
+const aboard = (place: PlaceDef, kind: ItemKind, n = 1): Item[] => Array.from({ length: n }, () => itemAt(kind, [place.start.p[0], place.start.p[1], place.start.p[2] - 40]));
 /** The same place with something more in it: always the same object, as what is looked up in a place is remembered by it. */
 const withThings = (place: PlaceDef, things: readonly Thing[]): PlaceDef => ({ ...place, things: [...place.things, ...things] });
 const WOOD = { look: 'boards', colour: 0xb08a5c } as const;

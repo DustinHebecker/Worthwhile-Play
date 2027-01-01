@@ -91,10 +91,13 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef): { reado
 
 /** A load that came down beside the zone lies there this long before a new one is aboard, s. */
 const ASTRAY = 1.5;
-/** The load a step wants aboard, if it has not been brought yet. */
-export function wanted(step: Step | null, items: readonly Item[]): number {
-  if (step?.do !== 'bring' || !step.aboard) return -1;
-  return step.items.find((i) => !standsIn(items[i]!, step.zone)) ?? -1;
+/** The load that belongs aboard now: for this step or, if nothing has to be taken before, for the next one that brings something. */
+export function wanted(s: Story, items: readonly Item[]): number {
+  for (const step of missionOf(s.id).steps.slice(s.step)) {
+    if (step.do === 'take') return -1;
+    if (step.do === 'bring') return step.aboard ? (step.items.find((i) => !standsIn(items[i]!, step.zone)) ?? -1) : -1;
+  }
+  return -1;
 }
 /** The load is aboard: in the hatch, in the clamp or on the hauled-in rope. */
 export function given(s: Flown, i: number): Pick<Flown, 'items' | 'hoist'> {
@@ -111,13 +114,13 @@ export function storyAfter(story: Story, s: Flown, place: PlaceDef): { readonly 
   if (done) {
     const next: Story = { ...story, step: story.step + 1, count: 0, astray: 0 };
     if (fulfilled(next)) return { story: next, over: true };
-    const i = wanted(stepOf(next), s.items);
+    const i = wanted(next, s.items);
     return i >= 0 && s.hoist.held < 0 ? { story: next, over: false, change: given(s, i) } : { story: next, over: false };
   }
   const limit = limitOf(story);
   if (limit !== null && s.clock >= limit) return { story: { ...story, count, out: true }, over: true };
   // What came down in the wrong place: a new one is aboard after a moment.
-  const i = wanted(step, s.items);
+  const i = wanted(story, s.items);
   if (i < 0 || s.hoist.held >= 0 || s.items[i]!.at !== 'rest' || s.phase !== 'flying') return { story: { ...story, count, astray: 0 }, over: false };
   const astray = story.astray + 1;
   return astray >= ASTRAY * HZ ? { story: { ...story, count, astray: 0 }, over: false, change: given(s, i) } : { story: { ...story, count, astray }, over: false };

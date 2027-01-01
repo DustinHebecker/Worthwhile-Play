@@ -4,6 +4,7 @@ import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
 import { CLASSES, classOf, PLANE_IDS, planeOf, planesAt, RETIRED, successorOf, type PlaneClass, type PlaneId } from './planes';
+import { MISSION_IDS, missionOf, type MissionId } from './missions';
 import { TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
@@ -22,8 +23,11 @@ export interface Setup {
   /** Time of day and weather of free flight. */
   readonly time: Time;
   readonly weather: Weather;
+  /** Story: the chosen mission, and the aircraft for it. Place and aircraft of the other modes stay as they are. */
+  readonly mission: MissionId;
+  readonly flyer: PlaneId;
 }
-export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assists: {}, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' };
+export const DEFAULT_SETUP: Setup = { place: PLACE_IDS[0]!, mode: 'free', plane: 'trainer', assists: {}, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear', mission: MISSION_IDS[0], flyer: 'trainer' };
 
 /** Before there was a help per aircraft one choice (`assist`) counted for all. `steady` was its default, so it tells nothing. */
 function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists'] {
@@ -38,24 +42,33 @@ function readHelp(value: Record<string, unknown>, base: Setup): Setup['assists']
 export function readSetup(value: unknown, base: Setup = DEFAULT_SETUP): Setup {
   if (!isRecord(value)) return base;
   const pick = <T extends string | number>(v: unknown, all: readonly T[], other: T): T => (isOneOf(v, all) ? v : other);
-  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(successorOf(value.plane), PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals), time: pick(value.time, TIMES, base.time), weather: pick(value.weather, WEATHERS, base.weather) };
+  return { place: pick(value.place, PLACE_IDS, base.place), mode: pick(value.mode, MODES, base.mode), plane: pick(successorOf(value.plane), PLANE_IDS, base.plane), assists: readHelp(value, base), stunt: pick(value.stunt, STUNT_ASSISTS, base.stunt), skill: pick(value.skill, SKILLS, base.skill), rivals: pick<number>(value.rivals, RIVAL_COUNTS, base.rivals), time: pick(value.time, TIMES, base.time), weather: pick(value.weather, WEATHERS, base.weather), mission: pick(value.mission, MISSION_IDS, base.mission), flyer: pick(successorOf(value.flyer), PLANE_IDS, base.flyer) };
 }
 /** The help that counts in the chosen mode, the ones to choose from, and the choices with another one. */
-export const assistOf = (s: Setup): Assist => (s.mode === 'stunt' ? s.stunt : (s.assists[s.plane] ?? planeOf(s.plane).help));
+export function assistOf(s: Setup): Assist {
+  const { plane } = flownBy(s);
+  return s.mode === 'stunt' ? s.stunt : (s.assists[plane] ?? planeOf(plane).help);
+}
 export const assistsFor = (mode: Mode): readonly Assist[] => (mode === 'stunt' ? STUNT_ASSISTS : ASSISTS);
 export function withHelp(s: Setup, assist: Assist): Setup {
   if (s.mode === 'stunt') return { ...s, stunt: assist === 'manual' ? 'manual' : 'helped' };
-  const { [s.plane]: _, ...others } = s.assists;
-  return { ...s, assists: assist === planeOf(s.plane).help ? others : { ...others, [s.plane]: assist } };
+  const { plane } = flownBy(s);
+  const { [plane]: _, ...others } = s.assists;
+  return { ...s, assists: assist === planeOf(plane).help ? others : { ...others, [plane]: assist } };
 }
-/** The aircraft that flies: the chosen one, or the trainer where that one is not offered. The choice itself stays. */
-export const flownBy = (s: Setup): Setup => (planesAt(s.place).includes(s.plane) ? s : { ...s, plane: 'trainer' });
+/** The choices as they are flown: the chosen aircraft, or the trainer where that one is not offered; a mission brings its own place and aircraft. The choices themselves stay. */
+export function flownBy(s: Setup): Setup {
+  if (s.mode !== 'story') return planesAt(s.place).includes(s.plane) ? s : { ...s, plane: 'trainer' };
+  const { place, planes } = missionOf(s.mission);
+  return { ...s, place: place.id as PlaceId, plane: planes.includes(s.flyer) ? s.flyer : planes[0]! };
+}
 /** What `newFlight` needs of the choices. */
 export const optionsOf = (chosen: Setup) => optionsAs(flownBy(chosen));
-const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals, time: s.time, weather: s.weather });
+const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane, assist: assistOf(s), skill: s.skill, rivals: s.rivals, time: s.time, weather: s.weather, mission: s.mission });
 
 /** The choices a flight was started with; what it cannot tell comes from `base`. */
-export const setupOf = ({ place, mode, plane, assist, skill, rivals, time, weather }: FlightState, base: Setup = DEFAULT_SETUP): Setup => withHelp({ ...base, ...(mode === 'free' ? { time, weather } : {}), place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
+export const setupOf = ({ place, mode, plane, assist, skill, rivals, time, weather, story }: FlightState, base: Setup = DEFAULT_SETUP): Setup =>
+  withHelp(story ? { ...base, mode, mission: story.id, flyer: plane } : { ...base, ...(mode === 'free' ? { time, weather } : {}), place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
 
 /** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place and class. */
 export type Best = Readonly<Record<string, number>>;
