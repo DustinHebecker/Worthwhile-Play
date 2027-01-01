@@ -96,11 +96,12 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
   }
   // Going round takes a pull to the inside.
   sideways += b.w[2] * along * follow;
-  const most = Math.hypot(push, sideways) / (lean * 1.15);
-  if (most > 1) [push, sideways] = [push / most, sideways / most];
   // Close to the floor it sinks gently.
   const climb = Math.max(climbFor(s, sticks.throttle), -(0.5 + 0.7 * Math.max(0, high)), ground ? -Infinity : Math.min(r.climb, least));
   const rise = clamp(3 * (climb - b.v[2]), -6, 7);
+  // The less it lifts on the way down, the less it may pull aside: else it would lean over too far.
+  const most = Math.hypot(push, sideways) / (lean * 1.15 * Math.min(1, (G + rise) / G));
+  if (most > 1) [push, sideways] = [push / most, sideways / most];
   const up = unit(add(add([0, 0, G + rise], ahead, push), right, sideways));
   // Lean over to where the lift is wanted, and go round the upright.
   const over = add(scale(cross(u, up), 5.5), [0, 0, -round]);

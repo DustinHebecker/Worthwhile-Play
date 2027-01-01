@@ -14,7 +14,7 @@ import { add, length, sub } from './math';
 import { climbOf } from './hover';
 import { airOf, DT, HZ, stalled, type Sticks } from './physics';
 import { overWater, pilotAt, windAt } from './place';
-import { planeOf } from './planes';
+import { classOf, planeOf } from './planes';
 import { helpPicture } from './preview';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
@@ -95,6 +95,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const shown = (): FlightState => after ?? state;
   // As on a real transmitter, pulling the stick back climbs, unless the player chose the other way.
   let inverted = context.preferences?.get('invert') !== false;
+  /** Helicopters and drones go where the stick points, ahead is up: no choice there. */
+  const rotors = () => classOf(state.plane) === 'rotors';
+  const back = () => inverted || rotors();
   let camera: CameraMode = pref('camera', CAMERAS, 'chase');
   let quality: QualityPref = pref('quality', QUALITIES, 'auto');
   let touch = coarse();
@@ -127,11 +130,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** Reads fingers and keys once per tick. */
   const readSticks = (): Sticks => {
     const on = (a: Held, b: Held) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
-    keys = { roll: towards(keys.roll, on('right', 'left'), DT), pitch: towards(keys.pitch, on('up', 'down') * (inverted ? -1 : 1), DT), yaw: towards(keys.yaw, on('yawRight', 'yawLeft'), DT) };
+    keys = { roll: towards(keys.roll, on('right', 'left'), DT), pitch: towards(keys.pitch, on('up', 'down') * (back() ? -1 : 1), DT), yaw: towards(keys.yaw, on('yawRight', 'yawLeft'), DT) };
     lever = Math.max(0, Math.min(1, lever + on('more', 'less') * LEVER_RATE * DT));
     const right = dragOf('right');
     const left = dragOf('left');
-    const pad = readPad(padsOf(), inverted);
+    const pad = readPad(padsOf(), back());
     if (pad) lever = Math.max(0, Math.min(1, lever + pad.lever * LEVER_RATE * DT));
     if (pad?.view && !padView) cameraBtn.click();
     padView = pad?.view === true;
@@ -140,7 +143,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (pad?.gear && !padGear) useGear();
     padGear = pad?.gear === true;
     const idle = keys.roll === 0 && keys.pitch === 0;
-    const fly = right ? flyStick(right, inverted) : pad && idle ? pad : keys;
+    const fly = right ? flyStick(right, back()) : pad && idle ? pad : keys;
     if (left) lever = leverOf(left);
     return { roll: fly.roll, pitch: fly.pitch, yaw: left ? rudderOf(left) : keys.yaw || (pad?.yaw ?? 0), throttle: lever };
   };
@@ -310,7 +313,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     return h('div', { class: 'wp-rcf__tools' }, button('overlay-assist', helpName(), () => {
       nextHelp();
       again('overlay-assist');
-    }), button('overlay-pitch', pitchName(), () => {
+    }), rotors() ? null : button('overlay-pitch', pitchName(), () => {
       setPitch(!inverted);
       announce(live, pitchName());
       renderAll();
@@ -345,7 +348,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       legend: t('option.pitch'),
       values: (['inverted', 'normal'] as const).map((value) => ({ value, label: t(`option.pitch.${value}`) })),
       get: () => (inverted ? 'inverted' : 'normal'),
-      set: (v) => setPitch(v === 'inverted')
+      set: (v) => setPitch(v === 'inverted'),
+      only: 'wings'
     },
     { id: 'camera', legend: t('option.camera'), values: CAMERAS.map((value) => ({ value, label: t(`camera.${value}`) })), get: () => camera, set: (v) => setCamera(v as CameraMode) },
     { id: 'quality', legend: t('option.quality'), values: QUALITIES.map((value) => ({ value, label: t(`quality.${value}`) })), get: () => quality, set: (v) => setQuality(v as QualityPref) },
@@ -446,7 +450,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const place = placeOf(state.place);
     const air = airOf(state.body, windAt(place, state.body.p, state.clock * DT, state.seed));
     // While the thrust carries it, the wing need not.
-    return !state.ground && state.tilt < 0.5 && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
+    return !state.ground && !rotors() && state.tilt < 0.5 && stalled(planeOf(state.plane), air.attack) > 0.3 ? t('hud.stall') : '';
   };
   const put = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
@@ -472,7 +476,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     tankEl.hidden = !tank;
     if (tank) put(tankEl, t('hud.tank', { value: Math.round(state.load * 100) }));
     // With little throttle it does not get on to forward flight: the motor carries it and it sinks.
-    const hovers = hover !== undefined && (state.on || (state.tilt > 0 && climbOf(lever) < 0));
+    const hovers = rotors() ? state.assist !== 'manual' : hover !== undefined && (state.on || (state.tilt > 0 && climbOf(lever) < 0));
     leverEl.classList.toggle('is-hover', hovers);
     if (hovers) put(throttleEl, t(climbOf(lever) > 0 ? 'hud.up' : climbOf(lever) < 0 ? 'hud.down' : 'hud.holding'));
     else put(throttleEl, lever <= 0 ? t('hud.motorOff') : t('hud.throttle', { value: Math.max(1, Math.round(lever * 100)) }));
@@ -518,7 +522,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   };
   let overlayKey = '';
   const upright = () => touch && stage.clientHeight > stage.clientWidth;
-  const help = () => h('p', { class: 'wp-rcf__help', 'data-testid': 'help' }, t(touch ? 'ready.touch' : 'ready.keys'), upright() ? h('strong', {}, ` ${t('ready.turn')}`) : null);
+  const help = () => h('p', { class: 'wp-rcf__help', 'data-testid': 'help' }, t(`${touch ? 'ready.touch' : 'ready.keys'}${rotors() ? '.rotor' : ''}`), upright() ? h('strong', {}, ` ${t('ready.turn')}`) : null);
   const count = () => (resumeIn > 0 ? Math.ceil(resumeIn) : state.phase === 'held' && state.timer > HZ / 2 && state.mishaps === 0 ? Math.ceil(state.timer / HZ) : 0);
   const bannerText = () => (state.mode === 'race' ? t('finished.place', { place: ranking(state).indexOf(0) + 1, count: state.rivals.length + 1 }) : state.mode === 'stunt' ? t('finished.points', { points: total(state.figures) }) : formatClock(timeOf(state)));
   /** Race: who came when. Stunt flying: every figure with its reasons. */
@@ -540,7 +544,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (!state.figures.length) return [h('p', {}, t('finished.none'))];
     const list = h('ol', { class: 'wp-rcf__table', 'aria-label': t('finished.figures'), tabindex: '0', 'data-testid': 'figures' });
     for (const f of state.figures) list.append(h('li', {}, figureText(f)));
-    return [h('p', { class: 'wp-rcf__time' }, bannerText()), ...(bestBefore === null ? [] : [h('p', {}, t('finished.before', { points: bestBefore }))]), list];
+    return [h('p', { class: 'wp-rcf__time' }, bannerText()), ...(bestBefore === null ? [] : [h('p', {}, `${t(`class.${classOf(state.plane)}`)}: ${t('finished.before', { points: bestBefore })}`)]), list];
   };
   /** First lines of the results. */
   const outcome = (): (string | HTMLElement)[] => {
@@ -601,7 +605,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
         controls(),
         help()
       );
-    if (state.phase === 'ready') return panel(t('ready.title'), button('throw', t('ready.throw'), () => throwIt(), 'wp-rcf__primary'), controls(), help());
+    if (state.phase === 'ready') return panel(t('ready.title'), button('throw', t(rotors() ? 'ready.lift' : 'ready.throw'), () => throwIt(), 'wp-rcf__primary'), controls(), help());
     const n = count();
     if (n > 0) {
       overlay.classList.add('is-clear');
@@ -750,7 +754,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     });
   };
   const remember = () => {
-    bestBefore = state.mode === 'stunt' ? bestShow(best, state.place) : bestOf(best, state);
+    bestBefore = state.mode === 'stunt' ? bestShow(best, state) : bestOf(best, state);
     best = withShow(withTime(best, state), state);
     context.preferences?.set('best', best);
   };
@@ -852,7 +856,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     audio.rest();
     audio.setScene(state.place, state.plane);
     circled = 0;
-    bestBefore = state.phase !== 'finished' ? null : state.mode === 'stunt' ? bestShow(best, state.place) : hasFinished(state) ? bestOf(best, state) : null;
+    bestBefore = state.phase !== 'finished' ? null : state.mode === 'stunt' ? bestShow(best, state) : hasFinished(state) ? bestOf(best, state) : null;
     lever = state.throttle;
     sticks = { roll: 0, pitch: 0, yaw: 0, throttle: lever };
     inMenu = o.menu;

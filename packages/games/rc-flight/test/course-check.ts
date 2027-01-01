@@ -50,7 +50,7 @@ export function checkCourse(place: PlaceId): void {
     const def = placeOf(place);
     const planes = planesAt(place);
     const rng = createRng(77);
-    for (let n = 0; n < 54; n++) {
+    for (let n = 0; n < 72; n++) {
       const base = newFlight({ seed: n, place, plane: planes[n % planes.length]!, skill: SKILLS[Math.floor(n / planes.length) % 3]!, mode: 'race' });
       const rivals = base.rivals.map((r): Rival => {
         let p: Vec3;

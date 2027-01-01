@@ -5,7 +5,7 @@ import type { Assist, Sticks } from '../src/physics';
 import { flyTo } from '../src/pilot';
 import { clearance, deckAt, floorAt, overWater, pilotAt, wayFree } from '../src/place';
 import { ARCH, carrier, DECK, HALL, TARGET } from '../src/places/carrier';
-import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
+import { classOf, PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { isValidState, newFlight, offTarget, onTarget, step, type FlightState, type Mode } from '../src/rules';
 import { CRUISE, run } from './fly';
 
@@ -21,21 +21,24 @@ function settle(s: FlightState, sticks: (s: FlightState) => Partial<Sticks>): Fl
 }
 const decks = (s: FlightState) => s.figures.filter((f) => f.kind === 'deck');
 
+/** Helicopters come down where they are: `rotor.test.ts`. */
+const WINGS = PLANE_IDS.filter((p) => classOf(p) === 'wings');
+
 describe('landing on the deck', () => {
   it('works with "Steady" and every aircraft: towards the rings with the motor off', () => {
-    for (const plane of PLANE_IDS)
+    for (const plane of WINGS)
       for (const y of [-4, 0, 5]) {
         const s = settle(near(plane, [TARGET[0] - 60, y, DECK + 5]), (q) => ({ ...(q.ground ? {} : flyTo(planeOf(plane), q.body, [Math.max(TARGET[0] + 2, q.body.p[0] + 10), 0, DECK])), throttle: 0 }));
         expect(s, `${plane} ${y}`).toMatchObject({ phase: 'flying', ground: true, landings: 1, mishaps: 0 });
         expect(decks(s)).toHaveLength(1);
-        // Inside the rings from this distance; the biplane, which sinks quicker, just before them, as does the flying boat.
-        if (plane !== 'biplane' && plane !== 'flyingboat') expect(decks(s)[0]!.points.some(([why]) => why === 'centre'), plane).toBe(true);
+        // Inside the rings from this distance; those that sink quicker just before them.
+        if (!['biplane', 'flyingboat', 'gyro'].includes(plane)) expect(decks(s)[0]!.points.some(([why]) => why === 'centre'), plane).toBe(true);
         expect(onTarget(s)).toBe(true);
         expect(isValidState(s)).toBe(true);
       }
   });
   it('works with "Helped" as the help page says: level above the deck, motor off, let go', () => {
-    for (const plane of PLANE_IDS)
+    for (const plane of WINGS)
       for (const up of [1.2, 2]) {
         const s = settle(near(plane, [-82, 0, DECK + up], { assist: 'helped' }), (q) => ({ throttle: q.body.p[0] < -58 ? 0.4 : 0 }));
         expect(s, `${plane} ${up}`).toMatchObject({ phase: 'flying', ground: true, mishaps: 0 });

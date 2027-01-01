@@ -255,7 +255,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
   heli: {
     body: [{ x: -0.2, lo: -0.03, hi: 0.07, half: 0.045 }, { x: -0.06, lo: -0.1, hi: 0.1, half: 0.095, p: 2.6 }, { x: 0.14, lo: -0.12, hi: 0.09, half: 0.1, p: 2.5 }, { x: 0.28, lo: -0.11, hi: 0.03, half: 0.088 }, { x: 0.37, lo: -0.07, hi: -0.02, half: 0.045 }],
     bodyColour: 'paint',
-    glass: [{ x: 0.06, lo: -0.03, hi: 0.088, half: 0.1 }, { x: 0.18, lo: -0.07, hi: 0.084, half: 0.1 }, { x: 0.29, lo: -0.085, hi: 0.038, half: 0.086 }, { x: 0.376, lo: -0.06, hi: -0.01, half: 0.045 }],
+    glass: [{ x: 0.06, lo: -0.03, hi: 0.088, half: 0.1 }, { x: 0.18, lo: -0.07, hi: 0.089, half: 0.106 }, { x: 0.29, lo: -0.085, hi: 0.043, half: 0.092 }, { x: 0.376, lo: -0.06, hi: -0.01, half: 0.045 }],
     surfaces: [
       { at: [-0.3, 0.05, 0.015], to: [-0.01, 0, 0.13], root: 0.08, tip: 0.07, thick: 0.1, colour: 'light' },
       { at: [-0.4, 0.0, 0], to: [-0.1, 0.17, 0], root: 0.1, tip: 0.08, thick: 0.1, colour: 'paint', single: true }
@@ -269,7 +269,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     body: [{ x: -0.42, lo: -0.02, hi: 0.05, half: 0.04, p: 3 }, { x: -0.2, lo: -0.1, hi: 0.09, half: 0.095, p: 3.4 }, { x: 0.08, lo: -0.125, hi: 0.1, half: 0.11, p: 3.4 }, { x: 0.28, lo: -0.12, hi: 0.06, half: 0.1, p: 3 }, { x: 0.42, lo: -0.08, hi: -0.01, half: 0.06 }, { x: 0.47, lo: -0.055, hi: -0.035, half: 0.02 }],
     bodyColour: 'paint',
     belly: [{ x: -0.2, lo: -0.104, hi: -0.05, half: 0.097, p: 3.4 }, { x: 0.08, lo: -0.129, hi: -0.06, half: 0.112, p: 3.4 }, { x: 0.28, lo: -0.124, hi: -0.06, half: 0.102, p: 3 }, { x: 0.42, lo: -0.083, hi: -0.05, half: 0.061 }],
-    glass: [{ x: 0.2, lo: -0.01, hi: 0.085, half: 0.102, p: 3 }, { x: 0.31, lo: -0.035, hi: 0.052, half: 0.097, p: 2.8 }, { x: 0.425, lo: -0.04, hi: 0.0, half: 0.06 }],
+    glass: [{ x: 0.2, lo: -0.01, hi: 0.085, half: 0.102, p: 3 }, { x: 0.31, lo: -0.035, hi: 0.057, half: 0.103, p: 2.8 }, { x: 0.425, lo: -0.04, hi: 0.0, half: 0.06 }],
     surfaces: [
       { at: [-0.34, 0.03, 0.03], to: [-0.02, 0, 0.19], root: 0.13, tip: 0.12, thick: 0.1, colour: 'light', flap: { from: 0.05, to: 0.95, share: 0.3, by: 'pitch' } },
       { at: [-0.31, -0.06, 0.22], to: [-0.06, 0.2, 0], root: 0.18, tip: 0.13, thick: 0.08, colour: 'paint', flap: { from: 0.1, to: 0.9, share: 0.35, by: 'yaw' } }
@@ -282,7 +282,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
   tandem: {
     body: [{ x: -0.72, lo: 0.0, hi: 0.08, half: 0.06, p: 5 }, { x: -0.5, lo: -0.1, hi: 0.1, half: 0.11, p: 6 }, { x: 0.4, lo: -0.13, hi: 0.1, half: 0.11, p: 6 }, { x: 0.6, lo: -0.12, hi: 0.06, half: 0.095, p: 3.4 }, { x: 0.7, lo: -0.1, hi: 0.0, half: 0.068, p: 2.8 }, { x: 0.75, lo: -0.07, hi: -0.035, half: 0.03 }],
     bodyColour: 'paint',
-    glass: [{ x: 0.53, lo: 0.0, hi: 0.088, half: 0.1, p: 4 }, { x: 0.62, lo: -0.03, hi: 0.056, half: 0.093, p: 3.2 }, { x: 0.71, lo: -0.05, hi: 0.0, half: 0.06 }],
+    glass: [{ x: 0.53, lo: 0.0, hi: 0.088, half: 0.1, p: 4 }, { x: 0.62, lo: -0.03, hi: 0.061, half: 0.099, p: 3.2 }, { x: 0.71, lo: -0.05, hi: 0.0, half: 0.06 }],
     surfaces: [],
     pods: [
       { at: [-0.5, 0.16, 0], ribs: [{ x: -0.2, lo: -0.1, hi: 0.08, half: 0.03, p: 3 }, { x: 0.02, lo: -0.1, hi: 0.1, half: 0.055, p: 3 }, { x: 0.16, lo: -0.1, hi: -0.02, half: 0.045, p: 3 }], colour: 'paint', single: true },
@@ -296,7 +296,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
   synchro: {
     body: [{ x: -0.22, lo: -0.02, hi: 0.08, half: 0.045, p: 3 }, { x: -0.04, lo: -0.12, hi: 0.13, half: 0.065, p: 3.4 }, { x: 0.16, lo: -0.13, hi: 0.12, half: 0.062, p: 3 }, { x: 0.32, lo: -0.12, hi: 0.03, half: 0.055, p: 2.6 }, { x: 0.47, lo: -0.08, hi: -0.03, half: 0.02 }],
     bodyColour: 'paint',
-    glass: [{ x: 0.16, lo: -0.02, hi: 0.118, half: 0.064, p: 2.8 }, { x: 0.27, lo: -0.05, hi: 0.07, half: 0.062 }, { x: 0.37, lo: -0.07, hi: 0.01, half: 0.045 }, { x: 0.42, lo: -0.065, hi: -0.02, half: 0.03 }],
+    glass: [{ x: 0.16, lo: -0.02, hi: 0.118, half: 0.064, p: 2.8 }, { x: 0.27, lo: -0.05, hi: 0.075, half: 0.068 }, { x: 0.37, lo: -0.07, hi: 0.015, half: 0.051 }, { x: 0.42, lo: -0.065, hi: -0.02, half: 0.03 }],
     surfaces: [
       { at: [-0.4, 0.04, 0.01], to: [-0.01, 0, 0.2], root: 0.12, tip: 0.1, thick: 0.1, colour: 'light', flap: { from: 0.06, to: 0.94, share: 0.35, by: 'pitch' } },
       { at: [-0.38, 0.04, 0.2], to: [-0.03, 0.13, 0], root: 0.14, tip: 0.11, thick: 0.09, colour: 'paint' },
@@ -311,7 +311,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     body: [{ x: -0.36, lo: -0.02, hi: 0.07, half: 0.045 }, { x: -0.18, lo: -0.13, hi: 0.1, half: 0.105, p: 3.6 }, { x: 0.22, lo: -0.155, hi: 0.1, half: 0.11, p: 3.6 }, { x: 0.46, lo: -0.14, hi: 0.06, half: 0.1, p: 3 }, { x: 0.59, lo: -0.115, hi: 0.0, half: 0.078, p: 2.6 }, { x: 0.655, lo: -0.095, hi: -0.025, half: 0.05 }, { x: 0.68, lo: -0.07, hi: -0.05, half: 0.018 }],
     bodyColour: 'paint',
     belly: [{ x: -0.18, lo: -0.134, hi: -0.07, half: 0.107, p: 3.6 }, { x: 0.22, lo: -0.16, hi: -0.08, half: 0.112, p: 3.6 }, { x: 0.46, lo: -0.144, hi: -0.07, half: 0.102, p: 3 }, { x: 0.59, lo: -0.119, hi: -0.06, half: 0.08, p: 2.6 }],
-    glass: [{ x: 0.38, lo: 0.0, hi: 0.088, half: 0.103, p: 3 }, { x: 0.49, lo: -0.02, hi: 0.052, half: 0.096, p: 2.8 }, { x: 0.585, lo: -0.035, hi: 0.01, half: 0.077 }],
+    glass: [{ x: 0.38, lo: 0.0, hi: 0.088, half: 0.103, p: 3 }, { x: 0.49, lo: -0.02, hi: 0.057, half: 0.102, p: 2.8 }, { x: 0.585, lo: -0.035, hi: 0.01, half: 0.077 }],
     surfaces: [
       { at: [-0.5, 0.035, 0], to: [-0.1, 0.2, 0], root: 0.16, tip: 0.1, thick: 0.1, colour: 'dark', single: true },
       { at: [-0.58, 0.2, 0.0], to: [-0.03, 0, -0.17], root: 0.1, tip: 0.08, thick: 0.1, colour: 'dark', single: true }
@@ -327,7 +327,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
   firecopter: {
     body: [{ x: -0.3, lo: -0.03, hi: 0.075, half: 0.05 }, { x: -0.1, lo: -0.1, hi: 0.1, half: 0.1, p: 3 }, { x: 0.2, lo: -0.11, hi: 0.1, half: 0.105, p: 3 }, { x: 0.38, lo: -0.11, hi: 0.03, half: 0.09, p: 2.6 }, { x: 0.5, lo: -0.085, hi: -0.01, half: 0.056 }, { x: 0.54, lo: -0.06, hi: -0.035, half: 0.024 }],
     bodyColour: 'paint',
-    glass: [{ x: 0.24, lo: -0.01, hi: 0.094, half: 0.104, p: 2.8 }, { x: 0.36, lo: -0.05, hi: 0.045, half: 0.094, p: 2.5 }, { x: 0.47, lo: -0.06, hi: -0.005, half: 0.062 }],
+    glass: [{ x: 0.24, lo: -0.01, hi: 0.094, half: 0.104, p: 2.8 }, { x: 0.36, lo: -0.05, hi: 0.05, half: 0.1, p: 2.5 }, { x: 0.47, lo: -0.06, hi: -0.005, half: 0.062 }],
     surfaces: [
       { at: [-0.42, 0.055, 0.015], to: [-0.01, 0, 0.17], root: 0.09, tip: 0.07, thick: 0.1, colour: 'light' },
       { at: [-0.52, 0.02, 0], to: [-0.1, 0.19, 0], root: 0.13, tip: 0.1, thick: 0.1, colour: 'light', single: true }
@@ -343,7 +343,7 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
   crane: {
     body: [{ x: 0.34, lo: -0.1, hi: 0.08, half: 0.075, p: 4 }, { x: 0.46, lo: -0.12, hi: 0.085, half: 0.09, p: 3.6 }, { x: 0.58, lo: -0.11, hi: 0.03, half: 0.082, p: 2.8 }, { x: 0.66, lo: -0.085, hi: -0.01, half: 0.055 }, { x: 0.7, lo: -0.06, hi: -0.035, half: 0.022 }],
     bodyColour: 'paint',
-    glass: [{ x: 0.47, lo: -0.05, hi: 0.08, half: 0.091, p: 3 }, { x: 0.57, lo: -0.07, hi: 0.042, half: 0.085, p: 2.6 }, { x: 0.655, lo: -0.06, hi: 0.0, half: 0.055 }],
+    glass: [{ x: 0.47, lo: -0.05, hi: 0.08, half: 0.091, p: 3 }, { x: 0.57, lo: -0.07, hi: 0.047, half: 0.091, p: 2.6 }, { x: 0.655, lo: -0.06, hi: 0.0, half: 0.055 }],
     surfaces: [
       { at: [-0.58, 0.07, 0], to: [-0.1, 0.19, 0], root: 0.15, tip: 0.1, thick: 0.1, colour: 'paint', single: true },
       { at: [-0.67, 0.25, 0], to: [-0.02, 0, 0.18], root: 0.09, tip: 0.07, thick: 0.1, colour: 'light', single: true }

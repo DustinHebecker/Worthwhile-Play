@@ -5,7 +5,7 @@ import { add, axesOf, length, type Vec3 } from '../src/math';
 import { ASSISTS, DT, NO_STICKS } from '../src/physics';
 import { clearance, floorAt, nearest, overWater, wayFree, windAt } from '../src/place';
 import { bridges, CROSSINGS, riverAt } from '../src/places/bridges';
-import { PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
+import { classOf, PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
 import { COUNTDOWN, endFlight, HOLD, heightOf, isValidState, launch, newFlight, placeOf, step, TUMBLE, type FlightState } from '../src/rules';
 import { distanceTo } from '../src/solids';
 import { aloft, angles, CRUISE, run, thrown } from './fly';
@@ -114,7 +114,7 @@ describe('steep flight', () => {
     }
   });
   it('"helped" holds a vertical dive and pulls out before the water, from any height', () => {
-    for (const plane of PLANE_IDS) {
+    for (const plane of PLANE_IDS.filter((p) => classOf(p) === 'wings')) {
       expect(nose(run(steep(plane, -1.35, 70, 14), 1.2)), plane).toBeLessThan(-0.99);
       for (const z of [70, 55, 40, 30]) {
         let s = steep(plane, -1.45, z, 14);

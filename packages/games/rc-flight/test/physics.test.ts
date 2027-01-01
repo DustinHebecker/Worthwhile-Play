@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { attitude, axesOf, bankOf, length, pitchOf } from '../src/math';
 import { airOf, assisted, dragOf, fly, G, liftOf, NO_STICKS, stalled, stallSpeed, trimOf, type Body } from '../src/physics';
-import { PLANE_IDS, planeOf } from '../src/planes';
+import { classOf, PLANE_IDS, planeOf } from '../src/planes';
 
 const CALM = [0, 0, 0] as const;
 const s = planeOf('trainer');
@@ -26,7 +26,7 @@ describe('wing', () => {
     expect(dragOf(s, Math.PI / 2)).toBeCloseTo(1.45, 2);
   });
   it('knows its slowest and its trimmed speed', () => {
-    for (const id of PLANE_IDS) {
+    for (const id of PLANE_IDS.filter((p) => classOf(p) === 'wings')) {
       const p = planeOf(id);
       expect(p.wing * stallSpeed(p) ** 2 * liftOf(p, p.stall)).toBeCloseTo(G, 6);
       expect(p.wing * p.cruise ** 2 * liftOf(p, trimOf(p))).toBeCloseTo(G, 6);

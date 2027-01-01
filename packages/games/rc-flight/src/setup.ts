@@ -3,7 +3,7 @@ import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { ASSISTS, type Assist } from './physics';
 import { total } from './figures';
 import { SKILLS, type Skill } from './pilot';
-import { PLANE_IDS, planeOf, planesAt, RETIRED, successorOf, type PlaneId } from './planes';
+import { CLASSES, classOf, PLANE_IDS, planeOf, planesAt, RETIRED, successorOf, type PlaneClass, type PlaneId } from './planes';
 import { hasFinished, MODES, PLACE_IDS, placeOf, RIVAL_COUNTS, timeOf, type FlightState, type Mode, type PlaceId } from './rules';
 
 export const STUNT_ASSISTS = ['helped', 'manual'] as const;
@@ -53,7 +53,7 @@ const optionsAs = (s: Setup) => ({ place: s.place, mode: s.mode, plane: s.plane,
 /** The choices a flight was started with; what it cannot tell comes from `base`. */
 export const setupOf = ({ place, mode, plane, assist, skill, rivals }: FlightState, base: Setup = DEFAULT_SETUP): Setup => withHelp({ ...base, place, mode, plane, skill, rivals: rivals.length || base.rivals }, assist);
 
-/** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place. */
+/** Best time in ticks by place and aircraft (timed flights and races alike: same gates); best stunt points by place and class. */
 export type Best = Readonly<Record<string, number>>;
 const keyOf = (s: { readonly place: PlaceId; readonly plane: string }): string => `${s.place}@${placeOf(s.place).edition}/${s.plane}`;
 export const bestOf = (best: Best, s: Pick<Setup, 'place' | 'plane'>): number | null => best[keyOf(s)] ?? null;
@@ -66,14 +66,20 @@ export function readBest(value: unknown): Best {
       const t = value[keyOf({ place, plane })];
       if (isInt(t, 1, 1e9)) out[keyOf({ place, plane })] = t;
     }
-  for (const place of PLACE_IDS) if (isInt(value[showOf(place)], 1, 1e6)) out[showOf(place)] = value[showOf(place)] as number;
+  for (const place of PLACE_IDS)
+    for (const kind of CLASSES) {
+      const points = value[showOf(place, kind)];
+      if (isInt(points, 1, 1e6)) out[showOf(place, kind)] = points;
+    }
   return out;
 }
-const showOf = (place: PlaceId): string => `${place}/stunt`;
-export const bestShow = (best: Best, place: PlaceId): number | null => best[showOf(place)] ?? null;
+/** Until January 2027 there were aeroplanes only: theirs is the name without an addition. */
+const showOf = (place: PlaceId, kind: PlaneClass): string => `${place}/stunt${kind === 'wings' ? '' : `-${kind}`}`;
+/** Aeroplanes and helicopters have a best show each: they are never compared. */
+export const bestShow = (best: Best, s: Pick<Setup, 'place' | 'plane'>): number | null => best[showOf(s.place, classOf(s.plane))] ?? null;
 export function withShow(best: Best, s: FlightState): Best {
   const points = total(s.figures);
-  return s.mode !== 'stunt' || points <= (bestShow(best, s.place) ?? 0) ? best : { ...best, [showOf(s.place)]: points };
+  return s.mode !== 'stunt' || points <= (bestShow(best, s) ?? 0) ? best : { ...best, [showOf(s.place, classOf(s.plane))]: points };
 }
 /** Only flights through every gate count. */
 export function withTime(best: Best, s: FlightState): Best {

@@ -30,7 +30,7 @@ describe('help', () => {
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
   it('comes with the aircraft until the player chooses, for each on its own', () => {
-    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady'], ['liftjet', 'helped'], ['tiltrotor', 'steady'], ['tailsitter', 'helped']]);
+    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady'], ['liftjet', 'helped'], ['tiltrotor', 'steady'], ['tailsitter', 'helped'], ['gyro', 'steady'], ['heli', 'steady'], ['coax', 'steady'], ['tandem', 'steady'], ['synchro', 'steady'], ['seacopter', 'steady'], ['firecopter', 'steady'], ['crane', 'steady'], ['camdrone', 'steady'], ['racedrone', 'helped']]);
     const chosen = withHelp({ ...free, plane: 'wing' }, 'steady');
     expect(assistOf(chosen)).toBe('steady');
     expect(assistOf({ ...chosen, plane: 'aerobat' })).toBe('helped');
@@ -69,11 +69,18 @@ describe('best times', () => {
     expect(withTime({}, { ...s, gates: s.gates.slice(1) })).toEqual({});
     expect(withTime({}, endFlight(newFlight({ seed: 1 })))).toEqual({});
   });
-  it('keep the best stunt flight per place', () => {
+  it('keep the best stunt flight per place, aeroplanes and helicopters apart', () => {
     const s: FlightState = { ...newFlight({ seed: 1, mode: 'stunt' }), figures: [{ kind: 'loop', points: [['figure', 10]], at: 5 }] };
     const one = withShow({}, s);
     expect(one).toEqual({ 'bridges/stunt': 10 });
-    expect(bestShow(one, 'bridges')).toBe(10);
+    expect(bestShow(one, s)).toBe(10);
+    // A helicopter neither beats it nor is beaten by it; all helicopters and drones share one.
+    const heli = { ...s, plane: 'heli' as const, figures: [{ kind: 'low', points: [['figure', 3]], at: 5 }] } satisfies FlightState;
+    expect(bestShow(one, heli)).toBeNull();
+    const two = withShow(one, heli);
+    expect(two).toEqual({ 'bridges/stunt': 10, 'bridges/stunt-rotors': 3 });
+    expect([bestShow(two, s), bestShow(two, { ...heli, plane: 'racedrone' }), bestShow(two, { ...s, plane: 'gyro' })]).toEqual([10, 3, 10]);
+    expect(readBest({ ...two, 'bridges/stunt-boats': 7, 'cave/stunt-rotors': 0.5 })).toEqual(two);
     expect(withShow(one, s)).toBe(one);
     expect(withShow({}, { ...s, figures: [] })).toEqual({});
     expect(withShow({}, { ...s, mode: 'free' })).toEqual({});

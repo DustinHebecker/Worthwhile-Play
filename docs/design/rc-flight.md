@@ -575,3 +575,29 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **A fourth round button** between pause and view goes through the levels (steady, helped, manual; in stunt flying the last two). Its sign is a control stick above two dots: two filled for steady, one for helped, none for
   manual, so that shape tells it and not colour. The new level is written beside the values for 3 s (`HELP_SECONDS`). It is remembered for the aircraft, as before.
 - On screens up to 32 rem wide the round buttons stand two by two; the values beside them get more room than before.
+
+## 39. Helicopters, drones and a gyroplane (2027-01-01)
+
+- **The owner**: "Wäre es denkbar auch Helikopter, dronen etc. zu ergänzen ohne Karten oder Steuerelemente wesentlich zu ändern?", then "Hubschrauber und Flugzeuge sollten nicht im gleichen Wettbewerb gegeneinander
+  antreten. Das löst das Abstimmungsproblem und ist realistischer." The five types proposed were accepted, the gyroplane to count as an aeroplane; five more were asked for. No place and no gate has changed.
+- **Ten aircraft** (own shapes, no emblems, unarmed; real names stand only here). Aeroplane: `gyro`, a gyroplane. Helicopters and drones: `heli`, a light one; `coax`, coaxial (Kamov's layout); `tandem`, after the Chinook;
+  `synchro`, intermeshing rotors after Kaman; `seacopter`, after the Sea King, lands on water; `firecopter`, with a tank; `crane`, after the Skycrane, with a crate; `camdrone`; `racedrone`.
+- **Two classes** (`classOf`: `wings`, `rotors`). In a race all fly the player's type anyway, and best times are kept by type. Only the best stunt flight was shared by all aircraft of a place: it is kept per class now. What is
+  stored under the old name belongs to the aeroplanes. The list of aircraft is parted in the same two groups and says so in one line. Places, modes and pages are the same for both.
+- **Flight** (`src/rotor.ts`, pure): lift along the upright axis of the aircraft, air drag, rates that follow the sticks. One rotor with a tail rotor pulls the nose round when its lift changes (felt in "Manual" only); two that
+  turn against each other do not. Not modelled: ground effect, vortex ring, autorotation. The heading comes from `aheadOf`, the direction of the nose without the lean: the plain heading jumps when a drone leans far over.
+- **Controls**: no new ones. Right stick up flies ahead, sideways goes aside at walking pace and round a bend at speed. Left stick up climbs, down sinks, its middle holds the height; sideways turns on the spot. So the lever works
+  as it does for the aircraft that hover. The choice "stick down: climbs / dives" means nothing here and is neither offered nor used: up is always ahead. They take off from standing still; nothing is thrown.
+
+  | Help | Right stick | Let go |
+  | --- | --- | --- |
+  | Steady | how fast | stops and keeps its place in the wind |
+  | Helped | how far it leans | levels out and glides on |
+  | Manual | how fast it turns over, all the way round | stays as it is; the throttle is the lift itself |
+
+- **Places**: all eleven, for all ten. The widest rotor is 1.44 m across, less than the widest wing (2.08 m). Rotors touch things where they are drawn (eight points round each).
+- **Races and timed flights**: make sense for all of them. The computer pilot steers by where it is going, not by where the nose points, and slows down for what a bend or a climb allows.
+- **Stunt flying**: low pass, fly-through and spot landing with any help; loops and rolls only with "Manual", best with the racing drone. The page with the figures says so. Coming down on the rings is easier than with a wing: one
+  reason more to keep the classes apart.
+- **Water**: the fire-fighting helicopter fills its tank through a hose while it hovers up to 2.4 m above water (`HOSE`); the button that drops it is the one of the fire-fighting plane.
+- **State**: version 5 as before; the new names are an addition. Saved flights and choices load as they are.
