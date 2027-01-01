@@ -2,7 +2,7 @@
 import { gateAxis, lineOf, LINE_STEPS, type Gate } from './course';
 import { add, axesOf, clamp, dot, headingOf, length, scale, sub, wrapAngle, type Vec3 } from './math';
 import { HZ, STEADY_CLIMB, type Body, type Sticks } from './physics';
-import { clearance, wayFree, type PlaceDef } from './place';
+import { clearance, floorAt, wayFree, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 import { aheadOf, leverFor, rotorOf } from './rotor';
 
@@ -40,6 +40,8 @@ export function aimOf(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number, s
   return [q[0] - ((q[1] - p[1]) / long) * side, q[1] + ((q[0] - p[0]) / long) * side, q[2]];
 }
 
+/** Height above the floor below it that a lost one on rotors keeps, m. */
+const OVER = 2.5;
 const EASY = 0.8;
 /** The same for what hangs on rotors: turn towards the point, slow down for it, climb or sink on the way. */
 function hoverTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
@@ -176,5 +178,8 @@ export const stranded = (place: PlaceDef, f: { readonly phase: string; readonly 
 /** What a computer pilot does with the sticks. `clock` and `gates` tell how long the last gate is ago, `since` the last throw. */
 export function steer(place: PlaceDef, s: PlaneSpec, f: { readonly body: Body; readonly gates: readonly number[]; readonly since: number }, clock: number, side = 0): Sticks {
   const gate = f.gates.length;
-  return flyTo(s, f.body, isLost(f, clock) ? homeIn(place, f.body, gate) : aimOf(place, f.body, gate, side));
+  if (!isLost(f, clock)) return flyTo(s, f.body, aimOf(place, f.body, gate, side));
+  const aim = homeIn(place, f.body, gate);
+  // With a deck or a roof in between it would settle on that and stay: first over its edge, then down.
+  return flyTo(s, f.body, s.rotor ? [aim[0], aim[1], Math.max(aim[2], floorAt(place, ...f.body.p) + OVER)] : aim);
 }

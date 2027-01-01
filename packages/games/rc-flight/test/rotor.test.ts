@@ -314,6 +314,15 @@ describe('in the world', () => {
     // Steeply up: slowly ahead.
     expect(flyTo(s, b(), [10, 0, 40]).pitch).toBeGreaterThan(-0.3);
   });
+  it('a lost computer pilot does not settle on a deck above its gate, but goes over the edge and down', () => {
+    // Its gate lies in the hall below.
+    const base = newFlight({ seed: 23, place: 'carrier', plane: 'racedrone', skill: 'easy', mode: 'race' });
+    const on: Body = { p: [-54, 1, DECK + 0.07], v: [0, 0, 0], q: attitude(0), w: [0, 0, 0] };
+    let s: FlightState = { ...base, phase: 'flying', since: 9999, air: 9999, clock: 2000, body: { ...on, p: [-60, -50, 40] }, rivals: [{ ...base.rivals[0]!, phase: 'flying', since: 900, air: 900, ground: true, gates: [1985, 1986, 1987, 1988, 1989], body: on }] };
+    for (let i = 0; i < 60 * 60 && s.rivals[0]!.gates.length === 5; i++) s = step(s, { ...NO_STICKS, throttle: START_LEVER });
+    expect(s.rivals[0]).toMatchObject({ mishaps: 0 });
+    expect(s.rivals[0]!.gates.length).toBe(6);
+  });
   it('is saved and goes on exactly as it was, with every kind of help', () => {
     for (const id of ROTORS) for (const assist of ASSISTS) {
       const s = go(air(id, { assist }), 1, { pitch: -0.5, roll: 0.3, yaw: 0.2, throttle: 0.6 });
