@@ -533,14 +533,14 @@ describe('view', () => {
     instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-4', mode: 'time' } });
     expect(instance.serialize().track).toBe('bathroom-4');
     expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
-    instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-4', mode: 'time' } });
-    expect(q('hud-surface')!.textContent).toContain('Grass');
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-5', mode: 'time' } });
+    expect(q('hud-surface')!.textContent).toContain('path');
     // Once that is known, only other ground and the long grass beside the path are named.
     const rolling = { ...instance.serialize(), phase: 'running' as const, countdown: 0, tick: 400 };
     instance.restore(rolling);
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
-    const [c, g] = [trackById('garden-4').centre[60]!, trackById('garden-4').half[60]! + 0.5];
-    instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-4').gateSample.findIndex((s) => s > 60) }] });
+    const [c, g] = [trackById('garden-5').centre[60]!, trackById('garden-5').half[60]! + 0.5];
+    instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-5').gateSample.findIndex((s) => s > 60) }] });
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(false);
     instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-1-r1', mode: 'time' } });
     expect(instance.serialize().track).toBe('kids-room-4');
@@ -550,8 +550,8 @@ describe('view', () => {
 
   it('says when a rocket comes from behind, and when the car drives in a slipstream', () => {
     const { instance, q } = mount();
-    instance.newGame({ seed: 2, begin: true, settings: { track: 'field-4', mode: 'race', opponents: 1 } });
-    const t = trackById('field-4');
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'field-5', mode: 'race', opponents: 1 } });
+    const t = trackById('field-5');
     const spot = (sample: number, v: number) => {
       const [c, g] = [t.centre[sample]!, t.tangent[sample]!];
       return { x: c[0], y: c[1], h: Math.atan2(g[1], g[0]), vx: g[0] * v, vy: g[1] * v, lap: 1, nextGate: t.gateSample.findIndex((s) => s > sample) };
@@ -648,7 +648,7 @@ describe('pictures in the HUD', () => {
     expect(y).toBeLessThan(-bounds.maxY);
     expect(y + d).toBeGreaterThan(-bounds.minY);
     // Another track, another map.
-    instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-4', mode: 'time' } });
+    instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-5', mode: 'time' } });
     expect(q('minimap')!.querySelectorAll('g')).toHaveLength(1);
   });
 });

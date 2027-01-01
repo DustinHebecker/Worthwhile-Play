@@ -3,6 +3,7 @@ import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { HOLE } from '../src/gfx/props';
+import { grounded } from '../src/land';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
 
@@ -21,7 +22,7 @@ function under(p: Prop, x: number, y: number): { readonly low: number; readonly 
   if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: HOLE * p.w * 0.93, high: p.h };
   const w = p.w * Math.cos(pitch);
   if (Math.abs(u) > w / 2 || Math.abs(v) > p.d / 2) return null;
-  if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
+  if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'fir', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
   // Of a tree only the trunk stands in anybody's way.
   if (p.shape === 'tree' && Math.hypot(u, v) > p.w * 0.12) return null;
   const lift = pitch ? u * Math.tan(pitch) : 0;
@@ -38,7 +39,11 @@ describe('environments', () => {
   it('keep every track (walls included) inside the area', () => {
     for (const env of ENVIRONMENTS) {
       for (const def of env.tracks) {
-        const b = trackById(def.id).bounds;
+        // On the land the whole area counts, and the road stays well inside it.
+        const t = trackById(def.id);
+        const all = [t, ...t.ways.map((w) => w.track)].flatMap((o) => [...o.left, ...o.right]);
+        const [xs, ys] = [all.map((p) => p[0]), all.map((p) => p[1])];
+        const b = t.ground ? { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) } : t.bounds;
         expect(b.minX).toBeGreaterThan(0.1);
         expect(b.minY).toBeGreaterThan(0.1);
         expect(b.maxX).toBeLessThan(env.area.w - 0.1);
@@ -53,7 +58,7 @@ describe('environments', () => {
       for (const def of env.tracks) {
         const main = trackById(def.id);
         for (const { t, from, to } of [{ t: main, from: 0, to: main.centre.length }, ...main.ways.map((w) => ({ t: w.track, from: w.from, to: w.to }))]) {
-          for (const p of env.props) {
+          for (const p of grounded(main.ground, env.props)) {
             const reach = Math.hypot(p.w, p.d) / 2;
             for (let i = from; i < to; i++) {
               const [c, g, half] = [t.centre[i]!, t.tangent[i]!, t.half[i]!];

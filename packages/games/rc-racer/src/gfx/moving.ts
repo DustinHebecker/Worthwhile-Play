@@ -2,7 +2,7 @@
 import type { Mesh } from 'three';
 import { Box3, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
 import type { MoverLook } from '../environments';
-import { moverAt, steepness } from '../movers';
+import { moverOn, steepness } from '../movers';
 import { type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch } from '@wp/scene3d/batch';
 import { hash, type Look } from '@wp/scene3d/textures';
@@ -77,7 +77,7 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
     },
     update(tick) {
       for (const { def, look, parts, rope } of all)
-        moverAt(def, tick).forEach((p, i) => {
+        moverOn(track, def, tick).forEach((p, i) => {
           const g = parts[i];
           if (!g) return;
           g.position.set(p.x, p.z, -p.y);

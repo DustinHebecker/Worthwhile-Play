@@ -1,5 +1,6 @@
 /** Where the following camera may be and look (pure): never inside the road it has just passed over, and into the bend that comes. */
-import { besideAt, levelAt, nearestSample, type CompiledTrack, type Vec2, type Window } from '../track';
+import { groundZ } from '../land';
+import { besideAt, laid, levelAt, nearestSample, type CompiledTrack, type Vec2, type Window } from '../track';
 
 /** The least the camera stays above the road under it, m. */
 export const CLEARANCE = 0.35;
@@ -10,6 +11,7 @@ export const CLEARANCE = 0.35;
  */
 export function roadUnder(track: CompiledTrack, x: number, y: number, part: Window | undefined, floor: number): number {
   if (!track.hilly) return floor;
+  if (track.ground && laid(track, nearestSample(track, x, y, part))) return Math.max(floor, groundZ(track.ground, x, y));
   const { i, off } = besideAt(track, x, y, part);
   const [c, t] = [track.centre[i]!, track.tangent[i]!];
   // Beside the road or before its beginning there is nothing to sink into.

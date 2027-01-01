@@ -1,6 +1,7 @@
 /** Things around the track, built from the shape kit (data in `environments/`). World: simulation (x, y) → (x, height, −y). */
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three';
 import type { Environment, Prop } from '../environments';
+import { groundZ, waterDepth } from '../land';
 import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
@@ -28,7 +29,7 @@ function blade(length: number, width: number, rise: number, droop: number): Buff
   return g;
 }
 
-export function tree(b: Batch, w: number, h: number, colour: number, seed: number): void {
+export function tree(b: Batch, w: number, h: number, colour: number, seed: number, fine = true): void {
   const r = w / 2;
   const trunk = Math.min(0.14 * w, 0.1 * h) + 0.02;
   b.add(turned([[trunk * 1.7, 0], [trunk * 1.05, h * 0.06], [trunk * 0.8, h * 0.4], [trunk * 0.5, h * 0.72], [0, h * 0.75]], 12), 'wood', 0x6b4a2b);
@@ -38,9 +39,28 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
     const out = i === blobs - 1 ? 0 : r * 0.5;
     const size = r * (0.5 + hash(i, 2, seed) * 0.16);
     const y = i === blobs - 1 ? h - size * 0.9 : h * 0.62 + hash(i, 3, seed) * h * 0.14;
-    b.add(clump(size, seed + i, 2, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
+    b.add(clump(size, seed + i, fine ? 2 : 1, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
   }
 }
+/** A fir: rows of drooping branches, smaller towards the top. */
+function fir(b: Batch, w: number, h: number, colour: number, seed: number): void {
+  b.add(turned([[w * 0.07, 0], [w * 0.045, h * 0.3], [0, h * 0.9]], 7), 'wood', 0x5c4029);
+  const rows = 5;
+  const n = 11;
+  for (let k = 0; k < rows; k++) {
+    const [foot, top] = [h * (0.14 + k * 0.155), h * (0.44 + k * 0.14)];
+    const r = (w / 2) * (1 - k / (rows + 0.6));
+    const tri: number[] = [];
+    const rim = (i: number): readonly [number, number, number] => {
+      const a = ((i + k * 0.5) / n) * Math.PI * 2 + hash(seed, k, 3);
+      const out = r * (i % 2 ? 1 : 0.72) * (0.9 + 0.2 * hash(i % n, k, seed));
+      return [Math.cos(a) * out, foot - (i % 2 ? h * 0.03 : 0), Math.sin(a) * out];
+    };
+    for (let i = 0; i < n; i++) tri.push(0, top, 0, ...rim(i + 1), ...rim(i), ...rim(i), ...rim(i + 1), 0, foot + h * 0.05, 0);
+    b.tris(tri, 'foliage', shade(colour, 0.78 + 0.09 * k + 0.12 * hash(k, 5, seed)));
+  }
+}
+
 /** Width of the way through a hollow trunk as a share of its thickness; its walls are 0.93 times as high. */
 export const HOLE = 0.46;
 /** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
@@ -180,7 +200,20 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(spike(w / 2, h, 26), look, colour, mid);
       return;
     case 'tree':
-      tree(b, w, h, colour, seed);
+      tree(b, w, h, colour, seed, fine);
+      return;
+    case 'fir':
+      b.within({}, () => fir(b, w, h, colour, seed));
+      return;
+    case 'rock':
+      b.add(clump(w / 2, seed, fine ? 2 : 1, 0.24), 'concrete', colour, { at: [0, h * 0.34, 0], scale: [1, h / w, d / w] });
+      return;
+    case 'reeds':
+      for (let i = 0; i < 9; i++) {
+        const [a, r] = [hash(i, 1, seed) * 6.28, hash(i, 2, seed) * w * 0.45];
+        b.add(blade(h * (0.7 + 0.4 * hash(i, 3, seed)), 0.035, h * 0.16, 0.05), 'plain', shade(colour, 0.8 + 0.4 * hash(i, 4, seed)), { at: [Math.cos(a) * r, 0, Math.sin(a) * r], turn: [0, a * 3, 1.25] });
+        if (i % 3 === 0) b.add(bar([Math.cos(a) * r, h * 0.7, Math.sin(a) * r], [Math.cos(a) * r, h, Math.sin(a) * r], 0.03, 5), 'plain', 0x6b4a2b);
+      }
       return;
     case 'bush':
       bush(b, w, d, h, colour, seed, fine ? 2 : 1);
@@ -475,8 +508,8 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
   }
 }
 
-export function addProps(b: Batch, props: readonly Prop[]): void {
-  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, p.pitch ?? 0] }, () => put(b, p, i * 13 + 7)));
+export function addProps(b: Batch, props: readonly Prop[], first = 0, fine = true): void {
+  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, p.pitch ?? 0] }, () => put(b, p, (first + i) * 13 + 7, fine)));
 }
 
 /** How far beside the road a point lies, m (negative on it). */
@@ -487,14 +520,24 @@ function apartFrom(track: CompiledTrack, x: number, y: number): number {
 }
 
 /** Strewn things, beside the road only (leaves also on it): the same places every time. */
-export function addScatter(b: Batch, env: Environment, track: CompiledTrack, share: number): void {
+export function addScatter(all: Batch, env: Environment, track: CompiledTrack, share: number, square?: (x: number, y: number) => Batch): void {
   const { w, d } = env.area;
   const margin = env.area.h > 0 ? 0 : 2.5;
   env.scatter?.forEach((s, k) => {
     const n = Math.round(s.count * share);
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
-      const x = -margin + hash(tries, 20 + k, 3) * (w + 2 * margin);
-      const y = -margin + hash(tries, 40 + k, 5) * (d + 2 * margin);
+      let x = -margin + hash(tries, 20 + k, 3) * (w + 2 * margin);
+      let y = -margin + hash(tries, 40 + k, 5) * (d + 2 * margin);
+      if (track.ground) {
+        // On wide land along the road, thinner further out: nobody sees single blades elsewhere.
+        const s = Math.floor(hash(tries, 20 + k, 3) * track.centre.length);
+        const [c, t] = [track.centre[s] as readonly [number, number], track.tangent[s] as readonly [number, number]];
+        const off = (hash(tries, 40 + k, 5) * 2 - 1) * 7;
+        const out = (track.half[s] as number) * Math.sign(off) + off * Math.abs(off) / 7;
+        [x, y] = [c[0] - t[1] * out, c[1] + t[0] * out];
+        if (x < 0 || y < 0 || x > w || y > d || waterDepth(track.ground, x, y) > 0) continue;
+      }
+      const b = square?.(x, y) ?? all;
       const near = nearestSample(track, x, y);
       const c = track.centre[near] as readonly [number, number];
       if (Math.hypot(c[0] - x, c[1] - y) < (track.half[near] as number) + 0.1) continue;
@@ -504,7 +547,7 @@ export function addScatter(b: Batch, env: Environment, track: CompiledTrack, sha
       const turn = hash(tries, 60 + k, 7) * Math.PI * 2;
       const size = 0.7 + hash(tries, 80 + k, 9) * 0.6;
       const tone = shade(s.colour, 0.75 + hash(tries, 90 + k, 11) * 0.5);
-      b.within({ at: [x, 0, -y], turn: [0, turn, 0], scale: size }, () => {
+      b.within({ at: [x, track.ground ? groundZ(track.ground, x, y) : 0, -y], turn: [0, turn, 0], scale: size }, () => {
         if (s.kind === 'grass') for (let j = 0; j < 4; j++) b.add(blade(0.05, 0.016, 0.12, 0.03), 'plain', tone, { turn: [0, j * 1.57, 0] });
         else if (s.kind === 'stone') b.add(clump(0.035, tries, 1, 0.25), 'concrete', tone, { at: [0, 0.008, 0], scale: [1.2, 0.7, 1] });
         else if (s.kind === 'leaf') b.add(blade(0.09, 0.055, 0.02, 0.012), 'plain', tone, { at: [0, 0.006, 0] });

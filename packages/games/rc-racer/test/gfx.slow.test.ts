@@ -5,6 +5,7 @@ import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
 import { addMakeshift } from '../src/gfx/makeshift';
 import { addBackdrop, addProps, addScatter } from '../src/gfx/props';
+import { grounded } from '../src/land';
 import { fromLoop } from '../src/loops';
 import { trackById } from '../src/rules';
 import { levelAt, type CompiledTrack } from '../src/track';
@@ -13,16 +14,17 @@ const paint = new MeshBasicMaterial();
 const meshes = (b: Batch): Mesh[] => b.meshes(() => paint).children as Mesh[];
 
 describe('places', () => {
+  // A wide place on the land is drawn in squares, and only those in view: of all that stands there at most a part counts.
   it('stay within their budget of shapes and draw calls', () => {
     for (const env of ENVIRONMENTS) {
       const b = new Batch();
       const track = trackById(env.tracks[0]!.id);
-      addProps(b, env.props);
+      addProps(b, grounded(track.ground, env.props));
       addScatter(b, env, track, 1);
       addBackdrop(b, env, 1);
       const all = meshes(b);
       expect(all.length, env.id).toBeLessThan(20);
-      expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0), env.id).toBeLessThan(250_000);
+      expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0), env.id).toBeLessThan(track.ground ? 420_000 : 250_000);
       for (const m of all) expect(m.geometry.getAttribute('position').array.every(Number.isFinite), env.id).toBe(true);
     }
   }, 60_000);
@@ -37,7 +39,7 @@ describe('places', () => {
       const track = trackById(env.tracks[0]!.id);
       checked++;
       const batches = [new Batch()];
-      addProps(batches[0]!, env.props);
+      addProps(batches[0]!, grounded(track.ground, env.props));
       addMakeshift(batches[0]!, { ...env, makeshift }, track, false, () => {
         batches.push(new Batch());
         return batches[batches.length - 1]!;

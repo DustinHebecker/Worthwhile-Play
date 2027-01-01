@@ -31,6 +31,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   PMREMGenerator,
   RepeatWrapping,
   RGBAFormat,
@@ -56,11 +57,13 @@ import { drawSky } from '@wp/scene3d/sky';
 import { createMaterials } from '@wp/scene3d/materials';
 import { hash, type Look } from '@wp/scene3d/textures';
 import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
+import { addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
 import { createFires } from './gfx/fire';
 import { between, createMovers, createStreaks, leaning } from './gfx/moving';
 import type { LoopPose } from './loops';
 import { whereIs } from './mishap';
-import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, surfaceOf, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
+import { groundAt, grounded, MARGIN } from './land';
 
 export const CAMERAS = ['chase', 'high', 'overhead'] as const;
 
@@ -515,12 +518,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   pmrem.dispose();
   owned.push(around);
   if (open) {
-    const dome = new Mesh(new SphereGeometry(46, 32, 16), new MeshBasicMaterial({ map: sky, side: DoubleSide, fog: false, depthWrite: false, toneMapped: false }));
+    // Wide places need a wider sky.
+    const wide = Math.max(1, Math.max(aw, ad) / 42);
+    const dome = new Mesh(new SphereGeometry(46 * wide, 32, 16), new MeshBasicMaterial({ map: sky, side: DoubleSide, fog: false, depthWrite: false, toneMapped: false }));
     dome.position.set(aw / 2, 0, -ad / 2);
     dome.scale.x = -1;
     dome.renderOrder = -1;
     scene.add(dome);
-    scene.fog = new Fog(new Color(env.colours.sky).lerp(new Color(0xffffff), 0.25), 16, 44);
+    scene.fog = new Fog(new Color(env.colours.sky).lerp(new Color(0xffffff), 0.25), 16 * wide, 44 * wide);
   } else scene.background = new Color(env.colours.wall).multiplyScalar(0.8);
 
   // Cars and shiny things always mirror their surroundings; matt ground only needs that in rich mode.
@@ -552,7 +557,16 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const g0 = -0.006;
   const [x0, x1, z0, z1] = [-far, aw + far, far, -ad - far];
   const lowest = new Batch();
-  lowest.tris([x0, g0, z0, x1, g0, z0, x0, g0, z1, x0, g0, z1, x1, g0, z0, x1, g0, z1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
+  const plain = (u0: number, v0: number, u1: number, v1: number) => lowest.tris([u0, g0, v0, u1, g0, v0, u0, g0, v1, u0, g0, v1, u1, g0, v0, u1, g0, v1], made_of.ground, colours.ground, () => (made_of.ground === 'grass' ? 0.9 : 1));
+  if (!track.ground) plain(x0, z0, x1, z1);
+  else {
+    // The land has its own ground; the plain goes on around it.
+    const b = MARGIN - 0.5;
+    plain(x0, z0, -b, z1);
+    plain(aw + b, z0, x1, z1);
+    plain(-b, z0, aw + b, b);
+    plain(-b, -ad - b, aw + b, z1);
+  }
   if (!open) {
     for (const [ax, az, bx, bz] of [[0, 0, aw, 0], [aw, -ad, 0, -ad], [0, -ad, 0, 0], [aw, 0, aw, -ad]] as const) {
       // Facing inwards only, so a camera outside the room sees through them.
@@ -562,19 +576,21 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     }
   }
   const { makeshift } = env;
-  if (!makeshift || makeshift.worn) addRoad(flat, track, made_of.road, colours.road);
+  if (!track.ground && (!makeshift || makeshift.worn)) addRoad(flat, track, made_of.road, colours.road);
   track.ways.forEach((w, k) => {
-    if (makeshift?.ways?.[k]?.worn) addRoad(flat, w.track, made_of.road, colours.road, w.from, w.to, 0.0006);
+    if (!track.ground && makeshift?.ways?.[k]?.worn) addRoad(flat, w.track, made_of.road, colours.road, w.from, w.to, 0.0006);
   });
   track.surfaces.forEach((s, i) => {
     const colour = colours.surfaces[s.surface];
     if (colour !== undefined) addPatch(flat, s.rect, LOOSE.has(s.surface), made_of.surfaces?.[s.surface] ?? SURFACE_LOOK[s.surface], colour, i + 3);
   });
-  addFloors(flat, track, colours.surfaces, made_of.surfaces);
-  for (const w of track.ways) addFloors(flat, w.track, colours.surfaces, made_of.surfaces, w.from, w.to);
+  if (!track.ground) addFloors(flat, track, colours.surfaces, made_of.surfaces);
+  for (const w of track.ground ? [] : track.ways) addFloors(flat, w.track, colours.surfaces, made_of.surfaces, w.from, w.to);
   addChevrons(flat, track, makeshift?.mark ?? 0xffffff);
   // What lines a makeshift road, by squares of the place, so that only the ones in view cost anything.
   const blocks: Batch[] = [];
+  const squares = new Map<number, Batch>();
+  const corners = new Map<Batch, Vec2>();
   const block = () => {
     blocks.push(new Batch());
     return blocks[blocks.length - 1] as Batch;
@@ -587,8 +603,34 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     for (const r of track.ramps) addRamp(solid, r, made_of.block ?? 'plain', colours.block ?? colours.barrier);
   }
   for (const n of track.narrows) addBlock(solid, n, 0.22, made_of.block ?? 'plain', colours.block ?? colours.barrier);
-  addProps(solid, env.props);
-  addScatter(solid, env, track, rich ? 1 : 0.35);
+  if (track.ground) {
+    // Everything by squares: a wide place is never in view as a whole, and what stands far off is not drawn.
+    const square = (x: number, y: number): Batch => {
+      const k = Math.floor(x / SQUARE + 50) * 200 + Math.floor(y / SQUARE + 50);
+      let b = squares.get(k);
+      if (!b) {
+        squares.set(k, (b = block()));
+        corners.set(b, [(Math.floor(x / SQUARE) + 0.5) * SQUARE, (Math.floor(y / SQUARE) + 0.5) * SQUARE]);
+      }
+      return b;
+    };
+    // Loose ground frays at the edge, poured concrete does not.
+    const ragged = makeshift?.worn === true && made_of.road !== 'concrete';
+    addLand(block, env, track, rich ? 0.5 : 0.75, ragged);
+    const dress = (t: CompiledTrack) => (i: number) => {
+      const s = surfaceOf(t, i);
+      const own = s === t.base ? undefined : colours.surfaces[s];
+      return own === undefined ? { look: made_of.road, colour: colours.road, loose: true } : { look: made_of.surfaces?.[s] ?? SURFACE_LOOK[s], colour: own, loose: LOOSE.has(s) };
+    };
+    addLaidRoad(square, track, dress(track), ragged);
+    for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), ragged, Math.max(0, w.from - 2), w.to + 2, -0.004);
+    addWaters(running, track.ground, colours.surfaces.water ?? 0x5fa3c4);
+    for (const [i, p] of grounded(track.ground, env.props).entries()) addProps(square(p.x, p.y), [p], i, rich);
+    addScatter(solid, env, track, rich ? 1 : 0.35, square);
+  } else {
+    addProps(solid, env.props);
+    addScatter(solid, env, track, rich ? 1 : 0.35);
+  }
   addBackdrop(solid, env, rich ? 1 : 0.6);
   const ground = flat.meshes(material);
   // The ground of the place always loses against what lies on it: it is one huge face, and its depth is less exact than theirs.
@@ -602,7 +644,14 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   ground.traverse((o) => (o.castShadow = false));
   const things = solid.meshes(material);
   // Leaves, blades and walls are single sheets of triangles made for both sides; nothing here moves.
-  for (const group of [ground, things, ...blocks.map((b) => b.meshes(material))]) {
+  const distant: { readonly group: Group; readonly at: Vec2 }[] = [];
+  const groups = blocks.map((b) => {
+    const group = b.meshes(material);
+    const at = corners.get(b);
+    if (at) distant.push({ group, at });
+    return group;
+  });
+  for (const group of [ground, things, ...groups]) {
     group.traverse((o) => {
       o.matrixAutoUpdate = false;
       o.updateMatrix();
@@ -762,6 +811,12 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     symbol.scale.setScalar(1.6);
     symbol.position.set(p.x, level + 0.02, -p.y);
     symbol.rotation.y = p.h;
+    if (track.ground) {
+      // On a slope it lies on it.
+      const { gx, gy } = groundAt(track.ground, p.x, p.y);
+      const lie = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-gx, 1, gy).normalize());
+      for (const o of [base, rim]) o.quaternion.premultiply(lie);
+    }
     symbol.traverse((o) => (o.castShadow = true));
     scene.add(base, rim, symbol);
     return { symbol, rim, level };
@@ -814,7 +869,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   };
 
   /* ---------- Camera ---------- */
-  const camera = new PerspectiveCamera(60, 1, 0.05, 100);
+  const camera = new PerspectiveCamera(60, 1, 0.05, 100 * Math.max(1, Math.max(aw, ad) / 42));
   const camPos = new Vector3();
   const [spotA, spotB] = [new Vector3(), new Vector3()];
   const look = new Vector3();
@@ -1098,6 +1153,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         c.hidden = hidden;
         for (const o of c.sheets) o.mesh.material = hidden ? o.thin : o.full;
       }
+      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 40);
       grains.zoom = pixels / Math.tan((camera.fov * Math.PI) / 360);
       renderer.render(scene, camera);
     },

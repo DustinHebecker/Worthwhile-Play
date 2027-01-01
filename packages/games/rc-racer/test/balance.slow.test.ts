@@ -28,7 +28,7 @@ describe('balance (reference driver)', () => {
       for (const l of laps) expect(Math.abs(l - mean) / mean, track).toBeLessThan(0.05);
     }
     RACE_TRACK_IDS.forEach((id, i) => ((trackById(id) as { movers: unknown }).movers = movers[i]));
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('computer drivers', () => {
@@ -72,14 +72,16 @@ describe('two thumbs', () => {
     const main = trackById(track);
     const late: number[] = Array.from({ length: 12 }, () => 0);
     let wheel = 0;
-    for (let i = 0; i < 60 * 480 && r.phase !== 'finished'; i++) {
+    // On the wide tracks people look further ahead and tap less: every tap scrubs off speed.
+    const [sight, idle] = main.ground && main.centre.length > 1900 ? [3, 0.4] : [0.8, 0.15];
+    for (let i = 0; i < 60 * 720 && r.phase !== 'finished'; i++) {
       const c = r.cars[0]!;
       const t = trackOn(main, c.way);
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
-      const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
+      const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * sight)) % t.centre.length]!;
       const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.3);
-      late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
+      late.push(e > idle ? -1 : e < -idle ? 1 : 0);
       wheel = steerTowards(wheel, late.shift()!, 1 / 60);
       r = step(r, { ...NO_INPUT, steer: steerCurve(wheel), auto: true });
     }

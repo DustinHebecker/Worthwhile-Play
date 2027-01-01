@@ -158,7 +158,7 @@ describe('every track', () => {
   it('can be driven: the reference driver completes a lap and the state stays valid', () => {
     for (const id of RACE_TRACK_IDS) {
       let r = started(id);
-      for (let i = 0; i < 2600 && r.cars[0]!.lap < 2; i++) r = step(r, reference(r));
+      for (let i = 0; i < 4500 && r.cars[0]!.lap < 2; i++) r = step(r, reference(r));
       expect(r.cars[0]!.lap, id).toBe(2);
       expect(isValidState(r), id).toBe(true);
     }

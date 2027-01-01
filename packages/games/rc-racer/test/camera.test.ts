@@ -51,22 +51,22 @@ describe('where the camera looks', () => {
 
   it('straight on along a straight, into the bend before it begins, further with speed', () => {
     // The long straight of the field, then its left-hand bend.
-    expect(Math.abs(off('field-4', near('field-4', 18, 4.5)))).toBeLessThan(0.03);
-    const before = near('field-4', 30, 4.5);
-    expect(off('field-4', before)).toBeGreaterThan(0.1);
-    expect(off('field-4', before, 0, 2)).toBeLessThan(off('field-4', before));
+    expect(Math.abs(off('field-5', near('field-5', 18, 4.5)))).toBeLessThan(0.05);
+    const before = near('field-5', 84, 14);
+    expect(off('field-5', before)).toBeGreaterThan(0.1);
+    expect(off('field-5', before, 0, 2)).toBeLessThan(off('field-5', before));
     // A right-hand bend: to the right.
-    expect(off('car-park-4', near('car-park-4', 30.4, 16))).toBeLessThan(0.7);
+    expect(off('car-park-5', near('car-park-5', 30.4, 16))).toBeLessThan(0.7);
   });
 
   it('never far from where the car points, and only at the car when it has turned round', () => {
-    for (const id of ['tree-house-4', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
-    const i = near('field-4', 18, 4.5);
-    expect(off('field-4', i, Math.PI)).toBe(0);
-    expect(off('field-4', i, 1.6)).toBe(0);
+    for (const id of ['tree-house-5', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
+    const i = near('field-5', 18, 4.5);
+    expect(off('field-5', i, Math.PI)).toBe(0);
+    expect(off('field-5', i, 1.6)).toBe(0);
     // Crosswise it comes back little by little.
-    expect(Math.abs(off('field-4', i, 1.2))).toBeGreaterThan(0.3);
-    expect(Math.abs(off('field-4', i, 1.45))).toBeLessThan(0.3);
+    expect(Math.abs(off('field-5', i, 1.2))).toBeGreaterThan(0.3);
+    expect(Math.abs(off('field-5', i, 1.45))).toBeLessThan(0.3);
   });
 
   it('with a wider view on an upright phone', () => {

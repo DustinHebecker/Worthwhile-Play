@@ -26,9 +26,9 @@ describe('what stands or moves in the way', () => {
     }
   }, 120_000);
 
-  it('car-park-4: also on an upright phone', () => {
-    const env = environmentOf('car-park-4');
-    const met = meetings(env, lapOf('car-park-4', 'chase', TALL), blindsOf(env), TALL, undefined, MOMENTS);
+  it('car-park-5: also on an upright phone', () => {
+    const env = environmentOf('car-park-5');
+    const met = meetings(env, lapOf('car-park-5', 'chase', TALL), blindsOf(env), TALL, undefined, MOMENTS);
     expect(met.length).toBeGreaterThan(5);
     for (const m of met) expect(m.sight, `${m.what} at ${m.x.toFixed(1)}, ${m.y.toFixed(1)}`).toBeGreaterThanOrEqual(REFLEX);
   }, 120_000);

@@ -14,7 +14,7 @@ import { isValidState, migrateState, newRace, startCountdown, step, trackById, t
 import { compileTrack, divider, laneAt, LANES, windowOf, type CompiledTrack } from '../src/track';
 import { at, reference, started } from './drive';
 
-const ID = 'skate-park-4';
+const ID = 'skate-park-5';
 let t: CompiledTrack;
 let foot: number;
 let lane: number;

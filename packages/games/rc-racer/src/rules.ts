@@ -7,6 +7,8 @@ import { createRng, createRngFromState, isOneOf } from '@wp/game-core';
 import { autopilot, SKILLS, wantsBoost } from './ai';
 import {
   airborne,
+  aloft,
+  rideLand,
   applyHit,
   BLAST_TICKS,
   blow,
@@ -47,13 +49,14 @@ import {
 } from './boosters';
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
-import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
+import { footing, groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
+import { groundAt } from './land';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
-import { CUT, BACK_TICKS, BESIDE, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, TIP_TICKS, whereIs } from './mishap';
+import { BACK_TICKS, cutOf, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, slipsPast, TIP_TICKS, whereIs, wildGround } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
-import { compileTrack, groundVelocity, heightAt, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
+import { compileTrack, groundVelocity, heightAt, laid, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -207,6 +210,10 @@ export function specOf(state: Pick<RaceState, 'cars' | 'mods' | 'track'>, i: num
 const GRAVITY = 9.81;
 /** Steepest slope whose pull is felt in full; a step pulls no more than this. */
 const MAX_PULL = 0.4;
+/** A car that accelerates this well (the buggy) feels a hill as it is, m/s². */
+const PULLS = 9;
+/** Share of a car's grip a hill takes at most from one that starts on it. */
+const HOLDS = 0.25;
 /** Ground that rises by more than this share of the way driven along the road is a face, not a slope: a car cannot climb it. */
 const CLIMB = 1.5;
 
@@ -262,7 +269,8 @@ export function assisted(state: RaceState, input: DriveInput): DriveInput {
   if (!trackById(state.track).paced && wantsDrift(car, input)) return { ...input, drift: true };
   if (!(state.autoThrottle || input.auto) || input.brake > 0) return input;
   const spec = specOf(state, 0);
-  return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(trackOn(trackById(state.track), car.way), car.x, car.y, windowOf(trackOn(trackById(state.track), car.way), car.nextGate))), input.steer) };
+  const track = trackOn(trackById(state.track), car.way);
+  return { ...input, ...autoPedals(car, spec, groundFor(spec, surfaceAt(track, car.x, car.y, windowOf(track, car.nextGate)), track.ground !== undefined), input.steer) };
 }
 
 /** Player pressed start: begin the countdown (only from `ready`). */
@@ -312,6 +320,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
   let oil = state.oil.map((o) => ({ ...o }));
   let rockets = state.rockets.map((r) => ({ ...r }));
   const gusts: number[] = [];
+  const pushing = new Set<number>();
   // Drivers see what will be in their way when they get there.
   const seen = new Map<number, ReturnType<typeof solidParts>>();
   const ahead = track.movers.length
@@ -356,23 +365,38 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       if (used.oil) oil = [...oil, { ...used.oil, ...g }];
       if (used.rocket) rockets = [...rockets, { ...used.rocket, ...g, ...(c.way ? { way: c.way } : {}) }];
     }
-    const drifts = i === 0 && !rolling && track.paced && c.boost.spin === 0 ? (airborne(c.boost) ? (c.drift ?? 0) : driftOn(c, input, c.drift ?? 0)) : 0;
+    if (control.throttle > 0.3 && !control.brake) pushing.add(i);
+    // Which way it wants to go: forwards, or back from standing.
+    const wants = pushing.has(i) ? 1 : control.brake && c.vx * Math.cos(c.h) + c.vy * Math.sin(c.h) < 0.3 ? -1 : 0;
+    const flies = aloft(c.boost, track.ground !== undefined);
+    const drifts = i === 0 && !rolling && track.paced && c.boost.spin === 0 ? (flies ? (c.drift ?? 0) : driftOn(c, input, c.drift ?? 0)) : 0;
     if (drifts > 0) c.drift = drifts;
     else delete c.drift;
-    if (airborne(c.boost) && c.boost.spin === 0) return;
+    if (flies && c.boost.spin === 0) return;
     // Tyres act against the ground, and a conveyor belt is moving ground: drive relative to it.
     const [gx, gy] = groundVelocity(track, c.x, c.y, part);
     c.vx -= gx;
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
-    const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? BESIDE : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part)), c.boost);
+    const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? (track.ground ? footing(spec, wildGround(track, c.x, c.y)) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined), c.boost);
     const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
     // The automatic throttle keeps its foot down in a drift.
     if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);
     else drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, mods);
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
-    if (track.hilly) {
+    if (track.ground && laid(track, nearestSample(track, c.x, c.y, part))) {
+      // Downhill, whichever way that is.
+      const { gx: sx, gy: sy } = groundAt(track.ground, c.x, c.y);
+      // Uphill a strong motor and a short gear hold on better.
+      const steep = Math.min(MAX_PULL, Math.hypot(sx, sy));
+      const climbs = (sx * Math.cos(c.h) + sy * Math.sin(c.h)) * (wants || 1) > 0;
+      // With its foot down a slow car always gets up: nobody is caught in a hollow with loose ground.
+      const holds = climbs && wants ? Math.min(1, (HOLDS * spec.grip * ground.grip) / (GRAVITY * steep + 1e-6) + Math.hypot(c.vx, c.vy) / 2) : 1;
+      const pull = (GRAVITY * dt * holds * (climbs ? Math.min(1.06, (PULLS / spec.accel) ** 2) : 1) * steep) / (Math.hypot(sx, sy) || 1);
+      c.vx -= sx * pull;
+      c.vy -= sy * pull;
+    } else if (track.hilly) {
       const { rise, dir, tilt: bank } = slopeAt(track, c.x, c.y, part);
       const tilt = track.sways.length ? bank + swayAt(track, nearestSample(track, c.x, c.y, part), state.tick) : bank;
       const pull = GRAVITY * Math.max(-MAX_PULL, Math.min(MAX_PULL, rise)) * dt;
@@ -412,11 +436,18 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     radii,
     windows ? (i) => (riding[i] ? [] : over[i] ? wallsOf(i).filter((w) => w.round) : wallsOf(i)) : track.walls,
     dt,
-    cars.map((c) => airborne(c.boost) || Boolean(c.out) || Boolean(c.loop)),
+    cars.map((c) => aloft(c.boost, track.ground !== undefined) || Boolean(c.out) || Boolean(c.loop)),
     specs.map((s) => s.mass),
     cars.map((c, i) => (on[i] as CompiledTrack).tangent[nearestSample(on[i] as CompiledTrack, c.x, c.y, parts[i])] as Vec2),
     levels
   );
+  if (track.ground)
+    for (const i of pushing) {
+      const c = cars[i] as CarState;
+      if (c.out || c.tip || c.loop || airborne(c.boost)) continue;
+      const near = wallsNear(wallsOf(i), c.x, c.y, 0.5);
+      if (near.length && slipsPast(on[i] as CompiledTrack, c, radii[i] as number, near, dt, parts[i])) collide(c, radii[i] as number, near);
+    }
   // Leaps end at the walls and fences around the place.
   if (track.paced) {
     const { minX, maxX, minY, maxY } = track.bounds;
@@ -476,12 +507,12 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       const [px, py] = before[i] as readonly [number, number];
       drop = (levels[i] as number) - whereIs(track, c.x, c.y, part).level;
       const rise = -drop - c.boost.z;
-      const near = rise > 0 ? nearestSample(track, px, py, part) : 0;
+      const near = rise > 0 && !track.ground ? nearestSample(track, px, py, part) : 0;
       const t = track.tangent[near] as Vec2;
       const along = (c.x - px) * t[0] + (c.y - py) * t[1];
       const across = (c.x - px) * -t[1] + (c.y - py) * t[0];
       const may = CLIMB * (Math.abs(along) + Math.abs(across * (track.tilt[near] as number)));
-      if (rise > may + 1e-6) {
+      if (!track.ground && rise > may + 1e-6) {
         // Up against the face of a step (from below, so backwards or from beside): it is a wall.
         const most = levels[i]! + c.boost.z + may;
         const back = whereIs(track, px + along * t[0], py + along * t[1], part).level > most;
@@ -494,6 +525,18 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
         collide(c, r, [{ ax: wx + ny * r, ay: wy - nx * r, bx: wx - ny * r, by: wy + nx * r }], t);
         drop = 0;
       }
+    }
+    if (track.ground) {
+      const [px, py] = before[i] as readonly [number, number];
+      const near = nearestSample(track, px, py, part);
+      const steep = laid(track, near) ? groundAt(track.ground, px, py) : bridgeSlope(track, near);
+      const climb = Math.max(-3, Math.min(3, steep.gx * c.vx + steep.gy * c.vy));
+      // What counts on touching down is how fast it meets the slope it lands on.
+      const meets = flew ? c.boost.vz - climb : 0;
+      const hops = aloft(c.boost, true);
+      c.boost = rideLand(c.boost, dt, drop, climb);
+      mishaps(track, trackById(state.track), c, part, speeds[i] as Vec2, hops && !airborne(c.boost) ? meets : 0);
+      return;
     }
     let climb = 0;
     if (drop > EDGE_DROP && !flew) {
@@ -727,6 +770,8 @@ function mishaps(track: CompiledTrack, main: CompiledTrack, c: CarState, part: W
   } else if (!((c.out ?? 0) > 0) && !airborne(c.boost) && (landed ? landsBadly(c, landed) : knockedOver(c, c.vx - speed[0], c.vy - speed[1]))) c.tip = TIP_TICKS;
   if (!track.risky || (c.out ?? 0) > 0 || (airborne(c.boost) && (!track.paced || c.boost.vz > 0))) return;
   const here = whereIs(track, c.x, c.y, part);
+  // On the land anybody may leave the road and come back to it further on.
+  if (track.ground && here.place === 'beside' && goesOnAhead(track, main, c, part, here.level)) return;
   if (here.place !== 'lost') return;
   if (track.paced && goesOnAhead(track, main, c, part, here.level)) return;
   if (!airborne(c.boost)) {
@@ -740,7 +785,7 @@ function goesOnAhead(track: CompiledTrack, main: CompiledTrack, c: CarState, par
   if (c.lap === 0 || c.nextGate === 0) return false;
   const from = c.way ? (main.ways[c.way - 1] as CompiledTrack['ways'][number]).leaves : nearestSample(track, c.x, c.y, part);
   // Not for who has driven backwards past gates it has still to come to.
-  if (from > (main.gateSample[c.nextGate] as number) + CUT) return false;
+  if (from > (main.gateSample[c.nextGate] as number) + cutOf(main)) return false;
   const height = level + c.boost.z;
   const to = landsAhead(main, c.x, c.y, height, from);
   if (!to) return false;
@@ -762,6 +807,18 @@ function follow(track: CompiledTrack, c: CarState, dt: number): void {
   Object.assign(c, { x: spot.x, y: spot.y, h: spot.h, vx: fx * spot.speed, vy: fy * spot.speed, w: 0 });
   if (next) c.loop = next;
   else delete c.loop;
+}
+
+/** A bridge that drops by more than this from sample to sample ends there in an edge, m. */
+const LEDGE = 0.1;
+/** Steepness of a bridge along the road, as a slope towards x and y. An edge is no slope: what leaves it flies on as it came. */
+function bridgeSlope(track: CompiledTrack, i: number): { readonly gx: number; readonly gy: number } {
+  const m = track.centre.length;
+  const t = track.tangent[i] as Vec2;
+  const z = (k: number) => track.height[(i + k + m) % m] as number;
+  const steps = [z(0) - z(-1), z(1) - z(0)].filter((s) => s > -LEDGE);
+  const rise = steps.reduce((a, b) => a + b, 0) / (0.1 * (steps.length || 1));
+  return { gx: t[0] * rise, gy: t[1] * rise };
 }
 
 /** How much of a slipstream car `i` drives in, 0 … 1: behind any car on the same road, not under or over it. */
@@ -825,7 +882,7 @@ function validBoost(b: unknown, paced: boolean): boolean {
 }
 
 /** How far outside the track's bounds oil and rockets may be, m: a car can use a booster on the verge. */
-const around = (track: CompiledTrack): number => (track.paced ? track.verge + 1.5 : 1);
+const around = (track: CompiledTrack): number => (track.ground ? 1 : track.paced ? track.verge + 1.5 : 1);
 
 /** How far outside the track's bounds a car may be, m: one that flew off an edge comes down there. */
 const EDGE = 6;

@@ -38,7 +38,7 @@ describe('a hanging bridge', () => {
   });
 
   it('pushes a car to the side that is down: a car that only rolls on drifts to and fro', () => {
-    const id = 'tree-house-4';
+    const id = 'tree-house-5';
     const [s] = trackById(id).sways;
     const mid = Math.round((s!.from + s!.to) / 2);
     const drift = (tick: number): number => {
@@ -55,7 +55,7 @@ describe('a hanging bridge', () => {
 
   it('is drawn the way it drives: the left edge up while the car is pushed to the right', () => {
     const place = env('tree-house');
-    const track = trackById('tree-house-4');
+    const track = trackById('tree-house-5');
     const glass = addMakeshift(new Batch(), { ...place, makeshift: place.makeshift! }, track, false);
     const hanging = glass.filter((g) => g.sway);
     expect(hanging).toHaveLength(1);
@@ -66,7 +66,7 @@ describe('a hanging bridge', () => {
     const before = Array.from({ length: pos.count }, (_, k) => pos.getY(k));
     const lean = leaning(mesh, sway!);
     lean(sway!.period / 4);
-    const mid = track.sways[0]!.from + 29;
+    const mid = (track.sways[0]!.from + track.sways[0]!.to) >> 1;
     const [c, t] = [track.centre[mid]!, track.tangent[mid]!];
     let seen = 0;
     before.forEach((y, k) => {
@@ -86,7 +86,7 @@ describe('a hanging bridge', () => {
 
 describe('a road in storeys', () => {
   it('is drawn on the map from the lowest to the highest, each lighter than the one below', () => {
-    const track = trackById('car-park-4');
+    const track = trackById('car-park-5');
     const floors = levels(track);
     expect(floors).toHaveLength(4);
     const count = (d: string) => (d.match(/[ML]/g) ?? []).length;
@@ -115,8 +115,8 @@ describe('a road in storeys', () => {
   it('the picture of a place shows the road, not the crowns of the trees above it', () => {
     const el = drawPreview('tree-house-4');
     // Bushes on the ground are drawn, crowns are not.
-    const crowns = env('tree-house').makeshift!.covers!.flatMap((c) => c.props).filter((p) => p.shape === 'bush');
-    const bushes = env('tree-house').props.filter((p) => p.shape === 'bush' && !p.z);
+    const crowns = env('tree-house-fourth').makeshift!.covers!.flatMap((c) => c.props).filter((p) => p.shape === 'bush');
+    const bushes = env('tree-house-fourth').props.filter((p) => p.shape === 'bush' && !p.z);
     expect(crowns.length).toBeGreaterThan(20);
     const rounded = [...el.querySelectorAll('path')].filter((p) => p.getAttribute('d')!.includes('Q'));
     expect(rounded).toHaveLength(bushes.length);
@@ -219,7 +219,7 @@ describe('trunks', () => {
 
 describe('ways one flies into', () => {
   it('a car that drops through the gap in the railing has passed the gate at the edge, and goes on below', () => {
-    const id = 'car-park-4';
+    const id = 'car-park-5';
     const t = trackById(id);
     const w = t.ways[2]!;
     // Over the edge from the ramp, aslant, before it was ever on the way.
@@ -232,7 +232,7 @@ describe('ways one flies into', () => {
   });
 
   it('things on the shared road stand in the same place whichever way a car is on', () => {
-    for (const id of ['car-park-4', 'street-4', 'factory-4', 'field-4']) {
+    for (const id of ['car-park-5', 'street-4', 'factory-4', 'field-5']) {
       const t = trackById(id);
       for (const w of t.ways)
         for (const o of w.track.obstacles) {
@@ -245,7 +245,7 @@ describe('ways one flies into', () => {
 
 describe('the mouths of other ways', () => {
   // Seen at the balcony of the tree house: planks and planks at the same height flickered through each other.
-  it.each(['tree-house-4', 'car-park-4', 'skate-park-4', 'kitchen-4'])('%s: have only one surface to see: that of the road lies on top wherever the two overlap', (id) => {
+  it.each(['tree-house-5', 'car-park-5', 'skate-park-5', 'kitchen-4'])('%s: have only one surface to see: that of the road lies on top wherever the two overlap', (id) => {
     const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
     const track = trackById(id);
     // Without the many things that line the road: they stand beside it, and take most of the time.

@@ -77,9 +77,16 @@ export function tunedSpec(id: CarId, mods: Mods = STANDARD_MODS): TunedSpec {
   return spec;
 }
 
+/**
+ * Out on the land (R32) uneven ground is the truck's: its fat tyres roll over what the low racer bumps along on. On the wide
+ * tracks there are few bends to make up for a low top speed in; on a floor nothing changes.
+ */
+const FOOTING: Readonly<Record<string, number>> = { racer: 0.95, truck: 1.055 };
+export const footing = (spec: CarSpec, s: SurfaceSpec): SurfaceSpec => (s.rough > 0 ? { ...s, speed: Math.min(1, s.speed * (FOOTING[spec.id] ?? 1)) } : s);
+
 /** The ground as this car's tyres feel it. A plain `CarSpec` (standard tyres) feels the surface as it is. */
-export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId): SurfaceSpec {
-  const s = SURFACES[id];
+export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId, wild = false): SurfaceSpec {
+  const s = wild ? footing(spec, SURFACES[id]) : SURFACES[id];
   const kind = GROUND[id];
   if (!spec.tyreGrip || spec.looseSpeed === undefined) return s;
   return { ...s, grip: s.grip * spec.tyreGrip[kind], speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };

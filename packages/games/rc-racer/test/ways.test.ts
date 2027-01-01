@@ -344,17 +344,17 @@ describe('the places', () => {
     // One banked bend in all: the digger's bucket. Running water only in the bathroom.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.bank)).toEqual(['building-site-4']);
     // What runs in the skate park is no water but the launcher before the only looping.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-4']);
-    expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-4']);
-    expect(RACE_TRACK_IDS.filter((id) => trackById(id).loops.length)).toEqual(['skate-park-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-5']);
+    expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-5']);
+    expect(RACE_TRACK_IDS.filter((id) => trackById(id).loops.length)).toEqual(['skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.springs)).toEqual(['kids-room-4']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-4']);
     // A bridge that sways only between the trees.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['attic-4', 'tree-house-4', 'car-park-4', 'kitchen-4']);
-    expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('field-4');
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-5']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['garden-5', 'attic-4', 'field-5', 'tree-house-5', 'car-park-5', 'kitchen-4']);
+    expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-4');
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('attic-4');
     // Nowhere the same width all the way.
     for (const id of RACE_TRACK_IDS) expect(all[id]!.wide / all[id]!.narrow, id).toBeGreaterThan(1.3);
