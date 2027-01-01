@@ -42,7 +42,8 @@ describe('tracks', () => {
       // Start lies on the road, behind gate 0.
       expect(nearestSample(t, t.start.x, t.start.y)).not.toBe(-1);
     }
-  });
+    // The first to compile every track there is: far more than its second under mutation instrumentation (ADR 0021).
+  }, 120_000);
 
   it('have no corner so tight that the inner wall folds over itself: at least 25 cm of radius are left there, 8 on the wide ones', () => {
     for (const def of TRACKS) {

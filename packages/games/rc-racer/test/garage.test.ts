@@ -1,10 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CAR_IDS, carSpec } from '../src/cars';
-import { groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from '../src/garage';
+import { footing, groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from '../src/garage';
 import { collideCars, moveAll, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, trackById, type RaceState } from '../src/rules';
-import { SURFACES, type SurfaceId } from '../src/track';
+import { SURFACES, type SurfaceId, type SurfaceSpec } from '../src/track';
 
 const FULL = { ...NO_INPUT, throttle: 1 };
 const with_ = (mods: Partial<Mods>): Mods => ({ ...STANDARD_MODS, ...mods });
@@ -54,6 +54,40 @@ describe('parts', () => {
       expect(groundFor(off, s).speed).toBeLessThanOrEqual(1);
     }
     expect(groundFor(off, 'mud').speed).toBeGreaterThan(SURFACES.mud.speed);
+  });
+});
+
+describe('uneven ground out on the land', () => {
+  const speed = (spec: Parameters<typeof footing>[0], s: SurfaceSpec) => footing(spec, s).speed;
+  const rough: SurfaceSpec = { ...SURFACES.grass, speed: 0.8, rough: 0.3 };
+
+  it('suits the truck and not the low racer, the others feel it as it is; a floor is the same for all', () => {
+    expect(speed(carSpec('truck'), rough)).toBeCloseTo(0.8 * 1.065, 9);
+    expect(speed(carSpec('racer'), rough)).toBeCloseTo(0.8 * 0.95, 9);
+    for (const id of CAR_IDS) {
+      if (id !== 'truck' && id !== 'racer') expect(speed(carSpec(id), rough)).toBe(0.8);
+      const floor = { ...rough, rough: 0 };
+      expect(footing(carSpec(id), floor)).toBe(floor);
+      // Only the speed changes, and never to more than on a floor.
+      expect(footing(carSpec(id), rough)).toEqual({ ...rough, speed: speed(carSpec(id), rough) });
+      expect(speed(carSpec(id), { ...rough, speed: 1 })).toBeLessThanOrEqual(1);
+    }
+    expect(speed(carSpec('truck'), { ...rough, speed: 1 })).toBe(1);
+  });
+
+  it('gives the truck only half of it on tyres that are slow on loose ground; the racer stays as slow on any', () => {
+    const on = (id: 'truck' | 'racer', looseSpeed: number) => speed({ ...carSpec(id), looseSpeed }, rough);
+    expect(on('truck', 0.9)).toBeCloseTo(0.8 * 1.0325, 9);
+    expect(on('truck', 1)).toBeCloseTo(0.8 * 1.065, 9);
+    expect(on('truck', 1.1)).toBeCloseTo(0.8 * 1.065, 9);
+    expect(on('racer', 0.9)).toBeCloseTo(0.8 * 0.95, 9);
+  });
+
+  it('counts for a surface only out on the land', () => {
+    expect(SURFACES.grass.rough).toBeGreaterThan(0);
+    expect(groundFor(carSpec('racer'), 'grass')).toBe(SURFACES.grass);
+    expect(groundFor(carSpec('racer'), 'grass', true)).toEqual(footing(carSpec('racer'), SURFACES.grass));
+    expect(groundFor(carSpec('racer'), 'grass', true).speed).toBeLessThan(SURFACES.grass.speed);
   });
 });
 
