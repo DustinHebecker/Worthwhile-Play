@@ -10,7 +10,7 @@ import { floorAt } from '../src/place';
 import { DECK, TARGET } from '../src/places/carrier';
 import { riverAt } from '../src/places/bridges';
 import { CLASSES, classOf, PLANE_IDS, planeOf, type PlaneId } from '../src/planes';
-import { aheadOf, climbFor, flyRotor, leverFor, rotorOf, rotorWish } from '../src/rotor';
+import { aheadOf, climbFor, flyRotor, leverFor, rotorOf, rotorWish, whirl } from '../src/rotor';
 import { clearOf, deviceOf, heightOf, HOSE, isValidState, launch, newFlight, offTarget, placeOf, step, surfacesOf, switched, wayBack, type FlightState } from '../src/rules';
 import { frameOf } from '../src/sound';
 
@@ -61,8 +61,8 @@ describe('the lever', () => {
   it('holds in the middle, climbs above and sinks below, and can be asked back', () => {
     const s = planeOf('heli');
     expect([climbFor(s, START_LEVER), climbFor(s, START_LEVER + 0.09), climbFor(s, START_LEVER - 0.09)]).toEqual([0, 0, 0]);
-    expect(climbFor(s, 1)).toBeCloseTo(4.5, 9);
-    expect(climbFor(s, 0)).toBeCloseTo(-3.2, 9);
+    expect(climbFor(s, 1)).toBeCloseTo(7, 9);
+    expect(climbFor(s, 0)).toBeCloseTo(-5.5, 9);
     for (const id of ROTORS) for (const k of [-1, -0.6, -0.1, 0, 0.2, 0.7, 1]) {
       const r = rotorOf(planeOf(id));
       const climb = k * (k > 0 ? r.climb : r.sink);
@@ -77,6 +77,44 @@ describe('the lever', () => {
       expect(alone(id, level, 3, { throttle: 0 }).v[2], `${id} ${level}`).toBeCloseTo(-r.sink, 0);
       expect(alone(id, level, 20).p[2], `${id} ${level}`).toBeCloseTo(50, 1);
     }
+  });
+});
+
+describe('up and down', () => {
+  it('is brisk: most of the way within a second, twenty metres down in a few', () => {
+    for (const id of ROTORS) for (const level of ['steady', 'helped'] as const) {
+      const { climb, sink } = rotorOf(planeOf(id));
+      expect(Math.min(climb, sink), id).toBeGreaterThanOrEqual(4.5);
+      expect(alone(id, level, 1, { throttle: 1 }).v[2], `${id} ${level}`).toBeGreaterThan(climb * 0.7);
+      expect(alone(id, level, 1, { throttle: 0 }).v[2], `${id} ${level}`).toBeLessThan(-sink * 0.7);
+      // Gently set down all the same.
+      let took = 0;
+      const s = go(air(id, { p: [TARGET[0], 0, DECK + 20], assist: level }), 9, { throttle: 0 }, (q) => (took += q.ground ? 0 : 1 / 60));
+      expect(s, `${id} ${level}`).toMatchObject({ ground: true, mishaps: 0, landings: 1 });
+      expect(took, `${id} ${level}`).toBeLessThan(7.5);
+    }
+  });
+});
+
+describe('the rotors that are seen', () => {
+  it('turn as long as it flies, without a motor too, and slowly on the ground', () => {
+    const s = planeOf('heli');
+    expect(whirl(s, { throttle: 0.5, speed: 0, air: true })).toBe(20);
+    expect(whirl(s, { throttle: 0, speed: 6, air: true })).toBe(20);
+    expect(whirl(s, { throttle: 0.5, speed: 0, air: false })).toBe(20);
+    expect(whirl(s, { throttle: 0, speed: 0, air: false })).toBe(5);
+  });
+  it('of the gyroplane turn in the wind of its flight, never by its motor', () => {
+    const s = planeOf('gyro');
+    expect([0, 2, 9, 30].map((speed) => whirl(s, { throttle: 0, speed, air: speed > 0 }))).toEqual([0, 5, 20, 20]);
+    expect(whirl(s, { throttle: 1, speed: 0, air: false })).toBe(0);
+  });
+  it('are heard while it glides without a motor, and not on the ground', () => {
+    const s = air('heli', { v: [6, 0, -2], assist: 'manual' });
+    expect(frameOf(s, 0, 'aircraft').propellers[0]).toMatchObject({ load: 0, level: 1 });
+    expect(frameOf(s, 0, 'aircraft').propellers[0]!.rev).toBeGreaterThan(0.3);
+    expect(frameOf({ ...s, ground: true }, 0, 'aircraft').propellers[0]!.rev).toBe(0);
+    expect(frameOf({ ...s, plane: 'trainer' }, 0, 'aircraft').propellers[0]!.rev).toBe(0);
   });
 });
 
@@ -167,7 +205,7 @@ describe('"Helped" and "Manual"', () => {
       let over = 1;
       let s = air(id, { assist: 'manual', p: [-60, -50, 45] });
       s = go(s, 0.5, { throttle: 1 });
-      s = go(s, 1.1, { roll: 1, throttle: 0.5 }, (q) => (over = Math.min(over, up(q))));
+      s = go(s, 1.9, { roll: 1, throttle: 0.5 }, (q) => (over = Math.min(over, up(q))));
       expect(over, id).toBeLessThan(-0.5);
       const leaning = alone(id, 'manual', 0.3, { pitch: -1 });
       expect(axesOf(alone(id, 'manual', 1, {}, leaning).q).u[2], id).toBeLessThan(axesOf(leaning.q).u[2] + 0.01);
@@ -179,7 +217,11 @@ describe('"Helped" and "Manual"', () => {
       const lift = (throttle: number, ground = false) => rotorWish(s, { p: [0, 0, 9], v: [0, 0, 0], q: attitude(0), w: [0, 0, 0] }, { ...NO_STICKS, throttle }, 'manual', CALM, 9, ground).throttle * s.thrust;
       expect(lift(START_LEVER), id).toBeCloseTo(G, 9);
       expect([lift(0), lift(1)], id).toEqual([0, s.thrust]);
-      expect(lift(START_LEVER / 2), id).toBeCloseTo(G / 2, 9);
+      // Gentle round the middle, where it is carried: a small step there changes little.
+      expect(lift(START_LEVER / 2), id).toBeCloseTo(G * (1 - 0.5 ** 1.5), 9);
+      expect(lift(START_LEVER + 0.275), id).toBeCloseTo(G + (s.thrust - G) * 0.5 ** 1.5, 9);
+      expect(Math.abs(lift(START_LEVER + 0.05) / G - 1), id).toBeLessThan(0.08);
+      expect(Math.abs(lift(START_LEVER - 0.05) / G - 1), id).toBeLessThan(0.04);
       expect([lift(0.19, true), lift(0.21, true) > 0]).toEqual([0, true]);
     }
   });
@@ -195,7 +237,7 @@ describe('"Helped" and "Manual"', () => {
       let s = air('racedrone', { assist, mode: 'stunt', p: [-60, -50, 30] });
       s = go(s, 1, { throttle: assist === 'manual' ? 0.7 : START_LEVER });
       // Once round, then hands off: the stick turns it at its own speed.
-      const round = (2 * Math.PI) / planeOf('racedrone')[stick];
+      const round = (2 * Math.PI) / (0.6 * planeOf('racedrone')[stick]);
       s = go(s, round, { [stick]: 1, throttle: 0.5 });
       return go(s, 1);
     };
@@ -318,7 +360,7 @@ describe('in the world', () => {
     expect(at(Math.PI - 0.5, low + 30).yaw).toBeCloseTo((-0.5 * 2.4) / s.yaw, 9);
     expect(at(-Math.PI + 0.5, low + 30).yaw).toBeCloseTo((0.5 * 2.4) / s.yaw, 9);
     const climbs = (z: number) => climbFor(s, at(Math.PI, z).throttle);
-    expect([low + 6.9, low + 7.1, low + 13.9, low + 14.1, place.ceiling - 6.1, place.ceiling - 5.9].map((z) => Math.round(climbs(z) * 1e6) / 1e6)).toEqual([4.5, 1.5, 1.5, 0, 0, -2]);
+    expect([low + 6.9, low + 7.1, low + 13.9, low + 14.1, place.ceiling - 6.1, place.ceiling - 5.9].map((z) => Math.round(climbs(z) * 1e6) / 1e6)).toEqual([7, 1.5, 1.5, 0, 0, -2]);
   });
   it('the slowest climb allowed follows the highest ground of the next two seconds', () => {
     // Flat as far as x = 10, then a step of four metres.
