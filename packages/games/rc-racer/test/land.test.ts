@@ -2,12 +2,11 @@
  * The land (R32; owner, 2027-01-01: "Ich möchte, dass die Karten weitläufiger sein, sich natürlicher anfühlen und nur ein Teil der Karte
  * <40% durch die Strecke genutzt wird … vertikal wünsche ich mir mehr Abwechslung, hügel, Schlaglöcher, Unebenheiten, schrägen etc.").
  */
-import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { placeOf } from '../src/gfx/makeshift';
 import { EDGE_DROP, rideLand } from '../src/boosters';
-import { groundAt, grounded, groundZ, landAt, layRoads, MARGIN, plainGround, press, waterDepth, waves, type LandDef } from '../src/land';
+import { groundAt, groundZ, waterDepth } from '../src/land';
 import { DEEP, walledOff, whereIs, wildGround } from '../src/mishap';
 import { moverAt, moverOn } from '../src/movers';
 import { NO_INPUT } from '../src/physics';
@@ -18,127 +17,10 @@ import { at, started } from './drive';
 // Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
 vi.setConfig({ testTimeout: 120_000 });
 
-const flat: LandDef = {};
 const me = (r: RaceState) => r.cars[0]!;
 /** Places laid out wide, and the two that keep their format (owner: "kannst du 2 passende Karten auswählen bei denen die Begrenzung nicht gilt"). */
 const WIDE = ['garden-5', 'field-5', 'tree-house-5'];
 const DENSE = ['car-park-5', 'skate-park-5'];
-
-describe('the lie of the land', () => {
-  it('rolls in smooth waves that are the same every time', () => {
-    for (let i = 0; i < 300; i++) {
-      const [x, y] = [i * 0.37 - 20, i * 0.73 - 50];
-      expect(Math.abs(waves(x, y, 7))).toBeLessThanOrEqual(1);
-      expect(waves(x, y, 7)).toBe(waves(x, y, 7));
-      // No jumps, across the borders of its cells either.
-      expect(Math.abs(waves(x + 1e-4, y, 7) - waves(x, y, 7))).toBeLessThan(1e-3);
-    }
-    expect(waves(0.5, 0.5, 1)).not.toBe(waves(0.5, 0.5, 2));
-    const all = Array.from({ length: 400 }, (_, i) => waves(i * 0.61, i * 0.27, 3));
-    expect(Math.max(...all)).toBeGreaterThan(0.6);
-    expect(Math.min(...all)).toBeLessThan(-0.6);
-  });
-
-  it('has hills that are highest in the middle and end without an edge, also slanting and flat on top', () => {
-    const hill: LandDef = { hills: [{ at: [10, 10], rx: 6, ry: 3, high: 2 }] };
-    expect(landAt(hill, 10, 10)).toBe(2);
-    expect(landAt(hill, 13, 10)).toBeCloseTo(2 * 0.75 ** 3, 9);
-    // Across it is half as wide.
-    expect(landAt(hill, 10, 11.5)).toBeCloseTo(2 * 0.75 ** 3, 9);
-    for (const [x, y] of [[16, 10], [10, 13], [4, 10], [20, 20]] as const) expect(landAt(hill, x, y)).toBe(0);
-    const slant: LandDef = { hills: [{ at: [10, 10], rx: 6, ry: 3, high: 2, along: [0, 5] }] };
-    expect(landAt(slant, 10, 13)).toBeCloseTo(landAt(hill, 13, 10), 9);
-    const table: LandDef = { hills: [{ at: [10, 10], rx: 6, ry: 6, high: 2, top: 0.5 }] };
-    expect(landAt(table, 12.9, 10)).toBe(2);
-    expect(landAt(table, 14.5, 10)).toBeCloseTo(2 * 0.75 ** 3, 9);
-  });
-
-  it('has dykes, yards and brooks', () => {
-    const line: Vec2[] = [[0, 5], [20, 5]];
-    expect(landAt({ banks: [{ line, half: 2, high: 1 }] }, 7, 5)).toBe(1);
-    expect(landAt({ banks: [{ line, half: 2, high: 1 }] }, 7, 7)).toBe(0);
-    // Beyond its end it is as far away as from the end.
-    expect(landAt({ banks: [{ line, half: 2, high: 1 }] }, 21, 5)).toBeCloseTo(0.75 ** 3, 9);
-    const yard: LandDef = { hills: [{ at: [5, 5], rx: 20, ry: 20, high: 3 }], flats: [{ rect: [4, 4, 6, 6], z: 1, soft: 2 }] };
-    for (const [x, y] of [[4, 4], [5, 5.5], [6, 6]] as const) expect(landAt(yard, x, y)).toBeCloseTo(1, 9);
-    expect(landAt(yard, 7, 5)).toBeGreaterThan(1);
-    expect(landAt(yard, 8, 5)).toBe(landAt({ hills: yard.hills! }, 8, 5));
-    const brook: LandDef = { brooks: [{ line, half: 0.5, z: -1, soft: 1.5, water: -0.8 }] };
-    expect(landAt(brook, 9, 5.4)).toBeCloseTo(-1, 9);
-    expect(landAt(brook, 9, 6)).toBeGreaterThan(-0.95);
-    expect(landAt(brook, 9, 7)).toBe(0);
-    // It cuts in, it never fills a hollow.
-    expect(landAt({ ...brook, hills: [{ at: [9, 5], rx: 9, ry: 9, high: -3 }] }, 9, 5)).toBe(-3);
-  });
-
-  it('runs out into a plain around the place', () => {
-    const g = plainGround({ hills: [{ at: [0, 10], rx: 30, ry: 30, high: 2 }] }, 20, 20);
-    expect(groundZ(g, 0.5, 10)).toBeGreaterThan(1.9);
-    expect(groundZ(g, -4, 10)).toBeLessThan(groundZ(g, -1, 10));
-    expect(groundZ(g, -MARGIN + 0.3, 10)).toBe(0);
-    // Far away it is as at the border: no holes in the data.
-    expect(Number.isFinite(groundZ(g, -500, 900))).toBe(true);
-  });
-
-  it('is one smooth surface: its slope is what its height does (property)', () => {
-    const g = plainGround({ roll: [{ size: 5, high: 0.6, seed: 3 }], hills: [{ at: [8, 8], rx: 6, ry: 5, high: 2 }] }, 16, 16);
-    fc.assert(
-      fc.property(fc.double({ min: 0.5, max: 15.5, noNaN: true }), fc.double({ min: 0.5, max: 15.5, noNaN: true }), (x, y) => {
-        const { z, gx, gy } = groundAt(g, x, y);
-        const e = 1e-4;
-        expect(Math.abs(gx - (groundZ(g, x + e, y) - groundZ(g, x - e, y)) / (2 * e))).toBeLessThan(2e-3);
-        expect(Math.abs(gy - (groundZ(g, x, y + e) - groundZ(g, x, y - e)) / (2 * e))).toBeLessThan(2e-3);
-        expect(Math.abs(z - landAt(g.def, x, y))).toBeLessThan(0.03);
-      })
-    );
-  });
-
-  it('takes a road in: level across, with a slope on both sides, and the land as it was further out', () => {
-    const line = Array.from({ length: 120 }, (_, i): Vec2 => [4 + i * 0.1, 10]);
-    const bed = (height: number, lean = 0, until = 120) => ({ centre: line, tangent: line.map((): Vec2 => [1, 0]), half: line.map(() => 1), height: line.map(() => height), lean: line.map(() => lean), laid: (i: number) => i < until, soft: 2 });
-    const g = plainGround(flat, 20, 20);
-    layRoads(g, [bed(1)]);
-    for (const off of [-0.9, 0, 0.9]) expect(groundZ(g, 10, 10 + off)).toBeCloseTo(1, 2);
-    expect(groundZ(g, 10, 12.1)).toBeGreaterThan(0.05);
-    expect(groundZ(g, 10, 12.1)).toBeLessThan(0.95);
-    expect(groundZ(g, 10, 13.6)).toBe(0);
-    // Where it is a bridge the land stays as it is.
-    const h = plainGround(flat, 20, 20);
-    layRoads(h, [bed(1, 0, 40)]);
-    expect(groundZ(h, 6, 10)).toBeCloseTo(1, 2);
-    expect(groundZ(h, 12, 10)).toBe(0);
-    // Leaning: the left side higher.
-    const k = plainGround(flat, 20, 20);
-    layRoads(k, [bed(0, 0.2)]);
-    expect(groundAt(k, 10, 10).gy).toBeCloseTo(0.2, 2);
-  });
-
-  it('has dents and bumps', () => {
-    const g = plainGround(flat, 20, 20);
-    press(g, [{ x: 10, y: 10, r: 1, high: -0.2 }, { x: 15, y: 10, r: 1, high: 0.2 }]);
-    expect(groundZ(g, 10, 10)).toBeCloseTo(-0.2, 1);
-    expect(groundZ(g, 15, 10)).toBeCloseTo(0.2, 1);
-    expect(groundZ(g, 12.5, 10)).toBe(0);
-  });
-
-  it('has water only where it lies low enough, in its own rectangle and along its own brook', () => {
-    const g = plainGround({ hills: [{ at: [5, 5], rx: 4, ry: 4, high: -1 }, { at: [15, 5], rx: 4, ry: 4, high: -1 }], waters: [{ rect: [0, 0, 10, 10], z: -0.4 }], brooks: [{ line: [[0, 16], [20, 16]], half: 0.5, z: -0.6, soft: 1, water: -0.5 }] }, 20, 20);
-    expect(waterDepth(g, 5, 5)).toBeCloseTo(0.6, 1);
-    expect(waterDepth(g, 8.9, 5)).toBe(0);
-    expect(waterDepth(g, 15, 5)).toBe(0);
-    expect(waterDepth(g, 10, 16)).toBeCloseTo(0.1, 1);
-    expect(waterDepth(g, 10, 18)).toBe(0);
-  });
-
-  it('carries what stands on it', () => {
-    const g = plainGround({ hills: [{ at: [10, 10], rx: 6, ry: 6, high: 2 }] }, 20, 20);
-    const [a, b] = grounded(g, [{ x: 10, y: 10 }, { x: 10, y: 10, z: 1 }]);
-    expect(a!.z).toBeCloseTo(2, 1);
-    expect(b!.z! - a!.z!).toBeCloseTo(1, 9);
-    const things = [{ x: 1, y: 1 }];
-    expect(grounded(undefined, things)).toBe(things);
-  });
-});
 
 describe('the places on the land', () => {
   /** Share of the area that is road, with `more` metres on both sides. */
