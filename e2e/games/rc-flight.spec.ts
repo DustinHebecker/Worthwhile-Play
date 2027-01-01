@@ -145,6 +145,32 @@ test('a helicopter stands in the air, flies ahead with the arrow up, and is wher
   expect((await flight(page))?.body).toEqual(paused?.body);
 });
 
+test('a flight at dusk in storm gusts lets its winch down and is the same after a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'choose-time').locator('input[value="dusk"]').check();
+  await id(page, 'choose-weather').locator('input[value="gusts"]').check();
+  await id(page, 'menu-planes').click();
+  await id(page, 'choose-rotors').locator('input[value="heli"]').check();
+  await id(page, 'menu-back').click();
+  await id(page, 'start').click();
+  await expect(id(page, 'throw').or(id(page, 'countdown'))).toBeVisible();
+  if (await id(page, 'throw').isVisible()) await id(page, 'throw').click();
+  await expect(id(page, 'rope')).toHaveText('Rope down', SLOW);
+  expect((await id(page, 'rope').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await id(page, 'rope').click();
+  await expect(id(page, 'rope')).toHaveText('Rope up');
+  await id(page, 'stage').press('p');
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  expect(paused).toMatchObject({ time: 'dusk', weather: 'gusts', hoist: { down: true } });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect((await flight(page))?.body).toEqual(paused?.body);
+});
+
 test('the button to start stays in view however long the menu is, and hides nothing chosen', async ({ page }) => {
   await page.goto('/games/rc-flight');
   await expect(id(page, 'start')).toBeInViewport({ ratio: 1 });

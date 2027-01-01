@@ -5,7 +5,7 @@
 import { isArrayOf, isInt, isOneOf, isRecord } from '@wp/game-core';
 import { add, axesOf, clamp, headingOf, length, scale, sub, type Vec3 } from './math';
 import { DT, type Body } from './physics';
-import { floorAt, nearest, overWater, type PlaceDef } from './place';
+import { floorAt, nearest, nearestMover, overWater, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
 export const ITEM_KINDS = ['parcel', 'food', 'medicine', 'bulb', 'crate', 'beam', 'pot', 'buoy', 'lamp', 'bomb', 'charge', 'box', 'tank', 'winch'] as const;
@@ -69,8 +69,9 @@ export interface Hoist {
 }
 
 /** hatch: aeroplanes drop what is aboard. clamp: drones. winch: helicopters. frame: the crane helicopter, which does what its module does. */
+const CLAMPS: readonly string[] = ['camdrone', 'racedrone'];
 export type Carry = 'hatch' | 'clamp' | 'winch' | 'frame' | 'none';
-export const carryOf = (s: PlaneSpec): Carry => (!s.rotor ? 'hatch' : s.id === 'crane' ? 'frame' : s.tank ? 'none' : s.stands !== undefined ? 'clamp' : 'winch');
+export const carryOf = (s: PlaneSpec): Carry => (!s.rotor ? 'hatch' : s.id === 'crane' ? 'frame' : s.tank ? 'none' : CLAMPS.includes(s.id) ? 'clamp' : 'winch');
 /** What it does with a module in its frame. */
 export const worksAs = (s: PlaneSpec, pod: ItemKind | null): Carry => (carryOf(s) === 'frame' ? (pod === 'winch' ? 'winch' : 'none') : carryOf(s));
 /** Heaviest load it lifts. */
@@ -248,7 +249,13 @@ export function loadsAfter(s: PlaneSpec, body: Body, h: Hoist, items: readonly I
       const n = hit.normal();
       p = add(p, n, room - hit.d);
       const into = -(v[0] * n[0] + v[1] * n[1] + v[2] * n[2]);
+      if (into > (spec.bears ?? Infinity)) return gone();
       if (into > 0) v = add(v, n, into * 1.1);
+      // On a roof or in a tree it stays, and can be fetched from there; on what moves it does not.
+      if (n[2] > 0.5 && length(v) < 0.4 && nearestMover(place, p, seconds) === null) {
+        set.push(i);
+        return { ...it, p, v: [0, 0, 0], at: 'rest' };
+      }
     }
     if (Math.abs(p[0]) > place.half[0] || Math.abs(p[1]) > place.half[1]) return gone();
     const floor = floorAt(place, ...p) + tall;

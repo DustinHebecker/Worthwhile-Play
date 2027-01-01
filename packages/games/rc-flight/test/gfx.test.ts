@@ -1,4 +1,4 @@
-import { Box3, Mesh, MeshBasicMaterial, type BufferGeometry, type Group } from 'three';
+import { Box3, Group, Mesh, MeshBasicMaterial, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
@@ -7,7 +7,9 @@ import { length, sub, type Vec3 } from '../src/math';
 import { hillAt } from '../src/place';
 import { heightAt } from '../src/rock';
 import { distanceTo } from '../src/solids';
-import { PLACE_IDS, placeOf } from '../src/rules';
+import { itemAt, ITEM_KINDS, ITEMS, type Item } from '../src/cargo';
+import { createLoads } from '../src/gfx/loads';
+import { firesOf, newFlight, PLACE_IDS, placeOf, ringOf } from '../src/rules';
 import { AIRFRAMES } from '../src/airframes';
 import { PLANE_IDS, planeOf } from '../src/planes';
 
@@ -187,6 +189,33 @@ describe('aircraft', () => {
       // What carries it turns on its own, without the motor.
       expect(m.rotors?.spin.length ?? 0, id).toBe((AIRFRAMES as Readonly<Record<string, (typeof AIRFRAMES)['gyro'] | undefined>>)[id]?.rotors?.reduce((sum, r) => sum + (r.single ? 1 : 2), 0) ?? 0);
       expect(triangles(m.root)).toBeLessThan(11_000);
+    }
+  });
+});
+
+describe('loads', () => {
+  it('are drawn where they are, light enough, with a parachute only while they hang on one', () => {
+    const scene = new Group();
+    const view = createLoads(scene, () => flat);
+    const s = newFlight({ seed: 1, plane: 'crane' });
+    const all = ITEM_KINDS.map((kind, i) => itemAt(kind, [i * 3, 0, 2]));
+    const show = (items: readonly Item[]) => view.show({ prev: { items, hoist: s.hoist }, cur: { items, hoist: s.hoist }, ring: ringOf(s), fires: firesOf(s), heat: [1], line: 'rope', fits: items.map(() => true) }, 1, new Vector3(0, 5, 0), 3, false);
+    show(all);
+    const before = triangles(scene);
+    expect(before).toBeLessThan(13_000);
+    show(all.map((x, i) => (i === 0 ? { ...x, at: 'chute' } : x)));
+    expect(triangles(scene)).toBeGreaterThan(before);
+    show(all);
+    // Sizes as the rules know them.
+    for (const kind of ITEM_KINDS) {
+      const one = new Group();
+      createLoads(one, () => flat).show({ prev: { items: [itemAt(kind, [0, 0, 0])], hoist: s.hoist }, cur: { items: [itemAt(kind, [0, 0, 0])], hoist: s.hoist }, ring: null, fires: [], heat: [], line: null, fits: [false] }, 1, new Vector3(0, 5, 0), 0, true);
+      const size = new Box3().setFromObject(one.children.find((c) => c instanceof Group)!).getSize(new Vector3());
+      const [x, y, z] = ITEMS[kind].half;
+      for (const [drawn, known] of [[size.x, 2 * x], [size.z, 2 * y], [size.y, 2 * z]] as const) {
+        expect(drawn, kind).toBeGreaterThan(known * 0.75);
+        expect(drawn, kind).toBeLessThan(known + 0.16);
+      }
     }
   });
 });

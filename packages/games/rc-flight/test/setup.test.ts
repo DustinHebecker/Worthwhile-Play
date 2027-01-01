@@ -6,11 +6,15 @@ import { assistOf, assistsFor, bestOf, bestShow, DEFAULT_SETUP, flownBy, options
 
 describe('remembered choices', () => {
   it('are read back, and junk is replaced one by one', () => {
-    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assists: { glider: 'manual' }, stunt: 'manual', skill: 'hard', rivals: 1 };
+    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assists: { glider: 'manual' }, stunt: 'manual', skill: 'hard', rivals: 1, time: 'dusk', weather: 'rain' };
     expect(readSetup(s)).toEqual(s);
     expect(readSetup({ ...s, plane: 'jet', mode: 3, rivals: 9 })).toEqual({ ...s, plane: 'trainer', mode: 'free', rivals: 3 });
     for (const junk of [null, 'x', [], undefined]) expect(readSetup(junk)).toEqual(DEFAULT_SETUP);
-    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'manual' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assists: { aerobat: 'manual' }, stunt: 'helped', skill: 'medium', rivals: 3 });
+    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'manual' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assists: { aerobat: 'manual' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
+    expect(setupOf(newFlight({ seed: 1, time: 'night', weather: 'fog' }))).toMatchObject({ time: 'night', weather: 'fog' });
+    // Other modes know nothing of it and leave the choice alone.
+    expect(setupOf(newFlight({ seed: 1, mode: 'race' }), { ...DEFAULT_SETUP, weather: 'rain' })).toMatchObject({ weather: 'rain' });
+    expect(readSetup({ time: 'noon', weather: 7 })).toMatchObject({ time: 'day', weather: 'clear' });
     expect(setupOf(newFlight({ seed: 1, mode: 'race', rivals: 2, skill: 'easy' }))).toMatchObject({ mode: 'race', skill: 'easy', rivals: 2 });
   });
 });
@@ -25,7 +29,7 @@ describe('help', () => {
     expect(withHelp(free, 'manual')).toEqual({ ...free, assists: { trainer: 'manual' } });
     expect(withHelp(stunt, 'manual')).toEqual({ ...stunt, stunt: 'manual' });
     expect(withHelp(stunt, 'steady')).toEqual(stunt);
-    expect(optionsOf(stunt)).toEqual({ place: 'bridges', mode: 'stunt', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3 });
+    expect(optionsOf(stunt)).toEqual({ place: 'bridges', mode: 'stunt', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
     // A stunt flight tells nothing about the help of the other modes.
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
@@ -98,17 +102,19 @@ describe('best times', () => {
 describe('gamepad', () => {
   const pad = (axes: number[], pressed: number[] = [], connected = true) => ({ axes, connected, buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })) });
   it('flies with the right stick, throttle and rudder on the left', () => {
-    expect(readPad([null, pad([-1, -1, 1, -1])], false)).toEqual({ roll: 1, pitch: 1, yaw: -1, lever: 1, view: false, device: false, gear: false });
-    expect(readPad([pad([0, 0, 0, -1], [3])], true)).toEqual({ roll: 0, pitch: -1, yaw: 0, lever: 0, view: true, device: false, gear: false });
-    expect(readPad([pad([0, 0, 0, 0], [0])], true)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: true, gear: false });
+    expect(readPad([null, pad([-1, -1, 1, -1])], false)).toEqual({ roll: 1, pitch: 1, yaw: -1, lever: 1, view: false, device: false, gear: false, grab: false, rope: false });
+    expect(readPad([pad([0, 0, 0, -1], [3])], true)).toEqual({ roll: 0, pitch: -1, yaw: 0, lever: 0, view: true, device: false, gear: false, grab: false, rope: false });
+    expect(readPad([pad([0, 0, 0, 0], [0])], true)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: true, gear: false, grab: false, rope: false });
     // A pad with no buttons at all.
     expect(readPad([{ axes: [0, 0, 0, 0], connected: true, buttons: [] }], false)).toMatchObject({ view: false, device: false, gear: false });
   });
   it('has its left button for the landing gear', () => {
     expect(readPad([pad([0, 0, 0, 0], [2])], true)).toMatchObject({ gear: true, device: false, view: false });
+    expect(readPad([pad([0, 0, 0, 0], [5])], true)).toMatchObject({ grab: true, rope: false, gear: false });
+    expect(readPad([pad([0, 0, 0, 0], [4])], true)).toMatchObject({ grab: false, rope: true, gear: false });
   });
   it('ignores a trembling middle, missing sticks and pads that left', () => {
-    expect(readPad([pad([0.05, -0.05, 0.08, NaN])], false)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: false, gear: false });
+    expect(readPad([pad([0.05, -0.05, 0.08, NaN])], false)).toEqual({ roll: 0, pitch: 0, yaw: 0, lever: 0, view: false, device: false, gear: false, grab: false, rope: false });
     expect(readPad([pad([1, 1]), pad([1, 1, 1, 1], [], false)], false)).toBeNull();
     expect(readPad([], false)).toBeNull();
   });

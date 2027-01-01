@@ -19,7 +19,7 @@ describe('stored flights', () => {
   const device = { on: false, tilt: 0, load: 0 };
   const legs = { gear: true, wheels: 1 };
   const without = (s: FlightState): Record<string, unknown> => {
-    const { on: _on, tilt: _t, load: _l, gear: _g, self: _s, wheels: _w, ...rest } = s;
+    const { on: _on, tilt: _t, load: _l, gear: _g, self: _s, wheels: _w, time: _a, weather: _b, items: _c, hoist: _d, heat: _e, ...rest } = s;
     return rest;
   };
   /** A flight as version 2 wrote it: one aircraft, no figures. */
@@ -28,7 +28,8 @@ describe('stored flights', () => {
     return { ...rest, v: 2 };
   };
   const stored = (state: unknown, stateVersion: number): unknown => JSON.parse(JSON.stringify({ ...createSave(game, 1, state as FlightState), stateVersion }));
-  const added = { v: 5, ...device, ...legs, self: true, stumbles: 0, skill: 'medium', rivals: [], figures: [] };
+  const calm = { time: 'day', weather: 'clear', items: [], heat: [] };
+  const added = { v: 6, ...calm, ...device, ...legs, self: true, stumbles: 0, skill: 'medium', rivals: [], figures: [] };
   it('of version 1 (free flight only) go on as free flights', () => {
     const s = run(thrown(), 3);
     const { clock: _c, gates: _g, ...rest } = asV2(s);
@@ -68,7 +69,7 @@ describe('stored flights', () => {
     const file = JSON.parse(readFileSync(new URL('./save-v3.json', import.meta.url), 'utf8')) as { stateVersion: number; state: FlightState };
     expect(file.stateVersion).toBe(3);
     const read = interpretSave(file, game);
-    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...file.state, v: 5, ...device, ...legs, rivals: file.state.rivals.map((r) => ({ ...r, ...device, ...legs, self: true })) } } });
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...file.state, v: 6, ...calm, ...device, ...legs, rivals: file.state.rivals.map((r) => ({ ...r, ...device, ...legs, self: true })) } } });
     if (read.status !== 'ok') return;
     let s = read.save.state;
     expect(nearest(placeOf('bridges'), s.body.p)!.d).toBeLessThan(0);
@@ -84,7 +85,7 @@ describe('stored flights', () => {
     expect([file.stateVersion, file.state.plane, file.state.phase]).toEqual([4, 'deckjet', 'flying']);
     const read = interpretSave(file, game);
     const up = { gear: false, wheels: 0 };
-    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...file.state, v: 5, plane: 'liftjet', ...up, self: false, rivals: file.state.rivals.map((r) => ({ ...r, ...up, self: true })) } } });
+    expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...file.state, v: 6, ...calm, plane: 'liftjet', ...up, self: false, rivals: file.state.rivals.map((r) => ({ ...r, ...up, self: true })) } } });
     if (read.status !== 'ok') return;
     let s: FlightState = { ...read.save.state, assist: 'steady' };
     for (let i = 0; i < 200 * 60 && s.phase !== 'finished'; i++) {
@@ -96,10 +97,25 @@ describe('stored flights', () => {
   });
   it('of version 4 on the ground or in the hand have their wheels down', () => {
     const s = newFlight({ seed: 4, plane: 'jumbo', mode: 'race' });
-    const { gear: _g, self: _s, wheels: _w, ...rest } = s;
+    const { gear: _g, self: _s, wheels: _w, time: _a, weather: _b, items: _c, hoist: _d, heat: _e, ...rest } = s;
     const old = { ...rest, v: 4, rivals: s.rivals.map(({ gear: _a, self: _b, wheels: _c, ...r }) => r) };
     expect(interpretSave(stored(old, 4), game)).toMatchObject({ status: 'ok', save: { state: { ...legs, self: true, plane: 'jumbo', rivals: s.rivals.map(() => ({ ...legs, self: true })) } } });
     expect(interpretSave(stored({ ...old, plane: 'zeppelin' }, 4), game).status).toBe('corrupt');
+  });
+  it('written before there were loads and weather (version 5) go on by day without any', () => {
+    // Made by the code of #250 through `createSave`. Never regenerate it.
+    const file = JSON.parse(readFileSync(new URL('./save-v5.json', import.meta.url), 'utf8')) as Record<'race' | 'free', { stateVersion: number; state: FlightState }>;
+    for (const old of [file.race, file.free]) {
+      expect(old.stateVersion).toBe(5);
+      const read = interpretSave(old, game);
+      expect(read).toMatchObject({ status: 'ok', migrated: true, save: { state: { ...old.state, v: 6, ...calm } } });
+      if (read.status !== 'ok') return;
+      let s = read.save.state;
+      for (let i = 0; i < 200 * 60 && s.phase !== 'finished' && i < (s.mode === 'race' ? Infinity : 600); i++) s = step(s, s.mode === 'race' ? steer(placeOf(s.place), planeOf(s.plane), s, s.clock) : undefined);
+      expect(isValidState(s)).toBe(true);
+      expect(s.mishaps - old.state.mishaps).toBeLessThan(2);
+      if (s.mode === 'race') expect(hasFinished(s)).toBe(true);
+    }
   });
   it('go on exactly where they were', () => {
     const s = run(thrown(), 3, { roll: 0.4 });

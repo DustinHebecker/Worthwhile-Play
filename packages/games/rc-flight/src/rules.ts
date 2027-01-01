@@ -469,7 +469,7 @@ function carrying(before: FlightState, s: FlightState): FlightState {
   const hoist = jumped ? hangs(body, swung) : swung;
   const { items } = loadsAfter(spec, body, hoist, s.items, place, wind, seconds);
   const fires = firesOf(s);
-  return { ...s, body, hoist, items, heat: s.heat.map((h, i) => fireAfter(s, h, fires[i]!)) };
+  return { ...s, body, hoist, items, heat: s.heat.map((h, i) => (fires[i] ? fireAfter(s, h, fires[i]) : h)) };
 }
 
 /** One tick of one aircraft, whoever flies it. */
@@ -609,6 +609,7 @@ const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v
 const FAR_OUT = 120;
 const isPoint = (v: unknown, place: PlaceDef): v is Vec3 => isVec(v, 1000) && Math.abs((v as number[])[0]!) <= place.half[0] + FAR_OUT && Math.abs((v as number[])[1]!) <= place.half[1] + FAR_OUT && Math.abs((v as number[])[2]!) <= place.ceiling + FAR_OUT;
 const TICKS = 1e9;
+const MOST_FIRES = 12;
 
 function isFlyer(v: Record<string, unknown>, place: PlaceDef, clock: number, gates: number): boolean {
   if (!isOneOf(v.phase, PHASES)) return false;
@@ -641,7 +642,7 @@ export function isValidState(value: unknown): value is FlightState {
   if (!rivals.every((r) => isRecord(r) && isNum(r.side, 3) && r.phase !== 'finished' && isFlyer(r, place, value.clock as number, course))) return false;
   if (!isArrayOf(figures, isFigure) || figures.length > (mode === 'stunt' ? 2000 : 0)) return false;
   if (!isOneOf(value.time, TIMES) || !isOneOf(value.weather, WEATHERS) || (mode !== 'free' && (value.time !== 'day' || value.weather !== 'clear'))) return false;
-  if (!isItems(value.items) || !isHoist(value.hoist, value.items) || (mode !== 'free' && value.items.length > 0)) return false;
-  if (!isArrayOf(value.heat, (n): n is number => isNum(n, 1)) || value.heat.length > yardFor(mode as Mode, value.place).fires.length) return false;
+  if (!isItems(value.items) || !isHoist(value.hoist, value.items)) return false;
+  if (!isArrayOf(value.heat, (n): n is number => isNum(n, 1)) || value.heat.length > MOST_FIRES) return false;
   return isTrace(value.trace);
 }
