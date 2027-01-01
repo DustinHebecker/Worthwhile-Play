@@ -5,7 +5,7 @@ import { COUNTDOWN_TICKS, newRace, RACE_TRACK_IDS, startCountdown, step, trackBy
 import { reference, standStill, started } from './drive';
 
 /** Places laid out since the owner found the short cuts too good: each saves at most a twentieth of a lap, all together 7 %. */
-const TAMED: readonly string[] = ['garden-6', 'field-6', 'tree-house-6', 'building-site-5', 'street-5', 'kids-room-5'];
+const TAMED: readonly string[] = ['garden-6', 'field-6', 'tree-house-6', 'building-site-5', 'street-5', 'kids-room-5', 'bathroom-5', 'attic-5', 'factory-5', 'kitchen-5'];
 
 /** Whole laps on every way round: seconds, so a slow suite (ADR 0021). */
 describe('short cuts', () => {

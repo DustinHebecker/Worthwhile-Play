@@ -346,17 +346,17 @@ describe('the places', () => {
     const all = Object.fromEntries(RACE_TRACK_IDS.map((id) => [id, say(id)]));
     // Running water only in the bathroom.
     // What runs in the skate park is no water but the launcher before the only looping.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-5']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-5', 'skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => trackById(id).loops.length)).toEqual(['skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.springs)).toEqual(['kids-room-5']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-5']);
     // A bridge that sways only between the trees.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-6']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['kids-room-5', 'garden-6', 'street-5', 'field-6']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['kids-room-5', 'garden-6', 'building-site-5', 'street-5', 'attic-4', 'field-6', 'tree-house-6', 'car-park-5', 'kitchen-4']);
-    expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-4');
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['kids-room-5', 'garden-6', 'building-site-5', 'street-5', 'attic-5', 'field-6', 'tree-house-6', 'car-park-5', 'kitchen-5']);
+    expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-5');
     // The fox's earth is the narrowest spot of all.
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('field-6');
     // Nowhere the same width all the way.
