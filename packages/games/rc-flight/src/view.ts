@@ -463,7 +463,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const place = placeOf(s.place);
     const wind = airAt(place, s.weather, add(pilotAt(place), [0, 0, 5]), s.clock * DT, s.seed);
     const c = s.phase === 'flying' ? surfacesOf(s, sticks) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
-    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, air: s.phase === 'flying' && !s.ground, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: specOf(s).tank === true && s.on && s.load > 0, weather: s.weather, loads: { prev: prevLoads, cur: s, ring: ringOf(s), fires: firesOf(s), heat: s.heat, line: lineOf(s), fits: fitting(specOf(s), s.hoist, s.items) }, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, air: o.phase === 'flying' && !o.ground, wheels: o.wheels })) });
+    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, air: s.phase === 'flying' && !s.ground, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: specOf(s).tank === true && s.on && s.load > 0, weather: s.weather, loads: { prev: prevLoads, cur: s, ring: ringOf(s), fires: firesOf(s), heat: s.heat, line: lineOf(s), inside: !planeOf(s.plane).rotor, fits: fitting(specOf(s), s.hoist, s.items) }, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, air: o.phase === 'flying' && !o.ground, wheels: o.wheels })) });
     pointAt();
   };
 

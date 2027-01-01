@@ -18,6 +18,8 @@ export interface LoadsShown {
   readonly heat: readonly number[];
   /** Loads that this aircraft could take: a sign stands above them. */
   readonly fits: readonly boolean[];
+  /** The load that is carried lies in a hatch and is not seen. */
+  readonly inside: boolean;
   /** Is there a rope or hose to draw, and which of the two? */
   readonly line: 'rope' | 'hose' | null;
 }
@@ -190,6 +192,7 @@ export function createLoads(scene: Object3D, make: (look: Look) => Material): Lo
         }
         const p = between(l.prev.items[i]?.p ?? it.p, it.p, alpha);
         s.group.position.set(p[0], p[2], -p[1]);
+        s.group.visible = !(l.inside && i === l.cur.hoist.held);
         // Larger from afar, so that one sees it on a phone.
         s.sign.visible = it.at === 'rest' && l.fits[i] === true;
         const away = Math.max(1, Math.min(4, from.distanceTo(s.group.position) / 12));
