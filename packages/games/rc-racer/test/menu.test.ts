@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import fc from 'fast-check';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
@@ -10,6 +10,9 @@ import { isValidState, newRace, RACE_TRACK_IDS, trackById, type RaceState } from
 import { CHOICES, DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from '../src/setup';
 import { addRecord, LATEST, NO_STATS, readStats, recordOf, type RaceRecord } from '../src/stats';
 import { BANNER_SECONDS, createRcRacer } from '../src/view';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const record = (o: Partial<RaceRecord> = {}): RaceRecord => ({ track: 'garden-5', mode: 'race', car: 'buggy', laps: 3, ticks: 3000, best: 900, place: 2, cars: 4, at: 1_700_000_000_000, ...o });
 

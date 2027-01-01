@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EDGE_DROP, NO_BOOST, tickBoost } from '../src/boosters';
 import { CARS } from '../src/cars';
 import { ENVIRONMENTS } from '../src/environments';
@@ -7,6 +7,9 @@ import { borderOf, pick, placeOf } from '../src/gfx/makeshift';
 import { DT, NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
 import { compileTrack, heightAt, levelAt, slopeAt, type CompiledTrack, type TrackDef } from '../src/track';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const KIDS = 'kids-room-2';
 // Tracks are made inside the tests, never while the file loads: else mutation testing runs every test for every change in track.ts.

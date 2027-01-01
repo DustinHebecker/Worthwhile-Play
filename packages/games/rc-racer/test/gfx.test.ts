@@ -1,5 +1,5 @@
 import { MeshBasicMaterial, Vector3, type BufferGeometry, type Mesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CARS } from '../src/cars';
 import { PARTS, STANDARD_MODS } from '../src/garage';
 import { Batch } from '@wp/scene3d/batch';
@@ -8,6 +8,9 @@ import { Grains, TyreMarks } from '../src/gfx/effects';
 import { addProps } from '../src/gfx/props';
 import { PROP_SHAPES } from '../src/environments/types';
 import { Color } from 'three';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const paint = new MeshBasicMaterial();
 

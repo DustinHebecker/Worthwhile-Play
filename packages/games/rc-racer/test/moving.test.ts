@@ -1,9 +1,12 @@
 import { Box3, MeshBasicMaterial, Vector3, type Group, type Mesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ENVIRONMENTS } from '../src/environments';
 import { between, createMovers } from '../src/gfx/moving';
 import { moverAt, moverOn, steepness } from '../src/movers';
 import { trackById } from '../src/rules';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 

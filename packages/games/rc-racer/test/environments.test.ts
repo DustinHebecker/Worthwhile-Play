@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
@@ -6,6 +6,9 @@ import { HOLE } from '../src/gfx/props';
 import { grounded } from '../src/land';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 /** Heights between which a prop fills the air over a point, or null beside it. Round things count as round, leaning ones lean. */
 function under(p: Prop, x: number, y: number): { readonly low: number; readonly high: number } | null {

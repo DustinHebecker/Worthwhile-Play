@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
 import { bounce, NO_BOOST } from '../src/boosters';
 import { CAR_IDS, carSpec } from '../src/cars';
@@ -9,6 +9,9 @@ import { layTrack, type Plan } from '../src/plan';
 import { environmentOf, isValidState, progress, RACE_TRACK_IDS, step, trackById } from '../src/rules';
 import { compileTrack, groundVelocity, heightAt, levelAt, slopeAt, trackOn, wayAt, windowOf, type CompiledTrack, type CompiledWay } from '../src/track';
 import { at, reference, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 /** A rectangle of 12 × 6 m with a way across it, one metre wide. */
 const plan: Plan = {

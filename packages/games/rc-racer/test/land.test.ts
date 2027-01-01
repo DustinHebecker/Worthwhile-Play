@@ -3,7 +3,7 @@
  * <40% durch die Strecke genutzt wird … vertikal wünsche ich mir mehr Abwechslung, hügel, Schlaglöcher, Unebenheiten, schrägen etc.").
  */
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { curvatureAt } from '../src/ai';
 import { placeOf } from '../src/gfx/makeshift';
 import { EDGE_DROP, rideLand } from '../src/boosters';
@@ -14,6 +14,9 @@ import { NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, environmentOf, isValidState, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { laid, type Vec2 } from '../src/track';
 import { at, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const flat: LandDef = {};
 const me = (r: RaceState) => r.cars[0]!;

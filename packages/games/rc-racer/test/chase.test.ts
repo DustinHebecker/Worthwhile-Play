@@ -1,6 +1,6 @@
 /** Catching up on the newer tracks: leaps, cuts, rockets that follow the road, slipstream, and drivers who make mistakes. */
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyHit,
   BLAST_GRIP,
@@ -36,6 +36,9 @@ import { NO_INPUT, type CarBody } from '../src/physics';
 import { draftsOf, isValidState, migrateState, newRace, RACE_TRACK_IDS, rocketComing, slipsUp, step, trackById, type CarState, type RaceState } from '../src/rules';
 import { soundsBetween } from '../src/sound';
 import { at, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const buggy = carSpec('buggy');
 const body = (o: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });

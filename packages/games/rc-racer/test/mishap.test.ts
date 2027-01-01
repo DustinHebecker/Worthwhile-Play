@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { autopilot, SKILLS } from '../src/ai';
 import { BACK_TICKS, BESIDE, knockedOver, landsBadly, MAX_FALLS, OUT_TICKS, setBack, TIP_TICKS, VERGE, whereIs } from '../src/mishap';
 import { NO_INPUT, type CarBody } from '../src/physics';
@@ -6,6 +6,9 @@ import { layTrack } from '../src/plan';
 import { COUNTDOWN_TICKS, isValidState, newRace, RACE_TRACK_IDS, specOf, startCountdown, step, trackById } from '../src/rules';
 import { at, reference, started } from './drive';
 import { compileTrack, heightAt, levelAt, windowOf, type CompiledTrack } from '../src/track';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
 

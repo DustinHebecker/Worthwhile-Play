@@ -4,13 +4,16 @@
  * tippen den Kurvenradius beeinflussen kann."
  */
 import * as fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CAR_IDS, carSpec, type CarId } from '../src/cars';
 import { DRIFT_TICKS, driftAlong, driftOn } from '../src/drift';
 import { DRIFT_SPEED, DT, HZ, type CarBody, type DriveInput } from '../src/physics';
 import { assisted, isValidState, step, trackById, type RaceState } from '../src/rules';
 import { SURFACES, type SurfaceId } from '../src/track';
 import { at, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const body = (vx: number): CarBody => ({ x: 0, y: 0, h: 0, vx, vy: 0, w: 0 });
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

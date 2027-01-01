@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fieldOf, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
 import { groundZ } from '../src/land';
 import { trackById } from '../src/rules';
 import { windowAround, type CompiledTrack } from '../src/track';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('the camera behind a car that drops off an edge', () => {
   let t: CompiledTrack;

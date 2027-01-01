@@ -2,7 +2,7 @@
 /** What came with the tree house and the car park: a bridge that sways, roads in storeys, flames, ways one flies into. */
 import type { InstancedMesh, Mesh} from 'three';
 import { Box3, Matrix4, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { ENVIRONMENTS } from '../src/environments';
 import { createFires } from '../src/gfx/fire';
@@ -16,6 +16,9 @@ import { drawPreview } from '../src/preview';
 import { step, trackById } from '../src/rules';
 import { compileTrack, levelAt, swayAt } from '../src/track';
 import { at, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const env = (id: string) => ENVIRONMENTS.find((e) => e.id === id)!;
 

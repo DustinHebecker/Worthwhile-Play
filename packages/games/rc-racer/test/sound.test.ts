@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMBIENCE, SOUNDS, type Layer } from '../src/audio';
 import { BOOSTERS, NO_BOOST, type CarBoost } from '../src/boosters';
 import { carSpec } from '../src/cars';
@@ -8,6 +8,9 @@ import { COUNTDOWN_TICKS, environmentOf, newRace, RACE_TRACK_IDS, startCountdown
 import { frameOf, GROUND_SOUND, heard, KNOCK, soundsBetween, type SoundId } from '../src/sound';
 import { SURFACES, surfaceAt } from '../src/track';
 import { at } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const running = (opponents = 1): RaceState => ({ ...newRace({ seed: 1, laps: 3, opponents, pickups: 'off' }), track: 'kids-room-3', phase: 'running' });
 const put = (s: RaceState, i: number, patch: Partial<CarState>): RaceState => ({ ...s, cars: s.cars.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
