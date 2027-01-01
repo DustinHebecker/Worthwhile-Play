@@ -414,6 +414,10 @@ describe('nobody is caught out on the land', () => {
     let r = put('tree-house-5', 58.37, 54.75, 3.65, 44);
     for (let i = 0; i < 600 && r.cars[1]!.nextGate === 44; i++) r = step(r, NO_INPUT);
     expect(r.cars[1]!.nextGate).not.toBe(44);
+    // On the grass beside the way up to the village, where the slope of the road is not under the car.
+    r = put('tree-house-5', 58.6, 2.3, 4, 7);
+    for (let i = 0; i < 600 && r.cars[1]!.nextGate === 7; i++) r = step(r, NO_INPUT);
+    expect(r.cars[1]!.nextGate).not.toBe(7);
     // Behind the tool shed.
     const shed = put('garden-5', 39, 4.2, 0, 5);
     expect(walledOff(trackById('garden-5'), shed.cars[1]!)).toBe(true);

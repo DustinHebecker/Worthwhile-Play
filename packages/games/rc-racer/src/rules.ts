@@ -217,6 +217,9 @@ const HOLDS = 0.14;
 /** Ground that rises by more than this share of the way driven along the road is a face, not a slope: a car cannot climb it. */
 const CLIMB = 1.5;
 
+/** Share of a slope's pull that a car feels which wants to go up it: little while it stands, all of it once it rolls (`hold`: its grip there). */
+const holdsOn = (c: CarState, hold: number, steep: number): number => Math.min(1, (HOLDS * hold) / (GRAVITY * steep + 1e-6) + Math.hypot(c.vx, c.vy) / 2);
+
 export function newRace(options: RaceOptions): RaceState {
   const trackId = options.track !== undefined && RACE_TRACK_IDS.includes(options.track) ? options.track : (RACE_TRACK_IDS[0] as TrackId);
   const car = options.car !== undefined && CAR_IDS.includes(options.car) ? options.car : (CAR_IDS[0] as CarId);
@@ -378,28 +381,33 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vx -= gx;
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
-    const ground = track.risky && whereIs(track, c.x, c.y, part).place !== 'road' ? (track.ground ? footing(spec, wildGround(track, c.x, c.y)) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined), c.boost);
+    const beside = track.risky && whereIs(track, c.x, c.y, part).place !== 'road';
+    const ground = beside ? (track.ground ? footing(spec, wildGround(track, c.x, c.y)) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined), c.boost);
     const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
     // The automatic throttle keeps its foot down in a drift.
     if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);
     else drive(c, spec, c.boost.spin > 0 ? NO_CONTROL : control, ground, dt, mods);
     if (c.boost.spin > 0) c.w = SPIN_RATE;
     else shake(c, ground.rough);
-    if (track.ground && laid(track, nearestSample(track, c.x, c.y, part))) {
+    // Beside a bridge a car is on the land as well: the slope up to the bridge is not under it.
+    if (track.ground && (beside || laid(track, nearestSample(track, c.x, c.y, part)))) {
       // Downhill, whichever way that is.
       const { gx: sx, gy: sy } = groundAt(track.ground, c.x, c.y);
       // Uphill a strong motor and a short gear hold on better.
       const steep = Math.min(MAX_PULL, Math.hypot(sx, sy));
       const climbs = (sx * Math.cos(c.h) + sy * Math.sin(c.h)) * (wants || 1) > 0;
       // With its foot down a slow car always gets up: nobody is caught in a hollow with loose ground.
-      const holds = climbs && wants ? Math.min(1, (HOLDS * spec.grip * ground.grip) / (GRAVITY * steep + 1e-6) + Math.hypot(c.vx, c.vy) / 2) : 1;
+      const holds = climbs && wants ? holdsOn(c, spec.grip * ground.grip, steep) : 1;
       const pull = (GRAVITY * dt * holds * (climbs ? Math.min(1.12, (PULLS / spec.accel) ** 2) : 1) * steep) / (Math.hypot(sx, sy) || 1);
       c.vx -= sx * pull;
       c.vy -= sy * pull;
     } else if (track.hilly) {
       const { rise, dir, tilt: bank } = slopeAt(track, c.x, c.y, part);
       const tilt = track.sways.length ? bank + swayAt(track, nearestSample(track, c.x, c.y, part), state.tick) : bank;
-      const pull = GRAVITY * Math.max(-MAX_PULL, Math.min(MAX_PULL, rise)) * dt;
+      const steep = Math.max(-MAX_PULL, Math.min(MAX_PULL, rise));
+      // In reverse only its front wheels would hold on up a ramp: on the new places it still gets up.
+      const backs = track.ground && wants < 0 && steep * (dir[0] * Math.cos(c.h) + dir[1] * Math.sin(c.h)) < 0;
+      const pull = GRAVITY * steep * dt * (backs ? holdsOn(c, spec.grip * ground.grip, Math.abs(steep)) : 1);
       c.vx -= dir[0] * pull;
       c.vy -= dir[1] * pull;
       if (tilt) {
