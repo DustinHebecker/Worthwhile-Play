@@ -198,7 +198,7 @@ describe('makeshift tracks', () => {
 
   // Owner, 2026-12-28: "Die Rutsche beim Baumhaus sollte einen Rand haben."
   it('show an edge along the slide of the tree house, on a road closed at both sides', () => {
-    const { make, t } = laid().find((p) => p.def.id === 'tree-house-5')!;
+    const { make, t } = laid().find((p) => p.def.id === 'tree-house-6')!;
     const slide = make.decks!.find((d) => d.look === 'gloss')!;
     expect(slide.rail).toBeDefined();
     expect(slide.bare).toBeFalsy();

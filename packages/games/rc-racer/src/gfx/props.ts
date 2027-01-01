@@ -6,6 +6,7 @@ import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
 import { burrow, fox, hen, stubble } from './farm';
+import { hammock, parrot, person } from './village';
 import { hash, type Look } from '@wp/scene3d/textures';
 
 export const shade = (colour: number, f: number): number => {
@@ -320,6 +321,16 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       return;
     case 'hen':
       hen(b, w, h, colour, seed);
+      return;
+    case 'person':
+    case 'sitter':
+      person(b, h, colour, seed, fine, p.shape === 'sitter');
+      return;
+    case 'hammock':
+      hammock(b, w, h, d, colour, fine);
+      return;
+    case 'parrot':
+      parrot(b, h, colour, seed);
       return;
     case 'fox':
       fox(b, w, h, d, colour);

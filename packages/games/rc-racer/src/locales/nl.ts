@@ -114,7 +114,7 @@ export const nl: Catalogue = {
   'track.attic-4': 'Zolder',
   'track.field-6': 'Akker',
   'track.factory-4': 'Fabriek',
-  'track.tree-house-5': 'Boomhut',
+  'track.tree-house-6': 'Boomhut',
   'track.car-park-5': 'Parkeergarage',
   'track.skate-park-5': 'Skatepark',
   'track.kitchen-4': 'Keuken',

@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 120_000 });
 
 const me = (r: RaceState) => r.cars[0]!;
 /** Places laid out wide, and the two that keep their format (owner: "kannst du 2 passende Karten auswählen bei denen die Begrenzung nicht gilt"). */
-const WIDE = ['garden-6', 'field-6', 'tree-house-5'];
+const WIDE = ['garden-6', 'field-6', 'tree-house-6'];
 const DENSE = ['car-park-5', 'skate-park-5'];
 
 describe('the places on the land', () => {
@@ -176,8 +176,8 @@ describe('driving on the land', () => {
   });
 
   it('stops at trees and stones, also away from the road', () => {
-    const t = trackById('tree-house-5');
-    const trees = environmentOf('tree-house-5').tracks[0]!.solids!;
+    const t = trackById('tree-house-6');
+    const trees = environmentOf('tree-house-6').tracks[0]!.solids!;
     expect(trees.length).toBeGreaterThan(60);
     // The nearest tree to the road, run into from the road's side.
     let [best, tree, sample] = [99, trees[0]!, 0];
@@ -187,7 +187,7 @@ describe('driving on the land', () => {
     });
     const [c, far] = [t.centre[sample]!, Math.hypot(tree[0] - t.centre[sample]![0], tree[1] - t.centre[sample]![1])];
     const dir = [(tree[0] - c[0]) / far, (tree[1] - c[1]) / far] as const;
-    let r = started('tree-house-5', { ...at('tree-house-5', sample, 0, 0), h: Math.atan2(dir[1], dir[0]), vx: dir[0] * 5, vy: dir[1] * 5 });
+    let r = started('tree-house-6', { ...at('tree-house-6', sample, 0, 0), h: Math.atan2(dir[1], dir[0]), vx: dir[0] * 5, vy: dir[1] * 5 });
     for (let i = 0; i < 60; i++) {
       r = step(r, { ...NO_INPUT, throttle: 1 });
       expect(Math.hypot(me(r).x - tree[0], me(r).y - tree[1])).toBeGreaterThan(tree[2] * 0.9);
@@ -211,7 +211,7 @@ describe('driving on the land', () => {
 });
 
 describe('nobody is caught out on the land', () => {
-  const ID = 'tree-house-5';
+  const ID = 'tree-house-6';
   const t = trackById(ID);
   const trees = environmentOf(ID).tracks[0]!.solids!;
   const gas = (r: RaceState, n: number, more = {}) => {
@@ -296,11 +296,11 @@ describe('nobody is caught out on the land', () => {
       return { ...r, cars: r.cars.map((c, i) => (i ? { ...c, x, y, h, vx: 0, vy: 0, lap: 1, nextGate } : c)) };
     };
     // Between the slide and the bridge, where the next bit of road has an edge now on, now off: it stood there for good.
-    let r = put('tree-house-5', 58.37, 54.75, 3.65, 44);
+    let r = put('tree-house-6', 58.37, 54.75, 3.65, 44);
     for (let i = 0; i < 600 && r.cars[1]!.nextGate === 44; i++) r = step(r, NO_INPUT);
     expect(r.cars[1]!.nextGate).not.toBe(44);
     // On the grass beside the way up to the village, where the slope of the road is not under the car.
-    r = put('tree-house-5', 58.6, 2.3, 4, 7);
+    r = put('tree-house-6', 58.6, 2.3, 4, 7);
     for (let i = 0; i < 600 && r.cars[1]!.nextGate === 7; i++) r = step(r, NO_INPUT);
     expect(r.cars[1]!.nextGate).not.toBe(7);
     // Behind the tool shed.
@@ -312,6 +312,6 @@ describe('nobody is caught out on the land', () => {
     expect(me(step(mine, NO_INPUT)).out ?? 0).toBe(0);
     // In front of it nobody is taken back.
     expect(walledOff(trackById('garden-6'), me(started('garden-6', at('garden-6', 190, 0, 0))))).toBe(false);
-    expect(walledOff(trackById('tree-house-5'), r.cars[1]!)).toBe(false);
+    expect(walledOff(trackById('tree-house-6'), r.cars[1]!)).toBe(false);
   });
 });
