@@ -586,6 +586,7 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   stored under the old name belongs to the aeroplanes. The list of aircraft is parted in the same two groups and says so in one line. Places, modes and pages are the same for both.
 - **Flight** (`src/rotor.ts`, pure): lift along the upright axis of the aircraft, air drag, rates that follow the sticks. One rotor with a tail rotor pulls the nose round when its lift changes (felt in "Manual" only); two that
   turn against each other do not. Not modelled: ground effect, vortex ring, autorotation. The heading comes from `aheadOf`, the direction of the nose without the lean: the plain heading jumps when a drone leans far over.
+  Correcting a strong lean also turns that direction a little (77° became 21° within four seconds of straight flight); the control takes that back exactly.
 - **Controls**: no new ones. Right stick up flies ahead, sideways goes aside at walking pace and round a bend at speed. Left stick up climbs, down sinks, its middle holds the height; sideways turns on the spot. So the lever works
   as it does for the aircraft that hover. The choice "stick down: climbs / dives" means nothing here and is neither offered nor used: up is always ahead. They take off from standing still; nothing is thrown.
 
@@ -595,8 +596,11 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   | Helped | how far it leans | levels out and glides on |
   | Manual | how fast it turns over, all the way round | stays as it is; the throttle is the lift itself |
 
+- **Views**: on board one looks from the nose, below the rotor; leaning forward, which is how they fly, does not turn the view to the ground. Only when it tips over the view goes with it. The chase view comes nearer
+  to the small drones.
 - **Places**: all eleven, for all ten. The widest rotor is 1.44 m across, less than the widest wing (2.08 m). Rotors touch things where they are drawn (eight points round each).
 - **Races and timed flights**: make sense for all of them. The computer pilot steers by where it is going, not by where the nose points, and slows down for what a bend or a climb allows.
+  A lost one keeps 2.5 m above the floor below it: one had settled on the deck of the carrier above its gate and stayed there.
 - **Stunt flying**: low pass, fly-through and spot landing with any help; loops and rolls only with "Manual", best with the racing drone. The page with the figures says so. Coming down on the rings is easier than with a wing: one
   reason more to keep the classes apart.
 - **Water**: the fire-fighting helicopter fills its tank through a hose while it hovers up to 2.4 m above water (`HOSE`); the button that drops it is the one of the fire-fighting plane.
