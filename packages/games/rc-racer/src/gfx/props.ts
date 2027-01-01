@@ -6,7 +6,7 @@ import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
 import { burrow, fox, hen, stubble } from './farm';
-import { curtain, tub } from './rooms';
+import { cat, curtain, tub } from './rooms';
 import { hammock, parrot, person } from './village';
 import { hash, type Look } from '@wp/scene3d/textures';
 
@@ -333,6 +333,9 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       return;
     case 'tub':
       tub(b, w, h, d, colour, look, fine);
+      return;
+    case 'cat':
+      cat(b, w, h, colour, fine);
       return;
     case 'curtain':
       curtain(b, w, h, d, colour, look, fine);

@@ -1,5 +1,6 @@
 /** Big things of the rooms, each built around its own foot: +x is its length. */
 import type { Batch } from '@wp/scene3d/batch';
+import { ball, bar, spike } from '@wp/scene3d/batch';
 import type { Look } from '@wp/scene3d/textures';
 
 type Point = readonly [number, number, number];
@@ -39,4 +40,33 @@ export function curtain(b: Batch, w: number, h: number, d: number, colour: numbe
     pos.push(...p, ...q, ...u, ...q, ...v, ...u, ...p, ...u, ...q, ...q, ...u, ...v);
   }
   b.tris(pos, look, colour, (x) => 0.86 + 0.2 * Math.cos(x * 6.3));
+}
+
+/** A cat asleep, rolled up on its side: `w` across, its head at +x, its tail round its paws. */
+export function cat(b: Batch, w: number, h: number, colour: number, fine: boolean): void {
+  const pale = 0xf3e3c8;
+  const dark = 0x9a5522;
+  const [n, m] = fine ? [20, 14] : [12, 8];
+  const lump = (x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number, c: number) => b.add(ball(w * r, n, m), 'fabric', c, { at: [w * x, h * y, w * z], scale: [sx, sy, sz] });
+  // Haunch, back and shoulder run into one another.
+  lump(-0.2, 0.42, 0.02, 0.25, 1, 0.86, 1.02, colour);
+  lump(0, 0.44, -0.1, 0.24, 1.1, 0.84, 0.86, colour);
+  lump(0.16, 0.38, -0.05, 0.19, 1, 0.86, 1, colour);
+  for (const [x, z, r] of [[-0.24, 0.02, 0.248], [-0.1, -0.05, 0.237], [0.05, -0.1, 0.236]] as const) b.add(ball(w * r, n, m), 'fabric', dark, { at: [w * x, h * 0.44, w * z], scale: [0.13, 0.86, 0.98] });
+  // The head rests on the paws.
+  lump(0.27, 0.34, 0.12, 0.13, 1.05, 0.9, 1.1, colour);
+  lump(0.37, 0.24, 0.15, 0.06, 1, 0.75, 1.2, pale);
+  lump(0.43, 0.27, 0.15, 0.014, 1, 0.8, 1.2, 0xc9686a);
+  for (const s of [-1, 1]) {
+    b.add(spike(w * 0.05, w * 0.11, 8), 'fabric', colour, { at: [w * 0.25, h * 0.66, w * (0.12 + s * 0.085)], scale: [0.6, 1, 1] });
+    b.add(bar([w * 0.385, h * 0.36, w * (0.15 + s * 0.045)], [w * 0.37, h * 0.35, w * (0.15 + s * 0.085)], w * 0.006, 5), 'plain', 0x3a2a20);
+    lump(0.3, 0.1, 0.2 + s * 0.05, 0.06, 1.5, 0.6, 0.8, pale);
+  }
+  // The tail.
+  const joints = fine ? 12 : 7;
+  const tail = Array.from({ length: joints }, (_, i) => {
+    const a = Math.PI * (1.02 - (0.72 * i) / (joints - 1));
+    return [Math.cos(a) * w * 0.4, h * 0.14, Math.sin(a) * w * 0.34] as Point;
+  });
+  for (let i = 0; i + 1 < tail.length; i++) b.add(bar(tail[i] as Point, tail[i + 1] as Point, w * 0.045, 8), 'fabric', i > tail.length - 4 ? pale : i % 3 === 2 ? dark : colour);
 }
