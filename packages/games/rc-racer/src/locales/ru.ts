@@ -106,7 +106,7 @@ export const ru: Catalogue = {
   'setting.track': 'Трасса',
   'setting.track.hint': 'У каждой трассы есть своя особенность и скрытый короткий путь: быстрее, но рискованнее.',
   'setting.track.cut': 'Если вы съехали с трассы и вернулись на неё чуть дальше, просто езжайте дальше. Назад ставят только потерявшиеся машины.',
-  'track.kids-room-4': 'Детская',
+  'track.kids-room-5': 'Детская',
   'track.garden-6': 'Сад',
   'track.bathroom-4': 'Ванная',
   'track.building-site-5': 'Стройка',

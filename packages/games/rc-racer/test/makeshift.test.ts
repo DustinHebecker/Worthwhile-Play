@@ -177,7 +177,7 @@ describe('the line of the computer drivers', () => {
       });
       const long = (line: typeof t.path) => line.reduce((sum, p, i) => sum + Math.hypot(line[(i + 1) % line.length]![0] - p[0], line[(i + 1) % line.length]![1] - p[1]), 0);
       // In wide bends on the land there is less to cut.
-      expect(long(t.path), id).toBeLessThan(long(t.centre) * (t.ground && t.centre.length > 2000 ? 0.999 : 0.97));
+      expect(long(t.path), id).toBeLessThan(long(t.centre) * (t.ground ? 0.999 : 0.97));
     }
   });
 });

@@ -109,7 +109,7 @@ describe('environments', () => {
   it('give every surface a colour; under the bed lies dust', () => {
     for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of [...(def.surfaces ?? []), ...(def.legacy ? [] : (def.floors ?? []))]) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface], `${def.id} ${s.surface}`).toBeDefined();
     const t = trackById(ENVIRONMENTS[0]!.tracks[0]!.id);
-    expect(new Set(t.ways[0]!.track.floors.map((f) => f.surface))).toContain('dust');
+    expect(new Set(t.ways.flatMap((w) => w.track.floors.map((f) => f.surface)))).toContain('dust');
     expect(surfaceAt(t, t.centre[40]![0], t.centre[40]![1])).toBe('floor');
   });
 });

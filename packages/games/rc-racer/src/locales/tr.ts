@@ -106,7 +106,7 @@ export const tr: Catalogue = {
   'setting.track': 'Pist',
   'setting.track.hint': 'Her pistin kendine özgü bir yanı ve gizli bir kestirmesi var: daha hızlı ama daha riskli.',
   'setting.track.cut': 'Pistten çıkıp biraz ileride yeniden piste girersen sürmeye devam edersin. Yalnızca kaybolan arabalar geri konur.',
-  'track.kids-room-4': 'Çocuk odası',
+  'track.kids-room-5': 'Çocuk odası',
   'track.garden-6': 'Bahçe',
   'track.bathroom-4': 'Banyo',
   'track.building-site-5': 'Şantiye',

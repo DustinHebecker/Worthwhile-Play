@@ -106,7 +106,7 @@ export const zhHans: Catalogue = {
   'setting.track': '赛道',
   'setting.track.hint': '每条赛道都有自己的特色，还有一条隐藏的近道：更快，但更容易失误。',
   'setting.track.cut': '如果冲出赛道后在稍前方又回到赛道，就直接继续比赛。只有迷路的车会被放回。',
-  'track.kids-room-4': '儿童房',
+  'track.kids-room-5': '儿童房',
   'track.garden-6': '花园',
   'track.bathroom-4': '浴室',
   'track.building-site-5': '建筑工地',

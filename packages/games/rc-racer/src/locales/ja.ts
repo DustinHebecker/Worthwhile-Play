@@ -106,7 +106,7 @@ export const ja: Catalogue = {
   'setting.track': 'コース',
   'setting.track.hint': 'どのコースにも独自の仕掛けと隠れた近道があります。近道は速い反面、失敗しやすくなります。',
   'setting.track.cut': 'コースを外れても、少し先でコースに戻れば、そのまま走り続けられます。戻れなくなった車だけが置き直されます。',
-  'track.kids-room-4': '子ども部屋',
+  'track.kids-room-5': '子ども部屋',
   'track.garden-6': '庭',
   'track.bathroom-4': 'お風呂場',
   'track.building-site-5': '工事現場',

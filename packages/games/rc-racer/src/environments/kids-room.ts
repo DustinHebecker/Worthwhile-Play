@@ -1,159 +1,157 @@
 import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
-import { along, group, legs, row, tower } from './things';
 import { KIDS_ROOM_THIRD } from './old/third/kids-room';
-import type { BorderItem, Environment, Prop } from './types';
+import { bed, bookStair, box, brick, bricks, cardboardGate, dollhouse, playTunnel, railway, TRAIN_LOOK } from './room-things';
+import { along, legs, vehicle, placed } from './things';
+import type { Environment, Prop } from './types';
+import { person } from './village';
+import { fromRoad, solidOf, strew } from './wild';
 
 /**
- * Kids' room: a wide figure of eight on the play carpet with a crossroads in the middle, twice crossed by the toy railway whose
- * trains really run, and over the bed, whose mattress throws every car up. No banked bend, no water. Who dares drives under the bed
- * instead of over it: shorter, but narrow, dark and full of forgotten boxes (see docs/design/rc-racer.md §34).
+ * A kids' room as wide as a toy car sees it (owner, 2027-01-01). Over the play mat, where the wooden railway crosses, right through the
+ * doll's house, up and down over blankets and cushions, up a heap of books onto the bed, whose mattress throws every car up, off its foot
+ * onto a pillow and home through a tunnel of cloth. Two risks: under the bed instead of over it, and through the cardboard castle over the
+ * long-haired rug instead of through the doll's house (see docs/design/rc-racer.md §45).
  */
-/** Where the bed's legs stand: clear of the way under it. */
-const LEGS = [10.4, 15.35, 20.7, 19.5] as const;
-/** The railway: a round of rails through the two loops of the eight, a train every fifteen seconds or so at each crossing. */
-const RAILS: readonly Vec2[] = along([[5.4, 4.75, 1.2], [19.9, 4.75, 1.2], [19.9, 13.85, 1.2], [5.4, 13.85, 1.2]]);
-const TRAIN = [
-  { back: 0, radius: 0.24 },
-  { back: 0.62, radius: 0.23 },
-  { back: 1.2, radius: 0.23 },
-  { back: 1.78, radius: 0.23 }
-];
-const BLOCKS: readonly BorderItem[] = [
-  { shape: 'brick', w: 0.4, d: 0.2, h: 0.16, colours: [0xd23c3c, 0xe8b020, 0x2f7fd1, 0x2f9e5a], often: 6 },
-  { shape: 'brick', w: 0.4, d: 0.2, h: 0.32, colours: [0xe8b020, 0x2f7fd1, 0xd23c3c], often: 2 }
-];
-const wheels = (r: number): Prop[] => [-0.14, 0.14].flatMap((x) => [-0.1, 0.1].map((y): Prop => ({ shape: 'wheel', x, y, z: 0.02, w: r, d: 0.05, h: r, colour: 0x2b2e33 })));
-const wagon = (colour: number, load: readonly Prop[]): Prop[] => [
-  ...wheels(0.12),
-  { shape: 'box', x: 0, y: 0, z: 0.1, w: 0.46, d: 0.26, h: 0.06, colour: 0x8a5a34, look: 'wood' },
-  { shape: 'box', x: 0, y: 0.12, z: 0.16, w: 0.46, d: 0.03, h: 0.12, colour, look: 'wood' },
-  { shape: 'box', x: 0, y: -0.12, z: 0.16, w: 0.46, d: 0.03, h: 0.12, colour, look: 'wood' },
-  { shape: 'box', x: 0.215, y: 0, z: 0.16, w: 0.03, d: 0.22, h: 0.12, colour, look: 'wood' },
-  { shape: 'box', x: -0.215, y: 0, z: 0.16, w: 0.03, d: 0.22, h: 0.12, colour, look: 'wood' },
-  ...load
-];
-const LOCO: readonly Prop[] = [
-  ...wheels(0.16),
-  { shape: 'box', x: 0, y: 0, z: 0.1, w: 0.52, d: 0.24, h: 0.07, colour: 0x2f9e5a, look: 'wood' },
-  { shape: 'cylinder', axis: 'x', x: 0.09, y: 0, z: 0.17, w: 0.32, d: 0.2, h: 0.2, colour: 0xd23c3c, look: 'wood' },
-  { shape: 'cylinder', x: 0.18, y: 0, z: 0.35, w: 0.07, d: 0.07, h: 0.13, colour: 0x2b2e33, look: 'gloss' },
-  { shape: 'sphere', x: 0.05, y: 0, z: 0.34, w: 0.08, d: 0.08, h: 0.08, colour: 0xe8b020, look: 'gloss' },
-  { shape: 'box', x: -0.16, y: 0, z: 0.17, w: 0.18, d: 0.24, h: 0.24, colour: 0x2f7fd1, look: 'wood' },
-  { shape: 'box', x: -0.16, y: 0, z: 0.41, w: 0.24, d: 0.3, h: 0.03, colour: 0xe8b020, look: 'wood' }
-];
-const TRAIN_LOOK = {
-  parts: [
-    LOCO,
-    wagon(0xe8b020, [{ shape: 'sphere', x: -0.08, y: 0, z: 0.2, w: 0.17, d: 0.17, h: 0.17, colour: 0xd23c3c, look: 'gloss' }, { shape: 'sphere', x: 0.1, y: 0, z: 0.2, w: 0.17, d: 0.17, h: 0.17, colour: 0x5aa0d8, look: 'gloss' }]),
-    wagon(0x2f7fd1, [{ shape: 'brick', x: 0, y: 0, z: 0.17, w: 0.36, d: 0.18, h: 0.16, colour: 0x2f9e5a }]),
-    wagon(0xd23c3c, [{ shape: 'teddy', x: 0, y: 0, z: 0.17, w: 0.24, d: 0.24, h: 0.32, colour: 0xd9c3a0 }])
+const [W, D] = [72, 50];
+/** Height one lies at. */
+const BED_TOP = 3;
+const BED = [15.4, 36, 42, 48.6] as const;
+const HOUSE = { x: 66.6, y: 23.6, long: 9.6, wide: 7, lane: 2.7 } as const;
+const TUNNEL = { x: 6.1, y: 22.2, long: 9, d: 2.9 } as const;
+const GATE: Vec2 = [58.4, 15.4];
+/** Metres at which the books begin and the mattress ends. */
+const [UP, EDGE] = [90.5, 129.6];
+const mark = (m: number): number => (m - UP) / (EDGE - UP);
+const RAILS: readonly Vec2[] = along([[20, 3, 2.4], [38, 3, 2.4], [38, 24, 2.4], [20, 24, 2.4]]);
+const TRAIN = [{ back: 0, radius: 0.5 }, { back: 1.3, radius: 0.48 }, { back: 2.5, radius: 0.48 }, { back: 3.7, radius: 0.48 }];
+
+const PLAN = layTrack({
+  id: 'kids-room-5',
+  free: true,
+  width: 3.2,
+  gates: 44,
+  pace: 0.98,
+  base: 'floor',
+  off: 'carpet',
+  layered: true,
+  verge: 5,
+  land: {
+    w: W,
+    d: D,
+    hills: [
+      // A blanket somebody has dropped, cushions, the pillow at the foot of the bed.
+      { at: [61, 34.6], rx: 7, ry: 4.6, high: 0.9 },
+      { at: [55, 32], rx: 4, ry: 6, high: 1 },
+      { at: [49, 36], rx: 4.4, ry: 5, high: 0.9 },
+      { at: [56, 41], rx: 7, ry: 5, high: 1.5 },
+      { at: [9.6, 41.6], rx: 5.4, ry: 5, high: 1.1, top: 0.3 },
+      { at: [30, 32], rx: 5, ry: 2.6, high: 0.5 },
+      { at: [10, 31], rx: 5, ry: 3.4, high: 0.5 },
+      { at: [50, 22], rx: 6, ry: 5, high: 0.4 }
+    ],
+    patches: [
+      { at: [56, 36], rx: 13, ry: 10, surface: 'carpet' },
+      { at: [56.6, 20], rx: 5.4, ry: 8, surface: 'sand' },
+      { at: [29, 13.5], rx: 23, ry: 12.5, surface: 'grass', square: true }
+    ]
+  },
+  start: [13, 7],
+  corners: [[11, 7, 0], [26, 6.2, 0], [40, 7.2, 0], [53, 5.8, 0], [63.6, 7.6, 0], [67, 14, 0], [66.6, 20, 0], [66.6, 26.4, 0], [66.4, 31.4, 0], [61.6, 36, 0], [56, 33.4, 0], [52, 35, 0], [47.6, 42.2, 0], [40, 42.4, 0], [32, 41, 0], [24, 42, 0], [16, 41.6, 0], [8.6, 41.4, 0], [5.4, 34.6, 0], [6, 27, 0], [6.2, 21, 0], [6, 14.6, 0], [5.6, 8.6, 0]],
+  widths: [[0, 4], [40, 3.6], [54, 3], [60.5, 2.1], [73, 2.1], [78, 3.2], [92, 2.8], [129, 2.8], [134, 3.6], [142, 3], [148, 1.7], [160, 1.7], [165.5, 3]],
+  open: [[0, 0, 0]],
+  // Crayons under the mat, a blanket in folds, the bars of a xylophone.
+  humps: [[14, 1.2, 0.1], [17, 1.2, 0.1], [50, 1.4, 0.12]],
+  leaps: [[33, 3, 0.5, 2.5]],
+  ripples: [[41, 47, 0.04, 0.75]],
+  dents: [[140, 0.5, 0.6, 0.16]],
+  bridges: [[UP, EDGE, [[mark(99.5), BED_TOP], [mark(128.6), BED_TOP], [0.99, BED_TOP + 0.12]]]],
+  kicks: [[104, 1.8], [112, 2], [120, 1.8]],
+  floors: [[UP, EDGE, 'carpet']],
+  obstacles: [[24.5, -1.15, 0.42], [171, 1, 0.4]],
+  movers: [0, 1].map((i) => ({ path: RAILS, loop: true, period: 2500, phase: i * 1250, parts: TRAIN, z: 0.02 })),
+  pads: [[9, 'turbo', 'rocket', 'oil'], [56, 'spikes', 'turbo', 'rocket'], [84, 'tape', 'spring', 'turbo'], [165, 'fan', 'oil', 'bumper']],
+  ways: [
+    {
+      // Through the gate of the cardboard castle and over the long-haired rug.
+      instead: [4, 8],
+      corners: [[58, 9.6, 0], [58.6, 17, 0], [59, 26, 0]],
+      widths: [[[58.3, 13], 1.8], [[58.5, 18], 1.8]],
+      floors: [[[58.4, 16.4], [59.2, 27], 'sand']]
+    },
+    {
+      // Under the bed: dark, and full of what has been forgotten there.
+      instead: [12, 17],
+      corners: [[45.4, 36.6, 0], [40.6, 39, 0], [32, 39.6, 0], [22, 39.4, 0], [14, 39.2, 0], [7.6, 38.6, 0]],
+      widths: [[[42, 39.2], 2], [[30, 39.6], 1.7], [[15, 39.3], 2]],
+      obstacles: [[[35, 39.6], 0.7, 0.3], [[26, 39.5], -0.7, 0.3]],
+      floors: [[[51, 35.2], [41.4, 38.8], 'carpet'], [[41, 39.4], [35.4, 39.6], 'dust'], [[35.4, 39.6], [16, 39.3], 'sand']]
+    }
   ]
-} as const;
-/** Sleepers and the two rails, piece by piece along the line. */
-const railway = (): Prop[] =>
-  RAILS.flatMap((p, i): Prop[] => {
-    const q = RAILS[(i + 1) % RAILS.length] as Vec2;
-    const [x, y, rot] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(q[1] - p[1], q[0] - p[0])];
-    const w = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const side = (o: number): Prop => ({ shape: 'box', x: x - Math.sin(rot) * o, y: y + Math.cos(rot) * o, z: 0.004, w: w + 0.02, d: 0.04, h: 0.026, colour: 0xd9a566, look: 'wood', rot });
-    return [side(0.1), side(-0.1), { shape: 'box', x, y, w: 0.09, d: 0.32, h: 0.012, colour: 0xb07f45, look: 'wood', rot }];
-  });
+});
+const off = fromRoad(PLAN);
+
+const DOLLS = dollhouse(HOUSE.x, HOUSE.y, 0, HOUSE.long, HOUSE.wide, HOUSE.lane);
+const SLEEP = bed(BED, BED_TOP);
+const CLOTH = playTunnel(TUNNEL.x, TUNNEL.y, 0, TUNNEL.long, TUNNEL.d);
+const COLOURS = [0xd23c3c, 0xe8b020, 0x2f7fd1, 0x2f9e5a] as const;
+
+/** The town of bricks within the railway: houses, trees on studs, people, parked cars. */
+const TOWN: readonly Prop[] = [
+  ...railway(RAILS),
+  ...[[24.6, 12.6, 4], [29.6, 14.2, 3], [34, 12, 5], [25.4, 19.4, 3], [31.6, 20, 4]].flatMap(([x, y, n], i) => bricks(x as number, y as number, Array.from({ length: n as number }, (_, k) => COLOURS[(k + i) % 4] as number), 4, 3)),
+  ...[[27.4, 16.8], [32.6, 16.4], [35.2, 17.2], [23.2, 15.8]].flatMap(([x, y]): Prop[] => [...brick(x as number, y as number, 0, 2, 2, 0x8a5a34, 0.3), { shape: 'cone', x: x as number, y: y as number, z: 0.3, w: 1.5, d: 1.5, h: 2, colour: 0x2f9e5a, look: 'gloss' }]),
+  person(27.6, 12.8, 0, -1.2, 1, 0xd23c3c), person(33, 14.4, 0, 2, 1, 0x2f7fd1), person(28.6, 19.2, 0, 0.4, 1, 0xe8b020), ...placed(vehicle(0xe8b020, false), [30.4, 17.4, 0], 0.2), ...placed(vehicle(0x2f9e5a, true), [26, 15.2, 0], 1.2)
+];
+/** What children leave about: a big teddy, a ball, crayons, marbles, a castle, a chest, a spinning top, dominoes. */
+const TOYS: readonly Prop[] = [
+  { shape: 'teddy', x: 45.4, y: 13, w: 3.4, d: 3.4, h: 4.6, colour: 0xa8713f, rot: -2.1 }, { shape: 'sphere', x: 48.6, y: 17.6, w: 3, d: 3, h: 3, colour: 0xe06040, look: 'gloss' },
+  ...cardboardGate(GATE[0], GATE[1], 0, 2.5, Math.PI / 2), ...[[54.6, 17.6, 2.6, 2.2, 2.4], [62.4, 14.2, 1.6, 2, 1.8], [54.2, 13.4, 1.8, 1.8, 1.5]].map(([x, y, w, d, h], i) => box(x as number, y as number, 0, w as number, d as number, h as number, { colour: i % 2 ? 0xb58a58 : 0xc39a68 }, 0.1 * i)),
+  ...[[48, 27.4, 0.3, 0xd23c3c], [45.8, 25.8, 1.1, 0x2f7fd1], [14, 12.4, 0.5, 0xe8b020], [12.8, 14.6, 1.4, 0x2f9e5a]].map(([x, y, rot, colour]): Prop => ({ shape: 'pencil', axis: 'x', x: x as number, y: y as number, w: 4.4, d: 0.5, h: 0.5, colour: colour as number, rot: rot as number })),
+  ...Array.from({ length: 9 }, (_, i) => box(44 + i * 0.62, 21 + Math.sin(i * 0.5) * 0.6, 0, 0.18, 0.7, 1.4, { colour: 0xf4f1ea, look: 'gloss' }, Math.cos(i * 0.5) * 0.4)),
+  ...[[15.4, 17.8, 0x5aa0d8], [16.4, 19, 0xd23c3c], [14.4, 19.4, 0x2f9e5a], [47.2, 24.6, 0x8a5fa8]].map(([x, y, colour]): Prop => ({ shape: 'sphere', x: x as number, y: y as number, w: 0.8, d: 0.8, h: 0.8, colour: colour as number, look: 'glass' })),
+  // A chest with toys that look out of it, a shelf, a wardrobe; a desk one sees from below, its chair.
+  box(47.6, 47.2, 0, 5, 3, 2.2, { colour: 0xe8b020, look: 'wood' }), { shape: 'teddy', x: 46.6, y: 46.8, z: 1.9, w: 1.7, d: 1.7, h: 2.2, colour: 0xd9c3a0, rot: -1.6 }, { shape: 'sphere', x: 48.8, y: 46.8, z: 1.7, w: 1.6, d: 1.6, h: 1.6, colour: 0x2f7fd1, look: 'gloss' },
+  ...legs([58.4, 43.6, 70.6, 49], 6, 0.6, { colour: 0xd9b27a, look: 'wood' }), box(64.5, 46.3, 6, 13, 6, 0.4, { colour: 0xe3c79a, look: 'wood' }), { shape: 'books', x: 61.4, y: 47.4, z: 6.4, w: 4, d: 1.6, h: 2, colour: 0xffffff },
+  ...legs([61.6, 39.8, 64.8, 43], 3.4, 0.34, { colour: 0xd23c3c, look: 'wood' }), box(63.2, 41.4, 3.4, 3.6, 3.6, 0.3, { colour: 0xd23c3c, look: 'wood' }), box(63.2, 43.1, 3.7, 3.6, 0.3, 3, { colour: 0xd23c3c, look: 'wood' }),
+  box(4.4, 47.4, 0, 7.6, 4.4, 11, { colour: 0xe9dcc2, look: 'wood' }), ...[-0.3, 0.3].map((s): Prop => ({ shape: 'sphere', x: 4.4 + s * 1.4, y: 45.1, z: 5.2, w: 0.4, d: 0.4, h: 0.4, colour: 0xd8b24a, look: 'gloss' })),
+  // Cushions on the blanket; on the xylophone its bars.
+  ...[[59.4, 38.6, 3, 2.6, 0.5, 0xe85a7a], [53.6, 42.4, 3, 2.8, 1, 0xf2c230], [54.2, 27.6, 2.6, 2.4, 0.2, 0x2f8f9a]].map(([x, y, w, d, rot, colour]) => box(x as number, y as number, 0, w as number, d as number, 0.7, { colour: colour as number, look: 'fabric' }, rot as number)),
+  ...strew(off, { at: [36, 24], rx: 34, ry: 23, n: 60, seed: 71, clear: 0.9, apart: 4, make: (r, i) => ({ shape: 'box', w: 0.6 + r * 0.6, d: 0.6, h: 0.5, colour: COLOURS[i % 4] as number, look: 'gloss', rot: r * 3 }) }).filter((p) => p.x > 2 && p.x < W - 2 && p.y > 2 && p.y < 34 && !(p.x > 18 && p.x < 40 && p.y < 27) && !(p.x > 62 && p.y > 17 && p.y < 30))
+];
+/** The walls: windows, a door, pictures, the skirting of the room. */
+const ROOM: readonly Prop[] = [
+  ...[[20, D - 0.1, 9, 0.16], [56, D - 0.1, 9, 0.16]].map(([x, y, w, d]): Prop => ({ shape: 'window', x: x as number, y: y as number, z: 6.4, w: w as number, d: d as number, h: 5.4, colour: 0xdff0fb, look: 'wood' })),
+  { shape: 'window', x: W - 0.1, y: 24, z: 6, w: 0.16, d: 10, h: 5.6, colour: 0xdff0fb, look: 'wood' }, box(0.1, 15, 0, 0.16, 6.4, 11, { colour: 0xb98d5e, look: 'wood' }), { shape: 'sphere', x: 0.5, y: 12.6, z: 5.2, w: 0.5, d: 0.5, h: 0.5, colour: 0xd8b24a, look: 'gloss' },
+  ...[[36, 0x7fb7d9], [41.6, 0xe9c46a], [47.2, 0xd98a8a]].map(([x, colour]) => box(x as number, D - 0.08, 7.4, 3.8, 0.1, 3, { colour: colour as number }))
+];
+const PROPS: readonly Prop[] = [...TOWN, ...TOYS, ...ROOM, ...DOLLS.walls, ...SLEEP.props, ...CLOTH.walls];
+/** The heap of books one drives up: it bears the road, so it is none of the things a car runs into. */
+const STAIR = bookStair([51.5, 36.9], [44.4, 42.1], BED_TOP - 0.1, 2.5);
 
 export const KIDS_ROOM: Environment = {
   ...KIDS_ROOM_THIRD,
   id: 'kids-room',
-  area: { w: 28.4, d: 20.1, h: 5.2 },
-  colours: { ...KIDS_ROOM_THIRD.colours, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80 } },
-  looks: { ...KIDS_ROOM_THIRD.looks, surfaces: { floor: 'carpet' } },
-  tracks: [
-    layTrack({
-      id: 'kids-room-4',
-      width: 3.2,
-      gates: 24,
-      pace: 0.9,
-      base: 'floor',
-      layered: true,
-      crossing: true,
-      start: [9, 2.4],
-      // Against the clock along the front, through the crossroads, over the bed and through the crossroads again.
-      corners: [
-        [24.6, 2.4, 2],
-        [24.6, 6.9, 2],
-        [17.4, 6.9, 1.9],
-        [9.4, 11.7, 1.9],
-        [2.7, 11.7, 2],
-        [2.7, 17.4, 2.2],
-        [25.7, 17.4, 2.8],
-        [25.7, 11.7, 2.4],
-        [17.4, 11.7, 1.9],
-        [9.4, 6.9, 1.9],
-        [2.7, 6.9, 2],
-        [2.7, 2.4, 2]
-      ],
-      widths: [[[9, 2.4], 3.4], [[20, 2.4], 3.4], [[24.6, 5], 2.6], [[12, 10.14], 2.4], [[2.7, 14.2], 2.5], [[4.6, 17.4], 2.6], [[8.4, 17.4], 3], [[22.2, 17.4], 3], [[25.7, 13.6], 3], [[12, 8.46], 2.4], [[4, 6.9], 2.6]],
-      // A pile of books up to the bed; at its end the mattress simply stops.
-      heights: [[[4.6, 17.4], 0], [[8.4, 17.4], 0.95], [[22.2, 17.4], 0.95], [[22.2, 17.4], 0]],
-      kicks: [[[11.2, 17.4], 1.7], [[15, 17.4], 2], [[18.8, 17.4], 1.7]],
-      open: [[[9, 17.4], [22.5, 17.4], -1], [[4.4, 2.4], [22.6, 2.4], 1], [[22.9, 6.9], [17.6, 6.9], 0], [[9, 11.7], [4.4, 11.7], -1], [[22.9, 11.7], [17.6, 11.7], 0], [[9, 6.9], [4.4, 6.9], 0]],
-      floors: [[[9, 2.4], [2.7, 13.8], 'floor'], [[25.7, 13.8], [8.8, 2.4], 'floor']],
-      obstacles: [[[17.6, 2.4], 0.35, 0.42]],
-      movers: [
-        { path: RAILS, loop: true, period: 2160, parts: TRAIN, z: 0.02 },
-        { path: RAILS, loop: true, period: 2160, phase: 1080, parts: TRAIN, z: 0.02 }
-      ],
-      pads: [[[13, 2.4], 'turbo', 'rocket', 'oil'], [[5.6, 11.7], 'spikes', 'turbo', 'rocket'], [[25.7, 14.2], 'tape', 'spring', 'turbo'], [[5.8, 6.9], 'fan', 'oil', 'bumper']],
-      ways: [
-        {
-          // Under the bed: in at its foot, out at its head.
-          instead: [5, 7],
-          corners: [[2.7, 15, 1.3], [8, 15, 1.4], [10, 16.8, 1.4], [22.6, 16.8, 1.2], [22.6, 11.7, 1.5]],
-          widths: [[[5.4, 15], 1.3], [[20.6, 16.8], 1.2], [[22.6, 14.4], 1.4]],
-          obstacles: [[[13, 16.8], 0.46, 0.18], [[15.8, 16.8], -0.46, 0.18], [[18.6, 16.8], 0.46, 0.18]],
-          floors: [[[12, 16.8], [14.6, 16.8], 'dust']]
-        }
-      ]
-    })
-  ],
+  area: { w: W, d: D, h: 14 },
+  colours: { ...KIDS_ROOM_THIRD.colours, road: 0x6f7682, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80, sand: 0xe6d3b4, grass: 0x86b27a } },
+  looks: { ...KIDS_ROOM_THIRD.looks, road: 'carpet', surfaces: { floor: 'carpet', carpet: 'fabric', sand: 'carpet', grass: 'carpet' } },
+  tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],
   makeshift: {
-    border: BLOCKS,
-    post: { shape: 'pencil', w: 0.11, d: 0.11, h: 1.7, colour: 0xe8b020 },
+    border: [],
+    worn: true,
+    // Big buttons where the mattress throws a car up.
+    high: [[39.4, 42], [31.5, 41.4], [23.5, 41.8]].flatMap(([x, y]): Prop[] => [{ shape: 'cylinder', x: x as number, y: y as number, z: BED_TOP + 0.004, w: 1.9, d: 1.9, h: 0.01, colour: 0xe85a7a, look: 'fabric' }, { shape: 'cylinder', x: x as number, y: y as number, z: BED_TOP + 0.01, w: 1.3, d: 1.3, h: 0.01, colour: 0xf4f1ea, look: 'fabric' }]),
+    covers: [DOLLS.cover, SLEEP.cover, CLOTH.cover],
+    post: { shape: 'pencil', w: 0.2, d: 0.2, h: 3, colour: 0xe8b020 },
     pennants: [0xd23c3c, 0xf4f1ea, 0x2f7fd1, 0xe8b020, 0x2f9e5a],
     mark: 0xf6f2e6,
-    line: 0xf6f2e6,
     movers: [TRAIN_LOOK, TRAIN_LOOK],
     decks: [
-      { from: [4.6, 17.4], to: [8.4, 17.4], look: 'plain', colour: 0, under: 'books', ledge: 0.2 },
-      { from: [8.4, 17.4], to: [22.2, 17.4], look: 'fabric', colour: 0x5f8fc4, under: 'none', ledge: 0.35, thick: 0.34, panel: 24, bare: true, glass: true }
+      { from: UP, to: 99.5, look: 'plain', colour: 0xe8b020, under: 'none', ledge: 0.06, thick: 0.06, panel: 15 },
+      { from: 99.5, to: EDGE, look: 'fabric', colour: 0xbfd6ea, under: 'none', ledge: 0.1, thick: 0.1, panel: 12, rail: 0x5f8fc4, railLook: 'fabric', railHeight: 0.3 }
     ],
-    ways: [{ border: [{ shape: 'carton', w: 0.4, d: 0.24, h: 0.3, colours: [0xc39a68, 0xb58a58], often: 2 }, { shape: 'case', w: 0.42, d: 0.2, h: 0.3, colours: [0x8a4a32, 0x4f6a52], often: 1 }] }],
-    obstacles: [
-      [{ shape: 'teddy', x: 0, y: 0, w: 1, d: 1, h: 1.3, colour: 0xa8713f, rot: -2.6 }],
-      [{ shape: 'carton', x: 0, y: 0, w: 0.4, d: 0.34, h: 0.36, colour: 0xc39a68, rot: 0.3 }],
-      [{ shape: 'pile', x: 0, y: 0, w: 0.36, d: 0.3, h: 0.34, colour: 0xffffff }],
-      [{ shape: 'sphere', x: 0, y: 0, w: 0.4, d: 0.4, h: 0.4, colour: 0xe06040, look: 'gloss' }]
-    ]
+    obstacles: [brick(0, 0, 0, 1, 1, 0x2f9e5a, 0.6), [{ shape: 'sphere', x: 0, y: 0, w: 0.76, d: 0.76, h: 0.76, colour: 0xe06040, look: 'gloss' }]],
+    ways: [{ border: [], decks: [] }, { border: [], decks: [] }]
   },
-  props: [
-    // The play carpet with a town drawn on it, and the railway.
-    { shape: 'box', x: 13.6, y: 6.9, z: -0.004, w: 25.8, d: 13.4, h: 0.005, colour: 0x86b27a, look: 'carpet' },
-    ...railway(),
-    // Houses, trees and a block tower inside the loops.
-    ...tower(13.4, 5.1, [0xd23c3c, 0xe8b020, 0x2f7fd1]),
-    ...tower(7.2, 9.3, [0x2f9e5a, 0xd23c3c, 0xe8b020, 0x2f7fd1]),
-    ...tower(21.8, 9.3, [0x2f7fd1, 0xe8b020, 0x2f9e5a]),
-    // The bed: legs, frame, head and foot board, pillow, blanket hanging down.
-    ...legs(LEGS, 0.62, 0.24, { colour: 0x7a5a3c, look: 'wood' }),
-    { shape: 'box', x: 7.98, y: 17.4, z: 0.2, w: 0.14, d: 0.3, h: 0.1, colour: 0x8a6a4a, look: 'wood' },
-    { shape: 'box', x: 15.3, y: 19.5, z: 0.3, w: 14.2, d: 0.14, h: 1.7, colour: 0x8a6a4a, look: 'wood' },
-    { shape: 'box', x: 20.4, y: 19.21, z: 0.96, w: 2.6, d: 0.5, h: 0.34, colour: 0xffffff, look: 'fabric' },
-    { shape: 'box', x: 12.2, y: 19.21, z: 0.96, w: 2, d: 0.5, h: 0.3, colour: 0xf3c9d2, look: 'fabric' },
-    { shape: 'teddy', x: 16.4, y: 19.23, z: 0.96, w: 0.56, d: 0.5, h: 0.72, colour: 0xd9c3a0, rot: -1.6 },
-    ...group(KIDS_ROOM_THIRD.props, [19.3, 15.1, 22, 15.6], [2.2, 19.75], 1),
-    { shape: 'window', x: 6, y: 20.06, z: 2.2, w: 3.2, d: 0.08, h: 2, colour: 0xdff0fb, look: 'wood' },
-    { shape: 'window', x: 28.36, y: 9, z: 1.6, w: 0.08, d: 3.4, h: 2.2, colour: 0xdff0fb, look: 'wood' },
-    { shape: 'box', x: 0.03, y: 9.4, w: 0.06, d: 2.2, h: 4.2, colour: 0xb98d5e, look: 'wood' },
-    { shape: 'sphere', x: 0.14, y: 8.6, z: 1.9, w: 0.16, d: 0.16, h: 0.16, colour: 0xd8b24a, look: 'gloss' },
-    ...row(3, (i) => ({ shape: 'box', x: 12, y: 20.06, z: 2.8, w: 1.4, d: 0.04, h: 1.1, colour: [0x7fb7d9, 0xe9c46a, 0xd98a8a][i] as number }), 2.6, 0)
-  ]
+  props: [...PROPS, ...STAIR]
 };

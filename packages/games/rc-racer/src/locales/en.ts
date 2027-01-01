@@ -106,7 +106,7 @@ export const en = {
   'setting.track': 'Track',
   'setting.track.hint': 'Every track has something of its own, and a hidden short cut: quicker, but easier to fail.',
   'setting.track.cut': 'If you leave the road and come back onto it a little further on, you simply drive on. Only lost cars are put back.',
-  'track.kids-room-4': "Kids' room",
+  'track.kids-room-5': "Kids' room",
   'track.garden-6': 'Garden',
   'track.bathroom-4': 'Bathroom',
   'track.building-site-5': 'Building site',

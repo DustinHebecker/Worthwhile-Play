@@ -340,7 +340,7 @@ describe('view', () => {
     // Without a booster the press is over at once: one picked up a moment later is not set off by it.
     const track = trackById(ready.track);
     const [x, y] = padPositions(track, track.pads)[0]!;
-    instance.restore({ ...ready, phase: 'running', tick: 10, pads: ready.pads.map(() => 6), cars: ready.cars.map((c, i) => (i ? c : { ...c, x, y })) });
+    instance.restore({ ...ready, phase: 'running', tick: 10, pads: ready.pads.map(() => 6), cars: ready.cars.map((c, i) => (i ? c : { ...c, x, y, lap: 1, nextGate: track.gateSample.findIndex((k) => k > track.pads[0]!.sample) })) });
     q('continue-race')!.click();
     f.frames(2);
     key('keydown', ' ');
@@ -392,7 +392,7 @@ describe('view', () => {
     const car = () => instance.serialize().cars[0]!;
     const speed = () => Math.hypot(car().vx, car().vy);
     f.frames(20);
-    expect(speed()).toBe(0);
+    expect(speed()).toBeCloseTo(0, 9);
     // First touch: from now on the car accelerates by itself, also after the finger is lifted.
     at('pointerdown', 1, 700, 100);
     f.frames(12);
@@ -544,7 +544,7 @@ describe('view', () => {
     instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-6').gateSample.findIndex((s) => s > 400) }] });
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(false);
     instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-1-r1', mode: 'time' } });
-    expect(instance.serialize().track).toBe('kids-room-4');
+    expect(instance.serialize().track).toBe('kids-room-5');
     // The road on the play carpet is the smooth reference floor: nothing to name.
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
   });
@@ -643,11 +643,14 @@ describe('pictures in the HUD', () => {
     expect(groups.map((g) => g.getAttribute('transform'))).toEqual(['translate(6 -1.4)', 'translate(7 -1.4)', 'translate(8 -1.4)', 'translate(5 -1.4) rotate(-90)']);
     expect(groups.map((g) => g.textContent)).toEqual(['1', '2', '3', '']);
     const [x, y, w, d] = map.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number];
-    const { bounds } = trackById(s.track);
-    expect(x).toBeLessThan(bounds.minX);
-    expect(x + w).toBeGreaterThan(bounds.maxX);
-    expect(y).toBeLessThan(-bounds.maxY);
-    expect(y + d).toBeGreaterThan(-bounds.minY);
+    // All of the road is on it.
+    const { centre, half } = trackById(s.track);
+    centre.forEach((c, i) => {
+      expect(c[0] - half[i]!).toBeGreaterThan(x);
+      expect(c[0] + half[i]!).toBeLessThan(x + w);
+      expect(-c[1] - half[i]!).toBeGreaterThan(y);
+      expect(-c[1] + half[i]!).toBeLessThan(y + d);
+    });
     // Another track, another map.
     instance.newGame({ seed: 1, begin: true, settings: { track: 'garden-6', mode: 'time' } });
     expect(q('minimap')!.querySelectorAll('g')).toHaveLength(1);

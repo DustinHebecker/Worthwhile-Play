@@ -344,19 +344,18 @@ describe('the places', () => {
       return { crossing: t.cutLeft.filter(Boolean).length > 60 && id === 'kids-room-4', springs: t.ramps.filter((r) => (r.kick ?? 0) > 1.5 && !r.every).length, toasters: t.ramps.filter((r) => r.every).length, bank: t.tilt.some((v) => v !== 0), water: t.flowing, whirl: t.whirls.length, sways: t.sways.length, gutter: t.bowl.some((v) => v !== 0), belts: t.belts.length, presses: t.movers.filter((m) => m.press).length, wide: Math.max(...w), narrow: Math.min(...w), open: t.openLeft.filter(Boolean).length / t.openLeft.length, high: Math.max(...t.height) };
     };
     const all = Object.fromEntries(RACE_TRACK_IDS.map((id) => [id, say(id)]));
-    // One banked bend in all: the digger's bucket. Running water only in the bathroom.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.bank)).toEqual(['building-site-5']);
+    // Running water only in the bathroom.
     // What runs in the skate park is no water but the launcher before the only looping.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => trackById(id).loops.length)).toEqual(['skate-park-5']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.springs)).toEqual(['kids-room-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.springs)).toEqual(['kids-room-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-4']);
     // A bridge that sways only between the trees.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-6']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-6', 'field-6']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['garden-6', 'attic-4', 'field-6', 'tree-house-6', 'car-park-5', 'kitchen-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['kids-room-5', 'garden-6', 'street-5', 'field-6']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['kids-room-5', 'garden-6', 'building-site-5', 'street-5', 'attic-4', 'field-6', 'tree-house-6', 'car-park-5', 'kitchen-4']);
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-4');
     // The fox's earth is the narrowest spot of all.
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('field-6');

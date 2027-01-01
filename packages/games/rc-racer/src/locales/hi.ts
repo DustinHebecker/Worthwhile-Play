@@ -106,7 +106,7 @@ export const hi: Catalogue = {
   'setting.track': 'ट्रैक',
   'setting.track.hint': 'हर ट्रैक की अपनी खासियत है और एक छिपा हुआ छोटा रास्ता भी: तेज़, लेकिन ज़्यादा जोखिम भरा।',
   'setting.track.cut': 'अगर आप ट्रैक से उतरकर थोड़ा आगे फिर उस पर आ जाते हैं, तो बस चलते रहिए। केवल भटकी हुई कारें वापस रखी जाती हैं।',
-  'track.kids-room-4': 'बच्चों का कमरा',
+  'track.kids-room-5': 'बच्चों का कमरा',
   'track.garden-6': 'बगीचा',
   'track.bathroom-4': 'बाथरूम',
   'track.building-site-5': 'निर्माण स्थल',

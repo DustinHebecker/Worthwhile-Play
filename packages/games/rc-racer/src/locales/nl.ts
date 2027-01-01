@@ -106,7 +106,7 @@ export const nl: Catalogue = {
   'setting.track': 'Baan',
   'setting.track.hint': 'Elke baan heeft iets eigens en een verborgen sluiproute: sneller, maar riskanter.',
   'setting.track.cut': 'Raak je van de baan en kom je er iets verderop weer op, dan rijd je gewoon door. Alleen verloren auto’s worden teruggezet.',
-  'track.kids-room-4': 'Kinderkamer',
+  'track.kids-room-5': 'Kinderkamer',
   'track.garden-6': 'Tuin',
   'track.bathroom-4': 'Badkamer',
   'track.building-site-5': 'Bouwplaats',

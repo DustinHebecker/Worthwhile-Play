@@ -106,7 +106,7 @@ export const ar: Catalogue = {
   'setting.track': 'المضمار',
   'setting.track.hint': 'لكل مضمار ميزته الخاصة وطريق مختصر مخفي: أسرع لكنه أكثر مجازفة.',
   'setting.track.cut': 'إذا خرجت عن المضمار وعدت إليه على مسافة قصيرة إلى الأمام فستواصل القيادة ببساطة. لا تُعاد إلا السيارات الضائعة.',
-  'track.kids-room-4': 'غرفة الأطفال',
+  'track.kids-room-5': 'غرفة الأطفال',
   'track.garden-6': 'الحديقة',
   'track.bathroom-4': 'الحمّام',
   'track.building-site-5': 'موقع البناء',

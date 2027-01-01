@@ -272,7 +272,7 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   // Nothing is wider than the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.
-  await expect(id(page, 'choose-track').locator('input[value="kids-room-4"]')).toBeFocused();
+  await expect(id(page, 'choose-track').locator('input[value="kids-room-5"]')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(id(page, 'choose-track').locator('input[value="garden-6"]')).toBeChecked();
   await id(page, 'menu-options').focus();

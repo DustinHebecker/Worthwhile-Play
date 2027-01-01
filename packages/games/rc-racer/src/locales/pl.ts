@@ -106,7 +106,7 @@ export const pl: Catalogue = {
   'setting.track': 'Tor',
   'setting.track.hint': 'Każdy tor ma coś własnego i ukryty skrót: szybszy, ale bardziej ryzykowny.',
   'setting.track.cut': 'Jeśli wypadniesz z toru i wrócisz na niego nieco dalej, po prostu jedziesz dalej. Z powrotem ustawiane są tylko zgubione auta.',
-  'track.kids-room-4': 'Pokój dziecięcy',
+  'track.kids-room-5': 'Pokój dziecięcy',
   'track.garden-6': 'Ogród',
   'track.bathroom-4': 'Łazienka',
   'track.building-site-5': 'Plac budowy',

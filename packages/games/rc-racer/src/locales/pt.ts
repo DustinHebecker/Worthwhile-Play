@@ -106,7 +106,7 @@ export const pt: Catalogue = {
   'setting.track': 'Pista',
   'setting.track.hint': 'Cada pista tem algo de próprio e um atalho escondido: mais rápido, mas mais arriscado.',
   'setting.track.cut': 'Se você sair da pista e voltar a ela um pouco adiante, simplesmente continua. Só carros perdidos são recolocados.',
-  'track.kids-room-4': 'Quarto das crianças',
+  'track.kids-room-5': 'Quarto das crianças',
   'track.garden-6': 'Jardim',
   'track.bathroom-4': 'Banheiro',
   'track.building-site-5': 'Obra',

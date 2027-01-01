@@ -107,7 +107,7 @@ export const de: Catalogue = {
   'setting.track': 'Strecke',
   'setting.track.hint': 'Jede Strecke hat ihre eigene Besonderheit und eine versteckte Abkürzung: schneller, aber riskanter.',
   'setting.track.cut': 'Kommst du von der Strecke ab und ein Stück weiter vorn wieder darauf, fährst du einfach weiter. Nur verlorene Autos werden zurückgesetzt.',
-  'track.kids-room-4': 'Kinderzimmer',
+  'track.kids-room-5': 'Kinderzimmer',
   'track.garden-6': 'Garten',
   'track.bathroom-4': 'Badezimmer',
   'track.building-site-5': 'Baustelle',

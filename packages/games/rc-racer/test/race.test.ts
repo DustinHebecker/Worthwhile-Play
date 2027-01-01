@@ -241,8 +241,8 @@ describe('migrateState', () => {
     expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
     expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
     expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
-    expect(RACE_TRACK_IDS).toEqual(['kids-room-4', 'garden-6', 'bathroom-4', 'building-site-5', 'street-5', 'attic-4', 'field-6', 'factory-4', 'tree-house-6', 'car-park-5', 'skate-park-5', 'kitchen-4']);
-    expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-4');
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-5', 'garden-6', 'bathroom-4', 'building-site-5', 'street-5', 'attic-4', 'field-6', 'factory-4', 'tree-house-6', 'car-park-5', 'skate-park-5', 'kitchen-4']);
+    expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-5');
   });
 
   it('counts the next lap of a migrated R1 race at the R1 line (no lap lost or added)', () => {
