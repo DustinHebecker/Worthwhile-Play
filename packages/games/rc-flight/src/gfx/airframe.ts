@@ -168,8 +168,9 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
   fan.visible = false;
   return {
     root,
-    spin: [...props, ...rotors].map((p) => p.propeller),
-    discs: [...props, ...rotors].map((p) => p.disc),
+    spin: props.map((p) => p.propeller),
+    discs: props.map((p) => p.disc),
+    rotors: { spin: rotors.map((p) => p.propeller), discs: rotors.map((p) => p.disc) },
     move(roll, pitch, yaw, tilt = 0, wheels = 1) {
       // The legs slide up into the hull and get shorter on the way.
       legs.visible = wheels > 0.03;

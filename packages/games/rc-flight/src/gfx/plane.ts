@@ -11,6 +11,8 @@ export interface PlaneModel {
   /** Propellers, turned about their x axis, and the faint discs shown while they run. */
   readonly spin: readonly Group[];
   readonly discs: readonly Mesh[];
+  /** The same for rotors that carry it (and the one beside a tail): they turn without a motor, too. */
+  readonly rotors?: { readonly spin: readonly Group[]; readonly discs: readonly Mesh[] };
   /** Moves the control surfaces: roll right, nose up, nose right, −1 … 1; and turns the thrust up, 0 … 1. */
   move(roll: number, pitch: number, yaw: number, tilt?: number, wheels?: number): void;
 }

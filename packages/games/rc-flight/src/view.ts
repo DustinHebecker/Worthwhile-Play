@@ -21,7 +21,7 @@ import { REASONS, total, worth, type Figure } from './figures';
 import { circle, COUNTDOWN, deviceOf, endFlight, type FlightState, gearOf, hasCourse, hasFinished, heightOf, isValidState, launch, lying, newFlight, nextGate, offTarget, onTarget, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, surfacesOf, switched, timeOf, withAssist, withGear } from './rules';
 import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime, type Best, type Setup } from './setup';
 import { frameOf, soundsBetween, type Ears } from './sound';
-import { flyStick, LEVER_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
+import { flyStick, LEVER_RATE, SPRING_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import './styles.css';
 
 export const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -133,11 +133,12 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const readSticks = (): Sticks => {
     const on = (a: Held, b: Held) => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
     keys = { roll: towards(keys.roll, on('right', 'left'), DT), pitch: towards(keys.pitch, on('up', 'down') * (back() ? -1 : 1), DT), yaw: towards(keys.yaw, on('yawRight', 'yawLeft'), DT) };
-    lever = Math.max(0, Math.min(1, lever + on('more', 'less') * LEVER_RATE * DT));
+    const rate = springs() ? SPRING_RATE : LEVER_RATE;
+    lever = Math.max(0, Math.min(1, lever + on('more', 'less') * rate * DT));
     const right = dragOf('right');
     const left = dragOf('left');
     const pad = readPad(padsOf(), back());
-    if (pad) lever = Math.max(0, Math.min(1, lever + pad.lever * LEVER_RATE * DT));
+    if (pad) lever = Math.max(0, Math.min(1, lever + pad.lever * rate * DT));
     if (pad?.view && !padView) cameraBtn.click();
     padView = pad?.view === true;
     if (pad?.device && !padDevice) useDevice();
@@ -147,7 +148,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (springs() && !left && on('more', 'less') === 0 && !pad?.lever) lever = START_THROTTLE;
     const idle = keys.roll === 0 && keys.pitch === 0;
     const fly = right ? flyStick(right, back()) : pad && idle ? pad : keys;
-    if (left) lever = leverOf(left);
+    if (left) lever = leverOf(left, springs());
     return { roll: fly.roll, pitch: fly.pitch, yaw: left ? rudderOf(left) : keys.yaw || (pad?.yaw ?? 0), throttle: lever };
   };
 
@@ -425,7 +426,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const place = placeOf(s.place);
     const wind = windAt(place, add(pilotAt(place), [0, 0, 5]), s.clock * DT, s.seed);
     const c = s.phase === 'flying' ? surfacesOf(s, sticks) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
-    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: planeOf(s.plane).tank === true && s.on && s.load > 0, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, wheels: o.wheels })) });
+    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, air: s.phase === 'flying' && !s.ground, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: planeOf(s.plane).tank === true && s.on && s.load > 0, ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, air: o.phase === 'flying' && !o.ground, wheels: o.wheels })) });
     pointAt();
   };
 

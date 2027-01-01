@@ -92,7 +92,8 @@ export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFram
     const way = sub(f.body.p, me.p);
     const d = length(way);
     const speed = length(f.body.v);
-    const running = f.phase === 'flying' && pull > 0;
+    // Rotors turn on without a motor.
+    const running = f.phase === 'flying' && (pull > 0 || (spec.rotor !== undefined && !f.ground));
     // Coming nearer is positive.
     const nearing = d < 0.5 ? 0 : (length(way) - length(sub(add(f.body.p, f.body.v, DT), add(me.p, me.v, DT)))) / DT;
     const side = ears === 'pilot' || d < 0.5 ? 0 : clamp(((way[0] * Math.sin(nose) - way[1] * Math.cos(nose)) / (d + 1)) * 0.8, -0.8, 0.8);
