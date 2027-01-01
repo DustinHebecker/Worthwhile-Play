@@ -109,7 +109,19 @@ You are an RC pilot with a small workshop. Word gets round: first a parcel, in t
 Two new places: **quarry** (rock steps, blasting pit, building site, conveyor) and **town** (market, hospital with a pad, fire station, pond, stadium). Two new aircraft: a **four-propeller transport** (after the A400M) and a
 **heavy jet transport** (after the C-5 Galaxy), both with a hatch for several loads.
 
-## 7. Steps of work
+## 7. As built: loads and weather (step 1)
+
+- **Files**: `src/cargo.ts` (loads, rope, modules), `src/weather.ts` (gusts), `src/yard.ts` (what stands near the pilot), all pure; `src/gfx/loads.ts`, `src/gfx/mood.ts` for the picture. State version 6, with migration from 1 to 5 (`test/save-v5.json`).
+- **Rope**: 0.35 m hauled in, 5 m let out, 2.2 m/s. Its end is a weight on a ball around the aircraft; air slows it. A load on the short rope touches the ground before the aircraft does. The view goes back and looks lower while a
+  rope hangs down.
+- **Weights**: parcel, food, medicine, bulb, lamp, charge 1; crate, pot, buoy 2; beam, old bomb 3; modules 4. Drones and small aeroplanes lift 1, helicopters 2, tandem, meshing-rotor and sea helicopter 3, the crane 4. A yellow sign stands above what
+  the aircraft could take.
+- **Breaking**: a bulb and the old bomb bear 1.6 m/s, a pot 2.5, a lamp 3, food 4. What breaks, sinks or leaves the area stands anew where it came from. What comes down on a roof or a tree stays there and can be fetched with the winch.
+- **Fire bowl**: 0.7 s of water from up to 22 m put it out; after 20 s it is lit again.
+- **Storm gusts**: 1.5 times the wind of the place and up to about 3.5 m/s more, in two rhythms. Halls, caves and streets keep them out as they do with the wind.
+- **Yard**: nine loads, a ring and the bowl, searched for once at each place: level, dry, free above, at least 3.6 m apart, the crane's modules nearest.
+
+## 8. Steps of work
 
 1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
 2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.
