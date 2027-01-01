@@ -995,6 +995,17 @@ in real life, too. The other ten are laid out anew, in two parts; this is the fi
   | Car park (format kept) | 37 × 23 m | 166 m | 77 % | 37 % | −0.8 … 3.3 m | 6.1 m | 29–33 s |
   | Skate park (format kept) | 36 × 27 m | 146 m | 67 % | 29 % | −0.5 … 1.9 m | 5.5 m | 28–32 s |
 
+  The same measures for the layouts before (`-4`) and now (`-5`). *Level*: share of the lap from which the road neither rises nor falls by 4 cm within the next 12 m; *crests and dips*: turns
+  between up and down of at least 10 cm; light graphics at 860 × 390 at five places of the lap; time for one step with four cars on the build machine.
+
+  | Place | Road + 1 m | Bends < 4 m | Sloping > 3 % | Level | Crests and dips | Climb | Triangles, thousand | Draw calls | Step, ms |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Garden | 57 → 26 % | 39 → 1 % | 0 → 48 % | 100 → 6 % | 0 → 18 | 0 → 7 m | 177–189 → 113–162 | 92–129 → 131–212 | 0.38 → 0.41 |
+  | Field | 60 → 24 % | 27 → 0 % | 5 → 67 % | 84 → 8 % | 4 → 26 | 1 → 13 m | 194–261 → 113–177 | 113–132 → 162–217 | 0.38 → 0.38 |
+  | Tree house | 62 → 27 % | 43 → 0 % | 34 → 66 % | 41 → 2 % | 10 → 30 | 4 → 15 m | 169–204 → 136–166 | 107–178 → 187–221 | 0.38 → 0.53 |
+  | Car park | 77 % | 37 % | 33 → 63 % | 36 → 0 % | 4 → 10 | 4 → 6 m | 169–195 → 109–162 | 93–205 → 116–254 | 0.38 → 0.53 |
+  | Skate park | 67 % | 29 % | 19 → 43 % | 32 → 0 % | 14 → 22 | 3 → 6 m | 149–157 → 99–114 | 113–174 → 137–222 | 0.37 → 0.30 |
+
   While they were being built the owner added what they should be (2027-01-01): "Garten trotzdem nicht nur Wiese sondern z.b. durch einen
   geräteschuppen, Treibhaus, Zaun fahren etc. Kompost, Sitzecke, Terrasse etc. könnten weitere Elemente sein." "Baumhaus könnte ein riesen
   Baumhaus über einen Jungle sein. Mit unterkünften, etc." "Ein Feld wie ein realistisches Maisfeld mit Bauernhof, Traktor etc."
