@@ -53,7 +53,7 @@ import { footing, groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, 
 import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
 import { groundAt } from './land';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
-import { BACK_TICKS, cutOf, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, slipsPast, TIP_TICKS, walledOff, whereIs, wildGround } from './mishap';
+import { BACK_TICKS, cutOf, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, slidesOn, slipsPast, TIP_TICKS, walledOff, whereIs, wildGround } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
 import { compileTrack, groundVelocity, heightAt, laid, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
@@ -454,7 +454,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
       const c = cars[i] as CarState;
       if (c.out || c.tip || c.loop || airborne(c.boost)) continue;
       const near = wallsNear(wallsOf(i), c.x, c.y, 0.5);
-      const how = near.length ? slipsPast(on[i] as CompiledTrack, c, radii[i] as number, near, dt, parts[i]) : undefined;
+      const how = near.length ? (track.slides ? slidesOn : slipsPast)(on[i] as CompiledTrack, c, radii[i] as number, near, dt, parts[i]) : undefined;
       if (how === 'past') collide(c, radii[i] as number, near);
       else if (how === 'wedged') c.out = OUT_SHORT;
     }

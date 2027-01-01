@@ -81,7 +81,8 @@ export const GROUND_SOUND: Readonly<Record<SurfaceId, readonly [number, number]>
   leaves: [0.8, 2300],
   dust: [0.35, 620],
   earth: [0.5, 450],
-  mud: [0.6, 260]
+  mud: [0.6, 260],
+  maize: [0.75, 1500]
 };
 
 /** Everything that happened to one car in this tick. `other`: another car is close enough to have been touched. */

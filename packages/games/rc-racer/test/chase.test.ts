@@ -288,7 +288,7 @@ describe('a rocket that follows the road', () => {
   });
 
   it('is announced to the one it will hit, in words and sound, only while it comes', () => {
-    const ID = 'field-5';
+    const ID = 'field-6';
     const t = trackById(ID);
     const flying = (sample: number, o: Partial<Rocket> = {}) => {
       const [c, g] = [t.centre[sample]!, t.tangent[sample]!];
@@ -369,7 +369,7 @@ describe('slipstream', () => {
   it('adds to speed and thrust for everybody alike, and depends on the distance only', () => {
     expect(driveMods(NO_BOOST, 1, true)).toEqual({ thrust: DRAFT_THRUST, top: 1 + DRAFT_TOP });
     expect(driveMods(NO_BOOST, 0, true)).toEqual({});
-    const ID = 'garden-5';
+    const ID = 'garden-6';
     const pair = (lap: number) => field(ID, [{ ...at(ID, 60, 0, 5), lap }, { ...at(ID, 72, 0, 5), lap: 3 - lap }]);
     expect(draftsOf(pair(1))[0]).toBeGreaterThan(0.9);
     expect(draftsOf(pair(1))).toEqual(draftsOf(pair(2)));
@@ -394,8 +394,8 @@ describe('mistakes of the computer drivers', () => {
     const share = (difficulty: RaceState['difficulty']) => {
       let n = 0;
       let all = 0;
-      const gates = trackById('garden-5').gates.length;
-      for (let seed = 0; seed < 60; seed++) for (const i of [1, 2, 3]) for (let lap = 1; lap <= 5; lap++) for (let g = 0; g < gates; g += 2) if ((all += 2 / gates) && slipsUp({ seed, difficulty, track: 'garden-5' }, i, { lap, nextGate: g })) n++;
+      const gates = trackById('garden-6').gates.length;
+      for (let seed = 0; seed < 60; seed++) for (const i of [1, 2, 3]) for (let lap = 1; lap <= 5; lap++) for (let g = 0; g < gates; g += 2) if ((all += 2 / gates) && slipsUp({ seed, difficulty, track: 'garden-6' }, i, { lap, nextGate: g })) n++;
       return n / all;
     };
     expect(share('easy')).toBeGreaterThan(1.2);
@@ -404,7 +404,7 @@ describe('mistakes of the computer drivers', () => {
     expect(share('medium')).toBeLessThan(1.15);
     expect(share('hard')).toBeGreaterThan(0.45);
     expect(share('hard')).toBeLessThan(0.75);
-    const s = { seed: 7, difficulty: 'easy', track: 'garden-5' } as const;
+    const s = { seed: 7, difficulty: 'easy', track: 'garden-6' } as const;
     for (let g = 0; g < 20; g += 2) expect(slipsUp(s, 1, { lap: 1, nextGate: g })).toBe(slipsUp(s, 1, { lap: 1, nextGate: g + 1 }));
     expect(slipsUp(s, 1, { lap: 0, nextGate: 3 })).toBe(false);
   });
@@ -412,13 +412,13 @@ describe('mistakes of the computer drivers', () => {
 
 describe('saves of version 4', () => {
   it('go on as they were; a rocket that follows the road needs a track that knows it', () => {
-    const now = field('field-5', [at('field-5', 60, 0, 3), at('field-5', 90, 0, 3)]);
+    const now = field('field-6', [at('field-6', 60, 0, 3), at('field-6', 90, 0, 3)]);
     const four = { ...JSON.parse(JSON.stringify(now)), v: 4 } as Record<string, unknown>;
     expect(isValidState(four)).toBe(false);
     expect(migrateState(four, 4)).toEqual(JSON.parse(JSON.stringify(now)));
     const mods = { tyres: 'offroad', gearing: 'short', weight: 'light' };
     expect(migrateState({ ...four, mods }, 4)?.mods).toEqual(mods);
-    const [x, y] = trackById('field-5').centre[80]!;
+    const [x, y] = trackById('field-6').centre[80]!;
     const having = (o: object) => isValidState({ ...now, rockets: [{ ...rocket({ x, y, g: 3 }), ...o }] });
     expect(having({ t: SEEK_TICKS })).toBe(true);
     expect(having({ way: 1 })).toBe(true);

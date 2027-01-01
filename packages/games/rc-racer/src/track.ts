@@ -86,6 +86,10 @@ export interface TrackDef {
   /** Things beside the road no car drives through: round ones (x, y, radius) and walls or houses (corners of a rectangle). */
   readonly solids?: readonly (readonly [number, number, number])[];
   readonly blocks?: readonly (readonly [number, number, number, number])[];
+  /** How high each of the blocks is above the land, m: nothing for a road that runs above it (a hay loft over the wall below). Without it they stop everybody. */
+  readonly tops?: readonly number[];
+  /** Whatever a slow car leans against, on the road as well, it slides along (places laid out since R33). */
+  readonly slides?: true;
   /** Other ways round: complete tracks that leave this one and come back to it (`layTrack` makes them). */
   readonly ways?: readonly TrackDef[];
   /**
@@ -180,7 +184,7 @@ export interface BeltDef {
 }
 
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */
-export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust' | 'earth' | 'mud';
+export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust' | 'earth' | 'mud' | 'maize';
 
 export interface SurfaceSpec {
   /** Multiplies the car's lateral grip. */
@@ -210,7 +214,9 @@ export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   leaves: { grip: 0.46, drag: 1, speed: 0.92, rough: 0.1 },
   dust: { grip: 0.66, drag: 0.6, speed: 0.96, rough: 0 },
   earth: { grip: 0.88, drag: 0.9, speed: 0.93, rough: 0.2 },
-  mud: { grip: 0.42, drag: 2.6, speed: 0.72, rough: 0.4 }
+  mud: { grip: 0.42, drag: 2.6, speed: 0.72, rough: 0.4 },
+  // Between the stalks: a car ploughs through, but no one gains by it.
+  maize: { grip: 0.7, drag: 4, speed: 0.5, rough: 0.4 }
 };
 
 export interface Segment {
@@ -300,6 +306,8 @@ export interface CompiledTrack {
   readonly ways: readonly CompiledWay[];
   /** Has the track any place where a car can come off it? */
   readonly risky: boolean;
+  /** See `TrackDef.slides`. */
+  readonly slides?: boolean;
   readonly floors: readonly (Stretch & { readonly surface: SurfaceId })[];
   /** By next gate: the part of a layered track a car can be on, and the walls there. Undefined: look everywhere. */
   readonly windows?: readonly { readonly samples: Window; readonly walls: readonly Segment[] }[];
@@ -467,19 +475,25 @@ function onLand(track: CompiledTrack, def: TrackDef, land: NonNullable<TrackDef[
     })
   ));
   /** What stands on the land, each thing with its middle and reach. */
-  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly walls: readonly Segment[] }[] = [
+  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly top?: number; readonly walls: readonly Segment[] }[] = [
     ...(def.solids ?? []).map(([x, y, r]) => ({ x, y, r, walls: OCTAGON.map((p, i): Segment => {
       const q = at(OCTAGON, i + 1);
       return { ax: x + p[0] * r, ay: y + p[1] * r, bx: x + q[0] * r, by: y + q[1] * r, round: true };
     }) })),
-    ...(def.blocks ?? []).map(([x0, y0, x1, y1]) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
+    ...(def.blocks ?? []).map(([x0, y0, x1, y1], i) => ({ ...(def.tops ? { top: def.tops[i] as number } : {}), x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
   ];
   const walls = things.flatMap((o) => o.walls);
   // Of all that stands on the land only what a car can reach from its stretch of road counts there.
   const near = (t: CompiledTrack, [from, count]: Window) => {
     const reach = track.verge + NEAR;
     const spots = Array.from({ length: Math.ceil(count / 10) + 1 }, (_, k) => from + Math.min(count, k * 10)).map((i) => [at(t.centre, i), (at(t.half, i) as number) + reach] as const);
-    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2)).flatMap((o) => o.walls);
+    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2) && !passesOver(t, o)).flatMap((o) => o.walls);
+  };
+  /** Does this road run above a thing where it comes nearest to it? */
+  const passesOver = (t: CompiledTrack, { x, y, top }: (typeof things)[number]): boolean => {
+    if (top === undefined) return false;
+    const i = nearestSample(t, x, y);
+    return (t.raised as readonly boolean[])[i] === true && (t.height[i] as number) > groundAt(ground, x, y).z + top - 0.05;
   };
   const stands = (def.solids ?? []).map(([x, y, radius]) => ({ x, y, radius, sample: -1 }));
   const set = (t: CompiledTrack): CompiledTrack => ({
@@ -731,6 +745,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     cutRight: centre.map(() => false),
     ways: [],
     risky: (def.open?.length ?? 0) + (def.pits?.length ?? 0) > 0,
+    slides: def.slides === true,
     floors: def.floors ?? [],
     ...(windows ? { windows } : {}),
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },

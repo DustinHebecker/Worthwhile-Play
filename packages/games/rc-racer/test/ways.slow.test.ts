@@ -4,6 +4,9 @@ import { NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { reference, standStill, started } from './drive';
 
+/** Places laid out since the owner found the short cuts too good: each saves at most a twentieth of a lap, all together 7 %. */
+const TAMED: readonly string[] = ['garden-6', 'field-6'];
+
 /** Whole laps on every way round: seconds, so a slow suite (ADR 0021). */
 describe('short cuts', () => {
   it('are ways computer drivers do not take on purpose: nearly all of a race they are on the road', () => {
@@ -32,11 +35,16 @@ describe('short cuts', () => {
         return second - first;
       };
       const road = lap(0);
+      let saved = 0;
       t.ways.forEach((_, k) => {
         const other = lap(k + 1);
+        saved += 1 - other / road;
+        // Owner, 2027-01-01: "Die Abkürzung sind teilweise extrem, sodass man zu erhebliche Vorsprünge erhält."
+        if (TAMED.includes(id)) expect(other / road, `${id} ${k + 1}`).toBeGreaterThan(0.95);
         expect(other / road, `${id} ${k + 1}`).toBeGreaterThan(0.75);
         expect(other / road, `${id} ${k + 1}`).toBeLessThan(0.99);
       });
+      if (TAMED.includes(id)) expect(saved, `${id} all of them`).toBeLessThan(0.07);
     }
   }, 60_000);
 });
