@@ -587,14 +587,16 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
 - **Flight** (`src/rotor.ts`, pure): lift along the upright axis of the aircraft, air drag, rates that follow the sticks. One rotor with a tail rotor pulls the nose round when its lift changes (felt in "Manual" only); two that
   turn against each other do not. Not modelled: ground effect, vortex ring, autorotation. The heading comes from `aheadOf`, the direction of the nose without the lean: the plain heading jumps when a drone leans far over.
   Correcting a strong lean also turns that direction a little (77° became 21° within four seconds of straight flight); the control takes that back exactly.
-- **Controls**: no new ones. Right stick up flies ahead, sideways goes aside at walking pace and round a bend at speed. Left stick up climbs, down sinks, its middle holds the height; sideways turns on the spot. So the lever works
-  as it does for the aircraft that hover. The choice "stick down: climbs / dives" means nothing here and is neither offered nor used: up is always ahead. They take off from standing still; nothing is thrown.
+- **Controls**: no new ones. Right stick up flies ahead, sideways goes aside at walking pace and round a bend at speed. Left stick up climbs, down sinks, its middle holds the height; sideways turns on the spot. The choice "stick down: climbs / dives" means nothing here and is neither offered nor used: up is always ahead. They take off from standing still; nothing is thrown.
 
-  | Help | Right stick | Let go |
-  | --- | --- | --- |
-  | Steady | how fast | stops and keeps its place in the wind |
-  | Helped | how far it leans | levels out and glides on |
-  | Manual | how fast it turns over, all the way round | stays as it is; the throttle is the lift itself |
+  | Help | Right stick | Let go of the right stick | Let go of the lever |
+  | --- | --- | --- | --- |
+  | Steady | how fast | stops and keeps its place in the wind | springs back to the middle: holds the height |
+  | Helped | how far it leans | levels out and glides on | springs back to the middle: holds the height |
+  | Manual | how fast it turns over, all the way round | stays as it is | stays where it is; it is the lift itself |
+
+  The lever springs back for thumb, keys and gamepad alike (review of #247: a drone that went on climbing after the thumb was gone surprised). Coming back from manual to more help also begins in the middle. Aeroplanes keep
+  their lever where it was left, the three that hover too: that is how the owner knows them.
 
 - **Views**: on board one looks from the nose, below the rotor; leaning forward, which is how they fly, does not turn the view to the ground. Only when it tips over the view goes with it. The chase view comes nearer
   to the small drones.

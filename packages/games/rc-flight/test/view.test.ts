@@ -319,6 +319,84 @@ describe('helicopters and drones', () => {
       expect(m.q('hud-throttle')!.textContent).toMatch(/^Throttle \d+|Motor off/);
     }
   });
+  const airborne = (plane: string, presses = 0) => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    choose(m, plane);
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 2);
+    for (let i = 0; i < presses; i++) m.key('keydown', 'h');
+    return m;
+  };
+  /** Climbs for a moment in each way there is, lets go, and tells lever and climb a while later. */
+  const WAYS: Readonly<Record<string, (m: ReturnType<typeof mount>) => void>> = {
+    keys: (m) => {
+      m.key('keydown', 'w');
+      m.frames(45);
+      m.key('keyup', 'w');
+    },
+    ...Object.fromEntries(['pointerup', 'pointercancel', 'lostpointercapture'].map((end) => [end, (m: ReturnType<typeof mount>) => {
+      m.pointer('pointerdown', 2, -50, 200);
+      m.pointer('pointermove', 2, -50, 110);
+      m.frames(45);
+      expect(m.instance.serialize().throttle).toBeCloseTo(0.45 + 90 / 170, 6);
+      m.pointer(end, 2, -50, 110);
+    }])),
+    gamepad: (m) => {
+      const pad = { connected: true, axes: [0, -1, 0, 0], buttons: [] };
+      vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+      m.frames(45);
+      pad.axes = [0, 0, 0, 0];
+    }
+  };
+  it.each(Object.entries(WAYS))('hold their height when the lever is let go, in "Steady" and "Helped": %s', (_, climb) => {
+    for (const presses of [0, 1]) {
+      const m = airborne('camdrone', presses);
+      const from = m.instance.serialize();
+      expect(from.assist).toBe(['steady', 'helped'][presses]);
+      climb(m);
+      expect(m.instance.serialize().body.v[2]).toBeGreaterThan(2);
+      m.frames(1);
+      // The lever shows it at once.
+      expect(m.instance.serialize().throttle).toBe(0.45);
+      expect(m.ctx.context.root.querySelector<HTMLElement>('.wp-rcf__lever-fill')!.style.blockSize).toBe('45%');
+      expect(m.q('hud-throttle')!.textContent).toBe('holds its height');
+      m.frames(90);
+      const z = m.instance.serialize().body.p[2];
+      m.frames(300);
+      expect(Math.abs(m.instance.serialize().body.p[2] - z)).toBeLessThan(0.3);
+      vi.unstubAllGlobals();
+    }
+  });
+  it.each(Object.entries(WAYS))('in "Manual", and aeroplanes always, keep the lever where it was left: %s', (_, climb) => {
+    for (const [plane, presses] of [['camdrone', 2], ['trainer', 0], ['tiltrotor', 0]] as const) {
+      const m = airborne(plane, presses);
+      climb(m);
+      m.frames(30);
+      expect(m.instance.serialize().throttle, plane).toBeGreaterThan(0.8);
+      vi.unstubAllGlobals();
+    }
+  });
+  it('begin in the middle when help comes back in flight, also below a thumb that stays down', () => {
+    const m = airborne('camdrone', 2);
+    m.pointer('pointerdown', 2, -50, 200);
+    m.pointer('pointermove', 2, -50, 150);
+    m.frames(5);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'manual' });
+    expect(m.instance.serialize().throttle).toBeGreaterThan(0.7);
+    m.q('help-icon')!.click();
+    m.frames(1);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'steady', throttle: 0.45 });
+    // From there the thumb goes on.
+    m.pointer('pointermove', 2, -50, 99);
+    m.frames(1);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+    // Less help, but still help: nothing jumps below the thumb.
+    m.q('help-icon')!.click();
+    m.frames(1);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'helped' });
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+  });
   it('have a best stunt flight of their own', () => {
     const m = mount();
     m.ctx.preferences.set('best', {});

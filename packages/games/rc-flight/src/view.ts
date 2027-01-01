@@ -98,6 +98,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** Helicopters and drones go where the stick points, ahead is up: no choice there. */
   const rotors = () => classOf(state.plane) === 'rotors';
   const back = () => inverted || rotors();
+  /** With help their lever springs back to its middle, where it holds the height: whoever lets go stands still. */
+  const springs = () => rotors() && state.assist !== 'manual';
   let camera: CameraMode = pref('camera', CAMERAS, 'chase');
   let quality: QualityPref = pref('quality', QUALITIES, 'auto');
   let touch = coarse();
@@ -142,6 +144,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     padDevice = pad?.device === true;
     if (pad?.gear && !padGear) useGear();
     padGear = pad?.gear === true;
+    if (springs() && !left && on('more', 'less') === 0 && !pad?.lever) lever = START_THROTTLE;
     const idle = keys.roll === 0 && keys.pitch === 0;
     const fly = right ? flyStick(right, back()) : pad && idle ? pad : keys;
     if (left) lever = leverOf(left);
@@ -215,7 +218,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     pad.addEventListener(end, (e) => {
       const d = drags.get(e.pointerId);
       // The lever stays where the finger left it, even if no tick ran in between.
-      if (d?.side === 'left') lever = leverOf(d);
+      if (d?.side === 'left') lever = springs() ? START_THROTTLE : leverOf(d);
       drags.delete(e.pointerId);
       showSticks();
     });
@@ -266,13 +269,21 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** More or less help, also in the middle of a flight. */
   const nextHelp = () => {
     const all = assistsFor(state.mode);
+    const loose = !springs();
     state = withAssist(state, all[(all.indexOf(state.assist) + 1) % all.length] ?? state.assist);
     setup = withHelp(setup.mode === state.mode ? setup : { ...setup, mode: state.mode }, state.assist);
     context.preferences?.set('setup', setup);
     context.requestSave();
+    if (loose && springs()) centre();
     helpFrom = state.tick;
     announce(live, helpName());
     renderAll();
+  };
+  /** Lever to its middle, also below a thumb that lies there. */
+  const centre = () => {
+    lever = START_THROTTLE;
+    for (const [id, d] of drags) if (d.side === 'left') drags.set(id, { ...d, y0: d.y, lever });
+    showSticks();
   };
   /** What the aircraft's own button does now; nothing while the clock stands. */
   const deviceNow = () => (paused || inMenu || count() > 0 ? null : deviceOf(state));
@@ -281,11 +292,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const device = deviceNow();
     if (!device) return;
     state = switched(state);
-    if (device === 'hover') {
-      lever = START_THROTTLE;
-      for (const [id, d] of drags) if (d.side === 'left') drags.set(id, { ...d, y0: d.y, lever });
-      showSticks();
-    }
+    if (device === 'hover') centre();
     context.requestSave();
     announce(live, t(`announce.${device}`));
     renderHud();
