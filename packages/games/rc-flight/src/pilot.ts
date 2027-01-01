@@ -4,6 +4,7 @@ import { add, axesOf, clamp, dot, headingOf, length, scale, sub, wrapAngle, type
 import { HZ, STEADY_CLIMB, type Body, type Sticks } from './physics';
 import { clearance, wayFree, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
+import { aheadOf, leverFor, rotorOf } from './rotor';
 
 const lines = new WeakMap<PlaceDef, readonly Vec3[]>();
 export function courseLine(place: PlaceDef): readonly Vec3[] {
@@ -40,8 +41,30 @@ export function aimOf(place: PlaceDef, b: Pick<Body, 'p' | 'v'>, gate: number, s
 }
 
 const EASY = 0.8;
+/** The same for what hangs on rotors: turn towards the point, slow down for it, climb or sink on the way. */
+function hoverTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
+  const way = sub(aim, b.p);
+  const flat = Math.max(0.5, Math.hypot(way[0], way[1]));
+  const r = rotorOf(s);
+  const nose = aheadOf(b);
+  const heading = Math.atan2(nose[1], nose[0]);
+  const v = Math.hypot(b.v[0], b.v[1]);
+  // Where it is going counts, not where it points; at walking pace the nose does.
+  const course = v > 2 ? Math.atan2(b.v[1], b.v[0]) : heading;
+  const off = wrapAngle(Math.atan2(way[1], way[0]) - course);
+  // As fast as the bend to the point allows, and as the climb to it does.
+  const pull = EASY * Math.tan(r.most) * 9.81;
+  const round = Math.sqrt((pull * flat) / Math.max(0.05, 2 * Math.abs(Math.sin(clamp(off, -1.5, 1.5)))));
+  const limit = ((way[2] > 0 ? r.climb : r.sink) * 0.85 * flat) / Math.max(0.02, Math.abs(way[2]));
+  const speed = Math.min(s.cruise, round, limit) * clamp(Math.cos(off) * 1.3, 0, 1);
+  // Not quicker round than the lift can pull it, and the nose in the direction of flight.
+  const most = pull / Math.max(2, v);
+  const turn = clamp(2.6 * off, -most, most) + 1.5 * wrapAngle(course - heading);
+  return { roll: 0, pitch: -clamp(speed / s.cruise, 0, 1), yaw: clamp(-turn / s.yaw, -1, 1), throttle: leverFor(s, clamp((way[2] / Math.max(flat, 4)) * Math.max(1.5, v) * 1.25, -r.sink, r.climb)) };
+}
 /** Sticks towards a point, for the steady assistance. */
 export function flyTo(s: PlaneSpec, b: Body, aim: Vec3): Sticks {
+  if (s.rotor) return hoverTo(s, b, aim);
   const way = sub(aim, b.p);
   const flat = Math.max(1, Math.hypot(way[0], way[1]));
   const course = length(b.v) > 2 ? Math.atan2(b.v[1], b.v[0]) : headingOf(axesOf(b.q));

@@ -183,12 +183,25 @@ function framePicture(svg: SVGSVGElement, f: Airframe, s: PlaneSpec): SVGSVGElem
       svg.append(shape([[z0, -w.at[0]], [z1, -(w.at[0] + w.to[0])], [z1, -(w.at[0] + w.to[0] - w.tip)], [z0, -(w.at[0] - w.root)]], tint[w.colour]));
     }
   }
-  const high = f.surfaces[0]!.at[1] > 0.08;
+  const high = (f.surfaces[0]?.at[1] ?? 0) > 0.08 && !f.rotors;
   const body = [ribs(f.body, 0, 0, tint[f.bodyColour]), ribs(f.glass, 0, 0, '#36536b')];
   // Under a high wing the body is drawn first.
   if (high) svg.prepend(...body);
   else svg.append(...body);
   for (const p of f.pods) if (p.at[1] > -0.2) for (const side of both(p.single)) (high || !p.jet ? svg.append.bind(svg) : svg.prepend.bind(svg))(ribs(p.ribs, p.at[0], side * p.at[2], tint[p.colour]));
+  // Rotors from above: their circle, and blades as they stand.
+  for (const [i, r] of (f.rotors ?? []).entries())
+    for (const side of both(r.single)) {
+      const [x, y] = [side * r.at[2], -r.at[0]];
+      if (r.tail) svg.append(el('line', { x1: x, x2: x, y1: y - r.r, y2: y + r.r, stroke: '#2f3a44', 'stroke-width': 0.018 * k }));
+      else {
+        svg.append(el('circle', { cx: x, cy: y, r: r.r, fill: '#9fb4c4', 'fill-opacity': 0.22, stroke: '#2f3a44', 'stroke-width': 0.009 * k }));
+        for (let b = 0; b < r.blades; b++) {
+          const a = (b / r.blades) * 2 * Math.PI + 0.5 + i * 0.6 + (side < 0 ? 0.9 : 0);
+          svg.append(el('line', { x1: x, y1: y, x2: (x + Math.cos(a) * r.r * 0.97).toFixed(3), y2: (y + Math.sin(a) * r.r * 0.97).toFixed(3), stroke: '#2f3a44', 'stroke-width': 0.022 * k, 'stroke-linecap': 'round' }));
+        }
+      }
+    }
   for (const p of f.props) for (const side of both(p.single)) svg.append(el('line', { x1: side * p.at[2] - p.r, x2: side * p.at[2] + p.r, y1: -p.at[0], y2: -p.at[0], stroke: '#2f3a44', 'stroke-width': 0.018 * k }));
   return svg;
 }
