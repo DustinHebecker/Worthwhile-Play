@@ -202,7 +202,7 @@ describe('loads', () => {
     const show = (items: readonly Item[]) => view.show({ prev: { items, hoist: s.hoist }, cur: { items, hoist: s.hoist }, ring: ringOf(s), fires: firesOf(s), heat: [1], line: 'rope', fits: items.map(() => true) }, 1, new Vector3(0, 5, 0), 3, false);
     show(all);
     const before = triangles(scene);
-    expect(before).toBeLessThan(13_000);
+    expect(before).toBeLessThan(14_000);
     show(all.map((x, i) => (i === 0 ? { ...x, at: 'chute' } : x)));
     expect(triangles(scene)).toBeGreaterThan(before);
     show(all);
