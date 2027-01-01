@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fieldOf, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
+import { groundZ } from '../src/land';
 import { trackById } from '../src/rules';
 import { windowAround, type CompiledTrack } from '../src/track';
 
@@ -32,6 +33,24 @@ describe('the camera behind a car that drops off an edge', () => {
     expect(roadUnder(t, u, v, windowAround(t, 40), 0)).toBe(0);
     expect(roadUnder({ ...t, hilly: false }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
     expect(roadUnder({ ...t, pit: t.pit.map(() => true) }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
+  });
+
+  it('stays above the land, also far beside the road, and above a bridge on top of it', () => {
+    const g = trackById('garden-5');
+    // The top of the hill, on the road and five metres beside it: the land there, not the height of the road.
+    const top = g.height.indexOf(Math.max(...g.height));
+    for (const off of [0, 5, -5]) {
+      const [x, y] = [g.centre[top]![0] - g.tangent[top]![1] * off, g.centre[top]![1] + g.tangent[top]![0] * off];
+      const land = groundZ(g.ground!, x, y);
+      expect(land).toBeGreaterThan(0.5);
+      expect(roadUnder(g, x, y, windowAround(g, top), 0), `${off}`).toBe(land);
+      expect(roadUnder(g, x, y, windowAround(g, top), land + 1)).toBe(land + 1);
+    }
+    // Up in the village the boards count, five metres above the jungle.
+    const v = trackById('tree-house-5');
+    const [x, y] = v.centre[700]!;
+    expect(groundZ(v.ground!, x, y)).toBeLessThan(1);
+    expect(roadUnder(v, x, y, windowAround(v, 700), 0)).toBeCloseTo(v.height[700]!, 1);
   });
 });
 
