@@ -1,0 +1,120 @@
+# RC Flyer — story, loads, weather
+
+Status: in work since 2027-01-01. Belongs to `docs/design/rc-flight.md` (flight model, places, aircraft). Package `packages/games/rc-flight`.
+
+## 1. The order (2027-01-01, the owner, quoted)
+
+"Ich möchte das Spiel um einen Storyline mode erweitern. Dabei müssen Aufgaben erfüllt werden. Z.b. Medikamentenlieferung, Lieferung einer Glühbirne für den Leuchtturm, Paket/Essenslieferung, Aufbau von etwas, Feuer
+löschen, Video/Fotoaufnahmen, löse eine Explosion aus, transportieren eine Bombe weg, etc. Dazu sollen die RC Fluggeräte mit der Umgebung interagieren. Lande hier, fliege dort hin, deponiere es dort, wird es dort ab,
+stürze dort ab, etc.. Es kann eine Auswahl an Fluggeräten geben oder ein oder mehrere festgelegte, abhängig von den Missionsparametern. Also nutze Fluggeräte x oder y zum abholen und liefere es dann mit z aus. Dazu
+sollten z.b. Transporthelikopter eine Seilwinde haben die sie nutzen können. (Btw. der Löschhubschrauber braucht einen Schlauch). Die Missionen sollten leicht anfangen und in die Mechaniken einführen. Eine einfache
+erste Mission wäre z.b. liefere ein Paket aus. Das Fluggerät hat es bereits geladen und muss es nur noch im Zielgebiet abwerfen oder ablegen, beim abwerfen hat es einen eigenen Fallschirm. Die Story sollte etwa sein du
+bist RC Pilot und wirst für diverse Aufgaben beauftragt. Freischaltung der nächsten Mission erst nach Vollendung der vorherigen. Missionsdauer 1-5 Minuten. Spätere Missionen enthalten z.b. Countdowns etc. bzw.
+Fluggerätewechsel. Wenn notwendig baue bis zu zwei weitere Karten um Stories unter zu bringen. Ermöglichen den Tageszeit und Wetterwechsel in Karten. (Auch im Freiflugmodus konfigurierbar, z.b. dämmerung mit windböhen).
+Ergänze die Karten auch im Freiflugmodus um Objekte mit denen die fluggeräte interagieren können, sodass z.b. die Interaktion trainiert werden kann. Ergänze wenn notwendig 2-3 weitere fluggeräte, wie z.b. ein
+Transportflugzeug wie die a400 oder die Galaxy. Der skycrane sollte seine Module nutzen und wechseln können, im Freiflugmodus stehen sie beim Piloten. Schreibe mind. 30 Missionen für den Story Modus."
+
+## 2. What holds
+
+- **Unlocking** is new in this game and the owner's decision, for the story only: everything else stays open from the start. What is done stays done and can be flown again at any time. No stars, points, currency, streaks or daily tasks.
+- **Time limits** are part of some later missions. Nothing is lost by missing one: the mission can be flown again at once.
+- **Nobody is in danger.** The blasting charge is for rock in a closed quarry; the old bomb lies in a cleared area and is taken to a blasting pit; the crash is a crash test into foam blocks. Aircraft stay unarmed.
+- Every mission can be left at any moment and goes on exactly where it was (state of the flight, loads, step, time).
+- A lost load is no end: a new one stands where the first one was.
+- Own stories, people and names; the real types stand only in the design notes.
+
+## 3. Loads and what aircraft do with them
+
+One flight knows a list of **loads** (`Item`): kind, place, speed, heading, and where it is: `rest` (stands), `hung` (on the aircraft), `fall`, `chute` (on its parachute).
+
+| Aircraft | How it carries |
+| --- | --- |
+| Aeroplanes | a hatch: the load is aboard and is dropped; above 6 m it opens a parachute |
+| Helicopters | a **winch**: the rope is let out to 5 m and hauled in again; the load swings |
+| Drones | a clamp below the body: the same with a fixed short rope |
+| Crane helicopter | one of three **modules** in its frame: winch, tank with hose, box. It sets one down and takes another by coming down over it |
+| Fire-fighting helicopter | tank with a **hose** that is seen hanging down and swinging |
+
+- **Buttons** (only when they do something): *take / release* (key F is taken by full screen: key R), *rope down / up* (key T). Nothing else changes in the controls.
+- **Taking**: hook or clamp within reach of a load that stands, at less than 2 m/s. **Setting down** softly or dropping: what breaks (bulb, pane) needs less than 2.5 m/s.
+- The rope pulls at the aircraft only a little (heavier loads make it a little slower to react): a game, no pilot training.
+- In a flight without a mission the loads stand near the pilot at every place: parcel, crate, beam, the crane's modules, a ring to set down in, a fire bowl to put out.
+
+## 4. Time of day and weather
+
+- **Time**: day, dusk, night. **Weather**: clear, overcast, rain, fog, storm gusts. Chosen for free flight in the menu; missions bring their own and may change it on the way.
+- Gusts change the flight; time, rain and fog only the picture. Timed flights, races and stunt flying are always flown by day in the place's own weather, so that best times stay comparable.
+- At night lamps and windows glow, aircraft carry position lights, rings and goals glow. Night is a dark blue, never black: it must stay flyable on a phone in the sun.
+
+## 5. A mission as data
+
+`Mission`: place, time, weather, aircraft to choose from, loads, steps. A step is one of:
+
+| Step | Done when |
+| --- | --- |
+| `reach` | the aircraft is in the zone (optionally for some seconds) |
+| `land` | it stands in the zone |
+| `take` | it carries the load |
+| `bring` | the load stands in the zone, released |
+| `film` | the goal stayed in the camera's view for some seconds, near enough |
+| `pour` | the fires are out |
+| `blast` | the button is pressed at a safe distance |
+| `crash` | it crashed inside the zone |
+| `fly` | all gates of the step are flown |
+| `swap` | changes the aircraft: the next one stands ready |
+
+Each step says in one line what to do; the arrow at the edge of the picture points to its goal, a pillar of light marks it. A step may have a time limit. New kinds of task are new data, not new code in the view.
+
+## 6. The missions
+
+You are an RC pilot with a small workshop. Word gets round: first a parcel, in the end a whole day for the region.
+
+| # | Title | Place | Aircraft | Task | New |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The first parcel | bridges | trainer | aboard already: drop it over the meadow of the village | drop, parachute |
+| 2 | Warm pizza | bridges | camera drone | set it down on the terrace | set down |
+| 3 | There and back | halls | camera drone, light helicopter | fetch a parcel, bring it to the gate | take |
+| 4 | Say cheese | cliff | camera drone | photograph the lighthouse from two sides | film |
+| 5 | Medicine for the cliff | cliff | trainer, gyroplane, light helicopter | bring it within three minutes | choice, time |
+| 6 | A bulb for the lighthouse | cliff | light helicopter | lower it on the rope onto the gallery, gently | winch, breakable |
+| 7 | Cargo on the hook | port | sea, tandem helicopter | two crates from the ship to the quay | two loads |
+| 8 | Fire drill | bridges | fire-fighting helicopter | fill the tank, put out the bowl | hose, pour |
+| 9 | Mail for the old ship | carrier | trainer, biplane, gyroplane | land on the deck in gusts | land, gusts |
+| 10 | Evening show | fairground | camera drone | film the big wheel and the coaster at dusk | moving goal, dusk |
+| 11 | The lost buoy | carrier | sea helicopter | fetch it from the water | load on water |
+| 12 | Three baskets | castle | biplane, trainer | drop food at three spots for the medieval fair | several drops |
+| 13 | Snowed in | winter | light, coaxial helicopter | medicine to the hut, in falling snow and gusts | – |
+| 14 | One machine, three trades | port | crane helicopter | change from box to winch and move a container | modules |
+| 15 | The new footbridge | bridges | meshing-rotor, crane helicopter | set three beams into their places | building |
+| 16 | Light in the dark | cave | camera drone | bring lamps to the camp of the cave researchers | narrow, dark |
+| 17 | Crash test | halls | old trainer | fly it into the foam blocks | crash |
+| 18 | Roof garden | canyon | light, coaxial helicopter | three plant pots up to the roof | height, houses |
+| 19 | Smoke on the slope | cliff | fire-fighting plane | three fires, before they grow | skim, time |
+| 20 | Change of crew | carrier | flying boat, then sea helicopter | bring the mail to the bay, from there on to the ship | swap |
+| 21 | Rare seeds | palm house | camera drone | pick them up between the palms, in warm rising air | – |
+| 22 | Night express | canyon | racing drone | through the lit streets against the clock | night, gates |
+| 23 | In the fog | port | coaxial helicopter | find three lights, bring a part to the crane | fog |
+| 24 | Blasting master | quarry (new) | camera drone, light helicopter | charge to the marked rock, back to safety, press | blast |
+| 25 | A find on the site | quarry | tandem helicopter | the old bomb on a long rope to the blasting pit, calmly | swing limit |
+| 26 | Big delivery | quarry | transport plane (new) | drop four crates in one run | several aboard |
+| 27 | The mast | quarry | crane helicopter | raise a mast of three parts | building upwards |
+| 28 | Pharmacy on call | town (new) | drone or light helicopter | three patients, three balconies, at night | night, order |
+| 29 | Roof fire | town | crane with tank, fire-fighting helicopter | put it out before it spreads, refill at the pond | time, modules |
+| 30 | Live pictures | town | camera drone | follow the town run from above | moving goal |
+| 31 | Storm warning | cliff | sea helicopter | bring the keeper's radio before the storm is here | weather changes |
+| 32 | Power for the hospital | town | jumbo transport (new), then crane | generator in by plane, onto the roof by crane | swap, heavy |
+| 33 | Fireworks | castle | racing drone | light six batteries in order at night | sequence, blast |
+| 34 | The long day | town | four aircraft | parcel, fire, film, and the key to the town hall | everything |
+
+Two new places: **quarry** (rock steps, blasting pit, building site, conveyor) and **town** (market, hospital with a pad, fire station, pond, stadium). Two new aircraft: a **four-propeller transport** (after the A400M) and a
+**heavy jet transport** (after the C-5 Galaxy), both with a hatch for several loads.
+
+## 7. Steps of work
+
+1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
+2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.
+3. Missions 13 to 23.
+4. **Quarry**, transport plane, missions 24 to 27.
+5. **Town**, heavy transport, missions 28 to 34.
+
+Every mission gets a test in which a computer pilot fulfils it with every aircraft offered, within one to five minutes.
