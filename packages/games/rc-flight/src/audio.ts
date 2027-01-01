@@ -119,7 +119,19 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   liftjet: { low: 140, high: 310, chop: 0.36, hum: 0.03, rough: 0.32, hz: 1300, air: 0.8, whistle: 0.06 },
   // Two broad rotors: slow, heavy beats.
   tiltrotor: { low: 18, high: 34, chop: 0.72, hum: 0.16, rough: 0.1, hz: 380, air: 0.5, whistle: 0.02 },
-  tailsitter: { low: 48, high: 116, chop: 0.58, hum: 0.14, rough: 0.22, hz: 760, air: 0.55, whistle: 0.03 }
+  tailsitter: { low: 48, high: 116, chop: 0.58, hum: 0.14, rough: 0.22, hz: 760, air: 0.55, whistle: 0.03 },
+  gyro: { low: 36, high: 88, chop: 0.6, hum: 0.14, rough: 0.16, hz: 560, air: 0.55, whistle: 0.03 },
+  // Helicopters: few blades beat slowly, many run together to a hum; large ones are deeper.
+  heli: { low: 17, high: 27, chop: 0.72, hum: 0.14, rough: 0.14, hz: 420, air: 0.46, whistle: 0.02 },
+  coax: { low: 26, high: 40, chop: 0.68, hum: 0.18, rough: 0.12, hz: 440, air: 0.46, whistle: 0.02 },
+  tandem: { low: 15, high: 23, chop: 0.8, hum: 0.16, rough: 0.14, hz: 300, air: 0.48, whistle: 0.01 },
+  synchro: { low: 20, high: 30, chop: 0.58, hum: 0.16, rough: 0.08, hz: 480, air: 0.44, whistle: 0.02 },
+  seacopter: { low: 22, high: 33, chop: 0.72, hum: 0.2, rough: 0.16, hz: 340, air: 0.48, whistle: 0.01 },
+  firecopter: { low: 21, high: 32, chop: 0.72, hum: 0.17, rough: 0.14, hz: 380, air: 0.47, whistle: 0.01 },
+  crane: { low: 20, high: 29, chop: 0.76, hum: 0.22, rough: 0.18, hz: 280, air: 0.48, whistle: 0.01 },
+  // Small fast rotors: a whirr, and a whine where they turn hard.
+  camdrone: { low: 110, high: 170, chop: 0.4, hum: 0.14, rough: 0.05, hz: 1300, air: 0.4, whistle: 0.02 },
+  racedrone: { low: 150, high: 320, chop: 0.42, hum: 0.1, rough: 0.2, hz: 1900, air: 0.6, whistle: 0.05 }
 };
 
 /** The place itself: a soft bed of noise, and something now and then. */

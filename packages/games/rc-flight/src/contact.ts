@@ -20,9 +20,15 @@ export interface Touch {
   readonly crash: 'thing' | 'ground' | 'water' | null;
 }
 
+/** Points round the edge of a rotor. */
+const RIM = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)] as const);
 /** Points along fuselage and wing that can touch something, relative to the middle. */
 export function hullPoints(s: PlaneSpec, b: Pick<Body, 'q'>): Vec3[] {
-  const { f, l } = axesOf(b.q);
+  const { f, l, u } = axesOf(b.q);
+  if (s.rotor) {
+    const rim = s.rotor.discs.flatMap(([x, z, r]) => RIM.map(([c, n]): Vec3 => add(add(scale(f, x + c * r), l, n * r), u, z)));
+    return [scale(f, s.long * 0.42), scale(f, -s.long * 0.5), [0, 0, 0], ...rim];
+  }
   const w = s.span / 2;
   return [scale(f, s.long * 0.45), scale(f, -s.long * 0.5), scale(l, w), scale(l, -w), scale(l, w / 2), scale(l, -w / 2), [0, 0, 0]];
 }
@@ -53,7 +59,7 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   // Floats ride on water; everything else sinks in.
   const wet = overWater(place, ...b.p);
   const axes = axesOf(b.q);
-  const foot = s.gear && !wet ? BELLY + (GEAR - BELLY) * wheels : GEAR;
+  const foot = s.gear && !wet ? BELLY + (GEAR - BELLY) * wheels : (s.stands ?? GEAR);
   const n: Vec3 = deckAt(place, ...b.p) === floor ? [0, 0, 1] : slopeAt(place, b.p[0], b.p[1], hillAt(place, ...b.p) === floor ? floor + 2 : undefined);
   // Standing on its tail.
   if (s.hover === 'tail' && axes.f[2] > 0.8) {
@@ -76,6 +82,12 @@ export function touch(s: PlaneSpec, body: Body, c: Surfaces, place: PlaceDef, dt
   if (wet && !s.floats) return { body: b, ground: false, crash: 'water' };
   const into = -dot(b.v, n);
   if (into > SOFT_LANDING || dot(axes.u, n) < 0.75 || dot(axes.f, n) < -0.4) return { body: b, ground: false, crash: wet ? 'water' : 'ground' };
+  if (s.rotor) {
+    // It stands where it came down, and turns on the spot only with lift.
+    const ease = Math.exp(-(wet ? 1.2 : 7) * dt);
+    const lifted = add(b.v, n, Math.max(0, into));
+    return { body: { p: [b.p[0], b.p[1], floor + foot], v: [lifted[0] * ease, lifted[1] * ease, Math.max(0, lifted[2])], q: attitude(headingOf(axes), pitchOf(axes) * ease, bankOf(axes) * ease), w: [0, 0, b.w[2] * ease] }, ground: true, crash: null };
+  }
   // On its wheels: level, no sliding sideways, the tail wheel steers.
   const speed = length(b.v);
   const steer = clamp(c.roll + c.yaw, -1, 1) * 1.6 * Math.min(1, speed / 2);

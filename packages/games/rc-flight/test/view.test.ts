@@ -4,6 +4,7 @@ import type { GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import { FIGURES } from '../src/figures';
 import game from '../src/index';
+import { axesOf, headingOf, length } from '../src/math';
 import type { FlightRenderer } from '../src/render3d';
 import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
 import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, HELP_SECONDS, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
@@ -238,6 +239,174 @@ describe('start', () => {
     expect(m.q('overlay-assist')!.textContent).toBe('Help: Helped');
     expect(m.q('pad')!.textContent).toBe('Throttle');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('helicopters and drones', () => {
+  const choose = (m: ReturnType<typeof mount>, plane: string) => {
+    m.q('menu-planes')!.click();
+    m.q('choose-plane')!.querySelector<HTMLInputElement>(`input[value="${plane}"]`)!.click();
+    m.q('menu-back')!.click();
+  };
+  it('stand in a list of their own, as one choice with the aeroplanes', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-planes')!.click();
+    const [wings, rotors] = [m.q('choose-wings')!, m.q('choose-rotors')!];
+    expect([wings, rotors].map((x) => x.querySelector('legend')!.textContent)).toEqual(['Aeroplanes', 'Helicopters and drones']);
+    expect([wings, rotors].map((x) => x.querySelectorAll('input').length)).toEqual([15, 9]);
+    expect(m.q('apart')!.textContent).toContain('never compete');
+    rotors.querySelector<HTMLInputElement>('input[value="crane"]')!.click();
+    expect(m.q('choose-plane')!.querySelectorAll('input:checked')).toHaveLength(1);
+    expect(m.q('about-plane')!.textContent).toContain('crate');
+    expect(m.instance.serialize().plane).toBe('crane');
+    wings.querySelector<HTMLInputElement>('input[value="gyro"]')!.click();
+    expect(m.q('about-plane')!.textContent).toContain('turns freely');
+  });
+  it('tell what help means for them, and have no choice of the elevator', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('coarse') }));
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-options')!.click();
+    expect(m.q('choose-pitch')).not.toBeNull();
+    m.q('menu-back')!.click();
+    choose(m, 'heli');
+    expect(m.q('assist-about')!.textContent).toContain('stands still in the air');
+    m.q('menu-options')!.click();
+    expect(m.q('choose-pitch')).toBeNull();
+    m.q('menu-back')!.click();
+    m.q('start')!.click();
+    expect(m.q('throw')!.textContent).toBe('Take off');
+    expect(m.q('overlay-pitch')).toBeNull();
+    expect(m.q('help')!.textContent).toContain('flies ahead');
+    vi.unstubAllGlobals();
+  });
+  it('fly ahead with the arrow up whatever the elevator does, stop when it is let go, and say what the lever does', () => {
+    for (const invert of [true, false]) {
+      const m = mount();
+      m.instance.newGame({ seed: 4 });
+      m.q('menu-options')!.click();
+      m.q('choose-pitch')!.querySelector<HTMLInputElement>(`input[value="${invert ? 'inverted' : 'normal'}"]`)!.click();
+      m.q('menu-back')!.click();
+      choose(m, 'heli');
+      m.q('start')!.click();
+      m.frames(COUNTDOWN + 2);
+      const from = m.instance.serialize().body;
+      expect(m.q('hud-throttle')!.textContent).toBe('holds its height');
+      m.key('keydown', 'ArrowUp');
+      m.frames(90);
+      const { p, v } = m.instance.serialize().body;
+      // Ahead is where its nose points.
+      const h = headingOf(axesOf(from.q));
+      expect((p[0] - from.p[0]) * Math.cos(h) + (p[1] - from.p[1]) * Math.sin(h)).toBeGreaterThan(4);
+      expect(length(v)).toBeGreaterThan(5);
+      m.key('keyup', 'ArrowUp');
+      m.frames(200);
+      expect(length(m.instance.serialize().body.v)).toBeLessThan(0.5);
+      m.key('keydown', 'w');
+      m.frames(40);
+      expect(m.q('hud-throttle')!.textContent).toBe('climbs');
+      m.key('keyup', 'w');
+      m.key('keydown', 's');
+      m.frames(70);
+      expect(m.q('hud-throttle')!.textContent).toBe('sinks');
+      // Without help the lever is the lift itself.
+      m.key('keyup', 's');
+      m.key('keydown', 'h');
+      m.key('keydown', 'h');
+      m.frames(1);
+      expect(m.instance.serialize().assist).toBe('manual');
+      expect(m.q('hud-throttle')!.textContent).toMatch(/^Throttle \d+|Motor off/);
+    }
+  });
+  const airborne = (plane: string, presses = 0) => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    choose(m, plane);
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 2);
+    for (let i = 0; i < presses; i++) m.key('keydown', 'h');
+    return m;
+  };
+  /** Climbs for a moment in each way there is, lets go, and tells lever and climb a while later. */
+  const WAYS: Readonly<Record<string, (m: ReturnType<typeof mount>) => void>> = {
+    keys: (m) => {
+      m.key('keydown', 'w');
+      m.frames(45);
+      m.key('keyup', 'w');
+    },
+    ...Object.fromEntries(['pointerup', 'pointercancel', 'lostpointercapture'].map((end) => [end, (m: ReturnType<typeof mount>) => {
+      m.pointer('pointerdown', 2, -50, 200);
+      m.pointer('pointermove', 2, -50, 110);
+      m.frames(45);
+      expect(m.instance.serialize().throttle).toBeCloseTo(0.45 + 90 / 170, 6);
+      m.pointer(end, 2, -50, 110);
+    }])),
+    gamepad: (m) => {
+      const pad = { connected: true, axes: [0, -1, 0, 0], buttons: [] };
+      vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+      m.frames(45);
+      pad.axes = [0, 0, 0, 0];
+    }
+  };
+  it.each(Object.entries(WAYS))('hold their height when the lever is let go, in "Steady" and "Helped": %s', (_, climb) => {
+    for (const presses of [0, 1]) {
+      const m = airborne('camdrone', presses);
+      const from = m.instance.serialize();
+      expect(from.assist).toBe(['steady', 'helped'][presses]);
+      climb(m);
+      expect(m.instance.serialize().body.v[2]).toBeGreaterThan(2);
+      m.frames(1);
+      // The lever shows it at once.
+      expect(m.instance.serialize().throttle).toBe(0.45);
+      expect(m.ctx.context.root.querySelector<HTMLElement>('.wp-rcf__lever-fill')!.style.blockSize).toBe('45%');
+      expect(m.q('hud-throttle')!.textContent).toBe('holds its height');
+      m.frames(90);
+      const z = m.instance.serialize().body.p[2];
+      m.frames(300);
+      expect(Math.abs(m.instance.serialize().body.p[2] - z)).toBeLessThan(0.3);
+      vi.unstubAllGlobals();
+    }
+  });
+  it.each(Object.entries(WAYS))('in "Manual", and aeroplanes always, keep the lever where it was left: %s', (_, climb) => {
+    for (const [plane, presses] of [['camdrone', 2], ['trainer', 0], ['tiltrotor', 0]] as const) {
+      const m = airborne(plane, presses);
+      climb(m);
+      m.frames(30);
+      expect(m.instance.serialize().throttle, plane).toBeGreaterThan(0.8);
+      vi.unstubAllGlobals();
+    }
+  });
+  it('begin in the middle when help comes back in flight, also below a thumb that stays down', () => {
+    const m = airborne('camdrone', 2);
+    m.pointer('pointerdown', 2, -50, 200);
+    m.pointer('pointermove', 2, -50, 150);
+    m.frames(5);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'manual' });
+    expect(m.instance.serialize().throttle).toBeGreaterThan(0.7);
+    m.q('help-icon')!.click();
+    m.frames(1);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'steady', throttle: 0.45 });
+    // From there the thumb goes on.
+    m.pointer('pointermove', 2, -50, 99);
+    m.frames(1);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+    // Less help, but still help: nothing jumps below the thumb.
+    m.q('help-icon')!.click();
+    m.frames(1);
+    expect(m.instance.serialize()).toMatchObject({ assist: 'helped' });
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+  });
+  it('have a best stunt flight of their own', () => {
+    const m = mount();
+    m.ctx.preferences.set('best', {});
+    m.instance.newGame({ seed: 4 });
+    m.q('choose-mode')!.querySelector<HTMLInputElement>('input[value="stunt"]')!.click();
+    expect(m.q('menu-best')!.textContent).toBe('Aeroplanes: No stunt flight here yet.');
+    choose(m, 'racedrone');
+    expect(m.q('menu-best')!.textContent).toBe('Helicopters and drones: No stunt flight here yet.');
+    m.q('menu-figures')!.click();
+    expect(m.q('how-rotors')!.textContent).toContain('"Manual"');
   });
 });
 
