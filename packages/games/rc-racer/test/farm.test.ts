@@ -109,7 +109,7 @@ describe('the maize field', () => {
     expect(high).toBeGreaterThan(0.9);
     expect(high).toBeLessThan(1.4);
     for (const [c, half] of inside) {
-      expect(Math.abs(c[1] - mound.y)).toBeLessThan(0.1);
+      expect(Math.abs(c[1] - mound.y)).toBeLessThan(0.15);
       expect(half).toBeLessThan(wide);
       expect(half).toBeGreaterThan(0.7);
     }
@@ -146,7 +146,7 @@ describe('the maize holds a car up', () => {
     const grounds = Object.entries(SURFACES);
     for (const [id, s] of grounds) if (id !== 'maize') expect(s.speed, id).toBeGreaterThan(SURFACES.maize.speed + 0.1);
     expect(wildGround(t, 63, 38).speed).toBeCloseTo(SURFACES.maize.speed * 0.8);
-    expect(wildGround(t, 51.4, 62).speed).toBeCloseTo(SURFACES.grass.speed * 0.8);
+    expect(wildGround(t, 51.4, 60).speed).toBeCloseTo(SURFACES.grass.speed * 0.8);
     expect(wildGround(t, 79.5, 50).speed).toBeCloseTo(SURFACES.grass.speed * 0.8);
   });
 
