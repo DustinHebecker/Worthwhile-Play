@@ -1068,3 +1068,24 @@ vereinzelter Baum im Feld, etc )." And: "sonst sind die änderungen schon viel b
 - **Saves.** `garden-5` and `field-5` stay for saved races (`environments/old/fifth/`). Three hashes over 100 races each on the 25, 5 and 5 layouts before are the same as before this change.
 - **Checked**: 16,800 computer cars put down anywhere on or beside the two roads: one crept on a steep side of a hill for more than a quarter of a minute (the hill is flatter now), none of the last 10,600.
 - **Not checked**: frame rate on real phones; whether the field's lap of nearly a minute feels right; the tree house is unchanged (its second way saves 3.6–5 %) until the owner has driven it.
+
+## 44. R34 as built (2027-01-01): a village in the trees one drives through
+
+Owner, 2027-01-01, after driving the tree house: "Ich würde erwarten, dass man auch in das ein oder andere Haus rein kann/muss. Du hast als Abfahrt weiterhin eine
+Rutsche, aber ich denke die Bewohner eines Baumdorfs haben keine Kinderrutsche. Überlege dir hier etwas anderes, ggf. schrittweise auf niedrigere Ebenen springen oder
+Rampen herrunter fahren. Gerade im Baumhaus bzw. oben fehlen mir noch mehr Details die es belebter aussehen lassen. Vll auch ein flaschenzug-Aufzug? Was haben echte
+Baumdörfer sonst noch ?"
+
+- **Two houses on the road** (`longhouse` in `environments/village.ts`): the longhouse on the village square (hammocks, mats, a drum, a bench with people on it) and the kitchen on the lookout (a hearth on a slab of clay with a pot, shelves, herbs, a table).
+  The road narrows from 3.2 to 2.2 m in their doors. Their roofs turn to glass while they hide the car; windows are open, one looks out over the jungle.
+- **Three leaps instead of the slide**: from the lookout (6.3 m) to terraces at 5.05, 3.85 and 2.45 m, each with a low kick at its edge, then a ramp to the ground. Every terrace is long enough to land on and has its own life: a market stall; a hut, washing and a
+  carpenter's bench; a rack of fish and somebody with a rod.
+- **What real villages in trees have** (looked up: the Korowai in Papua, a village in Costa Rica, the former one in the Hambach forest): hearths on clay, a kitchen for all, rain barrels under the eaves, ladders, hanging walkways between the trees, hoists, hammocks, boxes of herbs. All of that is there, and
+  a look-out above the lookout, strings of lanterns, parrots, baskets of fruit. 21 people sit, work and wave (plain figures in shirts and straw hats, of no particular people).
+- **Things on ropes** (`Makeshift.rides`, `createRides`): a hoist with a pulley and a counterweight right of the ramp, a basket on a line between square and great tree, somebody who rides down a line to the camp. Drawn by the race clock, outside the rules; with reduced motion they hang still.
+  The hoist does not carry cars: one would have to wait for it.
+- **Other ways**: over a bare log past the lookout to the first terrace (saves 0.7 s, 1.2 %); from the second terrace down a narrow ramp over the river and through a hollow tree (1.8 s, 3.0 %; before 2.2–2.7 s). Tamed like those of §43.
+- **New shapes** (`gfx/village.ts`): `person`, `sitter`, `hammock`, `parrot`.
+- **Measured**: lap 342 m, 54–65 s; light graphics 81,000–144,000 triangles at eighteen places of the lap. 5,000 computer cars put down anywhere: nobody stuck. Four long drives with a clumsy driver: none stands.
+- **Saves**: `tree-house-5` stays for saved races; the three hashes over 100 races on the 35 older layouts are the same.
+- **Not checked**: frame rate on real phones; whether the third leap, in a bend, is easy enough on a touch screen.
