@@ -15,6 +15,7 @@ import { climbOf } from './hover';
 import { airOf, DT, HZ, stalled, type Sticks } from './physics';
 import { overWater, pilotAt, windAt } from './place';
 import { planeOf } from './planes';
+import { helpPicture } from './preview';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
 import { circle, COUNTDOWN, deviceOf, endFlight, type FlightState, gearOf, hasCourse, hasFinished, heightOf, isValidState, launch, lying, newFlight, nextGate, offTarget, onTarget, placeOf, ranking, START_THROTTLE, step, STUNT_TICKS, surfacesOf, switched, timeOf, withAssist, withGear } from './rules';
@@ -40,6 +41,8 @@ export const RESUME_SECONDS = 3;
 
 /** After the last gate: first only the news, then the results, while the aircraft circles over the field. */
 export const BANNER_SECONDS = 1.6;
+/** So long the new help level is written over the picture, s. */
+export const HELP_SECONDS = 3;
 export const CIRCLE_SECONDS = 25;
 /** How long a recognised figure stands in the picture. */
 export const FIGURE_SECONDS = 4;
@@ -97,6 +100,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let touch = coarse();
   /** The player has left the full screen during this flight. */
   let small = false;
+  /** When help was last changed, in ticks of the flight. */
+  let helpFrom: number | null = null;
   let soundLevel: SoundLevel = pref('sound', SOUND_LEVELS, 'normal');
   /** What M brings back. */
   let louder: SoundLevel = soundLevel === 'off' ? 'normal' : soundLevel;
@@ -144,10 +149,11 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const live = h('div', { class: 'wp-rcf__live', 'aria-live': 'polite', 'data-testid': 'live' });
   const chip = (id: string) => h('span', { 'data-testid': `hud-${id}` });
   const [speedEl, heightEl, throttleEl, gateEl, clockEl, noticeEl] = [chip('speed'), chip('height'), chip('throttle'), chip('gate'), chip('clock'), chip('notice')];
+  const helpEl = chip('help');
   const [placeEl, pointsEl] = [chip('place'), chip('points')];
   noticeEl.classList.add('wp-rcf__notice');
   const figureEl = h('div', { class: 'wp-rcf__figure', 'data-testid': 'figure', hidden: true });
-  const hud = h('div', { class: 'wp-rcf__hud' }, placeEl, gateEl, pointsEl, clockEl, speedEl, heightEl, throttleEl, noticeEl);
+  const hud = h('div', { class: 'wp-rcf__hud' }, placeEl, gateEl, pointsEl, clockEl, speedEl, heightEl, throttleEl, helpEl, noticeEl);
   const tankEl = chip('tank');
   const gearEl = chip('gear');
   throttleEl.after(tankEl, gearEl);
@@ -213,6 +219,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   pad.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  const helpName = () => t('button.assist', { name: t(`assist.${state.assist}`) });
   const button = (testid: string, label: string, run: () => void, cls = 'wp-rcf__tool') => {
     const b = h('button', { type: 'button', class: cls, 'data-testid': testid }, label);
     b.addEventListener('click', run);
@@ -240,7 +247,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     else full.enter();
   });
   const viewIcon = icon('camera-icon', '◉', t('button.view', { name: t(`camera.${camera}`) }), () => cameraBtn.click());
-  overlay.before(h('div', { class: 'wp-rcf__icons' }, pauseIcon, viewIcon, fullIcon));
+  const helpIcon = icon('help-icon', '', helpName(), () => helpBtn.click());
+  overlay.before(h('div', { class: 'wp-rcf__icons' }, pauseIcon, helpIcon, viewIcon, fullIcon));
   const setSound = (next: SoundLevel) => {
     soundLevel = next;
     if (next !== 'off') louder = next;
@@ -259,7 +267,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     setup = withHelp(setup.mode === state.mode ? setup : { ...setup, mode: state.mode }, state.assist);
     context.preferences?.set('setup', setup);
     context.requestSave();
-    announce(live, t('button.assist', { name: t(`assist.${state.assist}`) }));
+    helpFrom = state.tick;
+    announce(live, helpName());
     renderAll();
   };
   /** What the aircraft's own button does now; nothing while the clock stands. */
@@ -289,7 +298,6 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     renderHud();
     stage.focus({ preventScroll: true });
   }
-  const helpName = () => t('button.assist', { name: t(`assist.${state.assist}`) });
   const helpBtn = button('assist', '', nextHelp);
   const setPitch = (v: boolean) => {
     inverted = v;
@@ -485,6 +493,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (fresh) put(figureEl, figureText(latest));
     if (gate) put(gateEl, t('hud.gate', { gate: state.gates.length + 1, count, far: Math.round(length(sub(gate.p, state.body.p))) }));
     if (hasCourse(state)) put(clockEl, t('hud.time', { time: formatTime(hasFinished(state) ? timeOf(state) : state.clock) }));
+    // What the button has just changed is written out for a moment.
+    helpEl.hidden = helpFrom === null || state.phase === 'finished' || state.tick < helpFrom || state.tick - helpFrom > HELP_SECONDS * HZ;
+    if (!helpEl.hidden) put(helpEl, helpName());
     const text = notice();
     put(noticeEl, text);
     noticeEl.hidden = !text;
@@ -500,6 +511,10 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     qualityBtn.textContent = t('button.quality', { name: t(`quality.${quality}`) });
     soundBtn.textContent = t('button.sound', { name: t(`sound.${soundLevel}`) });
     pauseIcon.hidden = !canPause() || paused;
+    helpIcon.hidden = helpBtn.hidden;
+    helpIcon.setAttribute('aria-label', helpName());
+    helpIcon.title = helpName();
+    helpIcon.replaceChildren(helpPicture(state.assist));
   };
   let overlayKey = '';
   const upright = () => touch && stage.clientHeight > stage.clientWidth;

@@ -4,6 +4,7 @@ import type { FigureKind } from './figures';
 import { groundColour } from './gfx/scenery';
 import { add, clamp, length, scale, sub, type Vec3 } from './math';
 import { axesAt, hillAt, type PlaceDef, type Thing } from './place';
+import type { Assist } from './physics';
 import type { PlaneSpec } from './planes';
 import { acrossOf, boundOf, leaned, moved } from './solids';
 
@@ -243,5 +244,13 @@ export function figurePicture(kind: FigureKind): SVGSVGElement {
   const back = kind === 'upturn' || kind === 'downturn';
   const [x, y] = kind === 'upturn' ? [6, 12] : kind === 'downturn' ? [6, 42] : [kind === 'deck' ? 82 : 94, kind === 'deck' ? 38 : kind === 'loop' ? 40 : kind === 'outside' ? 12 : kind === 'low' ? 19 : kind === 'passage' ? 32 : 28];
   svg.append(el('path', { d: WAYS[kind], stroke: 'currentColor', 'stroke-width': 2.2, fill: 'none', 'stroke-linecap': 'round' }), el('path', { d: back ? `M${x - 3} ${y}l8 -4.5v9Z` : `M${x + 3} ${y}l-8 -4.5v9Z`, fill: 'currentColor' }));
+  return svg;
+}
+
+/** The sign on the button for help: a control stick above two dots. As many are filled as there is help: two, one, none. */
+export function helpPicture(assist: Assist): SVGSVGElement {
+  const svg = el('svg', { viewBox: '0 0 24 24', width: 28, height: 28, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }) as SVGSVGElement;
+  const filled = { steady: 2, helped: 1, manual: 0 }[assist];
+  svg.append(el('circle', { cx: 12, cy: 4.6, r: 2.8, fill: 'currentColor', stroke: 'none' }), el('path', { d: 'M12 7v6M5.5 14.5q6.5-3 13 0' }), ...[0, 1].map((k) => el('circle', { cx: 8.2 + k * 7.6, cy: 19.6, r: 2.3, 'stroke-width': 1.6, ...(k < filled ? { fill: 'currentColor' } : {}) })));
   return svg;
 }
