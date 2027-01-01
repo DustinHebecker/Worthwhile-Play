@@ -179,6 +179,25 @@ export function spiked(ground: SurfaceSpec, b: CarBoost): SurfaceSpec {
 
 export const airborne = (b: CarBoost): boolean => b.z > 0;
 
+/** So far the wheels hang down on their springs: up to here above the ground a car still drives and steers, m. */
+const SPRINGS = 0.05;
+/** In the air for good: on the land a car skips over every bump, and that is not flying. */
+export const aloft = (b: CarBoost, land: boolean): boolean => b.z > (land ? SPRINGS : 0);
+
+/**
+ * The same on the land: the ground rises and falls all the time, and a car leaves it wherever it falls away faster than a thrown thing
+ * would. `drop`: how much lower the ground is than a tick ago, `climb`: how fast the car was going up (or down) with it, m/s.
+ */
+export function rideLand(b: CarBoost, dt: number, drop: number, climb: number): CarBoost {
+  let { z, vz } = b;
+  // On the ground it has the ground's own speed upwards, unless something throws it up.
+  if (z <= 0 && vz <= 0) [z, vz] = [0, climb];
+  vz -= GRAVITY * dt;
+  z += drop + vz * dt;
+  if (z <= 0) [z, vz] = [0, 0];
+  return { ...tickBoost({ ...b, z: 0, vz: 0 }, dt), z, vz };
+}
+
 /** The ground falling away by more than this within one tick leaves a car in the air (a table edge, not a slope), m. */
 export const EDGE_DROP = 0.05;
 

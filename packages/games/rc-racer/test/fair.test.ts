@@ -1,11 +1,14 @@
 /** Found by the orchestrator, 2026-12-28: a lap of 11 s by driving backwards into the end of a short cut, and a car set down beside the road for ever. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SKILLS } from '../src/ai';
 import { NO_INPUT, type DriveInput } from '../src/physics';
 import { whereIs } from '../src/mishap';
 import { isValidState, RACE_TRACK_IDS, step, trackById, type RaceState } from '../src/rules';
 import { nearestSample, trackOn, windowOf, type CompiledTrack } from '../src/track';
 import { reference, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const pose = (t: CompiledTrack, i: number, off = 0, turn = 0) => {
   const [c, g] = [t.centre[i]!, t.tangent[i]!];

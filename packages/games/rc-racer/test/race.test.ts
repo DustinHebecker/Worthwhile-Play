@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { autopilot, SKILLS } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { collideCars, DT, moveAll, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, cruise, gridSlot, hasFinished, isValidState, MAX_LANE, migrateState, newRace, playerPlace, progress, RACE_TRACK_IDS, standings, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { nearestSample } from '../src/track';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const body = (o: Partial<CarBody>): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...o });
 const toGo = (s: RaceState): RaceState => {
@@ -238,7 +241,7 @@ describe('migrateState', () => {
     expect(r1.centre[16]![0]).toBeCloseTo(now.centre[0]![0], 9);
     expect(r1.centre[16]![1]).toBeCloseTo(now.centre[0]![1], 9);
     expect(r1.start.x).toBeLessThan(now.start.x - 1.5);
-    expect(RACE_TRACK_IDS).toEqual(['kids-room-4', 'garden-4', 'bathroom-4', 'building-site-4', 'street-4', 'attic-4', 'field-4', 'factory-4', 'tree-house-4', 'car-park-4', 'skate-park-4', 'kitchen-4']);
+    expect(RACE_TRACK_IDS).toEqual(['kids-room-4', 'garden-5', 'bathroom-4', 'building-site-4', 'street-4', 'attic-4', 'field-5', 'factory-4', 'tree-house-5', 'car-park-5', 'skate-park-5', 'kitchen-4']);
     expect(newRace({ seed: 1, track: 'kids-room-1-r1' }).track).toBe('kids-room-4');
   });
 

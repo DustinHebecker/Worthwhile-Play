@@ -6,7 +6,8 @@
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three';
 import type { BorderItem, Carrier, Deck, Environment, Makeshift } from '../environments';
 import { sampleOf, type Pos } from '../plan';
-import { besideAt, divider, LANES, levelAt, swayAt, type CompiledTrack, type Vec2 } from '../track';
+import { groundZ } from '../land';
+import { besideAt, divider, laid, LANES, levelAt, swayAt, type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch, softBox } from '@wp/scene3d/batch';
 import { pile, put, shade } from './props';
 import { hash } from '@wp/scene3d/textures';
@@ -158,7 +159,13 @@ function clearBelow(track: CompiledTrack, i: number, x: number, y: number): bool
 const UNDER = -0.004;
 
 /** The driving surface between two samples on its carrier; `lift` is a jump ramp's own height above the profile. */
-function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck: Omit<Deck, 'from' | 'to'>, lift: (i: number) => number = () => 0, above = 0.004): void {
+/** Where the pieces of a long deck go (the batch of the square they lie in), and how many samples one is long. */
+interface Spread {
+  readonly to?: (x: number, y: number) => Batch;
+  readonly stride: number;
+}
+
+function addDeck(whole: Batch, track: CompiledTrack, from: number, to: number, deck: Omit<Deck, 'from' | 'to'>, lift: (i: number) => number = () => 0, above = 0.004, spread?: Spread): void {
   const m = track.centre.length;
   const road = (j: number) => track.half[((j % m) + m) % m] as number;
   const ledge = deck.ledge ?? LEDGE;
@@ -167,57 +174,72 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
   const panel = deck.panel ?? (books ? 5 : 12);
   const thick = deck.thick ?? (books ? 0.045 : 0.035);
   const z = (j: number, off: number) => levelAt(track, j, off) + lift(j) + above;
+  const stride = Math.min(spread?.stride ?? 1, panel);
+  let done = from;
   for (let i = from; i < to; i++) {
+    const c = track.centre[((i % m) + m) % m] as Vec2;
+    const b = spread?.to?.(c[0], c[1]) ?? whole;
     // Boards end where the road breaks off; there is nothing upright to see.
-    if (deck.under !== 'solid' && Math.abs((track.height[(i + 1) % m] as number) - (track.height[i % m] as number)) > 0.25) continue;
-    const n = Math.floor((i - from) / panel);
-    const seam = (i - from) % panel === 0;
-    const corner = (j: number, off: number, down = 0, out = 0) => {
-      const p = across(track, j, off + Math.sign(off) * out);
-      return [p[0], z(j, off) - down, -p[1]] as const;
-    };
-    const colour = books ? (COVERS[Math.floor(hash(n, 21, 5) * COVERS.length)] as number) : deck.colour;
-    const tone = () => (seam ? 0.72 : books ? 1 : 0.92 + 0.12 * hash(n, 22, 3));
-    // In strips, so that a bank bends where the road ends and the ledge begins, and a gutter is round.
-    const strips = curved ? [1, 0.86, 0.7, 0.5, 0.25, 0, -0.25, -0.5, -0.7, -0.86, -1] : [1, 0, -1];
-    const offs = (j: number) => [road(j) + ledge, ...strips.map((f) => f * road(j)), -road(j) - ledge];
-    const [here, next] = [offs(i), offs(i + 1)];
-    const [half, half1] = [road(i) + ledge, road(i + 1) + ledge];
-    for (let k = 0; k + 1 < here.length; k++) {
-      const [a, c, d, e] = [corner(i, here[k] as number), corner(i, here[k + 1] as number), corner(i + 1, next[k] as number), corner(i + 1, next[k + 1] as number)];
-      b.tris([...a, ...c, ...d, ...d, ...c, ...e], books ? 'plain' : deck.look, colour, tone);
+    if (deck.under !== 'solid' && Math.abs((track.height[(i + 1) % m] as number) - (track.height[i % m] as number)) > 0.25) {
+      done = i + 1;
+      continue;
     }
-    // The underside is seen from below where a road runs under it.
-    // It follows the surface: from edge to edge it would lie across a gutter like a lid.
-    const below = curved ? here.map((_, k) => k) : [0, here.length - 1];
-    if (deck.under !== 'solid' && !books)
-      for (let n = 0; n + 1 < below.length; n++) {
-        const [k, l] = [below[n] as number, below[n + 1] as number];
-        const [a, c, d, e] = [corner(i, here[k] as number, thick), corner(i, here[l] as number, thick), corner(i + 1, next[k] as number, thick), corner(i + 1, next[l] as number, thick)];
-        b.tris([...a, ...d, ...c, ...c, ...d, ...e], 'plain', shade(deck.colour, 0.55));
+    // Where it runs smoothly a longer piece will do.
+    const pitted = track.dents?.some((d) => Math.abs(d.sample - (i % m)) < d.r * 10 + 4);
+    let e = i + 1;
+    while (!pitted && e < to && e - i < stride && Math.abs((track.height[(e + 1) % m] as number) - (track.height[e % m] as number)) < 0.12) e++;
+    const half = road(i) + ledge;
+    if (i === done) {
+      done = e;
+      const n = Math.floor((i - from) / panel);
+      const seam = stride < panel && (i - from) % panel === 0;
+      const corner = (j: number, off: number, down = 0, out = 0) => {
+        const p = across(track, j, off + Math.sign(off) * out);
+        return [p[0], z(j, off) - down, -p[1]] as const;
+      };
+      const colour = books ? (COVERS[Math.floor(hash(n, 21, 5) * COVERS.length)] as number) : deck.colour;
+      const tone = () => (seam ? 0.72 : books ? 1 : 0.92 + 0.12 * hash(n, 22, 3));
+      // In strips, so that a bank bends where the road ends and the ledge begins, and a gutter is round.
+      const strips = curved || pitted ? [1, 0.86, 0.7, 0.5, 0.25, 0, -0.25, -0.5, -0.7, -0.86, -1] : [1, 0, -1];
+      const offs = (j: number) => [road(j) + ledge, ...strips.map((f) => f * road(j)), -road(j) - ledge];
+      const [here, next] = [offs(i), offs(e)];
+      const half1 = road(e) + ledge;
+      for (let k = 0; k + 1 < here.length; k++) {
+        const [a, c, d, f] = [corner(i, here[k] as number), corner(i, here[k + 1] as number), corner(e, next[k] as number), corner(e, next[k + 1] as number)];
+        b.tris([...a, ...c, ...d, ...d, ...c, ...f], books ? 'plain' : deck.look, colour, tone);
       }
-    for (const side of [1, -1]) {
-      const [s, s1] = [side * half, side * half1];
-      // Solid ground (a heap) slopes down to the floor beside the road; anything else has the edge of a board.
-      const solid = deck.under === 'solid';
-      const [p, q] = [corner(i, s), corner(i + 1, s1)];
-      const [u, v] = solid ? [corner(i, s, z(i, s), z(i, s) * 0.6), corner(i + 1, s1, z(i + 1, s1), z(i + 1, s1) * 0.6)] : [corner(i, s, thick), corner(i + 1, s1, thick)];
-      b.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], solid ? deck.look : 'plain', solid ? shade(deck.colour, 0.92) : books ? 0xf3ecd9 : shade(deck.colour, 0.8));
+      // The underside is seen from below where a road runs under it.
+      // It follows the surface: from edge to edge it would lie across a gutter like a lid.
+      const below = curved ? here.map((_, k) => k) : [0, here.length - 1];
+      if (deck.under !== 'solid' && !books)
+        for (let n = 0; n + 1 < below.length; n++) {
+          const [k, l] = [below[n] as number, below[n + 1] as number];
+          const [a, c, d, f] = [corner(i, here[k] as number, thick), corner(i, here[l] as number, thick), corner(e, next[k] as number, thick), corner(e, next[l] as number, thick)];
+          b.tris([...a, ...d, ...c, ...c, ...d, ...f], 'plain', shade(deck.colour, 0.55));
+        }
+      for (const side of [1, -1]) {
+        const [s, s1] = [side * half, side * half1];
+        // Solid ground (a heap) slopes down to the floor beside the road; anything else has the edge of a board.
+        const solid = deck.under === 'solid';
+        const [p, q] = [corner(i, s), corner(e, s1)];
+        const [u, v] = solid ? [corner(i, s, z(i, s), z(i, s) * 0.6), corner(e, s1, z(e, s1), z(e, s1) * 0.6)] : [corner(i, s, thick), corner(e, s1, thick)];
+        b.tris([...p, ...q, ...u, ...u, ...q, ...v, ...p, ...u, ...q, ...u, ...v, ...q], solid ? deck.look : 'plain', solid ? shade(deck.colour, 0.92) : books ? 0xf3ecd9 : shade(deck.colour, 0.8));
+      }
+      if (deck.rail !== undefined)
+        for (const s of [1, -1]) {
+          if ((s > 0 ? track.openLeft : track.openRight)[i % m] || (s > 0 ? track.cutLeft : track.cutRight)[i % m]) continue;
+          const at = (j: number, up: number, o = 0) => {
+            const edge = (road(j) + 0.03) * s;
+            const p = across(track, j, edge + o * s);
+            return [p[0], z(j, edge) + up, -p[1]] as const;
+          };
+          const high = deck.railHeight ?? 0.14;
+          const [p, q, u, v] = [at(i, high), at(e, high), at(i, 0), at(e, 0)];
+          const [r, t] = [at(i, high, 0.05), at(e, high, 0.05)];
+          const [w, x] = [at(i, -0.02, 0.05), at(e, -0.02, 0.05)];
+          for (const [e0, e1, f0, f1] of [[p, q, u, v], [p, q, r, t], [r, t, w, x]] as const) b.tris([...e0, ...e1, ...f0, ...f0, ...e1, ...f1, ...e0, ...f0, ...e1, ...f0, ...f1, ...e1], deck.railLook ?? 'gloss', deck.rail, () => ((i - from) % 8 < 4 ? 1 : 0.86));
+        }
     }
-    if (deck.rail !== undefined)
-      for (const s of [1, -1]) {
-        if ((s > 0 ? track.openLeft : track.openRight)[i % m] || (s > 0 ? track.cutLeft : track.cutRight)[i % m]) continue;
-        const at = (j: number, up: number, o = 0) => {
-          const edge = (road(j) + 0.03) * s;
-          const p = across(track, j, edge + o * s);
-          return [p[0], z(j, edge) + up, -p[1]] as const;
-        };
-        const high = deck.railHeight ?? 0.14;
-        const [p, q, u, v] = [at(i, high), at(i + 1, high), at(i, 0), at(i + 1, 0)];
-        const [r, t] = [at(i, high, 0.05), at(i + 1, high, 0.05)];
-        const [w, x] = [at(i, -0.02, 0.05), at(i + 1, -0.02, 0.05)];
-        for (const [e0, e1, f0, f1] of [[p, q, u, v], [p, q, r, t], [r, t, w, x]] as const) b.tris([...e0, ...e1, ...f0, ...f0, ...e1, ...f1, ...e0, ...f0, ...e1, ...f0, ...f1, ...e1], deck.railLook ?? 'gloss', deck.rail, () => ((i - from) % 8 < 4 ? 1 : 0.86));
-      }
     // Ropes: posts now and then, two ropes that hang a little between them.
     if (deck.rope !== undefined && (i - from) % 3 === 0)
       for (const s of [1, -1]) {
@@ -243,7 +265,8 @@ function addDeck(b: Batch, track: CompiledTrack, from: number, to: number, deck:
           for (const x of [-1, 1]) {
             const foot = across(track, i, x * (half - 0.14));
             // Turned by a quarter, x runs to the left of the road.
-            if (clearBelow(track, i, foot[0], foot[1])) b.add(softBox(0.14, low, 0.14, 0.012), deck.postLook ?? 'wood', deck.post ?? shade(deck.colour, 0.75), { at: [x * (half - 0.14), low / 2, 0] });
+            const floor = track.ground ? groundZ(track.ground, foot[0], foot[1]) - 0.1 : 0;
+            if (low - floor > 0.05 && clearBelow(track, i, foot[0], foot[1])) b.add(softBox(0.14, low - floor, 0.14, 0.012), deck.postLook ?? 'wood', deck.post ?? shade(deck.colour, 0.75), { at: [x * (half - 0.14), (low + floor) / 2, 0] });
           }
       });
     }
@@ -259,9 +282,9 @@ export interface Glass {
   readonly sway?: { readonly period: number; readonly rise: (x: number, y: number) => number };
 }
 
-/** What moves the deck that begins at this sample, if it is a hanging bridge. */
-function hanging(track: CompiledTrack, from: number): Pick<Glass, 'sway'> {
-  const s = track.sways.find((o) => Math.abs(o.from - from) < 12);
+/** What moves the deck on this stretch, if it is a hanging bridge. */
+function hanging(track: CompiledTrack, from: number, to: number): Pick<Glass, 'sway'> {
+  const s = track.sways.find((o) => o.from > from - 12 && o.from < to);
   if (!s) return {};
   const quarter = s.period / 4;
   return {
@@ -275,7 +298,7 @@ function hanging(track: CompiledTrack, from: number): Pick<Glass, 'sway'> {
   };
 }
 
-function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, end = track.centre.length, above?: number): Glass[] {
+function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, end = track.centre.length, above?: number, spread?: Spread): Glass[] {
   const m = track.centre.length;
   const board = make.board ?? { look: 'wood', colour: 0xc79a63 };
   const preset: Readonly<Record<Carrier, Omit<Deck, 'from' | 'to'> | null>> = { books: { look: 'plain', colour: 0, under: 'books' }, board: { ...board, under: 'posts' }, none: null };
@@ -285,8 +308,9 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
   });
   const deckOf = (i: number) => {
     const d = decks.find((o) => (i >= o.from && i < o.to) || i + m < o.to);
-    if (d) return d;
-    if (Math.max(track.height[i % m] as number, track.height[(i + 1) % m] as number) <= RAISED) return null;
+    if (d && !(track.ground && laid(track, i))) return d;
+    // On the land the road lies in the ground; only a bridge needs something to stand on.
+    if (track.ground ? laid(track, i) : Math.max(track.height[i % m] as number, track.height[(i + 1) % m] as number) <= RAISED) return null;
     return preset[make.raised?.find((r) => i >= r.from && i < r.to)?.by ?? 'board'];
   };
   const glass: Glass[] = [];
@@ -300,11 +324,11 @@ function addRaised(b: Batch, track: CompiledTrack, make: Makeshift, start = 0, e
     while (j < end && !track.pit[j] && deckOf(j) === deck) j++;
     if (deck.glass) {
       const batch = new Batch();
-      addDeck(batch, track, i, j, deck, undefined, above);
+      addDeck(batch, track, i, j, deck, undefined, above, spread && { stride: spread.stride });
       const c = track.centre.slice(i, j + 1);
       const half = Math.max(...track.half.slice(i, j + 1));
-      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05, ...hanging(track, i) });
-    } else addDeck(b, track, i, j, deck, undefined, above);
+      glass.push({ batch, rect: [Math.min(...c.map((p) => p[0])) - half, Math.min(...c.map((p) => p[1])) - half, Math.max(...c.map((p) => p[0])) + half, Math.max(...c.map((p) => p[1])) + half], clearance: Math.min(...track.height.slice(i, j)) - 0.05, ...hanging(track, i, j) });
+    } else addDeck(b, track, i, j, deck, undefined, above, spread);
     i = j;
   }
   // Jump ramps: the same, rising to their edge, with a bright strip of tape along it.
@@ -382,13 +406,13 @@ function addLines(b: Batch, track: CompiledTrack, colour: number): void {
   const stroke = (i: number, off: number) => {
     const at = (j: number, o: number) => {
       const p = across(track, j, o);
-      return [p[0], 0.0046, -p[1]] as const;
+      return [p[0], track.ground ? levelAt(track, j, o) + 0.016 : 0.0046, -p[1]] as const;
     };
     const [p, q, u, v] = [at(i, off + 0.03), at(i, off - 0.03), at(i + 1, off + 0.03), at(i + 1, off - 0.03)];
     pos.push(...p, ...q, ...u, ...u, ...q, ...v);
   };
   for (let i = 0; i < m; i++) {
-    if (Math.max(track.height[i] as number, track.height[(i + 1) % m] as number) > 0.001 || track.pit[i] || track.cutLeft[i] || track.cutRight[i]) continue;
+    if ((track.ground ? !laid(track, i) : Math.max(track.height[i] as number, track.height[(i + 1) % m] as number) > 0.001) || track.pit[i] || track.cutLeft[i] || track.cutRight[i]) continue;
     if (i % 12 < 6) stroke(i, 0);
     const h = track.half[i] as number;
     if (track.openLeft[i]) stroke(i, h - 0.08);
@@ -435,7 +459,9 @@ export function addLoop(b: Batch, track: CompiledTrack, l: CompiledTrack['loops'
 
 /** Two posts, a string between them with paper pennants, and a start line of short pieces of tape. */
 function addStart(b: Batch, track: CompiledTrack, make: Makeshift): void {
-  const g = track.gates[0];
+  // On the land its gate reaches far beside the road: the line does not.
+  const [l, r] = [track.left[0] as Vec2, track.right[0] as Vec2];
+  const g = track.ground ? { ax: l[0], ay: l[1], bx: r[0], by: r[1] } : track.gates[0];
   const t = track.tangent[0];
   if (!g || !t) return;
   const at = (u: number, off = 0): Vec2 => [g.ax + (g.bx - g.ax) * u + t[0] * off, g.ay + (g.by - g.ay) * u + t[1] * off];
@@ -446,13 +472,13 @@ function addStart(b: Batch, track: CompiledTrack, make: Makeshift): void {
       if ((i + row) % 2) continue;
       const s = wide / n;
       const c = at((i + 0.5) / n, (row - 0.5) * s * 1.02);
-      b.within({ at: [c[0], (track.height[0] as number) + 0.003, -c[1]], turn: [0, Math.atan2(t[1], t[0]) + (hash(i, row, 31) - 0.5) * 0.14, 0] }, () => b.add(new BoxGeometry(s * 0.96, 0.002, s * 0.98), 'plain', make.mark));
+      b.within({ at: [c[0], (track.ground ? groundZ(track.ground, c[0], c[1]) + 0.016 : (track.height[0] as number) + 0.003), -c[1]], turn: [0, Math.atan2(t[1], t[0]) + (hash(i, row, 31) - 0.5) * 0.14, 0] }, () => b.add(new BoxGeometry(s * 0.96, 0.002, s * 0.98), 'plain', make.mark));
     }
   const reach = 0.2 / wide;
   const [p, q] = [at(-reach), at(1 + reach)];
   const base = track.height[0] as number;
   const h = make.post.h;
-  [p, q].forEach((o, i) => b.within({ at: [o[0], base, -o[1]], turn: [0, i * 1.3, 0] }, () => put(b, { ...make.post, x: 0, y: 0 }, 40 + i)));
+  [p, q].forEach((o, i) => b.within({ at: [o[0], track.ground ? groundZ(track.ground, o[0], o[1]) : base, -o[1]], turn: [0, i * 1.3, 0] }, () => put(b, { ...make.post, x: 0, y: 0 }, 40 + i)));
   const string = (u: number) => base + h * 0.96 - 0.16 * 4 * u * (1 - u);
   const on = (u: number): readonly [number, number, number] => [p[0] + (q[0] - p[0]) * u, string(u), -(p[1] + (q[1] - p[1]) * u)];
   const flags = Math.round((wide + 0.4) / 0.2);
@@ -472,11 +498,13 @@ function addStart(b: Batch, track: CompiledTrack, make: Makeshift): void {
 const BLOCK = 6;
 
 /** Everything of the track itself. `block` gives the batch for things in a square of the place, `wet` takes running water (default: all in one). */
-export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: Makeshift }, track: CompiledTrack, fine = true, block: () => Batch = () => b, wet: Batch = b): Glass[] {
+export function addMakeshift(b: Batch, env: Environment & { readonly makeshift: Makeshift }, track: CompiledTrack, fine = true, block: () => Batch = () => b, wet: Batch = b, square?: (x: number, y: number) => Batch): Glass[] {
   const make = env.makeshift;
-  const glass = addRaised(b, track, make);
+  // On the land a deck goes into the squares it crosses, in longer pieces.
+  const spread: Spread | undefined = square && { to: square, stride: fine ? 2 : 4 };
+  const glass = addRaised(b, track, make, undefined, undefined, undefined, spread);
   const ways = track.ways.map((w, k) => ({ track: w.track, make: { ...make, decks: [], bare: [], ...make.ways?.[k] }, from: w.from, to: w.to }));
-  for (const w of ways) glass.push(...addRaised(b, w.track, w.make, w.from, w.to, UNDER));
+  for (const w of ways) glass.push(...addRaised(b, w.track, w.make, w.from, w.to, UNDER, spread));
   for (let i = 0; i * BLOCK < env.area.w; i++)
     for (let j = 0; j * BLOCK < env.area.d; j++) {
       const here = (x: number, y: number) => Math.floor(x / BLOCK) === i && Math.floor(y / BLOCK) === j;

@@ -1,5 +1,4 @@
 import { layTrack } from '../plan';
-import type { Vec2 } from '../track';
 import { beam, legs, row } from './things';
 import type { BorderItem, Environment, Prop } from './types';
 
@@ -72,7 +71,6 @@ const quarter = (x: number, y: number, wide: number, colour: number): Prop[] => 
   { shape: 'box', x: x + 1.8, y, w: 0.8, d: wide, h: 1.14, colour: 0x8f9599, look: 'concrete' },
   { shape: 'cylinder', axis: 'y', x: x + 1.42, y, z: 1.12, w: 0.07, d: wide, h: 0.07, colour: 0xd9dee2, look: 'metal' }
 ];
-const bumps = (xs: readonly number[]): [Vec2, number][] => xs.flatMap((x): [Vec2, number][] => [[[x + 0.7, 8], 0], [[x, 8], 0.16], [[x - 0.7, 8], 0]]);
 
 export const SKATE_PARK: Environment = {
   id: 'skate-park',
@@ -86,12 +84,19 @@ export const SKATE_PARK: Environment = {
   backdrop: 'houses',
   tracks: [
     layTrack({
-      id: 'skate-park-4',
+      id: 'skate-park-5',
       width: 3,
       gates: 44,
       pace: 0.95,
       base: 'floor',
       layered: true,
+      // Poured concrete between mounds of grass: waves, leaning bends, a hollow under the deck.
+      land: {
+        w: 36,
+        d: 27,
+        roll: [{ size: 8, high: 0.12, seed: 12 }],
+        hills: [{ at: [3, 18], rx: 5, ry: 6, high: 1.2 }, { at: [18, 19.6], rx: 7, ry: 2.4, high: 0.7 }, { at: [34.5, 20], rx: 3.5, ry: 6, high: 1.1 }, { at: [24.6, 10.5], rx: 5, ry: 2.4, high: 0.6 }, { at: [17, 5.5], rx: 9, ry: 1.8, high: 0.5 }]
+      },
       start: [9.6, 3],
       corners: [
         [33, 3, 2.4],
@@ -108,7 +113,12 @@ export const SKATE_PARK: Environment = {
         [3.4, 3, 2.2]
       ],
       widths: [[[9.6, 3], 3], [[16, 3], 2.4], [[24, 3], 2.4], [[28, 3], 3], [[33, 8], 2.8], [[26, 13], 2.6], [[14, 13], 2.4], [[8, 17], 2.6], [[15, 22.6], 4], [[24, 22.6], 4], [[29, 17], 2.6], [[24, 8], 2.8], [[17, 16.6], 2.8], [[8, 8], 2.8]],
-      heights: [[[33, 5.6], 0], [[33, 11], DECK], [[23.4, 13], DECK], [[23.4, 13], LOW], [[8, 14.6], LOW], [[8, 19], 0.7], [[10.4, 22.6], 0.5], [[13.8, 22.6], 0.05], [[26, 22.6], 0], ...bumps([25.6, 23.8]), [[18, 16.6], 0], [[16.8, 16.6], 0.36], [[16.8, 16.6], 0], ...bumps([10.4, 8.8, 7.2])],
+      heights: [[[33, 5.6], 0], [[33, 11], DECK], [[23.4, 13], DECK], [[23.4, 13], LOW], [[8, 14.6], LOW], [[8, 19], 0.7], [[10.4, 22.6], 0.5], [[13.8, 22.6], 0.05], [[26, 22.6], 0], [[29, 19], 0], [[29, 15.6], 0.5], [[29, 12], -0.25], [[28, 8.3], 0], [[20, 10.6], 0], [[20, 13.4], -0.5], [[17.6, 16.6], -0.35], [[14, 13.4], -0.45], [[14, 10.4], 0]],
+      bridges: [[[33, 5.6], [27, 22.6], 'heights']],
+      // A pump track of waves, each a little higher; a box to jump off; waves in the deck.
+      humps: [[[26, 8], 2, 0.2], [[23.9, 8], 2, 0.24], [[11.2, 8], 2, 0.22], [[9, 8], 2, 0.27], [[6.8, 8], 2, 0.3], [[29.4, 13], 2.4, 0.2], [[18, 13], 2.6, 0.22], [[31, 3], 1.8, 0.16]],
+      leaps: [[[16.6, 16.6], 1.5, 0.42, 1.4]],
+      banks: [[[31.4, 3.2], [33, 5.4], 0.22], [[28.2, 22], [29, 19], -0.24], [[4.6, 7.6], [4.6, 3.2], 0.24]],
       pits: [[[23.4, 13], [22, 13]]],
       bowls: [[[14.4, 22.6], [26.6, 22.6], 0.6]],
       flows: [[[14.6, 3], [19, 3], 1.4]],
@@ -143,10 +153,7 @@ export const SKATE_PARK: Environment = {
       { from: [33, 11], to: [23.4, 13], look: 'boards', colour: PLY, under: 'none', ledge: 0.12, thick: 0.1, panel: 12, rail: BLUE, railLook: 'metal', railHeight: 0.16, glass: true },
       { from: [22, 13], to: [8, 14.6], look: 'boards', colour: 0xbf955f, under: 'none', ledge: 0.12, thick: 0.1, panel: 12, rail: RED, railLook: 'metal', railHeight: 0.16, glass: true },
       { from: [8, 14.6], to: [13.8, 22.6], look: 'concrete', colour: GREY, under: 'solid', ledge: 0.1, panel: 24, rail: RED, railLook: 'metal', railHeight: 0.12 },
-      { from: [13.8, 22.6], to: [27, 22.6], look: 'concrete', colour: 0xc3c7c9, under: 'solid', ledge: 0.16, panel: 24, rail: 0xd9dee2, railLook: 'metal', railHeight: 0.07 },
-      { from: [26.6, 8], to: [22.8, 8], look: 'wood', colour: PLY, under: 'solid', ledge: 0.02, panel: 7 },
-      { from: [18, 16.6], to: [16.8, 16.6], look: 'boards', colour: PLY, under: 'posts', ledge: 0.04, thick: 0.05, panel: 4, rail: LIME, railLook: 'metal', railHeight: 0.07 },
-      { from: [11.4, 8], to: [6.2, 8], look: 'wood', colour: PLY, under: 'solid', ledge: 0.02, panel: 7 }
+      { from: [13.8, 22.6], to: [27, 22.6], look: 'concrete', colour: 0xc3c7c9, under: 'solid', ledge: 0.16, panel: 24, rail: 0xd9dee2, railLook: 'metal', railHeight: 0.07 }
     ],
     ways: [
       { border: [], decks: [{ from: [13, 13], to: [11.9, 20.2], look: 'gloss', colour: 0xf2c230, under: 'none', ledge: 0.02, thick: 0.12, panel: 30, bare: true }, { from: [11.9, 20.2], to: [12.1, 21], look: 'concrete', colour: GREY, under: 'solid', ledge: 0.02, panel: 30, bare: true }, { from: [12.1, 21], to: [13.8, 22.6], look: 'concrete', colour: GREY, under: 'prop' }] },

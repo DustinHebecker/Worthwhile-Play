@@ -17,18 +17,20 @@ function bestLap(track: string, car: (typeof CAR_IDS)[number]): number {
 }
 
 describe('balance (reference driver)', () => {
-  it('every car finishes every track, and best laps stay within ±5 % of their mean (design §3)', () => {
-    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) bestLap(track, car);
+  // One test for each track: the wide ones take a minute of driving a lap (R32).
+  it.each(RACE_TRACK_IDS)('%s: every car finishes, and best laps stay within ±5 %% of their mean (design §3)', (track) => {
+    for (const car of CAR_IDS) bestLap(track, car);
     // Compared on the road alone; the others below need their trains and presses back.
-    const movers = RACE_TRACK_IDS.map((id) => trackById(id).movers);
-    RACE_TRACK_IDS.forEach(standStill);
-    for (const track of RACE_TRACK_IDS) {
+    const { movers } = trackById(track);
+    standStill(track);
+    try {
       const laps = CAR_IDS.map((car) => bestLap(track, car));
       const mean = laps.reduce((a, b) => a + b, 0) / laps.length;
       for (const l of laps) expect(Math.abs(l - mean) / mean, track).toBeLessThan(0.05);
+    } finally {
+      (trackById(track) as { movers: unknown }).movers = movers;
     }
-    RACE_TRACK_IDS.forEach((id, i) => ((trackById(id) as { movers: unknown }).movers = movers[i]));
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('computer drivers', () => {
@@ -50,17 +52,15 @@ describe('computer drivers', () => {
     return [...done.values()].reduce((a, b) => a + b, 0) / 3;
   }
 
-  it('finish on every difficulty and track, and quicker drivers are quicker on average (seeds 1–3)', () => {
-    for (const track of RACE_TRACK_IDS) {
-      const mean = (d: 'easy' | 'medium' | 'hard') => [1, 2, 3].map((s) => meanFinish(d, s, track)).reduce((a, b) => a + b, 0) / 3;
-      const easy = mean('easy');
-      const medium = mean('medium');
-      const hard = mean('hard');
-      // A choice one can feel: hard is at least 7 % quicker than easy, medium clearly apart from both.
-      expect(easy / hard, `${track} ${easy} ${medium} ${hard}`).toBeGreaterThan(1.07);
-      expect(medium / hard, track).toBeGreaterThan(1.015);
-      expect(easy / medium, track).toBeGreaterThan(1.015);
-    }
+  it.each(RACE_TRACK_IDS)('%s: they finish on every difficulty, and quicker drivers are quicker on average (seeds 1–3)', (track) => {
+    const mean = (d: 'easy' | 'medium' | 'hard') => [1, 2, 3].map((s) => meanFinish(d, s, track)).reduce((a, b) => a + b, 0) / 3;
+    const easy = mean('easy');
+    const medium = mean('medium');
+    const hard = mean('hard');
+    // A choice one can feel: hard is at least 7 % quicker than easy, medium clearly apart from both.
+    expect(easy / hard, `${track} ${easy} ${medium} ${hard}`).toBeGreaterThan(1.07);
+    expect(medium / hard, track).toBeGreaterThan(1.015);
+    expect(easy / medium, track).toBeGreaterThan(1.015);
   }, 300_000);
 });
 
@@ -72,14 +72,16 @@ describe('two thumbs', () => {
     const main = trackById(track);
     const late: number[] = Array.from({ length: 12 }, () => 0);
     let wheel = 0;
-    for (let i = 0; i < 60 * 480 && r.phase !== 'finished'; i++) {
+    // On the wide tracks people look further ahead and tap less: every tap scrubs off speed.
+    const [sight, idle] = main.ground && main.centre.length > 1900 ? [3, 0.4] : [0.8, 0.15];
+    for (let i = 0; i < 60 * 720 && r.phase !== 'finished'; i++) {
       const c = r.cars[0]!;
       const t = trackOn(main, c.way);
       const x = c.x + c.vx * 0.2;
       const y = c.y + c.vy * 0.2;
-      const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * 0.8)) % t.centre.length]!;
+      const aim = t.path[(nearestSample(t, x, y, windowOf(t, c.nextGate)) + 5 + Math.round(Math.hypot(c.vx, c.vy) * sight)) % t.centre.length]!;
       const e = wrapAngle(Math.atan2(aim[1] - y, aim[0] - x) - c.h - c.w * 0.3);
-      late.push(e > 0.15 ? -1 : e < -0.15 ? 1 : 0);
+      late.push(e > idle ? -1 : e < -idle ? 1 : 0);
       wheel = steerTowards(wheel, late.shift()!, 1 / 60);
       r = step(r, { ...NO_INPUT, steer: steerCurve(wheel), auto: true });
     }
@@ -87,7 +89,7 @@ describe('two thumbs', () => {
     return lapTimes(r).sort((a, b) => a - b)[4]!;
   }
 
-  it('bring every car round every track without the brake, at most 60 % slower than the reference driver (falls off a beam or into a brook included)', () => {
-    for (const track of RACE_TRACK_IDS) for (const car of CAR_IDS) expect(thumbs(track, car), `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
+  it.each(RACE_TRACK_IDS)('%s: bring every car round without the brake, at most 60 %% slower than the reference driver (falls off a beam or into a brook included)', (track) => {
+    for (const car of CAR_IDS) expect(thumbs(track, car), `${track} ${car}`).toBeLessThan(bestLap(track, car) * 1.6);
   }, 300_000);
 });

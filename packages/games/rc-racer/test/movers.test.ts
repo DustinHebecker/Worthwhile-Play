@@ -1,10 +1,13 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bump, moverAt, softAt, solidParts, touches, type MoverPart } from '../src/movers';
 import { HZ, NO_INPUT, type CarBody } from '../src/physics';
 import { isValidState, RACE_TRACK_IDS, step, trackById } from '../src/rules';
 import { compileTrack, type MoverDef } from '../src/track';
 import { at, started } from './drive';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const car = (patch: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...patch });
 const one = [{ back: 0, radius: 0.3 }];
@@ -120,7 +123,7 @@ describe('running into them', () => {
   });
 
   it('jets of water are wet ground, not obstacles', () => {
-    const id = 'garden-4';
+    const id = 'garden-5';
     const t = trackById(id);
     const jet = t.movers.find((d) => d.soft)!;
     const p = moverAt(jet, 77)[0]!;

@@ -4,8 +4,9 @@
  * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
  */
 import { clearOfLoops, inBlindEnd } from './loops';
-import type { CarBody } from './physics';
-import { besideAt, heightAt, middleAt, SURFACES, type CompiledTrack, type SurfaceSpec, type Vec2, type Window } from './track';
+import { crosses, type CarBody } from './physics';
+import { groundZ, waterDepth } from './land';
+import { besideAt, heightAt, laid, middleAt, SURFACES, type CompiledTrack, type Segment, type SurfaceSpec, type Vec2, type Window } from './track';
 
 /** A car that fell lies there for this long, then it stands on the road again. */
 export const OUT_TICKS = 54;
@@ -35,8 +36,50 @@ export const BESIDE: SurfaceSpec = { ...SURFACES.grass, speed: 0.55, rough: 0.35
 
 export type Place = 'road' | 'beside' | 'lost';
 
+/** Water deeper than this drowns a car; less is a ford, m. */
+export const DEEP = 0.22;
+/** So far beyond the edge of a bridge a wheel still holds, m. */
+const RIM = 0.04;
+/** Off a bridge no higher than this above the land one is not lost, m: off an open edge, and outside a railing. */
+const STEP_OFF = 0.2;
+const LOW = 0.8;
+
+/** On the land: on the road, anywhere beside it up to the verge, or lost in deep water, off a bridge or too far away. */
+function onLand(track: CompiledTrack, ground: NonNullable<CompiledTrack['ground']>, x: number, y: number, part?: Window): { readonly place: Place; readonly level: number } {
+  const { i, off } = besideAt(track, x, y, part);
+  const over = Math.abs(off) - (track.half[i] as number);
+  const [c, t] = [track.centre[i] as Vec2, track.tangent[i] as Vec2];
+  // Past the end of the stretch that counts it is as far from the road as from its last sample.
+  const past = Math.abs((x - c[0]) * t[0] + (y - c[1]) * t[1]);
+  const end = part !== undefined && past > PAST_END;
+  if (track.pit[i]) return { place: 'lost', level: groundZ(ground, x, y) };
+  if (track.loops.length && inBlindEnd(track, i, off)) return { place: 'lost', level: groundZ(ground, x, y) };
+  if (!laid(track, i) && !end) {
+    const deck = heightAt(track, x, y, part);
+    if (over <= RIM) return { place: 'road', level: deck };
+    // Outside the railing of a low bridge there is land to drive on, or a ford. Off an open edge, from a high one or into deep water it is a fall.
+    const low = groundZ(ground, x, y);
+    const railed = !(off > 0 ? track.openLeft : track.openRight)[i];
+    return { place: over <= track.verge && deck - low < (railed ? LOW : STEP_OFF) && waterDepth(ground, x, y, low) <= DEEP ? 'beside' : 'lost', level: low };
+  }
+  const level = groundZ(ground, x, y);
+  if (waterDepth(ground, x, y, level) > DEEP) return { place: 'lost', level };
+  if (!end && over <= 0) return { place: 'road', level };
+  return { place: (end ? Math.hypot(x - c[0], y - c[1]) : over) > track.verge ? 'lost' : 'beside', level };
+}
+
+/** What a car drives on beside the road: the ground of the place, slower and rougher than a road of it. */
+export function wildGround(track: CompiledTrack, x: number, y: number): SurfaceSpec {
+  if (!track.ground) return BESIDE;
+  if (waterDepth(track.ground, x, y) > 0.005) return SURFACES.water;
+  const patch = track.ground.def.patches?.find((p) => ((x - p.at[0]) / p.rx) ** 2 + ((y - p.at[1]) / p.ry) ** 2 < 1);
+  const s = SURFACES[(patch?.surface as keyof typeof SURFACES | undefined) ?? track.off];
+  return { ...s, speed: s.speed * 0.8, rough: Math.max(0.2, s.rough) };
+}
+
 /** Where a car is, and how high the ground under it lies. `lost`: over a gap, below a raised road or too far away. */
 export function whereIs(track: CompiledTrack, x: number, y: number, part?: Window): { readonly place: Place; readonly level: number } {
+  if (track.ground) return onLand(track, track.ground, x, y, part);
   if (!track.risky) return { place: 'road', level: heightAt(track, x, y, part) };
   const { i, off } = besideAt(track, x, y, part);
   const over = Math.abs(off) - (track.half[i] as number);
@@ -110,8 +153,10 @@ export function setBack(track: CompiledTrack, car: CarBody, part?: Window, over 
   return i;
 }
 
-/** So much road may be left out by coming down on it further on, in samples (0.1 m): never the half lap behind a crossroads. */
+/** So much road may be left out by coming down on it further on, in samples (0.1 m): never the half lap behind a crossroads. On the land it is wider. */
 export const CUT = 200;
+const CUT_LAND = 320;
+export const cutOf = (track: CompiledTrack): number => (track.ground ? CUT_LAND : CUT);
 
 /**
  * Where a car that has left the road comes down or drives onto it again further on (R24; owner: "Wenn ich z.b. im Kinderzimmer vor der
@@ -120,7 +165,7 @@ export const CUT = 200;
  */
 export function landsAhead(track: CompiledTrack, x: number, y: number, height: number, from: number): { readonly sample: number; readonly level: number } | undefined {
   const start = from + 5;
-  const length = Math.min(CUT, track.centre.length - 1 - start);
+  const length = Math.min(cutOf(track), track.centre.length - 1 - start);
   if (length < 1) return undefined;
   const part = [start, length] as const;
   const { place, level } = whereIs(track, x, y, part);
@@ -146,3 +191,47 @@ export const landsBadly = (car: CarBody, falling: number): boolean => falling < 
 
 /** Does a knock that changed the velocity by (dx, dy) roll the car over? Only hard ones from the side. */
 export const knockedOver = (car: CarBody, dx: number, dy: number): boolean => Math.abs(-dx * Math.sin(car.h) + dy * Math.cos(car.h)) > 3.4;
+
+/** A car slower than this that pushes against something straight ahead is pinned, m/s; it slips past at `SLIP_BY`. */
+const PINNED = 0.4;
+const SLIP_BY = 0.7;
+/** How quickly its nose comes round meanwhile, rad/s. */
+const COMES_ROUND = 1.5;
+/**
+ * Out on the land there are trees, stones and ends of railings a car can meet head-on. With its foot down and nowhere to go it slips
+ * past, towards the middle of the road: with the automatic throttle nobody has to find the brake first. `wedged`: in a corner there is
+ * no way past; then it is taken back to the road.
+ */
+export function slipsPast(track: CompiledTrack, car: CarBody, radius: number, walls: readonly Segment[], dt: number, part?: Window): 'past' | 'wedged' | undefined {
+  if (Math.hypot(car.vx, car.vy) > PINNED) return undefined;
+  const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
+  /** Does anything touch the car in this direction? */
+  const blocked = (ux: number, uy: number) =>
+    walls.some((w) => {
+      const [ex, ey] = [w.bx - w.ax, w.by - w.ay];
+      const t = Math.max(0, Math.min(1, ((car.x - w.ax) * ex + (car.y - w.ay) * ey) / (ex * ex + ey * ey || 1)));
+      const [dx, dy] = [w.ax + ex * t - car.x, w.ay + ey * t - car.y];
+      const d = Math.hypot(dx, dy);
+      return d < radius + 0.04 && dx * ux + dy * uy > 0.7 * d;
+    });
+  if (!blocked(fx, fy) || whereIs(track, car.x, car.y, part).place !== 'beside') return undefined;
+  const { i, off } = besideAt(track, car.x, car.y, part);
+  const [tx, ty] = track.tangent[i] as Vec2;
+  // To the side of its nose that lies towards the middle of the road.
+  let towards = (fx * tx + fy * ty >= 0 ? 1 : -1) * (off > 0 ? -1 : 1);
+  // Where that is taken, to the other one.
+  if (blocked(-fy * towards, fx * towards)) towards = -towards;
+  if (blocked(-fy * towards, fx * towards)) return 'wedged';
+  car.x -= fy * towards * SLIP_BY * dt;
+  car.y += fx * towards * SLIP_BY * dt;
+  // Crosswise or backwards its nose comes round to the way the race goes.
+  if (fx * tx + fy * ty < 0.3) car.h += (fx * ty - fy * tx < 0 ? -1 : 1) * COMES_ROUND * dt;
+  return 'past';
+}
+
+/** Is there a house or a fence between a car and the nearest bit of its road? A computer driver is taken back from there: it does not know the way round. */
+export function walledOff(track: CompiledTrack, car: CarBody, part?: Window): boolean {
+  if (!track.houses?.length) return false;
+  const c = track.centre[besideAt(track, car.x, car.y, part).i] as Vec2;
+  return track.houses.some((w) => crosses(car.x, car.y, c[0], c[1], w));
+}

@@ -1,5 +1,6 @@
 /** Where the following camera may be and look (pure): never inside the road it has just passed over, and into the bend that comes. */
-import { besideAt, levelAt, nearestSample, type CompiledTrack, type Vec2, type Window } from '../track';
+import { groundZ } from '../land';
+import { besideAt, laid, levelAt, nearestSample, type CompiledTrack, type Vec2, type Window } from '../track';
 
 /** The least the camera stays above the road under it, m. */
 export const CLEARANCE = 0.35;
@@ -10,12 +11,18 @@ export const CLEARANCE = 0.35;
  */
 export function roadUnder(track: CompiledTrack, x: number, y: number, part: Window | undefined, floor: number): number {
   if (!track.hilly) return floor;
+  if (track.ground && laid(track, nearestSample(track, x, y, part))) return Math.max(floor, groundZ(track.ground, x, y));
   const { i, off } = besideAt(track, x, y, part);
   const [c, t] = [track.centre[i]!, track.tangent[i]!];
   // Beside the road or before its beginning there is nothing to sink into.
   if (track.pit[i] || Math.abs(off) > track.half[i]! + 0.3 || Math.abs((x - c[0]) * t[0] + (y - c[1]) * t[1]) > 0.2) return floor;
   return Math.max(floor, levelAt(track, i, off));
 }
+
+/** So high a car may fly before the view goes up with it, m: a short hop is seen from the road. */
+const RISES = 0.35;
+/** The height the view keeps to: the ground under the car, and high above it (over a gap, off a deck) the car itself, which would else leave the picture. */
+export const viewFloor = (level: number, lift: number): number => Math.max(level, lift - RISES);
 
 /** The view looks towards where the car will be in so many seconds, between a nearest and a farthest point, m. */
 const LEAD = { time: 1.2, near: 2.6, far: 7 } as const;

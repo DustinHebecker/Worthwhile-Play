@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fieldOf, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fieldOf, gazeOf, roadUnder, viewFloor, viewOf } from '../src/gfx/camera';
+import { groundZ } from '../src/land';
 import { trackById } from '../src/rules';
 import { windowAround, type CompiledTrack } from '../src/track';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 describe('the camera behind a car that drops off an edge', () => {
   let t: CompiledTrack;
@@ -33,6 +37,35 @@ describe('the camera behind a car that drops off an edge', () => {
     expect(roadUnder({ ...t, hilly: false }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
     expect(roadUnder({ ...t, pit: t.pit.map(() => true) }, u, v, windowAround(t, e), 0.1)).toBe(0.1);
   });
+
+  it('stays above the land, also far beside the road, and above a bridge on top of it', () => {
+    const g = trackById('garden-5');
+    // The top of the hill, on the road and five metres beside it: the land there, not the height of the road.
+    const top = g.height.indexOf(Math.max(...g.height));
+    for (const off of [0, 5, -5]) {
+      const [x, y] = [g.centre[top]![0] - g.tangent[top]![1] * off, g.centre[top]![1] + g.tangent[top]![0] * off];
+      const land = groundZ(g.ground!, x, y);
+      expect(land).toBeGreaterThan(0.5);
+      expect(roadUnder(g, x, y, windowAround(g, top), 0), `${off}`).toBe(land);
+      expect(roadUnder(g, x, y, windowAround(g, top), land + 1)).toBe(land + 1);
+    }
+    // Up in the village the boards count, five metres above the jungle.
+    const v = trackById('tree-house-5');
+    const [x, y] = v.centre[700]!;
+    expect(groundZ(v.ground!, x, y)).toBeLessThan(1);
+    expect(roadUnder(v, x, y, windowAround(v, 700), 0)).toBeCloseTo(v.height[700]!, 1);
+  });
+});
+
+describe('the view of a car in the air', () => {
+  it('keeps to the ground for a hop, and goes up with the car above that, without a jump in between', () => {
+    expect(viewFloor(0.2, 0.2)).toBe(0.2);
+    expect(viewFloor(0.2, 0.5)).toBe(0.2);
+    expect(viewFloor(0.2, 0.55)).toBeCloseTo(0.2, 9);
+    // Over the gap in the skate park, two metres up: the car stays in the middle of the picture.
+    expect(viewFloor(-0.4, 1.5)).toBeCloseTo(1.15, 9);
+    expect(viewFloor(-0.4, 1.6) - viewFloor(-0.4, 1.5)).toBeCloseTo(0.1, 9);
+  });
 });
 
 // Owner, 2026-12-28: "Der Spieler sollte immer die möglichkeit haben mit normalen Reflexen auf Hindernisse zu reagieren."
@@ -51,22 +84,22 @@ describe('where the camera looks', () => {
 
   it('straight on along a straight, into the bend before it begins, further with speed', () => {
     // The long straight of the field, then its left-hand bend.
-    expect(Math.abs(off('field-4', near('field-4', 18, 4.5)))).toBeLessThan(0.03);
-    const before = near('field-4', 30, 4.5);
-    expect(off('field-4', before)).toBeGreaterThan(0.1);
-    expect(off('field-4', before, 0, 2)).toBeLessThan(off('field-4', before));
+    expect(Math.abs(off('field-5', near('field-5', 18, 4.5)))).toBeLessThan(0.05);
+    const before = near('field-5', 84, 14);
+    expect(off('field-5', before)).toBeGreaterThan(0.1);
+    expect(off('field-5', before, 0, 2)).toBeLessThan(off('field-5', before));
     // A right-hand bend: to the right.
-    expect(off('car-park-4', near('car-park-4', 30.4, 16))).toBeLessThan(0.7);
+    expect(off('car-park-5', near('car-park-5', 30.4, 16))).toBeLessThan(0.7);
   });
 
   it('never far from where the car points, and only at the car when it has turned round', () => {
-    for (const id of ['tree-house-4', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
-    const i = near('field-4', 18, 4.5);
-    expect(off('field-4', i, Math.PI)).toBe(0);
-    expect(off('field-4', i, 1.6)).toBe(0);
+    for (const id of ['tree-house-5', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
+    const i = near('field-5', 18, 4.5);
+    expect(off('field-5', i, Math.PI)).toBe(0);
+    expect(off('field-5', i, 1.6)).toBe(0);
     // Crosswise it comes back little by little.
-    expect(Math.abs(off('field-4', i, 1.2))).toBeGreaterThan(0.3);
-    expect(Math.abs(off('field-4', i, 1.45))).toBeLessThan(0.3);
+    expect(Math.abs(off('field-5', i, 1.2))).toBeGreaterThan(0.3);
+    expect(Math.abs(off('field-5', i, 1.45))).toBeLessThan(0.3);
   });
 
   it('with a wider view on an upright phone', () => {

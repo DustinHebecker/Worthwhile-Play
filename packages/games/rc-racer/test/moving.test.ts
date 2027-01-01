@@ -1,9 +1,12 @@
 import { Box3, MeshBasicMaterial, Vector3, type Group, type Mesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ENVIRONMENTS } from '../src/environments';
 import { between, createMovers } from '../src/gfx/moving';
-import { moverAt, steepness } from '../src/movers';
+import { moverAt, moverOn, steepness } from '../src/movers';
 import { trackById } from '../src/rules';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
@@ -32,7 +35,7 @@ describe('what moves and the view', () => {
       const movers = createMovers(track, env.makeshift.movers ?? [], () => full, () => thin);
       for (const tick of [0, 130, 777]) {
         movers.update(tick);
-        const parts = track.movers.flatMap((d) => moverAt(d, tick));
+        const parts = track.movers.flatMap((d) => moverOn(track, d, tick));
         const look = (o: { x: number; y: number; z: number }) => v(o.x, o.z + 0.15, -o.y);
         const clearOnes = () => (movers.group.children as Group[]).filter((g) => (g.children[0] as Mesh | undefined)?.material === thin).length;
         // From 3 m on one side to 3 m on the other, right through the thing.

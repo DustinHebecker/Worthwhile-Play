@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Loopings, and what goes by the beat of the race clock: the toaster and the burners in the kitchen. */
 import fc from 'fast-check';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { NO_BOOST } from '../src/boosters';
 import { CAR_IDS } from '../src/cars';
 import { clearOfLoops, enters, fromLoop, inBlindEnd, launch, loopPose, loopSpot, rideOn, validRide, type LoopRide } from '../src/loops';
@@ -14,7 +14,10 @@ import { isValidState, migrateState, newRace, startCountdown, step, trackById, t
 import { compileTrack, divider, laneAt, LANES, windowOf, type CompiledTrack } from '../src/track';
 import { at, reference, started } from './drive';
 
-const ID = 'skate-park-4';
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
+
+const ID = 'skate-park-5';
 let t: CompiledTrack;
 let foot: number;
 let lane: number;

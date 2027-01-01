@@ -33,6 +33,16 @@ interface Features {
   /** Places that throw a car up at a speed, m/s, always or in a beat. */
   readonly kicks?: readonly (readonly [Pos, number, Beat?])[];
   readonly obstacles?: readonly (readonly [Pos, number, number])[];
+  /** On the land: bumps across the road (place, length, height), kickers (place of the lip, run-up, height, slope behind it). */
+  readonly humps?: readonly (readonly [Pos, number, number])[];
+  readonly leaps?: readonly (readonly [Pos, number, number, number])[];
+  /** Washboard: how high, and how far apart its waves are. */
+  readonly ripples?: readonly (readonly [Pos, Pos, number, number])[];
+  /** Potholes and bumps: place, offset to the left, reach, height (negative: a hole). */
+  readonly dents?: readonly (readonly [Pos, number, number, number])[];
+  /** Bridges with how far they arch, and stretches nobody has levelled. */
+  readonly bridges?: readonly (readonly [Pos, Pos, number | 'heights' | readonly (readonly [number, number])[]])[];
+  readonly wild?: readonly (readonly [Pos, Pos])[];
 }
 
 /** Another way round: these corners instead of the track's corners `instead[0]` … `instead[1]`, and what lies on it. */
@@ -41,7 +51,9 @@ export interface WayPlan extends Features {
   readonly corners: Plan['corners'];
 }
 
-export interface Plan extends Features, Pick<TrackDef, 'id' | 'width' | 'gates' | 'base' | 'pace' | 'layered' | 'surfaces' | 'belts' | 'whirls' | 'movers' | 'verge' | 'crossing'> {
+export interface Plan extends Features, Pick<TrackDef, 'id' | 'width' | 'gates' | 'base' | 'pace' | 'layered' | 'surfaces' | 'belts' | 'whirls' | 'movers' | 'verge' | 'crossing' | 'land' | 'off' | 'solids' | 'blocks'> {
+  /** The line swings freely past the corners (their radius does not count), as paths do, instead of straights and arcs. */
+  readonly free?: boolean;
   /** Corner points in driving order with the radius of the bend there. */
   readonly corners: readonly (readonly [number, number, number])[];
   readonly start: Vec2;
@@ -97,6 +109,24 @@ export function outline(corners: Plan['corners']): Vec2[] {
   });
 }
 
+/**
+ * A line that swings past the corners without a straight or an arc (a cubic B-spline): its bend changes as evenly as a walker's path.
+ * Points a centimetre apart.
+ */
+export function swing(corners: Plan['corners']): Vec2[] {
+  const n = corners.length;
+  const c = (i: number) => corners[((i % n) + n) % n] as Plan['corners'][number];
+  return corners.flatMap((_, i) => {
+    const [a, b, d, e] = [c(i - 1), c(i), c(i + 1), c(i + 2)];
+    const k = Math.max(8, Math.ceil(Math.hypot(d[0] - b[0], d[1] - b[1]) / 0.025));
+    return Array.from({ length: k }, (_, j): Vec2 => {
+      const t = j / k;
+      const w = [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6] as const;
+      return [a[0] * w[0] + b[0] * w[1] + d[0] * w[2] + e[0] * w[3], a[1] * w[0] + b[1] * w[1] + d[1] * w[2] + e[1] * w[3]];
+    });
+  });
+}
+
 /** Sample (0.1 m steps) of a place on a line of points `STEP` apart. */
 export function sampleOf(points: readonly Vec2[], pos: Pos): number {
   const n = points.length * PER;
@@ -104,6 +134,8 @@ export function sampleOf(points: readonly Vec2[], pos: Pos): number {
   let best = 0;
   let bestD = Infinity;
   points.forEach((p, i) => {
+    // Too far off for anything up to the next point to be nearer.
+    if (Math.hypot(p[0] - pos[0], p[1] - pos[1]) - 2 * STEP > bestD) return;
     const q = points[(i + 1) % points.length] as Vec2;
     for (let k = 0; k < PER; k++) {
       const d = Math.hypot(p[0] + ((q[0] - p[0]) * k) / PER - pos[0], p[1] + ((q[1] - p[1]) * k) / PER - pos[1]);
@@ -117,8 +149,8 @@ export function sampleOf(points: readonly Vec2[], pos: Pos): number {
 }
 
 /** The line through the corners from the start on, as points `STEP` apart in whole millimetres. */
-function pointsOf(corners: Plan['corners'], start: Vec2): Vec2[] {
-  const line = outline(corners);
+function pointsOf(corners: Plan['corners'], start: Vec2, free = false): Vec2[] {
+  const line = free ? swing(corners) : outline(corners);
   let first = 0;
   line.forEach((p, i) => {
     const q = line[first] as Vec2;
@@ -176,15 +208,47 @@ function features(plan: Features, points: readonly Vec2[]) {
     ...(plan.loops ? { loops: plan.loops.map(([pos, radius]) => ({ sample: at(pos), radius })) } : {}),
     floors: (plan.floors ?? []).map(([a, b, surface]) => ({ ...stretch(a, b), surface })),
     ramps: [...(plan.ramps ?? []).map(([pos, length, height]) => ({ sample: at(pos), length, height })), ...(plan.kicks ?? []).map(([pos, kick, every]) => ({ sample: at(pos), length: 0, height: 0, kick, ...(every ? { every } : {}) }))],
-    obstacles: (plan.obstacles ?? []).map(([pos, offset, radius]) => ({ sample: at(pos), offset, radius }))
+    obstacles: (plan.obstacles ?? []).map(([pos, offset, radius]) => ({ sample: at(pos), offset, radius })),
+    ...(plan.humps ? { humps: plan.humps.map(([pos, length, height]) => ({ sample: at(pos), length, height })) } : {}),
+    ...(plan.leaps ? { leaps: plan.leaps.map(([pos, up, height, down]) => ({ sample: at(pos), up, height, down })) } : {}),
+    ...(plan.ripples ? { ripples: plan.ripples.map(([a, b, high, long]) => ({ ...stretch(a, b), high, long })) } : {}),
+    ...(plan.dents ? { dents: plan.dents.map(([pos, offset, r, high]) => ({ sample: at(pos), offset, r, high })) } : {}),
+    ...(plan.bridges ? { bridges: plan.bridges.map(([a, b, shape]) => ({ ...stretch(a, b), ...(typeof shape === 'number' ? { arch: shape } : shape === 'heights' ? { own: true } : { through: shape }) })) } : {}),
+    ...(plan.wild ? { wild: plan.wild.map(([a, b]) => stretch(a, b)) } : {})
   };
+}
+
+/** The points where a way leaves the road and comes back to it: on its own line, and the sample of the road there. */
+function partings(points: readonly Vec2[], main: readonly Vec2[]): { readonly own: Vec2; readonly road: number }[] {
+  const road = points.map((p) => sampleOf(main, p));
+  const apart = points.map((p, i) => {
+    const s = road[i] as number;
+    const q = main[Math.floor(s / PER)] as Vec2;
+    return Math.hypot(p[0] - q[0], p[1] - q[1]) > STEP;
+  });
+  const [from, to] = [apart.indexOf(true), apart.lastIndexOf(true)];
+  if (from < 1) return [];
+  return [from - 1, Math.min(points.length - 1, to + 1)].map((i) => ({ own: points[i] as Vec2, road: road[i] as number }));
+}
+
+/** What a list of values at places is at a sample of its line, even in between. */
+function between(list: readonly (readonly [Pos, number])[], line: readonly Vec2[], sample: number): number {
+  const m = line.length * PER;
+  const at = list.map(([pos, v]) => [sampleOf(line, pos), v] as const);
+  let k = at.length - 1;
+  at.forEach(([s], i) => {
+    if (s <= sample) k = i;
+  });
+  const [a, b] = [at[k] as readonly [number, number], at[(k + 1) % at.length] as readonly [number, number]];
+  const long = (((b[0] - a[0]) % m) + m) % m || m;
+  return a[1] + ((b[1] - a[1]) * ((((sample - a[0]) % m) + m) % m)) / long;
 }
 
 /** Places of the road that another way does not touch are left out on it. */
 const ON_LINE = 0.2;
 
 /** What lies on the road where another way still runs on it, and what lies on that way, in driving order. */
-function together(plan: Plan, way: WayPlan, points: readonly Vec2[]): Features {
+function together(plan: Plan, way: WayPlan, points: readonly Vec2[], main: readonly Vec2[]): Features {
   const on = (pos: Pos): boolean => {
     if (typeof pos === 'number') throw new Error(`${plan.id}: a track with other ways gives its places as points`);
     const s = sampleOf(points, pos);
@@ -194,11 +258,15 @@ function together(plan: Plan, way: WayPlan, points: readonly Vec2[]): Features {
   };
   const single = <T extends readonly [Pos, ...unknown[]]>(a: readonly T[] | undefined, b: readonly T[] | undefined): T[] => [...(a ?? []).filter((f) => on(f[0])), ...(b ?? [])];
   const pair = <T extends readonly [Pos, Pos, ...unknown[]]>(a: readonly T[] | undefined, b: readonly T[] | undefined): T[] => [...(a ?? []).filter((f) => on(f[0]) && on(f[1])), ...(b ?? [])];
+  // Where the two lines part and meet again, the way has the road's own height and width, whatever the road does in between.
+  const ends = plan.free ? partings(points, main) : [];
+  const anchors = (list: readonly (readonly [Pos, number])[] | undefined): (readonly [Pos, number])[] => (list ? ends.map(({ own, road }) => [own, between(list, main, road)] as const) : []);
   const sorted = <T extends readonly [Pos, ...unknown[]]>(list: T[]): T[] => list.map((f, i) => [f, sampleOf(points, f[0]), i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([f]) => f);
   return {
-    heights: sorted(single(plan.heights, way.heights)),
-    widths: sorted(single(plan.widths ?? [[plan.start, plan.width]], way.widths)),
-    open: pair(plan.open, way.open),
+    heights: sorted([...single(plan.heights, way.heights), ...anchors(plan.heights)]),
+    widths: sorted([...single(plan.widths ?? [[plan.start, plan.width]], way.widths), ...anchors(plan.widths)]),
+    // Through open land another way has no barrier unless it says so: one that nobody sees would only catch cars.
+    open: plan.free && !way.open ? [[plan.start, plan.start, 0]] : pair(plan.open, way.open),
     pits: pair(plan.pits, way.pits),
     banks: pair(plan.banks, way.banks),
     bowls: pair(plan.bowls, way.bowls),
@@ -208,13 +276,35 @@ function together(plan: Plan, way: WayPlan, points: readonly Vec2[]): Features {
     floors: pair(plan.floors, way.floors),
     ramps: single(plan.ramps, way.ramps),
     kicks: single(plan.kicks, way.kicks),
-    obstacles: single(plan.obstacles, way.obstacles)
+    obstacles: single(plan.obstacles, way.obstacles),
+    ...(plan.land ? { humps: single(plan.humps, way.humps), leaps: single(plan.leaps, way.leaps), ripples: pair(plan.ripples, way.ripples), dents: single(plan.dents, way.dents), bridges: pair(plan.bridges, way.bridges), wild: pair(plan.wild, way.wild) } : {})
   };
 }
 
-export function layTrack(plan: Plan): TrackDef {
-  const points = pointsOf(plan.corners, plan.start);
-  const { corners, start, ways, pads, heights: _h, widths: _w, open: _o, pits: _p, banks: _b, bowls: _g, flows: _f, sways: _s, loops: _u, floors: _l, ramps: _r, kicks: _k, obstacles: _t, ...rest } = plan;
+/** The features of a plan with every place given as the point of its own line there: metres from the start mean nothing on another way. */
+function pinned<T extends Features>(plan: T, points: readonly Vec2[]): T {
+  const pin = (v: unknown, key: string): unknown => {
+    if (!Array.isArray(v)) return v;
+    const two = ['open', 'pits', 'banks', 'floors', 'bowls', 'flows', 'sways', 'ripples', 'bridges', 'wild'].includes(key);
+    return v.map((f: unknown) => {
+      if (!Array.isArray(f)) return f;
+      const spot = (pos: Pos): Vec2 => {
+        const s = sampleOf(points, pos);
+        const [p, q] = [points[Math.floor(s / PER)] as Vec2, points[(Math.floor(s / PER) + 1) % points.length] as Vec2];
+        const t = (s % PER) / PER;
+        return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      };
+      return f.map((x: unknown, i) => (i === 0 || (two && i === 1) ? spot(x as Pos) : x));
+    });
+  };
+  const keys = ['widths', 'heights', 'open', 'pits', 'banks', 'floors', 'bowls', 'flows', 'sways', 'ramps', 'kicks', 'obstacles', 'humps', 'leaps', 'ripples', 'dents', 'bridges', 'wild'] as const;
+  return { ...plan, ...Object.fromEntries(keys.filter((k) => plan[k]).map((k) => [k, pin(plan[k], k)])) };
+}
+
+export function layTrack(drawn: Plan): TrackDef {
+  const points = pointsOf(drawn.corners, drawn.start, drawn.free);
+  const plan = drawn.free ? pinned(drawn, points) : drawn;
+  const { free, corners, start, ways, pads, humps: _1, leaps: _2, ripples: _3, dents: _4, bridges: _5, wild: _6, heights: _h, widths: _w, open: _o, pits: _p, banks: _b, bowls: _g, flows: _f, sways: _s, loops: _u, floors: _l, ramps: _r, kicks: _k, obstacles: _t, ...rest } = plan;
   const base = { ...rest, samplesPerSpan: PER };
   const own = features(plan, points);
   const width = (s: number): number => {
@@ -237,8 +327,8 @@ export function layTrack(plan: Plan): TrackDef {
     ...(ways
       ? {
           ways: ways.map((way, k) => {
-            const line = pointsOf([...corners.slice(0, way.instead[0]), ...way.corners, ...corners.slice(way.instead[1] + 1)], start);
-            return { ...base, id: `${plan.id}~${k + 1}`, points: line, ...features(together(plan, way, line), line) };
+            const line = pointsOf([...corners.slice(0, way.instead[0]), ...way.corners, ...corners.slice(way.instead[1] + 1)], start, free);
+            return { ...base, id: `${plan.id}~${k + 1}`, points: line, ...features(together(plan, free ? pinned(way, line) : way, line, points), line) };
           })
         }
       : {})

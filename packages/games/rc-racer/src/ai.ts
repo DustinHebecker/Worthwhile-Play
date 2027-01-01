@@ -7,9 +7,9 @@ import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import { fromLoop } from './loops';
-import type { CarBody, DriveInput } from './physics';
+import { crosses, wallsNear, type CarBody, type DriveInput } from './physics';
 import { touches, type MoverPart } from './movers';
-import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2, type Window } from './track';
+import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Segment, type Vec2, type Window } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -61,7 +61,8 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
   const part = track.windows && car.nextGate !== undefined ? windowOf(track, car.nextGate) : undefined;
   const i = nearestSample(track, car.x, car.y, part);
   // On the wide tracks a quick driver looks further ahead, or it would weave on slippery ground.
-  const ti = (i + (track.paced ? Math.max(skill.lookAhead, Math.round(speed * SIGHT)) : skill.lookAhead)) % m;
+  let ti = (i + (track.paced ? Math.max(skill.lookAhead, Math.round(speed * SIGHT)) : skill.lookAhead)) % m;
+  if (track.houses?.length) ti = pastHouses(track, car, i, ti);
   const c = track.path[ti] as readonly [number, number];
   // On a wide road the drivers spread out.
   if (lane !== 0 && track.half) lane *= Math.max(1, Math.min(4, (track.half[ti] as number) - 0.4));
@@ -96,7 +97,7 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
     k = Math.max(k, curvatureAt(track, (i + j) % m, 3, track.path));
   }
   // Allowed lateral acceleration grows with the car's grip and the ground's (m/s² ≈ 0.8 × grip in this model).
-  const under = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part)) : undefined;
+  const under = track.surfaces ? groundFor(spec, surfaceAt(track, car.x, car.y, part), track.ground !== undefined) : undefined;
   const ground = under ? under.grip : 1;
   // A bank carries part of the bend.
   let bank = 0;
@@ -128,8 +129,9 @@ const SIGHT = 1.7;
  */
 function around(track: CompiledTrack, car: CarBody, spec: CarSpec, speed: number): { readonly aim: Vec2; readonly back: boolean } | undefined {
   const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
-  for (const o of track.obstacles) {
+  for (const o of track.stands ?? track.obstacles) {
     const [dx, dy] = [o.x - car.x, o.y - car.y];
+    if (dx * dx + dy * dy > 4) continue;
     const [front, left] = [dx * fx + dy * fy, -dx * fy + dy * fx];
     const reach = o.radius + spec.radius;
     const gap = Math.hypot(dx, dy) - reach;
@@ -137,19 +139,43 @@ function around(track: CompiledTrack, car: CarBody, spec: CarSpec, speed: number
     const beside = (side: number): Vec2 => [o.x - fy * side * (reach + 0.3), o.y + fx * side * (reach + 0.3)];
     const near = left > 0 ? -1 : 1;
     // Not into the corner between it and the edge of the road, where no car fits through.
-    const [c, t] = [track.centre[o.sample] as Vec2, track.tangent[o.sample] as Vec2];
-    const fits = ([x, y]: Vec2) => Math.abs(-(x - c[0]) * t[1] + (y - c[1]) * t[0]) + spec.radius < (track.half[o.sample] as number) + 0.3;
+    const [c, t] = [track.centre[Math.max(0, o.sample)] as Vec2, track.tangent[Math.max(0, o.sample)] as Vec2];
+    const fits = ([x, y]: Vec2) => o.sample < 0 || Math.abs(-(x - c[0]) * t[1] + (y - c[1]) * t[0]) + spec.radius < (track.half[Math.max(0, o.sample)] as number) + 0.3;
     return { aim: beside(fits(beside(near)) || !fits(beside(-near)) ? near : -near), back: (gap < 0.06 && speed < 0.4) || speed < -0.1 };
   }
   return undefined;
 }
 
+/** Behind a house a driver aims for where it can get back to the road beyond it. */
+function pastHouses(track: CompiledTrack, car: CarBody, i: number, ti: number): number {
+  const c = track.centre[i] as Vec2;
+  if (Math.hypot(car.x - c[0], car.y - c[1]) <= (track.half[i] as number)) return ti;
+  if (!wallsNear(track.houses as readonly Segment[], car.x, car.y, 3).length) return ti;
+  // Their doors and what leans against them count as well.
+  const near = wallsNear(track.walls, car.x, car.y, 14);
+  const m = track.centre.length;
+  for (let k = 0; k <= 160; k += 8) {
+    const p = track.path[(ti + k) % m] as Vec2;
+    if (!near.some((w) => crosses(car.x, car.y, p[0], p[1], w))) return (ti + k) % m;
+  }
+  return ti;
+}
+
+/** Does a tree, a stone or a house stand within `reach` of a point? */
+const solidNear = (track: CompiledTrack, x: number, y: number, reach: number): boolean =>
+  wallsNear(track.walls, x, y, reach).some((w) => {
+    const [ex, ey] = [w.bx - w.ax, w.by - w.ay];
+    const t = Math.max(0, Math.min(1, ((x - w.ax) * ex + (y - w.ay) * ey) / (ex * ex + ey * ey || 1)));
+    return Math.hypot(w.ax + ex * t - x, w.ay + ey * t - y) < reach;
+  });
+
 /** Is there road behind the car, and nothing solid on it? */
 function roomBehind(track: CompiledTrack, car: CarBody, spec: CarSpec, part: Window | undefined): boolean {
   const [x, y] = [car.x - Math.cos(car.h) * 0.2, car.y - Math.sin(car.h) * 0.2];
   const { i, off } = besideAt(track, x, y, part);
-  const open = off > 0 ? track.openLeft[i] : track.openRight[i];
-  return (open || Math.abs(off) + spec.radius < (track.half[i] as number)) && track.obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.radius + spec.radius);
+  // Out on the land no edge of a road is in the way, closed or open.
+  const open = (off > 0 ? track.openLeft[i] : track.openRight[i]) || (track.ground && Math.abs(off) - spec.radius > (track.half[i] as number));
+  return (open || Math.abs(off) + spec.radius < (track.half[i] as number)) && track.obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.radius + spec.radius) && !(track.ground && solidNear(track, x, y, spec.radius));
 }
 
 /** How far to the side a driver looks for a way past, m: the nearest first. */
