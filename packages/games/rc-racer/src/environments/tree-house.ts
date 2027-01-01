@@ -2,7 +2,7 @@ import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
 import { beam, row } from './things';
 import type { Environment, Prop } from './types';
-import { COVERS, FIRES, GREAT, HOIST, LOOKOUT, RIDES, SQUARE, TERRACES, village } from './tree-village';
+import { COVERS, FIRES, fromPlatform, GREAT, HOIST, LOOKOUT, RIDES, SQUARE, TERRACES, village } from './tree-village';
 import { BARK, hut, ladder, PLANK, pole, ROPE } from './village';
 import { fromRoad, solidOf, strew, winding } from './wild';
 
@@ -112,6 +112,8 @@ const free = (x: number, y: number): boolean => offGround(x, y) > 0.5 && off(x, 
 /** Giants: middle, thickness, height of the crown. The third has its platform, the others carry huts of their own. */
 const GIANTS = [[76, 27.6, 4.4, 12], [37, 29.4, 3.6, 13], [69.5, 42.5, 2.8, 11], [36.6, 59.4, 2.8, 11.5], [67, 21.5, 2.6, 10.5], [30.6, 42.8, 2.6, 11], [50.5, 34.5, 2.8, 11], [85, 51, 2.6, 11], [13, 36.6, 2.6, 10]] as const;
 const inGiant = (x: number, y: number, more = 1.2): boolean => GIANTS.some(([a, b, w]) => Math.hypot(a - x, b - y) < w / 2 + more) || Math.hypot(x - GIANT[0], y - GIANT[1]) < 4 || Math.hypot(x - OAK[0], y - OAK[1]) < 3.4;
+/** A palm whose leaves reach neither over a road, where they would hang before the camera, nor through a platform. */
+const clear = (p: Prop): boolean => p.shape !== 'palm' || (off(p.x, p.y) > p.w / 2 + 0.7 && fromPlatform(p.x, p.y) > p.w / 2);
 /** Not in the giants, not in the camp, and nothing that hides the hoist from the ramp. */
 const open = (p: Prop): boolean => !(p.shape !== 'flower' && p.x > HOIST[0] - 4 && p.y > HOIST[1] - 6 && p.y < HOIST[1] + 2) && p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < D - 1 && !inGiant(p.x, p.y) && !(Math.abs(p.x - 35.5) < 5 && Math.abs(p.y - 16) < 3);
 /** A crown of leaves round the top of a giant, and lianas that hang from it. */
@@ -158,13 +160,13 @@ const PROPS: readonly Prop[] = [
   ...GIANTS.flatMap(([x, y, w, z]): Prop[] => [{ shape: 'trunk', x, y, w, d: w, h: z + 1.5, colour: BARK }, ...roots(x, y, w)]),
   { shape: 'hollow', x: OAK[0], y: OAK[1], w: 3.4, d: 3.4, h: 6.6, colour: BARK, rot: THROUGH },
   // The jungle: palms and broad leaves, thickest away from the path; under the village only what stays low.
-  ...strew(off, { at: [46, 37], rx: 50, ry: 40, n: 420, seed: 5, clear: 1.5, apart: 2.5, make: palm }).filter(open),
+  ...strew(off, { at: [46, 37], rx: 50, ry: 40, n: 420, seed: 5, clear: 1.5, apart: 2.5, make: palm }).filter(open).filter(clear),
   ...strew(offGround, { at: [46, 37], rx: 50, ry: 40, n: 560, seed: 51, clear: 1.55, apart: 1.7, make: (r, i) => (i % 9 === 0 ? { shape: 'rock', w: 0.7 + r, d: 0.6 + r * 0.7, h: 0.5 + r * 0.7, colour: 0x7d857a } : i % 7 === 0 ? { shape: 'bush', w: 1.2 + r * 1.2, d: 1 + r, h: 0.8 + r * 0.7, colour: 0x3a7a34 } : fern(r, i)) }).filter(open),
   ...strew(offGround, { at: [46, 37], rx: 46, ry: 36, n: 70, seed: 61, clear: 0.5, apart: 3, make: (r) => ({ shape: 'flower', w: 0.5, d: 0.5, h: 0.7 + r * 0.5, colour: [0xe8452f, 0xf28a2e, 0xd6468f, 0xf2c230][Math.floor(r * 4)] as number }) }).filter(open).slice(0, 14),
   ...strew(off, { at: [46, 37], rx: 46, ry: 36, n: 50, seed: 71, clear: 1.2, apart: 6, make: (r) => ({ shape: 'cylinder', axis: 'x', w: 2 + r * 1.6, d: 0.42 + r * 0.2, h: 0.42 + r * 0.2, colour: 0x5f4a34, look: 'wood', rot: r * 3 }) }).filter(open).slice(0, 12),
   ...RIVER.filter((_, i) => i % 3 === 0).map(([x, y], i): Prop => ({ shape: i % 3 ? 'rock' : 'reeds', x, y: y + (i % 2 ? 1.7 : -1.7), w: 0.55 + (i % 3) * 0.2, d: 0.5, h: i % 3 ? 0.4 : 0.9, colour: i % 3 ? 0x7d857a : 0x6d9a4c })).filter((p) => offGround(p.x, p.y) > 0.3 && p.x > 1 && p.x < W - 1 && !inGiant(p.x, p.y, 0.3)),
   // Beyond the border it goes on, tall and close: no end of the world up in the trees.
-  ...strew(off, { at: [46, 37], rx: 84, ry: 74, n: 1500, seed: 81, clear: 2.5, apart: 3.3, make: (r, i) => (i % 3 === 0 ? { shape: 'fern', w: 5 + r * 3, d: 5 + r * 3, h: 2.6 + r * 1.6, colour: GREENS[i % 3] as number } : { ...palm(r), h: 5 + r * 3.5 }) }).filter((p) => (p.x < -0.5 || p.y < -0.5 || p.x > W + 0.5 || p.y > D + 0.5) && p.x > -20 && p.y > -20 && p.x < W + 20 && p.y < D + 20),
+  ...strew(off, { at: [46, 37], rx: 84, ry: 74, n: 1500, seed: 81, clear: 2.5, apart: 3.3, make: (r, i) => (i % 3 === 0 ? { shape: 'fern', w: 5 + r * 3, d: 5 + r * 3, h: 2.6 + r * 1.6, colour: GREENS[i % 3] as number } : { ...palm(r), h: 5 + r * 3.5 }) }).filter(clear).filter((p) => (p.x < -0.5 || p.y < -0.5 || p.x > W + 0.5 || p.y > D + 0.5) && p.x > -20 && p.y > -20 && p.x < W + 20 && p.y < D + 20),
   // A bough the tyre hangs from, the camp with its tent and fire.
   beam([66.2, 21.6, 4.4], [61.4, 22.8, 4.9], 0.24, 0.24, { colour: BARK, look: 'wood' }),
   beam([33.6, 17.4, 0], [34.8, 17.4, 1.3], 2, 0.05, { colour: 0xe58f45, look: 'fabric' }),

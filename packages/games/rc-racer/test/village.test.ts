@@ -56,6 +56,19 @@ describe('the village in the trees', () => {
     });
   });
 
+  it('no palm grows through a platform or hangs its leaves before the camera', () => {
+    const palms = TREE_HOUSE.props.filter((p) => p.shape === 'palm');
+    expect(palms.length).toBeGreaterThan(150);
+    const floors = make.high!.filter((p) => p.shape === 'cylinder' && p.look === 'boards' && p.w > 3);
+    for (const p of palms) {
+      for (const line of [t, ...t.ways.map((w) => w.track)]) line.centre.forEach((c, i) => {
+        if (i % 4 === 0) expect(Math.hypot(c[0] - p.x, c[1] - p.y) - line.half[i]!, `${p.x} ${p.y} at ${i}`).toBeGreaterThan(p.w / 2 + 0.5);
+      });
+      // Up to the village square, which is higher than a palm's leaves are broad.
+      for (const f of floors) if (f.z! < 6.3 && f.w > 6.5) expect(Math.hypot(f.x - p.x, f.y - p.y), `${p.x} ${p.y}`).toBeGreaterThan(f.w / 2);
+    }
+  });
+
   it('people live there, and a hoist, a basket and somebody on a line travel', () => {
     const people = make.high!.filter((p) => p.shape === 'person' || p.shape === 'sitter');
     expect(people.length).toBeGreaterThan(18);

@@ -123,13 +123,18 @@ const ON_TERRACES: readonly Prop[] = (() => {
   ];
 })();
 
+/** The platforms: middle, height, width, number of posts. */
+const PLATFORMS: readonly (readonly [number, number, number, number, number])[] = [
+  [77.6, 27.6, SQUARE, 23.6, 8], [HOIST[0] + 0.1, HOIST[1] + 2.6, SQUARE, 3.4, 3], [57, 47.1, GREAT, 12.2, 8], [37, 30.9, LOOKOUT, 13.2, 8],
+  [24.9, 37.1, TERRACES[0], 8.4, 6], [16.6, 43.7, TERRACES[1], 9.8, 7], [11.2, 51.7, TERRACES[2], 7, 6]
+];
+/** How far a point lies from the nearest platform, m: nothing may grow up through one. */
+export const fromPlatform = (x: number, y: number): number => Math.min(...PLATFORMS.map(([a, b, , w]) => Math.hypot(a - x, b - y) - w / 2));
+
 /** All of it, with the platforms it stands on. `free`: where a post may stand. */
 export const village = (free: (x: number, y: number) => boolean): Prop[] => [
-  ...disc(77.6, 27.6, SQUARE, 23.6, free), ...disc(HOIST[0] + 0.1, HOIST[1] + 2.6, SQUARE, 3.4, free, 3), ...meeting(), ...ON_SQUARE,
-  ...disc(57, 47.1, GREAT, 12.2, free), ...AT_GREAT,
-  ...disc(37, 30.9, LOOKOUT, 13.2, free), ...AT_LOOKOUT,
-  ...disc(24.9, 37.1, TERRACES[0], 8.4, free, 6), ...disc(16.6, 43.7, TERRACES[1], 9.8, free, 7), ...disc(11.2, 51.7, TERRACES[2], 7, free, 6),
-  ...ON_TERRACES
+  ...PLATFORMS.flatMap(([x, y, z, w, posts]) => disc(x, y, z, w, free, posts)),
+  ...meeting(), ...ON_SQUARE, ...AT_GREAT, ...AT_LOOKOUT, ...ON_TERRACES
 ];
 
 const crate = (x: number, y: number, z: number, s: number, colour: number): Prop => ({ shape: 'box', x, y, z, w: s, d: s, h: s, colour, look: 'wood' });
