@@ -57,7 +57,7 @@ const PLAN = layTrack({
     ]
   },
   start: [13, 7],
-  corners: [[11, 7, 0], [26, 6.2, 0], [40, 7.2, 0], [53, 5.8, 0], [63.6, 7.6, 0], [67, 14, 0], [66.6, 20, 0], [66.6, 26.4, 0], [66.4, 31.4, 0], [61.6, 36, 0], [56, 33.4, 0], [52, 35, 0], [47.6, 42.2, 0], [40, 42.4, 0], [32, 41, 0], [24, 42, 0], [16, 41.6, 0], [8.6, 41.4, 0], [5.4, 34.6, 0], [6, 27, 0], [6.2, 21, 0], [6, 14.6, 0], [5.6, 8.6, 0]],
+  corners: [[11, 7, 0], [20, 6.2, 0], [27, 10, 0], [34, 6.2, 0], [41, 10, 0], [49, 5.4, 0], [56.4, 8.6, 0], [63.6, 7.6, 0], [67, 14, 0], [66.6, 20, 0], [66.6, 26.4, 0], [66.4, 31.4, 0], [61.6, 36, 0], [56, 33.4, 0], [52, 35, 0], [47.6, 42.2, 0], [40, 42.4, 0], [32, 41, 0], [24, 42, 0], [16, 41.6, 0], [8.6, 41.4, 0], [5.4, 34.6, 0], [6, 27, 0], [6.2, 21, 0], [6, 14.6, 0], [5.6, 8.6, 0]],
   widths: [[0, 4], [40, 3.6], [54, 3], [60.5, 2.1], [73, 2.1], [78, 3.2], [92, 2.8], [129, 2.8], [134, 3.6], [142, 3], [148, 1.7], [160, 1.7], [165.5, 3]],
   open: [[0, 0, 0]],
   // Crayons under the mat, a blanket in folds, the bars of a xylophone.
@@ -67,25 +67,26 @@ const PLAN = layTrack({
   dents: [[140, 0.5, 0.6, 0.16]],
   bridges: [[UP, EDGE, [[mark(99.5), BED_TOP], [mark(128.6), BED_TOP], [0.99, BED_TOP + 0.12]]]],
   kicks: [[104, 1.8], [112, 2], [120, 1.8]],
-  floors: [[UP, EDGE, 'carpet']],
-  obstacles: [[24.5, -1.15, 0.42], [171, 1, 0.4]],
+  // Play gravel for the lorries, rugs, the blanket.
+  floors: [[18, 33, 'gravel'], [39, 54, 'gravel'], [64, 75, 'sand'], [79, UP, 'sand'], [UP, EDGE, 'carpet'], [131, 141, 'sand'], [155, 169, 'gravel']],
+  obstacles: [[30, -1.15, 0.42], [171, 1, 0.4]],
   movers: [0, 1].map((i) => ({ path: RAILS, loop: true, period: 2500, phase: i * 1250, parts: TRAIN, z: 0.02 })),
   pads: [[9, 'turbo', 'rocket', 'oil'], [56, 'spikes', 'turbo', 'rocket'], [84, 'tape', 'spring', 'turbo'], [165, 'fan', 'oil', 'bumper']],
   ways: [
     {
       // Through the gate of the cardboard castle and over the long-haired rug.
-      instead: [4, 8],
-      corners: [[58, 9.6, 0], [58.6, 17, 0], [59, 26, 0]],
+      instead: [7, 11],
+      corners: [[58.4, 9.6, 0], [58, 17, 0], [56.6, 24, 0], [59, 29.6, 0]],
       widths: [[[58.3, 13], 1.8], [[58.5, 18], 1.8]],
-      floors: [[[58.4, 16.4], [59.2, 27], 'sand']]
+      floors: [[[58, 10.6], [58.4, 16], 'gravel'], [[58.2, 16], [60.4, 32], 'sand']]
     },
     {
       // Under the bed: dark, and full of what has been forgotten there.
-      instead: [12, 17],
+      instead: [15, 20],
       corners: [[45.4, 36.6, 0], [40.6, 39, 0], [32, 39.6, 0], [22, 39.4, 0], [14, 39.2, 0], [7.6, 38.6, 0]],
       widths: [[[42, 39.2], 2], [[30, 39.6], 1.7], [[15, 39.3], 2]],
-      obstacles: [[[35, 39.6], 0.7, 0.3], [[26, 39.5], -0.7, 0.3]],
-      floors: [[[51, 35.2], [41.4, 38.8], 'carpet'], [[41, 39.4], [35.4, 39.6], 'dust'], [[35.4, 39.6], [16, 39.3], 'sand']]
+      obstacles: [[[35, 39.6], 0.5, 0.34], [[26, 39.5], -0.5, 0.34]],
+      floors: [[[51, 35.2], [41.4, 38.8], 'carpet'], [[41, 39.4], [12, 39.1], 'sand']]
     }
   ]
 });
@@ -133,8 +134,8 @@ export const KIDS_ROOM: Environment = {
   ...KIDS_ROOM_THIRD,
   id: 'kids-room',
   area: { w: W, d: D, h: 14 },
-  colours: { ...KIDS_ROOM_THIRD.colours, road: 0x6f7682, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80, sand: 0xe6d3b4, grass: 0x86b27a } },
-  looks: { ...KIDS_ROOM_THIRD.looks, road: 'carpet', surfaces: { floor: 'carpet', carpet: 'fabric', sand: 'carpet', grass: 'carpet' } },
+  colours: { ...KIDS_ROOM_THIRD.colours, road: 0x6f7682, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80, sand: 0xe6d3b4, grass: 0x86b27a, gravel: 0xf2d0a0 } },
+  looks: { ...KIDS_ROOM_THIRD.looks, road: 'carpet', surfaces: { gravel: 'gravel', floor: 'carpet', carpet: 'fabric', sand: 'carpet', grass: 'carpet' } },
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],
   makeshift: {
     border: [],
@@ -150,7 +151,7 @@ export const KIDS_ROOM: Environment = {
       { from: UP, to: 99.5, look: 'plain', colour: 0xe8b020, under: 'none', ledge: 0.06, thick: 0.06, panel: 15 },
       { from: 99.5, to: EDGE, look: 'fabric', colour: 0xbfd6ea, under: 'none', ledge: 0.1, thick: 0.1, panel: 12, rail: 0x5f8fc4, railLook: 'fabric', railHeight: 0.3 }
     ],
-    obstacles: [brick(0, 0, 0, 1, 1, 0x2f9e5a, 0.6), [{ shape: 'sphere', x: 0, y: 0, w: 0.76, d: 0.76, h: 0.76, colour: 0xe06040, look: 'gloss' }]],
+    obstacles: [brick(0, 0, 0, 1, 1, 0x2f9e5a, 0.6), [{ shape: 'sphere', x: 0, y: 0, w: 0.76, d: 0.76, h: 0.76, colour: 0xe06040, look: 'gloss' }], ...[0xb0aca4, 0x9d988e].map((colour): Prop[] => [{ shape: 'sphere', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.56, colour, look: 'straw' }])],
     ways: [{ border: [], decks: [] }, { border: [], decks: [] }]
   },
   props: [...PROPS, ...STAIR]

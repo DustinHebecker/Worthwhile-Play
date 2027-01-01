@@ -19,7 +19,7 @@ const D = 66;
 /** Height of the first floor, of the floor of the pit, of the yard by the offices and of the one the digger stands on. */
 const [FLOOR, PIT, YARD, NORTH] = [2.7, -2.6, 0.1, 0.2];
 /** Metres at which the earth ramp begins and the scaffold ends. */
-const [UP, EDGE] = [79, 127];
+const [UP, EDGE] = [84, 127];
 const mark = (m: number): number => (m - UP) / (EDGE - UP);
 const PIPE = { x: 28, y: 38, long: 10, d: 2.5, sunk: 0.6 } as const;
 const BOX = { x: 31.5, y: 59, long: 6.6, wide: 2.1 } as const;
@@ -86,14 +86,14 @@ const PLAN = layTrack({
       instead: [11, 16],
       corners: [[49, 38, 0], [40, 40.2, 0], [31, 41.8, 0], [22, 42.8, 0], [13.5, 44, 0]],
       widths: [[125, 0.95], [155, 0.95], [162, 2.4]],
-      bridges: [[UP, 161, [[18 / 82, FLOOR], [36 / 82, FLOOR], [43.3 / 82, 2.08], [0.97, 0]]]],
+      bridges: [[UP, 161, [95.3, 115, 122.3, 158.5].map((m, i): readonly [number, number] => [(m - UP) / (161 - UP), [FLOOR, FLOOR, 2.08, 0][i] as number])]],
       open: [[116, UP, 0]],
       floors: [[UP + 18, 161, 'floor']]
     },
     {
       // Straight over the spoil.
       instead: [4, 5],
-      corners: [[70, 11, 0], [78, 19.5, 0]],
+      corners: [[71, 11, 0], [80, 18, 0]],
       widths: [[50, 2.6], [58, 1.8], [66, 1.8], [74, 2.6]],
       leaps: [[63.5, 3, 0.4, 3]]
     }
