@@ -15,6 +15,7 @@ Spec requirements: universal resumability, direct URLs, determinism for bug repr
 - Amendment (ADR 0017): the optional `GameModule.settings` declares the settings the host draws on the one start screen; `NewGameOptions` gains `settings` and `begin`; the save envelope gains an optional `settings`.
 - Amendment (ADR 0003, 2026-10-24): optional `metadata.locales` (a preview game shipping only some UI locales; English elsewhere, the contract checks only those) and `metadata.status: 'preview'` ("Work in progress" badge).
 - Amendment (ADR 0012): the optional, asynchronous `GameContext.library` stores things the player creates (e.g. maps), per game and bounded, separately from saves and preferences.
+- Amendment (2027-01-01): a preference may be 20 000 characters long (`PREFERENCE_MAX_LENGTH`), not 2 000. Longer values were dropped without a word, and games had outgrown the old limit: RC-Racer's statistics were lost from the 11th to 16th race on, the notebook of Probability Detective from its 286th entry. The app now warns on the console, and the test context throws. Games still have to bound what they keep.
 
 ## Consequences
 + Uniform resume behavior and tests for every game; reproducible bugs via `?seed=`.

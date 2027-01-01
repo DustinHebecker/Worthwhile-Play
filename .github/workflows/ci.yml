@@ -78,12 +78,16 @@ jobs:
           CHESS_VERIFY_PUZZLES: '1'
 
   e2e:
-    name: E2E (Playwright, desktop + mobile, offline)
+    name: E2E ${{ matrix.part }}/2 (Playwright, desktop + mobile, offline)
     # Pinned (all jobs): ubuntu-latest moved to 26.04, for which older Playwright versions had no Chromium build.
     # Keep Playwright recent: Chromium 141 of 1.56 died in about 1 of 60 clicks on RC Flyer's menu (12 of 700, Dec 2026).
     runs-on: ubuntu-24.04
-    # 865+ tests incl. RC-Racer's software-rendered 3D (about 20 min in Dec 2026); room for slow runners.
+    # In two halves: all of it on one machine took 24 minutes as a rule and 37 on a slow one (Jan 2027), most of it software-rendered 3D.
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -94,13 +98,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.part }}/2
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report/
           retention-days: 7
 

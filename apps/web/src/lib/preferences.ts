@@ -1,4 +1,4 @@
-import type { GamePreferences } from '@wp/game-core';
+import { PREFERENCE_MAX_LENGTH, type GamePreferences } from '@wp/game-core';
 
 /** Minimal Storage surface (localStorage, or a stand-in in tests and private windows). */
 export interface KeyValueStorage {
@@ -10,8 +10,6 @@ export interface KeyValueStorage {
 }
 
 const PREFIX = 'wp:pref:';
-/** Generous upper bound per value: preferences are small options, never game state. */
-const MAX_LENGTH = 2000;
 
 /**
  * Per-game preferences backed by a key-value storage (localStorage in the app). Every access is guarded:
@@ -36,7 +34,8 @@ export function createPreferences(storage: KeyValueStorage | undefined, gameId: 
           return;
         }
         const raw = JSON.stringify(value);
-        if (raw.length <= MAX_LENGTH) storage?.setItem(full(key), raw);
+        if (raw.length <= PREFERENCE_MAX_LENGTH) storage?.setItem(full(key), raw);
+        else console.warn(`Preference ${full(key)} is too long to be remembered (${raw.length} characters)`);
       } catch {
         /* not remembered */
       }
