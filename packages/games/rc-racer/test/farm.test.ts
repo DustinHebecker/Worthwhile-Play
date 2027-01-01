@@ -8,7 +8,7 @@ import { GARDEN } from '../src/environments/garden';
 import { hall } from '../src/environments/halls';
 import { BORE, fromRoad, lining, puddles, solidOf } from '../src/environments/wild';
 import { groundZ, patchAt, waterDepth } from '../src/land';
-import { whereIs, wildGround } from '../src/mishap';
+import { OUT_SHORT, whereIs, wildGround } from '../src/mishap';
 import { SKILLS, wrapAngle } from '../src/ai';
 import { NO_INPUT } from '../src/physics';
 import { step, trackById, type RaceState } from '../src/rules';
@@ -152,6 +152,40 @@ describe('a car that has come to a stand against something', () => {
       }
       expect(far, `${x} ${y}`).toBeGreaterThan(2);
     }
+  });
+
+  /** One moment of a car that stands there with its foot down, on the way to this gate. */
+  const once = (id: string, x: number, y: number, h: number, nextGate: number, more: Partial<RaceState['cars'][number]> = {}) => me(step(started(id, { x, y, h, vx: 0, vy: 0, lap: 1, nextGate, ...more }), { ...NO_INPUT, throttle: 1 }));
+
+  it('it slides only with its wheels on the ground, and not while it is being put back or lies on its roof', () => {
+    const [x, y, h] = [51.6, 9.01, 0.5];
+    const gate = trackById('field-6').gateSample.findIndex((k) => k > near('field-6', x, 10.2) + 5);
+    const slid = (more: Partial<RaceState['cars'][number]> = {}) => {
+      const c = once('field-6', x, y, h, gate, more);
+      return Math.hypot(c.x - x, c.y - y);
+    };
+    const { boost } = me(started('field-6', {}));
+    expect(slid()).toBeGreaterThan(0.008);
+    // Free in front of it, with the bale at its side, nothing happens to it.
+    expect(once('field-6', x, y, Math.PI / 2, gate).out ?? 0).toBe(0);
+    expect(slid({ out: -20 })).toBeLessThan(0.004);
+    expect(slid({ tip: 20 })).toBeLessThan(0.004);
+    expect(slid({ boost: { ...boost, z: 0.4 } })).toBeLessThan(0.004);
+  });
+
+  it('sliding never pushes it into what stands beside it, and in a corner it is taken back', () => {
+    const t = trackById('garden-6');
+    for (const [x, y, h, gate] of [[32.742, 10.332, 2.58, 3], [35.209, 45.798, 3.65, 28], [15.125, 47.859, 1.49, 33], [21.811, 57.817, 2.36, 31]] as const) {
+      const c = once('garden-6', x, y, h, gate);
+      expect(c.out ?? 0).toBe(0);
+      const gap = Math.min(...t.windows![gate]!.walls.map((w) => {
+        const [ex, ey] = [w.bx - w.ax, w.by - w.ay];
+        const f = Math.max(0, Math.min(1, ((c.x - w.ax) * ex + (c.y - w.ay) * ey) / (ex * ex + ey * ey || 1)));
+        return Math.hypot(w.ax + ex * f - c.x, w.ay + ey * f - c.y);
+      }));
+      expect(gap, `${x} ${y}`).toBeGreaterThan(0.1595);
+    }
+    for (const [x, y, h, gate] of [[27.301, 31.776, 0.72, 56], [30.615, 25.372, 2.7, 57], [45.138, 12.877, 0.29, 6]] as const) expect(once('field-6', x, y, h, gate).out, `${x} ${y}`).toBe(OUT_SHORT - 1);
   });
 });
 
