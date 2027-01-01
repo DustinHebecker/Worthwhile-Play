@@ -19,12 +19,13 @@ function under(p: Prop, x: number, y: number): { readonly low: number; readonly 
     return u < 0 && r > p.d / 2 && r < p.d / 2 + 0.24 ? { low: 0, high: p.h } : null;
   }
   // A hollow trunk has its way through along x.
-  if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: HOLE * p.w * 0.93, high: p.h };
+  if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: z + HOLE * p.w * 0.93, high: z + p.h };
   const w = p.w * Math.cos(pitch);
   if (Math.abs(u) > w / 2 || Math.abs(v) > p.d / 2) return null;
-  if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'fir', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
+  if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'fir', 'fern', 'bush', 'rock', 'corn', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
   // Of a tree only the trunk stands in anybody's way.
   if (p.shape === 'tree' && Math.hypot(u, v) > p.w * 0.12) return null;
+  if (p.shape === 'palm' && Math.hypot(u, v) > p.h * 0.05 + 0.05) return null;
   const lift = pitch ? u * Math.tan(pitch) : 0;
   return { low: z + lift, high: z + lift + p.h / Math.cos(pitch) };
 }
@@ -58,7 +59,7 @@ describe('environments', () => {
       for (const def of env.tracks) {
         const main = trackById(def.id);
         for (const { t, from, to } of [{ t: main, from: 0, to: main.centre.length }, ...main.ways.map((w) => ({ t: w.track, from: w.from, to: w.to }))]) {
-          for (const p of grounded(main.ground, env.props)) {
+          for (const p of [...grounded(main.ground, env.props), ...(def.legacy ? [] : (env.makeshift?.high ?? []))]) {
             const reach = Math.hypot(p.w, p.d) / 2;
             for (let i = from; i < to; i++) {
               const [c, g, half] = [t.centre[i]!, t.tangent[i]!, t.half[i]!];
@@ -89,7 +90,8 @@ describe('environments', () => {
         const [c, s] = [Math.abs(Math.cos(p.rot ?? 0)), Math.abs(Math.sin(p.rot ?? 0))];
         const long = p.w * Math.cos(p.pitch ?? 0);
         const [w, d] = [long * c + p.d * s, long * s + p.d * c];
-        const spare = env.area.h > 0 ? 1e-6 : 5;
+        // Round a place on the land the woods go on.
+        const spare = env.area.h > 0 ? 1e-6 : trackById(env.tracks[0]!.id).ground ? 24 : 5;
         const where = `${env.id} ${p.shape} ${p.x}, ${p.y}`;
         expect(p.x - w / 2, where).toBeGreaterThanOrEqual(-spare);
         expect(p.y - d / 2, where).toBeGreaterThanOrEqual(-spare);

@@ -4,7 +4,7 @@
  * Where a car is, when it counts as lost or tipped over, and how it gets back. The same for player and computer drivers.
  */
 import { clearOfLoops, inBlindEnd } from './loops';
-import type { CarBody } from './physics';
+import { crosses, type CarBody } from './physics';
 import { groundZ, waterDepth } from './land';
 import { besideAt, heightAt, laid, middleAt, SURFACES, type CompiledTrack, type Segment, type SurfaceSpec, type Vec2, type Window } from './track';
 
@@ -199,10 +199,11 @@ const SLIP_BY = 0.7;
 const COMES_ROUND = 1.5;
 /**
  * Out on the land there are trees, stones and ends of railings a car can meet head-on. With its foot down and nowhere to go it slips
- * past, towards the middle of the road: with the automatic throttle nobody has to find the brake first. Returns true if it did.
+ * past, towards the middle of the road: with the automatic throttle nobody has to find the brake first. `wedged`: in a corner there is
+ * no way past; then it is taken back to the road.
  */
-export function slipsPast(track: CompiledTrack, car: CarBody, radius: number, walls: readonly Segment[], dt: number, part?: Window): boolean {
-  if (Math.hypot(car.vx, car.vy) > PINNED) return false;
+export function slipsPast(track: CompiledTrack, car: CarBody, radius: number, walls: readonly Segment[], dt: number, part?: Window): 'past' | 'wedged' | undefined {
+  if (Math.hypot(car.vx, car.vy) > PINNED) return undefined;
   const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
   /** Does anything touch the car in this direction? */
   const blocked = (ux: number, uy: number) =>
@@ -213,17 +214,24 @@ export function slipsPast(track: CompiledTrack, car: CarBody, radius: number, wa
       const d = Math.hypot(dx, dy);
       return d < radius + 0.04 && dx * ux + dy * uy > 0.7 * d;
     });
-  if (!blocked(fx, fy)) return false;
+  if (!blocked(fx, fy) || whereIs(track, car.x, car.y, part).place !== 'beside') return undefined;
   const { i, off } = besideAt(track, car.x, car.y, part);
   const [tx, ty] = track.tangent[i] as Vec2;
   // To the side of its nose that lies towards the middle of the road.
   let towards = (fx * tx + fy * ty >= 0 ? 1 : -1) * (off > 0 ? -1 : 1);
-  // Where that is taken, to the other one; in a corner it has to back out.
+  // Where that is taken, to the other one.
   if (blocked(-fy * towards, fx * towards)) towards = -towards;
-  if (blocked(-fy * towards, fx * towards)) return false;
+  if (blocked(-fy * towards, fx * towards)) return 'wedged';
   car.x -= fy * towards * SLIP_BY * dt;
   car.y += fx * towards * SLIP_BY * dt;
   // Crosswise or backwards its nose comes round to the way the race goes.
   if (fx * tx + fy * ty < 0.3) car.h += (fx * ty - fy * tx < 0 ? -1 : 1) * COMES_ROUND * dt;
-  return true;
+  return 'past';
+}
+
+/** Is there a house or a fence between a car and the nearest bit of its road? A computer driver is taken back from there: it does not know the way round. */
+export function walledOff(track: CompiledTrack, car: CarBody, part?: Window): boolean {
+  if (!track.houses?.length) return false;
+  const c = track.centre[besideAt(track, car.x, car.y, part).i] as Vec2;
+  return track.houses.some((w) => crosses(car.x, car.y, c[0], c[1], w));
 }

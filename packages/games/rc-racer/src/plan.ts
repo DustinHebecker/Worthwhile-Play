@@ -118,7 +118,7 @@ export function swing(corners: Plan['corners']): Vec2[] {
   const c = (i: number) => corners[((i % n) + n) % n] as Plan['corners'][number];
   return corners.flatMap((_, i) => {
     const [a, b, d, e] = [c(i - 1), c(i), c(i + 1), c(i + 2)];
-    const k = Math.max(8, Math.ceil(Math.hypot(d[0] - b[0], d[1] - b[1]) / 0.01));
+    const k = Math.max(8, Math.ceil(Math.hypot(d[0] - b[0], d[1] - b[1]) / 0.025));
     return Array.from({ length: k }, (_, j): Vec2 => {
       const t = j / k;
       const w = [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6] as const;
@@ -134,6 +134,8 @@ export function sampleOf(points: readonly Vec2[], pos: Pos): number {
   let best = 0;
   let bestD = Infinity;
   points.forEach((p, i) => {
+    // Too far off for anything up to the next point to be nearer.
+    if (Math.hypot(p[0] - pos[0], p[1] - pos[1]) - 2 * STEP > bestD) return;
     const q = points[(i + 1) % points.length] as Vec2;
     for (let k = 0; k < PER; k++) {
       const d = Math.hypot(p[0] + ((q[0] - p[0]) * k) / PER - pos[0], p[1] + ((q[1] - p[1]) * k) / PER - pos[1]);

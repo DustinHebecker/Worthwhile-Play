@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { Environment } from '../environments';
 import { groundAt, groundZ, MARGIN, waterDepth, type Ground } from '../land';
-import { besideAt, laid, levelAt, type CompiledTrack, type Vec2 } from '../track';
+import { besideAt, laid, levelAt, type CompiledTrack, type SurfaceId, type Vec2 } from '../track';
 import type { Batch } from '@wp/scene3d/batch';
 import { hash, type Look } from '@wp/scene3d/textures';
 
@@ -75,11 +75,21 @@ export function addLand(block: () => Batch, env: Environment, track: CompiledTra
           points.push([x, y, groundZ(ground, x, y) - (!near && e < 0 ? UNDER : 0)]);
         }
       const tris: number[] = [];
+      // Ground that differs from the rest (a field that has been ploughed).
+      const patched = new Map<string, number[]>();
       for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
           const k = j * (n + 1) + i;
-          tris.push(k, k + 1, k + n + 1, k + n + 1, k + 1, k + n + 2);
+          const [x, y] = points[k] as readonly [number, number, number];
+          const patch = ground.def.patches?.find((p) => ((x - p.at[0]) / p.rx) ** 2 + ((y - p.at[1]) / p.ry) ** 2 < 1)?.surface;
+          let to = patch === undefined ? tris : patched.get(patch);
+          if (!to) patched.set(patch as string, (to = []));
+          to.push(k, k + 1, k + n + 1, k + n + 1, k + 1, k + n + 2);
         }
+      for (const [surface, list] of patched) {
+        const id = surface as SurfaceId;
+        sheet(block(), ground, points, list, env.looks.surfaces?.[id] ?? 'earth', env.colours.surfaces[id] ?? 0x7a5a3c, (x, y) => 0.86 + 0.2 * hash(Math.round(x), Math.round(y * 2.5), 23));
+      }
       // Lighter on the heights and where it is trodden, darker in hollows: the shape shows also where the sun does not.
       sheet(block(), ground, points, tris, env.looks.ground, env.colours.ground, (x, y) => {
         const z = groundZ(ground, x, y);

@@ -534,13 +534,14 @@ describe('view', () => {
     expect(instance.serialize().track).toBe('bathroom-4');
     expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
     instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-5', mode: 'time' } });
-    expect(q('hud-surface')!.textContent).toContain('path');
+    // The garden starts on the terrace: paving, nothing to name.
+    expect(q('hud-surface')!.textContent).toBe('');
     // Once that is known, only other ground and the long grass beside the path are named.
     const rolling = { ...instance.serialize(), phase: 'running' as const, countdown: 0, tick: 400 };
     instance.restore(rolling);
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
-    const [c, g] = [trackById('garden-5').centre[60]!, trackById('garden-5').half[60]! + 0.5];
-    instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-5').gateSample.findIndex((s) => s > 60) }] });
+    const [c, g] = [trackById('garden-5').centre[400]!, trackById('garden-5').half[400]! + 0.5];
+    instance.restore({ ...rolling, cars: [{ ...rolling.cars[0]!, x: c[0], y: c[1] + g, lap: 1, nextGate: trackById('garden-5').gateSample.findIndex((s) => s > 400) }] });
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(false);
     instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-1-r1', mode: 'time' } });
     expect(instance.serialize().track).toBe('kids-room-4');

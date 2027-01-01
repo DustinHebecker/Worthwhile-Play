@@ -595,8 +595,18 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     blocks.push(new Batch());
     return blocks[blocks.length - 1] as Batch;
   };
+  // On the land everything by squares: a wide place is never in view as a whole, and what stands far off is not drawn.
+  const square = (x: number, y: number): Batch => {
+    const k = Math.floor(x / SQUARE + 50) * 200 + Math.floor(y / SQUARE + 50);
+    let b = squares.get(k);
+    if (!b) {
+      squares.set(k, (b = block()));
+      corners.set(b, [(Math.floor(x / SQUARE) + 0.5) * SQUARE, (Math.floor(y / SQUARE) + 0.5) * SQUARE]);
+    }
+    return b;
+  };
   const running = new Batch();
-  const glass = makeshift ? addMakeshift(solid, { ...env, makeshift }, track, rich, block, running) : [];
+  const glass = makeshift ? addMakeshift(solid, { ...env, makeshift }, track, rich, block, running, track.ground ? square : undefined) : [];
   if (!makeshift) {
     addStart(solid, track, made_of.stripe);
     for (const side of [track.left, track.right]) addBarrier(solid, side, track.centre, made_of.barrier, colours.barrier, made_of.stripe);
@@ -604,16 +614,6 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   }
   for (const n of track.narrows) addBlock(solid, n, 0.22, made_of.block ?? 'plain', colours.block ?? colours.barrier);
   if (track.ground) {
-    // Everything by squares: a wide place is never in view as a whole, and what stands far off is not drawn.
-    const square = (x: number, y: number): Batch => {
-      const k = Math.floor(x / SQUARE + 50) * 200 + Math.floor(y / SQUARE + 50);
-      let b = squares.get(k);
-      if (!b) {
-        squares.set(k, (b = block()));
-        corners.set(b, [(Math.floor(x / SQUARE) + 0.5) * SQUARE, (Math.floor(y / SQUARE) + 0.5) * SQUARE]);
-      }
-      return b;
-    };
     // Loose ground frays at the edge, poured concrete does not.
     const ragged = makeshift?.worn === true && made_of.road !== 'concrete';
     addLand(block, env, track, rich ? 0.5 : 0.75, ragged);
@@ -626,6 +626,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), ragged, Math.max(0, w.from - 2), w.to + 2, -0.004);
     addWaters(running, track.ground, colours.surfaces.water ?? 0x5fa3c4);
     for (const [i, p] of grounded(track.ground, env.props).entries()) addProps(square(p.x, p.y), [p], i, rich);
+    for (const [i, p] of (makeshift?.high ?? []).entries()) addProps(square(p.x, p.y), [p], i + 7, rich);
     addScatter(solid, env, track, rich ? 1 : 0.35, square);
   } else {
     addProps(solid, env.props);
@@ -704,6 +705,13 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     return { ...c, sheets, hidden: false };
   });
   // Hanging bridges lean by the race clock.
+  if (makeshift?.panes) {
+    const batch = new Batch();
+    addProps(batch, makeshift.panes);
+    const group = batch.meshes((look) => glassy(material(look)));
+    for (const o of group.children) o.castShadow = false;
+    scene.add(group);
+  }
   const bridges = covers.flatMap((c) => {
     const { sway } = c as { sway?: Glass['sway'] };
     return sway ? c.sheets.map(({ mesh }) => leaning(mesh, sway)) : [];
@@ -1153,7 +1161,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         c.hidden = hidden;
         for (const o of c.sheets) o.mesh.material = hidden ? o.thin : o.full;
       }
-      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 40);
+      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 34);
       grains.zoom = pixels / Math.tan((camera.fov * Math.PI) / 360);
       renderer.render(scene, camera);
     },

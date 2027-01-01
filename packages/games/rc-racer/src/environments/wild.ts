@@ -10,16 +10,36 @@ const dice = (i: number, seed: number): number => {
 };
 const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
-/** How far a point lies from the edge of the nearest road of a track, its other ways included, m. */
-export function fromRoad(def: TrackDef): (x: number, y: number) => number {
+/** Side of the squares roads are looked up in, and half of the widest road, m. */
+const CELL = 5;
+const WIDEST = 3;
+
+/** How far a point lies from the edge of the nearest road of a track, its other ways included, m. `skip`: stretches that do not count, by their metres from the start. */
+export function fromRoad(def: TrackDef, skip: (m: number) => boolean = () => false): (x: number, y: number) => number {
   const lines = [def, ...(def.ways ?? [])].map((d) => {
     const per = d.samplesPerSpan ?? 8;
     const widths = widthsOf(d, d.points.length * per);
-    return d.points.map((p, i): readonly [number, number, number] => [p[0], p[1], (widths[i * per] as number) / 2]);
+    return d.points.map((p, i): readonly [number, number, number] => [p[0], p[1], skip((i * per) / 10) ? -99 : (widths[i * per] as number) / 2]);
   });
+  // In squares: of a few thousand points only those around matter, as long as something is that near.
+  const grid = new Map<number, (readonly [number, number, number])[]>();
+  const key = (i: number, j: number) => (i + 64) * 512 + j + 64;
+  for (const line of lines)
+    for (const p of line) {
+      const k = key(Math.floor(p[0] / CELL), Math.floor(p[1] / CELL));
+      const cell = grid.get(k);
+      if (cell) cell.push(p);
+      else grid.set(k, [p]);
+    }
   return (x, y) => {
     let best = Infinity;
-    for (const line of lines) for (const [px, py, h] of line) best = Math.min(best, Math.hypot(px - x, py - y) - h);
+    const [i, j] = [Math.floor(x / CELL), Math.floor(y / CELL)];
+    for (let ring = 0; ring < 24 && (ring - 1) * CELL - WIDEST < best; ring++)
+      for (let a = -ring; a <= ring; a++)
+        for (let b = -ring; b <= ring; b++) {
+          if (Math.max(Math.abs(a), Math.abs(b)) !== ring) continue;
+          for (const [px, py, h] of grid.get(key(i + a, j + b)) ?? []) if (h > 0) best = Math.min(best, Math.hypot(px - x, py - y) - h);
+        }
     return best;
   };
 }
@@ -56,11 +76,14 @@ export function solidOf(props: readonly Prop[], off: (x: number, y: number) => n
   const solids: [number, number, number][] = [];
   const blocks: [number, number, number, number][] = [];
   for (const p of props) {
-    if ((p.z ?? 0) > 0.3 || p.h < 0.16 || off(p.x, p.y) - Math.max(p.w, p.d) / 2 > within) continue;
+    if ((p.z ?? 0) > 0.3 || (p.z ?? 0) + p.h < 0.16 || off(p.x, p.y) - Math.max(p.w, p.d) / 2 > within) continue;
     const r = Math.min(p.w, p.d) / 2;
+    // The pales of a fence: its lowest rail already stops everybody.
+    if (p.shape === 'box' && r < 0.03 && Math.max(p.w, p.d) < 0.35) continue;
     if (p.shape === 'tree') solids.push([p.x, p.y, mm(Math.min(0.14 * p.w, 0.1 * p.h) + 0.06)]);
     else if (p.shape === 'fir') solids.push([p.x, p.y, mm(0.07 * p.w + 0.08)]);
-    else if (p.shape === 'rock' || p.shape === 'sphere' || p.shape === 'pot' || p.shape === 'barrel' || p.shape === 'trunk' || p.shape === 'mushroom' || p.shape === 'heap' || (p.shape === 'cylinder' && !p.axis)) solids.push([p.x, p.y, mm(r * 0.94)]);
+    else if (p.shape === 'palm') solids.push([p.x, p.y, mm(0.04 * p.h + 0.05)]);
+    else if (p.shape === 'rock' || p.shape === 'sphere' || p.shape === 'pot' || p.shape === 'barrel' || p.shape === 'trunk' || p.shape === 'mushroom' || p.shape === 'heap' || p.shape === 'cow' || (p.shape === 'cylinder' && !p.axis)) solids.push([p.x, p.y, mm(r * 0.94)]);
     else if (p.shape === 'box' || p.shape === 'bale' || p.shape === 'bin' || p.shape === 'carton') {
       if (Math.abs(p.rot ?? 0) < 0.03 && !p.pitch) blocks.push([mm(p.x - p.w / 2), mm(p.y - p.d / 2), mm(p.x + p.w / 2), mm(p.y + p.d / 2)]);
       else {

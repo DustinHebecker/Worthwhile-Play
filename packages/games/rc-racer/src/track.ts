@@ -282,6 +282,8 @@ export interface CompiledTrack {
   readonly movers: readonly MoverDef[];
   /** On the land: the obstacles and all trees, stones and posts beside the road (`sample` −1), for drivers to go round. */
   readonly stands?: CompiledTrack['obstacles'];
+  /** On the land: the walls of sheds and houses, to be driven round. */
+  readonly houses?: readonly Segment[];
   /** The ground of the place with the road in it; `raised`: samples where the road is a bridge above it. */
   readonly ground?: Ground;
   readonly raised?: readonly boolean[];
@@ -464,30 +466,30 @@ function onLand(track: CompiledTrack, def: TrackDef, land: NonNullable<TrackDef[
       return { x: c[0] - q[1] * o.offset, y: c[1] + q[0] * o.offset, r: o.r, high: o.high };
     })
   ));
-  const walls: Segment[] = [
-    ...(def.solids ?? []).flatMap(([x, y, r]) => OCTAGON.map((p, i): Segment => {
+  /** What stands on the land, each thing with its middle and reach. */
+  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly walls: readonly Segment[] }[] = [
+    ...(def.solids ?? []).map(([x, y, r]) => ({ x, y, r, walls: OCTAGON.map((p, i): Segment => {
       const q = at(OCTAGON, i + 1);
       return { ax: x + p[0] * r, ay: y + p[1] * r, bx: x + q[0] * r, by: y + q[1] * r, round: true };
-    })),
-    ...(def.blocks ?? []).flatMap(([x0, y0, x1, y1]): Segment[] => [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }])
+    }) })),
+    ...(def.blocks ?? []).map(([x0, y0, x1, y1]) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
   ];
+  const walls = things.flatMap((o) => o.walls);
   // Of all that stands on the land only what a car can reach from its stretch of road counts there.
   const near = (t: CompiledTrack, [from, count]: Window) => {
     const reach = track.verge + NEAR;
     const spots = Array.from({ length: Math.ceil(count / 10) + 1 }, (_, k) => from + Math.min(count, k * 10)).map((i) => [at(t.centre, i), (at(t.half, i) as number) + reach] as const);
-    return (w: Segment) => {
-      const [x, y, r] = [(w.ax + w.bx) / 2, (w.ay + w.by) / 2, Math.hypot(w.bx - w.ax, w.by - w.ay) / 2];
-      return spots.some(([c, far]) => Math.hypot(c[0] - x, c[1] - y) < far + r);
-    };
+    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2)).flatMap((o) => o.walls);
   };
   const stands = (def.solids ?? []).map(([x, y, radius]) => ({ x, y, radius, sample: -1 }));
   const set = (t: CompiledTrack): CompiledTrack => ({
     ...t,
     ground,
     stands: [...t.obstacles, ...stands],
+    houses: walls.filter((w) => !w.round),
     height: t.height.map((z, i) => ((t.raised as readonly boolean[])[i] ? z : groundAt(ground, (t.centre[i] as Vec2)[0], (t.centre[i] as Vec2)[1]).z)),
     walls: [...t.walls, ...walls],
-    ...(t.windows ? { windows: t.windows.map((w) => ({ ...w, walls: [...w.walls, ...walls.filter(near(t, w.samples))] })) } : {}),
+    ...(t.windows ? { windows: t.windows.map((w) => ({ ...w, walls: [...w.walls, ...near(t, w.samples)] })) } : {}),
     bounds: { minX: 0, minY: 0, maxX: land.w, maxY: land.d },
     risky: true,
     hilly: true
@@ -798,8 +800,12 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
     for (let i = from; i < to; i++) {
       // On its own road only another stretch of it counts.
       if (not !== undefined && Math.min((((i - not) % m) + m) % m, (((not - i) % m) + m) % m) < 60) continue;
-      const [c, d, h] = [t.centre[i] as Vec2, t.tangent[i] as Vec2, t.half[i] as number];
-      const [dx, dy] = [p[0] - c[0], p[1] - c[1]];
+      const c = t.centre[i] as Vec2;
+      const h = t.half[i] as number;
+      const dx = p[0] - c[0];
+      const dy = p[1] - c[1];
+      if (dx * dx + dy * dy > h * h + 0.01) continue;
+      const d = t.tangent[i] as Vec2;
       if (Math.abs(dx * d[0] + dy * d[1]) < 0.08 && Math.abs(-dx * d[1] + dy * d[0]) < h - 0.02 && Math.abs((t.height[i] as number) - z) < 0.3) return true;
     }
     return false;

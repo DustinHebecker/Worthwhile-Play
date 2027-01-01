@@ -56,16 +56,21 @@ export function waves(x: number, y: number, seed: number): number {
 /** 1 in the middle, 0 from `1` on, without an edge. */
 const mound = (d2: number): number => (d2 >= 1 ? 0 : (1 - d2) ** 3);
 
-/** Distance from a point to a line of points. */
-function offLine(line: readonly Vec2[], x: number, y: number): number {
-  let best = Infinity;
+/** Distance from a point to a line of points; `Infinity` beyond `reach`, where nobody needs to know it. */
+function offLine(line: readonly Vec2[], x: number, y: number, reach: number): number {
+  let best = reach * reach;
+  let near = false;
   for (let k = 0; k + 1 < line.length; k++) {
-    const [a, b] = [line[k] as Vec2, line[k + 1] as Vec2];
-    const [ex, ey] = [b[0] - a[0], b[1] - a[1]];
+    const a = line[k] as Vec2;
+    const b = line[k + 1] as Vec2;
+    if ((x < a[0] - reach && x < b[0] - reach) || (x > a[0] + reach && x > b[0] + reach) || (y < a[1] - reach && y < b[1] - reach) || (y > a[1] + reach && y > b[1] + reach)) continue;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
     const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1)));
-    best = Math.min(best, (x - a[0] - ex * t) ** 2 + (y - a[1] - ey * t) ** 2);
+    const d = (x - a[0] - ex * t) ** 2 + (y - a[1] - ey * t) ** 2;
+    if (d <= best) [best, near] = [d, true];
   }
-  return Math.sqrt(best);
+  return near ? Math.sqrt(best) : Infinity;
 }
 
 /** Height of the untouched land at (x, y), m. */
@@ -73,6 +78,8 @@ export function landAt(def: LandDef, x: number, y: number): number {
   let z = 0;
   for (const r of def.roll ?? []) z += r.high * waves(x / r.size, y / r.size, r.seed);
   for (const h of def.hills ?? []) {
+    // Out of its reach whichever way it lies.
+    if (Math.abs(x - h.at[0]) >= Math.max(h.rx, h.ry) || Math.abs(y - h.at[1]) >= Math.max(h.rx, h.ry)) continue;
     const [ax, ay] = h.along ?? [1, 0];
     const long = Math.sqrt(ax * ax + ay * ay);
     const [dx, dy] = [x - h.at[0], y - h.at[1]];
@@ -84,7 +91,7 @@ export function landAt(def: LandDef, x: number, y: number): number {
     z += h.high * mound(d * d);
   }
   for (const b of def.banks ?? []) {
-    const d = offLine(b.line, x, y) / b.half;
+    const d = offLine(b.line, x, y, b.half) / b.half;
     z += b.high * mound(d * d);
   }
   for (const f of def.flats ?? []) {
@@ -93,7 +100,7 @@ export function landAt(def: LandDef, x: number, y: number): number {
     if (d < f.soft) z += (f.z - z) * ease(1 - d / f.soft);
   }
   for (const b of def.brooks ?? []) {
-    const d = offLine(b.line, x, y) - b.half;
+    const d = offLine(b.line, x, y, b.half + b.soft) - b.half;
     // It only ever cuts in: through a hollow it runs as it is.
     if (d < b.soft && z > b.z) z += (b.z - z) * ease(1 - Math.max(0, d) / b.soft);
   }
@@ -121,11 +128,15 @@ export function plainGround(def: LandDef, w: number, d: number): Ground {
   const nx = Math.ceil((w + 2 * MARGIN) / CELL) + 3;
   const ny = Math.ceil((d + 2 * MARGIN) / CELL) + 3;
   const z = new Float32Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const [x, y] = [i * CELL - MARGIN, j * CELL - MARGIN];
+  // The land itself is so soft that every other point will do; the ones in between lie in the middle of their neighbours.
+  for (let j = 0; j < ny; j += 2) for (let i = 0; i < nx; i += 2) {
+    const x = i * CELL - MARGIN;
+    const y = j * CELL - MARGIN;
     const out = Math.max(-x, x - w, -y, y - d, 0) / (MARGIN - 1);
     z[j * nx + i] = out >= 1 ? 0 : landAt(def, x, y) * (1 - ease(out));
   }
+  for (let j = 0; j < ny; j += 2) for (let i = 1; i < nx; i += 2) z[j * nx + i] = ((z[j * nx + i - 1] as number) + (z[j * nx + Math.min(nx - 1, i + 1)] as number)) / 2;
+  for (let j = 1; j < ny; j += 2) for (let i = 0; i < nx; i++) z[j * nx + i] = ((z[(j - 1) * nx + i] as number) + (z[Math.min(ny - 1, j + 1) * nx + i] as number)) / 2;
   return { x0: -MARGIN, y0: -MARGIN, nx, ny, cell: CELL, z, def };
 }
 
@@ -245,7 +256,7 @@ export function press(g: Ground, dents: readonly Dent[]): void {
 export function waterDepth(g: Ground, x: number, y: number, z = groundZ(g, x, y)): number {
   let deep = 0;
   for (const w of g.def.waters ?? []) if (x >= w.rect[0] && x <= w.rect[2] && y >= w.rect[1] && y <= w.rect[3]) deep = Math.max(deep, w.z - z);
-  for (const b of g.def.brooks ?? []) if (b.water > z && offLine(b.line, x, y) < b.half + b.soft) deep = Math.max(deep, b.water - z);
+  for (const b of g.def.brooks ?? []) if (b.water > z && offLine(b.line, x, y, b.half + b.soft) < b.half + b.soft) deep = Math.max(deep, b.water - z);
   return deep;
 }
 

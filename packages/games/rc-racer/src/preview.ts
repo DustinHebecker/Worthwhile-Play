@@ -230,7 +230,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   );
   // Lamps and beams high above a room would hide the road.
   // So would the crowns of trees that stand in the middle of it.
-  for (const p of [...grounded(track.ground, place.props), ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
+  for (const p of [...grounded(track.ground, place.props), ...(makeshift?.high ?? []), ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
   // A looping stands across the road as a ring.
   for (const l of track.loops) {
     const ring = (r: number) => Array.from({ length: 33 }, (_, j) => {

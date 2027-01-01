@@ -7,9 +7,9 @@ import type { BoosterKind } from './boosters';
 import type { CarSpec } from './cars';
 import { groundFor } from './garage';
 import { fromLoop } from './loops';
-import { wallsNear, type CarBody, type DriveInput } from './physics';
+import { crosses, wallsNear, type CarBody, type DriveInput } from './physics';
 import { touches, type MoverPart } from './movers';
-import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Vec2, type Window } from './track';
+import { besideAt, nearestSample, surfaceAt, SURFACES, windowOf, type CompiledTrack, type Segment, type Vec2, type Window } from './track';
 
 export interface DriverSkill {
   /** Look-ahead distance in samples. */
@@ -61,7 +61,8 @@ export function autopilot(car: CarBody & { readonly nextGate?: number }, spec: C
   const part = track.windows && car.nextGate !== undefined ? windowOf(track, car.nextGate) : undefined;
   const i = nearestSample(track, car.x, car.y, part);
   // On the wide tracks a quick driver looks further ahead, or it would weave on slippery ground.
-  const ti = (i + (track.paced ? Math.max(skill.lookAhead, Math.round(speed * SIGHT)) : skill.lookAhead)) % m;
+  let ti = (i + (track.paced ? Math.max(skill.lookAhead, Math.round(speed * SIGHT)) : skill.lookAhead)) % m;
+  if (track.houses?.length) ti = pastHouses(track, car, i, ti);
   const c = track.path[ti] as readonly [number, number];
   // On a wide road the drivers spread out.
   if (lane !== 0 && track.half) lane *= Math.max(1, Math.min(4, (track.half[ti] as number) - 0.4));
@@ -143,6 +144,21 @@ function around(track: CompiledTrack, car: CarBody, spec: CarSpec, speed: number
     return { aim: beside(fits(beside(near)) || !fits(beside(-near)) ? near : -near), back: (gap < 0.06 && speed < 0.4) || speed < -0.1 };
   }
   return undefined;
+}
+
+/** Behind a house a driver aims for where it can get back to the road beyond it. */
+function pastHouses(track: CompiledTrack, car: CarBody, i: number, ti: number): number {
+  const c = track.centre[i] as Vec2;
+  if (Math.hypot(car.x - c[0], car.y - c[1]) <= (track.half[i] as number)) return ti;
+  if (!wallsNear(track.houses as readonly Segment[], car.x, car.y, 3).length) return ti;
+  // Their doors and what leans against them count as well.
+  const near = wallsNear(track.walls, car.x, car.y, 14);
+  const m = track.centre.length;
+  for (let k = 0; k <= 160; k += 8) {
+    const p = track.path[(ti + k) % m] as Vec2;
+    if (!near.some((w) => crosses(car.x, car.y, p[0], p[1], w))) return (ti + k) % m;
+  }
+  return ti;
 }
 
 /** Does a tree, a stone or a house stand within `reach` of a point? */
