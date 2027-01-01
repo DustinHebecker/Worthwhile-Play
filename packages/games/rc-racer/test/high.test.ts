@@ -41,7 +41,7 @@ describe('a hanging bridge', () => {
   });
 
   it('pushes a car to the side that is down: a car that only rolls on drifts to and fro', () => {
-    const id = 'tree-house-5';
+    const id = 'tree-house-6';
     const [s] = trackById(id).sways;
     const mid = Math.round((s!.from + s!.to) / 2);
     const drift = (tick: number): number => {
@@ -58,7 +58,7 @@ describe('a hanging bridge', () => {
 
   it('is drawn the way it drives: the left edge up while the car is pushed to the right', () => {
     const place = env('tree-house');
-    const track = trackById('tree-house-5');
+    const track = trackById('tree-house-6');
     const glass = addMakeshift(new Batch(), { ...place, makeshift: place.makeshift! }, track, false);
     const hanging = glass.filter((g) => g.sway);
     expect(hanging).toHaveLength(1);
@@ -248,7 +248,7 @@ describe('ways one flies into', () => {
 
 describe('the mouths of other ways', () => {
   // Seen at the balcony of the tree house: planks and planks at the same height flickered through each other.
-  it.each(['tree-house-5', 'car-park-5', 'skate-park-5', 'kitchen-4'])('%s: have only one surface to see: that of the road lies on top wherever the two overlap', (id) => {
+  it.each(['tree-house-6', 'car-park-5', 'skate-park-5', 'kitchen-4'])('%s: have only one surface to see: that of the road lies on top wherever the two overlap', (id) => {
     const place = ENVIRONMENTS.find((e) => e.tracks[0]!.id === id)!;
     const track = trackById(id);
     // Without the many things that line the road: they stand beside it, and take most of the time.

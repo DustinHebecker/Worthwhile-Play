@@ -114,7 +114,7 @@ export const tr: Catalogue = {
   'track.attic-4': 'Tavan arası',
   'track.field-6': 'Tarla',
   'track.factory-4': 'Fabrika',
-  'track.tree-house-5': 'Ağaç ev',
+  'track.tree-house-6': 'Ağaç ev',
   'track.car-park-5': 'Otopark',
   'track.skate-park-5': 'Kaykay parkı',
   'track.kitchen-4': 'Mutfak',

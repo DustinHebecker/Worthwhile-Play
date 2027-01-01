@@ -114,7 +114,7 @@ export const pl: Catalogue = {
   'track.attic-4': 'Strych',
   'track.field-6': 'Pole',
   'track.factory-4': 'Fabryka',
-  'track.tree-house-5': 'Domek na drzewie',
+  'track.tree-house-6': 'Domek na drzewie',
   'track.car-park-5': 'Parking piętrowy',
   'track.skate-park-5': 'Skatepark',
   'track.kitchen-4': 'Kuchnia',
