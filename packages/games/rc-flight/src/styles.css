@@ -258,6 +258,16 @@
   color: #1d2730;
   font-weight: 700;
 }
+/* On a phone the lever tells the throttle, and the task needs the room more than the speed does. */
+@media (max-width: 32rem), (max-height: 30rem) {
+  .has-task .wp-rcf__hud > :is([data-testid='hud-speed'], [data-testid='hud-throttle']) {
+    display: none;
+  }
+  .wp-rcf__task {
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+}
 .wp-rcf__hud {
   display: flex;
   flex-wrap: wrap;
@@ -300,9 +310,7 @@
   .wp-rcf__top {
     inset-inline-end: 7rem;
   }
-  .wp-rcf__task {
-    font-size: 0.9rem;
-  }
+
   .wp-rcf__icons {
     flex-wrap: wrap;
     justify-content: flex-end;

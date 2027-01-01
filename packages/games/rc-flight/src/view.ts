@@ -515,7 +515,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (!out) return;
     // Behind the camera the shorter way round counts, so the arrow sits at the side.
     const [x, y] = on.ahead ? [on.x, on.y] : [on.x >= 0 ? 1 : -1, Math.max(-0.5, Math.min(0.5, on.y))];
-    const k = 1 / Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72);
+    // At the top it stays below the task of a mission.
+    const k = 1 / Math.max(Math.abs(x) / 0.86, Math.abs(y) / (state.story && y > 0 ? 0.3 : 0.72));
     pointer.style.left = `${50 + x * k * 50}%`;
     pointer.style.top = `${50 - y * k * 50}%`;
     pointer.style.transform = `translate(-50%, -50%) rotate(${(-Math.atan2(y, x) * 180) / Math.PI}deg)`;
@@ -550,6 +551,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const texts = inStory(state) && state.phase !== 'finished' ? words() : null;
     const line = texts && inStory(state) ? taskLine(state, texts, names) : '';
     taskEl.hidden = !line;
+    stage.classList.toggle('has-task', texts !== null);
     if (!texts || !inStory(state)) return;
     put(taskEl, line);
     gateEl.hidden = false;
