@@ -4,6 +4,7 @@ import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { HOLE } from '../src/gfx/props';
 import { grounded } from '../src/land';
+import { BORE } from '../src/gfx/farm';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
 
@@ -23,6 +24,7 @@ function under(p: Prop, x: number, y: number): { readonly low: number; readonly 
   }
   // A hollow trunk has its way through along x.
   if (p.shape === 'hollow' && Math.abs(v) < (HOLE * p.w) / 2 - 0.02) return { low: z + HOLE * p.w * 0.93, high: z + p.h };
+  if (p.shape === 'burrow' && Math.abs(v) < BORE.half * p.d - 0.1) return { low: z + BORE.high * p.h * Math.sqrt(1 - (v / (BORE.half * p.d)) ** 2) * 0.9, high: z + p.h };
   const w = p.w * Math.cos(pitch);
   if (Math.abs(u) > w / 2 || Math.abs(v) > p.d / 2) return null;
   if (!p.axis && ['cylinder', 'sphere', 'cone', 'tree', 'fir', 'fern', 'bush', 'rock', 'corn', 'heap', 'barrel', 'maize', 'flower', 'pot', 'basin', 'trunk', 'hollow', 'mushroom'].includes(p.shape) && (u / (p.w / 2)) ** 2 + (v / (p.d / 2)) ** 2 > 1) return null;
@@ -69,7 +71,7 @@ describe('environments', () => {
               // Nobody drives through a gap, and a film of water or a painted key is no obstacle.
               // A hose lies across the road where it makes the cars hop.
               if (p.axis && p.h < 0.13 && t.ramps.some((r) => r.kick && Math.abs(r.sample - i) < 8)) continue;
-              if (t.pit[i] || (p.z ?? 0) + p.h < 0.034 || Math.hypot(c[0] - p.x, c[1] - p.y) > reach + half + 0.1) continue;
+              if (t.pit[i] || (p.z ?? 0) + p.h < 0.034 || (p.look === 'water' && p.h < 0.01) || Math.hypot(c[0] - p.x, c[1] - p.y) > reach + half + 0.1) continue;
               for (let k = -6; k <= 6; k++) {
                 const off = (k / 6) * (half + 0.03);
                 const at = under(p, c[0] - g[1] * off, c[1] + g[0] * off);

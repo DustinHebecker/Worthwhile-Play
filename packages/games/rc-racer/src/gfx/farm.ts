@@ -39,7 +39,7 @@ export function badger(b: Batch, w: number, h: number, d: number): void {
 }
 
 /** How wide and high the way through a burrow is, by the size of its mound. */
-export const BORE = { half: 0.2, high: 0.7 } as const;
+export const BORE = { half: 0.23, high: 0.7 } as const;
 
 /** A mound of earth, grown over, with a way through it along x. */
 export function burrow(b: Batch, w: number, h: number, d: number, colour: number, seed: number, fine: boolean): void {
@@ -50,7 +50,7 @@ export function burrow(b: Batch, w: number, h: number, d: number, colour: number
     // Highest and widest in its middle, its mouths a little drawn in.
     const s = inner ? 1 + 0.12 * (hash(i, j, seed) - 0.5) : (0.62 + 0.38 * Math.sqrt(1 - f * f * 0.92)) * (1 + 0.07 * (hash(i, j, seed + 1) - 0.5));
     const [half, high] = inner ? [d * BORE.half, h * BORE.high] : [d * 0.5, h];
-    return [(f * w) / 2, Math.sin(a) * high * (inner ? s : Math.max(0.84, s)) - 0.06, Math.cos(a) * half * s];
+    return [(f * w) / 2, Math.sin(a) * high * (inner ? s : Math.max(0.84, s)) - 0.04, Math.cos(a) * half * s];
   };
   const quads = (inner: boolean, from = 0, to = m): number[] => {
     const pos: number[] = [];
@@ -77,7 +77,7 @@ export function burrow(b: Batch, w: number, h: number, d: number, colour: number
   for (let k = 0; k < (fine ? 10 : 5); k++) {
     const a = 0.5 + hash(k, 72, seed) * 2.1;
     const [x, y, z] = [(k % 2 ? 1 : -1) * w * (0.47 - hash(k, 73, seed) * 0.12), Math.sin(a) * h * BORE.high, Math.cos(a) * d * BORE.half];
-    b.add(bar([x, y + 0.05, z], [x + (hash(k, 74, seed) - 0.5) * 0.3, y - 0.25 - hash(k, 75, seed) * 0.35, z * 0.92], 0.025, 4), 'wood', 0x5b4128);
+    b.add(bar([x, y + 0.05, z], [x + (hash(k, 74, seed) - 0.5) * 0.3, y - h * (0.07 + hash(k, 75, seed) * 0.1), z * 0.92], 0.025, 4), 'wood', 0x5b4128);
   }
 }
 

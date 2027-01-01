@@ -160,8 +160,8 @@ function corn(b: Batch, w: number, h: number, colour: number, seed: number, fine
       const [c, s] = [Math.cos(a) * 0.022, Math.sin(a) * 0.022];
       low.push(x - c, 0, z - s, x + c, 0, z + s, x, tall, z, x - c, 0, z - s, x, tall, z, x + c, 0, z + s);
     }
-    for (let i = 0; i < (fine ? 6 : 4); i++) leaf(i < (fine ? 2 : 1) ? low : green, [x, tall * (0.16 + (i * 0.66) / (fine ? 6 : 4)), z], a0 + i * 2.5, 0.5 + r(4 + i) * 0.16, 0.075, 0.34, 0.46);
-    for (let i = 0; i < 3; i++) leaf(straw, [x, tall * 0.96, z], a0 + i * 2.1, 0.12, 0.014, 0.22, 0.04, 1);
+    for (let i = 0; i < (fine ? 6 : 3); i++) leaf(i < (fine ? 2 : 1) ? low : green, [x, tall * (0.18 + (i * 0.66) / (fine ? 6 : 3)), z], a0 + i * 2.5, 0.5 + r(4 + i) * 0.16, 0.075, 0.34, 0.46);
+    for (let i = 0; i < (fine ? 3 : 2); i++) leaf(straw, [x, tall * 0.96, z], a0 + i * 2.1, 0.12, 0.014, 0.22, 0.04, 1);
     if (fine || k % 2) leaf(ears, [x, tall * 0.5, z], a0 + 1, 0.1, 0.05, 0.26, 0, 2);
   }
   // Darker where no sun gets in.
@@ -575,10 +575,10 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     }
     case 'pumpkin': {
       const r = w / 2;
-      const ribs = 9;
+      const ribs = fine ? 9 : 7;
       for (let i = 0; i < ribs; i++) {
         const a = (i / ribs) * Math.PI * 2;
-        b.add(ball(r * 0.46, fine ? 12 : 8, fine ? 10 : 6), 'gloss', shade(colour, 0.9 + (i % 2) * 0.16), { at: [Math.cos(a) * r * 0.52, h * 0.44, Math.sin(a) * r * 0.52], scale: [1, (h * 0.88) / (r * 0.92), 1] });
+        b.add(ball(r * (fine ? 0.46 : 0.54), fine ? 12 : 6, fine ? 10 : 5), 'gloss', shade(colour, 0.9 + (i % 2) * 0.16), { at: [Math.cos(a) * r * 0.52, h * 0.44, Math.sin(a) * r * 0.52], scale: [1, (h * 0.88) / (r * 0.92), 1] });
       }
       b.add(bar([0, h * 0.75, 0], [r * 0.12, h, r * 0.05], r * 0.09, 6), 'plain', 0x5f7a35);
       return;
@@ -672,7 +672,7 @@ export function addScatter(all: Batch, env: Environment, track: CompiledTrack, s
 }
 
 /** The world around an open-air area: far enough to be scenery, near enough to close the horizon. */
-export function addBackdrop(b: Batch, env: Environment, share: number): void {
+export function addBackdrop(b: Batch, env: Environment, share: number, fine = true): void {
   if (!env.backdrop) return;
   const cx = env.area.w / 2;
   const cy = env.area.d / 2;
@@ -685,9 +685,9 @@ export function addBackdrop(b: Batch, env: Environment, share: number): void {
       b.within({ at: [cx + Math.cos(a) * rr, 0, -(cy + Math.sin(a) * rr)], turn: [0, a + Math.PI / 2, 0] }, () => make(i));
     }
   };
-  const wood = (n: number, r: number, spread: number, colour: number) => ring(n, r, spread, (i) => tree(b, 1.8 + hash(i, 32, 1) * 1.4, 2.6 + hash(i, 33, 1) * 1.8, shade(colour, 0.8 + hash(i, 34, 1) * 0.4), i));
+  const wood = (n: number, r: number, spread: number, colour: number) => ring(n, r, spread, (i) => tree(b, 1.8 + hash(i, 32, 1) * 1.4, 2.6 + hash(i, 33, 1) * 1.8, shade(colour, 0.8 + hash(i, 34, 1) * 0.4), i, fine));
   if (env.backdrop === 'trees') {
-    ring(26, R * 1.75, 0.4, (i) => bush(b, 2.6, 0.9, 1.1, shade(0x4d8240, 0.85 + (i % 3) * 0.1), i));
+    ring(26, R * 1.75, 0.4, (i) => bush(b, 2.6, 0.9, 1.1, shade(0x4d8240, 0.85 + (i % 3) * 0.1), i, fine ? 2 : 1));
     wood(20, R * 2.3, 3, 0x4f8a3f);
   } else if (env.backdrop === 'fields') {
     ring(22, R * 2.1, 3, (i) => b.within({ at: [0, 0.45, 0], turn: lying('x') }, () => void b.add(drum(0.45, 0.9, 24, 0.05), 'straw', i % 2 ? 0xe0c566 : 0xd8bb58)));

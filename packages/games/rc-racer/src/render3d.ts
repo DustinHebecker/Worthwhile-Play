@@ -633,7 +633,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     addProps(solid, env.props);
     addScatter(solid, env, track, rich ? 1 : 0.35);
   }
-  addBackdrop(solid, env, rich ? 1 : 0.6);
+  addBackdrop(solid, env, rich ? 1 : 0.6, rich);
   const ground = flat.meshes(material);
   // The ground of the place always loses against what lies on it: it is one huge face, and its depth is less exact than theirs.
   ground.add(
@@ -1162,7 +1162,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         c.hidden = hidden;
         for (const o of c.sheets) o.mesh.material = hidden ? o.thin : o.full;
       }
-      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 34);
+      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 30);
       grains.zoom = pixels / Math.tan((camera.fov * Math.PI) / 360);
       renderer.render(scene, camera);
     },

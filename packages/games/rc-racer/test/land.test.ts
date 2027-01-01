@@ -130,15 +130,15 @@ describe('driving on the land', () => {
   });
 
   it('ends in deep water, not in a ford', () => {
-    const pond: Vec2 = [47, 23];
+    const pond: Vec2 = [66.5, 23];
     expect(waterDepth(garden.ground!, ...pond)).toBeGreaterThan(DEEP);
     expect(whereIs({ ...garden, verge: 99 }, ...pond).place).toBe('lost');
-    // The bed of the brook in the field is another way: shallow all along.
-    const bed = field.ways[0]!;
+    // The deer track in the field wades through the brook: shallow all along.
+    const bed = field.ways[1]!;
     const wet = bed.track.centre.slice(bed.from, bed.to).filter((c) => waterDepth(field.ground!, c[0], c[1]) > 0.01);
-    expect(wet.length).toBeGreaterThan(50);
+    expect(wet.length).toBeGreaterThan(12);
     for (const c of wet) expect(waterDepth(field.ground!, c[0], c[1])).toBeLessThan(DEEP);
-    expect(wildGround(field, ...wet[30]!).grip).toBeLessThan(wildGround(garden, ...beside(100, 3)).grip + 1);
+    expect(wildGround(field, ...wet[8]!).grip).toBeLessThan(wildGround(garden, ...beside(100, 3)).grip + 1);
   });
 
   it('pulls a car down a slope and holds it back on the way up', () => {

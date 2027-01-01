@@ -178,8 +178,11 @@ export function addCrop(block: () => Batch, ground: Ground, crop: NonNullable<No
   const planted = new Set(at.map(([x, y]) => key(x, y)));
   const squares = new Map<number, Vec2[]>();
   for (const p of at) {
-    const k = Math.floor(p[0] / SQUARE) * 200 + Math.floor(p[1] / SQUARE);
-    squares.set(k, [...(squares.get(k) ?? []), p]);
+    // In larger squares than the rest: it is little to draw, and each costs a call.
+    const k = Math.floor(p[0] / (2 * SQUARE)) * 200 + Math.floor(p[1] / (2 * SQUARE));
+    const cell = squares.get(k);
+    if (cell) cell.push(p);
+    else squares.set(k, [p]);
   }
   const top = (x: number, y: number) => groundZ(ground, x, y) + high * (0.9 + 0.16 * hash(Math.round(x * 4), Math.round(y * 4), 29));
   // Rows of tassels, lighter than the leaves between them.

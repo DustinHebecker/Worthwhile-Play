@@ -254,11 +254,11 @@ describe('in a race', () => {
 describe('beside a road that rises', () => {
   it('a car drives up along its open edge like on the road, not against a flight of steps', () => {
     // The stepping stones in the garden: from the lawn beside the first one.
-    const w = trackById('garden-6').ways[0]!.track;
+    const w = trackById('garden-5').ways[0]!.track;
     const s = w.height.findIndex((h, i) => i > 350 && h > 0.05);
     const [c, g] = [w.centre[s - 6]!, w.tangent[s - 6]!];
     const off = w.half[s - 6]! + 0.1;
-    let r = started('garden-6', { x: c[0] - g[1] * -off, y: c[1] + g[0] * -off, h: Math.atan2(g[1], g[0]), vx: g[0] * 1.5, vy: g[1] * 1.5, way: 1, lap: 1, nextGate: w.gateSample.findIndex((k) => k > s) });
+    let r = started('garden-5', { x: c[0] - g[1] * -off, y: c[1] + g[0] * -off, h: Math.atan2(g[1], g[0]), vx: g[0] * 1.5, vy: g[1] * 1.5, way: 1, lap: 1, nextGate: w.gateSample.findIndex((k) => k > s) });
     const x = r.cars[0]!.x;
     for (let i = 0; i < 45; i++) r = step(r, { ...NO_INPUT, throttle: 0.6 });
     expect(x - r.cars[0]!.x).toBeGreaterThan(0.8);

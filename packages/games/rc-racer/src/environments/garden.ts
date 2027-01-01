@@ -145,7 +145,7 @@ const TOOLS: readonly Prop[] = [
  * The greenhouse the road runs through, tomatoes on both sides. Owner, 2027-01-01: "setze wände auf beide Seiten, eine mit offener tür und
  * eine mit einer kaputten Scheibe in der Ecke, sodass man durchfahren kann, aber auf beiden Seiten quasi eine Fahrbahnverengung hat."
  */
-const GLASS = hall({ at: [12.15, 19.3], long: 8.4, wide: 6.5, ends: [{ at: -1.95, wide: 2.5, high: 1.5, kind: 'broken' }, { at: 0.75, wide: 2.3, high: 1.75, kind: 'door' }], along: 'y', high: 2.1, rise: 1.3, floor: 0.2, wall: { colour: 0xcfe8ea, look: 'glass' }, roof: { colour: 0xd6eef0, look: 'glass' }, base: { colour: 0xb9b0a0, look: 'paving' }, frame: 0xf4f6f4, panes: true });
+const GLASS = hall({ at: [12.15, 19.3], long: 8.4, wide: 6.5, ends: [{ at: -1.85, wide: 2.7, high: 1.5, kind: 'broken' }, { at: 0.75, wide: 2.3, high: 1.75, kind: 'door' }], along: 'y', high: 2.1, rise: 1.3, floor: 0.2, wall: { colour: 0xcfe8ea, look: 'glass' }, roof: { colour: 0xd6eef0, look: 'glass' }, base: { colour: 0xb9b0a0, look: 'paving' }, frame: 0xf4f6f4, panes: true });
 /** What fell out of the broken pane, and the football that did it. */
 const SPLINTERS: readonly Prop[] = [
   ...row(9, (i): Prop => ({ shape: 'box', x: 9.1 + ((i * 5) % 9) * 0.27, y: 14.5 + ((i * 7) % 5) * 0.2, z: 0.012, w: 0.16 + (i % 3) * 0.05, d: 0.1, h: 0.008, colour: 0xdff4f6, look: 'glass', rot: i * 1.3 }), 0, 0),
@@ -173,10 +173,10 @@ const gate = (x: number, y: number, turn: number): Prop[] => [
 /** The fence between the lawn and the kitchen garden: two gates for the road, and a hole in the orchard's for who finds it. */
 const FENCES: readonly Prop[] = [
   ...pales(0.6, 45.6, 5.6, 'x'), ...gate(6.4, 45.75, Math.PI),
-  ...pales(13, 45.6, 6, 'x'), ...pales(21.8, 45.6, 5.6, 'x'), ...gate(27.6, 45.75, Math.PI), ...gate(33.6, 45.75, 0), ...pales(33.9, 45.6, 1.6, 'x'),
+  ...pales(13, 45.6, 5.6, 'x'), ...pales(21.8, 45.6, 5.6, 'x'), ...gate(27.6, 45.75, Math.PI), ...gate(33.6, 45.75, 0), ...pales(33.9, 45.6, 1.6, 'x'),
   ...pales(25.6, 33.6, 11.6, 'y'),
   // What is left of the boards at the hole.
-  beam([19, 45.6, 0.8], [19.55, 45.5, 0.34], 0.05, 0.1, { colour: 0xe4ded0, look: 'wood' }),
+  beam([18.62, 45.6, 0.8], [19, 45.5, 0.34], 0.05, 0.1, { colour: 0xe4ded0, look: 'wood' }),
   { shape: 'box', x: 19.1, y: 46.6, w: 1, d: 0.22, h: 0.03, colour: 0xe4ded0, look: 'wood', rot: 0.5 },
   { shape: 'box', x: 22, y: 44.6, w: 0.9, d: 0.2, h: 0.03, colour: 0xf1ede2, look: 'wood', rot: -0.7 }
 ];
@@ -326,7 +326,7 @@ const PROPS: readonly Prop[] = [
   { shape: 'cylinder', x: SPRINKLER[0], y: SPRINKLER[1], w: 0.6, d: 0.6, h: 0.14, colour: 0xe0632f, look: 'gloss' },
   { shape: 'cylinder', x: SPRINKLER[0], y: SPRINKLER[1], z: 0.14, w: 0.18, d: 0.18, h: 0.36, colour: 0xf2c230, look: 'gloss' },
   ...row(4, (i): Prop => ({ shape: 'box', x: 60.4, y: 37.2, w: 0.7, d: 0.7, h: 1, colour: [0xf2c230, 0x8fb7d9, 0xf4f1ea, 0xe58f65][i] as number, look: 'wood' }), 0.84, 0),
-  { shape: 'cylinder', axis: 'x', x: 22, y: 50.1, w: 3.4, d: 0.56, h: 0.56, colour: 0x8a6844, look: 'wood', rot: 0.5 },
+  { shape: 'cylinder', axis: 'x', x: 24.6, y: 49.2, w: 3, d: 0.56, h: 0.56, colour: 0x8a6844, look: 'wood', rot: 0.5 },
   { shape: 'cylinder', axis: 'x', x: 67.6, y: 28.6, w: 2.8, d: 0.5, h: 0.5, colour: 0x7a5c3c, look: 'wood', rot: 1.3 }
 ];
 const COVERS = [SHED.cover, GLASS.cover, ARCH];

@@ -16,7 +16,7 @@ import { fromRoad, lining, puddles, solidOf, strew, winding } from './wild';
 const W = 100;
 const D = 70;
 const BROOK = winding([[104, 37], [94, 36.4], [86, 37], [78, 36.4], [70, 35.4], [62, 34], [56, 30.6], [48, 28.6], [40, 27.4], [31, 28], [22, 27.2], [14, 28.6], [6, 28], [-4, 29]]);
-const BURROW: Vec2 = [51.4, 56.1];
+const BURROW: Vec2 = [51.4, 56.5];
 const MILL: Vec2 = [79.5, 52];
 const GREEN = 0x3f7f3a;
 const TRACTOR: readonly Prop[] = [
@@ -81,15 +81,15 @@ const PLAN = layTrack({
       { at: [57, 52], rx: 43, ry: 19, surface: 'mud', square: true }
     ],
     flats: [{ rect: [6, 6, 47.5, 17.5], z: 0.1, soft: 3 }, { rect: [45, 51, 58, 61], z: 0.3, soft: 3 }],
-    brooks: [{ line: BROOK, half: 0.9, z: -0.95, soft: 2.4, water: -0.84 }]
+    brooks: [{ line: BROOK, half: 0.9, z: -0.95, soft: 3.1, water: -0.84 }]
   },
   start: [13, 10],
-  corners: [[10, 10.1, 0], [24, 10.1, 0], [39, 10.1, 0], [47.5, 9.2, 0], [52, 3.4, 0], [60, 3.4, 0], [67, 9.6, 0], [77, 11, 0], [88, 10, 0], [94, 20, 0], [89, 30.5, 0], [78, 30, 0], [69, 24.5, 0], [59, 24, 0], [53.6, 30, 0], [55.4, 39.4, 0], [66, 42.4, 0], [79, 42, 0], [91, 48, 0], [89, 61, 0], [74, 63, 0], [61, 56.2, 0], [45, 56, 0], [32, 62, 0], [16, 62, 0], [7, 51, 0], [13, 39, 0], [28, 37, 0], [31, 27, 0], [18, 22, 0], [5, 20.6, 0], [2.5, 12, 0]],
-  widths: [[0, 4.2], [16, 3.3], [34, 3.3], [44, 4], [76, 4], [88, 3], [126, 3], [135, 3.4], [152, 3], [176, 3.4], [210, 3], [232, 3], [250, 3.8], [288, 3], [300, 2.8], [311, 2.8], [320, 3.4]],
+  corners: [[10, 10.1, 0], [24, 10.1, 0], [39, 10.3, 0], [48.6, 10.3, 0], [52.6, 3.2, 0], [60, 3.4, 0], [67, 9.6, 0], [77, 11, 0], [88, 10, 0], [94, 20, 0], [89, 30.5, 0], [78, 30, 0], [69, 24.5, 0], [59, 24, 0], [53.6, 30, 0], [55.4, 39.4, 0], [66, 42.4, 0], [79, 42, 0], [91, 48, 0], [89, 61, 0], [74, 63, 0], [61, 56.2, 0], [45, 56, 0], [32, 62, 0], [16, 62, 0], [7, 51, 0], [13, 39, 0], [28, 37, 0], [31, 27, 0], [18, 22, 0], [5, 20.6, 0], [2.5, 12, 0]],
+  widths: [[0, 4.2], [18, 2.9], [34, 2.9], [44, 4], [76, 4], [88, 3], [126, 3], [135, 3.4], [152, 3], [176, 3.4], [210, 3], [232, 3], [250, 3.8], [288, 3], [300, 2.8], [311, 2.8], [320, 3.4]],
   open: [[310, 301, 0]],
   // Long waves over the stubble, a brow by the mill, ruts and potholes in the maize, washboard.
-  humps: [[60, 7, 0.34], [67.5, 7, 0.38], [74.5, 6, 0.28], [103, 4, 0.22], [108, 4, 0.26], [193, 5, 0.34], [222, 3, 0.16], [324, 4, 0.22]],
-  leaps: [[170, 3, 0.55, 4], [247, 2.8, 0.5, 3.5]],
+  humps: [[6, 3, 0.1], [338, 4, 0.2], [60, 7, 0.34], [67.5, 7, 0.38], [74.5, 6, 0.28], [103, 4, 0.22], [108, 4, 0.26], [193, 5, 0.34], [222, 3, 0.16], [324, 4, 0.22]],
+  leaps: [[172.5, 3, 0.5, 4], [247, 2.8, 0.5, 3.5]],
   ripples: [[92, 99, 0.045, 0.75], [276, 284, 0.05, 0.8]],
   dents: [[114, 0.8, 0.7, -0.14], [117, -0.7, 0.75, -0.14], [120, 0.3, 0.7, -0.13], [152, 0.6, 0.6, -0.12], [155, -0.5, 0.65, -0.13], [200, -0.5, 0.7, -0.14], [203, 0.6, 0.7, -0.13], [291, 0.5, 0.7, -0.14], [331, -0.6, 0.7, -0.13]],
   bridges: [[301, 310, 0.3]],
@@ -123,11 +123,13 @@ const PLAN = layTrack({
 const off = fromRoad(PLAN);
 
 /** Where nothing is sown: the farm with the barn, the stubble, the pumpkins, a strip on the left, the burrow, the windmill. */
-const FREE: readonly (readonly [number, number, number, number])[] = [[0, 0, 48, 18.5], [48, 0, 85, 16], [0, 18.5, 24.5, 27], [0, 45, 5, 60]];
+const FREE: readonly (readonly [number, number, number, number])[] = [[0, 0, 47, 17.9], [47, 0, 83.5, 15.4], [0, 17.9, 24, 27], [0, 46, 4.4, 59]];
 const round = (x: number, y: number, [a, b]: Vec2, r: number): boolean => Math.hypot(x - a, y - b) < r;
 const BANK = BROOK.filter((_, i) => i % 2 === 0);
 const sown = (x: number, y: number): boolean =>
-  x > 0 && y > 0 && x < W && y < D && FREE.every(([x0, y0, x1, y1]) => x < x0 || x > x1 || y < y0 || y > y1) && !round(x, y, MILL, 3.4) && !(Math.abs(x - BURROW[0]) < 6.4 && Math.abs(y - BURROW[1]) < 7) && !BANK.some((p) => round(x, y, p, 2.3));
+  x > 0 && y > 0 && x < W && y < D && FREE.every(([x0, y0, x1, y1]) => x < x0 || x > x1 || y < y0 || y > y1) && !round(x, y, MILL, 3.4) && !(Math.abs(x - BURROW[0]) < 6.4 && Math.abs(y - BURROW[1]) < 7) && !BANK.some((p) => round(x, y, p, 2.1));
+/** How far a piece of a row, a metre or so long, stands from the nearest road. */
+const aside = (p: Prop): number => Math.min(off(p.x - 0.6, p.y), off(p.x, p.y), off(p.x + 0.6, p.y));
 /** The maize stands in rows as dense as it grows along the track; behind them it is one green mass. */
 const ROW = 0.8;
 const PIECE = 1.24;
@@ -136,12 +138,12 @@ const CROP: readonly Prop[] = Array.from({ length: Math.floor(D / ROW) * Math.fl
   return { shape: 'corn', x: Math.round((0.6 + k * PIECE + (r % 2) * 0.5) * 100) / 100, y: Math.round((0.4 + r * ROW) * 100) / 100, w: PIECE, d: 0.3, h: 1.9 + ((i * 13) % 5) * 0.07, colour: [0x5f8f38, 0x6a9a3e, 0x557f33][(i * 7) % 3] as number };
 }).filter((p) => {
   if (!sown(p.x, p.y)) return false;
-  const e = Math.min(off(p.x - 0.6, p.y), off(p.x, p.y), off(p.x + 0.6, p.y));
+  const e = aside(p);
   // Also where it ends at open ground that is seen from the track.
-  return e > 0.3 && (e < 1.9 || (e < 11 && ![[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]].every(([a, b]) => sown(p.x + (a as number), p.y + (b as number)))));
+  return e > 0.3 && (e < 1.55 || (e < 7 && ![[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]].every(([a, b]) => sown(p.x + (a as number), p.y + (b as number)))));
 });
 const SIZE = 1;
-const MASS: readonly Vec2[] = Array.from({ length: W * D }, (_, i): Vec2 => [i % W, Math.floor(i / W)]).filter(([x, y]) => [[0, 0], [SIZE, 0], [0, SIZE], [SIZE, SIZE]].every(([a, b]) => sown(x + (a as number), y + (b as number)) && off(x + (a as number), y + (b as number)) > 1.7));
+const MASS: readonly Vec2[] = Array.from({ length: W * D }, (_, i): Vec2 => [i % W, Math.floor(i / W)]).filter(([x, y]) => [[0, 0], [SIZE, 0], [0, SIZE], [SIZE, SIZE]].every(([a, b]) => sown(x + (a as number), y + (b as number)) && off(x + (a as number), y + (b as number)) > 1.4));
 /** Share of the place that is under maize. */
 export const MAIZE = (MASS.length + CROP.length * PIECE * ROW) / (W * D);
 
@@ -167,8 +169,8 @@ const YARD: readonly Prop[] = [
 const ROLL = (r: number, i: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'bale', w: 1.1, d: 0.95, h: 0.95, colour: i % 2 ? 0xd8b04c : 0xcfa544, look: 'straw', rot: r * 3 });
 /** The stubble: short straw in rows along the track, bales the harvester left. */
 const STUBBLE: readonly Prop[] = [
-  ...Array.from({ length: 30 * 22 }, (_, i): Prop => ({ shape: 'stubble', x: 48.6 + (i % 30) * 1.24, y: 0.5 + Math.floor(i / 30) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xd9b65c })).filter((p) => p.x < 86 && !sown(p.x, p.y) && off(p.x, p.y) > 0.35 && off(p.x, p.y) < 4.5),
-  ...Array.from({ length: 9 * 44 }, (_, i): Prop => ({ shape: 'stubble', x: 0.8 + (i % 9) * 1.24, y: 35 + Math.floor(i / 9) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xcfae58 })).filter((p) => !sown(p.x, p.y) && off(p.x, p.y) > 0.35 && off(p.x, p.y) < 3.5),
+  ...Array.from({ length: 30 * 22 }, (_, i): Prop => ({ shape: 'stubble', x: 48.6 + (i % 30) * 1.24, y: 0.5 + Math.floor(i / 30) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xd9b65c })).filter((p) => p.x < 86 && !sown(p.x, p.y) && aside(p) > 0.35 && aside(p) < 4.5),
+  ...Array.from({ length: 9 * 44 }, (_, i): Prop => ({ shape: 'stubble', x: 0.8 + (i % 9) * 1.24, y: 35 + Math.floor(i / 9) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xcfae58 })).filter((p) => !sown(p.x, p.y) && aside(p) > 0.35 && aside(p) < 3.5),
   ...strew(off, { at: [66, 7], rx: 17, ry: 6.5, n: 40, seed: 41, clear: 1, apart: 3.4, make: ROLL }).filter((p) => Math.abs(p.x - 74) > 2.4 && p.y > 1 && !sown(p.x, p.y)),
   ...strew(off, { at: [6, 52], rx: 5, ry: 15, n: 16, seed: 43, clear: 0.9, apart: 3.4, make: ROLL }).filter((p) => p.x > 1 && p.y < 69)
 ];
@@ -176,7 +178,7 @@ const STUBBLE: readonly Prop[] = [
 const MOUND: readonly Prop[] = [
   { shape: 'burrow', x: BURROW[0], y: BURROW[1], w: 9.6, d: 11.4, h: 3.5, colour: 0x7f9440 },
   ...[3, -3].map((s, i): Prop => ({ shape: 'bush', x: BURROW[0] + s, y: BURROW[1] + (i ? 4 : -4.4), w: 1.6, d: 1.3, h: 1, colour: 0x5a8a3c })),
-  ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] - 6.2 + ((i * 5) % 7) * 0.5, y: BURROW[1] + 2.6 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
+  ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] - 6.2 + ((i * 5) % 7) * 0.5, y: BURROW[1] + 3.4 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
 ];
 const OAK: Prop = { shape: 'tree', x: BURROW[0], y: BURROW[1], z: 3.35, w: 7.4, d: 7.4, h: 7.6, colour: 0x4f8638 };
 /** Pumpkins in rows between the barn and the brook. */

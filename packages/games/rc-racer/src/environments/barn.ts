@@ -34,13 +34,13 @@ const WALLS: readonly Prop[] = [
   // The near end: the road's gate, the ramp's gate.
   across(x0, y0, 8.25, 0, 2.9), across(x0, 11.95, 13.1, 0, 2.9), across(x0, 15.5, y1, 0, 2.9), across(x0, y0, y1, 2.9, high),
   // The far end: the road's gate, the loft's door.
-  across(x1, y0, 8.25, 0, 2.9), across(x1, 11.95, y1, 0, 1.9), across(x1, 11.95, 13.1, 1.9, high), across(x1, 15.5, y1, 1.9, high), across(x1, y0, 11.95, 2.9, high),
+  across(x1, y0, 8, 0, 2.9), across(x1, 11.95, y1, 0, 1.9), across(x1, 11.95, 13.1, 1.9, high), across(x1, 15.5, y1, 1.9, high), across(x1, y0, 11.95, 2.9, high),
   // White boards round the gates.
-  ...[x0 - 0.1, x1 + 0.1].flatMap((x): Prop[] => [across(x, 8.15, 12.05, 2.85, 3.03, TRIM), ...[8.17, 12.03].map((y) => across(x, y - 0.08, y + 0.08, 0, 2.9, TRIM))]),
+  ...[[x0 - 0.1, 8.17], [x1 + 0.1, 7.92]].flatMap(([x, y]): Prop[] => [across(x as number, y as number, 12.05, 2.85, 3.03, TRIM), ...[y as number, 12.03].map((y) => across(x as number, y - 0.08, y + 0.08, 0, 2.9, TRIM))]),
   across(x0 - 0.1, 13, 15.6, 2.85, 3.03, TRIM), ...[13.02, 15.58].map((y) => across(x0 - 0.1, y - 0.08, y + 0.08, 0, 2.9, TRIM)),
   ...[13.02, 15.58].map((y) => across(x1 + 0.1, y - 0.08, y + 0.08, 2, 4.7, TRIM)),
   // The leaves of the gates, folded back outside, each with its white cross.
-  ...[[x0 - 0.22, 7], [x1 + 0.22, 7], [x0 - 0.22, 16.9]].flatMap(([x, y]): Prop[] => [across(x as number, (y as number) - 0.95, (y as number) + 0.95, 0, 2.8), ...[0.35, 2.3].map((z) => across((x as number) - Math.sign(38 - (x as number)) * 0.08, (y as number) - 0.95, (y as number) + 0.95, z, z + 0.14, TRIM))]),
+  ...[[x0 - 0.22, 7], [x0 - 0.22, 16.9]].flatMap(([x, y]): Prop[] => [across(x as number, (y as number) - 0.95, (y as number) + 0.95, 0, 2.8), ...[0.35, 2.3].map((z) => across((x as number) - Math.sign(38 - (x as number)) * 0.08, (y as number) - 0.95, (y as number) + 0.95, z, z + 0.14, TRIM))]),
   ...row(5, (i): Prop => ({ shape: 'window', x: x0 + 2, y: y0 - 0.08, z: 1.3, w: 0.9, d: 0.1, h: 0.8, colour: i % 2 ? 0xbfe0ee : 0xa9cfe0, look: 'wood' }), 2.7, 0)
 ];
 
@@ -48,7 +48,7 @@ const WALLS: readonly Prop[] = [
 const FRAME: readonly Prop[] = [
   ...[33.2, 36, 39.2, 42.4, 45.6].flatMap((x): Prop[] => [post(x, 12.55, high), post(x, y0 + 0.2, high)]),
   ...[33.2, 36, 39.2, 42.4, 45.6].map((x): Prop => ({ shape: 'box', x, y: ridge, z: high - 0.2, w: 0.18, d: y1 - y0, h: 0.2, ...TIMBER })),
-  { shape: 'box', x: mid(LOFT.from, x1), y: mid(12.45, y1), z: LOFT.z - 0.22, w: x1 - LOFT.from, d: y1 - 12.45, h: 0.1, colour: 0xa87c4c, look: 'boards' },
+  { shape: 'box', x: mid(LOFT.from + 0.9, x1), y: mid(12.45, y1), z: LOFT.z - 0.24, w: x1 - LOFT.from - 0.9, d: y1 - 12.45, h: 0.1, colour: 0xa87c4c, look: 'boards' },
   ...[LOFT.z + 0.28, LOFT.z + 0.62].map((z): Prop => ({ shape: 'box', x: mid(LOFT.from, x1), y: 12.55, z, w: x1 - LOFT.from, d: 0.06, h: 0.09, ...TIMBER })),
   // The ladder leans against the loft.
   ...[-0.22, 0.22].map((s) => beam([41 + s, 11.95, 0], [41 + s, 12.42, LOFT.z + 0.75], 0.06, 0.07, { colour: 0xc9a878, look: 'wood' })),
@@ -64,9 +64,10 @@ const FRAME: readonly Prop[] = [
 const STORES: readonly Prop[] = [
   // Bales against the right wall, two and three high.
   ...[0, 1, 2].map((k) => bale(34.7 + k * 1.14, 7.98, 0.1)), ...[0, 1].map((k) => bale(35.2 + k * 1.14, 7.98, 0.66)), bale(35.8, 7.98, 1.22),
-  ...[0, 1].map((k) => bale(43.2 + k * 1.14, 7.98, 0.1)), bale(43.8, 7.98, 0.66),
-  // Under the loft, behind its posts.
-  ...[0, 1, 2, 3].flatMap((k) => [0, 1].map((j) => bale(40.2 + k * 1.14, 13.2, 0.1 + j * 0.56))),
+  bale(43, 7.98, 0.1), bale(43, 7.98, 0.66),
+  // Under the loft, behind its posts, from end to end: nobody drives in there.
+  { shape: 'barrel', x: 45.72, y: 12.95, z: 0.1, w: 0.5, d: 0.5, h: 0.8, colour: 0x3f6f9a },
+  ...[0, 1, 2, 3, 4].flatMap((k) => [0, 1].map((j) => bale(40.2 + k * 1.14, 13, 0.1 + j * 0.56))),
   ...row(3, (i): Prop => ({ shape: 'sack', x: 37.2, y: 12.9, z: 0.1, w: 0.5, d: 0.42, h: 0.62, colour: i % 2 ? 0xd9c9a0 : 0xcdbb90, look: 'fabric' }), 0.55, 0),
   ...row(2, (i): Prop => ({ shape: 'barrel', x: 33.9, y: 12.9, z: 0.1, w: 0.4, d: 0.4, h: 0.72, colour: i ? 0xb9bfc4 : 0xa9b0b5 }), 0.5, 0),
   // Hay on the loft, loose and in bales.
@@ -78,7 +79,7 @@ const STORES: readonly Prop[] = [
 ];
 
 /** Hens: on the floor, on the bales, and before the barn. */
-const HENS: readonly Prop[] = ([[33, 8.1, 0, 0.4], [36.9, 12.1, 0, -1.2], [35.8, 7.98, 1.78, 1.5], [41.6, 7.9, 0, 2.2], [42.4, 13.2, 1.78, -0.6], [29.4, 7.2, 0, 1], [28.3, 7.9, 0, 3.6], [27.6, 13.2, 0, 2.4], [28.8, 16.4, 0, -2], [47.8, 12.6, 0, 0.3]] as const)
+const HENS: readonly Prop[] = ([[33, 8.1, 0, 0.4], [36.9, 12.1, 0, -1.2], [35.8, 7.98, 1.78, 1.5], [41.6, 7.9, 0, 2.2], [42.4, 12.9, 1.22, -0.6], [29.4, 7.2, 0, 1], [28.3, 7.9, 0, 3.6], [26.4, 16, 0, 2.4], [28.8, 16.4, 0, -2], [47.8, 12.6, 0, 0.3]] as const)
   .map(([x, y, z, rot], i): Prop => ({ shape: 'hen', x, y, z, w: 0.42, d: 0.24, h: 0.42, colour: [0xf4f1ea, 0xa4623a, 0xf4f1ea, 0x6b4a33][i % 4] as number, rot }));
 
 export const BARN_PROPS: readonly Prop[] = [...WALLS, ...FRAME, ...STORES, ...HENS];
