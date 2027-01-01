@@ -157,6 +157,8 @@ export interface Environment {
     readonly block?: number;
     readonly surfaces: Readonly<Partial<Record<SurfaceId, number>>>;
   };
+  /** Kinds of ground that are something else here (flour that drives like sand): the notice says only how they drive. */
+  readonly unnamed?: readonly SurfaceId[];
   /** Materials of the big areas; surface patches have a natural default each (`SURFACE_LOOK`). */
   readonly looks: {
     readonly ground: Look;

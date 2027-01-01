@@ -1,4 +1,4 @@
-import { gameLocale, type GameContext, type GameLibrary, type GameModule, type GameResult, type SettingsEnv } from '@wp/game-core';
+import { gameLocale, PREFERENCE_MAX_LENGTH, type GameContext, type GameLibrary, type GameModule, type GameResult, type SettingsEnv } from '@wp/game-core';
 import { COMMON_MESSAGES, createTranslator, type SupportedLocale } from '@wp/localization';
 import { createGameLibrary, createMemoryLibraryStore, type LibraryStore } from '@wp/persistence';
 
@@ -67,7 +67,13 @@ export function createTestContext(
     preferences: {
       // JSON round trip, like the app's storage, so games cannot rely on object identity.
       get: (key) => (preferences.has(key) ? (JSON.parse(JSON.stringify(preferences.get(key))) as unknown) : undefined),
-      set: (key, value) => void (value === undefined ? preferences.delete(key) : preferences.set(key, JSON.parse(JSON.stringify(value)) as unknown))
+      set: (key, value) => {
+        if (value === undefined) return void preferences.delete(key);
+        const raw = JSON.stringify(value);
+        // The app would drop it without a word to the player: a game has to notice in its tests.
+        if (raw.length > PREFERENCE_MAX_LENGTH) throw new Error(`Preference "${key}" is too long to be remembered: ${raw.length} characters`);
+        preferences.set(key, JSON.parse(raw) as unknown);
+      }
     },
     ...services,
     ...(library ? { library } : {})

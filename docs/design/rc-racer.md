@@ -1098,15 +1098,18 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
 | Place | Layout | Size | Lap | Ground under the road | Heights |
 | --- | --- | --- | --- | --- | --- |
 | Building site | `building-site-5` | 92 × 66 m | 312 m, 52–62 s | 17 % | −2.6 to 2.7 m |
-| Street | `street-5` | 92 × 68 m | 236 m, 36–44 s | 13 % | −0.5 to 3.0 m |
-| Kids' room | `kids-room-5` | 72 × 50 m | 174 m, 28–35 s | 18 % | 0 to 3.0 m |
+| Street | `street-5` | 92 × 68 m | 240 m, 39–46 s | 14 % | −0.5 to 2.6 m |
+| Kids' room | `kids-room-5` | 72 × 50 m | 175 m, 31–38 s | 18 % | 0 to 3.0 m |
 
 - **Building site**: past the offices and over heaps of gravel, up an earth ramp onto the first floor of a shell of concrete, out over the scaffold and off its end into the pit; through a sewer pipe, up again, through an open container, between the crawlers of a digger, home under the scaffold.
-  A dumper and a load on the crane cross the road. Narrow on purpose: pipe, container, digger. Other ways: a steel girder across the pit (3.1 %), over the heap of spoil (2.8 %).
-- **Street**: a town on a hill. The main street with shops, a tram line, road works, cobbles up to the market, an archway under a house, a long flight of steps down to the harbour, an underpass, the park, a car wash and a petrol station. Narrow: archway, underpass, car wash. Other ways: a steep alley (4.1 %), over a barge in the harbour
-  basin (3.7 %). All names on signs are left out; cars and shops are of no brand.
+  A dumper and a load on the crane cross the road. Narrow on purpose: pipe, container, digger. Other ways: a steel girder across the pit (3.1 %), over the heap of spoil (2.5 %).
+- **Street**: a town on a hill. The main street with shops, a tram line, road works, cobbles up to the market, an archway under a house, a long flight of steps down to the harbour, an underpass, the park, a car wash and a petrol station. Narrow: archway, underpass, car wash. Other ways: a steep alley (3.5 %), over a barge in the harbour
+  basin (2.4 %). All names on signs are left out; cars and shops are of no brand.
 - **Kids' room**: over the play mat, where the wooden railway crosses, right through the doll's house, over blankets and cushions, up a heap of books onto the bed, whose mattress throws every car up, off its foot onto a pillow and home through a tunnel of cloth. Narrow: doll's house, cloth tunnel, and under the bed, where it is dark.
-  Other ways: under the bed (1.7 %), through a cardboard castle and over a long-haired rug (2.0 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
+  Other ways: under the bed (3.1 %), through a cardboard castle and over a long-haired rug (2.2 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
+- **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage.slow`): on uneven ground
+  it now pulls 2 % faster and a long one 1.5 % slower (`pull` in `garage.ts`), on layouts since R33 only; older ones drive as they did. A race saved on `garden-6`, `field-6` or `tree-house-6` with one of these gears goes on with the new value.
+- **The notice on the ground** says only how it drives where it is something else (`unnamed`): a rug that drives like grass is no grass.
 - **Shared parts**: `site-things.ts`, `town-things.ts`, `room-things.ts` build the things from the shapes there are; the plain figures of §44 get a helmet.
 - **Measured**: light graphics at most 120,000, 138,000 and 143,000 triangles. Computer cars put down anywhere (1,485, 816 and 12,426 starts): all find back, but for a single one at the castle gate that could not be repeated.
 - **Saves**: `building-site-4`, `street-4` and `kids-room-4` stay for saved races; the hashes over 100 races on all older layouts are the same.

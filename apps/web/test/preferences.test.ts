@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PREFERENCE_MAX_LENGTH } from '@wp/game-core';
+import { describe, expect, it, vi } from 'vitest';
 import { clearPreferences, createPreferences, type KeyValueStorage } from '../src/lib/preferences';
 
 function memoryStorage(): KeyValueStorage & { map: Map<string, string> } {
@@ -34,8 +35,16 @@ describe('game preferences', () => {
   it('ignores oversized values, unreadable entries and failing or missing storage', () => {
     const storage = memoryStorage();
     const p = createPreferences(storage, 'g');
-    p.set('big', 'x'.repeat(5000));
-    expect(p.get('big')).toBeUndefined();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // The longest that fits (with its two quotation marks) is kept; one more is not stored, is reported, and leaves the value before it alone.
+    const longest = 'x'.repeat(PREFERENCE_MAX_LENGTH - 2);
+    p.set('big', longest);
+    expect(p.get('big')).toBe(longest);
+    expect(warn).not.toHaveBeenCalled();
+    p.set('big', `${longest}y`);
+    expect(p.get('big')).toBe(longest);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
     storage.map.set('wp:pref:g:broken', '{not json');
     expect(p.get('broken')).toBeUndefined();
     const throwing: KeyValueStorage = {

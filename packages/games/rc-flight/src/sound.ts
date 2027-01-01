@@ -4,7 +4,8 @@
  */
 import { add, clamp, length, sub, type Vec3 } from './math';
 import { airOf, DT, HZ, stalled } from './physics';
-import { nearest, pilotAt, windAt } from './place';
+import { nearest, pilotAt } from './place';
+import { airAt } from './weather';
 import { planeOf } from './planes';
 import { COUNTDOWN, hasFinished, lying, placeOf, type Flyer, type FlightState } from './rules';
 
@@ -105,7 +106,7 @@ export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFram
       shift: own && ears === 'aircraft' ? 1 : clamp(SOUND_SPEED / (SOUND_SPEED - nearing), 0.85, 1.18)
     };
   };
-  const air = airOf(s.body, windAt(place, s.body.p, s.clock * DT, s.seed));
+  const air = airOf(s.body, airAt(place, s.weather, s.body.p, s.clock * DT, s.seed));
   const flying = s.phase === 'flying';
   const rush = clamp((air.speed / (spec.cruise * 1.7)) ** 2, 0, 1);
   // Things flying by close throw the rushing air back.

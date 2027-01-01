@@ -111,7 +111,7 @@ describe('start', () => {
     m.q('menu-back')!.click();
     expect(document.activeElement).toBe(m.q('menu-options'));
     expect(m.instance.serialize().assist).toBe('helped');
-    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assists: { trainer: 'helped' }, stunt: 'helped', skill: 'medium', rivals: 3 });
+    expect(m.ctx.preferences.get('setup')).toEqual({ place: 'bridges', mode: 'free', plane: 'trainer', assists: { trainer: 'helped' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
     expect(m.ctx.preferences.get('invert')).toBe(false);
     m.q('start')!.click();
     m.frames(COUNTDOWN + 180);
@@ -258,7 +258,7 @@ describe('helicopters and drones', () => {
     expect(m.q('apart')!.textContent).toContain('never compete');
     rotors.querySelector<HTMLInputElement>('input[value="crane"]')!.click();
     expect(m.q('choose-plane')!.querySelectorAll('input:checked')).toHaveLength(1);
-    expect(m.q('about-plane')!.textContent).toContain('crate');
+    expect(m.q('about-plane')!.textContent).toContain('winch');
     expect(m.instance.serialize().plane).toBe('crane');
     wings.querySelector<HTMLInputElement>('input[value="gyro"]')!.click();
     expect(m.q('about-plane')!.textContent).toContain('turns freely');
@@ -826,5 +826,53 @@ describe('full screen', () => {
     other.instance.newGame({ seed: 4 });
     start(other);
     expect(full(other)).toBe(false);
+  });
+});
+
+describe('loads and weather in the view', () => {
+  const radio = (m: ReturnType<typeof mount>, box: string, value: string) => m.q(`choose-${box}`)!.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+  it('offers time of day and weather in free flight only, and flies in them', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    radio(m, 'time', 'dusk').click();
+    radio(m, 'weather', 'gusts').click();
+    expect(m.instance.serialize()).toMatchObject({ mode: 'free', time: 'dusk', weather: 'gusts' });
+    radio(m, 'mode', 'timed').click();
+    expect([m.q('choose-time'), m.q('choose-weather'), m.q('yard-about')]).toEqual([null, null, null]);
+    expect(m.instance.serialize()).toMatchObject({ mode: 'timed', time: 'day', weather: 'clear', items: [] });
+    radio(m, 'mode', 'free').click();
+    expect(radio(m, 'weather', 'gusts').checked).toBe(true);
+  });
+  it('lets a winch down by button, takes a load by key where one is in reach, and says so', async () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.q('menu-planes')!.click();
+    radio(m, 'plane', 'heli').click();
+    m.q('start')!.click();
+    m.frames(COUNTDOWN + 2);
+    expect(m.q('load')!.hidden).toBe(true);
+    expect(m.q('rope')!.textContent).toBe('Rope down');
+    m.q('rope')!.click();
+    m.frames(2);
+    expect(m.instance.serialize().hoist.down).toBe(true);
+    expect(m.q('rope')!.textContent).toBe('Rope up');
+    m.key('keydown', 't');
+    expect(m.instance.serialize().hoist.down).toBe(false);
+    // Stored right above a parcel.
+    const s = m.instance.serialize();
+    const i = s.items.findIndex((x) => x.kind === 'parcel');
+    const { p } = s.items[i]!;
+    const at = [p[0], p[1], p[2] + 0.9] as const;
+    m.instance.restore({ ...s, body: { ...s.body, p: at, v: [0, 0, 0] }, hoist: { ...s.hoist, hook: [at[0], at[1], at[2] - 0.5], swing: [0, 0, 0] } });
+    m.q('continue-flight')!.click();
+    m.frames(Math.ceil(RESUME_SECONDS * 60) + 3);
+    expect(m.q('load')!.textContent).toBe('Take it');
+    m.key('keydown', 'r');
+    expect(m.instance.serialize().hoist.held).toBe(i);
+    expect(m.q('load')!.textContent).toBe('Let go');
+    await said();
+    expect(m.q('live')!.textContent).toBe('Taken');
+    m.q('load')!.click();
+    expect(m.instance.serialize().hoist.held).toBe(-1);
   });
 });

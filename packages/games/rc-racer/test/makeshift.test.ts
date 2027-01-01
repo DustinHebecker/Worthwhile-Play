@@ -200,7 +200,8 @@ describe('makeshift tracks', () => {
     for (const { def, make, t } of laid().filter((p) => !p.def.legacy)) {
       const standing = [...t.obstacles, ...t.ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to))];
       expect(make.obstacles?.length ?? 0, def.id).toBe(standing.length);
-      make.obstacles?.forEach((things) => expect(things.length, def.id).toBeGreaterThan(0));
+      // In the car park some of them are the wrecks that burn: props of the place.
+      if (!def.id.startsWith('car-park')) make.obstacles?.forEach((things) => expect(things.length, def.id).toBeGreaterThan(0));
     }
   });
 

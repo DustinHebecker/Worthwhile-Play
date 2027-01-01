@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createTestContext } from '@wp/testing';
 import type { GameInstance } from '@wp/game-core';
 import { BOOSTERS, padPositions } from '../src/boosters';
+import { ENVIRONMENTS } from '../src/environments';
 import game from '../src/index';
+import { messages } from '../src/messages';
 import { newRace, trackById, type RaceState } from '../src/rules';
 import type { RaceRenderer } from '../src/render3d';
-import { autoStartsLight, BANNER_SECONDS, createRcRacer, formatTicks, ROLL_SECONDS, SAVE_EVERY } from '../src/view';
+import { autoStartsLight, BANNER_SECONDS, createRcRacer, formatTicks, groundText, ROLL_SECONDS, SAVE_EVERY } from '../src/view';
 
 /** A renderer stand-in that records calls (WebGL does not exist in jsdom). */
 function fakeRenderer() {
@@ -547,6 +549,28 @@ describe('view', () => {
     expect(instance.serialize().track).toBe('kids-room-5');
     // The road on the play carpet is the smooth reference floor: nothing to name.
     expect(q<HTMLElement>('hud-surface')!.hidden).toBe(true);
+  });
+
+  it('says only how the ground drives where it is something else than it drives like, in every language', () => {
+    expect([groundText('Sand: much slower'), groundText('Sand: much slower', true), groundText('砂：かなり遅くなる', true), groundText('Sable : beaucoup plus lent', true), groundText('Sand', true)]).toEqual(['Sand: much slower', 'much slower', 'かなり遅くなる', 'beaucoup plus lent', 'Sand']);
+    const unnamed = ENVIRONMENTS.flatMap((e) => e.unnamed ?? []);
+    expect(unnamed.length).toBeGreaterThan(0);
+    for (const texts of Object.values(messages))
+      for (const s of unnamed) {
+        const how = groundText(texts[`surface.${s}`] as string, true);
+        expect(how).not.toMatch(/[:：]/);
+        expect(how.length).toBeGreaterThan(0);
+        expect(how).not.toBe(texts[`surface.${s}`]);
+      }
+    // The long-haired rug in the doll's house of the kids' room.
+    const { instance, q } = mount();
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'kids-room-5', mode: 'time' } });
+    const track = trackById('kids-room-5');
+    const rug = track.floors.find((f) => f.surface === 'grass')!;
+    const k = rug.from + 20;
+    const s = { ...instance.serialize(), phase: 'running' as const, countdown: 0, tick: 400 };
+    instance.restore({ ...s, cars: [{ ...s.cars[0]!, x: track.centre[k]![0], y: track.centre[k]![1], lap: 1, nextGate: track.gateSample.findIndex((g) => g > k) }] });
+    expect(q('hud-surface')!.textContent).toBe(groundText(messages.en!['surface.grass'] as string, true));
   });
 
   it('says when a rocket comes from behind, and when the car drives in a slipstream', () => {
