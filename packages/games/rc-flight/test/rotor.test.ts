@@ -267,6 +267,10 @@ describe('the tank', () => {
     const river: Vec3 = [-32, riverAt(-32), 0];
     const at = (z: number) => ({ ...air('firecopter', { place: 'bridges', p: [river[0], river[1], placeOf('bridges').water + 0.2 + z] }), load: 0 });
     expect(go(at(HOSE + 1), 2).load).toBe(0);
+    // As fast as a plane fills it: half in half the time.
+    expect(go(at(HOSE - 1), 1).load).toBeGreaterThan(0.2);
+    expect(go(at(HOSE - 1), 1).load).toBeLessThan(0.9);
+    expect(go({ ...at(1), body: { ...at(1).body, p: [river[0], river[1] + 40, floorAt(placeOf('bridges'), river[0], river[1] + 40, 99) + 1] } }, 1).load).toBe(0);
     const full = go(at(HOSE - 1), 4);
     expect(full).toMatchObject({ load: 1, mishaps: 0 });
     expect(deviceOf(full)).toBe('pour');
@@ -300,6 +304,33 @@ describe('in the world', () => {
     const back = wayBack(placeOf('carrier'), planeOf('heli'), air('heli', { p: [placeOf('carrier').half[0] + 5, 0, 25] }).body);
     expect(back.pitch).toBeCloseTo(0, 9);
     expect(Math.abs(back.yaw)).toBe(1);
+  });
+  it('on the way back turns first, then flies, and keeps its height between ground and ceiling', () => {
+    const place = placeOf('carrier');
+    const s = planeOf('heli');
+    const low = place.water;
+    const at = (h: number, z: number): Sticks => wayBack(place, s, { p: [place.half[0] + 5, 0, z], v: [0, 0, 0], q: attitude(h), w: [0, 0, 0] });
+    // Back is west of here.
+    expect(at(Math.PI, low + 30)).toMatchObject({ roll: 0, pitch: -1, throttle: START_LEVER });
+    expect(at(Math.PI, low + 30).yaw).toBeCloseTo(0, 9);
+    expect(at(Math.PI - 1, low + 30).pitch).toBeCloseTo(-Math.cos(1) * 1.4, 9);
+    // Left to go to the left, gently when it is nearly there.
+    expect(at(Math.PI - 0.5, low + 30).yaw).toBeCloseTo((-0.5 * 2.4) / s.yaw, 9);
+    expect(at(-Math.PI + 0.5, low + 30).yaw).toBeCloseTo((0.5 * 2.4) / s.yaw, 9);
+    const climbs = (z: number) => climbFor(s, at(Math.PI, z).throttle);
+    expect([low + 6.9, low + 7.1, low + 13.9, low + 14.1, place.ceiling - 6.1, place.ceiling - 5.9].map((z) => Math.round(climbs(z) * 1e6) / 1e6)).toEqual([4.5, 1.5, 1.5, 0, 0, -2]);
+  });
+  it('the slowest climb allowed follows the highest ground of the next two seconds', () => {
+    // Flat as far as x = 10, then a step of four metres.
+    const step4 = { ...placeOf('carrier'), things: [], movers: [], water: -9, ground: (x: number) => (x > 10 ? 4 : 0) };
+    const at = (v: Vec3, z = 3): number => clearOf(step4, { p: [0, 0, z], v, q: attitude(0), w: [0, 0, 0] });
+    expect(at([2.4, 0, 0])).toBe(-Infinity);
+    expect(at([0, 2.6, 0])).toBeCloseTo((1.2 - 3) / 1.8, 9);
+    expect(at([1.9, 1.9, 0])).toBeCloseTo((1.2 - 3) / 1.8, 9);
+    expect(at([-9, 0, 0])).toBeCloseTo((1.2 - 3) / 1.8, 9);
+    expect(at([6, 0, 0])).toBeCloseTo((4 + 1.2 - 3) / 1.8, 9);
+    expect(at([9, 0, 0])).toBeCloseTo((4 + 1.2 - 3) / 1.2, 9);
+    expect(at([17, 0, 0])).toBeCloseTo((4 + 1.2 - 3) / 0.6, 9);
   });
   it('the computer pilot flies to a point, slows down for what lies behind it and climbs on the way', () => {
     const s = planeOf('heli');
