@@ -2,6 +2,7 @@
 import type { Mesh } from 'three';
 import { Box3, DoubleSide, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Material } from 'three';
 import type { MoverLook } from '../environments';
+import type { Ride } from '../environments/types';
 import { moverOn, steepness } from '../movers';
 import { type CompiledTrack, type Vec2 } from '../track';
 import { bar, Batch } from '@wp/scene3d/batch';
@@ -89,6 +90,45 @@ export function createMovers(track: CompiledTrack, looks: readonly MoverLook[], 
           rope.scale.set(1, to.length(), 1);
           rope.quaternion.setFromUnitVectors(UP, to.normalize());
         });
+    }
+  };
+}
+
+/** How far a thing on a rope has come, 0 … 1: it sets off and arrives gently and rests at both ends. */
+export function alongRide(ride: Pick<Ride, 'period' | 'phase'>, tick: number): number {
+  const round = tick / ride.period + (ride.phase ?? 0);
+  const f = round - Math.floor(round);
+  // There in the first half, back in the second, with a rest of a tenth of the round at each end.
+  const go = Math.max(0, Math.min(1, ((f < 0.5 ? f : 1 - f) - 0.05) / 0.4));
+  return go * go * (3 - 2 * go);
+}
+
+/** Things that travel on ropes, drawn only; `update` sets them where they are at a race clock in ticks. */
+export function createRides(rides: readonly Ride[], material: (look: Look) => Material): { readonly group: Group; update(tick: number): void } {
+  const group = new Group();
+  const all = rides.map((ride) => {
+    const b = new Batch();
+    addProps(b, ride.parts);
+    const thing = b.meshes(material);
+    group.add(thing);
+    if (!ride.rope) return { ride, thing, rope: undefined };
+    const r = new Batch();
+    r.add(bar([0, 0, 0], [0, 1, 0], 0.02, 5), 'fabric', ride.rope.colour);
+    const rope = r.meshes(material);
+    group.add(rope);
+    return { ride, thing, rope };
+  });
+  return {
+    group,
+    update(tick) {
+      for (const { ride, thing, rope } of all) {
+        const f = alongRide(ride, tick);
+        const [x, y, z] = [0, 1, 2].map((k) => (ride.from[k] as number) + ((ride.to[k] as number) - (ride.from[k] as number)) * f) as [number, number, number];
+        thing.position.set(x, z, -y);
+        if (!rope || !ride.rope) continue;
+        rope.position.set(x, z + ride.rope.at, -y);
+        rope.scale.set(1, Math.max(0.01, ride.rope.top - z - ride.rope.at), 1);
+      }
     }
   };
 }

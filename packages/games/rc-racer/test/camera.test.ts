@@ -50,7 +50,7 @@ describe('the camera behind a car that drops off an edge', () => {
       expect(roadUnder(g, x, y, windowAround(g, top), land + 1)).toBe(land + 1);
     }
     // Up in the village the boards count, five metres above the jungle.
-    const v = trackById('tree-house-5');
+    const v = trackById('tree-house-6');
     const [x, y] = v.centre[700]!;
     expect(groundZ(v.ground!, x, y)).toBeLessThan(1);
     expect(roadUnder(v, x, y, windowAround(v, 700), 0)).toBeCloseTo(v.height[700]!, 1);
@@ -93,7 +93,7 @@ describe('where the camera looks', () => {
   });
 
   it('never far from where the car points, and only at the car when it has turned round', () => {
-    for (const id of ['tree-house-5', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
+    for (const id of ['tree-house-6', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
     const i = near('field-6', 18, 4.5);
     expect(off('field-6', i, Math.PI)).toBe(0);
     expect(off('field-6', i, 1.6)).toBe(0);

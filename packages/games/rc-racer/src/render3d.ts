@@ -59,7 +59,7 @@ import { hash, type Look } from '@wp/scene3d/textures';
 import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
 import { addCrop, addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
 import { createFires } from './gfx/fire';
-import { between, createMovers, createStreaks, leaning } from './gfx/moving';
+import { between, createMovers, createRides, createStreaks, leaning } from './gfx/moving';
 import type { LoopPose } from './loops';
 import { whereIs } from './mishap';
 import { besideAt, groundHeight, heightAt, levelAt, SURFACES, swayAt, trackOn, surfaceOf, windowOf, type CompiledTrack, type SurfaceId, type Vec2 } from './track';
@@ -770,6 +770,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   const movers = createMovers(track, makeshift?.movers ?? [], material, glassy);
   const streaks = makeshift?.band === undefined ? createStreaks(track) : null;
   scene.add(movers.group);
+  const rides = createRides(makeshift?.rides ?? [], material);
+  scene.add(rides.group);
   if (streaks) scene.add(streaks.mesh);
   const fires = createFires(makeshift?.fires ?? []);
   if (fires) {
@@ -982,6 +984,8 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       }
       const tick = (dynamic.time ?? 0) * 60 - ((dynamic.time ?? 0) > 0 ? 1 - alpha : 0);
       movers.update(tick);
+      // Nothing of it matters for the race: with reduced motion it hangs still.
+      rides.update(options.reducedMotion ? 0 : tick);
       for (const lean of bridges) lean(tick);
       fires?.update(options.reducedMotion ? 0.4 : (dynamic.time ?? 0));
       streaks?.update(options.reducedMotion ? 0 : (dynamic.time ?? 0));

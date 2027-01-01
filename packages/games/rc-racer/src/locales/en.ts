@@ -114,7 +114,7 @@ export const en = {
   'track.attic-4': 'Attic',
   'track.field-6': 'Field',
   'track.factory-4': 'Factory',
-  'track.tree-house-5': 'Tree house',
+  'track.tree-house-6': 'Tree house',
   'track.car-park-5': 'Car park',
   'track.skate-park-5': 'Skate park',
   'track.kitchen-4': 'Kitchen',

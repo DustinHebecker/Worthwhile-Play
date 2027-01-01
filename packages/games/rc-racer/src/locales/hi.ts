@@ -114,7 +114,7 @@ export const hi: Catalogue = {
   'track.attic-4': 'अटारी',
   'track.field-6': 'खेत',
   'track.factory-4': 'कारख़ाना',
-  'track.tree-house-5': 'पेड़ का घर',
+  'track.tree-house-6': 'पेड़ का घर',
   'track.car-park-5': 'पार्किंग इमारत',
   'track.skate-park-5': 'स्केट पार्क',
   'track.kitchen-4': 'रसोई',

@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef, Vec2 } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow', 'hen', 'fox', 'burrow', 'stubble'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow', 'hen', 'fox', 'burrow', 'stubble', 'person', 'sitter', 'hammock', 'parrot'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -81,6 +81,19 @@ export interface MoverLook {
   readonly tips?: boolean;
 }
 
+/** Something that goes to and fro between two points (x, y, height), in `period` ticks there and back, with a rest at each end. */
+export interface Ride {
+  readonly from: readonly [number, number, number];
+  readonly to: readonly [number, number, number];
+  readonly period: number;
+  /** Where in its round it starts, 0 … 1. */
+  readonly phase?: number;
+  /** Relative to the point that travels. */
+  readonly parts: readonly Prop[];
+  /** A rope from this height above it straight up to a fixed height (a hoist). */
+  readonly rope?: { readonly at: number; readonly top: number; readonly colour: number };
+}
+
 /** A track laid out with what lies around in the place, instead of a race track with barriers (drawn only; the driving data is in the track). */
 export interface Makeshift {
   readonly border: readonly BorderItem[];
@@ -113,6 +126,8 @@ export interface Makeshift {
   readonly band?: number;
   /** Flames with smoke. */
   readonly fires?: readonly Fire[];
+  /** Things that travel on a rope, there and back by the race clock (a hoist, baskets on a line): drawn only. */
+  readonly rides?: readonly Ride[];
   /** The two posts that hold the string of pennants over the start. */
   readonly post: Omit<Prop, 'x' | 'y'>;
   readonly pennants: readonly number[];

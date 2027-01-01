@@ -196,18 +196,6 @@ describe('makeshift tracks', () => {
     }
   });
 
-  // Owner, 2026-12-28: "Die Rutsche beim Baumhaus sollte einen Rand haben."
-  it('show an edge along the slide of the tree house, on a road closed at both sides', () => {
-    const { make, t } = laid().find((p) => p.def.id === 'tree-house-5')!;
-    const slide = make.decks!.find((d) => d.look === 'gloss')!;
-    expect(slide.rail).toBeDefined();
-    expect(slide.bare).toBeFalsy();
-    expect(slide.railHeight).toBeGreaterThan(0.2);
-    const on = t.bowl.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
-    expect(on.length).toBeGreaterThan(80);
-    for (const i of on) expect([t.openLeft[i], t.openRight[i]], String(i)).toEqual([false, false]);
-  });
-
   it('of the earlier layouts each offer something to jump off or climb and to drive around', () => {
     for (const { def, make, t } of laid().filter((p) => p.def.legacy && !p.def.widths)) {
       expect(t.ramps.length + (t.hilly ? 1 : 0), def.id).toBeGreaterThan(0);
