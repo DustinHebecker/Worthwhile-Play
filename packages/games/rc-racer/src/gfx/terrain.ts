@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import type { Environment } from '../environments';
 import { groundAt, groundZ, MARGIN, patchAt, waterDepth, type Ground } from '../land';
-import { besideAt, laid, levelAt, type CompiledTrack, type SurfaceId, type Vec2 } from '../track';
+import { besideAt, laid, levelAt, surfaceOf, type CompiledTrack, type SurfaceId, type Vec2 } from '../track';
 import type { Batch } from '@wp/scene3d/batch';
 import { hash, type Look } from '@wp/scene3d/textures';
 
@@ -55,11 +55,13 @@ function beyond(track: CompiledTrack): (x: number, y: number) => readonly [numbe
 }
 
 /** The land itself. `block` gives the batch of a square; `step` is the distance of its points, m. */
-export function addLand(block: () => Batch, env: Environment, track: CompiledTrack, step: number, ragged: boolean): void {
+export function addLand(block: () => Batch, env: Environment, track: CompiledTrack, about: number, ragged: boolean): void {
   const ground = track.ground as Ground;
   const edge = beyond(track);
   const { w, d } = env.area;
-  const n = Math.round(SQUARE / step);
+  // A whole number of steps to a square, or the squares would not meet.
+  const n = Math.round(SQUARE / about);
+  const step = SQUARE / n;
   const grass = env.looks.ground === 'grass';
   const tuck = TUCK[ragged ? 1 : 0];
   for (let x0 = -MARGIN; x0 < w + MARGIN; x0 += SQUARE)
@@ -99,7 +101,7 @@ export function addLand(block: () => Batch, env: Environment, track: CompiledTra
 }
 
 /** The road where it lies in the ground: worn darker where the cars drive, with an uneven edge on loose ground. */
-export function addLaidRoad(block: (x: number, y: number) => Batch, track: CompiledTrack, lookAt: (i: number) => { readonly look: Look; readonly colour: number; readonly loose: boolean }, ragged: boolean, from = 0, to = track.centre.length, lift = 0): void {
+export function addLaidRoad(block: (x: number, y: number) => Batch, track: CompiledTrack, lookAt: (i: number) => { readonly look: Look; readonly colour: number; readonly loose: boolean }, ragged: boolean, from = 0, to = track.centre.length, lift = 0, crown?: number): void {
   const ground = track.ground as Ground;
   const m = track.centre.length;
   const strips = [1, 0.84, 0.6, 0.36, 0.12, -0.12, -0.36, -0.6, -0.84, -1];
@@ -115,7 +117,9 @@ export function addLaidRoad(block: (x: number, y: number) => Batch, track: Compi
     for (const i of rows) {
       const k = i % m;
       const [c, t, h] = [track.centre[k] as Vec2, track.tangent[k] as Vec2, track.half[k] as number];
-      strips.forEach((f, s) => {
+      strips.forEach((strip, s) => {
+        // The strip of grass between the ruts is now broader, now narrower.
+        const f = crown !== undefined && Math.abs(strip) < 0.2 ? strip * (0.35 + 0.75 * hash(k >> 1, s, 43)) : strip;
         const end = s === 0 || s === strips.length - 1;
         const reach = end && ragged ? h + 0.12 - hash(k, s, 41) * 0.28 : h;
         const off = f * reach;
@@ -126,12 +130,18 @@ export function addLaidRoad(block: (x: number, y: number) => Batch, track: Compi
     rows.slice(0, -1).forEach((i, r) => {
       if (!laid(track, i) && !laid(track, rows[r + 1] as number)) return;
       const kind = lookAt(i % m);
-      const key = `${kind.look}${kind.colour}`;
-      let g = groups.get(key);
-      if (!g) groups.set(key, (g = { kind, tris: [] }));
+      const group = (of: typeof kind): number[] => {
+        const key = `${of.look}${of.colour}`;
+        let g = groups.get(key);
+        if (!g) groups.set(key, (g = { kind: of, tris: [] }));
+        return g.tris;
+      };
+      const road = group(kind);
+      // Grass grows in the middle of bare earth, but not everywhere.
+      const grown = crown !== undefined && surfaceOf(track, i % m) === track.base && hash(i % m >> 3, 7, 45) > 0.2;
       for (let s = 0; s + 1 < strips.length; s++) {
         const [a, b, c, d] = [r * strips.length + s, r * strips.length + s + 1, (r + 1) * strips.length + s, (r + 1) * strips.length + s + 1];
-        g.tris.push(a, b, c, c, b, d);
+        (grown && s === strips.length / 2 - 1 ? group({ look: 'grass', colour: crown, loose: true }) : road).push(a, b, c, c, b, d);
       }
     });
     const [cx, cy] = track.centre[((start + end) >> 1) % m] as Vec2;
@@ -168,12 +178,13 @@ export function addWaters(b: Batch, ground: Ground, colour: number): void {
   b.tris(pos, 'water', colour);
 }
 
-/** Blades along one side of a square of crop. */
-const BLADES = 5;
+/** Blades along one side of a square of crop, with rich and with light graphics. */
+const BLADES = [5, 3] as const;
 
 /** The top of a crop as one rough sheet, with its flanks down to the ground: what stands along the road hides that there is nothing in it. */
-export function addCrop(block: () => Batch, ground: Ground, crop: NonNullable<NonNullable<Environment['makeshift']>['crop']>): void {
+export function addCrop(block: () => Batch, ground: Ground, crop: NonNullable<NonNullable<Environment['makeshift']>['crop']>, fine = true): void {
   const { at, size, high, colour } = crop;
+  const count = BLADES[fine ? 0 : 1];
   const key = (x: number, y: number) => Math.round(x / size) * 4096 + Math.round(y / size);
   const planted = new Set(at.map(([x, y]) => key(x, y)));
   const squares = new Map<number, Vec2[]>();
@@ -199,9 +210,9 @@ export function addCrop(block: () => Batch, ground: Ground, crop: NonNullable<No
         if (planted.has(key(x + dx * size, y + dy * size))) continue;
         const [a, b] = [c[i], c[j]];
         // Blade by blade, each ending a little higher or lower than the next.
-        for (let n = 0; n < BLADES; n++) {
+        for (let n = 0; n < count; n++) {
           const on = (f: number): Vec2 => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-          const [u, v, w] = [on(n / BLADES), on((n + 1) / BLADES), on((n + 0.5) / BLADES)];
+          const [u, v, w] = [on(n / count), on((n + 1) / count), on((n + 0.5) / count)];
           const tip = top(w[0], w[1]) + 0.12 + 0.3 * hash(Math.round(w[0] * 9), Math.round(w[1] * 9), 37);
           const pos: number[] = [u[0], groundZ(ground, u[0], u[1]), -u[1], v[0], groundZ(ground, v[0], v[1]), -v[1], w[0], tip, -w[1]];
           blades[Math.floor(hash(Math.round(w[0] * 9), Math.round(w[1] * 9), 39) * 3)]?.push(...pos);

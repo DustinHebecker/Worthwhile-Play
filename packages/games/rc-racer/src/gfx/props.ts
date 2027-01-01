@@ -161,8 +161,8 @@ function corn(b: Batch, w: number, h: number, colour: number, seed: number, fine
       low.push(x - c, 0, z - s, x + c, 0, z + s, x, tall, z, x - c, 0, z - s, x, tall, z, x + c, 0, z + s);
     }
     for (let i = 0; i < (fine ? 6 : 3); i++) leaf(i < (fine ? 2 : 1) ? low : green, [x, tall * (0.18 + (i * 0.66) / (fine ? 6 : 3)), z], a0 + i * 2.5, 0.5 + r(4 + i) * 0.16, 0.075, 0.34, 0.46);
-    for (let i = 0; i < (fine ? 3 : 2); i++) leaf(straw, [x, tall * 0.96, z], a0 + i * 2.1, 0.12, 0.014, 0.22, 0.04, 1);
-    if (fine || k % 2) leaf(ears, [x, tall * 0.5, z], a0 + 1, 0.1, 0.05, 0.26, 0, 2);
+    for (let i = 0; i < (fine ? 3 : 1); i++) leaf(straw, [x, tall * 0.96, z], a0 + i * 2.1, 0.12, 0.014, 0.22, 0.04, 1);
+    if (fine || (k + seed) % 3 === 0) leaf(ears, [x, tall * 0.5, z], a0 + 1, 0.1, 0.05, 0.26, 0, 2);
   }
   // Darker where no sun gets in.
   b.tris(low, 'plain', shade(colour, 0.66));
@@ -425,9 +425,10 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       const r = h / 2;
       const long = p.axis === 'x' ? w : d;
       b.within({ at: [0, r, 0], turn: lying(p.axis ?? 'x') }, () => {
-        const n = fine ? 32 : 14;
+        const n = fine ? 32 : 12;
         b.add(drum(r, long, n, r * 0.1), 'straw', colour, {}, (x, y, z) => 0.86 + 0.28 * hash(Math.round(x * 30), Math.round(y * 30) + Math.round(z * 30) * 7, seed));
-        for (const k of [-0.3, 0, 0.3]) b.add(turned([[r * 1.002, k * long - 0.006], [r * 1.01, k * long], [r * 1.002, k * long + 0.006]], n), 'plain', 0x4a7fb5);
+        // Its strings.
+        for (const k of [-0.3, 0, 0.3]) b.add(turned(fine ? [[r * 1.002, k * long - 0.006], [r * 1.01, k * long], [r * 1.002, k * long + 0.006]] : [[r * 1.006, k * long - 0.008], [r * 1.006, k * long + 0.008]], n), 'plain', 0x4a7fb5);
         if (fine) for (const s of [-1, 1]) for (const k of [0.75, 0.5, 0.25]) b.add(turned([[r * k, (s * long) / 2 + s * 0.004], [r * k - 0.02, (s * long) / 2 + s * 0.012], [r * k - 0.04, (s * long) / 2 + s * 0.004]], 28), 'straw', shade(colour, 0.8));
       });
       return;
@@ -575,10 +576,10 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     }
     case 'pumpkin': {
       const r = w / 2;
-      const ribs = fine ? 9 : 7;
+      const ribs = fine ? 9 : 6;
       for (let i = 0; i < ribs; i++) {
         const a = (i / ribs) * Math.PI * 2;
-        b.add(ball(r * (fine ? 0.46 : 0.54), fine ? 12 : 6, fine ? 10 : 5), 'gloss', shade(colour, 0.9 + (i % 2) * 0.16), { at: [Math.cos(a) * r * 0.52, h * 0.44, Math.sin(a) * r * 0.52], scale: [1, (h * 0.88) / (r * 0.92), 1] });
+        b.add(ball(r * (fine ? 0.46 : 0.58), fine ? 12 : 6, fine ? 10 : 4), 'gloss', shade(colour, 0.9 + (i % 2) * 0.16), { at: [Math.cos(a) * r * 0.52, h * 0.44, Math.sin(a) * r * 0.52], scale: [1, (h * 0.88) / (r * 0.92), 1] });
       }
       b.add(bar([0, h * 0.75, 0], [r * 0.12, h, r * 0.05], r * 0.09, 6), 'plain', 0x5f7a35);
       return;

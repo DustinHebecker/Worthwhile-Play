@@ -118,6 +118,8 @@ export interface Makeshift {
   readonly pennants: readonly number[];
   /** Is the way worn into the ground (drawn in the road's look)? Otherwise it runs over the bare floor of the place. */
   readonly worn?: boolean;
+  /** Colour of the grass that grows between the ruts of a track through the fields. */
+  readonly crown?: number;
   /** Painted lines on the ground: a broken one in the middle, one along each open edge. */
   readonly line?: number;
   /** Tape or chalk on the ground: arrows and the start line. */

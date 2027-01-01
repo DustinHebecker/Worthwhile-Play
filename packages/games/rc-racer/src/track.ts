@@ -182,7 +182,7 @@ export interface BeltDef {
 }
 
 /** Surface kinds (data). Their driving effect lives in `SURFACES`. */
-export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust' | 'earth' | 'mud';
+export type SurfaceId = 'floor' | 'carpet' | 'grass' | 'gravel' | 'tiles' | 'water' | 'sand' | 'leaves' | 'dust' | 'earth' | 'mud' | 'maize';
 
 export interface SurfaceSpec {
   /** Multiplies the car's lateral grip. */
@@ -212,7 +212,9 @@ export const SURFACES: Readonly<Record<SurfaceId, SurfaceSpec>> = {
   leaves: { grip: 0.46, drag: 1, speed: 0.92, rough: 0.1 },
   dust: { grip: 0.66, drag: 0.6, speed: 0.96, rough: 0 },
   earth: { grip: 0.88, drag: 0.9, speed: 0.93, rough: 0.2 },
-  mud: { grip: 0.42, drag: 2.6, speed: 0.72, rough: 0.4 }
+  mud: { grip: 0.42, drag: 2.6, speed: 0.72, rough: 0.4 },
+  // Between the stalks: a car ploughs through, but no one gains by it.
+  maize: { grip: 0.7, drag: 4, speed: 0.5, rough: 0.4 }
 };
 
 export interface Segment {

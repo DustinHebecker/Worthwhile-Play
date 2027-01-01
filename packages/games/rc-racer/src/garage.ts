@@ -28,7 +28,8 @@ const GROUND: Readonly<Record<SurfaceId, 'hard' | 'loose' | 'wet'>> = {
   leaves: 'loose',
   dust: 'loose',
   earth: 'loose',
-  mud: 'loose'
+  mud: 'loose',
+  maize: 'loose'
 };
 
 /** A car with its parts: the base values changed, plus how its tyres take each kind of ground and its mass. */

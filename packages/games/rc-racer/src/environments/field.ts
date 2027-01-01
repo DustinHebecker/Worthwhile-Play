@@ -70,15 +70,17 @@ const PLAN = layTrack({
       { at: [68, 8], rx: 18, ry: 8, high: 1.5 },
       { at: [84, 48], rx: 14, ry: 10, high: 3.4 },
       { at: [95, 20], rx: 9, ry: 11, high: 1.5 },
-      { at: [28, 62], rx: 13, ry: 8, high: 2.2 },
+      { at: [28, 62], rx: 14, ry: 10, high: 1.7 },
       { at: [7, 48], rx: 8, ry: 11, high: 1.2 },
       { at: [64, 23], rx: 9, ry: 6, high: 1.1 }
     ],
-    // Green banks along the brook, grass round the pumpkins; soil under the maize; the rest is stubble.
+    // Grass round the pumpkins, the badger's mound and the mill; the maize, which holds a car up; the rest is stubble.
     patches: [
+      { at: BURROW, rx: 6.4, ry: 7, surface: 'grass', square: true },
+      { at: MILL, rx: 3.4, ry: 3.4, surface: 'grass' },
       { at: [18, 22], rx: 15, ry: 5, surface: 'grass', square: true },
-      { at: [74, 26], rx: 27, ry: 11.5, surface: 'mud', square: true },
-      { at: [57, 52], rx: 43, ry: 19, surface: 'mud', square: true }
+      { at: [74, 26], rx: 27, ry: 11.5, surface: 'maize', square: true },
+      { at: [57, 52], rx: 43, ry: 19, surface: 'maize', square: true }
     ],
     flats: [{ rect: [6, 6, 47.5, 17.5], z: 0.1, soft: 3 }, { rect: [45, 51, 58, 61], z: 0.3, soft: 3 }],
     brooks: [{ line: BROOK, half: 0.9, z: -0.95, soft: 3.1, water: -0.84 }]
@@ -220,7 +222,7 @@ export const FIELD: Environment = {
   ...FIELD_THIRD,
   id: 'field',
   area: { w: W, d: D, h: 0 },
-  colours: { ...FIELD_THIRD.colours, ground: 0xcfae5e, road: 0x94704a, surfaces: { ...FIELD_THIRD.colours.surfaces, grass: 0x8fa64c, gravel: 0xb3aa98, mud: 0x6b4a33, floor: 0xa87c4c, dust: 0xa8926a, sand: 0xd8b85e, water: 0x5fa0b8 } },
+  colours: { ...FIELD_THIRD.colours, ground: 0xcfae5e, road: 0x94704a, surfaces: { ...FIELD_THIRD.colours.surfaces, grass: 0x8fa64c, gravel: 0xb3aa98, mud: 0x6b4a33, maize: 0x6b4a33, floor: 0xa87c4c, dust: 0xa8926a, sand: 0xd8b85e, water: 0x5fa0b8 } },
   looks: { ...FIELD_THIRD.looks, ground: 'straw', road: 'earth', surfaces: { ...FIELD_THIRD.looks.surfaces, sand: 'straw', floor: 'boards' } },
   scatter: [
     { kind: 'straw', count: 700, colour: 0xe0c070 },
@@ -231,6 +233,7 @@ export const FIELD: Environment = {
     border: [],
     covers: [BARN_COVER],
     worn: true,
+    crown: 0x7f9a44,
     crop: { at: MASS, size: SIZE, high: 1.95, colour: 0x6a8a3a },
     high: [OAK],
     post: { shape: 'cylinder', w: 0.1, d: 0.1, h: 1.9, colour: 0x8f6a44, look: 'wood' },

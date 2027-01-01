@@ -8,11 +8,12 @@ import { GARDEN } from '../src/environments/garden';
 import { hall } from '../src/environments/halls';
 import { fromRoad, lining, puddles, solidOf } from '../src/environments/wild';
 import { groundZ, patchAt, waterDepth } from '../src/land';
-import { whereIs } from '../src/mishap';
+import { whereIs, wildGround } from '../src/mishap';
+import { SKILLS, wrapAngle } from '../src/ai';
 import { NO_INPUT } from '../src/physics';
 import { step, trackById, type RaceState } from '../src/rules';
-import { windowOf } from '../src/track';
-import { reference, started } from './drive';
+import { nearestSample, SURFACES, windowOf } from '../src/track';
+import { reference, standStill, started } from './drive';
 
 const me = (r: RaceState) => r.cars[0]!;
 const near = (id: string, x: number, y: number): number => {
@@ -122,6 +123,47 @@ describe('the maize field', () => {
     const meets = (track: typeof t, s: number) => track.windows![track.gateSample.findIndex((k) => k > s)]!.walls.some((w) => !w.round && Math.abs(w.ax - BARN.x1) < 0.1 && Math.abs(w.bx - BARN.x1) < 0.1 && Math.min(w.ay, w.by) < RAMP && Math.max(w.ay, w.by) > RAMP);
     expect(meets(t, near('field-6', 44, PASSAGE))).toBe(true);
     expect(meets(way.track, foot + 100)).toBe(false);
+  });
+});
+
+// Owner: "Die Abkürzung sind teilweise extrem, sodass man zu erhebliche Vorsprünge erhält."
+describe('the maize holds a car up', () => {
+  const t = trackById('field-6');
+
+  it('it is slower going than any other ground; the mound and the mill stand on grass', () => {
+    const grounds = Object.entries(SURFACES);
+    for (const [id, s] of grounds) if (id !== 'maize') expect(s.speed, id).toBeGreaterThan(SURFACES.maize.speed + 0.1);
+    expect(wildGround(t, 63, 38).speed).toBeCloseTo(SURFACES.maize.speed * 0.8);
+    expect(wildGround(t, 51.4, 62).speed).toBeCloseTo(SURFACES.grass.speed * 0.8);
+    expect(wildGround(t, 79.5, 50).speed).toBeCloseTo(SURFACES.grass.speed * 0.8);
+  });
+
+  it('straight through it, from bend to bend, saves no more than a way does', () => {
+    standStill('field-6');
+    const [goal, to] = [1540, 1580];
+    const sample = (r: RaceState) => nearestSample(t, me(r).x, me(r).y, windowOf(t, me(r).nextGate));
+    const aim = t.path[goal]!;
+    const ticks = (from: RaceState, cut: boolean): number => {
+      let q = from;
+      let there = !cut;
+      for (let n = 0; n < 900; n++) {
+        const c = me(q);
+        there ||= Math.hypot(aim[0] - c.x, aim[1] - c.y) < 1.2;
+        if (there && !c.way && sample(q) >= to) return n;
+        const err = wrapAngle(Math.atan2(aim[1] - c.y, aim[0] - c.x) - c.h - c.w * 0.12);
+        q = step(q, there ? reference(q, SKILLS.hard, 0) : { ...NO_INPUT, steer: Math.max(-1, Math.min(1, -err * 2.2)), throttle: 1 });
+      }
+      return Infinity;
+    };
+    const gains: number[] = [];
+    let r = started('field-6', {});
+    for (const from of [1120, 1140, 1160, 1180, 1200]) {
+      while (sample(r) < from || sample(r) >= goal) r = step(r, reference(r, SKILLS.hard, 0));
+      gains.push(ticks(r, false) - ticks(r, true));
+    }
+    // Some get through, some are set back; none gains more than a fortieth of a lap of 53 seconds.
+    expect(gains.filter(Number.isFinite).length, `${gains}`).toBeGreaterThan(0);
+    expect(Math.max(...gains), `${gains}`).toBeLessThan(80);
   });
 });
 
