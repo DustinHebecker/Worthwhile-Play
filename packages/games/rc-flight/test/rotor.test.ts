@@ -96,6 +96,36 @@ describe('up and down', () => {
   });
 });
 
+describe('flying ahead', () => {
+  const ahead = (id: PlaneId, level: 'steady' | 'helped', pitch = -1): Body => alone(id, level, 4, { pitch });
+  it('climbs and sinks almost as quickly as standing still, however far it leans', () => {
+    for (const id of ROTORS) for (const level of ['steady', 'helped'] as const) {
+      const start = ahead(id, level);
+      for (const throttle of [0, 1]) {
+        const still = alone(id, level, 0.5, { throttle }).v[2];
+        const fast = alone(id, level, 0.5, { throttle, pitch: -1 }, start).v[2];
+        expect(fast / still, `${id} ${level} ${throttle}`).toBeGreaterThan(0.8);
+      }
+      // And keeps most of its speed meanwhile.
+      const up1 = alone(id, level, 1, { throttle: 1, pitch: -1 }, start);
+      expect(Math.hypot(up1.v[0], up1.v[1]), `${id} ${level}`).toBeGreaterThan(0.75 * Math.hypot(start.v[0], start.v[1]));
+    }
+  });
+  it('the racing drone goes round and aside no more wildly than it can be followed', () => {
+    for (const level of ['steady', 'helped'] as const) {
+      const turned = [-0.5, -1].map((pitch) => {
+        const b = alone('racedrone', level, 1, { pitch, roll: 1 }, ahead('racedrone', level, pitch));
+        return Math.abs(Math.atan2(b.v[1], b.v[0]));
+      });
+      for (const rad of turned) expect(rad, level).toBeLessThan(1.5);
+      for (const rad of turned) expect(rad, level).toBeGreaterThan(0.45);
+      expect(Math.abs(alone('racedrone', level, 1, { roll: 1 }).v[1]), level).toBeLessThan(7.5);
+    }
+    // The others never pulled that hard.
+    for (const id of ROTORS.filter((x) => x !== 'racedrone')) expect(Math.tan(rotorOf(planeOf(id)).most) * G, id).toBeLessThan(10.5);
+  });
+});
+
 describe('the rotors that are seen', () => {
   it('turn as long as it flies, without a motor too, and slowly on the ground', () => {
     const s = planeOf('heli');
@@ -216,10 +246,10 @@ describe('"Helped" and "Manual"', () => {
       const s = planeOf(id);
       const lift = (throttle: number, ground = false) => rotorWish(s, { p: [0, 0, 9], v: [0, 0, 0], q: attitude(0), w: [0, 0, 0] }, { ...NO_STICKS, throttle }, 'manual', CALM, 9, ground).throttle * s.thrust;
       expect(lift(START_LEVER), id).toBeCloseTo(G, 9);
-      expect([lift(0), lift(1)], id).toEqual([0, s.thrust]);
+      expect([lift(0), lift(1)], id).toEqual([0, 0.75 * s.thrust]);
       // Gentle round the middle, where it is carried: a small step there changes little.
       expect(lift(START_LEVER / 2), id).toBeCloseTo(G * (1 - 0.5 ** 1.5), 9);
-      expect(lift(START_LEVER + 0.275), id).toBeCloseTo(G + (s.thrust - G) * 0.5 ** 1.5, 9);
+      expect(lift(START_LEVER + 0.275), id).toBeCloseTo(G + (0.75 * s.thrust - G) * 0.5 ** 1.5, 9);
       expect(Math.abs(lift(START_LEVER + 0.05) / G - 1), id).toBeLessThan(0.08);
       expect(Math.abs(lift(START_LEVER - 0.05) / G - 1), id).toBeLessThan(0.04);
       expect([lift(0.19, true), lift(0.21, true) > 0]).toEqual([0, true]);

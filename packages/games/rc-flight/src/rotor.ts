@@ -70,6 +70,10 @@ const FOLLOWS = [2.5, 6] as const;
 /** Without help the sticks turn it at this share of what it could do (the owner: a little too lively), and the lever bends this much around its middle. */
 const CALMER = 0.6;
 const SOFT = 1.5;
+/** And all of the lever is this share of the full lift: the rest is a reserve, with which help climbs while it flies ahead, leaning. */
+const BY_HAND = 0.75;
+/** Hardest pull to a side with help, m/s²: only the racing drone could pull harder. */
+const ASIDE_PULL = 10.5;
 /** Share of the cruising speed it flies backwards and sideways. */
 const BACK = 0.5;
 const ASIDE = 0.55;
@@ -85,7 +89,7 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
   if (level === 'manual') {
     const t = clamp(sticks.throttle, 0, 1);
     // Around the middle, where it is carried, the lever is gentle; at its ends it gives all or nothing.
-    const lift = t <= START_LEVER ? G * (1 - ((START_LEVER - t) / START_LEVER) ** SOFT) : G + (s.thrust - G) * ((t - START_LEVER) / (1 - START_LEVER)) ** SOFT;
+    const lift = t <= START_LEVER ? G * (1 - ((START_LEVER - t) / START_LEVER) ** SOFT) : G + (BY_HAND * s.thrust - G) * ((t - START_LEVER) / (1 - START_LEVER)) ** SOFT;
     return { roll: roll * CALMER, pitch: nose * CALMER, yaw: yaw * CALMER, throttle: ground && t < 0.2 ? 0 : lift / s.thrust };
   }
   const { f, l, u } = axesOf(b.q);
@@ -95,7 +99,7 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
   const lean = Math.tan(r.most) * G;
   const follow = clamp((along - FOLLOWS[0]) / (FOLLOWS[1] - FOLLOWS[0]), 0, 1);
   // Nose right is positive: with the speed of a bend the sideways stick turns it instead of pushing it aside.
-  const bend = Math.min(0.9 * s.yaw, (0.8 * lean) / Math.max(4, along));
+  const bend = Math.min(0.9 * s.yaw, Math.min(0.8 * lean, ASIDE_PULL) / Math.max(4, along));
   const round = clamp(yaw * s.yaw + roll * follow * bend, -s.yaw, s.yaw);
   const rel = sub(b.v, wind);
   const air = r.drag * length(rel) + DAMP;
@@ -104,16 +108,16 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
   if (level === 'steady') {
     const fast = -nose * s.cruise * (nose > 0 ? BACK : 1);
     push = clamp(r.firm * (fast - along), -lean, lean) + air * dot(rel, ahead);
-    sideways = clamp(r.firm * (roll * ASIDE * s.cruise * (1 - follow) - aside), -lean, lean) + air * dot(rel, right);
+    sideways = clamp(r.firm * (roll * ASIDE * s.cruise * (1 - follow) - aside), -Math.min(lean, ASIDE_PULL), Math.min(lean, ASIDE_PULL)) + air * dot(rel, right);
   } else {
     push = -nose * lean;
-    sideways = roll * lean * (1 - follow) - follow * (r.firm * aside);
+    sideways = roll * Math.min(lean, ASIDE_PULL) * (1 - follow) - follow * (r.firm * aside);
   }
   // Going round takes a pull to the inside.
   sideways -= turning(add(add(scale(f, b.w[0]), l, -b.w[1]), u, -b.w[2]), u) * along * follow;
   // Close to the floor it sinks gently.
   const climb = Math.max(climbFor(s, sticks.throttle), -(0.5 + 0.9 * Math.max(0, high)), ground ? -Infinity : Math.min(r.climb, least));
-  const rise = clamp(4 * (climb - b.v[2]), -7, 14);
+  const rise = clamp(4 * (climb - b.v[2]), -8.5, 14);
   // The less it lifts on the way down, the less it may pull aside: else it would lean over too far.
   const most = Math.hypot(push, sideways) / (lean * 1.15 * Math.min(1, (G + rise) / G));
   if (most > 1) [push, sideways] = [push / most, sideways / most];
