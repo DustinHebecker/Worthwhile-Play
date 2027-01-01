@@ -1089,3 +1089,25 @@ Baumdörfer sonst noch ?"
 - **Measured**: lap 342 m, 54–65 s; light graphics 81,000–144,000 triangles at eighteen places of the lap. 5,000 computer cars put down anywhere: nobody stuck. Four long drives with a clumsy driver: none stands.
 - **Saves**: `tree-house-5` stays for saved races; the three hashes over 100 races on the 35 older layouts are the same.
 - **Not checked**: frame rate on real phones; whether the third leap, in a bend, is easy enough on a touch screen.
+
+## 45. R35 as built (2027-01-01): building site, town and kids' room laid out wide
+
+Second part of the wish of 2027-01-01 (§42: wide places, flat bends, less than 40 % of the ground under the road), with what the owner said of the first part in mind: things to drive through, tame short cuts, and "nur weil ich insgesamt breitere Strecken wollte, heißt das
+nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, factory and kitchen follow in §46.
+
+| Place | Layout | Size | Lap | Ground under the road | Heights |
+| --- | --- | --- | --- | --- | --- |
+| Building site | `building-site-5` | 92 × 66 m | 312 m, 52–62 s | 17 % | −2.6 to 2.7 m |
+| Street | `street-5` | 92 × 68 m | 236 m, 36–44 s | 13 % | −0.5 to 3.0 m |
+| Kids' room | `kids-room-5` | 72 × 50 m | 174 m, 28–35 s | 18 % | 0 to 3.0 m |
+
+- **Building site**: past the offices and over heaps of gravel, up an earth ramp onto the first floor of a shell of concrete, out over the scaffold and off its end into the pit; through a sewer pipe, up again, through an open container, between the crawlers of a digger, home under the scaffold.
+  A dumper and a load on the crane cross the road. Narrow on purpose: pipe, container, digger. Other ways: a steel girder across the pit (3.1 %), over the heap of spoil (2.8 %).
+- **Street**: a town on a hill. The main street with shops, a tram line, road works, cobbles up to the market, an archway under a house, a long flight of steps down to the harbour, an underpass, the park, a car wash and a petrol station. Narrow: archway, underpass, car wash. Other ways: a steep alley (4.1 %), over a barge in the harbour
+  basin (3.7 %). All names on signs are left out; cars and shops are of no brand.
+- **Kids' room**: over the play mat, where the wooden railway crosses, right through the doll's house, over blankets and cushions, up a heap of books onto the bed, whose mattress throws every car up, off its foot onto a pillow and home through a tunnel of cloth. Narrow: doll's house, cloth tunnel, and under the bed, where it is dark.
+  Other ways: under the bed (1.7 %), through a cardboard castle and over a long-haired rug (2.0 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
+- **Shared parts**: `site-things.ts`, `town-things.ts`, `room-things.ts` build the things from the shapes there are; the plain figures of §44 get a helmet.
+- **Measured**: light graphics at most 120,000, 138,000 and 143,000 triangles. Computer cars put down anywhere (1,485, 816 and 12,426 starts): all find back, but for a single one at the castle gate that could not be repeated.
+- **Saves**: `building-site-4`, `street-4` and `kids-room-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
+- **Not checked**: frame rate on real phones.
