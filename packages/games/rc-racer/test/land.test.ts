@@ -233,7 +233,11 @@ describe('nobody is caught out on the land', () => {
     const from = tree[2] + 0.16 + 0.01;
     const stand = started(ID, { x: tree[0] - Math.cos(h) * from, y: tree[1] - Math.sin(h) * from, h, vx: 0, vy: 0, lap: 1, nextGate: t.gateSample.findIndex((s) => s > i) });
     const past = (r: RaceState) => (me(r).x - tree[0]) * Math.cos(h) + (me(r).y - tree[1]) * Math.sin(h);
-    expect(past(gas(stand, 240))).toBeGreaterThan(0.3);
+    // It slides round the trunk and drives off, towards the road.
+    const beside = (r: RaceState) => Math.hypot(me(r).x - t.centre[i]![0], me(r).y - t.centre[i]![1]);
+    const off = gas(stand, 100);
+    expect(Math.hypot(me(off).x - me(stand).x, me(off).y - me(stand).y)).toBeGreaterThan(1.5);
+    expect(beside(off)).toBeLessThan(beside(stand) - 1);
     let still = stand;
     for (let k = 0; k < 60; k++) still = step(still, NO_INPUT);
     expect(Math.abs(past(still) - past(stand))).toBeLessThan(0.6);

@@ -26,7 +26,7 @@ const marks = (end: number, heights: readonly (readonly [number, number])[]): [n
 /** The way down in steps: at the end of each a low kick, then the next one lies so much deeper. Counted in metres of the road. */
 const STEPS: readonly [number, number][] = LEAPS.flatMap((m, i): [number, number][] => [[m - 1.2, [LOOKOUT, ...TERRACES][i] as number], [m, ([LOOKOUT, ...TERRACES][i] as number) + 0.16], [m + 0.3, TERRACES[i] as number]]);
 /** The last ramp, down to the ground. */
-const FOOT: readonly [number, number][] = [[178.5, TERRACES[2]], [185, 0.1]];
+const FOOT: readonly [number, number][] = [[179, TERRACES[2]], [185.5, 0.1]];
 /** So much shorter than the road is the way over the log, m. */
 const LOG = 3.2;
 /** As far as the lookout every way is the same one. */
@@ -63,7 +63,7 @@ const PLAN = layTrack({
   },
   start: [22, 8.5],
   corners: [[18, 9, 0], [34, 7, 0], [52, 8, 0], [70, 8, 0], [84, 14, 0], [88, 28, 0], [84, 42, 0], [73, 50, 0], [60, 50, 0], [50, 43, 0], [42, 34, 0], [31, 34, 0], [25, 37.6, 0], [20, 41.6, 0], [15, 46, 0], [9.5, 54, 0], [13, 66, 0], [30, 67, 0], [46, 62, 0], [60, 65, 0], [69, 55, 0], [62, 38, 0], [56, 24, 0], [42, 23, 0], [30, 27, 0], [16, 28, 0], [7, 18, 0]],
-  widths: [[0, 3.6], [30, 3], [60, 2.8], [66, 3.2], [69, 2.2], [79, 2.2], [83, 3.4], [91, 2.2], [110, 2.2], [113, 2.1], [119.6, 2.1], [123, 2.4], [126, 2.3], [131, 2.4], [137, 3.3], [140, 3.2], [142, 2.2], [147.5, 2.2], [150, 2.9], [156, 3], [166, 3], [175, 2.5], [184, 2.6], [192, 3], [214, 2.4], [232, 2.8], [268, 3], [298, 3]],
+  widths: [[0, 3.6], [30, 3], [60, 2.8], [66, 3.2], [69, 2.2], [79, 2.2], [83, 3.4], [91, 2.2], [110, 2.2], [113, 2.1], [119.6, 2.1], [123, 2.4], [126, 2.3], [131, 2.4], [137, 3.3], [139.5, 3.2], [141, 2.2], [148.8, 2.2], [150.5, 2.9], [156, 3], [166, 3], [175, 2.5], [184, 2.6], [192, 3], [214, 2.4], [232, 2.8], [268, 3], [298, 3]],
   open: [[DOWN, 240.6, 0], [253, UP, 0]],
   // Roots across the path; boards that have warped, a step up to the lookout.
   humps: [[15, 3.4, 0.2], [18.6, 3.4, 0.22], [22.4, 3.4, 0.2], [70, 2.6, 0.12], [80, 2.6, 0.14], [129, 2, 0.1], [133, 2, 0.12], [193, 4, 0.28], [274, 4, 0.26]],
@@ -106,11 +106,11 @@ const offGround = fromRoad(PLAN, (m) => m > UP + 14 && m < 181);
 const GREENS = [0x2f7a3a, 0x3f8a3c, 0x4f9a44] as const;
 const palm = (r: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'palm', w: 3.4 + r * 1.4, d: 3.4 + r * 1.4, h: 3.6 + r * 3, colour: GREENS[Math.floor(r * 3)] as number });
 const fern = (r: number, i: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'fern', w: 1.5 + r * 1.3, d: 1.5 + r * 1.3, h: 0.7 + r * 0.6, colour: GREENS[i % 3] as number });
-/** Where a post of the village may stand: not on a road on the ground. */
-const free = (x: number, y: number): boolean => offGround(x, y) > 0.5;
+/** Where a post of the village may stand: on no road, neither on the ground nor above it. */
+const free = (x: number, y: number): boolean => offGround(x, y) > 0.5 && off(x, y) > 0.3;
 
 /** Giants: middle, thickness, height of the crown. The third has its platform, the others carry huts of their own. */
-const GIANTS = [[76, 27.6, 4.4, 12], [37, 29.4, 3.6, 13], [69.5, 42.5, 2.8, 11], [39.4, 61.4, 2.8, 11.5], [67, 21.5, 2.6, 10.5], [30.6, 42.8, 2.6, 11], [50.5, 34.5, 2.8, 11], [85, 51, 2.6, 11], [13, 36.6, 2.6, 10]] as const;
+const GIANTS = [[76, 27.6, 4.4, 12], [37, 29.4, 3.6, 13], [69.5, 42.5, 2.8, 11], [36.6, 59.4, 2.8, 11.5], [67, 21.5, 2.6, 10.5], [30.6, 42.8, 2.6, 11], [50.5, 34.5, 2.8, 11], [85, 51, 2.6, 11], [13, 36.6, 2.6, 10]] as const;
 const inGiant = (x: number, y: number, more = 1.2): boolean => GIANTS.some(([a, b, w]) => Math.hypot(a - x, b - y) < w / 2 + more) || Math.hypot(x - GIANT[0], y - GIANT[1]) < 4 || Math.hypot(x - OAK[0], y - OAK[1]) < 3.4;
 const open = (p: Prop): boolean => p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < D - 1 && !inGiant(p.x, p.y) && !(Math.abs(p.x - 35.5) < 5 && Math.abs(p.y - 16) < 3);
 /** A crown of leaves round the top of a giant, and lianas that hang from it. */
@@ -220,7 +220,7 @@ export const TREE_HOUSE: Environment = {
     rides: RIDES,
     movers: [{ still: true, hang: { from: [61.8, 22.6, 4.6], at: 0.72, size: 0.022, colour: ROPE }, parts: [[{ shape: 'wheel', x: 0, y: 0, w: 0.74, d: 0.24, h: 0.74, colour: 0x24262b }]] }],
     ways: [
-      { border: [], decks: [{ from: 119, to: 147, look: 'wood', colour: 0x7a5c40, under: 'none', ledge: 0.05, thick: 0.3, panel: 400, bare: true }, { from: 147, to: 157, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.3, thick: 0.14, panel: 8 }] },
+      { border: [], decks: [{ from: 119, to: 146, look: 'wood', colour: 0x7a5c40, under: 'none', ledge: 0.05, thick: 0.3, panel: 400, bare: true }, { from: 146, to: 157, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.3, thick: 0.14, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 }] },
       { border: [], decks: [{ from: 165, to: 172, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.3, thick: 0.14, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 }, { from: 172, to: 200, look: 'boards', colour: PLANK, under: 'posts', post: 0x7a5c40, ledge: 0.06, thick: 0.1, panel: 5, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.26 }] }
     ]
   },

@@ -13,13 +13,13 @@ const pick = <T>(list: readonly T[], i: number, seed: number): T => list[Math.fl
 export function person(b: Batch, h: number, colour: number, seed: number, fine: boolean, sits: boolean): void {
   const [skin, hair, legs] = [pick(SKIN, 1, seed), pick(HAIR, 2, seed), pick(TROUSERS, 3, seed)];
   const n = fine ? 8 : 5;
-  const hip = sits ? h * 0.06 : h * 0.47;
+  const hip = h * (sits ? 0.3 : 0.47);
   for (const s of [-1, 1]) {
     const side = s * h * 0.055;
     if (sits) {
       const knee: Point = [h * 0.24, hip, side * 1.2];
       b.add(bar([0, hip, side], knee, h * 0.05, n), 'fabric', legs);
-      b.add(bar(knee, [h * 0.25, hip - h * 0.24, side * 1.2], h * 0.042, n), 'fabric', legs);
+      b.add(bar(knee, [h * 0.25, h * 0.03, side * 1.2], h * 0.042, n), 'fabric', legs);
     } else b.add(bar([s * h * 0.02, 0, side], [0, hip, side], h * 0.05, n), 'fabric', legs);
   }
   const top = hip + h * 0.34;
@@ -67,12 +67,13 @@ export function hammock(b: Batch, w: number, h: number, d: number, colour: numbe
   for (const s of [-1, 1]) for (const z of [-0.2, 0, 0.2]) b.add(bar([(s * w * 0.8) / 2, h * 0.82, z * d * 0.5], [(s * w) / 2, h, 0], 0.01, 4), 'fabric', 0xc9b184);
 }
 
-/** A parrot that sits. */
+/** A parrot that sits; its long tail reaches down to its foot. */
 export function parrot(b: Batch, h: number, colour: number, seed: number): void {
   const wing = pick([0x2f6fd0, 0xf2c230, 0x2f9a4a], 6, seed);
-  b.add(hull([{ x: 0, lo: -h * 0.06, hi: h * 0.08, half: h * 0.05 }, { x: h * 0.25, lo: -h * 0.16, hi: h * 0.17, half: h * 0.15 }, { x: h * 0.55, lo: -h * 0.12, hi: h * 0.16, half: h * 0.13 }, { x: h * 0.72, lo: -h * 0.06, hi: h * 0.1, half: h * 0.08 }], 8), 'fabric', colour, { turn: [0, 0, Math.PI / 2] });
-  b.add(ball(h * 0.14, 8, 6), 'fabric', colour, { at: [h * 0.03, h * 0.82, 0] });
-  b.add(bar([h * 0.14, h * 0.84, 0], [h * 0.22, h * 0.74, 0], h * 0.045, 5), 'plain', 0x2a2a2e);
-  for (const s of [-1, 1]) b.add(bar([0, h * 0.58, s * h * 0.13], [-h * 0.14, h * 0.1, s * h * 0.07], h * 0.07, 5), 'fabric', wing);
-  b.add(bar([-h * 0.04, h * 0.12, 0], [-h * 0.24, -h * 0.5, 0], h * 0.04, 5), 'fabric', wing);
+  const ring = (x: number, lo: number, hi: number, half: number) => ({ x: h * x, lo: h * lo, hi: h * hi, half: h * half });
+  b.add(hull([ring(0.35, -0.04, 0.05, 0.03), ring(0.5, -0.1, 0.11, 0.1), ring(0.7, -0.08, 0.11, 0.09), ring(0.8, -0.04, 0.07, 0.05)], 8), 'fabric', colour, { turn: [0, 0, Math.PI / 2] });
+  b.add(ball(h * 0.095, 8, 6), 'fabric', colour, { at: [h * 0.02, h * 0.88, 0] });
+  b.add(bar([h * 0.1, h * 0.89, 0], [h * 0.15, h * 0.82, 0], h * 0.03, 5), 'plain', 0x2a2a2e);
+  for (const s of [-1, 1]) b.add(bar([0, h * 0.72, s * h * 0.09], [-h * 0.09, h * 0.4, s * h * 0.05], h * 0.045, 5), 'fabric', wing);
+  b.add(bar([-h * 0.03, h * 0.42, 0], [-h * 0.16, h * 0.03, 0], h * 0.026, 5), 'fabric', wing);
 }
