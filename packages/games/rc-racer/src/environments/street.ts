@@ -15,14 +15,14 @@ import { fromRoad, lining, solidOf, strew } from './wild';
  */
 const W = 92;
 const D = 68;
-const HILL = 3;
+const HILL = 2.6;
 const TRAM = 38;
-const ARCH: Vec2 = [61, 46.4];
+const ARCH: Vec2 = [61, 45.3];
 const WASH = { x: 9.06, y: 27.5, long: 8, wide: 2.5 } as const;
 const UNDER = { x: 27.5, y: 59.8, long: 7, wide: 2.8 } as const;
 const STOP: Vec2 = [8.9, 16];
 /** Metres at which the steps begin and end, and how many there are. */
-const [TOP, FOOT, STEPS] = [118.8, 127.2, 9];
+const [TOP, FOOT, STEPS] = [117.8, 124.6, 8];
 
 /** The height of each step, as shares of the way down. */
 const STAIRS: readonly [number, number][] = Array.from({ length: STEPS }, (_, i): [number, number][] => {
@@ -54,8 +54,8 @@ const PLAN = layTrack({
     roll: [{ size: 17, high: 0.6, seed: 33 }, { size: 6, high: 0.12, seed: 14 }],
     hills: [{ at: [16, 48], rx: 9, ry: 7, high: 1.2 }, { at: [48, 30], rx: 12, ry: 8, high: 1.4 }],
     flats: [
-      { rect: [61, 32, 81, 46], z: HILL, soft: 10 },
-      { rect: [56.6, 41, 66, 49.6], z: HILL, soft: 3.2 },
+      { rect: [61, 32, 81, 45], z: HILL, soft: 10 },
+      { rect: [56.6, 41, 66, 48.5], z: HILL, soft: 3.2 },
       { rect: [4, 11, 13, 32], z: 0.1, soft: 3 },
       { rect: [54, 56, 63, 60], z: 0.2, soft: 2.5 },
       { rect: [22, 57, 33, 63], z: 0, soft: 4 }
@@ -68,7 +68,7 @@ const PLAN = layTrack({
     patches: [{ at: [15, 48], rx: 13, ry: 11, surface: 'grass' }, { at: [48, 30], rx: 15, ry: 11, surface: 'grass' }, { at: [74, 26], rx: 18, ry: 7, surface: 'grass', square: true }, { at: [80, 54], rx: 15, ry: 8, surface: 'grass', square: true }]
   },
   start: [17, 9],
-  corners: [[14, 9, 0], [28, 8, 0], [42, 9.6, 0], [56, 8, 0], [70, 8.6, 0], [82, 11, 0], [88, 21, 0], [85, 32, 0], [76, 36, 0], [68, 37.2, 0], [62, 39.4, 0], [60.8, 45, 0], [60.8, 51, 0], [60.9, 56, 0], [56.6, 57.6, 0], [51.6, 54.2, 0], [45.6, 49.4, 0], [37.4, 52, 0], [35, 59.2, 0], [28, 60, 0], [21, 60, 0], [12, 59, 0], [4.4, 52.6, 0], [13.4, 46, 0], [5.6, 39.6, 0], [9.4, 33.4, 0], [9, 28, 0], [9, 22, 0], [8.8, 15, 0], [8.6, 10, 0]],
+  corners: [[14, 9, 0], [28, 8, 0], [42, 9.6, 0], [56, 8, 0], [70, 8.6, 0], [82, 11, 0], [88, 21, 0], [85, 32, 0], [76, 36, 0], [68, 37.2, 0], [62, 39.4, 0], [60.8, 45, 0], [60.8, 51, 0], [60.9, 56, 0], [57, 58.4, 0], [51.6, 54.4, 0], [45.6, 49.4, 0], [37.4, 52, 0], [35, 59.2, 0], [28, 60, 0], [21, 60, 0], [12, 59, 0], [4.4, 52.6, 0], [13.4, 46, 0], [5.6, 39.6, 0], [9.4, 33.4, 0], [9, 28, 0], [9, 22, 0], [8.8, 15, 0], [8.6, 10, 0]],
   widths: [[0, 4.4], [50, 4], [64, 3.4], [84, 3.2], [92, 2.4], [102, 2.2], [119, 2.2], [122, 2.8], [129, 3], [149, 3], [159.5, 2], [169.5, 2], [174, 3], [200, 3], [206, 2.2], [216.5, 2.2], [220.5, 2.8], [230, 3.6]],
   open: [[0, 0, 0]],
   // Speed bumps, a street that has been dug up, roots in the park.
@@ -98,7 +98,7 @@ const PLAN = layTrack({
       instead: [14, 17],
       corners: [[59.4, 61, 0], [52, 61.4, 0], [45, 60.3, 0], [39, 60, 0]],
       widths: [[[51.6, 60.2], 1.5], [[39, 60], 1.5]],
-      bridges: [[TOP, FOOT - 0.3, STAIRS], [[50.4, 59.9], [39.8, 60.1], 0.22]],
+      bridges: [[TOP, FOOT + 0.3, STAIRS], [[50.4, 59.9], [39.8, 60.1], 0.22]],
       floors: [[[50.4, 59.9], [39.8, 60.1], 'floor']]
     }
   ]
@@ -107,7 +107,7 @@ const off = fromRoad(PLAN);
 
 const HOUSES: readonly House[] = [
   // The main street, south and north.
-  { x: 20.4, y: 2.6, w: 6.4, d: 4, storeys: 2, colour: 0xd9b48f, to: 'n', shop: true }, { x: 27.2, y: 2.5, w: 6, d: 4, storeys: 3, colour: 0xb9c4c0, to: 'n' }, { x: 33, y: 2.6, w: 5, d: 4, storeys: 2, colour: 0xc98f6b, to: 'n', shop: true },
+  { x: 20.4, y: 2.6, w: 6.4, d: 4, storeys: 2, colour: 0xd9b48f, to: 'n', shop: true }, { x: 27.2, y: 2.5, w: 6, d: 4, storeys: 3, colour: 0xb9c4c0, to: 'n' }, { x: 32.2, y: 2.6, w: 3.6, d: 4, storeys: 2, colour: 0xc98f6b, to: 'n', shop: true },
   { x: 43.8, y: 2.6, w: 5.4, d: 4, storeys: 2, colour: 0xe3cf9a, to: 'n', shop: true }, { x: 50.2, y: 2.6, w: 6, d: 4, storeys: 3, colour: 0xa9b59a, to: 'n' },
   { x: 65, y: 2.4, w: 6, d: 4, storeys: 3, colour: 0xd9a08a, to: 'n', shop: true }, { x: 71.8, y: 2.5, w: 6, d: 4, storeys: 2, colour: 0xcfd6d9, to: 'n' }, { x: 79, y: 2.7, w: 6.4, d: 4, storeys: 2, colour: 0xe3cf9a, to: 'n' },
   { x: 18.6, y: 15, w: 6, d: 4.4, storeys: 2, colour: 0xc9b6cf, to: 's' }, { x: 25, y: 14.8, w: 6, d: 4.4, storeys: 2, colour: 0xe8d8b8, to: 's', shop: true }, { x: 31.4, y: 15, w: 5.6, d: 4.4, storeys: 3, colour: 0xb8cbb0, to: 's' },
