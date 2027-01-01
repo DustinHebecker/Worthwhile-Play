@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 120_000 });
 
 const me = (r: RaceState) => r.cars[0]!;
 /** Places laid out wide, and the two that keep their format (owner: "kannst du 2 passende Karten auswählen bei denen die Begrenzung nicht gilt"). */
-const WIDE = ['garden-5', 'field-5', 'tree-house-5'];
+const WIDE = ['garden-6', 'field-6', 'tree-house-5'];
 const DENSE = ['car-park-5', 'skate-park-5'];
 
 describe('the places on the land', () => {
@@ -107,8 +107,8 @@ describe('the places on the land', () => {
 });
 
 describe('driving on the land', () => {
-  const garden = trackById('garden-5');
-  const field = trackById('field-5');
+  const garden = trackById('garden-6');
+  const field = trackById('field-6');
   /** A sample and how far off it, on dry land beside the road of the garden. */
   const beside = (i: number, off: number): Vec2 => [garden.centre[i]![0] - garden.tangent[i]![1] * off, garden.centre[i]![1] + garden.tangent[i]![0] * off];
 
@@ -122,7 +122,7 @@ describe('driving on the land', () => {
     const wild = wildGround(garden, ...beside(100, half + 1));
     expect(wild.speed).toBeLessThan(0.8);
     // No barrier keeps a car on the path, and nothing happens to it out there.
-    let r = started('garden-5', { ...at('garden-5', 100, 0, 4, 0.6) });
+    let r = started('garden-6', { ...at('garden-6', 100, 0, 4, 0.6) });
     for (let i = 0; i < 60; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
     expect(whereIs(garden, me(r).x, me(r).y).place).toBe('beside');
     expect(me(r).out ?? 0).toBe(0);
@@ -145,7 +145,7 @@ describe('driving on the land', () => {
     // The side of the hill in the field, both ways, from standing.
     const slope = field.height.reduce((best, z, i) => (i > 850 && i < 950 && field.height[i + 20]! - z > field.height[best + 20]! - field.height[best]! ? i : best), 860);
     const roll = (turn: number) => {
-      let r = started('field-5', at('field-5', slope + 10, 0, 3, turn));
+      let r = started('field-6', at('field-6', slope + 10, 0, 3, turn));
       for (let i = 0; i < 25; i++) r = step(r, NO_INPUT);
       return Math.hypot(me(r).vx, me(r).vy);
     };
@@ -263,9 +263,9 @@ describe('nobody is caught out on the land', () => {
   });
 
   it('a railing keeps a car on a bridge, and past it there is land or a ford', () => {
-    const g = trackById('garden-5');
+    const g = trackById('garden-6');
     const mid = (g.raised!.indexOf(true) + g.raised!.lastIndexOf(true)) >> 1;
-    let r = started('garden-5', at('garden-5', mid - 8, 0, 3, 0.9));
+    let r = started('garden-6', at('garden-6', mid - 8, 0, 3, 0.9));
     for (let i = 0; i < 40; i++) {
       r = step(r, { ...NO_INPUT, throttle: 1 });
       expect(me(r).out ?? 0).toBe(0);
@@ -280,11 +280,11 @@ describe('nobody is caught out on the land', () => {
   });
 
   it('counts a gate also for who passes it out on the grass', () => {
-    const g = trackById('garden-5');
+    const g = trackById('garden-6');
     const k = 5;
     const s = g.gateSample[k]! - 10;
     const off = g.half[s]! + g.verge - 0.6;
-    let r = started('garden-5', { ...at('garden-5', s, off, 4), nextGate: k });
+    let r = started('garden-6', { ...at('garden-6', s, off, 4), nextGate: k });
     for (let i = 0; i < 60; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
     expect(me(r).nextGate).toBeGreaterThan(k);
   });
@@ -304,14 +304,14 @@ describe('nobody is caught out on the land', () => {
     for (let i = 0; i < 600 && r.cars[1]!.nextGate === 7; i++) r = step(r, NO_INPUT);
     expect(r.cars[1]!.nextGate).not.toBe(7);
     // Behind the tool shed.
-    const shed = put('garden-5', 39, 4.2, 0, 5);
-    expect(walledOff(trackById('garden-5'), shed.cars[1]!)).toBe(true);
+    const shed = put('garden-6', 39, 4.2, 0, 5);
+    expect(walledOff(trackById('garden-6'), shed.cars[1]!)).toBe(true);
     expect(step(shed, NO_INPUT).cars[1]!.out).toBeGreaterThan(0);
     // The player finds the way round and is left alone.
-    const mine = started('garden-5', { x: 39, y: 4.2, h: 0, lap: 1, nextGate: 5 });
+    const mine = started('garden-6', { x: 39, y: 4.2, h: 0, lap: 1, nextGate: 5 });
     expect(me(step(mine, NO_INPUT)).out ?? 0).toBe(0);
     // In front of it nobody is taken back.
-    expect(walledOff(trackById('garden-5'), me(started('garden-5', at('garden-5', 190, 0, 0))))).toBe(false);
+    expect(walledOff(trackById('garden-6'), me(started('garden-6', at('garden-6', 190, 0, 0))))).toBe(false);
     expect(walledOff(trackById('tree-house-5'), r.cars[1]!)).toBe(false);
   });
 });

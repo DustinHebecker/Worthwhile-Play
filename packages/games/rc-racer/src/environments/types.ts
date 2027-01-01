@@ -1,9 +1,9 @@
 import type { Look } from '@wp/scene3d/textures';
 import type { Pos } from '../plan';
-import type { SurfaceId, TrackDef } from '../track';
+import type { SurfaceId, TrackDef, Vec2 } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow', 'hen', 'badger', 'burrow', 'stubble'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -103,6 +103,8 @@ export interface Makeshift {
   readonly covers?: readonly { readonly rect: readonly [number, number, number, number]; readonly clearance: number; readonly props: readonly Prop[] }[];
   /** Things high above the land whose `z` is their true height (huts in the trees), drawn only: no car gets there. */
   readonly high?: readonly Prop[];
+  /** A crop too dense to look into, as squares of its top (their lower left corners) `size` wide and `high` above the ground. */
+  readonly crop?: { readonly at: readonly Vec2[]; readonly size: number; readonly high: number; readonly colour: number };
   /** Panes of glass: one always sees through them. Heights count from zero, like those of `covers`. */
   readonly panes?: readonly Prop[];
   /** What the loopings are made of: their inner side, their outer side and edges. */

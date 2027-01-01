@@ -5,6 +5,7 @@ import { groundZ, waterDepth } from '../land';
 import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
+import { badger, burrow, hen, stubble } from './farm';
 import { hash, type Look } from '@wp/scene3d/textures';
 
 export const shade = (colour: number, f: number): number => {
@@ -316,6 +317,18 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       return;
     case 'fern':
       fern(b, w, h, colour, seed, fine);
+      return;
+    case 'hen':
+      hen(b, w, h, colour, seed);
+      return;
+    case 'badger':
+      badger(b, w, h, d);
+      return;
+    case 'burrow':
+      burrow(b, w, h, d, colour, seed, fine);
+      return;
+    case 'stubble':
+      stubble(b, w, h, colour, seed);
       return;
     case 'cow':
       cow(b, w, h, d, colour, seed);

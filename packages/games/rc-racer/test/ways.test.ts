@@ -355,8 +355,8 @@ describe('the places', () => {
     // A bridge that sways only between the trees.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-5']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-5', 'field-5']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['garden-5', 'attic-4', 'field-5', 'tree-house-5', 'car-park-5', 'kitchen-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-6', 'field-6']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['garden-6', 'attic-4', 'field-6', 'tree-house-5', 'car-park-5', 'kitchen-4']);
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-4');
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('attic-4');
     // Nowhere the same width all the way.

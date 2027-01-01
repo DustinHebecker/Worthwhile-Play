@@ -86,6 +86,8 @@ export interface TrackDef {
   /** Things beside the road no car drives through: round ones (x, y, radius) and walls or houses (corners of a rectangle). */
   readonly solids?: readonly (readonly [number, number, number])[];
   readonly blocks?: readonly (readonly [number, number, number, number])[];
+  /** How high each of the blocks is above the land, m: nothing for a road that runs above it (a hay loft over the wall below). Without it they stop everybody. */
+  readonly tops?: readonly number[];
   /** Other ways round: complete tracks that leave this one and come back to it (`layTrack` makes them). */
   readonly ways?: readonly TrackDef[];
   /**
@@ -467,19 +469,25 @@ function onLand(track: CompiledTrack, def: TrackDef, land: NonNullable<TrackDef[
     })
   ));
   /** What stands on the land, each thing with its middle and reach. */
-  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly walls: readonly Segment[] }[] = [
+  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly top?: number; readonly walls: readonly Segment[] }[] = [
     ...(def.solids ?? []).map(([x, y, r]) => ({ x, y, r, walls: OCTAGON.map((p, i): Segment => {
       const q = at(OCTAGON, i + 1);
       return { ax: x + p[0] * r, ay: y + p[1] * r, bx: x + q[0] * r, by: y + q[1] * r, round: true };
     }) })),
-    ...(def.blocks ?? []).map(([x0, y0, x1, y1]) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
+    ...(def.blocks ?? []).map(([x0, y0, x1, y1], i) => ({ ...(def.tops ? { top: def.tops[i] as number } : {}), x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
   ];
   const walls = things.flatMap((o) => o.walls);
   // Of all that stands on the land only what a car can reach from its stretch of road counts there.
   const near = (t: CompiledTrack, [from, count]: Window) => {
     const reach = track.verge + NEAR;
     const spots = Array.from({ length: Math.ceil(count / 10) + 1 }, (_, k) => from + Math.min(count, k * 10)).map((i) => [at(t.centre, i), (at(t.half, i) as number) + reach] as const);
-    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2)).flatMap((o) => o.walls);
+    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2) && !passesOver(t, o)).flatMap((o) => o.walls);
+  };
+  /** Does this road run above a thing where it comes nearest to it? */
+  const passesOver = (t: CompiledTrack, { x, y, top }: (typeof things)[number]): boolean => {
+    if (top === undefined) return false;
+    const i = nearestSample(t, x, y);
+    return (t.raised as readonly boolean[])[i] === true && (t.height[i] as number) > groundAt(ground, x, y).z + top - 0.05;
   };
   const stands = (def.solids ?? []).map(([x, y, radius]) => ({ x, y, radius, sample: -1 }));
   const set = (t: CompiledTrack): CompiledTrack => ({

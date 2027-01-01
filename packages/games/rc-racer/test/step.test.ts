@@ -141,7 +141,7 @@ describe('a rocket at the end of the place', () => {
   };
 
   it('is gone a little beyond the track on every side, further out where one can drive beside the road', () => {
-    for (const [id, spare] of [['garden-4', trackById('garden-4').verge + 1.5], ['garden-5', 1], ['kids-room-1', 1]] as const) {
+    for (const [id, spare] of [['garden-4', trackById('garden-4').verge + 1.5], ['garden-6', 1], ['kids-room-1', 1]] as const) {
       for (const [x, y] of beyond(trackById(id), spare - 0.05)) expect(fly(id, x, y), `${id} ${x} ${y}`).toHaveLength(1);
       for (const [x, y] of beyond(trackById(id), spare + 0.05)) expect(fly(id, x, y), `${id} ${x} ${y}`).toHaveLength(0);
     }
@@ -150,8 +150,8 @@ describe('a rocket at the end of the place', () => {
   it('knows its next gate only on tracks with roads above each other', () => {
     const [x, y] = trackById('kids-room-1').centre[100]!;
     expect(fly('kids-room-1', x, y)[0]).not.toHaveProperty('g');
-    const [u, v] = trackById('garden-5').centre[200]!;
-    const next = trackById('garden-5').gateSample.findIndex((k) => k > 200);
-    expect(fly('garden-5', u, v, next)[0]!.g).toBe(next);
+    const [u, v] = trackById('garden-6').centre[200]!;
+    const next = trackById('garden-6').gateSample.findIndex((k) => k > 200);
+    expect(fly('garden-6', u, v, next)[0]!.g).toBe(next);
   });
 });

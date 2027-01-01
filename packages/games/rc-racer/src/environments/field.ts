@@ -1,20 +1,23 @@
 import { layTrack } from '../plan';
+import type { Vec2 } from '../track';
+import { bale, BARN_COVER, BARN_PROPS, LOFT, RAMP } from './barn';
 import { FIELD_THIRD } from './old/third/field';
-import { hall } from './halls';
-import { beam, fence, placed, row } from './things';
+import { beam, placed, row } from './things';
 import type { Environment, Prop } from './types';
-import { fromRoad, solidOf, strew, winding } from './wild';
+import { fromRoad, lining, puddles, solidOf, strew, winding } from './wild';
 
 /**
- * A farm among hills: the widest and fastest place. Owner, 2027-01-01: "Ein Feld wie ein realistisches Maisfeld mit Bauernhof, Traktor
- * etc." From the farmyard through the barn, past the silos and the pasture over long waves of ground, where a tractor crosses with its
- * trailer; through a ford, off the brow of the windmill's hill into maize that stands higher than a car can see; down a sunken lane and
- * between hay bales back over the brook. Two risks: down the stony bed of the brook, and a narrow lane straight through the maize
- * (see docs/design/rc-racer.md §42).
+ * A maize field. Owner, 2027-01-01: "das Maisfeld sollte 50% oder mehr der Karte ausmachen. Variationen sind trotzdem möglich (Strecke geht
+ * durch ein Erdloch ggf. mit dazugehörigem Tier, Bodenbeschaffenheit, gelände, Stoppelfeld, Mähdrescher der fährt, vereinzelter Baum im Feld,
+ * etc )." From the farm track through a barn of two floors, over the stubble where the harvester works, into the maize: down to the brook and
+ * through it, over the brow by the windmill, through a badger's burrow under the one old tree, out past the pumpkins and over a plank bridge
+ * home. Two risks: up the ramp to the hay loft and out of its door, and a deer track through the maize and the brook (see docs/design/rc-racer.md §43).
  */
 const W = 100;
 const D = 70;
-const BROOK = winding([[104, 31], [94, 29.5], [87, 30.5], [78, 28.5], [69, 30.5], [60, 27.6], [50, 28], [40, 25.5], [31, 27.5], [22, 26], [14, 27.2], [6, 25], [-4, 26]]);
+const BROOK = winding([[104, 37], [94, 36.4], [86, 37], [78, 36.4], [70, 35.4], [62, 34], [56, 30.6], [48, 28.6], [40, 27.4], [31, 28], [22, 27.2], [14, 28.6], [6, 28], [-4, 29]]);
+const BURROW: Vec2 = [51.4, 56.1];
+const MILL: Vec2 = [79.5, 52];
 const GREEN = 0x3f7f3a;
 const TRACTOR: readonly Prop[] = [
   { shape: 'box', x: 0.2, y: 0, z: 0.42, w: 1.2, d: 0.5, h: 0.5, colour: GREEN, look: 'gloss' },
@@ -36,191 +39,208 @@ const TRAILER: readonly Prop[] = [
   ...[-0.5, 0.5].map((y): Prop => ({ shape: 'wheel', x: -0.2, y, w: 0.62, d: 0.16, h: 0.62, colour: 0x24262b }))
 ];
 
+const HARVESTER: readonly Prop[] = [
+  { shape: 'box', x: -3.1, y: 0, z: 0.7, w: 3, d: 1.5, h: 1.3, colour: 0xe0b52c, look: 'gloss' },
+  { shape: 'box', x: -3.5, y: 0, z: 2, w: 1.9, d: 1.4, h: 0.3, colour: 0xc99e20, look: 'gloss' },
+  { shape: 'box', x: -1.45, y: 0, z: 1.05, w: 0.8, d: 1.3, h: 1.25, colour: 0x2f4655, look: 'glass' },
+  { shape: 'box', x: -1.45, y: 0, z: 2.3, w: 1, d: 1.5, h: 0.1, colour: 0xe0b52c, look: 'gloss' },
+  ...[-0.85, 0.85].flatMap((y): Prop[] => [{ shape: 'wheel', x: -1.8, y, w: 1.3, d: 0.42, h: 1.3, colour: 0x24262b }, { shape: 'wheel', x: -4.1, y: y * 0.85, w: 0.8, d: 0.28, h: 0.8, colour: 0x24262b }]),
+  { shape: 'box', x: -0.1, y: 0, z: 0.14, w: 0.7, d: 2.7, h: 0.3, colour: 0xb5392c, look: 'gloss' },
+  { shape: 'cylinder', axis: 'y', x: 0.15, y: 0, z: 0.35, w: 0.7, d: 2.6, h: 0.7, colour: 0xd2452f, look: 'metal' },
+  beam([-3, 0.8, 2.1], [-3.1, 2.6, 2.7], 0.24, 0.24, { colour: 0xe0b52c, look: 'gloss' })
+];
+
+
 const PLAN = layTrack({
-  id: 'field-5',
+  id: 'field-6',
   free: true,
   width: 3.4,
-  gates: 52,
+  gates: 64,
   pace: 1.14,
   base: 'earth',
-  off: 'grass',
+  off: 'earth',
   layered: true,
-  verge: 6.5,
+  verge: 4,
   land: {
     w: W,
     d: D,
-    roll: [{ size: 17, high: 0.7, seed: 21 }, { size: 6, high: 0.15, seed: 5 }],
+    roll: [{ size: 17, high: 0.6, seed: 21 }, { size: 6, high: 0.16, seed: 5 }],
     hills: [
-      // The ridge between the road out and the road back, the windmill's hill, the rise before the sunken lane.
-      { at: [56, 19], rx: 27, ry: 7.5, high: 2.6 },
-      { at: [84, 45], rx: 15, ry: 13, high: 3.8 },
-      { at: [38, 60], rx: 17, ry: 10, high: 2.4 },
-      { at: [91, 13], rx: 12, ry: 9, high: 1.6 },
-      { at: [8, 46], rx: 9, ry: 12, high: 1.3 },
-      { at: [22, 44], rx: 9, ry: 7, high: -1 }
+      // The swell the harvester works on, the windmill's hill, the rises in the far corner and behind the burrow.
+      { at: [68, 8], rx: 18, ry: 8, high: 1.5 },
+      { at: [84, 48], rx: 14, ry: 10, high: 3.4 },
+      { at: [95, 20], rx: 9, ry: 11, high: 1.5 },
+      { at: [28, 62], rx: 13, ry: 8, high: 2.2 },
+      { at: [7, 48], rx: 8, ry: 11, high: 1.2 },
+      { at: [64, 23], rx: 9, ry: 6, high: 1.1 }
     ],
-    // Ploughed soil under the maize.
-    patches: [{ at: [47, 46], rx: 13, ry: 13, surface: 'mud' }, { at: [62, 46], rx: 12, ry: 12.5, surface: 'mud' }],
-    // The yard, the barn.
-    flats: [{ rect: [9, 0, 28, 13.6], z: 0.1, soft: 2.5 }, { rect: [29, 2.4, 40, 12], z: 0.1, soft: 2.5 }],
-    brooks: [{ line: BROOK, half: 0.9, z: -0.9, soft: 2.6, water: -0.82 }]
+    // Green banks along the brook, grass round the pumpkins; soil under the maize; the rest is stubble.
+    patches: [
+      { at: [18, 22], rx: 15, ry: 5, surface: 'grass', square: true },
+      { at: [74, 26], rx: 27, ry: 11.5, surface: 'mud', square: true },
+      { at: [57, 52], rx: 43, ry: 19, surface: 'mud', square: true }
+    ],
+    flats: [{ rect: [6, 6, 47.5, 17.5], z: 0.1, soft: 3 }, { rect: [45, 51, 58, 61], z: 0.3, soft: 3 }],
+    brooks: [{ line: BROOK, half: 0.9, z: -0.95, soft: 2.4, water: -0.84 }]
   },
-  start: [20, 8.5],
-  corners: [[18, 8.4, 0], [36, 6, 0], [56, 8, 0], [76, 10, 0], [91, 18, 0], [89, 33, 0], [83, 46, 0], [71, 47, 0], [63.5, 41.5, 0], [55.5, 37, 0], [45.5, 36, 0], [37, 44, 0], [42, 58, 0], [32, 66, 0], [14, 62, 0], [7, 47, 0], [16, 35, 0], [14.4, 21.5, 0], [6.5, 17, 0], [8, 9.6, 0]],
-  widths: [[0, 4.4], [50, 4], [68, 3.9], [98, 3.9], [118, 3.9], [134, 2.8], [150, 3], [168, 2.8], [186, 4.2], [205, 3.5], [224, 3.4]],
-  open: [[[14.2, 23.2], [15.2, 31.3], 0]],
-  // Long waves on the way out, a brow, ruts; a kicker of earth before the bales.
-  humps: [[24.5, 7, 0.32], [31.5, 7, 0.36], [38, 6, 0.28], [222, 4, 0.24]],
-  leaps: [[99.5, 3, 0.66, 4], [183, 2.8, 0.5, 3.5]],
-  ripples: [[52, 62, 0.05, 0.8], [226, 233, 0.045, 0.7]],
-  dents: [[41, 0.9, 0.7, -0.13], [43.5, -0.7, 0.75, -0.14], [46.5, 0.2, 0.7, -0.13], [154, 0.6, 0.6, -0.12], [157, -0.5, 0.65, -0.12], [209, 0.5, 0.7, -0.14], [212, -0.6, 0.7, -0.13]],
-  // The sunken lane: worn a metre deep into the hill by centuries of carts.
-  heights: [[0, 0], [158, 0], [164, -0.95], [177, -0.95], [182, 0]],
-  bridges: [[[15.2, 31.3], [14.2, 23.2], 0.3]],
-  floors: [[246, 9.4, 'floor'], [9.4, 19.4, 'dust'], [[15.2, 31.3], [14.2, 23.2], 'floor'], [208, 216, 'mud']],
-  obstacles: [[191, 1, 0.5], [195.5, -0.9, 0.5], [200, 0.9, 0.5]],
-  movers: [{ path: [[47, 1.5], [47, 17.5]], period: 1040, parts: [{ back: 0, radius: 0.55 }, { back: 0.6, radius: 0.5 }, { back: 1.8, radius: 0.55 }, { back: 2.5, radius: 0.55 }] }],
-  pads: [[7, 'turbo', 'rocket', 'oil'], [91, 'spikes', 'turbo', 'rocket'], [140, 'tape', 'spring', 'turbo'], [188, 'fan', 'oil', 'bumper']],
+  start: [13, 10],
+  corners: [[10, 10.1, 0], [24, 10.1, 0], [39, 10.1, 0], [47.5, 9.2, 0], [52, 3.4, 0], [60, 3.4, 0], [67, 9.6, 0], [77, 11, 0], [88, 10, 0], [94, 20, 0], [89, 30.5, 0], [78, 30, 0], [69, 24.5, 0], [59, 24, 0], [53.6, 30, 0], [55.4, 39.4, 0], [66, 42.4, 0], [79, 42, 0], [91, 48, 0], [89, 61, 0], [74, 63, 0], [61, 56.2, 0], [45, 56, 0], [32, 62, 0], [16, 62, 0], [7, 51, 0], [13, 39, 0], [28, 37, 0], [31, 27, 0], [18, 22, 0], [5, 20.6, 0], [2.5, 12, 0]],
+  widths: [[0, 4.2], [16, 3.3], [34, 3.3], [44, 4], [76, 4], [88, 3], [126, 3], [135, 3.4], [152, 3], [176, 3.4], [210, 3], [232, 3], [250, 3.8], [288, 3], [300, 2.8], [311, 2.8], [320, 3.4]],
+  open: [[310, 301, 0]],
+  // Long waves over the stubble, a brow by the mill, ruts and potholes in the maize, washboard.
+  humps: [[60, 7, 0.34], [67.5, 7, 0.38], [74.5, 6, 0.28], [103, 4, 0.22], [108, 4, 0.26], [193, 5, 0.34], [222, 3, 0.16], [324, 4, 0.22]],
+  leaps: [[170, 3, 0.55, 4], [247, 2.8, 0.5, 3.5]],
+  ripples: [[92, 99, 0.045, 0.75], [276, 284, 0.05, 0.8]],
+  dents: [[114, 0.8, 0.7, -0.14], [117, -0.7, 0.75, -0.14], [120, 0.3, 0.7, -0.13], [152, 0.6, 0.6, -0.12], [155, -0.5, 0.65, -0.13], [200, -0.5, 0.7, -0.14], [203, 0.6, 0.7, -0.13], [291, 0.5, 0.7, -0.14], [331, -0.6, 0.7, -0.13]],
+  bridges: [[301, 310, 0.3]],
+  floors: [[18, 32.6, 'dust'], [32.6, 56, 'gravel'], [129.6, 137, 'gravel'], [148, 161, 'mud'], [196, 207, 'mud'], [301, 310, 'floor']],
+  obstacles: [[260, 1, 0.5], [265, -1, 0.5], [270, 0.9, 0.5]],
+  movers: [
+    // The harvester, up and down the stubble, its reel over the edge of the track; a badger on its way home.
+    { path: [[58, 13.6], [84, 13.6]], period: 2400, parts: [{ back: 0, radius: 1.25 }, { back: 2, radius: 0.9 }, { back: 3.6, radius: 0.85 }] },
+    { path: [[43.4, 60], [42.6, 53.4]], period: 1260, parts: [{ back: 0, radius: 0.3 }] }
+  ],
+  pads: [[9, 'turbo', 'rocket', 'oil'], [84, 'spikes', 'turbo', 'rocket'], [163, 'tape', 'spring', 'turbo'], [240, 'fan', 'oil', 'bumper'], [314, 'rocket', 'turbo', 'oil']],
   ways: [
     {
-      // Down the bed of the brook, over its stones, instead of up to the windmill.
-      instead: [5, 9],
-      corners: [[86, 29.5, 0], [76, 29, 0], [66, 29.6, 0], [58, 32, 0]],
-      widths: [[73, 2.8], [[84, 29.6], 1.9], [[64, 30], 1.9], [[54, 33.6], 2.6]],
-      floors: [[[86.4, 28], [60.5, 31], 'gravel']],
-      dents: [[[80, 29.3], 0.4, 0.5, 0.16], [[74, 29.3], -0.4, 0.55, 0.18], [[69, 29.5], 0.4, 0.5, 0.16]]
+      // Up the ramp to the hay loft, along it, and out of its door.
+      instead: [2, 5],
+      corners: [[27, 13.6, 0], [33, 14.5, 0], [41, 14.2, 0], [49, 14.3, 0], [58, 12, 0]],
+      widths: [[10, 2.6], [[30.5, 14.2], 1.8], [[46, RAMP], 1.8], [[54, 13], 2.6]],
+      bridges: [[[31.4, 14.3], [47.4, RAMP], [[(LOFT.from - 31.4) / 16, LOFT.z], [0.9, LOFT.z], [0.985, LOFT.z + 0.5]]]],
+      open: [[[47.4, RAMP], [31.4, 14.3], 0]],
+      floors: [[[31.4, 14.3], [47.4, RAMP], 'floor'], [[47.4, RAMP], [54, 13], 'dust']]
     },
     {
-      // Straight through the maize.
-      instead: [9, 11],
-      corners: [[55, 42, 0], [45.5, 47.5, 0]],
-      widths: [[[59, 41], 2.2], [[55, 42.4], 1.3], [[46, 47.4], 1.3], [[42, 53], 2.4]],
-      humps: [[[51, 44.4], 3, 0.24]],
-      floors: [[[52, 44], [48, 46.4], 'mud']]
+      // Where the deer go: through the maize and the brook, instead of round the bend.
+      instead: [13, 15],
+      corners: [[65, 26.4, 0], [64.4, 33, 0], [59.8, 35.6, 0], [60.8, 41, 0]],
+      widths: [[108, 2.6], [[66, 29], 1.5], [[60.4, 37.4], 1.5], [[62.6, 41], 2.6]],
+      floors: [[[66, 27.4], [65.6, 31.6], 'mud'], [[65.6, 31.6], [61.4, 35], 'gravel'], [[61.4, 35], [62, 40.6], 'mud']]
     }
   ]
 });
 const off = fromRoad(PLAN);
-const LEAF = [0x5b9440, 0x6a9e48, 0x4f8638] as const;
-const inMaize = (x: number, y: number): boolean => ((x - 55) / 20.5) ** 4 + ((y - 46.5) / 14) ** 4 < 1 && (x < 70 || y < 42);
-/** The maize stands in rows, close by the track and its lane as dense as it grows, thinner where nobody sees into it. */
-const CROP: readonly Prop[] = Array.from({ length: 36 * 36 }, (_, i): Prop => {
-  const [k, r] = [i % 36, Math.floor(i / 36)];
-  return { shape: 'corn', x: Math.round((33.5 + k * 1.2 + (r % 2) * 0.5) * 100) / 100, y: Math.round((32.4 + r * 0.8) * 100) / 100, w: 1.24, d: 0.3, h: 1.9 + ((i * 13) % 5) * 0.07, colour: [0x5f8f38, 0x6a9a3e, 0x557f33][(i * 7) % 3] as number };
-}).filter((p, i) => {
+
+/** Where nothing is sown: the farm with the barn, the stubble, the pumpkins, a strip on the left, the burrow, the windmill. */
+const FREE: readonly (readonly [number, number, number, number])[] = [[0, 0, 48, 18.5], [48, 0, 85, 16], [0, 18.5, 24.5, 27], [0, 45, 5, 60]];
+const round = (x: number, y: number, [a, b]: Vec2, r: number): boolean => Math.hypot(x - a, y - b) < r;
+const BANK = BROOK.filter((_, i) => i % 2 === 0);
+const sown = (x: number, y: number): boolean =>
+  x > 0 && y > 0 && x < W && y < D && FREE.every(([x0, y0, x1, y1]) => x < x0 || x > x1 || y < y0 || y > y1) && !round(x, y, MILL, 3.4) && !(Math.abs(x - BURROW[0]) < 6.4 && Math.abs(y - BURROW[1]) < 7) && !BANK.some((p) => round(x, y, p, 2.3));
+/** The maize stands in rows as dense as it grows along the track; behind them it is one green mass. */
+const ROW = 0.8;
+const PIECE = 1.24;
+const CROP: readonly Prop[] = Array.from({ length: Math.floor(D / ROW) * Math.floor(W / PIECE) }, (_, i): Prop => {
+  const [k, r] = [i % Math.floor(W / PIECE), Math.floor(i / Math.floor(W / PIECE))];
+  return { shape: 'corn', x: Math.round((0.6 + k * PIECE + (r % 2) * 0.5) * 100) / 100, y: Math.round((0.4 + r * ROW) * 100) / 100, w: PIECE, d: 0.3, h: 1.9 + ((i * 13) % 5) * 0.07, colour: [0x5f8f38, 0x6a9a3e, 0x557f33][(i * 7) % 3] as number };
+}).filter((p) => {
+  if (!sown(p.x, p.y)) return false;
   const e = Math.min(off(p.x - 0.6, p.y), off(p.x, p.y), off(p.x + 0.6, p.y));
-  return inMaize(p.x, p.y) && e > 0.3 && (e < 4 || (Math.floor(i / 36) % 2 === 0 && e < 12));
+  // Also where it ends at open ground that is seen from the track.
+  return e > 0.3 && (e < 1.9 || (e < 11 && ![[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]].every(([a, b]) => sown(p.x + (a as number), p.y + (b as number)))));
 });
-/** The barn the road runs through. */
-const BARN = hall({ at: [34.5, 7.25], long: 9, wide: 6.4, along: 'x', high: 3.1, rise: 2.4, floor: 0.1, wall: { colour: 0xa63c2c, look: 'boards' }, roof: { colour: 0x6c6f73, look: 'metal' }, base: { colour: 0x9a8a6c, look: 'boards' }, frame: 0xf1ede2, doors: 0xa63c2c });
-const bale = (x: number, y: number, z: number, rot = 0): Prop => ({ shape: 'bale', x, y, z, w: 1.1, d: 0.62, h: 0.56, colour: (x * 7 + y * 3) % 2 > 1 ? 0xd8b04c : 0xcfa544, look: 'straw', rot });
+const SIZE = 1;
+const MASS: readonly Vec2[] = Array.from({ length: W * D }, (_, i): Vec2 => [i % W, Math.floor(i / W)]).filter(([x, y]) => [[0, 0], [SIZE, 0], [0, SIZE], [SIZE, SIZE]].every(([a, b]) => sown(x + (a as number), y + (b as number)) && off(x + (a as number), y + (b as number)) > 1.7));
+/** Share of the place that is under maize. */
+export const MAIZE = (MASS.length + CROP.length * PIECE * ROW) / (W * D);
+
 const YARD: readonly Prop[] = [
-  // Cobbles, the farmhouse with its door and windows, a bench before it.
-  { shape: 'box', x: 18.8, y: 6.9, z: -0.3, w: 18.4, d: 13, h: 0.306, colour: 0xa39c8e, look: 'paving' },
-  { shape: 'box', x: 20.5, y: 0.6, w: 10, d: 3.8, h: 3.2, colour: 0xe9dfc8, look: 'plaster' },
-  beam([20.5, -1.7, 3.1], [20.5, 0.6, 5.2], 10.8, 0.16, { colour: 0x8f4030, look: 'brick' }),
-  beam([20.5, 2.9, 3.1], [20.5, 0.6, 5.2], 10.8, 0.16, { colour: 0x8f4030, look: 'brick' }),
-  { shape: 'box', x: 23.4, y: 0.6, z: 4.4, w: 0.8, d: 0.8, h: 1.7, colour: 0x9a4a38, look: 'brick' },
-  { shape: 'box', x: 20.5, y: 2.54, w: 1.1, d: 0.1, h: 2, colour: 0x3f6a4a, look: 'boards' },
-  ...[16.8, 18.7, 22.3, 24.2].map((x): Prop => ({ shape: 'window', x, y: 2.52, z: 1, w: 1, d: 0.12, h: 1.1, colour: 0xbfe0ee, look: 'wood' })),
-  { shape: 'box', x: 18.2, y: 3.1, z: 0.38, w: 1.6, d: 0.4, h: 0.08, colour: 0x8a6844, look: 'wood' },
-  ...[17.6, 18.8].map((x): Prop => ({ shape: 'box', x, y: 3.1, w: 0.08, d: 0.36, h: 0.38, colour: 0x8a6844, look: 'wood' })),
-  // Two silos, the dung heap with its fork, a trough, milk churns.
-  ...[[41.4, 1.7, 1.15, 6.2], [43.9, 1.5, 0.95, 5]].flatMap(([x, y, r, h]): Prop[] => [
+  // Two silos, the dung heap with its fork, milk churns, a trough.
+  ...[[24.2, 2.2, 1.3, 6.4], [27.3, 2, 1.05, 5.2]].flatMap(([x, y, r, h]): Prop[] => [
     { shape: 'cylinder', x: x as number, y: y as number, w: (r as number) * 2, d: (r as number) * 2, h: h as number, colour: 0xc3c8cc, look: 'metal' },
     ...[1, 2, 3, 4].map((k): Prop => ({ shape: 'cylinder', x: x as number, y: y as number, z: (k * (h as number)) / 5, w: (r as number) * 2 + 0.06, d: (r as number) * 2 + 0.06, h: 0.07, colour: 0x9aa1a6, look: 'metal' })),
     { shape: 'cone', x: x as number, y: y as number, z: h as number, w: (r as number) * 2.1, d: (r as number) * 2.1, h: 0.9, colour: 0x8f979c, look: 'metal' }
   ]),
-  { shape: 'heap', x: 11.6, y: 2.4, z: 0.1, w: 2.6, d: 2, h: 1.1, colour: 0x4f3a24, look: 'straw' },
-  beam([12.4, 2.9, 0.5], [12.7, 3.3, 1.7], 0.05, 0.05, { colour: 0xc9a878, look: 'wood' }),
-  ...row(3, (i): Prop => ({ shape: 'barrel', x: 14, y: 2.6, w: 0.42, d: 0.42, h: 0.75, colour: i % 2 ? 0xb9bfc4 : 0xa9b0b5 }), 0.55, 0.1),
-  { shape: 'box', x: 27.4, y: 12.5, w: 2, d: 0.6, h: 0.5, colour: 0x8c949b, look: 'metal' },
-  // A tractor that rests, a hay waggon, bales stacked beside the barn.
-  ...placed(TRACTOR, [15.4, 13, 0], 0.3),
-  ...placed(TRAILER, [21.6, 12.9, 0], 0.1),
-  ...[0, 1, 2, 3].flatMap((k) => [0, 1].map((j) => bale(31.4 + k * 1.16, 11.3 + j * 0.66, 0))), ...[0, 1, 2].map((k) => bale(32 + k * 1.16, 11.6, 0.56)), bale(32.8, 11.6, 1.12),
-  ...[0, 1, 2].map((k) => bale(31.6 + k * 1.2, 9.95, 0)), bale(32.2, 9.95, 0.56),
-  ...[0, 1, 2, 3, 4].map((k): Prop => ({ shape: 'box', x: 34.4 + k * 0.55, y: 10.36, z: 0.7, w: 0.05, d: 0.05, h: 1.5, colour: 0xc9a878, look: 'wood', rot: k })),
-  // Hens in the yard.
-  ...[[13, 5], [13.6, 4.4], [24.8, 3.6], [25.6, 4.1], [17.4, 11.6], [18.1, 12]].flatMap(([x, y], i): Prop[] => [
-    { shape: 'sphere', x: x as number, y: y as number, z: 0.06, w: 0.26, d: 0.2, h: 0.2, colour: i % 3 ? 0xf4f1ea : 0xa4623a, look: 'fabric' },
-    { shape: 'sphere', x: (x as number) + 0.12, y: y as number, z: 0.2, w: 0.1, d: 0.1, h: 0.12, colour: i % 3 ? 0xf4f1ea : 0xa4623a, look: 'fabric' },
-    { shape: 'box', x: (x as number) + 0.12, y: y as number, z: 0.31, w: 0.06, d: 0.02, h: 0.04, colour: 0xd23c3c }
-  ])
+  { shape: 'heap', x: 17, y: 3.4, z: 0.1, w: 3, d: 2.2, h: 1.2, colour: 0x4f3a24, look: 'straw' },
+  beam([18, 4, 0.5], [18.3, 4.4, 1.8], 0.05, 0.05, { colour: 0xc9a878, look: 'wood' }),
+  { shape: 'box', x: 21.4, y: 16.2, w: 2.2, d: 0.6, h: 0.5, colour: 0x8c949b, look: 'metal' },
+  // A tractor that rests, a hay waggon, a tank of diesel on its stand, bales.
+  ...placed(TRACTOR, [13, 15.4, 0], 0.3),
+  ...placed(TRAILER, [17.4, 15.6, 0], 0.1),
+  { shape: 'cylinder', axis: 'x', x: 10.6, y: 4.2, z: 0.9, w: 2, d: 1, h: 1, colour: 0xc9562c, look: 'metal' },
+  ...[-0.7, 0.7].map((s): Prop => ({ shape: 'box', x: 10.6 + s, y: 4.2, w: 0.12, d: 0.9, h: 1, colour: 0x5b5f66, look: 'metal' })),
+  ...[0, 1, 2].map((k) => bale(23.6 + k * 1.16, 17.6, 0)), ...[0, 1].map((k) => bale(24.2 + k * 1.16, 17.6, 0.56)),
+  ...row(8, (i): Prop => ({ shape: 'box', x: 6, y: 5.9, w: 0.14, d: 0.14, h: 1, colour: i % 2 ? 0x8f6a44 : 0xa47c52, look: 'wood' }), 2, 0),
+  { shape: 'box', x: 13, y: 5.9, z: 0.7, w: 14, d: 0.07, h: 0.12, colour: 0x9a7448, look: 'wood' }
 ];
-/** The pasture behind the barn, its herd, the gate to it. */
-const PASTURE: readonly Prop[] = [
-  ...fence(27.6, 21.6, 16.8, 'x'), ...fence(27.6, 14, 7.6, 'y'), ...fence(44.4, 14, 7.6, 'y'), ...fence(27.6, 14, 16.8, 'x'),
-  ...[[30.4, 17.2, 0.4], [33.6, 19.3, 2.6], [36.2, 16.4, -0.3], [39.4, 18.8, 3.4], [41.8, 16.6, 1.2], [34.8, 15.4, 5]].map(([x, y, rot], i): Prop => ({ shape: 'cow', x: x as number, y: y as number, w: 1.7, d: 0.75, h: 1.15, colour: [0xf3efe6, 0xf3efe6, 0xa4623a][i % 3] as number, rot: rot as number })),
-  { shape: 'box', x: 38, y: 20.6, w: 2, d: 0.5, h: 0.4, colour: 0x8c949b, look: 'metal' }
+const ROLL = (r: number, i: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'bale', w: 1.1, d: 0.95, h: 0.95, colour: i % 2 ? 0xd8b04c : 0xcfa544, look: 'straw', rot: r * 3 });
+/** The stubble: short straw in rows along the track, bales the harvester left. */
+const STUBBLE: readonly Prop[] = [
+  ...Array.from({ length: 30 * 22 }, (_, i): Prop => ({ shape: 'stubble', x: 48.6 + (i % 30) * 1.24, y: 0.5 + Math.floor(i / 30) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xd9b65c })).filter((p) => p.x < 86 && !sown(p.x, p.y) && off(p.x, p.y) > 0.35 && off(p.x, p.y) < 4.5),
+  ...Array.from({ length: 9 * 44 }, (_, i): Prop => ({ shape: 'stubble', x: 0.8 + (i % 9) * 1.24, y: 35 + Math.floor(i / 9) * 0.8, w: 1.2, d: 0.2, h: 0.2, colour: 0xcfae58 })).filter((p) => !sown(p.x, p.y) && off(p.x, p.y) > 0.35 && off(p.x, p.y) < 3.5),
+  ...strew(off, { at: [66, 7], rx: 17, ry: 6.5, n: 40, seed: 41, clear: 1, apart: 3.4, make: ROLL }).filter((p) => Math.abs(p.x - 74) > 2.4 && p.y > 1 && !sown(p.x, p.y)),
+  ...strew(off, { at: [6, 52], rx: 5, ry: 15, n: 16, seed: 43, clear: 0.9, apart: 3.4, make: ROLL }).filter((p) => p.x > 1 && p.y < 69)
 ];
-/** A harvester at the edge of the maize, where it has begun to cut. */
-const HARVESTER: readonly Prop[] = placed([
-  { shape: 'box', x: -0.5, y: 0, z: 0.7, w: 3, d: 1.5, h: 1.3, colour: 0xe0b52c, look: 'gloss' },
-  { shape: 'box', x: -0.9, y: 0, z: 2, w: 1.9, d: 1.4, h: 0.3, colour: 0xc99e20, look: 'gloss' },
-  { shape: 'box', x: 1.15, y: 0, z: 1.05, w: 0.8, d: 1.3, h: 1.25, colour: 0x2f4655, look: 'glass' },
-  { shape: 'box', x: 1.15, y: 0, z: 2.3, w: 1, d: 1.5, h: 0.1, colour: 0xe0b52c, look: 'gloss' },
-  ...[-0.85, 0.85].flatMap((y): Prop[] => [{ shape: 'wheel', x: 0.8, y, w: 1.3, d: 0.42, h: 1.3, colour: 0x24262b }, { shape: 'wheel', x: -1.5, y: y * 0.85, w: 0.8, d: 0.28, h: 0.8, colour: 0x24262b }]),
-  { shape: 'box', x: 2.5, y: 0, z: 0.14, w: 0.7, d: 3.4, h: 0.3, colour: 0xb5392c, look: 'gloss' },
-  { shape: 'cylinder', axis: 'y', x: 2.75, y: 0, z: 0.35, w: 0.7, d: 3.3, h: 0.7, colour: 0xd2452f, look: 'metal' },
-  beam([-0.4, 0.8, 2.1], [-0.5, 2.6, 2.7], 0.24, 0.24, { colour: 0xe0b52c, look: 'gloss' })
-], [70.6, 54.2, 0], 3.4);
+/** The old tree on the badger's mound, its roots over the way in. */
+const MOUND: readonly Prop[] = [
+  { shape: 'burrow', x: BURROW[0], y: BURROW[1], w: 9.6, d: 11.4, h: 3.5, colour: 0x7f9440 },
+  ...[3, -3].map((s, i): Prop => ({ shape: 'bush', x: BURROW[0] + s, y: BURROW[1] + (i ? 4 : -4.4), w: 1.6, d: 1.3, h: 1, colour: 0x5a8a3c })),
+  ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] - 6.2 + ((i * 5) % 7) * 0.5, y: BURROW[1] + 2.6 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
+];
+const OAK: Prop = { shape: 'tree', x: BURROW[0], y: BURROW[1], z: 3.35, w: 7.4, d: 7.4, h: 7.6, colour: 0x4f8638 };
+/** Pumpkins in rows between the barn and the brook. */
+const PUMPKINS: readonly Prop[] = [
+  ...Array.from({ length: 12 * 5 }, (_, i): Prop => ({ shape: 'pumpkin', x: 8 + (i % 12) * 1.9 + ((i * 7) % 5) * 0.12, y: 24.6 - Math.floor(i / 12) * 1.9 + ((i * 3) % 4) * 0.1, w: 0.5 + (i % 3) * 0.08, d: 0.5 + (i % 3) * 0.08, h: 0.42, colour: i % 4 ? 0xe8772a : 0xd9642a })).filter((p) => off(p.x, p.y) > 0.5 && off(p.x, p.y) < 5),
+  ...Array.from({ length: 10 * 5 }, (_, i): Prop => ({ shape: 'fern', x: 8.9 + (i % 10) * 2.1, y: 24.2 - Math.floor(i / 10) * 1.9, w: 1, d: 1, h: 0.34, colour: 0x5a8a3c })).filter((p) => off(p.x, p.y) > 0.7 && off(p.x, p.y) < 4)
+];
+const LEAF = [0x5b9440, 0x6a9e48, 0x4f8638] as const;
 
 const PROPS: readonly Prop[] = [
   ...CROP,
-  ...BARN.walls,
+  ...BARN_PROPS,
   ...YARD,
-  ...PASTURE,
-  ...HARVESTER,
-  // The windmill on its hill.
-  { shape: 'cylinder', x: 88.5, y: 52, w: 3.2, d: 3.2, h: 4.4, colour: 0xe9e2d0, look: 'plaster' },
-  { shape: 'cone', x: 88.5, y: 52, z: 4.4, w: 3.7, d: 3.7, h: 1.7, colour: 0x7a4a33, look: 'wood' },
-  { shape: 'box', x: 88.5, y: 50.38, w: 0.9, d: 0.08, h: 1.5, colour: 0x6b4a2f, look: 'wood' },
-  ...[0.4, 1.97, 3.54, 5.11].map((a): Prop => beam([88.5 + Math.cos(a) * 0.3, 50.1, 4.3 + Math.sin(a) * 0.3], [88.5 + Math.cos(a) * 3, 50.1, 4.3 + Math.sin(a) * 3], 0.06, 0.55, { colour: 0xf4f1ea, look: 'fabric' })),
-  // A barn, a stack of bales, a scarecrow, a waggon wheel, fences along the yard.
-  { shape: 'box', x: 27, y: 52, w: 6.4, d: 4.4, h: 3.2, colour: 0xa8452f, look: 'boards' },
-  { shape: 'box', x: 27, y: 50.9, z: 3.55, w: 3, d: 7, h: 0.16, colour: 0x5b5f66, look: 'metal', rot: Math.PI / 2, pitch: 0.5 },
-  { shape: 'box', x: 27, y: 53.1, z: 3.55, w: 3, d: 7, h: 0.16, colour: 0x5b5f66, look: 'metal', rot: -Math.PI / 2, pitch: 0.5 },
-  { shape: 'box', x: 27, y: 49.77, w: 2, d: 0.07, h: 2.2, colour: 0xf4f1ea, look: 'boards' },
-  ...row(4, (i): Prop => ({ shape: 'bale', x: 21.4, y: 49.6, z: i === 3 ? 0.84 : 0, w: 1.3, d: 0.9, h: 0.84, colour: 0xd8b04c, look: 'straw' }), 0, 1).map((p, i): Prop => (i === 3 ? { ...p, y: 50.6 } : p)),
-  ...strew(off, { at: [24, 30], rx: 13, ry: 5, n: 14, seed: 41, clear: 1.5, apart: 4, make: (r, i) => ({ shape: 'bale', w: 1.1, d: 0.9, h: 0.9, colour: i % 2 ? 0xd8b04c : 0xcfa544, look: 'straw', rot: r * 3 }) }),
-  { shape: 'box', x: 64, y: 23.6, w: 0.09, d: 0.09, h: 1.9, colour: 0x8f6a44, look: 'wood' },
-  { shape: 'box', x: 64, y: 23.6, z: 1.25, w: 1.5, d: 0.08, h: 0.08, colour: 0x8f6a44, look: 'wood' },
-  { shape: 'box', x: 64, y: 23.6, z: 0.75, w: 0.6, d: 0.24, h: 0.65, colour: 0x4a6fa8, look: 'fabric' },
-  { shape: 'sphere', x: 64, y: 23.6, z: 1.42, w: 0.36, d: 0.36, h: 0.38, colour: 0xe8d3a0, look: 'fabric' },
-  { shape: 'cone', x: 64, y: 23.6, z: 1.72, w: 0.6, d: 0.6, h: 0.35, colour: 0xc9a24a, look: 'straw' },
-  // Woods on the far hills, hedges between the fields, poplars by the brook, stones in it.
-  ...strew(off, { at: [78, 62], rx: 20, ry: 7, n: 70, seed: 7, clear: 2.4, apart: 2.6, make: (r, i) => (i % 2 ? { shape: 'fir', w: 2 + r, d: 2 + r, h: 4.2 + r * 2.4, colour: 0x2f6b3c } : { shape: 'tree', w: 2.6 + r * 1.4, d: 2.6 + r * 1.4, h: 3.6 + r * 2, colour: LEAF[i % 3] as number }) }),
-  ...strew(off, { at: [95, 24], rx: 5, ry: 9, n: 14, seed: 13, clear: 2, apart: 2.8, make: (r, i) => ({ shape: 'tree', w: 2.6 + r, d: 2.6 + r, h: 3.8 + r * 1.6, colour: LEAF[i % 3] as number }) }),
-  ...BROOK.filter((_, i) => i % 7 === 3).map(([x, y], i): Prop => ({ shape: 'tree', x: x + 0.6, y: y + (i % 2 ? 3.3 : -3.3), w: 1.5, d: 1.5, h: 4.6 + (i % 3) * 0.5, colour: 0x7aa04c })).filter((p) => off(p.x, p.y) > 1.2 && p.x > 2 && p.x < W - 2),
-  ...BROOK.filter((_, i) => i % 3 === 0).map(([x, y], i): Prop => ({ shape: i % 2 ? 'rock' : 'reeds', x, y: y + (i % 4 < 2 ? 1.6 : -1.7), w: 0.6 + (i % 3) * 0.2, d: 0.6, h: i % 2 ? 0.4 : 0.9, colour: i % 2 ? 0x9a9b94 : 0x7d9a4c })).filter((p) => off(p.x, p.y) > 0.3),
-  ...strew(off, { at: [50, 35], rx: 52, ry: 37, n: 120, seed: 29, clear: 1.2, apart: 3.6, make: (r, i) => (i % 3 === 0 ? { shape: 'rock', w: 0.6 + r, d: 0.6 + r * 0.6, h: 0.45 + r * 0.6, colour: 0xa09a8a } : { shape: 'bush', w: 1.2 + r * 1.5, d: 1 + r, h: 0.7 + r * 0.7, colour: LEAF[i % 3] as number }) }).filter((p) => p.x > 0.5 && p.y > 0.5 && p.x < W && p.y < D && !inMaize(p.x, p.y) && !(p.x > 27 && p.x < 45 && p.y < 22) && !(p.x < 29 && p.y < 14) && !(p.x > 20 && p.x < 32 && p.y > 47 && p.y < 56) && !(Math.abs(p.x - 47) < 3 && p.y < 20)),
-  ...strew(off, { at: [50, 35], rx: 50, ry: 35, n: 70, seed: 37, clear: 0.4, apart: 3, make: (r) => ({ shape: 'flower', w: 0.4, d: 0.4, h: 0.5 + r * 0.4, colour: [0xd23c3c, 0x4a6fc8, 0xf4f1ea, 0xd23c3c][Math.floor(r * 4)] as number }) }).filter((p) => !inMaize(p.x, p.y)).slice(0, 36)
+  ...STUBBLE,
+  ...MOUND,
+  ...PUMPKINS,
+  ...puddles(PLAN),
+  // The windmill on its hill, a scarecrow in the stubble.
+  { shape: 'cylinder', x: MILL[0], y: MILL[1], w: 3.2, d: 3.2, h: 4.4, colour: 0xe9e2d0, look: 'plaster' },
+  { shape: 'cone', x: MILL[0], y: MILL[1], z: 4.4, w: 3.7, d: 3.7, h: 1.7, colour: 0x7a4a33, look: 'wood' },
+  { shape: 'box', x: MILL[0], y: MILL[1] - 1.62, w: 0.9, d: 0.08, h: 1.5, colour: 0x6b4a2f, look: 'wood' },
+  ...[0.4, 1.97, 3.54, 5.11].map((a): Prop => beam([MILL[0] + Math.cos(a) * 0.3, MILL[1] - 1.9, 4.3 + Math.sin(a) * 0.3], [MILL[0] + Math.cos(a) * 3, MILL[1] - 1.9, 4.3 + Math.sin(a) * 3], 0.06, 0.55, { colour: 0xf4f1ea, look: 'fabric' })),
+  { shape: 'box', x: 57.6, y: 14.6, w: 0.09, d: 0.09, h: 1.9, colour: 0x8f6a44, look: 'wood' },
+  { shape: 'box', x: 57.6, y: 14.6, z: 1.25, w: 1.5, d: 0.08, h: 0.08, colour: 0x8f6a44, look: 'wood' },
+  { shape: 'box', x: 57.6, y: 14.6, z: 0.75, w: 0.6, d: 0.24, h: 0.65, colour: 0x4a6fa8, look: 'fabric' },
+  { shape: 'sphere', x: 57.6, y: 14.6, z: 1.42, w: 0.36, d: 0.36, h: 0.38, colour: 0xe8d3a0, look: 'fabric' },
+  { shape: 'cone', x: 57.6, y: 14.6, z: 1.72, w: 0.6, d: 0.6, h: 0.35, colour: 0xc9a24a, look: 'straw' },
+  // Poplars, reeds and stones along the brook; hedges at the edge of the stubble and behind the farm.
+  ...BROOK.filter((_, i) => i % 8 === 3).map(([x, y], i): Prop => ({ shape: 'tree', x: x + 0.6, y: y + (i % 2 ? 2.6 : -2.6), w: 1.5, d: 1.5, h: 4.6 + (i % 3) * 0.5, colour: 0x7aa04c })).filter((p) => off(p.x, p.y) > 1.2 && p.x > 2 && p.x < W - 2),
+  ...BROOK.filter((_, i) => i % 3 === 0).map(([x, y], i): Prop => ({ shape: i % 2 ? 'rock' : 'reeds', x, y: y + (i % 4 < 2 ? 1.5 : -1.6), w: 0.6 + (i % 3) * 0.2, d: 0.6, h: i % 2 ? 0.4 : 0.9, colour: i % 2 ? 0x9a9b94 : 0x7d9a4c })).filter((p) => off(p.x, p.y) > 0.3),
+  ...row(13, (i): Prop => ({ shape: 'bush', x: 46, y: 1 + ((i * 3) % 2) * 0.3, w: 2.2, d: 1.5, h: 1.3 + (i % 3) * 0.3, colour: LEAF[i % 3] as number }), 3, 0).filter((p) => off(p.x, p.y) > 1.1),
+  ...strew(off, { at: [6, 4], rx: 6, ry: 4, n: 14, seed: 13, clear: 2, apart: 2.4, make: (r, i) => ({ shape: 'tree', w: 2.4 + r, d: 2.4 + r, h: 3.6 + r * 1.6, colour: LEAF[i % 3] as number }) }).filter((p) => p.x > 1 && p.y > 1 && p.y < 5 && p.x < 8.6),
+  // Stakes with a string along the pumpkins, stones on the bare bits of the track.
+  ...lining(PLAN, off, { from: 312, to: 328, side: 1, gap: 0.5, every: 2, make: () => ({ shape: 'box', w: 0.07, d: 0.07, h: 0.8, colour: 0xa47c52, look: 'wood' }) }),
+  ...lining(PLAN, off, { from: 57, to: 82, side: -1, gap: 0.4, every: 2.3, make: (i) => ({ shape: 'rock', w: 0.36 + (i % 3) * 0.1, d: 0.3, h: 0.2, colour: 0xa09a8a }) })
 ];
 
 export const FIELD: Environment = {
   ...FIELD_THIRD,
   id: 'field',
   area: { w: W, d: D, h: 0 },
-  colours: { ...FIELD_THIRD.colours, ground: 0x93a04a, road: 0xa98355, surfaces: { ...FIELD_THIRD.colours.surfaces, gravel: 0xb3aa98, mud: 0x6b4a33, floor: 0xa39c8e, dust: 0x9a8a6c, water: 0x5fa0b8 } },
-  looks: { ...FIELD_THIRD.looks, ground: 'grass', road: 'earth' },
+  colours: { ...FIELD_THIRD.colours, ground: 0xcfae5e, road: 0x94704a, surfaces: { ...FIELD_THIRD.colours.surfaces, grass: 0x8fa64c, gravel: 0xb3aa98, mud: 0x6b4a33, floor: 0xa87c4c, dust: 0xa8926a, sand: 0xd8b85e, water: 0x5fa0b8 } },
+  looks: { ...FIELD_THIRD.looks, ground: 'straw', road: 'earth', surfaces: { ...FIELD_THIRD.looks.surfaces, sand: 'straw', floor: 'boards' } },
   scatter: [
-    { kind: 'grass', count: 900, colour: 0xa39a4a },
-    { kind: 'straw', count: 300, colour: 0xd9b65c },
-    { kind: 'stone', count: 260, colour: 0x9a958a }
+    { kind: 'straw', count: 700, colour: 0xe0c070 },
+    { kind: 'stone', count: 220, colour: 0x9a958a }
   ],
-  tracks: [{ ...PLAN, ...solidOf(PROPS.filter((p) => p.shape !== 'corn'), off) }],
+  tracks: [{ ...PLAN, ...solidOf(PROPS.filter((p) => p.shape !== 'corn' && p.shape !== 'stubble' && p.shape !== 'fern' && p.shape !== 'hen'), off, 7, true) }],
   makeshift: {
     border: [],
-    covers: [BARN.cover],
+    covers: [BARN_COVER],
     worn: true,
+    crop: { at: MASS, size: SIZE, high: 1.95, colour: 0x6a8a3a },
+    high: [OAK],
     post: { shape: 'cylinder', w: 0.1, d: 0.1, h: 1.9, colour: 0x8f6a44, look: 'wood' },
-    pennants: [0xd23c3c, 0xf4f1ea, 0xf2c230, 0x4a6fa8],
+    pennants: [0xe0b52c, 0xf4f1ea, 0x5f8f38, 0xd2452f],
     mark: 0xf4f1ea,
     obstacles: [0, 1, 2].map((i): readonly Prop[] => [{ shape: 'bale', x: 0, y: 0, w: 1, d: 0.8, h: 0.8, colour: 0xd8b04c, look: 'straw', rot: i * 0.9 }]),
-    decks: [{ from: [15.2, 31.3], to: [14.2, 23.2], look: 'boards', colour: 0xa87c4c, under: 'posts', post: 0x6b4a2f, ledge: 0.1, thick: 0.1, panel: 3, rail: 0x8f6a44, railLook: 'wood', railHeight: 0.24 }],
-    movers: [{ parts: [TRACTOR, [], TRAILER, []] }],
-    ways: [{ border: [], decks: [] }, { border: [], decks: [] }]
+    decks: [{ from: 301, to: 310, look: 'boards', colour: 0xa87c4c, under: 'posts', post: 0x6b4a2f, ledge: 0.1, thick: 0.1, panel: 3, rail: 0x8f6a44, railLook: 'wood', railHeight: 0.24 }],
+    movers: [{ parts: [HARVESTER, [], []] }, { parts: [[{ shape: 'badger', x: 0, y: 0, w: 0.9, d: 0.4, h: 0.42, colour: 0x8d8f92 }]] }],
+    ways: [
+      { border: [], decks: [{ from: [31.4, 14.3], to: [47.4, RAMP], look: 'boards', colour: 0xb98a50, under: 'posts', post: 0x7a5638, ledge: 0.06, thick: 0.1, panel: 4, rail: 0x8f6a44, railLook: 'wood', railHeight: 0.26 }] },
+      { border: [], decks: [] }
+    ]
   },
   props: PROPS
 };

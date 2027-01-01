@@ -39,7 +39,7 @@ describe('the camera behind a car that drops off an edge', () => {
   });
 
   it('stays above the land, also far beside the road, and above a bridge on top of it', () => {
-    const g = trackById('garden-5');
+    const g = trackById('garden-6');
     // The top of the hill, on the road and five metres beside it: the land there, not the height of the road.
     const top = g.height.indexOf(Math.max(...g.height));
     for (const off of [0, 5, -5]) {
@@ -84,22 +84,22 @@ describe('where the camera looks', () => {
 
   it('straight on along a straight, into the bend before it begins, further with speed', () => {
     // The long straight of the field, then its left-hand bend.
-    expect(Math.abs(off('field-5', near('field-5', 18, 4.5)))).toBeLessThan(0.05);
-    const before = near('field-5', 84, 14);
-    expect(off('field-5', before)).toBeGreaterThan(0.1);
-    expect(off('field-5', before, 0, 2)).toBeLessThan(off('field-5', before));
+    expect(Math.abs(off('field-6', near('field-6', 18, 4.5)))).toBeLessThan(0.05);
+    const before = near('field-6', 84, 14);
+    expect(off('field-6', before)).toBeGreaterThan(0.1);
+    expect(off('field-6', before, 0, 2)).toBeLessThan(off('field-6', before));
     // A right-hand bend: to the right.
     expect(off('car-park-5', near('car-park-5', 30.4, 16))).toBeLessThan(0.7);
   });
 
   it('never far from where the car points, and only at the car when it has turned round', () => {
     for (const id of ['tree-house-5', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
-    const i = near('field-5', 18, 4.5);
-    expect(off('field-5', i, Math.PI)).toBe(0);
-    expect(off('field-5', i, 1.6)).toBe(0);
+    const i = near('field-6', 18, 4.5);
+    expect(off('field-6', i, Math.PI)).toBe(0);
+    expect(off('field-6', i, 1.6)).toBe(0);
     // Crosswise it comes back little by little.
-    expect(Math.abs(off('field-5', i, 1.2))).toBeGreaterThan(0.3);
-    expect(Math.abs(off('field-5', i, 1.45))).toBeLessThan(0.3);
+    expect(Math.abs(off('field-6', i, 1.2))).toBeGreaterThan(0.3);
+    expect(Math.abs(off('field-6', i, 1.45))).toBeLessThan(0.3);
   });
 
   it('with a wider view on an upright phone', () => {

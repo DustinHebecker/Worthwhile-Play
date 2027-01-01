@@ -5,7 +5,7 @@
  */
 import { clearOfLoops, inBlindEnd } from './loops';
 import { crosses, type CarBody } from './physics';
-import { groundZ, waterDepth } from './land';
+import { groundZ, patchAt, waterDepth } from './land';
 import { besideAt, heightAt, laid, middleAt, SURFACES, type CompiledTrack, type Segment, type SurfaceSpec, type Vec2, type Window } from './track';
 
 /** A car that fell lies there for this long, then it stands on the road again. */
@@ -72,8 +72,7 @@ function onLand(track: CompiledTrack, ground: NonNullable<CompiledTrack['ground'
 export function wildGround(track: CompiledTrack, x: number, y: number): SurfaceSpec {
   if (!track.ground) return BESIDE;
   if (waterDepth(track.ground, x, y) > 0.005) return SURFACES.water;
-  const patch = track.ground.def.patches?.find((p) => ((x - p.at[0]) / p.rx) ** 2 + ((y - p.at[1]) / p.ry) ** 2 < 1);
-  const s = SURFACES[(patch?.surface as keyof typeof SURFACES | undefined) ?? track.off];
+  const s = SURFACES[(patchAt(track.ground.def, x, y) as keyof typeof SURFACES | undefined) ?? track.off];
   return { ...s, speed: s.speed * 0.8, rough: Math.max(0.2, s.rough) };
 }
 

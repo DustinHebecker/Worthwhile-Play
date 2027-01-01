@@ -123,7 +123,7 @@ describe('running into them', () => {
   });
 
   it('jets of water are wet ground, not obstacles', () => {
-    const id = 'garden-5';
+    const id = 'garden-6';
     const t = trackById(id);
     const jet = t.movers.find((d) => d.soft)!;
     const p = moverAt(jet, 77)[0]!;

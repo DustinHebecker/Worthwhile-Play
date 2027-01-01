@@ -18,8 +18,16 @@ export interface LandDef {
   readonly brooks?: readonly { readonly line: readonly Vec2[]; readonly half: number; readonly z: number; readonly soft: number; readonly water: number }[];
   /** Standing water: wherever the ground in the rectangle lies lower than `z`. */
   readonly waters?: readonly { readonly rect: readonly [number, number, number, number]; readonly z: number }[];
-  /** Driven-on ground beside the road that differs from the rest: rounded patches. */
-  readonly patches?: readonly { readonly at: Vec2; readonly rx: number; readonly ry: number; readonly surface: string }[];
+  /** Driven-on ground beside the road that differs from the rest: rounded patches, or rectangles. The first that holds a point counts. */
+  readonly patches?: readonly { readonly at: Vec2; readonly rx: number; readonly ry: number; readonly surface: string; readonly square?: boolean }[];
+}
+
+/** What the ground beside the road is made of at a point, where that is not as everywhere. */
+export function patchAt(def: LandDef, x: number, y: number): string | undefined {
+  return def.patches?.find((p) => {
+    const [u, v] = [Math.abs(x - p.at[0]) / p.rx, Math.abs(y - p.at[1]) / p.ry];
+    return p.square ? Math.max(u, v) < 1 : u * u + v * v < 1;
+  })?.surface;
 }
 
 export interface Hill {

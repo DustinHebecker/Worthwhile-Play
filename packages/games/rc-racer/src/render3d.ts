@@ -57,7 +57,7 @@ import { drawSky } from '@wp/scene3d/sky';
 import { createMaterials } from '@wp/scene3d/materials';
 import { hash, type Look } from '@wp/scene3d/textures';
 import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
-import { addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
+import { addCrop, addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
 import { createFires } from './gfx/fire';
 import { between, createMovers, createStreaks, leaning } from './gfx/moving';
 import type { LoopPose } from './loops';
@@ -625,6 +625,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     addLaidRoad(square, track, dress(track), ragged);
     for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), ragged, Math.max(0, w.from - 2), w.to + 2, -0.004);
     addWaters(running, track.ground, colours.surfaces.water ?? 0x5fa3c4);
+    if (makeshift?.crop) addCrop(block, track.ground, makeshift.crop);
     for (const [i, p] of grounded(track.ground, env.props).entries()) addProps(square(p.x, p.y), [p], i, rich);
     for (const [i, p] of (makeshift?.high ?? []).entries()) addProps(square(p.x, p.y), [p], i + 7, rich);
     addScatter(solid, env, track, rich ? 1 : 0.35, square);
