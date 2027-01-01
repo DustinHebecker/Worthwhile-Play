@@ -169,7 +169,9 @@ export function placePicture(place: PlaceDef): SVGSVGElement {
 
 /** From above, from the same data as the 3D model: surfaces, body, engines, propellers. */
 function framePicture(svg: SVGSVGElement, f: Airframe, s: PlaneSpec): SVGSVGElement {
-  const k = Math.max(1, s.long / 1.2, s.span / 2.05);
+  // Rotors reach beyond nose and tail; the small drones are drawn larger than to scale, else one would hardly see them.
+  const reach = Math.max(0, ...(f.rotors ?? []).map((r) => Math.abs(r.at[0]) + r.r));
+  const k = Math.max(s.span < 0.8 ? 0.6 : 1, s.long / 1.2, s.span / 2.05, reach / 0.62);
   svg.setAttribute('viewBox', `${-1.1 * k} ${-0.65 * k} ${2.2 * k} ${1.3 * k}`);
   const ink = { stroke: '#2f3a44', 'stroke-width': 0.016 * k, 'stroke-linejoin': 'round' };
   const tint = { paint: hex(s.paint), light: '#f6f3ea', grey: '#c3cace', dark: '#3a4249' };
@@ -188,7 +190,7 @@ function framePicture(svg: SVGSVGElement, f: Airframe, s: PlaneSpec): SVGSVGElem
   // Under a high wing the body is drawn first.
   if (high) svg.prepend(...body);
   else svg.append(...body);
-  for (const p of f.pods) if (p.at[1] > -0.2) for (const side of both(p.single)) (high || !p.jet ? svg.append.bind(svg) : svg.prepend.bind(svg))(ribs(p.ribs, p.at[0], side * p.at[2], tint[p.colour]));
+  for (const p of f.pods) if (p.at[1] > -0.2) for (const side of both(p.single)) (high || !(p.jet || (f.rotors && p.at[1] < -0.05)) ? svg.append.bind(svg) : svg.prepend.bind(svg))(ribs(p.ribs, p.at[0], side * p.at[2], tint[p.colour]));
   // Rotors from above: their circle, and blades as they stand.
   for (const [i, r] of (f.rotors ?? []).entries())
     for (const side of both(r.single)) {

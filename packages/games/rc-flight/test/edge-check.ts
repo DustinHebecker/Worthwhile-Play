@@ -69,7 +69,8 @@ export function checkReturn(place: PlaceId, planes: readonly PlaneId[]): void {
         expect(s.mishaps, `${place} ${plane} ${x.toFixed(0)},${y.toFixed(0)} ${h.toFixed(1)} +${over}: ${s.lastCrash} at ${s.body.p.map((c) => c.toFixed(0))}`).toBe(0);
       }
       expect(free, `${place} ${plane} ${x.toFixed(0)},${y.toFixed(0)}`).toBe(90);
-      expect(length(s.body.v)).toBeGreaterThan(4);
+      // Helicopters stop and stand where they were let go; what hangs on a wing flies on.
+      if (!planeOf(plane).rotor) expect(length(s.body.v)).toBeGreaterThan(4);
     }
   });
 }

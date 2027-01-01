@@ -205,7 +205,7 @@ export function createMenu(o: MenuOptions): Menu {
       // One choice in two lists: the arrow keys go through both.
       const here = planesAt(s.place);
       const card = (p: (typeof here)[number]) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) });
-      const lists = h('div', { 'data-testid': 'choose-plane' });
+      const lists = h('div', { class: 'wp-rcf__lists', 'data-testid': 'choose-plane' });
       for (const kind of CLASSES) lists.append(cards(kind, t(`class.${kind}`), here.filter((p) => classOf(p) === kind).map(card), s.plane, (plane) => set({ plane: plane as Setup['plane'] }), false, planeText, 'plane'));
       el.append(lists, h('p', { class: 'wp-rcf__honest', 'data-testid': 'apart' }, t('class.apart')));
       if (here.length < PLANE_IDS.length) el.append(h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere')));
