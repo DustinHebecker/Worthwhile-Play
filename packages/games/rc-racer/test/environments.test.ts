@@ -122,12 +122,14 @@ describe('surfaces', () => {
     expect(SURFACES.tiles.grip).toBeLessThan(SURFACES.floor.grip);
     expect(SURFACES.tiles.speed).toBe(SURFACES.floor.speed);
     expect(SURFACES.grass.speed).toBeLessThan(SURFACES.gravel.speed);
-    expect(Object.values(SURFACES).every((x) => x.speed >= SURFACES.sand.speed)).toBe(true);
+    // Sand is the slowest ground a road is made of; between the maize, where no road runs, it is slower still.
+    expect(Object.entries(SURFACES).filter(([, x]) => x.speed < SURFACES.sand.speed).map(([k]) => k)).toEqual(['maize']);
+    for (const t of ENVIRONMENTS.flatMap((e) => e.tracks)) for (const d of [t, ...(t.ways ?? [])]) expect(d.floors?.some((f) => f.surface === 'maize'), t.id).not.toBe(true);
     expect(SURFACES.mud.grip).toBeLessThan(SURFACES.earth.grip);
     expect(SURFACES.leaves.grip).toBeLessThan(SURFACES.dust.grip);
     for (const sfc of Object.values(SURFACES)) {
       expect(sfc.grip).toBeGreaterThan(0);
-      expect(sfc.speed).toBeGreaterThan(0.5);
+      expect(sfc.speed).toBeGreaterThanOrEqual(0.5);
       expect(sfc.speed).toBeLessThanOrEqual(1);
     }
   });
