@@ -268,7 +268,7 @@ describe('beside a road that rises', () => {
 describe('falling off another way near the end of a lap', () => {
   it('sets the gates back, too: the next one lies ahead again, and the car does not fall for ever', () => {
     // On the last way of the field the line can be the next gate already.
-    const id = 'field-5';
+    const id = 'field-6';
     const t = trackById(id);
     const w = t.ways[1]!;
     const s = w.to - 4;

@@ -235,7 +235,7 @@ describe('ways one flies into', () => {
   });
 
   it('things on the shared road stand in the same place whichever way a car is on', () => {
-    for (const id of ['car-park-5', 'street-4', 'factory-4', 'field-5']) {
+    for (const id of ['car-park-5', 'street-4', 'factory-4', 'field-6']) {
       const t = trackById(id);
       for (const w of t.ways)
         for (const o of w.track.obstacles) {

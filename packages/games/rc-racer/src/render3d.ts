@@ -57,7 +57,7 @@ import { drawSky } from '@wp/scene3d/sky';
 import { createMaterials } from '@wp/scene3d/materials';
 import { hash, type Look } from '@wp/scene3d/textures';
 import { addLoop, addMakeshift, type Glass } from './gfx/makeshift';
-import { addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
+import { addCrop, addLaidRoad, addLand, addWaters, SQUARE } from './gfx/terrain';
 import { createFires } from './gfx/fire';
 import { between, createMovers, createStreaks, leaning } from './gfx/moving';
 import type { LoopPose } from './loops';
@@ -172,9 +172,9 @@ const lerpAngle = (a: number, b: number, t: number): number => {
 const W = (p: Vec2, h = 0): Vector3 => new Vector3(p[0], h, -p[1]);
 
 /** The natural look of each surface (an environment may choose another). */
-const SURFACE_LOOK: Readonly<Record<SurfaceId, Look>> = { floor: 'paving', carpet: 'carpet', grass: 'grass', gravel: 'gravel', tiles: 'tiles', water: 'water', sand: 'sand', leaves: 'leaves', dust: 'dust', earth: 'earth', mud: 'mud' };
+const SURFACE_LOOK: Readonly<Record<SurfaceId, Look>> = { floor: 'paving', carpet: 'carpet', grass: 'grass', gravel: 'gravel', tiles: 'tiles', water: 'water', sand: 'sand', leaves: 'leaves', dust: 'dust', earth: 'earth', mud: 'mud', maize: 'mud' };
 /** Surfaces with a natural, uneven outline; the others are laid or cut and keep straight edges. */
-const LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['water', 'mud', 'gravel', 'leaves', 'sand', 'dust', 'earth']);
+const LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['water', 'mud', 'gravel', 'leaves', 'sand', 'dust', 'earth', 'maize']);
 
 const BARRIER_HEIGHT = 0.085;
 const BARRIER_WIDTH = 0.045;
@@ -485,7 +485,7 @@ export function buildSymbol(kind: BoosterKind | null): Group {
 const DESCENT = 3.6;
 
 /** Colours of what wheels throw up; a surface without an entry throws nothing. */
-const DUST: Readonly<Partial<Record<SurfaceId, { readonly colour: number; readonly wet?: boolean }>>> = { grass: { colour: 0x7f9a4a }, gravel: { colour: 0xcbbd9c }, sand: { colour: 0xd9c08e }, earth: { colour: 0xb59468 }, dust: { colour: 0xd6cebf }, leaves: { colour: 0xc8742c }, mud: { colour: 0x5a4330, wet: true }, water: { colour: 0xd8ebf5, wet: true } };
+const DUST: Readonly<Partial<Record<SurfaceId, { readonly colour: number; readonly wet?: boolean }>>> = { grass: { colour: 0x7f9a4a }, gravel: { colour: 0xcbbd9c }, sand: { colour: 0xd9c08e }, earth: { colour: 0xb59468 }, dust: { colour: 0xd6cebf }, leaves: { colour: 0xc8742c }, mud: { colour: 0x5a4330, wet: true }, maize: { colour: 0x6a9a3e }, water: { colour: 0xd8ebf5, wet: true } };
 
 export function createRaceRenderer(env: Environment, track: CompiledTrack, looks: readonly CarLook[], options: RendererOptions, pads: readonly PadLook[] = []): RaceRenderer {
   const canvas = document.createElement('canvas');
@@ -616,15 +616,17 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   if (track.ground) {
     // Loose ground frays at the edge, poured concrete does not.
     const ragged = makeshift?.worn === true && made_of.road !== 'concrete';
-    addLand(block, env, track, rich ? 0.5 : 0.75, ragged);
+    // A larger place is laid out a little more coarsely with light graphics.
+    addLand(block, env, track, rich ? 0.5 : Math.max(0.75, Math.sqrt(aw * ad) / 95), ragged);
     const dress = (t: CompiledTrack) => (i: number) => {
       const s = surfaceOf(t, i);
       const own = s === t.base ? undefined : colours.surfaces[s];
       return own === undefined ? { look: made_of.road, colour: colours.road, loose: true } : { look: made_of.surfaces?.[s] ?? SURFACE_LOOK[s], colour: own, loose: LOOSE.has(s) };
     };
-    addLaidRoad(square, track, dress(track), ragged);
+    addLaidRoad(square, track, dress(track), ragged, 0, track.centre.length, 0, makeshift?.crown);
     for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), ragged, Math.max(0, w.from - 2), w.to + 2, -0.004);
     addWaters(running, track.ground, colours.surfaces.water ?? 0x5fa3c4);
+    if (makeshift?.crop) addCrop(block, track.ground, makeshift.crop, rich);
     for (const [i, p] of grounded(track.ground, env.props).entries()) addProps(square(p.x, p.y), [p], i, rich);
     for (const [i, p] of (makeshift?.high ?? []).entries()) addProps(square(p.x, p.y), [p], i + 7, rich);
     addScatter(solid, env, track, rich ? 1 : 0.35, square);
@@ -632,7 +634,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     addProps(solid, env.props);
     addScatter(solid, env, track, rich ? 1 : 0.35);
   }
-  addBackdrop(solid, env, rich ? 1 : 0.6);
+  addBackdrop(solid, env, rich ? 1 : 0.6, rich);
   const ground = flat.meshes(material);
   // The ground of the place always loses against what lies on it: it is one huge face, and its depth is less exact than theirs.
   ground.add(
@@ -1161,7 +1163,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
         c.hidden = hidden;
         for (const o of c.sheets) o.mesh.material = hidden ? o.thin : o.full;
       }
-      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 34);
+      for (const o of distant) o.group.visible = Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (rich ? 62 : 28);
       grains.zoom = pixels / Math.tan((camera.fov * Math.PI) / 360);
       renderer.render(scene, camera);
     },

@@ -71,16 +71,26 @@ export function strew(off: (x: number, y: number) => number, o: { readonly at: V
   return out;
 }
 
-/** The part of things a car runs into: stems, stones, pots and posts as circles; houses and boxes that are not turned as rectangles. */
-export function solidOf(props: readonly Prop[], off: (x: number, y: number) => number, within = 7): Pick<TrackDef, 'solids' | 'blocks'> {
+/** How wide (from its middle) and high the way through a burrow is, by the size of its mound. */
+export const BORE = { half: 0.095, high: 0.48 } as const;
+
+/** The part of things a car runs into: stems, stones, pots and posts as circles; houses and boxes that are not turned as rectangles. `high`: also how high these are, for a road above them. */
+export function solidOf(props: readonly Prop[], off: (x: number, y: number) => number, within = 7, high = false): Pick<TrackDef, 'solids' | 'blocks' | 'tops'> {
   const solids: [number, number, number][] = [];
   const blocks: [number, number, number, number][] = [];
+  const tops: number[] = [];
+  let last = 0;
   for (const p of props) {
+    while (tops.length < blocks.length) tops.push(last);
+    last = mm((p.z ?? 0) + p.h);
     if ((p.z ?? 0) > 0.3 || (p.z ?? 0) + p.h < 0.16 || off(p.x, p.y) - Math.max(p.w, p.d) / 2 > within) continue;
     const r = Math.min(p.w, p.d) / 2;
     // The pales of a fence: its lowest rail already stops everybody.
     if (p.shape === 'box' && r < 0.03 && Math.max(p.w, p.d) < 0.35) continue;
-    if (p.shape === 'tree') solids.push([p.x, p.y, mm(Math.min(0.14 * p.w, 0.1 * p.h) + 0.06)]);
+    if (p.shape === 'burrow') {
+      // The mound on both sides of its way through (it lies along x).
+      for (const s of [-1, 1]) blocks.push([mm(p.x - p.w * 0.48), mm(p.y + (s > 0 ? BORE.half : -0.4) * p.d), mm(p.x + p.w * 0.48), mm(p.y + (s > 0 ? 0.4 : -BORE.half) * p.d)]);
+    } else if (p.shape === 'tree') solids.push([p.x, p.y, mm(Math.min(0.14 * p.w, 0.1 * p.h) + 0.06)]);
     else if (p.shape === 'fir') solids.push([p.x, p.y, mm(0.07 * p.w + 0.08)]);
     else if (p.shape === 'palm') solids.push([p.x, p.y, mm(0.04 * p.h + 0.05)]);
     else if (p.shape === 'rock' || p.shape === 'sphere' || p.shape === 'pot' || p.shape === 'barrel' || p.shape === 'trunk' || p.shape === 'mushroom' || p.shape === 'heap' || p.shape === 'cow' || (p.shape === 'cylinder' && !p.axis)) solids.push([p.x, p.y, mm(r * 0.94)]);
@@ -107,5 +117,42 @@ export function solidOf(props: readonly Prop[], off: (x: number, y: number) => n
       }
     }
   }
-  return { solids, blocks };
+  while (tops.length < blocks.length) tops.push(last);
+  return { solids, blocks, ...(high ? { tops } : {}) };
 }
+
+/** A point of a track's own line: `i` counts its points, `off` metres to the left. */
+function besideLine(def: TrackDef, i: number, off: number): Vec2 {
+  const n = def.points.length;
+  const at = (k: number) => def.points[((k % n) + n) % n] as Vec2;
+  const [p, a, b] = [at(i), at(i - 1), at(i + 1)];
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return [mm(p[0] - ((b[1] - a[1]) / long) * off), mm(p[1] + ((b[0] - a[0]) / long) * off)];
+}
+
+/**
+ * Things in a row along the road, `gap` metres from its edge, from one place to another (metres from the start), every `every` metres:
+ * `side` 1 left, −1 right. Only where no road is nearer (`off`).
+ */
+export function lining(def: TrackDef, off: (x: number, y: number) => number, o: { readonly from: number; readonly to: number; readonly side: 1 | -1; readonly gap: number; readonly every: number; readonly make: (i: number, turn: number) => Omit<Prop, 'x' | 'y'> }): Prop[] {
+  const per = def.samplesPerSpan ?? 8;
+  const widths = widthsOf(def, def.points.length * per);
+  const out: Prop[] = [];
+  const n = Math.floor((o.to - o.from) / o.every);
+  for (let k = 0; k <= n; k++) {
+    const i = Math.round(((o.from + k * o.every) * 10) / per);
+    const half = (widths[(i * per) % widths.length] as number) / 2;
+    const [x, y] = besideLine(def, i, o.side * (half + o.gap));
+    const [ax, ay] = besideLine(def, i, 0);
+    if (off(x, y) < o.gap * 0.7) continue;
+    out.push({ ...o.make(k, Math.atan2(ay - y, ax - x)), x, y });
+  }
+  return out;
+}
+
+/** Rain that stands in the potholes of the road: nothing but a film. */
+export const puddles = (def: TrackDef): Prop[] =>
+  (def.dents ?? []).filter((d) => d.high < -0.1).map((d): Prop => {
+    const [x, y] = besideLine(def, Math.round(d.sample / (def.samplesPerSpan ?? 8)), d.offset);
+    return { shape: 'cylinder', x, y, z: 0.02, w: mm(d.r * 1.1), d: mm(d.r * 1.1), h: 0.003, colour: 0x8fb4c4, look: 'water' };
+  });
