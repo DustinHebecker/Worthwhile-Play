@@ -1,5 +1,5 @@
 /** Test helper: a small level meadow with a road round it, on which everything can be worked out by hand. */
-import { layTrack } from '../src/plan';
+import { layTrack, type Plan } from '../src/plan';
 import { compileTrack, type CompiledTrack } from '../src/track';
 
 /** The road runs along y = 10 towards +x from x = 10 to 50; it is two metres wide, left of it is +y. */
@@ -8,7 +8,8 @@ export const ROAD = 10;
 const BRIDGE = [26, 32] as const;
 export const ON_BRIDGE = 39;
 
-export const meadow = (): CompiledTrack =>
+/** `more`: what else lies on the road, or stands beside it. */
+export const meadow = (more: Partial<Plan> = {}): CompiledTrack =>
   compileTrack(
     layTrack({
       id: 'meadow', width: 2, gates: 12, pace: 1, verge: 3, base: 'earth', off: 'grass', start: [10, ROAD], widths: [[0, 2]],
@@ -21,7 +22,8 @@ export const meadow = (): CompiledTrack =>
         hills: [{ at: [24, 5.5], rx: 4, ry: 3, high: -1 }, { at: [39, 14], rx: 3, ry: 2.5, high: -1 }],
         waters: [{ rect: [18, 1, 30, 8.8], z: -0.1 }, { rect: [35, 11, 43, 18], z: -0.1 }],
         patches: [{ at: [15, 13], rx: 2, ry: 1, surface: 'sand' }, { at: [45, 13], rx: 2, ry: 1, surface: 'floor' }]
-      }
+      },
+      ...more
     })
   );
 
