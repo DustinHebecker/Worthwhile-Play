@@ -109,7 +109,7 @@ export const ar: Catalogue = {
   'track.kids-room-4': 'غرفة الأطفال',
   'track.garden-6': 'الحديقة',
   'track.bathroom-4': 'الحمّام',
-  'track.building-site-4': 'موقع البناء',
+  'track.building-site-5': 'موقع البناء',
   'track.street-4': 'الشارع',
   'track.attic-4': 'العلّية',
   'track.field-6': 'الحقل',

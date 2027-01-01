@@ -109,7 +109,7 @@ export const pt: Catalogue = {
   'track.kids-room-4': 'Quarto das crianças',
   'track.garden-6': 'Jardim',
   'track.bathroom-4': 'Banheiro',
-  'track.building-site-4': 'Obra',
+  'track.building-site-5': 'Obra',
   'track.street-4': 'Rua',
   'track.attic-4': 'Sótão',
   'track.field-6': 'Campo',

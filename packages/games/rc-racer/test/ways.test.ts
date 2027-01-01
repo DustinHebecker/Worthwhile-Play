@@ -345,7 +345,7 @@ describe('the places', () => {
     };
     const all = Object.fromEntries(RACE_TRACK_IDS.map((id) => [id, say(id)]));
     // One banked bend in all: the digger's bucket. Running water only in the bathroom.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.bank)).toEqual(['building-site-4']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.bank)).toEqual(['building-site-5']);
     // What runs in the skate park is no water but the launcher before the only looping.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.water)).toEqual(['bathroom-4', 'skate-park-5']);
     expect(RACE_TRACK_IDS.filter((id) => environmentOf(id).makeshift?.band !== undefined)).toEqual(['skate-park-5']);

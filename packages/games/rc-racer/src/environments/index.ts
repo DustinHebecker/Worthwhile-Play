@@ -32,6 +32,7 @@ import { KIDS_ROOM_THIRD } from './old/third/kids-room';
 import { BATHROOM_THIRD } from './old/third/bathroom';
 import { BUILDING_SITE_THIRD } from './old/third/building-site';
 import { GARDEN_FOURTH } from './old/fourth/garden';
+import { BUILDING_SITE_FOURTH } from './old/fourth/building-site';
 import { GARDEN_FIFTH } from './old/fifth/garden';
 import { FIELD_FIFTH } from './old/fifth/field';
 import { TREE_HOUSE_FIFTH } from './old/fifth/tree-house';
@@ -40,4 +41,4 @@ import type { Environment } from './types';
 export type { BorderItem, Carrier, Deck, Environment, Fire, Makeshift, MoverLook, Prop } from './types';
 
 /** Shipped environments, in menu order. The old ones carry only layouts of saved races (`legacy`). */
-export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY, TREE_HOUSE, CAR_PARK, SKATE_PARK, KITCHEN, KIDS_ROOM_OLD, GARDEN_OLD, BATHROOM_OLD, BUILDING_SITE_OLD, STREET_OLD, ATTIC_OLD, FIELD_OLD, FACTORY_OLD, ...SECOND, KIDS_ROOM_THIRD, BATHROOM_THIRD, BUILDING_SITE_THIRD, GARDEN_THIRD, STREET_THIRD, ATTIC_THIRD, FIELD_THIRD, FACTORY_THIRD, GARDEN_FOURTH, FIELD_FOURTH, TREE_HOUSE_FOURTH, CAR_PARK_FOURTH, SKATE_PARK_FOURTH, GARDEN_FIFTH, FIELD_FIFTH, TREE_HOUSE_FIFTH];
+export const ENVIRONMENTS: readonly Environment[] = [KIDS_ROOM, GARDEN, BATHROOM, BUILDING_SITE, STREET, ATTIC, FIELD, FACTORY, TREE_HOUSE, CAR_PARK, SKATE_PARK, KITCHEN, KIDS_ROOM_OLD, GARDEN_OLD, BATHROOM_OLD, BUILDING_SITE_OLD, STREET_OLD, ATTIC_OLD, FIELD_OLD, FACTORY_OLD, ...SECOND, KIDS_ROOM_THIRD, BATHROOM_THIRD, BUILDING_SITE_THIRD, GARDEN_THIRD, STREET_THIRD, ATTIC_THIRD, FIELD_THIRD, FACTORY_THIRD, GARDEN_FOURTH, FIELD_FOURTH, TREE_HOUSE_FOURTH, CAR_PARK_FOURTH, SKATE_PARK_FOURTH, GARDEN_FIFTH, FIELD_FIFTH, TREE_HOUSE_FIFTH, BUILDING_SITE_FOURTH];

@@ -110,7 +110,7 @@ export const de: Catalogue = {
   'track.kids-room-4': 'Kinderzimmer',
   'track.garden-6': 'Garten',
   'track.bathroom-4': 'Badezimmer',
-  'track.building-site-4': 'Baustelle',
+  'track.building-site-5': 'Baustelle',
   'track.street-4': 'Straße',
   'track.attic-4': 'Dachboden',
   'track.field-6': 'Feld',

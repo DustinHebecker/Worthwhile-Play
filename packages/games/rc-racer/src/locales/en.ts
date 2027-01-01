@@ -109,7 +109,7 @@ export const en = {
   'track.kids-room-4': "Kids' room",
   'track.garden-6': 'Garden',
   'track.bathroom-4': 'Bathroom',
-  'track.building-site-4': 'Building site',
+  'track.building-site-5': 'Building site',
   'track.street-4': 'Street',
   'track.attic-4': 'Attic',
   'track.field-6': 'Field',

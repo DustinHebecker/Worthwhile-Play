@@ -188,10 +188,10 @@ test('rc-racer: a building-site race crosses sand and plywood and resumes exactl
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'medium', track: 'building-site-4', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true }
+    { difficulty: 'medium', track: 'building-site-5', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
-  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-4', 4]);
+  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-5', 4]);
 });
 
 test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {

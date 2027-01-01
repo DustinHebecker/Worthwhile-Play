@@ -109,7 +109,7 @@ export const nl: Catalogue = {
   'track.kids-room-4': 'Kinderkamer',
   'track.garden-6': 'Tuin',
   'track.bathroom-4': 'Badkamer',
-  'track.building-site-4': 'Bouwplaats',
+  'track.building-site-5': 'Bouwplaats',
   'track.street-4': 'Straat',
   'track.attic-4': 'Zolder',
   'track.field-6': 'Akker',
