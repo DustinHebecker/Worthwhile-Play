@@ -6,6 +6,7 @@ import game from '../src/index';
 import { MISSION_IDS, missionOf, type MissionId } from '../src/missions';
 import type { FlightRenderer, Scenery } from '../src/render3d';
 import { newFlight, type FlightState } from '../src/rules';
+import { storyTexts } from '../src/story-texts';
 import { createRcFlight, RESUME_SECONDS } from '../src/view';
 
 const mounted: GameInstance<FlightState>[] = [];
@@ -101,6 +102,36 @@ describe('the page of the story', () => {
     mounted.push(other);
     other.newGame({ seed: 4 });
     await vi.waitFor(() => expect(other.serialize().story?.id).toBe('pizza'));
+  });
+});
+
+describe('words that do not come', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('leave a button to try again, and nothing that could be started', async () => {
+    const load = vi.spyOn(storyTexts, 'preload').mockRejectedValueOnce(new Error('offline'));
+    vi.spyOn(storyTexts, 'isLoaded').mockReturnValue(false);
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    m.radio('mode', 'story').click();
+    await vi.waitFor(() => expect(m.q('story-failed')).not.toBeNull());
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(m.q<HTMLButtonElement>('start')!.disabled).toBe(true);
+    // The other modes go on.
+    m.radio('mode', 'free').click();
+    expect(m.q<HTMLButtonElement>('start')!.disabled).toBe(false);
+    m.radio('mode', 'story').click();
+    m.q('story-retry')!.click();
+    await vi.waitFor(() => expect(m.q('mission-about')).not.toBeNull());
+  });
+  it('are English where only the own language is missing, without asking again and again', async () => {
+    await storyTexts.preload('en');
+    const load = vi.spyOn(storyTexts, 'preload').mockResolvedValue(undefined);
+    vi.spyOn(storyTexts, 'isLoaded').mockReturnValue(false);
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    await missionPage(m);
+    expect(m.q('mission-about')!.textContent).toContain('The first parcel');
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 

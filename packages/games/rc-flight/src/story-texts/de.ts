@@ -19,7 +19,7 @@ export const de: StoryTexts = {
     land: 'Lande im Ring und bleib stehen.',
     takeWinch: 'Schwebe über der Last, „{rope}“, dann „{take}“.',
     takeClamp: 'Geh langsam genau über der Last tiefer, dann „{take}“.',
-    drop: '„{release}“ kurz vor dem Ring: Der Fallschirm bringt sie hinunter.',
+    drop: '„{release}“ kurz vor dem Ring: Der Fallschirm bringt die Last hinunter.',
     lowerWinch: 'Schwebe über dem Ring, „{rope}“, und „{release}“, sobald die Last steht.',
     lowerClamp: 'Setz im Ring auf, dann „{release}“.',
     falls: 'Die Last ist auf dem Weg nach unten.',

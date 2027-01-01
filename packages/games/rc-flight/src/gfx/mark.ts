@@ -1,5 +1,5 @@
 /** Where a mission wants the aircraft: a ring on the ground, a pillar of light above it and an arrow that points down. Seen through rain and fog, too. */
-import { BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, TorusGeometry, type Object3D, type Quaternion, type Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, TorusGeometry, type Object3D, type Quaternion, type Vector3 } from 'three';
 import { spike } from '@wp/scene3d/batch';
 import type { Vec3 } from '../math';
 
@@ -12,6 +12,19 @@ export interface Mark {
 const TALL = 60;
 export interface MarkView {
   show(mark: Mark | null | undefined, from: Vector3, view: Quaternion, seconds: number, still: boolean): void;
+}
+/** The four corners of a frame from −1 to 1, each of two strips. */
+function corners(thick: number): BufferGeometry {
+  const at: number[] = [];
+  const strip = (x: number, y: number, w: number, tall: number) => {
+    const [l, r, b, u] = [x - w / 2, x + w / 2, y - tall / 2, y + tall / 2];
+    at.push(l, b, 0, r, b, 0, r, u, 0, l, b, 0, r, u, 0, l, u, 0);
+  };
+  for (const x of [-1, 1]) for (const y of [-1, 1]) {
+    strip(x * 0.75, y, 0.5 + thick, thick);
+    strip(x, y * 0.75, thick, 0.5 + thick);
+  }
+  return new BufferGeometry().setAttribute('position', new BufferAttribute(Float32Array.from(at), 3));
 }
 export function createMark(scene: Object3D): MarkView {
   const plain = { fog: false, toneMapped: false } as const;
@@ -30,13 +43,9 @@ export function createMark(scene: Object3D): MarkView {
   // Seen through walls: what is filmed is often inside something.
   const finder = new Group();
   for (const [thick, colour, order] of [[0.2, 0x1d2730, 8], [0.1, 0xffe08a, 9]] as const) {
-    const paint = new MeshBasicMaterial({ ...plain, color: colour, depthTest: false, depthWrite: false, transparent: true });
-    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const [w, tall] of [[0.6, thick], [thick, 0.6]] as const) {
-      const m = new Mesh(new BoxGeometry(w, tall, 0.001), paint);
-      m.position.set(x * (1 - (w > thick ? 0.25 : 0)), y * (1 - (tall > thick ? 0.25 : 0)), 0);
-      m.renderOrder = order;
-      finder.add(m);
-    }
+    const m = new Mesh(corners(thick), new MeshBasicMaterial({ ...plain, color: colour, depthTest: false, depthWrite: false, transparent: true, side: DoubleSide }));
+    m.renderOrder = order;
+    finder.add(m);
   }
   const all = new Group();
   all.add(pillar, ring, edge, arrow, finder);

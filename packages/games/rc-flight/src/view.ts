@@ -25,7 +25,7 @@ import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, 
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, SPRING_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import { createProgress } from './progress';
-import { easedFor, fulfilled, goalOf, nextMission, stepOf } from './story';
+import { easedFor, fulfilled, goalOf, nextMission } from './story';
 import { filled, storyTexts, type StoryTexts } from './story-texts';
 import { inStory, leftOf, stepLine, taskLine, type ButtonNames } from './story-words';
 import { MISSION_IDS } from './missions';
@@ -96,7 +96,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let wordsFailed = false;
   /** The last mission could not be written down. */
   let unsaved = false;
-  const words = () => (storyTexts.isLoaded(t.locale) ? storyTexts.get(t.locale) : null);
+  /** English where the own language could not be loaded. */
+  let wordsThere = storyTexts.isLoaded(t.locale);
+  const words = () => (wordsThere ? storyTexts.get(t.locale) : null);
   const names: ButtonNames = { take: t('load.take'), release: t('load.release'), rope: t('rope.down'), pour: t('device.pour') };
   let progressRead = false;
   const deskTexts = () => (progressRead ? words() : null);
@@ -110,6 +112,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       loading = false;
       progressRead = true;
       wordsFailed = loaded.status === 'rejected';
+      wordsThere = !wordsFailed;
       // On with the next one; done ones can still be chosen.
       if (progress.now().done.includes(setup.mission)) setup = { ...setup, mission: nextMission(progress.now()) };
       if (gone) return;
@@ -549,7 +552,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** The task of a mission: its number and distance, the time that is left, and what is to be done. */
   const renderTask = () => {
     const texts = inStory(state) && state.phase !== 'finished' ? words() : null;
-    const line = texts && inStory(state) ? taskLine(state, texts, names) : '';
+    const line = taskText();
     taskEl.hidden = !line;
     stage.classList.toggle('has-task', texts !== null);
     if (!texts || !inStory(state)) return;
@@ -690,10 +693,15 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const than = bestBefore === null ? t('finished.first') : t(time < bestBefore ? 'finished.faster' : 'finished.slower', { time: formatClock(bestBefore) });
     return [h('strong', { class: 'wp-rcf__time' }, t('finished.clock', { time: formatClock(time) })), h('br', {}), than, h('br', {})];
   };
+  /** What is to be done now, if this is a mission. */
+  const taskText = (): string => {
+    const texts = words();
+    return texts && inStory(state) && state.phase !== 'finished' ? taskLine(state, texts, names) : '';
+  };
   /** Which mission this is, before the start and in the pause. */
   const order = () => {
     const texts = words();
-    return texts && state.story ? h('p', { 'data-testid': 'order' }, h('strong', {}, texts.missions[state.story.id].title), ` · ${stepOf(state.story) && inStory(state) ? taskLine(state, texts, names) : ''}`) : null;
+    return texts && state.story ? h('p', { 'data-testid': 'order' }, h('strong', {}, texts.missions[state.story.id].title), ` · ${taskText()}`) : null;
   };
   const renderOverlay = () => {
     if (inMenu) return;
@@ -777,7 +785,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const texts = words();
     if (!texts || !inStory(state) || !before.story) return;
     if (state.story.step > before.story.step) {
-      announce(live, `${texts.say.stepDone} ${taskLine(state, texts, names)}`);
+      announce(live, `${texts.say.stepDone} ${taskText()}`);
       sinceSave = SAVE_EVERY;
     } else if (state.story.astray > 0 && before.story.astray === 0) announce(live, texts.say.astray);
   };
@@ -803,7 +811,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       renderer?.cut();
       lever = state.throttle;
     }
-    if (state.phase === 'flying' && before.phase === 'held') announce(live, t('announce.flying'));
+    if (state.phase === 'flying' && before.phase === 'held') announce(live, [t('announce.flying'), taskText()].filter(Boolean).join('. '));
     if (state.phase === 'tumble' && before.phase !== 'tumble' && state.lastCrash) announce(live, t(`crash.${state.lastCrash}`));
     if (state.landings > before.landings) announce(live, onTarget(state) ? t('announce.deck', { far: Math.round(offTarget(state)) }) : t('announce.landed'));
     if (state.figures.length > before.figures.length) {

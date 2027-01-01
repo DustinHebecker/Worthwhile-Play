@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { carryOf, ITEMS, liftOfPlane } from '../src/cargo';
-import { MISSION_IDS, missionOf, numberOf } from '../src/missions';
-import { clearance, floorAt } from '../src/place';
+import { MISSION_IDS, missionOf, near, numberOf } from '../src/missions';
+import { clearance, floorAt, overWater } from '../src/place';
 import { planeOf, planesAt } from '../src/planes';
 import { PLACES, type PlaceId } from '../src/rules';
 import { goalAt } from '../src/story';
+import { spotAt } from '../src/yard';
 
 describe.each(MISSION_IDS)('mission %s', (id) => {
   const m = missionOf(id);
@@ -59,4 +60,25 @@ it('the first ones teach one thing each: drop, set down, pick up, film', () => {
 it('every mission is flown by the test pilot at its place', () => {
   const places = [...new Set(MISSION_IDS.map((id) => missionOf(id).place.id))].sort();
   expect(places).toEqual(Object.keys(import.meta.glob('./story-*.slow.test.ts')).map((f) => /story-(\w+)/.exec(f)![1]).sort());
+});
+describe('a free spot near a point', () => {
+  const place = missionOf('parcel').place;
+  it('is the point itself where it is level, dry and open', () => {
+    const [x, y, z] = near(place, 20, 96, 7);
+    expect(near(place, x, y, 7)).toEqual([x, y, z]);
+  });
+  it('is the nearest one else, never in the water', () => {
+    // In the middle of the river.
+    const [wx, wy] = [0, 1, 2, 3, 4, 5].map((k) => [-20 + k * 8, 0] as const).find(([x, y]) => overWater(place, x, y, 999))!;
+    const p = near(place, wx, wy, 2);
+    expect(overWater(place, p[0], p[1], 999)).toBe(false);
+    const far = Math.hypot(p[0] - wx, p[1] - wy);
+    expect(far).toBeGreaterThan(1);
+    expect(far).toBeLessThanOrEqual(40);
+    // Nothing nearer: all around it at less than this distance there is no such spot.
+    for (let r = 0; r < far - 1.5; r += 1.5) for (let k = 0; k < 12; k++) expect(spotAt(place, wx + r * Math.cos(k), wy + r * Math.sin(k), 999, 2)).toBeNull();
+  });
+  it('is the point on its floor if there is none for forty metres', () => {
+    expect(near(missionOf('buoy').place, 300, 300, 3)).toEqual([300, 300, floorAt(missionOf('buoy').place, 300, 300, 999)]);
+  });
 });
