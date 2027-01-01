@@ -567,3 +567,11 @@ The owner: "Fang mit den nächsten Karten an. Bisher läuft alles flüssig bei m
   that are cut off, stick out or lie on each other; it was tried on faults put in on purpose. Found and mended: values parted from their units, words in cards broken anywhere (soft hyphens now, where browsers
   have no rules for hyphens).
 - **Arabic** runs from right to left; throttle lever, thumbs, pointer and aircraft keep their sides. Letter keys work on every layout through the shared `shortcutKey`.
+
+## 38. Help within reach while flying (2027-01-01)
+
+- **The owner**: the help should be changeable during the game, best by another button at the top beside the one for the view. Until now this went by the H key, by a button below the picture and in the pause; in full
+  screen on a phone only the pause was left.
+- **A fourth round button** between pause and view goes through the levels (steady, helped, manual; in stunt flying the last two). Its sign is a control stick above two dots: two filled for steady, one for helped, none for
+  manual, so that shape tells it and not colour. The new level is written beside the values for 3 s (`HELP_SECONDS`). It is remembered for the aircraft, as before.
+- On screens up to 32 rem wide the round buttons stand two by two; the values beside them get more room than before.

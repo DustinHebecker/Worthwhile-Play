@@ -238,7 +238,7 @@
 .wp-rcf__hud {
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
-  inset-inline: max(0.5rem, env(safe-area-inset-left)) 10.5rem;
+  inset-inline: max(0.5rem, env(safe-area-inset-left)) 13.6rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -266,12 +266,26 @@
   gap: 0.35rem;
 }
 .wp-rcf__icon {
+  display: grid;
+  place-items: center;
+  padding: 0;
   inline-size: 46px;
   block-size: 46px;
   border: 1px solid var(--wp-border);
   border-radius: 50%;
   background: color-mix(in srgb, var(--wp-surface) 85%, transparent);
   color: var(--wp-text);
+}
+/* On a phone held upright two by two, so that the values beside them have room. */
+@media (max-width: 32rem) {
+  .wp-rcf__hud {
+    inset-inline-end: 7rem;
+  }
+  .wp-rcf__icons {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    inline-size: calc(92px + 0.35rem);
+  }
 }
 /* Physical sides: thumbs do not change places with the language. */
 .wp-rcf__stick {
@@ -488,6 +502,11 @@
   font-weight: 600;
   text-align: center;
   pointer-events: none;
+}
+@media (max-width: 32rem) {
+  .wp-rcf__figure {
+    inset-block-start: max(22%, 7.4rem);
+  }
 }
 .wp-rcf__table {
   max-block-size: 11rem;

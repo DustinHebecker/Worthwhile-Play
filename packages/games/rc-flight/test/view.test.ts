@@ -6,7 +6,7 @@ import { FIGURES } from '../src/figures';
 import game from '../src/index';
 import type { FlightRenderer } from '../src/render3d';
 import { COUNTDOWN, newFlight, placeOf, type FlightState } from '../src/rules';
-import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
+import { BANNER_SECONDS, createRcFlight, formatClock, formatTime, HELP_SECONDS, RESUME_SECONDS, SAVE_EVERY } from '../src/view';
 import { aloft } from './fly';
 
 const mounted: GameInstance<FlightState>[] = [];
@@ -292,6 +292,24 @@ describe('controls', () => {
     expect(m.ctx.preferences.get('setup')).toMatchObject({ assists: { trainer: 'manual' }, stunt: 'helped' });
     m.key('keydown', 'h');
     expect(m.instance.serialize().assist).toBe('steady');
+  });
+  it('has a button for it over the picture, which shows how much help there is, and writes it out for a moment', () => {
+    const m = flying();
+    const icon = m.q('help-icon')!;
+    const dots = () => [...icon.querySelectorAll('circle')].slice(1).filter((c) => c.getAttribute('fill')).length;
+    expect([icon.hidden, icon.getAttribute('aria-label'), dots(), m.q('hud-help')!.hidden]).toEqual([false, 'Help: Steady', 2, true]);
+    icon.click();
+    expect(m.instance.serialize()).toMatchObject({ phase: 'flying', assist: 'helped' });
+    m.frames(2);
+    expect([icon.getAttribute('aria-label'), dots(), m.q('hud-help')!.hidden, m.q('hud-help')!.textContent]).toEqual(['Help: Helped', 1, false, 'Help: Helped']);
+    m.frames(HELP_SECONDS * 60 + 30);
+    expect(m.q('hud-help')!.hidden).toBe(true);
+    icon.click();
+    m.frames(2);
+    expect([dots(), m.q('hud-help')!.textContent]).toEqual([0, 'Help: Manual']);
+    // In the pause the panel offers it.
+    m.key('keydown', 'p');
+    expect(icon.hidden).toBe(true);
   });
   it('changes and remembers the view', () => {
     const m = flying();
