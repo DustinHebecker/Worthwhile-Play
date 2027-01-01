@@ -25,6 +25,8 @@ import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from '.
 import { aheadOf, flyRotor, leverFor, rotorWish } from './rotor';
 import { airAt, TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { yardOf, type Fire } from './yard';
+import { MISSION_IDS, missionOf, type MissionId } from './missions';
+import { beginStory, fulfilled, given, isStory, stepOf, storyAfter, wanted, type Story } from './story';
 
 export const STATE_VERSION = 6;
 export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle } as const satisfies Readonly<Record<string, PlaceDef>>;
@@ -32,7 +34,7 @@ export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
 
-export const MODES = ['free', 'timed', 'race', 'stunt'] as const;
+export const MODES = ['story', 'free', 'timed', 'race', 'stunt'] as const;
 export type Mode = (typeof MODES)[number];
 /**
  * ready: in the pilot's hand, waiting for the player. held: thrown after `timer` ticks. flying. tumble: after a crash, for
@@ -104,6 +106,8 @@ export interface FlightState extends Flyer {
   readonly items: readonly Item[];
   readonly hoist: Hoist;
   readonly heat: readonly number[];
+  /** Only in the story: which mission, and how far it is. */
+  readonly story?: Story;
 }
 
 /** A stunt flight lasts two minutes. */
@@ -138,19 +142,32 @@ export interface FlightOptions {
   /** Free flight only: all others are flown by day in the place's own weather, so that they can be compared. */
   readonly time?: Time;
   readonly weather?: Weather;
+  /** Story only: it brings its own place, light, weather and aircraft. `ease`: with more time. */
+  readonly mission?: MissionId;
+  readonly ease?: boolean;
 }
-export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'trainer', assist = 'steady', skill = 'medium', rivals = 3, time = 'day', weather = 'clear' }: FlightOptions): FlightState {
-  const { p, h } = placeOf(place).start;
+/** The place of a flight: in the story with what the mission adds to it. */
+export const siteOf = (s: Pick<FlightState, 'place' | 'story'>): PlaceDef => (s.story ? missionOf(s.story.id).place : placeOf(s.place));
+const startOf = (s: Pick<FlightState, 'place' | 'story'>): Spot => (s.story && missionOf(s.story.id).start) || siteOf(s).start;
+
+export function newFlight(o: FlightOptions): FlightState {
+  const { seed, mode = 'free', assist = 'steady', skill = 'medium', rivals = 3 } = o;
+  const mission = mode === 'story' ? missionOf(o.mission ?? MISSION_IDS[0]) : null;
+  const place = mission ? (mission.place.id as PlaceId) : (o.place ?? 'bridges');
+  const asked = o.plane ?? 'trainer';
+  const plane = mission && !mission.planes.includes(asked) ? mission.planes[0]! : asked;
+  const story = mission ? { story: beginStory(mission.id as MissionId, o.ease) } : {};
+  const { p, h } = startOf({ place, ...story });
   const rng = createRng(seed >>> 0);
   // Side by side: the player second from the left.
   const slots = [1, -1, -2];
-  const free = mode === 'free';
-  const yard = yardFor(mode, place);
+  const yard = mission ?? yardFor(mode, place);
   // The crane helicopter starts with its winch.
-  const pod = free && plane === 'crane' ? yard.items.findIndex((i) => i.kind === 'winch') : -1;
+  const pod = mode === 'free' && plane === 'crane' ? yard.items.findIndex((i) => i.kind === 'winch') : -1;
   const items = yard.items.map((i, k) => (k === pod ? { ...i, at: 'hung' as const } : i));
   const spec = withGearOf(planeOf(plane), items[pod]?.kind ?? null);
-  return {
+  const free = mode === 'free';
+  const s: FlightState = {
     ...waiting(p, h),
     self: assist === 'steady',
     v: STATE_VERSION,
@@ -167,19 +184,21 @@ export function newFlight({ seed, place = 'bridges', mode = 'free', plane = 'tra
     rivals: mode === 'race' ? slots.slice(0, rivals).map((k) => ({ ...waiting([p[0] - Math.sin(h) * k * APART, p[1] + Math.cos(h) * k * APART, p[2]], h), side: (rng.next() - 0.5) * 1.6 })) : [],
     figures: [],
     trace: NO_TRACE,
-    time: free ? time : 'day',
-    weather: free ? weather : 'clear',
+    time: mission?.time ?? (free ? (o.time ?? 'day') : 'day'),
+    weather: mission?.weather ?? (free ? (o.weather ?? 'clear') : 'clear'),
     items,
     hoist: hangs(standing(p, h), { ...NO_HOIST, pod, rope: ropeWanted(spec, NO_HOIST, items[pod]?.kind ?? null) }),
-    heat: yard.fires.map(() => 1)
+    heat: yard.fires.map(() => 1),
+    ...story
   };
+  return s.story ? { ...s, ...given(s, wanted(stepOf(s.story), items)) } : s;
 }
 
 const NOTHING: ReturnType<typeof yardOf> = { items: [], ring: null, fires: [] };
 /** What stands about in a flight: only in free flight there is something to practise with. */
 const yardFor = (mode: Mode, place: PlaceId): ReturnType<typeof yardOf> => (mode === 'free' ? yardOf(placeOf(place)) : NOTHING);
 export const ringOf = (s: Pick<FlightState, 'mode' | 'place'>): ReturnType<typeof yardOf>['ring'] => yardFor(s.mode, s.place).ring;
-export const firesOf = (s: Pick<FlightState, 'mode' | 'place' | 'heat'>): readonly Fire[] => yardFor(s.mode, s.place).fires.slice(0, s.heat.length);
+export const firesOf = (s: Pick<FlightState, 'mode' | 'place' | 'heat' | 'story'>): readonly Fire[] => (s.story ? missionOf(s.story.id) : yardFor(s.mode, s.place)).fires.slice(0, s.heat.length);
 /** With the tank in its frame the crane helicopter is one that fetches water. */
 const withGearOf = (spec: PlaneSpec, pod: ItemKind | null): PlaneSpec => (pod === 'tank' && !spec.tank ? { ...spec, tank: true } : spec);
 export const podOf = (s: Pick<FlightState, 'items' | 'hoist'>): ItemKind | null => s.items[s.hoist.pod]?.kind ?? null;
@@ -275,11 +294,13 @@ interface World {
   readonly clock: number;
   readonly course: readonly Gate[];
   readonly weather: Weather;
+  /** Where one starts from when there is nowhere else. */
+  readonly start: Spot;
 }
-const worldOf = (s: FlightState): World => ({ place: placeOf(s.place), spec: specOf(s), seed: s.seed, clock: s.clock, weather: s.weather, course: hasCourse(s) ? placeOf(s.place).course : [] });
+const worldOf = (s: FlightState): World => ({ place: siteOf(s), start: startOf(s), spec: specOf(s), seed: s.seed, clock: s.clock, weather: s.weather, course: hasCourse(s) ? siteOf(s).course : [] });
 
 function setBack<F extends Flyer>(f: F, w: World): F {
-  let spot = (f.since < SOON ? undefined : f.spots[0]) ?? w.place.start;
+  let spot = (f.since < SOON ? undefined : f.spots[0]) ?? w.start;
   // Twice in trouble before the same gate: go on half-way to it.
   if (f.stumbles >= 2 && f.gates.length < w.course.length) {
     const line = courseLine(w.place);
@@ -287,7 +308,7 @@ function setBack<F extends Flyer>(f: F, w: World): F {
     const [p, q] = [line[i]!, line[i + 1]!];
     spot = { p, h: Math.atan2(q[1] - p[1], q[0] - p[0]) };
   }
-  spot = [0, 4, 8, 12, 16, 20].map((up) => ({ p: add(spot.p, [0, 0, up]), h: spot.h })).find((o, i) => keepsClear(w, o) && (i === 0 || clearance(w.place, o.p) > 2)) ?? w.place.start;
+  spot = [0, 4, 8, 12, 16, 20].map((up) => ({ p: add(spot.p, [0, 0, up]), h: spot.h })).find((o, i) => keepsClear(w, o) && (i === 0 || clearance(w.place, o.p) > 2)) ?? w.start;
   return { ...f, phase: 'held', timer: HOLD, body: standing(spot.p, spot.h), ground: false, spots: [], returning: false, on: false, tilt: 0, ...LEGS_DOWN };
 }
 /** Seconds after being thrown again in which nothing that moves may come near. */
@@ -406,7 +427,7 @@ export function deviceOf(s: Pick<FlightState, 'plane' | 'on' | 'load' | 'ground'
 /** What moves on the aircraft and how hard its motor pulls, for the picture and the sound. */
 export function surfacesOf(s: FlightState, sticks: Sticks): Surfaces {
   const spec = specOf(s);
-  const place = placeOf(s.place);
+  const place = siteOf(s);
   const wind = airAt(place, s.weather, s.body.p, s.clock * DT, s.seed);
   if (spec.rotor) return rotorWish(spec, s.body, sticks, s.assist, s.ground ? [0, 0, 0] : wind, heightOf(s), s.ground);
   return s.tilt > 0 ? hovering(spec, s.body, sticks, s.tilt, s.on, wind, s.body.p[2] - floorAt(place, ...s.body.p), s.ground) : assisted(spec, s.body, sticks, s.assist, wind);
@@ -416,16 +437,16 @@ export const gearOf = (s: Pick<FlightState, 'plane' | 'gear' | 'ground' | 'phase
 /** That button is pressed: from now on the player works it. */
 export const withGear = (s: FlightState): FlightState => (gearOf(s) ? { ...s, gear: !s.gear, self: false } : s);
 /** It lies on its belly: no landing that counts. */
-export const lying = (s: FlightState): boolean => s.ground && onBelly(s, planeOf(s.plane)) && !overWater(placeOf(s.place), ...s.body.p);
+export const lying = (s: FlightState): boolean => s.ground && onBelly(s, planeOf(s.plane)) && !overWater(siteOf(s), ...s.body.p);
 /** The button is pressed. */
 export const switched = (s: FlightState): FlightState => (deviceOf(s) ? { ...s, on: !s.on } : s);
 
 /** What the button for loads does now: take what is in reach, or let go of what is carried. */
-export const loadButton = (s: FlightState): 'take' | 'release' | null => (s.phase === 'flying' ? grabOf(specOf(s), s.body, s.ground, s.hoist, s.items, placeOf(s.place)) : null);
+export const loadButton = (s: FlightState): 'take' | 'release' | null => (s.phase === 'flying' ? grabOf(specOf(s), s.body, s.ground, s.hoist, s.items, siteOf(s)) : null);
 /** That button is pressed. */
 export function withLoad(s: FlightState): FlightState {
   if (!loadButton(s)) return s;
-  const next = grabbed(specOf(s), s.body, s.ground, s.hoist, s.items, placeOf(s.place));
+  const next = grabbed(specOf(s), s.body, s.ground, s.hoist, s.items, siteOf(s));
   return { ...s, ...next };
 }
 /** What the button for the winch does now, if there is a winch. */
@@ -446,6 +467,8 @@ const POUR_HIGH = 22;
 const DOUSE = 0.7;
 const RELIGHT = 20;
 function fireAfter(s: FlightState, heat: number, fire: Fire): number {
+  // Only the bowl for practice is lit again.
+  if (heat <= 0 && s.mode !== 'free') return heat;
   if (heat <= 0) return heat + DT / RELIGHT >= 0 ? 1 : heat + DT / RELIGHT;
   const { p, v } = s.body;
   const high = p[2] - fire.p[2];
@@ -459,7 +482,7 @@ function fireAfter(s: FlightState, heat: number, fire: Fire): number {
 }
 /** Rope, loads and fires after the aircraft has moved. */
 function carrying(before: FlightState, s: FlightState): FlightState {
-  const place = placeOf(s.place);
+  const place = siteOf(s);
   const spec = specOf(s);
   const seconds = s.clock * DT;
   const wind = (p: Vec3): Vec3 => airAt(place, s.weather, p, seconds, s.seed);
@@ -523,7 +546,14 @@ export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
     rivals: moveRivals(s, w)
   });
   if (w.course.length && next.gates.length === w.course.length) return { ...next, phase: 'finished', timer: 0 };
+  if (next.story) return telling(next, next.story);
   return s.mode === 'stunt' ? showing(s, next) : next;
+}
+
+/** The story: has the step been fulfilled, and is anything to be handed to the aircraft? */
+function telling(s: FlightState, now: Story): FlightState {
+  const { story, over, change } = storyAfter(now, s, siteOf(s));
+  return { ...s, ...change, story, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
 }
 
 /** Stunt flying: recognise figures; a mishap only ends the figure under way. */
@@ -532,7 +562,7 @@ function showing(before: FlightState, s: FlightState): FlightState {
   // Whatever is flown from here on is measured from this height and heading.
   if (before.phase !== 'flying' || s.phase !== 'flying') trace = { ...NO_TRACE, z: s.body.p[2], h: headingOf(axesOf(s.body.q)) };
   else {
-    const place = placeOf(s.place);
+    const place = siteOf(s);
     const r = follow(trace, { from: before.body.p, body: s.body, height: heightOf(s), ground: s.ground, passages: place.passages });
     trace = r.trace;
     const touched = s.landings > before.landings && onTarget(s) ? landed(offTarget(s)) : null;
@@ -544,22 +574,22 @@ function showing(before: FlightState, s: FlightState): FlightState {
 const stick = (v: number): number => (Number.isFinite(v) ? clamp(v, -1, 1) : 0);
 
 /** The next gate of a timed flight, if any. */
-export const nextGate = (s: FlightState): Gate | undefined => (hasCourse(s) ? placeOf(s.place).course[s.gates.length] : undefined);
-export const hasFinished = (s: FlightState): boolean => hasCourse(s) && s.gates.length === placeOf(s.place).course.length;
+export const nextGate = (s: FlightState): Gate | undefined => (hasCourse(s) ? siteOf(s).course[s.gates.length] : undefined);
+export const hasFinished = (s: FlightState): boolean => hasCourse(s) && s.gates.length === siteOf(s).course.length;
 /** Time of a finished timed flight, ticks. */
 export const timeOf = (s: FlightState): number => s.gates[s.gates.length - 1] ?? 0;
 
 /** Distance from the middle of the rings to land in, m, if the place has any. */
-export const offTarget = (s: Pick<FlightState, 'place' | 'body'>): number => {
-  const { target } = placeOf(s.place);
+export const offTarget = (s: Pick<FlightState, 'place' | 'body' | 'story'>): number => {
+  const { target } = siteOf(s);
   return target ? length(sub(s.body.p, target)) : Infinity;
 };
 /** On the deck with the rings? */
-export const onTarget = (s: FlightState): boolean => s.ground && Math.abs(s.body.p[2] - (placeOf(s.place).target?.[2] ?? Infinity)) < 1;
+export const onTarget = (s: FlightState): boolean => s.ground && Math.abs(s.body.p[2] - (siteOf(s).target?.[2] ?? Infinity)) < 1;
 
 /** Everybody's place in a race, first to last: 0 is the player, 1 … the computer pilots. */
 export function ranking(s: FlightState): number[] {
-  const { course } = placeOf(s.place);
+  const { course } = siteOf(s);
   const all: readonly Flyer[] = [s, ...s.rivals];
   const left = (f: Flyer): number => {
     const g = course[f.gates.length];
@@ -601,7 +631,7 @@ export function migrateState(state: unknown, from: number): FlightState | undefi
 }
 
 /** Height above ground or water below the wheels, m. */
-export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), ...s.body.p) - (planeOf(s.plane).stands ?? GEAR));
+export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(siteOf(s), ...s.body.p) - (planeOf(s.plane).stands ?? GEAR));
 
 const isNum = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v.length === n && v.every((c) => isNum(c, max));
@@ -641,8 +671,15 @@ export function isValidState(value: unknown): value is FlightState {
   if (!Array.isArray(rivals) || (mode === 'race' ? !isInt(rivals.length, 1, RIVAL_COUNTS.length) : rivals.length > 0)) return false;
   if (!rivals.every((r) => isRecord(r) && isNum(r.side, 3) && r.phase !== 'finished' && isFlyer(r, place, value.clock as number, course))) return false;
   if (!isArrayOf(figures, isFigure) || figures.length > (mode === 'stunt' ? 2000 : 0)) return false;
-  if (!isOneOf(value.time, TIMES) || !isOneOf(value.weather, WEATHERS) || (mode !== 'free' && (value.time !== 'day' || value.weather !== 'clear'))) return false;
+  if (!isOneOf(value.time, TIMES) || !isOneOf(value.weather, WEATHERS) || (mode !== 'free' && mode !== 'story' && (value.time !== 'day' || value.weather !== 'clear'))) return false;
   if (!isItems(value.items) || !isHoist(value.hoist, value.items)) return false;
   if (!isArrayOf(value.heat, (n): n is number => isNum(n, 1)) || value.heat.length > MOST_FIRES) return false;
-  return isTrace(value.trace);
+  if (!isTrace(value.trace)) return false;
+  if ((mode === 'story') !== (value.story !== undefined)) return false;
+  if (value.story === undefined) return true;
+  if (!isStory(value.story)) return false;
+  const mission = missionOf(value.story.id);
+  // What a mission brings cannot differ from it, and one that is over is not flown on.
+  const same = mission.place.id === value.place && mission.time === value.time && mission.weather === value.weather && mission.planes.includes(value.plane);
+  return same && value.items.length === mission.items.length && value.items.every((i, k) => i.kind === mission.items[k]!.kind) && value.heat.length === mission.fires.length && (value.phase === 'finished' || !(fulfilled(value.story) || value.story.out));
 }
