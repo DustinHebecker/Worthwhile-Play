@@ -388,8 +388,15 @@ export interface UserDeckSource {
   get(id: string): unknown;
 }
 
+/**
+ * Longest value the host remembers, in characters of JSON; a longer one is not stored and the value before it stays. Enough for best times and
+ * statistics, which a game still has to bound. What a player makes (maps, decks) belongs into the library.
+ */
+export const PREFERENCE_MAX_LENGTH = 20_000;
+
 export interface GamePreferences {
   get(key: string): unknown;
+  /** Values longer than `PREFERENCE_MAX_LENGTH` are not remembered. */
   set(key: string, value: unknown): void;
 }
 
