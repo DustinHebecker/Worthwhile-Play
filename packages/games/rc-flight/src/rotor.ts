@@ -19,6 +19,8 @@ export function aheadOf(b: Pick<Body, 'q'>): Vec3 {
   const long = Math.hypot(x, y);
   return long < 1e-6 ? [1, 0, 0] : [x / long, y / long, 0];
 }
+/** How fast that direction turns, to the left positive, rad/s, for a turning `o` of the aircraft with its upper side towards `u`. */
+const turning = (o: Vec3, u: Vec3): number => (o[2] + dot(o, u)) / Math.max(0.2, 1 + u[2]);
 /** Air that slows any movement a little, also at walking pace, 1/s. */
 const DAMP = 0.16;
 /** Air streams through the turning rotor: it climbs and falls more slowly than it flies ahead, 1/s. */
@@ -95,7 +97,7 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
     sideways = roll * lean * (1 - follow) - follow * (r.firm * aside);
   }
   // Going round takes a pull to the inside.
-  sideways += b.w[2] * along * follow;
+  sideways -= turning(add(add(scale(f, b.w[0]), l, -b.w[1]), u, -b.w[2]), u) * along * follow;
   // Close to the floor it sinks gently.
   const climb = Math.max(climbFor(s, sticks.throttle), -(0.5 + 0.7 * Math.max(0, high)), ground ? -Infinity : Math.min(r.climb, least));
   const rise = clamp(3 * (climb - b.v[2]), -6, 7);
@@ -103,8 +105,9 @@ export function rotorWish(s: PlaneSpec, b: Body, sticks: Sticks, level: Assist, 
   const most = Math.hypot(push, sideways) / (lean * 1.15 * Math.min(1, (G + rise) / G));
   if (most > 1) [push, sideways] = [push / most, sideways / most];
   const up = unit(add(add([0, 0, G + rise], ahead, push), right, sideways));
-  // Lean over to where the lift is wanted, and go round the upright.
-  const over = add(scale(cross(u, up), 5.5), [0, 0, -round]);
+  // Lean over to where the lift is wanted, and go round the upright. Leaning alone must not change where it points: far over it would, so that is taken back.
+  const tip = scale(cross(u, up), 5.5);
+  const over = add(tip, [0, 0, 1], -round - tip[2] / Math.max(0.2, 1 + u[2]));
   const flow = Math.min(1, (length(rel) / s.cruise) ** 2);
   const slip = length(rel) > 1 ? Math.asin(clamp(dot(rel, l) / length(rel), -1, 1)) : 0;
   const throttle = ground && climb <= 0 ? 0 : clamp(((G + rise + air * rel[2]) / Math.max(0.35, u[2]) + INFLOW * dot(rel, u)) / s.thrust, 0, 1);

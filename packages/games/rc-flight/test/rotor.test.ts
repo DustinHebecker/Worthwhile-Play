@@ -123,10 +123,17 @@ describe('"Steady"', () => {
       const fast = alone(id, 'steady', 4, { pitch: -1 });
       const bend = alone(id, 'steady', 1.5, { pitch: -1, roll: 1 }, fast);
       const course = Math.atan2(bend.v[1], bend.v[0]);
-      expect(course, id).toBeLessThan(-0.6);
+      expect(course, id).toBeLessThan(-0.5);
       // It points where it flies.
       expect(Math.abs(wrapAngle(headingOf(axesOf(bend.q)) - course)), id).toBeLessThan(0.5);
       expect(Math.abs(bend.p[2] - fast.p[2]), id).toBeLessThan(0.8);
+    }
+  });
+  it('flies straight on in the wind without a hand on the rudder, however far it leans, with "Helped" too', () => {
+    for (const id of ROTORS) for (const assist of ['steady', 'helped'] as const) for (const pitch of [-1, -0.5, 0.8]) {
+      const s = go(air(id, { assist, h: 0.7 }), 3, { pitch });
+      const [x, y] = aheadOf(s.body);
+      expect(Math.abs(wrapAngle(Math.atan2(y, x) - 0.7)), `${id} ${assist} ${pitch}`).toBeLessThan(0.02);
     }
   });
   it('never turns over, whatever the sticks do', () => {

@@ -491,7 +491,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         fov = fresh ? zoom : camera.fov + (zoom - camera.fov) * Math.min(1, dt * 2.5);
         look.copy(at);
       } else if (mode === 'board') {
-        eye.copy(at).addScaledVector(nose, spec.long * 0.02).add(goal.copy(over).multiplyScalar(spec.rotor ? 0.1 : 0.24));
+        // Below a rotor the view is from the nose, else the mast would stand in it.
+        if (spec.rotor) eye.copy(at).add(goal.set(f[0], f[2], -f[1]).multiplyScalar(spec.long * 0.52));
+        else eye.copy(at).addScaledVector(nose, spec.long * 0.02).add(goal.copy(over).multiplyScalar(0.24));
         look.copy(eye).addScaledVector(nose, 5);
         // The horizon rolls with the aircraft unless calm pictures are wanted.
         if (!calm || Math.abs(nose.y) > 0.95) upward.copy(over);

@@ -119,6 +119,32 @@ test('an aircraft stops in the air by its button and still hovers after a reload
   expect(await flight(page)).toEqual(paused);
 });
 
+test('a helicopter stands in the air, flies ahead with the arrow up, and is where it was after a reload', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  await id(page, 'menu-planes').click();
+  await id(page, 'choose-rotors').locator('input[value="seacopter"]').check();
+  await id(page, 'menu-back').click();
+  await id(page, 'start').click();
+  await expect(id(page, 'throw').or(id(page, 'countdown'))).toBeVisible();
+  if (await id(page, 'throw').isVisible()) await id(page, 'throw').click();
+  await expect(id(page, 'hud-throttle')).toHaveText(/holds its height/);
+  await id(page, 'stage').focus();
+  await page.keyboard.down('ArrowUp');
+  // Faster than walking: it has left its place.
+  await expect(id(page, 'hud-speed')).toHaveText(/^([89]|[1-9]\d) km\/h/, SLOW);
+  await page.keyboard.up('ArrowUp');
+  await id(page, 'stage').press('p');
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  expect(paused).toMatchObject({ plane: 'seacopter', mishaps: 0 });
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'continue-flight')).toBeVisible();
+  expect((await flight(page))?.body).toEqual(paused?.body);
+});
+
 test('the button to start stays in view however long the menu is, and hides nothing chosen', async ({ page }) => {
   await page.goto('/games/rc-flight');
   await expect(id(page, 'start')).toBeInViewport({ ratio: 1 });
