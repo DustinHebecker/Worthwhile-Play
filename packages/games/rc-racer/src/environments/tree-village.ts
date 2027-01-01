@@ -11,6 +11,9 @@ import { baskets, disc, footbridge, hut, ladder, lanterns, longhouse, person, pl
 export const [SQUARE, GREAT, LOOKOUT] = [5, 5.6, 6.3] as const;
 export const TERRACES = [5.05, 3.85, 2.45] as const;
 
+/** Where the hoist goes up and down: right of the ramp, where everybody who drives up sees it. */
+export const HOIST = [87.8, 15.6] as const;
+
 const WOOD = { colour: 0x8a6844, look: 'wood' } as const;
 const box = (x: number, y: number, z: number, w: number, d: number, h: number, colour = 0x8a6844, look: Prop['look'] = 'wood', rot = 0): Prop => ({ shape: 'box', x, y, z, w, d, h, colour, look, rot });
 const round = (x: number, y: number, z: number, w: number, h: number, colour: number, look: Prop['look'] = 'wood'): Prop => ({ shape: 'cylinder', x, y, z, w, d: w, h, colour, look });
@@ -70,12 +73,12 @@ const ON_SQUARE: readonly Prop[] = [
   ...[[78.3, 17.5], [80.5, 18.3]].map(([x, y]) => pole(x as number, y as number, SQUARE, 1.2, 0.1)), { shape: 'hammock', x: 79.4, y: 17.9, z: SQUARE, w: 2.3, d: 0.8, h: 1.1, colour: 0xb4405a, rot: 0.35 },
   ...planter(82.5, 20, SQUARE, 1.1), ...planter(83.6, 34, SQUARE, 1.75), ...baskets(82.1, 30.1, SQUARE, 2, 0.1, 0.6),
   ...rainBarrel(78.7, 23.7, SQUARE, [79.2, 22.9]),
-  person(83.2, 22.4, SQUARE, -0.4, 1.06, 0xe0632f), person(83.4, 35.3, SQUARE, 0.5, 0.72, 0xf2c230), person(74.6, 17.3, SQUARE, -Math.PI / 2, 1.08, 0x5f8f4a),
+  person(83.2, 22.4, SQUARE, -0.4, 1.06, 0xe0632f), person(83.4, 35.3, SQUARE, 0.5, 0.72, 0xf2c230), person(HOIST[0], HOIST[1] + 2.7, SQUARE, -Math.PI / 2, 1.08, 0x5f8f4a),
   { shape: 'parrot', x: 79.6, y: 21.6, z: SQUARE + 2.85, w: 0.4, d: 0.3, h: 0.62, colour: 0xd23c3c, rot: -0.8 },
-  // The hoist: two posts at the edge of the square, an arm with its wheel, a crank.
-  ...[73.9, 75.3].flatMap((x) => [pole(x, 16.4, SQUARE - 0.1, 3.1, 0.16), beam([x, 16.4, SQUARE + 1.9], [x, 14.7, SQUARE + 2.9], 0.1, 0.1, WOOD)]),
-  box(74.6, 15.5, SQUARE + 2.9, 1.7, 2, 0.1, 0x7a5c40), { shape: 'cylinder', axis: 'x', x: 74.6, y: 14.6, z: SQUARE + 2.5, w: 0.12, d: 0.5, h: 0.5, colour: 0x3b4046, look: 'metal' },
-  { shape: 'cylinder', axis: 'x', x: 74.6, y: 16.5, z: SQUARE + 0.7, w: 1.4, d: 0.26, h: 0.26, colour: 0x9a7a55, look: 'wood' }
+  // The hoist on a landing of its own: two posts, an arm with its wheel, a crank.
+  ...[-0.7, 0.7].flatMap((s) => [pole(HOIST[0] + s, HOIST[1] + 1.8, SQUARE - 0.1, 3.1, 0.16), beam([HOIST[0] + s, HOIST[1] + 1.8, SQUARE + 1.9], [HOIST[0] + s, HOIST[1] + 0.1, SQUARE + 2.9], 0.1, 0.1, WOOD)]),
+  box(HOIST[0], HOIST[1] + 0.9, SQUARE + 2.9, 1.7, 2, 0.1, 0x7a5c40), { shape: 'cylinder', axis: 'x', x: HOIST[0], y: HOIST[1], z: SQUARE + 2.5, w: 0.12, d: 0.5, h: 0.5, colour: 0x3b4046, look: 'metal' },
+  { shape: 'cylinder', axis: 'x', x: HOIST[0], y: HOIST[1] + 1.9, z: SQUARE + 0.7, w: 1.4, d: 0.26, h: 0.26, colour: 0x9a7a55, look: 'wood' }
 ];
 
 /** Round the great tree: a bench to work at, boxes of herbs, somebody who waves; the line baskets travel on, a walkway to the next giant. */
@@ -122,7 +125,7 @@ const ON_TERRACES: readonly Prop[] = (() => {
 
 /** All of it, with the platforms it stands on. `free`: where a post may stand. */
 export const village = (free: (x: number, y: number) => boolean): Prop[] => [
-  ...disc(77.6, 27.6, SQUARE, 23.6, free), ...meeting(), ...ON_SQUARE,
+  ...disc(77.6, 27.6, SQUARE, 23.6, free), ...disc(HOIST[0] + 0.1, HOIST[1] + 2.6, SQUARE, 3.4, free, 3), ...meeting(), ...ON_SQUARE,
   ...disc(57, 47.1, GREAT, 12.2, free), ...AT_GREAT,
   ...disc(37, 30.9, LOOKOUT, 13.2, free), ...AT_LOOKOUT,
   ...disc(24.9, 37.1, TERRACES[0], 8.4, free, 6), ...disc(16.6, 43.7, TERRACES[1], 9.8, free, 7), ...disc(11.2, 51.7, TERRACES[2], 7, free, 6),
@@ -134,13 +137,13 @@ const basket: readonly Prop[] = [{ shape: 'barrel', x: 0, y: 0, z: -0.95, w: 0.5
 /** The hoist and its counterweight, a basket between the square and the great tree, and somebody who rides down the line to the camp. */
 export const RIDES: readonly Ride[] = [
   {
-    from: [74.6, 14.6, -0.2], to: [74.6, 14.6, SQUARE - 0.1], period: 1080, rope: { at: 1.3, top: SQUARE + 2.9, colour: ROPE },
+    from: [...HOIST, -0.2], to: [...HOIST, SQUARE - 0.1], period: 1080, rope: { at: 1.3, top: SQUARE + 2.9, colour: ROPE },
     parts: [
       box(0, 0, -0.1, 1.5, 1.3, 0.1, 0xb08650, 'boards'), crate(-0.3, 0.1, 0, 0.55, 0xa47c52), crate(0.35, -0.2, 0, 0.45, 0x8f6a44), crate(-0.25, 0.1, 0.55, 0.36, 0xb98a50),
       ...[[-0.7, -0.6], [0.7, -0.6], [-0.7, 0.6], [0.7, 0.6]].map(([x, y]) => beam([x as number, y as number, 0], [0, 0, 1.3], 0.03, 0.03, { colour: ROPE, look: 'fabric' }))
     ]
   },
-  { from: [74.6, 15.75, SQUARE - 1.1], to: [74.6, 15.75, 0.2], period: 1080, rope: { at: 0.7, top: SQUARE + 2.9, colour: ROPE }, parts: [{ shape: 'sack', x: 0, y: 0, w: 0.6, d: 0.5, h: 0.75, colour: 0xd9c9a0, look: 'fabric' }] },
+  { from: [HOIST[0], HOIST[1] + 1, SQUARE - 1.1], to: [HOIST[0], HOIST[1] + 1, 0.2], period: 1080, rope: { at: 0.7, top: SQUARE + 2.9, colour: ROPE }, parts: [{ shape: 'sack', x: 0, y: 0, w: 0.6, d: 0.5, h: 0.75, colour: 0xd9c9a0, look: 'fabric' }] },
   { from: [67, 32.9, SQUARE + 2.78], to: [61.2, 43, GREAT + 2.28], period: 1500, phase: 0.3, parts: basket },
   { from: [38.2, 24.8, LOOKOUT + 2.18], to: [36.6, 17.9, 1.98], period: 1320, phase: 0.6, parts: [person(0, 0, -1.3, -1.85, 1, 0xf2c230, true), { shape: 'cylinder', x: 0, y: 0, z: -0.5, w: 0.03, d: 0.03, h: 0.5, colour: ROPE }] }
 ];

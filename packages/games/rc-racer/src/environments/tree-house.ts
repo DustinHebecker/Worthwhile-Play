@@ -2,7 +2,7 @@ import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
 import { beam, row } from './things';
 import type { Environment, Prop } from './types';
-import { COVERS, FIRES, GREAT, LOOKOUT, RIDES, SQUARE, TERRACES, village } from './tree-village';
+import { COVERS, FIRES, GREAT, HOIST, LOOKOUT, RIDES, SQUARE, TERRACES, village } from './tree-village';
 import { BARK, hut, ladder, PLANK, pole, ROPE } from './village';
 import { fromRoad, solidOf, strew, winding } from './wild';
 
@@ -83,8 +83,8 @@ const PLAN = layTrack({
     {
       // From the great tree over a bare log straight to the first terrace.
       instead: [10, 11],
-      corners: [[40.5, 39, 0], [30.5, 37.4, 0]],
-      widths: [[127, 1.9], [131.5, 1.4], [143, 1.4], [148, 2.4]],
+      corners: [[41, 39.4, 0], [30, 38.4, 0]],
+      widths: [[127, 1.9], [131.5, 1.7], [143, 1.7], [148, 2.4]],
       bridges: [[UP, DOWN - LOG, marks(DOWN - LOG, [...RISE, [138, 5.2], ...[...STEPS.slice(2), ...FOOT].map(([m, z]): [number, number] => [m - LOG, z])])]],
       open: [[119, 146, 0]],
       floors: [[UP, DOWN - LOG, 'floor']]
@@ -112,7 +112,8 @@ const free = (x: number, y: number): boolean => offGround(x, y) > 0.5 && off(x, 
 /** Giants: middle, thickness, height of the crown. The third has its platform, the others carry huts of their own. */
 const GIANTS = [[76, 27.6, 4.4, 12], [37, 29.4, 3.6, 13], [69.5, 42.5, 2.8, 11], [36.6, 59.4, 2.8, 11.5], [67, 21.5, 2.6, 10.5], [30.6, 42.8, 2.6, 11], [50.5, 34.5, 2.8, 11], [85, 51, 2.6, 11], [13, 36.6, 2.6, 10]] as const;
 const inGiant = (x: number, y: number, more = 1.2): boolean => GIANTS.some(([a, b, w]) => Math.hypot(a - x, b - y) < w / 2 + more) || Math.hypot(x - GIANT[0], y - GIANT[1]) < 4 || Math.hypot(x - OAK[0], y - OAK[1]) < 3.4;
-const open = (p: Prop): boolean => p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < D - 1 && !inGiant(p.x, p.y) && !(Math.abs(p.x - 35.5) < 5 && Math.abs(p.y - 16) < 3);
+/** Not in the giants, not in the camp, and nothing that hides the hoist from the ramp. */
+const open = (p: Prop): boolean => !(p.shape !== 'flower' && p.x > HOIST[0] - 4 && p.y > HOIST[1] - 6 && p.y < HOIST[1] + 2) && p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < D - 1 && !inGiant(p.x, p.y) && !(Math.abs(p.x - 35.5) < 5 && Math.abs(p.y - 16) < 3);
 /** A crown of leaves round the top of a giant, and lianas that hang from it. */
 const crown = (x: number, y: number, w: number, z: number, n: number): Prop[] => [
   ...Array.from({ length: n }, (_, i): Prop => {
