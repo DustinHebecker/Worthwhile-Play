@@ -110,7 +110,7 @@ export const ko: Catalogue = {
   'track.garden-6': '정원',
   'track.bathroom-4': '욕실',
   'track.building-site-5': '공사장',
-  'track.street-4': '거리',
+  'track.street-5': '거리',
   'track.attic-4': '다락방',
   'track.field-6': '들판',
   'track.factory-4': '공장',

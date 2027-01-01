@@ -110,7 +110,7 @@ export const fr: Catalogue = {
   'track.garden-6': 'Jardin',
   'track.bathroom-4': 'Salle de bains',
   'track.building-site-5': 'Chantier',
-  'track.street-4': 'Rue',
+  'track.street-5': 'Rue',
   'track.attic-4': 'Grenier',
   'track.field-6': 'Champ',
   'track.factory-4': 'Usine',

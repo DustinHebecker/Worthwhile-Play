@@ -203,9 +203,9 @@ describe('start menu', () => {
 
   it('a saved choice opens the menu again with it', () => {
     const { instance, q } = open();
-    instance.restore(newRace({ seed: 3, track: 'street-4', car: 'racer', laps: 8 }));
+    instance.restore(newRace({ seed: 3, track: 'street-5', car: 'racer', laps: 8 }));
     expect(q<HTMLElement>('menu')!.hidden).toBe(false);
-    expect(q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('street-4');
+    expect(q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('street-5');
     expect(q('menu-summary')!.textContent).toContain('Racer · 8 laps');
   });
 

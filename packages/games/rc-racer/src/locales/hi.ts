@@ -110,7 +110,7 @@ export const hi: Catalogue = {
   'track.garden-6': 'बगीचा',
   'track.bathroom-4': 'बाथरूम',
   'track.building-site-5': 'निर्माण स्थल',
-  'track.street-4': 'सड़क',
+  'track.street-5': 'सड़क',
   'track.attic-4': 'अटारी',
   'track.field-6': 'खेत',
   'track.factory-4': 'कारख़ाना',

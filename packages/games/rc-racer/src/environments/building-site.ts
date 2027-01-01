@@ -71,7 +71,7 @@ const PLAN = layTrack({
   leaps: [[43, 3, 0.5, 4], [254.5, 3, 0.55, 4]],
   ripples: [[52, 60, 0.045, 0.7], [218, 224, 0.045, 0.75], [292, 299, 0.045, 0.75]],
   dents: [[66, 0.7, 0.7, -0.14], [69, -0.6, 0.75, -0.14], [72, 0.5, 0.7, -0.13], [153, 0.6, 0.7, -0.13], [155.5, -0.5, 0.7, -0.13], [162, 0.6, 0.65, -0.13], [234, -0.6, 0.7, -0.14], [237, 0.5, 0.7, -0.13], [262, 0.8, 0.7, -0.13], [287, -0.8, 0.7, -0.14]],
-  bridges: [[UP, EDGE, [[mark(97), FLOOR], [mark(115), FLOOR], [mark(125.4), 1.8], [0.99, 2.02]]]],
+  bridges: [[UP, EDGE, [[mark(95.3), FLOOR], [mark(115), FLOOR], [mark(125.4), 1.8], [0.99, 2.02]]]],
   floors: [[14, 46, 'gravel'], [UP + 18, EDGE, 'floor'], [134, 139, 'mud'], [139, 149.6, 'floor'], [149.6, 157, 'mud'], [193, 200, 'floor'], [264, 290, 'sand']],
   movers: [
     // A load of bricks on the crane; a dumper that crosses on its way from the heap.
@@ -132,7 +132,7 @@ const AROUND: readonly Prop[] = [
   ...lining(PLAN, off, { from: 48, to: 62, side: 1, gap: 0.5, every: 2, make: () => ({ shape: 'pylon', w: 0.46, d: 0.46, h: 0.74, colour: 0xe8622a }) }),
   ...lining(PLAN, off, { from: 222, to: 232, side: 1, gap: 0.5, every: 2, make: () => ({ shape: 'pylon', w: 0.46, d: 0.46, h: 0.74, colour: 0xe8622a }) }),
   ...lining(PLAN, off, { from: 262, to: 288, side: 1, gap: 0.6, every: 3.2, make: (i, turn) => ({ shape: 'jersey', w: 1.9, d: 0.4, h: 0.5, colour: i % 3 ? 0xd6d2c6 : 0xd2553f, rot: turn + Math.PI / 2 }) }),
-  worker(36, 4.4, 0, 1.5), worker(52.6, 5, 0, 2.2, 0xe8d23a), worker(28, 11.4, 0, -1.8), worker(57, 55.4, 0, 2.4), worker(38, 56, 0, 1.3, 0xe8d23a), worker(18.4, 25.6, 0, -0.7),
+  worker(36, 4.4, 0, 1.5), worker(52.6, 5, 0, 2.2, 0xe8d23a), worker(28, 11.4, 0, -1.8), worker(53.4, 55, 0, 2.2), worker(38, 56, 0, 1.3, 0xe8d23a), worker(18.4, 25.6, 0, -0.7),
   ...strew(off, { at: [46, 33], rx: 44, ry: 31, n: 90, seed: 23, clear: 0.9, apart: 3.5, make: (r, i) => (i % 3 ? { shape: 'rock', w: 0.5 + r * 0.6, d: 0.45 + r * 0.5, h: 0.3 + r * 0.4, colour: 0x9a8f7c } : { shape: 'heap', w: 1.4 + r * 1.6, d: 1.2 + r, h: 0.6 + r * 0.6, colour: 0xa98b5c, look: 'earth' }) })
     .filter((p) => p.x > 1.5 && p.y > 1.5 && p.x < W - 1.5 && p.y < D - 1.5 && !(p.x > 55 && p.x < 78 && p.y > 29 && p.y < 48) && !(p.x > 17 && p.x < 38 && p.y > 30 && p.y < 48) && !(p.x > 7 && p.x < 32 && p.y < 15) && !(p.x > 22 && p.x < 56 && p.y > 48) && Math.hypot(p.x - CRANE[0], p.y - CRANE[1]) > 3)
 ];

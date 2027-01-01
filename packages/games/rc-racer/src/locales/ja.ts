@@ -110,7 +110,7 @@ export const ja: Catalogue = {
   'track.garden-6': '庭',
   'track.bathroom-4': 'お風呂場',
   'track.building-site-5': '工事現場',
-  'track.street-4': '道路',
+  'track.street-5': '道路',
   'track.attic-4': '屋根裏',
   'track.field-6': '畑',
   'track.factory-4': '工場',

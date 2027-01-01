@@ -110,7 +110,7 @@ export const ru: Catalogue = {
   'track.garden-6': 'Сад',
   'track.bathroom-4': 'Ванная',
   'track.building-site-5': 'Стройка',
-  'track.street-4': 'Улица',
+  'track.street-5': 'Улица',
   'track.attic-4': 'Чердак',
   'track.field-6': 'Поле',
   'track.factory-4': 'Завод',

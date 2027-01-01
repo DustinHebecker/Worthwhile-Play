@@ -110,7 +110,7 @@ export const ar: Catalogue = {
   'track.garden-6': 'الحديقة',
   'track.bathroom-4': 'الحمّام',
   'track.building-site-5': 'موقع البناء',
-  'track.street-4': 'الشارع',
+  'track.street-5': 'الشارع',
   'track.attic-4': 'العلّية',
   'track.field-6': 'الحقل',
   'track.factory-4': 'المصنع',

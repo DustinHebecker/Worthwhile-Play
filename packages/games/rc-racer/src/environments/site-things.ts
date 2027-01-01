@@ -40,6 +40,8 @@ export function shell(z: number): { readonly props: readonly Prop[]; readonly co
     { shape: 'heap', x: 63.9, y: 32.3, z, w: 2, d: 1.5, h: 0.8, colour: 0xc0a068, look: 'sand' },
     // A mixer.
     ...placed([...legs([-0.35, -0.3, 0.35, 0.3], 0.6, 0.07, { colour: STEEL, look: 'metal' }), { shape: 'barrel', x: 0, y: 0, z: 0.55, w: 0.85, d: 0.85, h: 0.9, colour: 0xe8622a }], [65.9, 32, z], 0.4),
+    // Props that hold the ceiling until it has set.
+    ...[67.9, 69.6, 72.8, 74.4].flatMap((x) => [32.4, 33.9, 38.1, 39.7].map((y): Prop => ({ shape: 'cylinder', x, y, z, w: 0.09, d: 0.09, h: 2.4, colour: 0xc8382e, look: 'metal' }))),
     worker(62.6, 40.2, z, -1.6), worker(65, 33.5, z, 2.6, 0xe8d23a), worker(58.9, 38.9, z, -0.6), worker(69.3, 32.6, z, 0.9)
   ];
   const top = z + 2.4;
@@ -49,8 +51,7 @@ export function shell(z: number): { readonly props: readonly Prop[]; readonly co
       rect: [half - 0.4, y0, x1, y1],
       clearance: top,
       props: [
-        box((half - 0.4 + x1) / 2, my, top, x1 - half + 0.4, y1 - y0, 0.26, CONCRETE),
-        ...[67.9, 69.6, 72.8, 74.4].flatMap((x) => [32.4, 34.2, 37.9, 39.7].map((y): Prop => ({ shape: 'cylinder', x, y, z, w: 0.09, d: 0.09, h: 2.4, colour: 0xc8382e, look: 'metal' })))
+        box((half - 0.4 + x1) / 2, my, top, x1 - half + 0.4, y1 - y0, 0.26, CONCRETE)
       ]
     }
   };

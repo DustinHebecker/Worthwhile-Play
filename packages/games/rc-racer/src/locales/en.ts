@@ -110,7 +110,7 @@ export const en = {
   'track.garden-6': 'Garden',
   'track.bathroom-4': 'Bathroom',
   'track.building-site-5': 'Building site',
-  'track.street-4': 'Street',
+  'track.street-5': 'Street',
   'track.attic-4': 'Attic',
   'track.field-6': 'Field',
   'track.factory-4': 'Factory',
