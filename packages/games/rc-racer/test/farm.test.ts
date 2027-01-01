@@ -138,6 +138,23 @@ describe('the maize field', () => {
   });
 });
 
+describe('a car that has come to a stand against something', () => {
+  it('with its foot down and its wheel straight it gets away by itself: in the nook of the barn\'s gate, at a bale beside the road', () => {
+    for (const [x, y, h] of [[45.77, 12.07, 0.75], [51.6, 9.01, 0.5]] as const) {
+      const t = trackById('field-6');
+      let r = started('field-6', { x, y, h, lap: 1, nextGate: t.gateSample.findIndex((k) => k > near('field-6', x, 10.2) + 5) });
+      let [far, still] = [0, 0];
+      for (let i = 0; i < 360; i++) {
+        r = step(r, { ...NO_INPUT, throttle: 1 });
+        far = Math.max(far, Math.hypot(me(r).x - x, me(r).y - y));
+        still = Math.hypot(me(r).vx, me(r).vy) < 0.4 && !me(r).out ? still + 1 : 0;
+        expect(still, `${x} ${y}`).toBeLessThan(240);
+      }
+      expect(far, `${x} ${y}`).toBeGreaterThan(2);
+    }
+  });
+});
+
 // Owner: "Die Abkürzung sind teilweise extrem, sodass man zu erhebliche Vorsprünge erhält."
 describe('the maize holds a car up', () => {
   const t = trackById('field-6');

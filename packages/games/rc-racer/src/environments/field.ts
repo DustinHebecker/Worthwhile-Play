@@ -99,11 +99,11 @@ const PLAN = layTrack({
   dents: [[114, 0.8, 0.7, -0.14], [117, -0.7, 0.75, -0.14], [120, 0.3, 0.7, -0.13], [152, 0.6, 0.6, -0.12], [155, -0.5, 0.65, -0.13], [200, -0.5, 0.7, -0.14], [203, 0.6, 0.7, -0.13], [291, 0.5, 0.7, -0.14], [331, -0.6, 0.7, -0.13]],
   bridges: [[301, 310, 0.3]],
   floors: [[18, 32.6, 'dust'], [32.6, 56, 'gravel'], [129.6, 137, 'gravel'], [148, 161, 'mud'], [196, 207, 'mud'], [301, 310, 'floor']],
-  obstacles: [[260, 1, 0.5], [265, -1, 0.5], [270, 0.9, 0.5]],
+  obstacles: [[251, 1.25, 0.5], [260, -1.25, 0.5], [269.5, 1.2, 0.5]],
   movers: [
-    // The harvester, up and down the stubble, its reel over the edge of the track; the fox before its earth.
+    // The harvester, up and down the stubble, its reel over the edge of the track; the fox beside the way into its earth.
     { path: [[58, 13.6], [84, 13.6]], period: 2400, parts: [{ back: 0, radius: 1.25 }, { back: 2, radius: 0.9 }, { back: 3.6, radius: 0.85 }] },
-    { path: [[61.6, 59.6], [61, 53]], period: 1260, parts: [{ back: 0, radius: 0.3 }] }
+    { path: [[57.9, 58], [57.9, 61]], period: 900, parts: [{ back: 0, radius: 0.3 }] }
   ],
   pads: [[9, 'turbo', 'rocket', 'oil'], [84, 'spikes', 'turbo', 'rocket'], [163, 'tape', 'spring', 'turbo'], [240, 'fan', 'oil', 'bumper'], [314, 'rocket', 'turbo', 'oil']],
   ways: [
@@ -181,7 +181,7 @@ const STUBBLE: readonly Prop[] = [
 ];
 /** What lies about the fox's mound: bushes, earth it has dug out, a cub that looks out. */
 const MOUND: readonly Prop[] = [
-  { shape: 'fox', x: BURROW[0] + 6.3, y: BURROW[1] + 1.9, w: 0.5, d: 0.24, h: 0.3, colour: 0xd0662c, rot: 0.5 },
+  { shape: 'fox', x: BURROW[0] + 6.3, y: BURROW[1] - 1.7, w: 0.5, d: 0.24, h: 0.3, colour: 0xd0662c, rot: -0.3 },
   ...[3, -3].map((s, i): Prop => ({ shape: 'bush', x: BURROW[0] + s, y: BURROW[1] + (i ? 4 : -4.4), w: 1.6, d: 1.3, h: 1, colour: 0x5a8a3c })),
   ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] + 6 + ((i * 5) % 7) * 0.24, y: BURROW[1] - 2.4 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
 ];
@@ -231,7 +231,7 @@ export const FIELD: Environment = {
     { kind: 'straw', count: 700, colour: 0xe0c070 },
     { kind: 'stone', count: 220, colour: 0x9a958a }
   ],
-  tracks: [{ ...PLAN, ...solidOf([...PROPS, EARTH].filter((p) => p.shape !== 'corn' && p.shape !== 'stubble' && p.shape !== 'fern' && p.shape !== 'hen' && p.shape !== 'fox'), off, 7, true) }],
+  tracks: [{ ...PLAN, slides: true, ...solidOf([...PROPS, EARTH].filter((p) => p.shape !== 'corn' && p.shape !== 'stubble' && p.shape !== 'fern' && p.shape !== 'hen' && p.shape !== 'fox'), off, 7, true) }],
   makeshift: {
     border: [],
     covers: [BARN_COVER, { rect: [BURROW[0] - 5.7, BURROW[1] - 2.6, BURROW[0] + 5.7, BURROW[1] + 2.6], clearance: 1.5, props: [EARTH] }],

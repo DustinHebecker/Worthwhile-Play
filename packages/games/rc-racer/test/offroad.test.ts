@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { autopilot, DEFAULT_SKILL } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { groundZ, waterDepth } from '../src/land';
-import { BESIDE, DEEP, slipsPast, walledOff, whereIs, wildGround } from '../src/mishap';
+import { BESIDE, DEEP, slidesOn, slipsPast, walledOff, whereIs, wildGround } from '../src/mishap';
 import type { CarBody } from '../src/physics';
 import { SURFACES, type CompiledTrack, type Segment, type Vec2 } from '../src/track';
 import { bridged, front, meadow, ON_BRIDGE, ROAD } from './meadow';
@@ -163,6 +163,51 @@ describe('past what stands in the way', () => {
     expect(go(12, 0, [nose, left]).dy).toBeCloseTo(-BY, 9);
     expect(go(12, 0, [nose, right]).dy).toBeCloseTo(BY, 9);
     expect(go(12, 0, [nose, right, left])).toEqual({ how: 'wedged', dx: 0, dy: 0, turn: 0 });
+  });
+
+  describe('on newer places: along whatever it leans against', () => {
+    const slide = (y: number, walls: readonly Segment[], h = 0, patch: Partial<CarBody> = {}) => {
+      const car = body({ x: 33, y, h, ...patch });
+      const how = slidesOn(t, car, R, walls, DT);
+      return { how, dx: car.x - 33, dy: car.y - y, turn: car.h - h };
+    };
+    const TURN = 1.5 * DT;
+
+    it('it slides to the side where the road goes on, and its nose comes round that way', () => {
+      // [where it stands, where the wall is, where it slides to, which way it turns]: beside the road on both sides, and on it.
+      for (const [y, wall, to, turn] of [[12, 0, -Math.PI / 2, -1], [8, 0, Math.PI / 2, 1], [12, 0.7, 0.7 - Math.PI / 2, -1], [8, -0.7, Math.PI / 2 - 0.7, 1], [ROAD, 0.3, 0.3 - Math.PI / 2, -1], [ROAD, -0.3, Math.PI / 2 - 0.3, 1]] as const) {
+        const r = slide(y, [before(33, y, wall)]);
+        expect(r.how, `${y} ${wall}`).toBe('past');
+        expect(r.dx).toBeCloseTo(Math.cos(to) * BY, 9);
+        expect(r.dy).toBeCloseTo(Math.sin(to) * BY, 9);
+        expect(r.turn).toBeCloseTo(turn * TURN, 9);
+      }
+      // Turned round it comes round, too: the wall is behind the road's back then.
+      expect(slide(12, [before(33, 12, Math.PI)], Math.PI).dy).toBeCloseTo(-BY, 9);
+      expect(slide(12, [before(33, 12, Math.PI)], Math.PI).turn).toBeCloseTo(TURN, 9);
+    });
+
+    it('only if something stops it before its nose, slanting or not', () => {
+      for (const wall of [1.2, -1.2]) expect(slide(12, [before(33, 12, wall)]).how, `${wall}`).toBe('past');
+      for (const wall of [1.3, -1.3, Math.PI]) expect(slide(12, [before(33, 12, wall)]).how, `${wall}`).toBeUndefined();
+      expect(slide(12, []).how).toBeUndefined();
+      expect(slide(12, [before(33, 12, 0, 0.035)]).how).toBe('past');
+      expect(slide(12, [before(33, 12, 0, 0.045)]).how).toBeUndefined();
+      expect(slide(12, [{ ax: 33.17, ay: 12.3, bx: 33.17, by: 14 }]).how).toBeUndefined();
+      expect(slide(12, [{ ax: 33.17, ay: 14, bx: 33.17, by: 12.3 }]).how).toBeUndefined();
+      expect(slide(12, [before(33, 12, 0)], 0, { vx: 0.39 }).how).toBe('past');
+      expect(slide(12, [before(33, 12, 0)], 0, { vx: 0.3, vy: 0.3 }).how).toBeUndefined();
+      expect(slide(ROAD + 5, [before(33, ROAD + 5, 0)]).how).toBeUndefined();
+    });
+
+    it('along what is straightest ahead of it; not where something else stands in its way', () => {
+      const [nose, side] = [before(33, 12, 0.2), before(33, 12, 1.1)];
+      for (const walls of [[nose, side], [side, nose]]) expect(slide(12, walls).dy).toBeCloseTo(-Math.cos(0.2) * BY, 9);
+      const wall = before(33, 12, 0);
+      expect(slide(12, [wall, before(33, 12, Math.PI / 2)]).how).toBe('past');
+      expect(slide(12, [wall, before(33, 12, 1.1 - Math.PI / 2)]).how).toBe('past');
+      for (const other of [-Math.PI / 2, 1 - Math.PI / 2]) expect(slide(12, [wall, before(33, 12, other)])).toEqual({ how: 'wedged', dx: 0, dy: 0, turn: 0 });
+    });
   });
 });
 

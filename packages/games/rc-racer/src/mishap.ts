@@ -228,6 +228,37 @@ export function slipsPast(track: CompiledTrack, car: CarBody, radius: number, wa
   return 'past';
 }
 
+/** What a car touches counts as before its nose up to this angle, and as in its way where it slides up to that one (cosines). */
+const BEFORE = 0.35;
+const IN_ITS_WAY = 0.5;
+/**
+ * The same on newer places (`slides`), on the road and beside it: whatever a slow car leans against with its foot down, however slanting, it
+ * slides along it, towards the road ahead, and its nose comes round to where it goes. `wedged`: something else is in its way there.
+ */
+export function slidesOn(track: CompiledTrack, car: CarBody, radius: number, walls: readonly Segment[], dt: number, part?: Window): 'past' | 'wedged' | undefined {
+  if (Math.hypot(car.vx, car.vy) > PINNED) return undefined;
+  const touching = walls.flatMap((w): Vec2[] => {
+    const [ex, ey] = [w.bx - w.ax, w.by - w.ay];
+    const t = Math.max(0, Math.min(1, ((car.x - w.ax) * ex + (car.y - w.ay) * ey) / (ex * ex + ey * ey || 1)));
+    const [dx, dy] = [w.ax + ex * t - car.x, w.ay + ey * t - car.y];
+    const d = Math.hypot(dx, dy);
+    return d < radius + 0.04 && d > 0 ? [[dx / d, dy / d]] : [];
+  });
+  const [fx, fy] = [Math.cos(car.h), Math.sin(car.h)];
+  const ahead = ([x, y]: Vec2): number => x * fx + y * fy;
+  const most = touching.reduce<Vec2 | undefined>((best, n) => (ahead(n) > (best ? ahead(best) : BEFORE) ? n : best), undefined);
+  if (!most || whereIs(track, car.x, car.y, part).place === 'lost') return undefined;
+  // Along it to the side where the road goes on.
+  const goal = track.centre[(besideAt(track, car.x, car.y, part).i + 12) % track.centre.length] as Vec2;
+  const side = most[0] * (goal[1] - car.y) - most[1] * (goal[0] - car.x) >= 0 ? 1 : -1;
+  const [sx, sy] = [-most[1] * side, most[0] * side];
+  if (touching.some(([x, y]) => x * sx + y * sy > IN_ITS_WAY)) return 'wedged';
+  car.x += sx * SLIP_BY * dt;
+  car.y += sy * SLIP_BY * dt;
+  car.h += (fx * sy - fy * sx >= 0 ? 1 : -1) * COMES_ROUND * dt;
+  return 'past';
+}
+
 /** Is there a house or a fence between a car and the nearest bit of its road? A computer driver is taken back from there: it does not know the way round. */
 export function walledOff(track: CompiledTrack, car: CarBody, part?: Window): boolean {
   if (!track.houses?.length) return false;

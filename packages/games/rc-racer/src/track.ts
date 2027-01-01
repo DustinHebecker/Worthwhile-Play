@@ -88,6 +88,8 @@ export interface TrackDef {
   readonly blocks?: readonly (readonly [number, number, number, number])[];
   /** How high each of the blocks is above the land, m: nothing for a road that runs above it (a hay loft over the wall below). Without it they stop everybody. */
   readonly tops?: readonly number[];
+  /** Whatever a slow car leans against, on the road as well, it slides along (places laid out since R33). */
+  readonly slides?: true;
   /** Other ways round: complete tracks that leave this one and come back to it (`layTrack` makes them). */
   readonly ways?: readonly TrackDef[];
   /**
@@ -304,6 +306,8 @@ export interface CompiledTrack {
   readonly ways: readonly CompiledWay[];
   /** Has the track any place where a car can come off it? */
   readonly risky: boolean;
+  /** See `TrackDef.slides`. */
+  readonly slides?: boolean;
   readonly floors: readonly (Stretch & { readonly surface: SurfaceId })[];
   /** By next gate: the part of a layered track a car can be on, and the walls there. Undefined: look everywhere. */
   readonly windows?: readonly { readonly samples: Window; readonly walls: readonly Segment[] }[];
@@ -741,6 +745,7 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     cutRight: centre.map(() => false),
     ways: [],
     risky: (def.open?.length ?? 0) + (def.pits?.length ?? 0) > 0,
+    slides: def.slides === true,
     floors: def.floors ?? [],
     ...(windows ? { windows } : {}),
     start: { x: c0[0] - t0[0] * back, y: c0[1] - t0[1] * back, dx: t0[0], dy: t0[1] },

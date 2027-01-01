@@ -342,7 +342,7 @@ export const GARDEN: Environment = {
     { kind: 'daisy', count: 80, colour: 0xf6f6f0 },
     { kind: 'stone', count: 200, colour: 0x9a958a }
   ],
-  tracks: [{ ...PLAN, ...solidOf(PROPS, off) }],
+  tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS, off) }],
   makeshift: {
     border: [],
     worn: true,
