@@ -173,7 +173,8 @@ const solidNear = (track: CompiledTrack, x: number, y: number, reach: number): b
 function roomBehind(track: CompiledTrack, car: CarBody, spec: CarSpec, part: Window | undefined): boolean {
   const [x, y] = [car.x - Math.cos(car.h) * 0.2, car.y - Math.sin(car.h) * 0.2];
   const { i, off } = besideAt(track, x, y, part);
-  const open = off > 0 ? track.openLeft[i] : track.openRight[i];
+  // Out on the land no edge of a road is in the way, closed or open.
+  const open = (off > 0 ? track.openLeft[i] : track.openRight[i]) || (track.ground && Math.abs(off) - spec.radius > (track.half[i] as number));
   return (open || Math.abs(off) + spec.radius < (track.half[i] as number)) && track.obstacles.every((o) => Math.hypot(o.x - x, o.y - y) > o.radius + spec.radius) && !(track.ground && solidNear(track, x, y, spec.radius));
 }
 

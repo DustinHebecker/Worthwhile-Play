@@ -8,10 +8,10 @@ import { curvatureAt } from '../src/ai';
 import { placeOf } from '../src/gfx/makeshift';
 import { EDGE_DROP, rideLand } from '../src/boosters';
 import { groundAt, grounded, groundZ, landAt, layRoads, MARGIN, plainGround, press, waterDepth, waves, type LandDef } from '../src/land';
-import { DEEP, whereIs, wildGround } from '../src/mishap';
+import { DEEP, walledOff, whereIs, wildGround } from '../src/mishap';
 import { moverAt, moverOn } from '../src/movers';
 import { NO_INPUT } from '../src/physics';
-import { environmentOf, isValidState, RACE_TRACK_IDS, step, trackById, type RaceState } from '../src/rules';
+import { COUNTDOWN_TICKS, environmentOf, isValidState, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { laid, type Vec2 } from '../src/track';
 import { at, started } from './drive';
 
@@ -402,5 +402,27 @@ describe('nobody is caught out on the land', () => {
     let r = started('garden-5', { ...at('garden-5', s, off, 4), nextGate: k });
     for (let i = 0; i < 60; i++) r = step(r, { ...NO_INPUT, throttle: 1 });
     expect(me(r).nextGate).toBeGreaterThan(k);
+  });
+
+  it('lets a computer driver find back from anywhere beside the road: it turns round, and from behind a house it is taken back', () => {
+    const put = (id: string, x: number, y: number, h: number, nextGate: number): RaceState => {
+      let r = startCountdown(newRace({ seed: 3, track: id, laps: 3, difficulty: 'medium', opponents: 1, pickups: 'off' }));
+      for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+      return { ...r, cars: r.cars.map((c, i) => (i ? { ...c, x, y, h, vx: 0, vy: 0, lap: 1, nextGate } : c)) };
+    };
+    // Between the slide and the bridge, where the next bit of road has an edge now on, now off: it stood there for good.
+    let r = put('tree-house-5', 58.37, 54.75, 3.65, 44);
+    for (let i = 0; i < 600 && r.cars[1]!.nextGate === 44; i++) r = step(r, NO_INPUT);
+    expect(r.cars[1]!.nextGate).not.toBe(44);
+    // Behind the tool shed.
+    const shed = put('garden-5', 39, 4.2, 0, 5);
+    expect(walledOff(trackById('garden-5'), shed.cars[1]!)).toBe(true);
+    expect(step(shed, NO_INPUT).cars[1]!.out).toBeGreaterThan(0);
+    // The player finds the way round and is left alone.
+    const mine = started('garden-5', { x: 39, y: 4.2, h: 0, lap: 1, nextGate: 5 });
+    expect(me(step(mine, NO_INPUT)).out ?? 0).toBe(0);
+    // In front of it nobody is taken back.
+    expect(walledOff(trackById('garden-5'), me(started('garden-5', at('garden-5', 190, 0, 0))))).toBe(false);
+    expect(walledOff(trackById('tree-house-5'), r.cars[1]!)).toBe(false);
   });
 });
