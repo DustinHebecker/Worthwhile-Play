@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { GameModule } from '@wp/game-core';
+import { PREFERENCE_MAX_LENGTH, type GameModule } from '@wp/game-core';
 import { createMemoryLibraryStore } from '@wp/persistence';
 import { createTestContext, createTestLibrary } from '../src';
 
@@ -43,5 +43,17 @@ describe('test context library (ADR 0012)', () => {
     const results = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => createTestLibrary('maps', shared).library.put({ id: 'race', name: `R${i}`, data: i }, { ifAbsent: true })));
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await shared.counts()).toEqual(new Map([['maps', 1]]));
+  });
+});
+
+describe('test context preferences', () => {
+  it('reports a value the app would not remember, and keeps the one before it', () => {
+    const { context, preferences } = createTestContext(module);
+    const longest = 'x'.repeat(PREFERENCE_MAX_LENGTH - 2);
+    context.preferences!.set('best', longest);
+    expect(() => context.preferences!.set('best', `${longest}y`)).toThrow(/"best" is too long/);
+    expect(context.preferences!.get('best')).toBe(longest);
+    context.preferences!.set('best', undefined);
+    expect(preferences.has('best')).toBe(false);
   });
 });

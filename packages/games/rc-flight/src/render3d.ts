@@ -5,7 +5,7 @@
  */
 import {
   ACESFilmicToneMapping, BufferAttribute, BufferGeometry, Points, PointsMaterial, CircleGeometry, Color, ConeGeometry, DataTexture, DirectionalLight, DoubleSide, EquirectangularReflectionMapping, Fog, Group,
-  HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, ShaderChunk,
+  HemisphereLight, LinearFilter, LineBasicMaterial, LineSegments, PointLight, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PCFShadowMap, ShaderChunk,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, RepeatWrapping, RGBAFormat, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
   WebGLRenderer, type Material, type Object3D 
 } from 'three';
@@ -20,6 +20,9 @@ import { drawLook, drawNormals } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
+import type { Time, Weather } from './weather';
+import { createLoads, type LoadsShown } from './gfx/loads';
+import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
 
 export const CAMERAS = ['chase', 'board', 'pilot'] as const;
@@ -60,6 +63,9 @@ export interface Scenery {
   readonly pouring?: boolean;
   /** Other aircraft of a race, interpolated like the player's. */
   readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number; readonly air?: boolean; readonly wheels?: number }[];
+  readonly weather?: Weather;
+  /** Loads, rope, ring and fires. */
+  readonly loads?: LoadsShown;
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -84,12 +90,12 @@ export interface RendererOptions {
   readonly reducedMotion: boolean;
   readonly quality: RenderQuality;
   readonly camera: CameraMode;
+  readonly time: Time;
+  readonly weather: Weather;
 }
 
 /** Computer pilots' colours; the HUD and the results name them by number. */
 export const RIVAL_COLOURS: readonly number[] = [0x7b5ea7, 0x2a9d8f, 0xf2c230];
-/** Where the light comes from. */
-const SUN = new Vector3(0.55, 0.75, 0.4).normalize();
 
 function free(root: Object3D): void {
   root.traverse((o) => {
@@ -118,9 +124,12 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     owned.push(t);
     return t;
   };
+  const { time } = options;
+  const first = moodOf(time, options.weather);
   const HAZE = 0xc9dcea;
+  const SUN = new Vector3(...first.from).normalize();
   const wide = rich ? 1024 : 512;
-  const sky = texture(drawSky(true, HAZE, HAZE, wide), wide, wide / 2, true);
+  const sky = texture(atTime(drawSky(true, HAZE, HAZE, wide), wide, time), wide, wide / 2, true);
   sky.mapping = EquirectangularReflectionMapping;
   sky.wrapS = RepeatWrapping;
   const pmrem = new PMREMGenerator(renderer);
@@ -131,8 +140,12 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   dome.scale.x = -1;
   dome.renderOrder = -1;
   scene.add(dome);
-  const haze = new Fog(new Color(HAZE), 90, 270);
+  const haze = new Fog(new Color(first.haze), first.near, first.far);
   scene.fog = haze;
+  // Clouds and fog: a second dome in the colour of the haze, more or less seen through.
+  const veil = new Mesh(new SphereGeometry(330, 24, 12), new MeshBasicMaterial({ color: first.haze, side: DoubleSide, transparent: true, opacity: first.veil, fog: false, depthWrite: false, toneMapped: false }));
+  veil.renderOrder = -1;
+  scene.add(veil);
   const black = new Color(0x0b0e14);
   let dark = 0;
 
@@ -166,14 +179,38 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     g.addGroup(lit, all - lit, 1);
     m.material = [m.material as Material, shaded(m.material as Material)];
   };
-  scene.add(new HemisphereLight(0xdcebff, 0x7d8455, rich ? 1.0 : 1.6));
-  const sun = new DirectionalLight(0xfff0d6, rich ? 2.7 : 2.2);
+  const fill = new HemisphereLight(first.above, first.below, 1);
+  scene.add(fill);
+  const sun = new DirectionalLight(first.sun, 1);
   const reach = 26;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 130 });
   scene.add(sun, sun.target);
+
+  /* ---------- Weather: light, haze and clouds go over into another one within seconds ---------- */
+  let mood: Mood = first;
+  let weather = options.weather;
+  const shine = (dt: number, next: Weather): void => {
+    weather = next;
+    const to = moodOf(time, weather);
+    const k = dt > 0.09 || options.reducedMotion ? 1 : 1 - Math.exp(-dt * 0.9);
+    const go = (a: number, b: number) => a + (b - a) * k;
+    mood = { ...to, power: go(mood.power, to.power), fill: go(mood.fill, to.fill), near: go(mood.near, to.near), far: go(mood.far, to.far), veil: go(mood.veil, to.veil), water: go(mood.water, to.water), haze: mood.haze };
+    hazeColour.lerp(goalColour.set(to.haze), k);
+    sun.intensity = (rich ? 2.7 : 2.2) * mood.power;
+    fill.intensity = (rich ? 1 : 1.6) * mood.fill;
+    const sheet = veil.material as MeshBasicMaterial;
+    sheet.opacity = mood.veil;
+    sheet.color.copy(hazeColour);
+    veil.visible = mood.veil > 0.01;
+  };
+  const hazeColour = new Color(first.haze);
+  const goalColour = new Color();
+  // At night the aircraft carries a light of its own.
+  const lantern = time === 'night' ? new PointLight(0xffe2b0, 14, 16, 1.6) : null;
+  if (lantern) scene.add(lantern);
 
   /* ---------- The place ---------- */
   const ground = new Batch(4);
@@ -325,6 +362,36 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     rain.geometry.getAttribute('position').needsUpdate = true;
   };
 
+  /* ---------- Rain: streaks in a box that goes along with the camera, only drawn, and only under the open sky ---------- */
+  const STREAKS = options.reducedMotion ? 0 : rich ? 700 : 320;
+  const SHOWER = [26, 18, 26] as const;
+  const streaks = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: 0xc4d3de, transparent: true, opacity: 0.38, depthWrite: false }));
+  streaks.geometry.setAttribute('position', new BufferAttribute(new Float32Array(STREAKS * 6), 3));
+  streaks.frustumCulled = false;
+  streaks.visible = false;
+  scene.add(streaks);
+  const chance = Float32Array.from({ length: STREAKS * 3 }, (_, i) => Math.abs(Math.sin(i * 7.137 + 2.3) * 43758.5453) % 1);
+  const shower = (seconds: number, wind: Vec3): void => {
+    const { x, y, z } = camera.position;
+    const open = place.shelter?.([x, -z, y]) ?? 1;
+    streaks.visible = weather === 'rain' && STREAKS > 0 && open > 0.3 && dark < 0.4;
+    if (!streaks.visible) return;
+    const at = streaks.geometry.getAttribute('position');
+    const v = [wind[0], -11, -wind[1]] as const;
+    const centre = [x, y, z] as const;
+    for (let i = 0; i < STREAKS; i++) {
+      const p = [0, 1, 2].map((c) => {
+        const wide = SHOWER[c as 0 | 1 | 2];
+        const raw = chance[i * 3 + c]! * wide + v[c as 0 | 1 | 2] * seconds * (0.9 + 0.2 * chance[i * 3]!) - centre[c as 0 | 1 | 2];
+        return centre[c as 0 | 1 | 2] + ((((raw % wide) + wide) % wide) - wide / 2);
+      });
+      at.setXYZ(i * 2, p[0]!, p[1]!, p[2]!);
+      at.setXYZ(i * 2 + 1, p[0]! - v[0] * 0.035, p[1]! - v[1] * 0.035, p[2]! - v[2] * 0.035);
+    }
+    at.needsUpdate = true;
+  };
+  const loads = createLoads(scene, place.rock ? (look) => shaded(material(look)) : material);
+
   /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
   const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
   const CLOUD = [44, 26, 44] as const;
@@ -410,6 +477,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   /** Angle of the rotors above. */
   let above = 0;
   let portrait = false;
+  /** How far the view has gone back for a rope, m. */
+  let drop = 0;
   const calm = options.reducedMotion;
   const qa = new Quaternion();
   const qb = new Quaternion();
@@ -465,6 +534,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         group.quaternion.copy(toThree(attitude(pose.h, pose.pitch ?? 0, pose.roll ?? 0), qb));
       }
       drawOthers(s.others ?? [], alpha);
+      shine(dt, s.weather ?? 'clear');
+      lantern?.position.set(at.x, at.y + 1.2, at.z);
+      const { u: top } = axesOf(cur.q);
+      loads.show(s.loads, alpha, goal.set(at.x - top[0] * 0.12, at.y - top[2] * 0.12, at.z + top[1] * 0.12), s.seconds, calm);
       const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);
       spot.position.set(at.x, floor + 0.06, at.z);
@@ -521,7 +594,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
           gaze.normalize();
         }
         const rise = spec.rotor ? 0 : clamp(nose.y, -0.7, 0.7);
-        const [back, up] = (calm ? [4.6, 1.7] : [3.5, 1.05]).map((v) => v * near) as [number, number];
+        // A rope that hangs down is kept in the picture: farther back, higher, and looking lower.
+        const line = s.loads?.line === 'rope' ? Math.max(0, s.loads.cur.hoist.rope - 0.6) : 0;
+        drop += (line - drop) * (fresh ? 1 : Math.min(1, dt * 2));
+        const [back, up] = (calm ? [4.6, 1.7] : [3.5, 1.05]).map((v) => v * near + drop * 0.75) as [number, number];
         eye.copy(at).addScaledVector(gaze, -back * (portrait ? 1.25 : 1));
         eye.y += up - rise * 1.5;
         unblock(at, eye);
@@ -532,7 +608,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         // `look` remembers where the aircraft was; the view points a little above and ahead of it.
         camera.position.copy(eye);
         camera.up.set(0, 1, 0);
-        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3 * near).add(new Vector3(0, 0.35 * near, 0)));
+        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3 * near).add(new Vector3(0, 0.35 * near - drop * 0.5, 0)));
       } else {
         camera.position.copy(eye);
         camera.up.copy(upward);
@@ -548,16 +624,24 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       if (place.rock) {
         const inside = underRock(place.rock, [camera.position.x, -camera.position.z, camera.position.y]);
         dark = dt > 0.09 ? Number(inside) : clamp(dark + (inside ? dt : -dt) * 2.5, 0, 1);
-        haze.color.set(HAZE).lerp(black, dark);
-        haze.near = 90 + 70 * dark;
-        haze.far = 270 + 700 * dark;
-        renderer.toneMappingExposure = 1.05 + 0.4 * dark;
+        haze.color.copy(hazeColour).lerp(black, dark);
+        haze.near = mood.near + (160 - mood.near) * dark;
+        haze.far = mood.far + (970 - mood.far) * dark;
+        renderer.toneMappingExposure = mood.exposure + (1.45 - mood.exposure) * dark;
         const lake = shaded(waterMat) as MeshStandardMaterial;
         lake.envMapIntensity = 1 - 0.75 * dark;
         lake.color.set(0x3f6f78).multiplyScalar(1 - 0.6 * dark);
       }
       dome.position.copy(camera.position);
+      if (!place.rock) {
+        haze.color.copy(hazeColour);
+        haze.near = mood.near;
+        haze.far = mood.far;
+        renderer.toneMappingExposure = mood.exposure;
+        waterMat.color.set(0x3f6f78).multiplyScalar(mood.water);
+      }
       snowfall(s.seconds, place.wind);
+      shower(s.seconds, s.wind);
       if (!calm) mist.position.set(4 * Math.sin(s.seconds * 0.05), 0, 3 * Math.sin(s.seconds * 0.037));
       const texel = (reach * 2) / 2048;
       sun.target.position.set(Math.round((at.x + nose.x * 10) / texel) * texel, Math.round((floor + high * 0.4) / texel) * texel, Math.round((at.z + nose.z * 10) / texel) * texel);
