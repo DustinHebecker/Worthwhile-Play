@@ -20,7 +20,7 @@ import { drawLook, drawNormals } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
-import { aheadOf } from './rotor';
+import { aheadOf, whirl } from './rotor';
 
 export const CAMERAS = ['chase', 'board', 'pilot'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -39,12 +39,18 @@ export interface Pose {
   readonly p: Vec3;
   readonly q: Quat;
 }
+/** Rotors that turn faster than this, rad/s, are seen as a faint disc. */
+const BLUR = 8;
+/** Speed between two ticks, m/s. */
+const paceOf = (a: Pose, b: Pose): number => Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]) * 60;
 export interface Scenery {
   /** Deflections for the hinged surfaces, throttle for the propeller. */
   readonly roll: number;
   readonly pitch: number;
   readonly yaw: number;
   readonly throttle: number;
+  /** In the air, not standing on anything: rotors go on turning there. */
+  readonly air?: boolean;
   readonly seconds: number;
   readonly wind: Vec3;
   /** How far the thrust is turned up, 0 … 1; is water being dropped? */
@@ -53,7 +59,7 @@ export interface Scenery {
   readonly wheels?: number;
   readonly pouring?: boolean;
   /** Other aircraft of a race, interpolated like the player's. */
-  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number; readonly wheels?: number }[];
+  readonly others?: readonly { readonly prev: Pose; readonly cur: Pose; readonly throttle: number; readonly air?: boolean; readonly wheels?: number }[];
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -272,7 +278,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   /* ---------- Aircraft ---------- */
   const plane = buildPlane(spec, spec.paint, material);
   plane.root.traverse((o) => (o.castShadow = true));
-  plane.discs.forEach((d) => (d.castShadow = false));
+  const clear = (p: ReturnType<typeof buildPlane>) => [...p.discs, ...(p.rotors?.discs ?? [])].forEach((d) => (d.castShadow = false));
+  clear(plane);
   scene.add(plane.root);
   // A dark spot straight below: how high it flies and over what.
   const spotMat = new MeshBasicMaterial({ color: 0x10140c, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: false });
@@ -281,10 +288,12 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   spot.renderOrder = 2;
   scene.add(spot);
 
-  const turn = (p: ReturnType<typeof buildPlane>, angle: number, running: boolean) => {
+  const turn = (p: ReturnType<typeof buildPlane>, angle: number, running: boolean, above: number, carried: boolean) => {
     // Neighbours stand at different angles.
     p.spin.forEach((g, i) => (g.rotation.x = angle + i * 0.7));
     p.discs.forEach((d) => (d.visible = running));
+    p.rotors?.spin.forEach((g, i) => (g.rotation.x = above + i * 0.7));
+    p.rotors?.discs.forEach((d) => (d.visible = carried));
   };
 
   /* ---------- Water from a tank: drops that fall and fade, only drawn ---------- */
@@ -366,7 +375,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     while (others.length < list.length) {
       const o = buildPlane(spec, RIVAL_COLOURS[others.length % RIVAL_COLOURS.length]!, material);
       o.root.traverse((x) => (x.castShadow = true));
-      o.discs.forEach((d) => (d.castShadow = false));
+      clear(o);
       scene.add(o.root);
       others.push(o);
     }
@@ -379,7 +388,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const from = jump ? r.cur : r.prev;
       o.root.position.set(from.p[0] + (r.cur.p[0] - from.p[0]) * alpha, from.p[2] + (r.cur.p[2] - from.p[2]) * alpha, -(from.p[1] + (r.cur.p[1] - from.p[1]) * alpha));
       o.root.quaternion.copy(toThree(from.q, qa).slerp(toThree(r.cur.q, qb), alpha));
-      turn(o, calm ? 0.6 : spin + i, r.throttle > 0);
+      const rate = whirl(spec, { throttle: r.throttle, speed: paceOf(r.prev, r.cur), air: r.air === true });
+      turn(o, calm ? 0.6 : spin + i, r.throttle > 0, calm ? 0.6 : above + i, rate > BLUR);
       o.move(0, 0, 0, 0, r.wheels ?? 1);
     });
   };
@@ -397,6 +407,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   let mode = options.camera;
   let drawn = 0;
   let spin = 0;
+  /** Angle of the rotors above. */
+  let above = 0;
   let portrait = false;
   const calm = options.reducedMotion;
   const qa = new Quaternion();
@@ -440,9 +452,10 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
       plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0, s.wheels ?? 1);
       pour(at, new Vector3(cur.p[0] - prev.p[0], cur.p[2] - prev.p[2], prev.p[1] - cur.p[1]).multiplyScalar(60), s.pouring === true, dt);
-      // Rotors turn evenly, and slowly on while it stands.
-      spin += dt * (spec.rotor ? (s.throttle > 0 ? 20 : 5) : s.throttle > 0 ? 14 + s.throttle * 30 : 0);
-      turn(plane, calm ? 0.6 : spin, s.throttle > 0);
+      spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
+      const rate = whirl(spec, { throttle: s.throttle, speed: paceOf(prev, cur), air: s.air === true });
+      above += dt * rate;
+      turn(plane, calm ? 0.6 : spin, s.throttle > 0, calm ? 0.6 : above, rate > BLUR);
       moment = s.seconds;
       for (const { m, group } of movers) {
         const pose = m.pose(moment + (alpha - 1) / 60);

@@ -8,6 +8,7 @@ import { hillAt } from '../src/place';
 import { heightAt } from '../src/rock';
 import { distanceTo } from '../src/solids';
 import { PLACE_IDS, placeOf } from '../src/rules';
+import { AIRFRAMES } from '../src/airframes';
 import { PLANE_IDS, planeOf } from '../src/planes';
 
 const flat = new MeshBasicMaterial();
@@ -181,8 +182,10 @@ describe('aircraft', () => {
       expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.93);
       // A rotor reaches beyond nose and tail, too.
       expect(box.max.x - box.min.x).toBeLessThan(Math.max(s.long * 1.15, id === 'gyro' || s.rotor ? s.long * 0.5 + s.span * 1.3 : 0));
-      // The flying wing is pushed, all others with one propeller are pulled.
-      if (m.spin.length === 1 && !s.rotor) expect(Math.sign(m.spin[0]!.position.x), id).toBe(id === 'wing' ? -1 : 1);
+      // The flying wing and the gyroplane are pushed, all others with one propeller are pulled.
+      if (m.spin.length === 1 && !s.rotor) expect(Math.sign(m.spin[0]!.position.x), id).toBe(['wing', 'gyro'].includes(id) ? -1 : 1);
+      // What carries it turns on its own, without the motor.
+      expect(m.rotors?.spin.length ?? 0, id).toBe((AIRFRAMES as Readonly<Record<string, (typeof AIRFRAMES)['gyro'] | undefined>>)[id]?.rotors?.reduce((sum, r) => sum + (r.single ? 1 : 2), 0) ?? 0);
       expect(triangles(m.root)).toBeLessThan(11_000);
     }
   });

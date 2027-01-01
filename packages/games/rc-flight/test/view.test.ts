@@ -339,7 +339,7 @@ describe('helicopters and drones', () => {
       m.pointer('pointerdown', 2, -50, 200);
       m.pointer('pointermove', 2, -50, 110);
       m.frames(45);
-      expect(m.instance.serialize().throttle).toBeCloseTo(0.45 + 90 / 170, 6);
+      expect(m.instance.serialize().throttle).toBeGreaterThan(0.97);
       m.pointer(end, 2, -50, 110);
     }])),
     gamepad: (m) => {
@@ -387,15 +387,25 @@ describe('helicopters and drones', () => {
     m.q('help-icon')!.click();
     m.frames(1);
     expect(m.instance.serialize()).toMatchObject({ assist: 'steady', throttle: 0.45 });
-    // From there the thumb goes on.
-    m.pointer('pointermove', 2, -50, 99);
+    // From there the thumb goes on, with a shorter way than a lever that stays.
+    m.pointer('pointermove', 2, -50, 100);
     m.frames(1);
-    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.85, 6);
     // Less help, but still help: nothing jumps below the thumb.
     m.q('help-icon')!.click();
     m.frames(1);
     expect(m.instance.serialize()).toMatchObject({ assist: 'helped' });
-    expect(m.instance.serialize().throttle).toBeCloseTo(0.75, 6);
+    expect(m.instance.serialize().throttle).toBeCloseTo(0.85, 6);
+  });
+  it('climb at once: the lever that springs back is at its end within a third of a second', () => {
+    for (const [presses, top] of [[0, 1], [2, 0.7]] as const) {
+      const m = airborne('heli', presses);
+      m.key('keydown', 'w');
+      m.frames(20);
+      const { throttle } = m.instance.serialize();
+      if (top === 1) expect(throttle).toBe(1);
+      else expect(throttle).toBeLessThan(top);
+    }
   });
   it('have a best stunt flight of their own', () => {
     const m = mount();
