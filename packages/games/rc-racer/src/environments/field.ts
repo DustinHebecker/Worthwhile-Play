@@ -99,7 +99,7 @@ const PLAN = layTrack({
   dents: [[114, 0.8, 0.7, -0.14], [117, -0.7, 0.75, -0.14], [120, 0.3, 0.7, -0.13], [152, 0.6, 0.6, -0.12], [155, -0.5, 0.65, -0.13], [200, -0.5, 0.7, -0.14], [203, 0.6, 0.7, -0.13], [291, 0.5, 0.7, -0.14], [331, -0.6, 0.7, -0.13]],
   bridges: [[301, 310, 0.3]],
   floors: [[18, 32.6, 'dust'], [32.6, 56, 'gravel'], [129.6, 137, 'gravel'], [148, 161, 'mud'], [196, 207, 'mud'], [301, 310, 'floor']],
-  obstacles: [[251, 1.25, 0.5], [260, -1.25, 0.5], [269.5, 1.2, 0.5]],
+  obstacles: [[258, 1.25, 0.5], [266.5, -1.25, 0.5], [274, 1.1, 0.5]],
   movers: [
     // The harvester, up and down the stubble, its reel over the edge of the track; the fox beside the way into its earth.
     { path: [[58, 13.6], [84, 13.6]], period: 2400, parts: [{ back: 0, radius: 1.25 }, { back: 2, radius: 0.9 }, { back: 3.6, radius: 0.85 }] },
