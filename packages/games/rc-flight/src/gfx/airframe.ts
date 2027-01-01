@@ -1,8 +1,8 @@
 /** Builds an aircraft from its `Airframe`: hulls, lofted surfaces with moving parts, engines, propellers, wheels. */
-import { BoxGeometry, Group, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
+import { BoxGeometry, CircleGeometry, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, Vector3, type BufferGeometry, type Material } from 'three';
 import { bar, Batch, drum, hull, softBox } from '@wp/scene3d/batch';
 import type { Look } from '@wp/scene3d/textures';
-import type { Airframe, Surface, Tint } from '../airframes';
+import type { Airframe, Rotor, Surface, Tint } from '../airframes';
 import { addPropeller, type PlaneModel } from './plane';
 
 /** A smooth piece of a surface between two shares of its span, from `front` to `back` of its depth. `side` mirrors it. */
@@ -23,6 +23,41 @@ function loft(s: Surface, side: number, k0: number, k1: number, front: number, b
 /** Point on a surface at a share of span and depth. */
 function on(s: Surface, side: number, k: number, back: number): Vector3 {
   return new Vector3(s.at[0] + s.to[0] * k - (s.root + (s.tip - s.root) * k) * back, s.at[1] + s.to[1] * k, side * (s.at[2] + s.to[2] * k));
+}
+
+/** A rotor turns about the x axis of a frame of its own, as propellers do; the frame stands upright, leans or lies beside the tail. */
+function addRotor(root: Group, make: (look: Look) => Material, r: Rotor, side: number): { readonly propeller: Group; readonly disc: Mesh } {
+  const [x, y, z] = [r.at[0], r.at[1], side * r.at[2]];
+  const frame = new Group();
+  frame.position.set(x, y, z);
+  if (r.tail) frame.rotation.set(0, -Math.PI / 2, 0);
+  else frame.rotation.set((r.lean ?? 0) * side, 0, Math.PI / 2);
+  // Seen from its other end it turns the other way: of a pair left and right turn against each other.
+  const way = new Group();
+  if ((r.back === true) !== (!r.single && side < 0)) way.rotation.y = Math.PI;
+  frame.add(way);
+  const propeller = new Group();
+  const p = new Batch();
+  const big = r.r > 0.2;
+  p.add(drum(Math.max(0.012, r.r * 0.07), big ? 0.03 : 0.016, 14), 'metal', 0x5c646b, { turn: [0, 0, Math.PI / 2] });
+  for (let i = 0; i < r.blades; i++)
+    p.within({ turn: [(i / r.blades) * 2 * Math.PI, 0, 0] }, () => {
+      p.add(softBox(0.007, r.r * 0.94, Math.max(0.014, r.r * (big ? 0.075 : 0.2)), 0.003), 'rubber', 0x2b3036, { at: [0, r.r * 0.53, 0], turn: [0, 0.12, 0] });
+      // Light tips, so that the circle can be seen.
+      if (big) p.add(softBox(0.008, r.r * 0.07, r.r * 0.077, 0.003), 'gloss', 0xf3e9c8, { at: [0, r.r * 0.965, 0], turn: [0, 0.12, 0] });
+    });
+  propeller.add(p.meshes(make));
+  way.add(propeller);
+  const disc = new Mesh(new CircleGeometry(r.r, 40), new MeshBasicMaterial({ color: 0x9fa8b0, transparent: true, opacity: big ? 0.15 : 0.24, side: DoubleSide, depthWrite: false }));
+  disc.rotation.y = Math.PI / 2;
+  way.add(disc);
+  if (r.mast) {
+    const m = new Batch();
+    m.add(bar([-r.mast, 0, 0], [0, 0, 0], 0.014), 'metal', 0x8b939a);
+    frame.add(m.meshes(make));
+  }
+  root.add(frame);
+  return { propeller, disc };
 }
 
 export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Material): PlaneModel {
@@ -118,6 +153,7 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
     const o = { r: p.r, blades: p.blades, push: p.push === true };
     return p.tilts === undefined ? addPropeller(root, make, [p.at[0], p.at[1], side * p.at[2]], o) : addPropeller(pivot(p.at[0] - p.tilts, p.at[1], side * p.at[2]), make, [p.tilts, 0, 0], o);
   }));
+  const rotors = (f.rotors ?? []).flatMap((p) => (p.single ? [1] : [-1, 1]).map((side) => addRotor(root, make, p, side)));
   // The fan's opening with its raised lid, seen only while it hovers.
   const fan = new Group();
   if (f.fan) {
@@ -132,8 +168,8 @@ export function buildFrame(f: Airframe, paint: number, make: (look: Look) => Mat
   fan.visible = false;
   return {
     root,
-    spin: props.map((p) => p.propeller),
-    discs: props.map((p) => p.disc),
+    spin: [...props, ...rotors].map((p) => p.propeller),
+    discs: [...props, ...rotors].map((p) => p.disc),
     move(roll, pitch, yaw, tilt = 0, wheels = 1) {
       // The legs slide up into the hull and get shorter on the way.
       legs.visible = wheels > 0.03;

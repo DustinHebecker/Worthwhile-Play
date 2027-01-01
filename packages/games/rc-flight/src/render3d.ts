@@ -20,6 +20,7 @@ import { drawLook, drawNormals } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
 import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
+import { aheadOf } from './rotor';
 
 export const CAMERAS = ['chase', 'board', 'pilot'] as const;
 export type CameraMode = (typeof CAMERAS)[number];
@@ -384,6 +385,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   };
 
   /* ---------- Camera ---------- */
+  /** Small ones are seen from nearer. */
+  const near = clamp(Math.max(spec.span, spec.long) / 0.95, 0.62, 1);
   const camera = new PerspectiveCamera(62, 1, 0.08, 700);
   const eye = new Vector3();
   const look = new Vector3();
@@ -437,7 +440,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       plane.root.quaternion.copy(toThree(prev.q, qa).slerp(toThree(cur.q, qb), alpha));
       plane.move(s.roll, s.pitch, s.yaw, s.tilt ?? 0, s.wheels ?? 1);
       pour(at, new Vector3(cur.p[0] - prev.p[0], cur.p[2] - prev.p[2], prev.p[1] - cur.p[1]).multiplyScalar(60), s.pouring === true, dt);
-      spin += dt * (s.throttle > 0 ? 14 + s.throttle * 30 : 0);
+      // Rotors turn evenly, and slowly on while it stands.
+      spin += dt * (spec.rotor ? (s.throttle > 0 ? 20 : 5) : s.throttle > 0 ? 14 + s.throttle * 30 : 0);
       turn(plane, calm ? 0.6 : spin, s.throttle > 0);
       moment = s.seconds;
       for (const { m, group } of movers) {
@@ -466,7 +470,16 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
 
       const { f, u } = axesOf(cur.q);
       const nose = new Vector3(f[0], f[2], -f[1]);
+      const over = new Vector3(u[0], u[2], -u[1]);
       const flat = new Vector3(nose.x, 0, nose.z);
+      if (spec.rotor) {
+        // Leaning is how it flies: that must not turn the view to the ground. Only when it tips over the view goes with it.
+        const [ax, ay] = aheadOf(cur);
+        flat.set(ax, 0, -ay);
+        const steady = 0.75 * clamp((1.8 - Math.acos(clamp(u[2], -1, 1))) / 0.8, 0, 1);
+        nose.lerp(flat, steady).normalize();
+        over.lerp(goal.set(0, 1, 0), steady).normalize();
+      }
       let fov = portrait ? 74 : 62;
       upward.set(0, 1, 0);
       if (mode === 'pilot') {
@@ -478,10 +491,12 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         fov = fresh ? zoom : camera.fov + (zoom - camera.fov) * Math.min(1, dt * 2.5);
         look.copy(at);
       } else if (mode === 'board') {
-        eye.copy(at).addScaledVector(nose, spec.long * 0.02).add(goal.set(u[0], u[2], -u[1]).multiplyScalar(0.24));
+        // Below a rotor the view is from the nose, else the mast would stand in it.
+        if (spec.rotor) eye.copy(at).add(goal.set(f[0], f[2], -f[1]).multiplyScalar(spec.long * 0.52));
+        else eye.copy(at).addScaledVector(nose, spec.long * 0.02).add(goal.copy(over).multiplyScalar(0.24));
         look.copy(eye).addScaledVector(nose, 5);
         // The horizon rolls with the aircraft unless calm pictures are wanted.
-        if (!calm || Math.abs(nose.y) > 0.95) upward.set(u[0], u[2], -u[1]);
+        if (!calm || Math.abs(nose.y) > 0.95) upward.copy(over);
       } else {
         // Behind the direction of flight, horizon level. Through a loop the view keeps its side.
         // Standing on its tail it faces away from its upper side.
@@ -492,8 +507,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
           if (gaze.lengthSq() < 1e-4) gaze.copy(flat);
           gaze.normalize();
         }
-        const rise = clamp(nose.y, -0.7, 0.7);
-        const [back, up] = calm ? [4.6, 1.7] : [3.5, 1.05];
+        const rise = spec.rotor ? 0 : clamp(nose.y, -0.7, 0.7);
+        const [back, up] = (calm ? [4.6, 1.7] : [3.5, 1.05]).map((v) => v * near) as [number, number];
         eye.copy(at).addScaledVector(gaze, -back * (portrait ? 1.25 : 1));
         eye.y += up - rise * 1.5;
         unblock(at, eye);
@@ -504,7 +519,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         // `look` remembers where the aircraft was; the view points a little above and ahead of it.
         camera.position.copy(eye);
         camera.up.set(0, 1, 0);
-        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3).add(new Vector3(0, 0.35, 0)));
+        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3 * near).add(new Vector3(0, 0.35 * near, 0)));
       } else {
         camera.position.copy(eye);
         camera.up.copy(upward);

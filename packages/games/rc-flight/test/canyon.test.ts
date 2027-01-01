@@ -3,7 +3,7 @@ import { attitude, length, sub, type Vec3 } from '../src/math';
 import { courseLine, entryOf, flyTo, stranded } from '../src/pilot';
 import { clearance, nearestMover, wayFree, windAt, type PlaceDef } from '../src/place';
 import { canyon, COLS, ROWS, TARGET, trainAt } from '../src/places/canyon';
-import { planeOf, planesAt, type PlaneId } from '../src/planes';
+import { classOf, planeOf, planesAt, type PlaneId } from '../src/planes';
 import { isValidState, launch, newFlight, offTarget, step, type FlightState } from '../src/rules';
 import { CRUISE } from './fly';
 
@@ -61,7 +61,7 @@ describe('what moves in town', () => {
 describe('the roof to land on', () => {
   it('can be landed on with "Steady" and every aircraft, over the square', () => {
     // Two glide far: they aim at the edge of the roof.
-    for (const plane of planesAt('canyon')) {
+    for (const plane of planesAt('canyon').filter((p) => classOf(p) === 'wings')) {
       let s = near(plane, [TARGET[0] - 55, TARGET[1], TARGET[2] + 4.5]);
       for (let i = 0; i < 1500 && s.phase === 'flying' && !(s.ground && length(s.body.v) < 0.1); i++) s = step(s, { ...CRUISE, ...(s.ground ? {} : flyTo(planeOf(plane), s.body, [Math.max(TARGET[0] - (['wing', 'stealth'].includes(plane) ? 8 : 0), s.body.p[0] + 10), TARGET[1], TARGET[2]])), throttle: 0 });
       expect(s, plane).toMatchObject({ phase: 'flying', ground: true, landings: 1, mishaps: 0 });

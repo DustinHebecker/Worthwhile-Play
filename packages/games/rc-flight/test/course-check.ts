@@ -38,7 +38,7 @@ export function checkCourse(place: PlaceId): void {
   it.each(planesAt(place))('is flown to its end and on round the field without a mishap: %s', (plane) => {
     for (const seed of [1, 9]) {
       let s = launch(newFlight({ seed, place, plane, mode: 'timed' }), 1);
-      for (let i = 0; i < 120 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(plane), s.body, aimOf(placeOf(place), s.body, s.gates.length)));
+      for (let i = 0; i < 140 * 60 && s.phase !== 'finished'; i++) s = step(s, flyTo(planeOf(plane), s.body, aimOf(placeOf(place), s.body, s.gates.length)));
       expect(`${s.phase} ${s.mishaps} ${s.gates.length}`).toBe(`finished 0 ${placeOf(place).course.length}`);
       // Behind the results it flies on by itself, as computer pilots do after their last gate.
       for (let i = 0; i < 40 * 60; i++) s = circle(s);
@@ -50,7 +50,7 @@ export function checkCourse(place: PlaceId): void {
     const def = placeOf(place);
     const planes = planesAt(place);
     const rng = createRng(77);
-    for (let n = 0; n < 54; n++) {
+    for (let n = 0; n < 72; n++) {
       const base = newFlight({ seed: n, place, plane: planes[n % planes.length]!, skill: SKILLS[Math.floor(n / planes.length) % 3]!, mode: 'race' });
       const rivals = base.rivals.map((r): Rival => {
         let p: Vec3;

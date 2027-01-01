@@ -21,6 +21,7 @@ import { fairground } from './places/fairground';
 import { halls } from './places/halls';
 import { courseLine, flyTo, PACE, SKILLS, steer, stranded, type Skill } from './pilot';
 import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from './planes';
+import { aheadOf, flyRotor, leverFor, rotorWish } from './rotor';
 
 export const STATE_VERSION = 5;
 export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle } as const satisfies Readonly<Record<string, PlaceDef>>;
@@ -163,7 +164,8 @@ const INWARD = 60;
 const BACK_BANK = 1.12;
 /** Sticks of the way back: towards the middle, clear of ground and ceiling. */
 export function wayBack(place: PlaceDef, spec: PlaneSpec, b: Body): Sticks {
-  const h = headingOf(axesOf(b.q));
+  const nose = spec.rotor ? aheadOf(b) : axesOf(b.q).f;
+  const h = Math.atan2(nose[1], nose[0]);
   // Beyond an edge straight back over it, else (under the ceiling) towards the middle.
   const inside = b.p.slice(0, 2).map((c, i) => clamp(c, INWARD - place.half[i]!, place.half[i]! - INWARD));
   const [tx, ty] = inside[0] === b.p[0] && inside[1] === b.p[1] ? [0, 0] : inside;
@@ -176,11 +178,18 @@ export function wayBack(place: PlaceDef, spec: PlaneSpec, b: Body): Sticks {
   }
   // Height above the ground here and where it will be in a moment: the land may rise.
   const high = b.p[2] - Math.max(...[0, 0.8, 1.6, 2.4].map((t) => floorAt(place, b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t, b.p[2])));
+  // On rotors it turns round on the spot, then flies back.
+  if (spec.rotor) return { roll: 0, pitch: -clamp(Math.cos(off) * 1.4, 0, 1), yaw: clamp((-off * 2.4) / spec.yaw, -1, 1), throttle: leverFor(spec, b.p[2] > place.ceiling - 6 ? -2 : high < 7 ? spec.rotor.climb : high < 14 ? 1.5 : 0) };
   // Not steeper than this: beyond it more of the lift goes into holding height than into the bend.
   const most = Math.min(1, BACK_BANK / spec.bank);
   return { roll: clamp(-off * 1.5, -most, most), pitch: b.p[2] > place.ceiling - 6 ? -0.6 : high < 7 ? 1 : high < 14 ? 0.5 : 0, yaw: 0, throttle: length(b.v) > spec.cruise * 1.1 ? 0.05 : 0.6 };
 }
 
+/** Slowest climb with which what hangs on rotors stays clear of the ground on its way, m/s. Standing still or slow it may land. */
+export function clearOf(place: PlaceDef, b: Body): number {
+  if (Math.hypot(b.v[0], b.v[1]) < 2.5) return -Infinity;
+  return Math.max(...[0.6, 1.2, 1.8].map((t) => (floorAt(place, b.p[0] + b.v[0] * t, b.p[1] + b.v[1] * t, b.p[2]) + 1.2 - b.p[2]) / t));
+}
 /** Steepest descent the steady assistance allows: it looks a second ahead and rounds out above the ground. */
 export function gentlest(place: PlaceDef, b: Body, motor: boolean): number {
   const v = Math.max(4, length(b.v));
@@ -304,7 +313,17 @@ function flying<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World)
   const { gear, wheels } = gearAfter(f, spec, { high: body.p[2] - floorAt(place, ...body.p), air: f.air, throttle: wanted.throttle, hovers: tilt > 0.5, ground, wet, speed: length(body.v), returning });
   const firm = f.self && !wet ? 1 : wheels;
   const rising = f.since < TOSS && wanted.pitch === 0 && tossFree(place, body, w.clock * DT);
+  const still: Vec3 = [0, 0, 0];
+  const least = spec.rotor && level !== 'manual' ? clearOf(place, body) : 0;
   for (let i = 0; i < SUBSTEPS; i++) {
+    if (spec.rotor) {
+      const c = rotorWish(spec, body, wanted, level, ground ? still : wind, body.p[2] - floorAt(place, ...body.p) - (spec.stands ?? GEAR), ground, least);
+      const t = touch(spec, flyRotor(spec, body, c, wind, DT / SUBSTEPS), c, place, DT / SUBSTEPS, w.clock * DT);
+      if (t.crash) return crashed(f, t.body, t.crash);
+      body = t.body;
+      ground = t.ground;
+      continue;
+    }
     tilt = spec.hover ? tiltAfter(spec, tilt, on, length(body.v), DT / SUBSTEPS, wanted.throttle) : 0;
     const wish = tilt > 0 ? hovering(spec, body, wanted, tilt, on, ground ? [0, 0, 0] : wind, body.p[2] - floorAt(place, ...body.p), ground) : assisted(spec, body, wanted, level, ground ? [0, 0, 0] : wind, rising ? TOSS_CLIMB : level === 'steady' ? gentlest(place, body, wanted.throttle > 0) : canDive(place, spec, body) ? DIVE_FREE : 0);
     // On its belly the motor rests until the wheels are down.
@@ -329,10 +348,12 @@ export const POUR = 1.2;
 /** Slowest speed at which water runs into the tank, m/s, and how high above the water its scoops still reach, m. */
 const SKIM = 3;
 const REACH_DOWN = 0.5;
+export const HOSE = 2.4;
 function tankAfter(f: Flyer, s: PlaneSpec, place: PlaceDef): number {
   if (!s.tank) return 0;
   if (f.on) return Math.max(0, f.load - DT / POUR);
-  return length(f.body.v) > SKIM && overWater(place, ...f.body.p) && f.body.p[2] - place.water - GEAR < REACH_DOWN ? Math.min(1, f.load + DT / FILL) : f.load;
+  // A hose hangs down from a helicopter: it fills its tank standing still.
+  return (s.rotor || length(f.body.v) > SKIM) && overWater(place, ...f.body.p) && f.body.p[2] - place.water - GEAR < (s.rotor ? HOSE : REACH_DOWN) ? Math.min(1, f.load + DT / FILL) : f.load;
 }
 /** What the aircraft's own button does now, if it has one: hover, fly on, drop water. */
 export function deviceOf(s: Pick<FlightState, 'plane' | 'on' | 'load' | 'ground' | 'phase'>): 'hover' | 'ahead' | 'pour' | null {
@@ -346,6 +367,7 @@ export function surfacesOf(s: FlightState, sticks: Sticks): Surfaces {
   const spec = planeOf(s.plane);
   const place = placeOf(s.place);
   const wind = windAt(place, s.body.p, s.clock * DT, s.seed);
+  if (spec.rotor) return rotorWish(spec, s.body, sticks, s.assist, s.ground ? [0, 0, 0] : wind, heightOf(s), s.ground);
   return s.tilt > 0 ? hovering(spec, s.body, sticks, s.tilt, s.on, wind, s.body.p[2] - floorAt(place, ...s.body.p), s.ground) : assisted(spec, s.body, sticks, s.assist, wind);
 }
 /** What the button for the landing gear does now, if there is one: take it up or put it down. */
@@ -363,7 +385,7 @@ function move<F extends Flyer>(f: F, sticks: Sticks, assist: Assist, w: World): 
   if (f.phase === 'flying') return flying(f, sticks, assist, w);
   if (f.phase !== 'held') return f;
   if (f.timer > 1) return { ...f, timer: f.timer - 1 };
-  return { ...f, phase: 'flying', timer: 0, since: 0, air: 0, body: { ...f.body, v: scale(axesOf(f.body.q).f, w.spec.cruise) } };
+  return { ...f, phase: 'flying', timer: 0, since: 0, air: 0, body: { ...f.body, v: w.spec.rotor ? [0, 0, 0] : scale(axesOf(f.body.q).f, w.spec.cruise) } };
 }
 
 /** Wide circle over the field: where a computer pilot goes after the last gate. */
@@ -481,7 +503,7 @@ export function migrateState(state: unknown, from: number): FlightState | undefi
 }
 
 /** Height above ground or water below the wheels, m. */
-export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), ...s.body.p) - GEAR);
+export const heightOf = (s: FlightState): number => Math.max(0, s.body.p[2] - floorAt(placeOf(s.place), ...s.body.p) - (planeOf(s.plane).stands ?? GEAR));
 
 const isNum = (v: unknown, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const isVec = (v: unknown, max: number, n = 3): boolean => Array.isArray(v) && v.length === n && v.every((c) => isNum(c, max));

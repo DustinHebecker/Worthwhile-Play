@@ -1,10 +1,25 @@
 /** The model aircraft (data). Numbers per kilogram of aircraft, so they are accelerations. */
-export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'twinjet', 'jumbo', 'scooper', 'flyingboat', 'liftjet', 'tiltrotor', 'tailsitter'] as const;
+export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'twinjet', 'jumbo', 'scooper', 'flyingboat', 'liftjet', 'tiltrotor', 'tailsitter', 'gyro', 'heli', 'coax', 'tandem', 'synchro', 'seacopter', 'firecopter', 'crane', 'camdrone', 'racedrone'] as const;
 export type PlaneId = (typeof PLANE_IDS)[number];
 /** Aircraft that are no longer offered, and which one flies on in their place in stored flights and choices. */
 export const RETIRED: Readonly<Record<string, PlaneId>> = { deckjet: 'liftjet' };
 export const successorOf = (id: unknown): unknown => (typeof id === 'string' && Object.hasOwn(RETIRED, id) ? RETIRED[id] : id);
 
+/** What carries a helicopter or a drone. */
+export interface RotorSpec {
+  /** Farthest it leans with help, rad; fastest climb and descent, m/s. */
+  readonly most: number;
+  readonly climb: number;
+  readonly sink: number;
+  /** Drag: grows with the square of the speed, 1/m. */
+  readonly drag: number;
+  /** One rotor turns the hull the other way when its lift changes, rad/s; 0 where two turn against each other. */
+  readonly torque: number;
+  /** How firmly it goes for a wanted speed, 1/s. */
+  readonly firm: number;
+  /** What the rotors sweep, as circles: middle ahead of and above the aircraft's, radius, m. */
+  readonly discs: readonly (readonly [number, number, number])[];
+}
 export interface PlaneSpec {
   readonly id: PlaneId;
   /** Main colour. */
@@ -52,11 +67,18 @@ export interface PlaneSpec {
   readonly gear?: true;
   /** Hovers: turns its thrust up, or stands on its tail. */
   readonly hover?: 'tilt' | 'tail';
+  /** Height of its middle when it stands, m, where it differs from the others'. */
+  readonly stands?: number;
+  /** Helicopters and drones: ranked among themselves, never with aeroplanes. */
+  readonly rotor?: RotorSpec;
   /** Fills a tank while it skims water, and drops it. */
   readonly tank?: true;
   /** Places at which it is not offered. */
   readonly notAt?: readonly string[];
 }
+
+/** What a wing would need: they have none. */
+const CARRIED = { wing: 0, lift0: 0, slope: 1, stall: 9, drag0: 0, induced: 0, bite: 1, wash: 0, tail: 0, dihedral: 0, bank: 1 } as const;
 
 export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
   // High-wing foam trainer: slow, forgiving, rights itself.
@@ -84,8 +106,32 @@ export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
   // Two large rotors at the wing tips that turn from up to ahead.
   tiltrotor: { id: 'tiltrotor', help: 'steady', paint: 0x8468a8, span: 1.36, long: 1.15, wing: 0.2, lift0: 0.28, slope: 4.6, stall: 0.27, drag0: 0.06, induced: 0.055, thrust: 18, pitchSpeed: 22, roll: 2.8, pitch: 2.4, yaw: 1.8, bite: 8.8, wash: 0.25, response: 9, tail: 5, fin: 4, dihedral: 1.2, cruise: 10.5, bank: 1.08, gear: true, hover: 'tilt' },
   // Stands on its tail, two propellers turning against each other: straight up, then over into forward flight.
-  tailsitter: { id: 'tailsitter', help: 'helped', paint: 0xc98a2b, span: 0.94, long: 1, wing: 0.18, lift0: 0.05, slope: 4.3, stall: 0.32, drag0: 0.05, induced: 0.07, thrust: 19, pitchSpeed: 27, roll: 4.8, pitch: 3.3, yaw: 2.4, bite: 10, wash: 0.5, response: 12, tail: 4, fin: 4, dihedral: 0.3, cruise: 12.5, bank: 1.27, hover: 'tail' }
+  tailsitter: { id: 'tailsitter', help: 'helped', paint: 0xc98a2b, span: 0.94, long: 1, wing: 0.18, lift0: 0.05, slope: 4.3, stall: 0.32, drag0: 0.05, induced: 0.07, thrust: 19, pitchSpeed: 27, roll: 4.8, pitch: 3.3, yaw: 2.4, bite: 10, wash: 0.5, response: 12, tail: 4, fin: 4, dihedral: 0.3, cruise: 12.5, bank: 1.27, hover: 'tail' },
+  // An aeroplane whose wing is a freely turning rotor: slow, tight bends, hardly any stall.
+  gyro: { id: 'gyro', help: 'steady', paint: 0xe0782f, span: 1.1, long: 0.86, wing: 0.27, lift0: 0.3, slope: 3.6, stall: 0.5, drag0: 0.095, induced: 0.06, thrust: 15, pitchSpeed: 21, roll: 3.4, pitch: 2.5, yaw: 1.8, bite: 7.5, wash: 0.35, response: 9, tail: 4.5, fin: 4.5, dihedral: 1.6, cruise: 9.3, bank: 1.15 },
+  // A light helicopter: good-natured, its tail pulls a little when the lift changes.
+  heli: { ...CARRIED, id: 'heli', help: 'steady', paint: 0xc8452f, span: 1, long: 1.02, thrust: 20, pitchSpeed: 24, roll: 4.2, pitch: 3.8, yaw: 2.6, response: 11, fin: 1.6, cruise: 10.5, rotor: { most: 0.65, climb: 4.5, sink: 3.2, drag: 0.043, torque: 0.5, firm: 1.9, discs: [[0.06, 0.2, 0.5]] } },
+  // Two rotors one above the other: no tail rotor, nothing pulls it round.
+  coax: { ...CARRIED, id: 'coax', help: 'steady', paint: 0x2f6f9f, span: 1.1, long: 1, thrust: 20, pitchSpeed: 25, roll: 4.4, pitch: 4, yaw: 3, response: 12, fin: 1.2, cruise: 11, rotor: { most: 0.65, climb: 5, sink: 3.4, drag: 0.039, torque: 0, firm: 2.1, discs: [[0.02, 0.26, 0.55]] } },
+  // A rotor at each end: long and strong, comes round slowly.
+  tandem: { ...CARRIED, id: 'tandem', help: 'steady', paint: 0x7a8450, span: 1.04, long: 1.5, thrust: 18, pitchSpeed: 24, roll: 3, pitch: 2.4, yaw: 1.7, response: 7.5, fin: 0.8, cruise: 10.5, rotor: { most: 0.55, climb: 4, sink: 3, drag: 0.043, torque: 0, firm: 1.6, discs: [[0.5, 0.2, 0.52], [-0.5, 0.28, 0.52]] } },
+  // Two rotors side by side that mesh like the beaters of a whisk: a slim lifter that stands very still.
+  synchro: { ...CARRIED, id: 'synchro', help: 'steady', paint: 0xd9a72e, span: 1.16, long: 1.06, thrust: 21, pitchSpeed: 22, roll: 3.6, pitch: 3.4, yaw: 2.1, response: 10, fin: 1.4, cruise: 9.6, rotor: { most: 0.6, climb: 5.4, sink: 3.4, drag: 0.0515, torque: 0, firm: 2.3, discs: [[0.04, 0.27, 0.57]] } },
+  // A boat below a large rotor: lands on water and takes off from there.
+  seacopter: { ...CARRIED, id: 'seacopter', help: 'steady', paint: 0xe8ddc4, span: 1.3, long: 1.42, thrust: 17, pitchSpeed: 23, roll: 3, pitch: 2.6, yaw: 1.9, response: 7.5, fin: 1.8, cruise: 10, floats: true, rotor: { most: 0.55, climb: 3.8, sink: 2.8, drag: 0.0475, torque: 0.45, firm: 1.6, discs: [[0.14, 0.27, 0.65]] } },
+  // Hangs low over water, fills its tank and drops it.
+  firecopter: { ...CARRIED, id: 'firecopter', help: 'steady', paint: 0xe2582a, span: 1.2, long: 1.24, thrust: 18.5, pitchSpeed: 24, roll: 3.4, pitch: 3, yaw: 2.2, response: 9, fin: 1.6, cruise: 10.5, tank: true, rotor: { most: 0.6, climb: 4.2, sink: 3, drag: 0.043, torque: 0.45, firm: 1.8, discs: [[0.08, 0.23, 0.6]] } },
+  // A long beam with a large rotor and a crate below it: heavy, everything takes its time.
+  crane: { ...CARRIED, id: 'crane', help: 'steady', paint: 0xd8702c, span: 1.44, long: 1.5, thrust: 17, pitchSpeed: 22, roll: 2.6, pitch: 2.2, yaw: 1.6, response: 6.5, fin: 1.4, cruise: 9.5, rotor: { most: 0.5, climb: 3.6, sink: 2.6, drag: 0.0525, torque: 0.4, firm: 1.4, discs: [[0.12, 0.27, 0.72]] } },
+  // Four rotors and an eye: stays where one leaves it.
+  camdrone: { ...CARRIED, id: 'camdrone', help: 'steady', paint: 0xe9ecee, span: 0.62, long: 0.6, thrust: 21, pitchSpeed: 21, roll: 5, pitch: 5, yaw: 3, response: 14, fin: 0, cruise: 9.6, stands: 0.12, rotor: { most: 0.6, climb: 5, sink: 3.6, drag: 0.0515, torque: 0, firm: 2.8, discs: [[0, 0.05, 0.31]] } },
+  // A flat cross with far more lift than it needs: for flips by hand.
+  racedrone: { ...CARRIED, id: 'racedrone', help: 'helped', paint: 0x3fae5a, span: 0.52, long: 0.5, thrust: 34, pitchSpeed: 32, roll: 9, pitch: 9, yaw: 4, response: 20, fin: 0, cruise: 14.5, stands: 0.07, rotor: { most: 1.1, climb: 8, sink: 5, drag: 0.05, torque: 0, firm: 3, discs: [[0, 0.03, 0.26]] } }
 };
 /** Aircraft offered at a place. */
 export const planesAt = (place: string): readonly PlaneId[] => PLANE_IDS.filter((id) => !PLANES[id].notAt?.includes(place));
 export const planeOf = (id: PlaneId): PlaneSpec => PLANES[id];
+/** Aeroplanes, and helicopters with drones: two classes that never compete with each other. */
+export const CLASSES = ['wings', 'rotors'] as const;
+export type PlaneClass = (typeof CLASSES)[number];
+export const classOf = (id: PlaneId): PlaneClass => (PLANES[id].rotor ? 'rotors' : 'wings');

@@ -179,9 +179,10 @@ describe('aircraft', () => {
       expect(box.max.z - box.min.z).toBeLessThan(s.span * (id === 'tiltrotor' ? 1.45 : 1.06));
       expect(box.max.z - box.min.z).toBeGreaterThan(s.span * 0.96);
       expect(box.max.x - box.min.x).toBeGreaterThan(s.long * 0.93);
-      expect(box.max.x - box.min.x).toBeLessThan(s.long * 1.15);
+      // A rotor reaches beyond nose and tail, too.
+      expect(box.max.x - box.min.x).toBeLessThan(Math.max(s.long * 1.15, id === 'gyro' || s.rotor ? s.long * 0.5 + s.span * 1.3 : 0));
       // The flying wing is pushed, all others with one propeller are pulled.
-      if (m.spin.length === 1) expect(Math.sign(m.spin[0]!.position.x), id).toBe(id === 'wing' ? -1 : 1);
+      if (m.spin.length === 1 && !s.rotor) expect(Math.sign(m.spin[0]!.position.x), id).toBe(id === 'wing' ? -1 : 1);
       expect(triangles(m.root)).toBeLessThan(11_000);
     }
   });

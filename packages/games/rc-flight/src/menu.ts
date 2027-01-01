@@ -4,7 +4,7 @@ import { clear, h } from '@wp/ui';
 import type { Assist } from './physics';
 import type { PlaceId } from './rules';
 import { figurePicture, placePicture, planePicture } from './preview';
-import { PLANE_IDS, planeOf, planesAt } from './planes';
+import { CLASSES, classOf, PLANE_IDS, planeOf, planesAt, type PlaneClass } from './planes';
 import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
@@ -17,6 +17,8 @@ export interface DisplayChoice {
   readonly values: readonly { readonly value: string; readonly label: string }[];
   readonly get: () => string;
   readonly set: (value: string) => void;
+  /** Only with an aircraft of this class. */
+  readonly only?: PlaneClass;
 }
 export interface MenuOptions {
   readonly t: Translator;
@@ -98,14 +100,16 @@ export function createMenu(o: MenuOptions): Menu {
    * Radio cards: arrows choose, Enter starts. `about` belongs to each card but is only heard there; seen is the text of the chosen one, once, in `told`:
    * so a long list stays short.
    */
-  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false, told?: HTMLElement): HTMLElement => {
+  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false, told?: HTMLElement, name = id): HTMLElement => {
     const box = h('fieldset', { class: `wp-rcf__choices${small ? ' is-small' : ''}`, 'data-testid': `choose-${id}` }, h('legend', {}, legend));
     const tell = (v: string) => {
-      if (told) told.textContent = values.find((x) => x.value === v)?.about ?? '';
+      const of = values.find((x) => x.value === v);
+      // Lists that share a name share the text, too.
+      if (told && of) told.textContent = of.about ?? '';
     };
     tell(now);
     for (const v of values) {
-      const input = h('input', { type: 'radio', name: `rcf-${id}`, value: v.value });
+      const input = h('input', { type: 'radio', name: `rcf-${name}`, value: v.value });
       input.checked = v.value === now;
       input.addEventListener('change', () => {
         tell(v.value);
@@ -148,8 +152,8 @@ export function createMenu(o: MenuOptions): Menu {
     const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
     if (page === 'home') {
       const { mode } = s;
-      const [time, points] = [bestOf(o.best(), s), bestShow(o.best(), s.place)];
-      const best = mode === 'free' ? '' : mode === 'stunt' ? (points === null ? t('menu.noPoints') : t('menu.points', { points })) : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
+      const [time, points] = [bestOf(o.best(), s), bestShow(o.best(), s)];
+      const best = mode === 'free' ? '' : mode === 'stunt' ? `${t(`class.${classOf(s.plane)}`)}: ${points === null ? t('menu.noPoints') : t('menu.points', { points })}` : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
       const again = (id: string, value: string) => {
         show();
         el.querySelector<HTMLElement>(`input[name="rcf-${id}"][value="${value}"]`)?.focus();
@@ -183,7 +187,7 @@ export function createMenu(o: MenuOptions): Menu {
             o.change(withHelp(o.setup(), a as Assist));
             again('assist', a);
           }, true),
-          h('p', { class: 'wp-rcf__honest', 'data-testid': 'assist-about' }, t(`assist.${assistOf(s)}.about`))
+          h('p', { class: 'wp-rcf__honest', 'data-testid': 'assist-about' }, t(`assist.${assistOf(s)}.${classOf(s.plane) === 'rotors' ? 'rotor' : 'about'}`))
         ),
         h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), t('menu.options.about')), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
@@ -197,16 +201,23 @@ export function createMenu(o: MenuOptions): Menu {
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
     backButton.addEventListener('click', back);
     const planeText = page === 'planes' ? text('plane') : null;
-    if (planeText)
-      el.append(cards('plane', t('menu.plane'), planesAt(s.place).map((p) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) })), s.plane, (plane) => set({ plane: plane as Setup['plane'] }), false, planeText), ...(planesAt(s.place).length < PLANE_IDS.length ? [h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere'))] : []));
-    else if (page === 'figures')
+    if (planeText) {
+      // One choice in two lists: the arrow keys go through both.
+      const here = planesAt(s.place);
+      const card = (p: (typeof here)[number]) => ({ value: p, title: t(`plane.${p}`), about: `${t(`plane.${p}.about`)} ${t('plane.help', { name: t(`assist.${planeOf(p).help}`) })}`, picture: planePicture(planeOf(p)) });
+      const lists = h('div', { class: 'wp-rcf__lists', 'data-testid': 'choose-plane' });
+      for (const kind of CLASSES) lists.append(cards(kind, t(`class.${kind}`), here.filter((p) => classOf(p) === kind).map(card), s.plane, (plane) => set({ plane: plane as Setup['plane'] }), false, planeText, 'plane'));
+      el.append(lists, h('p', { class: 'wp-rcf__honest', 'data-testid': 'apart' }, t('class.apart')));
+      if (here.length < PLANE_IDS.length) el.append(h('p', { class: 'wp-rcf__honest', 'data-testid': 'not-here' }, t('plane.notHere')));
+    } else if (page === 'figures')
       el.append(
         h('h2', {}, t('menu.figures')),
         h('ul', { class: 'wp-rcf__figures', 'data-testid': 'figure-list' }, ...FIGURES.map((f) => figureItem(f))),
-        h('p', {}, t('how.points'))
+        h('p', {}, t('how.points')),
+        h('p', { 'data-testid': 'how-rotors' }, t('how.rotors', { name: t('assist.manual') }))
       );
     else {
-      for (const d of o.display) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
+      for (const d of o.display) if (!d.only || d.only === classOf(s.plane)) el.append(cards(d.id, d.legend, d.values.map((v) => ({ value: v.value, title: v.label })), d.get(), d.set, true));
       el.append(h('p', { class: 'wp-rcf__honest' }, t('menu.gamepad')));
     }
     el.append(bar(...(planeText ? [planeText] : []), h('div', { class: 'wp-rcf__tools' }, backButton, startButton())));
