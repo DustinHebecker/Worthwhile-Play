@@ -19,9 +19,9 @@ const BED_TOP = 3;
 const BED = [15.4, 36, 42, 48.6] as const;
 const HOUSE = { x: 66.6, y: 23.6, long: 9.6, wide: 7, lane: 2.7 } as const;
 const TUNNEL = { x: 6.1, y: 22.2, long: 9, d: 2.9 } as const;
-const GATE: Vec2 = [58.4, 15.4];
+const GATE: Vec2 = [57.95, 15.4];
 /** Metres at which the books begin and the mattress ends. */
-const [UP, EDGE] = [90.5, 129.6];
+const [UP, EDGE] = [90.5, 130.3];
 const mark = (m: number): number => (m - UP) / (EDGE - UP);
 const RAILS: readonly Vec2[] = along([[20, 3, 2.4], [38, 3, 2.4], [38, 24, 2.4], [20, 24, 2.4]]);
 const TRAIN = [{ back: 0, radius: 0.5 }, { back: 1.3, radius: 0.48 }, { back: 2.5, radius: 0.48 }, { back: 3.7, radius: 0.48 }];
@@ -67,8 +67,8 @@ const PLAN = layTrack({
   dents: [[140, 0.5, 0.6, 0.16]],
   bridges: [[UP, EDGE, [[mark(99.5), BED_TOP], [mark(128.6), BED_TOP], [0.99, BED_TOP + 0.12]]]],
   kicks: [[104, 1.8], [112, 2], [120, 1.8]],
-  // Play gravel for the lorries, rugs, the blanket.
-  floors: [[18, 33, 'gravel'], [39, 54, 'gravel'], [64, 75, 'sand'], [79, UP, 'sand'], [UP, EDGE, 'carpet'], [131, 141, 'sand'], [155, 169, 'gravel']],
+  // Play gravel for the lorries, rugs with long hair (grass, sand), the blanket.
+  floors: [[18, 33, 'gravel'], [39, 54, 'gravel'], [64, 75, 'grass'], [79, UP, 'grass'], [UP, EDGE, 'carpet'], [131, 141, 'sand'], [155, 169, 'gravel']],
   obstacles: [[30, -1.15, 0.42], [171, 1, 0.4]],
   movers: [0, 1].map((i) => ({ path: RAILS, loop: true, period: 2500, phase: i * 1250, parts: TRAIN, z: 0.02 })),
   pads: [[9, 'turbo', 'rocket', 'oil'], [56, 'spikes', 'turbo', 'rocket'], [84, 'tape', 'spring', 'turbo'], [165, 'fan', 'oil', 'bumper']],
@@ -86,7 +86,7 @@ const PLAN = layTrack({
       corners: [[45.4, 36.6, 0], [40.6, 39, 0], [32, 39.6, 0], [22, 39.4, 0], [14, 39.2, 0], [7.6, 38.6, 0]],
       widths: [[[42, 39.2], 2], [[30, 39.6], 1.7], [[15, 39.3], 2]],
       obstacles: [[[35, 39.6], 0.5, 0.34], [[26, 39.5], -0.5, 0.34]],
-      floors: [[[51, 35.2], [41.4, 38.8], 'carpet'], [[41, 39.4], [12, 39.1], 'sand']]
+      floors: [[[51, 35.2], [41.4, 38.8], 'carpet'], [[41, 39.4], [38, 39.5], 'dust'], [[38, 39.5], [12, 39.1], 'sand']]
     }
   ]
 });
@@ -135,6 +135,8 @@ export const KIDS_ROOM: Environment = {
   id: 'kids-room',
   area: { w: W, d: D, h: 14 },
   colours: { ...KIDS_ROOM_THIRD.colours, road: 0x6f7682, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80, sand: 0xe6d3b4, grass: 0x86b27a, gravel: 0xf2d0a0 } },
+  // Rugs with long hair, soft and uneven.
+  unnamed: ['sand', 'grass'],
   looks: { ...KIDS_ROOM_THIRD.looks, road: 'carpet', surfaces: { gravel: 'gravel', floor: 'carpet', carpet: 'fabric', sand: 'carpet', grass: 'carpet' } },
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],
   makeshift: {

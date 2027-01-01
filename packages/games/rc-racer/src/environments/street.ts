@@ -17,7 +17,7 @@ const W = 92;
 const D = 68;
 const HILL = 2.6;
 const TRAM = 38;
-const ARCH: Vec2 = [61, 45.3];
+const ARCH: Vec2 = [61.3, 45.3];
 const WASH = { x: 9.06, y: 27.5, long: 8, wide: 2.5 } as const;
 const UNDER = { x: 27.5, y: 59.8, long: 7, wide: 2.8 } as const;
 const STOP: Vec2 = [8.9, 16];
@@ -117,7 +117,7 @@ const HOUSES: readonly House[] = [
   { x: 72.6, y: 44, w: 6.4, d: 4.4, storeys: 2, colour: 0xe3cf9a, to: 's', shop: true }, { x: 79.6, y: 42.6, w: 6, d: 4.4, storeys: 3, colour: 0xc98f6b, to: 's' }, { x: 54, y: 41.6, w: 5, d: 4, storeys: 2, colour: 0xb8cbb0, to: 'e' },
   { x: 66.6, y: 59.6, w: 6, d: 4, storeys: 2, colour: 0xd9b48f, to: 'w', shop: true }, { x: 36.4, y: 46, w: 6, d: 4, storeys: 2, colour: 0xc9b6cf, to: 'n' }
 ];
-const GATE = archway(ARCH[0], ARCH[1], 0, 8.4, 5.4, 3.1, 0xe0c79a);
+const GATE = archway(ARCH[0], ARCH[1], 0, 8.4, 5.4, 3.6, 0xe0c79a);
 const WASHING = carWash(WASH.x, WASH.y, 0, WASH.long, WASH.wide);
 const PETROL = station(STOP[0], STOP[1], 0.1);
 
@@ -163,7 +163,7 @@ const PARK: readonly Prop[] = [
 ];
 const AROUND: readonly Prop[] = [
   ...[[21, 12.1], [35.4, 5.6], [41, 12.8], [54, 5.4], [62, 5.4], [74.6, 12.9], [66, 35.1], [57.8, 52.6], [20, 57.8], [12.6, 22.4]].flatMap(([x, y]) => lamp(x as number, y as number)),
-  ...lining(PLAN, off, { from: 130, to: 162, side: -1, gap: 0.5, every: 2.4, make: () => ({ shape: 'cylinder', w: 0.24, d: 0.24, h: 0.5, colour: 0x3b4046, look: 'metal' }) }),
+  ...lining(PLAN, off, { from: 130, to: 162, side: -1, gap: 0.5, every: 2.4, make: () => ({ shape: 'cylinder', w: 0.24, d: 0.24, h: 0.5, colour: 0x3b4046, look: 'metal' }) }).filter((p) => p.x < 52 || p.x > 58),
   ...bicycle(23, 5.2, 0.1, 0xd23c3c), ...bicycle(52.6, 12.6, 0.2, 0x2f7fd1), ...bicycle(69.2, 41.9, 0.1, 0x3f7a54),
   ...[[18, 5.4], [30.2, 5.3], [68.4, 5.2]].map(([x, y]): Prop => ({ shape: 'bin', x: x as number, y: y as number, w: 0.6, d: 0.6, h: 0.9, colour: 0x3f7a54 })),
   ...placed(vehicle(0xe8622a, true), [13.4, 27.6, 0], Math.PI / 2)
@@ -175,14 +175,14 @@ export const STREET: Environment = {
   ...STREET_THIRD,
   id: 'street',
   area: { w: W, d: D, h: 0 },
-  colours: { ...STREET_THIRD.colours, ground: 0xb5b0a4, road: 0x5c6066, surfaces: { ...STREET_THIRD.colours.surfaces, floor: 0x5c6066, earth: 0x9a958a, grass: 0x7f9f4f, leaves: 0xb9803f, tiles: 0xc2b394, water: 0x6fb6d0 } },
+  colours: { ...STREET_THIRD.colours, ground: 0xb5b0a4, road: 0x5c6066, surfaces: { ...STREET_THIRD.colours.surfaces, floor: 0x5c6066, earth: 0x9a958a, grass: 0x7f9f4f, leaves: 0xb9803f, gravel: 0xb8ad98, tiles: 0xc2b394, water: 0x6fb6d0 } },
   looks: { ...STREET_THIRD.looks, ground: 'paving', road: 'asphalt', surfaces: { ...STREET_THIRD.looks.surfaces, floor: 'asphalt', earth: 'gravel', tiles: 'paving' } },
   scatter: [{ kind: 'leaf', count: 900, colour: 0xc46a28 }],
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],
   makeshift: {
     border: [],
     worn: true,
-    covers: [archway(ARCH[0], ARCH[1], HILL, 8.4, 5.4, 3.1, 0xe0c79a).cover, carWash(WASH.x, WASH.y, 0.1, WASH.long, WASH.wide).cover, PETROL.cover, { rect: [UNDER.x - UNDER.long / 2, UNDER.y - 2, UNDER.x + UNDER.long / 2, UNDER.y + 2], clearance: 1.9, props: BRIDGE }],
+    covers: [archway(ARCH[0], ARCH[1], HILL, 8.4, 5.4, 3.6, 0xe0c79a).cover, carWash(WASH.x, WASH.y, 0.1, WASH.long, WASH.wide).cover, PETROL.cover, { rect: [UNDER.x - UNDER.long / 2, UNDER.y - 2, UNDER.x + UNDER.long / 2, UNDER.y + 2], clearance: 1.9, props: BRIDGE }],
     post: { shape: 'cylinder', w: 0.09, d: 0.09, h: 1.9, colour: 0xb9bfc4, look: 'metal' },
     pennants: [0xd23c3c, 0xf4f1ea, 0x2f7fd1],
     mark: 0xf4f3ee,

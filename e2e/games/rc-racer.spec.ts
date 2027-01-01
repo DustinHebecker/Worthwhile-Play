@@ -178,13 +178,13 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
   expect(s.state.track).toBe('bathroom-4');
 });
 
-test('rc-racer: a building-site race crosses sand and plywood and resumes exactly after a reload', async ({ page }) => {
+test('rc-racer: a building-site race crosses gravel and resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
     async (p) => {
-      // The start straight is plywood; behind it the base surface of the site is named.
+      // Behind the start the road leads over heaps of gravel.
       await tapStart(p);
-      await hudShows(p, 'hud-surface', 'Sand: much slower');
+      await hudShows(p, 'hud-surface', 'Gravel: slides');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
