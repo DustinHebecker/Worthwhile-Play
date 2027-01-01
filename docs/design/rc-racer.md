@@ -1046,7 +1046,7 @@ vereinzelter Baum im Feld, etc )." And: "sonst sind die änderungen schon viel b
   | Garden before (`-5`) | 32.8 s | 3.2 s | 3.5 s (together a fifth of the lap) |
   | Garden now (`-6`) | 37.2 s | 1.5 s, 4.1 % | 0.8 s, 2.1 % |
   | Field before (`-5`) | 36.9 s | 2.1 s | 1.2 s |
-  | Field now (`-6`) | 56.7 s | 0.8 s, 1.4 % | 1.3 s, 2.2 % |
+  | Field now (`-6`) | 56.8 s | 0.8 s, 1.4 % | 1.0 s, 1.8 % |
 
   On a place laid out from now on a way saves at most 5 % of a lap and all of them together at most 7 % (`test/ways.slow.test.ts`, `TAMED`). They still pay, but a race is not won by knowing them.
   Straight across country was measured, too: from every tenth metre of the lap to every bend within 40 m. In the field one line through the maize saved 2.3 s; maize is now a ground of its own (`maize`: half the speed, heavy going),
@@ -1054,12 +1054,15 @@ vereinzelter Baum im Feld, etc )." And: "sonst sind die änderungen schon viel b
 - **Garden.** The greenhouse has a wall at each end (`hall`, `ends`): in one the pane in the corner is broken, in the other the door stands open, 2.7 and 2.3 m wide on a road of 3; the line between them leads across the house.
   The pond lies inside the right-hand bend, so that the plank over it cuts a bend and not a whole hill. Edges of beds, flat stones and lavender line the road, puddles stand in its potholes, splinters, a football and a gnome lie about.
 - **Field.** 100 × 70 m, 348 m a lap, 50.4 % of it under maize (`MAIZE`, held by a test), 18 % road. No meadow and no terrace. In order: farmyard, barn, stubble with long waves, the harvester at work beside the track, washboard, ruts, the brook's ford,
-  the brow by the windmill, mud, the badger's burrow under the one old tree, round bales on the track, pumpkins, a plank bridge. Grass grows between the ruts (`crown`): a track through the fields is not one brown sheet.
+  the brow by the windmill, mud, the fox's earth under the one old tree, round bales on the track, pumpkins, a plank bridge. Grass grows between the ruts (`crown`): a track through the fields is not one brown sheet.
   Other ways: up the ramp to the hay loft and out of its door (2.2 m up); where the deer go through the maize and the brook.
+- **The fox's earth.** It was first built as a badger's sett five metres wide. Owner, 2027-01-01: "nur weil ich insgesamt breitere Strecken wollte, heißt das nicht, dass es nicht auch mal eine Verengung geben kann. … das ist ja eine
+  riesen höle, ich dachte eher an so etwas wie einen Fuchsbau. Also etwas kleines dunkles enges wo man durch kann oder muss." Now a passage of 11 m, 1.6 m wide and 1.2 m high, dark in its middle, with the fox before it; the road narrows from 3 to 1.5 m. One can also
+  plough round it through the maize. The high and the overhead camera see through the mound (a cover), the one behind the car drives in. Four cars get through without a jam (2.0–3.8 s in six races). *For every place to come: wide on the whole, but with narrow spots on purpose.*
 - **Barn** (`environments/barn.ts`): two storeys, posts and beams, the loft with its railing, a ladder, hay and straw, bales, sacks, milk churns, hens on the floor and on the bales, folded gates, the beam with its pulley. The road runs through its right half, the ramp climbs in its left.
-- **New pieces.** Shapes `hen`, `badger`, `burrow`, `stubble` (`gfx/farm.ts`); a mass of maize drawn as one green sheet with blades round it (`crop`), rows of single plants only along the track; `lining` and `puddles` for the edges of a road; square patches of ground.
+- **New pieces.** Shapes `hen`, `fox`, `burrow`, `stubble` (`gfx/farm.ts`); a mass of maize drawn as one green sheet with blades round it (`crop`), rows of single plants only along the track; `lining` and `puddles` for the edges of a road; square patches of ground.
   A road high above a wall does not know it (`tops`): the loft's door opens over the barn's own wall.
 - **Light graphics** (860 × 390, eleven places of the lap): garden 95,000–134,000 triangles, field 80,000–145,000, at most 305 draw calls. What stands 28 m away is no longer drawn there, blades, bales and pumpkins are simpler, a large place has a slightly wider grid.
 - **Saves.** `garden-5` and `field-5` stay for saved races (`environments/old/fifth/`). Three hashes over 100 races each on the 25, 5 and 5 layouts before are the same as before this change.
-- **Checked**: 10,700 computer cars put down anywhere on or beside the two roads: one crept on a steep side of a hill for more than a quarter of a minute (the hill is flatter now), none of the last 6,500.
+- **Checked**: 16,800 computer cars put down anywhere on or beside the two roads: one crept on a steep side of a hill for more than a quarter of a minute (the hill is flatter now), none of the last 10,600.
 - **Not checked**: frame rate on real phones; whether the field's lap of nearly a minute feels right; the tree house is unchanged (its second way saves 3.6–5 %) until the owner has driven it.

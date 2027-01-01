@@ -5,7 +5,7 @@ import { groundZ, waterDepth } from '../land';
 import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
-import { badger, burrow, hen, stubble } from './farm';
+import { burrow, fox, hen, stubble } from './farm';
 import { hash, type Look } from '@wp/scene3d/textures';
 
 export const shade = (colour: number, f: number): number => {
@@ -122,8 +122,8 @@ function flower(b: Batch, w: number, h: number, colour: number, seed: number, fi
   b.add(bar([0, 0, 0], [0.01, h * 0.9, 0], 0.008, 6), 'plain', 0x4d8a3a);
   for (let i = 0; i < 3; i++) b.add(blade(w * 0.6, w * 0.24, h * 0.3, h * 0.12), 'plain', shade(0x4d8a3a, 0.85 + i * 0.15), { at: [0, h * 0.12, 0], turn: [0, i * 2.1 + seed, 0] });
   const petals = 7;
-  for (let i = 0; i < petals; i++) b.add(ball(w * 0.22, fine ? 10 : 6, fine ? 7 : 4), 'plain', shade(colour, 0.92 + (i % 2) * 0.16), { at: [Math.cos((i / petals) * Math.PI * 2) * w * 0.26, h * 0.92, Math.sin((i / petals) * Math.PI * 2) * w * 0.26], scale: [1, 0.4, 1] });
-  b.add(ball(w * 0.17, fine ? 12 : 6, fine ? 8 : 4), 'plain', 0xf2c230, { at: [0, h * 0.95, 0], scale: [1, 0.7, 1] });
+  for (let i = 0; i < petals; i++) b.add(ball(w * 0.22, fine ? 8 : 6, fine ? 5 : 4), 'plain', shade(colour, 0.92 + (i % 2) * 0.16), { at: [Math.cos((i / petals) * Math.PI * 2) * w * 0.26, h * 0.92, Math.sin((i / petals) * Math.PI * 2) * w * 0.26], scale: [1, 0.4, 1] });
+  b.add(ball(w * 0.17, fine ? 8 : 6, fine ? 6 : 4), 'plain', 0xf2c230, { at: [0, h * 0.95, 0], scale: [1, 0.7, 1] });
 }
 function maize(b: Batch, w: number, h: number, colour: number, seed: number): void {
   b.add(bar([0, 0, 0], [0, h * 0.9, 0], w * 0.055, 7), 'plain', shade(colour, 0.9));
@@ -321,8 +321,8 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
     case 'hen':
       hen(b, w, h, colour, seed);
       return;
-    case 'badger':
-      badger(b, w, h, d);
+    case 'fox':
+      fox(b, w, h, d, colour);
       return;
     case 'burrow':
       burrow(b, w, h, d, colour, seed, fine);

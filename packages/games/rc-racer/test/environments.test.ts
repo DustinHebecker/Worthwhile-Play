@@ -4,7 +4,7 @@ import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { HOLE } from '../src/gfx/props';
 import { grounded } from '../src/land';
-import { BORE } from '../src/gfx/farm';
+import { BORE } from '../src/environments/wild';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
 

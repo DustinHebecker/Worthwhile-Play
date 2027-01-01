@@ -75,7 +75,7 @@ const STORES: readonly Prop[] = [
   { shape: 'heap', x: 44.6, y: 16.1, z: LOFT.z - 0.14, w: 2, d: 1.1, h: 0.8, colour: 0xc9a544, ...STRAW },
   ...[0, 1, 2].map((k) => bale(40.6 + k * 1.14, 12.95, LOFT.z - 0.12)), bale(44.8, 12.95, LOFT.z - 0.12),
   // Straw that lies about: on the floor, and where one lands behind the loft's door.
-  ...row(12, (i): Prop => ({ shape: 'box', x: 32.5 + ((i * 5) % 12) * 1.1, y: 8.9 + ((i * 7) % 5) * 0.6, z: 0.008, w: 0.8, d: 0.34, h: 0.006, colour: 0xd8b85e, ...STRAW, rot: i * 1.1 }), 0, 0)
+  ...row(44, (i): Prop => ({ shape: 'box', x: 31.8 + ((i * 17) % 44) * 0.31, y: 8.7 + ((i * 13) % 11) * 0.28, z: 0.01 + (i % 4) * 0.003, w: 0.34 + ((i * 7) % 5) * 0.07, d: 0.035 + (i % 3) * 0.015, h: 0.006, colour: i % 3 ? 0xd8b85e : 0xe6cd7c, ...STRAW, rot: i * 1.9 }), 0, 0)
 ];
 
 /** Hens: on the floor, on the bales, and before the barn. */

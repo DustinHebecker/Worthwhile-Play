@@ -10,13 +10,15 @@ import { fromRoad, lining, puddles, solidOf, strew, winding } from './wild';
  * A maize field. Owner, 2027-01-01: "das Maisfeld sollte 50% oder mehr der Karte ausmachen. Variationen sind trotzdem möglich (Strecke geht
  * durch ein Erdloch ggf. mit dazugehörigem Tier, Bodenbeschaffenheit, gelände, Stoppelfeld, Mähdrescher der fährt, vereinzelter Baum im Feld,
  * etc )." From the farm track through a barn of two floors, over the stubble where the harvester works, into the maize: down to the brook and
- * through it, over the brow by the windmill, through a badger's burrow under the one old tree, out past the pumpkins and over a plank bridge
+ * through it, over the brow by the windmill, through a fox's earth under the one old tree, so narrow that one drives in single file, out past the pumpkins and over a plank bridge
  * home. Two risks: up the ramp to the hay loft and out of its door, and a deer track through the maize and the brook (see docs/design/rc-racer.md §43).
  */
 const W = 100;
 const D = 70;
 const BROOK = winding([[104, 37], [94, 36.4], [86, 37], [78, 36.4], [70, 35.4], [62, 34], [56, 30.6], [48, 28.6], [40, 27.4], [31, 28], [22, 27.2], [14, 28.6], [6, 28], [-4, 29]]);
-const BURROW: Vec2 = [51.4, 56.5];
+const BURROW: Vec2 = [51.4, 56];
+/** The fox's earth: a low, long mound with a narrow way through it. */
+const EARTH: Prop = { shape: 'burrow', x: BURROW[0], y: BURROW[1], z: 0.3, w: 11.4, d: 8.6, h: 2.5, colour: 0x7f9440 };
 const MILL: Vec2 = [79.5, 52];
 const GREEN = 0x3f7f3a;
 const TRACTOR: readonly Prop[] = [
@@ -74,9 +76,10 @@ const PLAN = layTrack({
       { at: [7, 48], rx: 8, ry: 11, high: 1.2 },
       { at: [64, 23], rx: 9, ry: 6, high: 1.1 }
     ],
-    // Grass round the pumpkins, the badger's mound and the mill; the maize, which holds a car up; the rest is stubble.
+    // Grass round the pumpkins, the fox's mound and the mill; the maize, which holds a car up; the rest is stubble.
     patches: [
-      { at: BURROW, rx: 6.4, ry: 7, surface: 'grass', square: true },
+      { at: BURROW, rx: 5.7, ry: 1, surface: 'earth', square: true },
+      { at: BURROW, rx: 7, ry: 5.4, surface: 'grass', square: true },
       { at: MILL, rx: 3.4, ry: 3.4, surface: 'grass' },
       { at: [18, 22], rx: 15, ry: 5, surface: 'grass', square: true },
       { at: [74, 26], rx: 27, ry: 11.5, surface: 'maize', square: true },
@@ -86,11 +89,11 @@ const PLAN = layTrack({
     brooks: [{ line: BROOK, half: 0.9, z: -0.95, soft: 3.1, water: -0.84 }]
   },
   start: [13, 10],
-  corners: [[10, 10.1, 0], [24, 10.1, 0], [39, 10.3, 0], [48.6, 10.3, 0], [52.6, 3.2, 0], [60, 3.4, 0], [67, 9.6, 0], [77, 11, 0], [88, 10, 0], [94, 20, 0], [89, 30.5, 0], [78, 30, 0], [69, 24.5, 0], [59, 24, 0], [53.6, 30, 0], [55.4, 39.4, 0], [66, 42.4, 0], [79, 42, 0], [91, 48, 0], [89, 61, 0], [74, 63, 0], [61, 56.2, 0], [45, 56, 0], [32, 62, 0], [16, 62, 0], [7, 51, 0], [13, 39, 0], [28, 37, 0], [31, 27, 0], [18, 22, 0], [5, 20.6, 0], [2.5, 12, 0]],
-  widths: [[0, 4.2], [18, 2.9], [34, 2.9], [44, 4], [76, 4], [88, 3], [126, 3], [135, 3.4], [152, 3], [176, 3.4], [210, 3], [232, 3], [250, 3.8], [288, 3], [300, 2.8], [311, 2.8], [320, 3.4]],
+  corners: [[10, 10.1, 0], [24, 10.1, 0], [39, 10.3, 0], [48.6, 10.3, 0], [52.6, 3.2, 0], [60, 3.4, 0], [67, 9.6, 0], [77, 11, 0], [88, 10, 0], [94, 20, 0], [89, 30.5, 0], [78, 30, 0], [69, 24.5, 0], [59, 24, 0], [53.6, 30, 0], [55.4, 39.4, 0], [66, 42.4, 0], [79, 42, 0], [91, 48, 0], [89, 61, 0], [74, 63, 0], [61, 56, 0], [56.5, 56, 0], [51.5, 56, 0], [46.5, 56, 0], [41.5, 56.4, 0], [32, 62, 0], [16, 62, 0], [7, 51, 0], [13, 39, 0], [28, 37, 0], [31, 27, 0], [18, 22, 0], [5, 20.6, 0], [2.5, 12, 0]],
+  widths: [[0, 4.2], [18, 2.9], [34, 2.9], [44, 4], [76, 4], [88, 3], [126, 3], [135, 3.4], [152, 3], [176, 3.4], [209, 3], [217, 2.1], [220, 1.5], [232.4, 1.5], [237, 2.8], [250, 3.8], [288, 3], [300, 2.8], [311, 2.8], [320, 3.4]],
   open: [[310, 301, 0]],
   // Long waves over the stubble, a brow by the mill, ruts and potholes in the maize, washboard.
-  humps: [[6, 3, 0.1], [338, 4, 0.2], [60, 7, 0.34], [67.5, 7, 0.38], [74.5, 6, 0.28], [103, 4, 0.22], [108, 4, 0.26], [193, 5, 0.34], [222, 3, 0.16], [324, 4, 0.22]],
+  humps: [[6, 3, 0.1], [338, 4, 0.2], [60, 7, 0.34], [67.5, 7, 0.38], [74.5, 6, 0.28], [103, 4, 0.22], [108, 4, 0.26], [193, 5, 0.34], [211, 3, 0.14], [324, 4, 0.22]],
   leaps: [[172.5, 3, 0.5, 4], [247, 2.8, 0.5, 3.5]],
   ripples: [[92, 99, 0.045, 0.75], [276, 284, 0.05, 0.8]],
   dents: [[114, 0.8, 0.7, -0.14], [117, -0.7, 0.75, -0.14], [120, 0.3, 0.7, -0.13], [152, 0.6, 0.6, -0.12], [155, -0.5, 0.65, -0.13], [200, -0.5, 0.7, -0.14], [203, 0.6, 0.7, -0.13], [291, 0.5, 0.7, -0.14], [331, -0.6, 0.7, -0.13]],
@@ -98,9 +101,9 @@ const PLAN = layTrack({
   floors: [[18, 32.6, 'dust'], [32.6, 56, 'gravel'], [129.6, 137, 'gravel'], [148, 161, 'mud'], [196, 207, 'mud'], [301, 310, 'floor']],
   obstacles: [[260, 1, 0.5], [265, -1, 0.5], [270, 0.9, 0.5]],
   movers: [
-    // The harvester, up and down the stubble, its reel over the edge of the track; a badger on its way home.
+    // The harvester, up and down the stubble, its reel over the edge of the track; the fox before its earth.
     { path: [[58, 13.6], [84, 13.6]], period: 2400, parts: [{ back: 0, radius: 1.25 }, { back: 2, radius: 0.9 }, { back: 3.6, radius: 0.85 }] },
-    { path: [[43.4, 60], [42.6, 53.4]], period: 1260, parts: [{ back: 0, radius: 0.3 }] }
+    { path: [[61.6, 59.6], [61, 53]], period: 1260, parts: [{ back: 0, radius: 0.3 }] }
   ],
   pads: [[9, 'turbo', 'rocket', 'oil'], [84, 'spikes', 'turbo', 'rocket'], [163, 'tape', 'spring', 'turbo'], [240, 'fan', 'oil', 'bumper'], [314, 'rocket', 'turbo', 'oil']],
   ways: [
@@ -129,7 +132,7 @@ const FREE: readonly (readonly [number, number, number, number])[] = [[0, 0, 47,
 const round = (x: number, y: number, [a, b]: Vec2, r: number): boolean => Math.hypot(x - a, y - b) < r;
 const BANK = BROOK.filter((_, i) => i % 2 === 0);
 const sown = (x: number, y: number): boolean =>
-  x > 0 && y > 0 && x < W && y < D && FREE.every(([x0, y0, x1, y1]) => x < x0 || x > x1 || y < y0 || y > y1) && !round(x, y, MILL, 3.4) && !(Math.abs(x - BURROW[0]) < 6.4 && Math.abs(y - BURROW[1]) < 7) && !BANK.some((p) => round(x, y, p, 2.1));
+  x > 0 && y > 0 && x < W && y < D && FREE.every(([x0, y0, x1, y1]) => x < x0 || x > x1 || y < y0 || y > y1) && !round(x, y, MILL, 3.4) && !(Math.abs(x - BURROW[0]) < 7 && Math.abs(y - BURROW[1]) < 5.4) && !BANK.some((p) => round(x, y, p, 2.1));
 /** How far a piece of a row, a metre or so long, stands from the nearest road. */
 const aside = (p: Prop): number => Math.min(off(p.x - 0.6, p.y), off(p.x, p.y), off(p.x + 0.6, p.y));
 /** The maize stands in rows as dense as it grows along the track; behind them it is one green mass. */
@@ -176,13 +179,13 @@ const STUBBLE: readonly Prop[] = [
   ...strew(off, { at: [66, 7], rx: 17, ry: 6.5, n: 40, seed: 41, clear: 1, apart: 3.4, make: ROLL }).filter((p) => Math.abs(p.x - 74) > 2.4 && p.y > 1 && !sown(p.x, p.y)),
   ...strew(off, { at: [6, 52], rx: 5, ry: 15, n: 16, seed: 43, clear: 0.9, apart: 3.4, make: ROLL }).filter((p) => p.x > 1 && p.y < 69)
 ];
-/** The old tree on the badger's mound, its roots over the way in. */
+/** What lies about the fox's mound: bushes, earth it has dug out, a cub that looks out. */
 const MOUND: readonly Prop[] = [
-  { shape: 'burrow', x: BURROW[0], y: BURROW[1], w: 9.6, d: 11.4, h: 3.5, colour: 0x7f9440 },
+  { shape: 'fox', x: BURROW[0] + 6.3, y: BURROW[1] + 1.9, w: 0.5, d: 0.24, h: 0.3, colour: 0xd0662c, rot: 0.5 },
   ...[3, -3].map((s, i): Prop => ({ shape: 'bush', x: BURROW[0] + s, y: BURROW[1] + (i ? 4 : -4.4), w: 1.6, d: 1.3, h: 1, colour: 0x5a8a3c })),
-  ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] - 6.2 + ((i * 5) % 7) * 0.5, y: BURROW[1] + 3.4 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
+  ...row(7, (i): Prop => ({ shape: 'rock', x: BURROW[0] + 6 + ((i * 5) % 7) * 0.24, y: BURROW[1] - 2.4 + ((i * 3) % 4) * 0.4, w: 0.34, d: 0.3, h: 0.2, colour: 0x8a7350 }), 0, 0)
 ];
-const OAK: Prop = { shape: 'tree', x: BURROW[0], y: BURROW[1], z: 3.35, w: 7.4, d: 7.4, h: 7.6, colour: 0x4f8638 };
+const OAK: Prop = { shape: 'tree', x: BURROW[0], y: BURROW[1], z: 2.6, w: 7.4, d: 7.4, h: 7.6, colour: 0x4f8638 };
 /** Pumpkins in rows between the barn and the brook. */
 const PUMPKINS: readonly Prop[] = [
   ...Array.from({ length: 12 * 5 }, (_, i): Prop => ({ shape: 'pumpkin', x: 8 + (i % 12) * 1.9 + ((i * 7) % 5) * 0.12, y: 24.6 - Math.floor(i / 12) * 1.9 + ((i * 3) % 4) * 0.1, w: 0.5 + (i % 3) * 0.08, d: 0.5 + (i % 3) * 0.08, h: 0.42, colour: i % 4 ? 0xe8772a : 0xd9642a })).filter((p) => off(p.x, p.y) > 0.5 && off(p.x, p.y) < 5),
@@ -228,10 +231,10 @@ export const FIELD: Environment = {
     { kind: 'straw', count: 700, colour: 0xe0c070 },
     { kind: 'stone', count: 220, colour: 0x9a958a }
   ],
-  tracks: [{ ...PLAN, ...solidOf(PROPS.filter((p) => p.shape !== 'corn' && p.shape !== 'stubble' && p.shape !== 'fern' && p.shape !== 'hen'), off, 7, true) }],
+  tracks: [{ ...PLAN, ...solidOf([...PROPS, EARTH].filter((p) => p.shape !== 'corn' && p.shape !== 'stubble' && p.shape !== 'fern' && p.shape !== 'hen' && p.shape !== 'fox'), off, 7, true) }],
   makeshift: {
     border: [],
-    covers: [BARN_COVER],
+    covers: [BARN_COVER, { rect: [BURROW[0] - 5.7, BURROW[1] - 2.6, BURROW[0] + 5.7, BURROW[1] + 2.6], clearance: 1.5, props: [EARTH] }],
     worn: true,
     crown: 0x7f9a44,
     crop: { at: MASS, size: SIZE, high: 1.95, colour: 0x6a8a3a },
@@ -241,7 +244,7 @@ export const FIELD: Environment = {
     mark: 0xf4f1ea,
     obstacles: [0, 1, 2].map((i): readonly Prop[] => [{ shape: 'bale', x: 0, y: 0, w: 1, d: 0.8, h: 0.8, colour: 0xd8b04c, look: 'straw', rot: i * 0.9 }]),
     decks: [{ from: 301, to: 310, look: 'boards', colour: 0xa87c4c, under: 'posts', post: 0x6b4a2f, ledge: 0.1, thick: 0.1, panel: 3, rail: 0x8f6a44, railLook: 'wood', railHeight: 0.24 }],
-    movers: [{ parts: [HARVESTER, [], []] }, { parts: [[{ shape: 'badger', x: 0, y: 0, w: 0.9, d: 0.4, h: 0.42, colour: 0x8d8f92 }]] }],
+    movers: [{ parts: [HARVESTER, [], []] }, { parts: [[{ shape: 'fox', x: 0, y: 0, w: 0.95, d: 0.4, h: 0.52, colour: 0xc9582a }]] }],
     ways: [
       { border: [], decks: [{ from: [31.4, 14.3], to: [47.4, RAMP], look: 'boards', colour: 0xb98a50, under: 'posts', post: 0x7a5638, ledge: 0.06, thick: 0.1, panel: 4, rail: 0x8f6a44, railLook: 'wood', railHeight: 0.26 }] },
       { border: [], decks: [] }

@@ -71,6 +71,9 @@ export function strew(off: (x: number, y: number) => number, o: { readonly at: V
   return out;
 }
 
+/** How wide (from its middle) and high the way through a burrow is, by the size of its mound. */
+export const BORE = { half: 0.095, high: 0.48 } as const;
+
 /** The part of things a car runs into: stems, stones, pots and posts as circles; houses and boxes that are not turned as rectangles. `high`: also how high these are, for a road above them. */
 export function solidOf(props: readonly Prop[], off: (x: number, y: number) => number, within = 7, high = false): Pick<TrackDef, 'solids' | 'blocks' | 'tops'> {
   const solids: [number, number, number][] = [];
@@ -86,7 +89,7 @@ export function solidOf(props: readonly Prop[], off: (x: number, y: number) => n
     if (p.shape === 'box' && r < 0.03 && Math.max(p.w, p.d) < 0.35) continue;
     if (p.shape === 'burrow') {
       // The mound on both sides of its way through (it lies along x).
-      for (const s of [-1, 1]) blocks.push([mm(p.x - p.w * 0.46), mm(p.y + (s > 0 ? 0.22 : -0.42) * p.d), mm(p.x + p.w * 0.46), mm(p.y + (s > 0 ? 0.42 : -0.22) * p.d)]);
+      for (const s of [-1, 1]) blocks.push([mm(p.x - p.w * 0.48), mm(p.y + (s > 0 ? BORE.half : -0.4) * p.d), mm(p.x + p.w * 0.48), mm(p.y + (s > 0 ? 0.4 : -BORE.half) * p.d)]);
     } else if (p.shape === 'tree') solids.push([p.x, p.y, mm(Math.min(0.14 * p.w, 0.1 * p.h) + 0.06)]);
     else if (p.shape === 'fir') solids.push([p.x, p.y, mm(0.07 * p.w + 0.08)]);
     else if (p.shape === 'palm') solids.push([p.x, p.y, mm(0.04 * p.h + 0.05)]);

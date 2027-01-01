@@ -6,7 +6,7 @@ import { BARN, LOFT, PASSAGE, RAMP } from '../src/environments/barn';
 import { FIELD, MAIZE } from '../src/environments/field';
 import { GARDEN } from '../src/environments/garden';
 import { hall } from '../src/environments/halls';
-import { fromRoad, lining, puddles, solidOf } from '../src/environments/wild';
+import { BORE, fromRoad, lining, puddles, solidOf } from '../src/environments/wild';
 import { groundZ, patchAt, waterDepth } from '../src/land';
 import { whereIs, wildGround } from '../src/mishap';
 import { SKILLS, wrapAngle } from '../src/ai';
@@ -87,20 +87,32 @@ describe('the maize field', () => {
     expect(FIELD.props.some((p) => p.look === 'paving' || p.look === 'plaster' && p.shape === 'box')).toBe(false);
   });
 
-  it('has what was asked for: hens, bales, a ladder, a harvester that drives, a burrow with its badger, one old tree', () => {
+  it('has what was asked for: hens, bales, a ladder, a harvester that drives, the earth of a fox with its fox, one old tree', () => {
     const count = (shape: string) => FIELD.props.filter((p) => p.shape === shape).length;
     expect(count('hen')).toBeGreaterThan(6);
     expect(count('bale')).toBeGreaterThan(25);
     expect(count('stubble')).toBeGreaterThan(100);
-    expect(count('burrow')).toBe(1);
     expect(FIELD.makeshift!.high!.filter((p) => p.shape === 'tree')).toHaveLength(1);
     expect(t.movers).toHaveLength(2);
-    expect(FIELD.makeshift!.movers!.flatMap((m) => m.parts.flat()).some((p) => p.shape === 'badger')).toBe(true);
-    // The road leads through the burrow, with room above a car and on both sides.
-    const mound = FIELD.props.find((p) => p.shape === 'burrow')!;
-    const inside = t.centre.filter((c) => Math.abs(c[0] - mound.x) < mound.w / 2 && Math.abs(c[1] - mound.y) < 3);
-    expect(inside.length).toBeGreaterThan(70);
-    for (const c of inside) expect(Math.abs(c[1] - mound.y)).toBeLessThan(0.5);
+    expect(FIELD.makeshift!.movers!.flatMap((m) => m.parts.flat()).some((p) => p.shape === 'fox')).toBe(true);
+  });
+
+  // Owner, 2027-01-01: "ich dachte eher an so etwas wie einen Fuchsbau. Also etwas kleines dunkles enges wo man durch kann oder muss."
+  it('the road leads through the earth of the fox: long, low and narrow, but with room for a car', () => {
+    const mounds = FIELD.makeshift!.covers!.flatMap((c) => c.props).filter((p) => p.shape === 'burrow');
+    expect(mounds).toHaveLength(1);
+    const mound = mounds[0]!;
+    const inside = t.centre.map((c, i) => [c, t.half[i]!] as const).filter(([c]) => Math.abs(c[0] - mound.x) < mound.w / 2 && Math.abs(c[1] - mound.y) < 3);
+    expect(inside.length).toBeGreaterThan(100);
+    const [wide, high] = [BORE.half * mound.d, BORE.high * mound.h];
+    expect(wide * 2).toBeLessThan(1.8);
+    expect(high).toBeGreaterThan(0.9);
+    expect(high).toBeLessThan(1.4);
+    for (const [c, half] of inside) {
+      expect(Math.abs(c[1] - mound.y)).toBeLessThan(0.1);
+      expect(half).toBeLessThan(wide);
+      expect(half).toBeGreaterThan(0.7);
+    }
   });
 
   it('the ramp leads up to the loft, over the wall that stops everybody below, and out of its door', () => {
@@ -224,6 +236,6 @@ describe('helpers for the land', () => {
     const mound = solidOf([{ shape: 'burrow', x: 10, y: 10, w: 8, d: 10, h: 3, colour: 1 }], near, 7, true);
     expect(mound.blocks).toHaveLength(2);
     expect(mound.tops).toEqual([3, 3]);
-    for (const [, y0, , y1] of mound.blocks!) expect(Math.min(Math.abs(y0 - 10), Math.abs(y1 - 10))).toBeCloseTo(2.2, 9);
+    for (const [, y0, , y1] of mound.blocks!) expect(Math.min(Math.abs(y0 - 10), Math.abs(y1 - 10))).toBeCloseTo(BORE.half * 10, 9);
   });
 });
