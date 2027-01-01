@@ -61,6 +61,7 @@
     "packages/games/rc-flight/src/setup.ts",
     "packages/games/rc-flight/src/gamepad.ts",
     "packages/games/rc-flight/src/hover.ts",
+    "packages/games/rc-flight/src/rotor.ts",
     "packages/games/rc-flight/src/gear.ts",
     "packages/games/rc-flight/src/rock.ts",
     "packages/games/rc-flight/src/figures.ts",

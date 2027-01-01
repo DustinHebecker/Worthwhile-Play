@@ -9,8 +9,10 @@ import type { Environment } from '../src/environments';
 import { CLEARANCE, fieldOf, GAZE, gazeOf, roadUnder, viewOf } from '../src/gfx/camera';
 import { addMakeshift } from '../src/gfx/makeshift';
 import { addProps } from '../src/gfx/props';
+import { addLand } from '../src/gfx/terrain';
+import { grounded } from '../src/land';
 import { whereIs } from '../src/mishap';
-import { moverAt } from '../src/movers';
+import { moverAt, moverOn } from '../src/movers';
 import { NO_INPUT } from '../src/physics';
 import { COUNTDOWN_TICKS, newRace, startCountdown, step, trackById } from '../src/rules';
 import { trackOn, windowOf } from '../src/track';
@@ -93,7 +95,9 @@ export function blindsOf(env: Environment): Place {
   const paint = new MeshBasicMaterial({ side: DoubleSide });
   const main = new Batch();
   const covers: Batch[] = [];
-  addProps(main, env.props);
+  addProps(main, grounded(track.ground, env.props));
+  // Hills hide things, too.
+  if (track.ground) addLand(() => main, env, track, 0.75, false);
   addMakeshift(main, { ...env, makeshift: { ...env.makeshift!, obstacles: [] } }, track, false, () => {
     covers.push(new Batch());
     return covers[covers.length - 1]!;
@@ -272,7 +276,7 @@ export function meetings(env: Environment, frames: readonly Frame[], place: Plac
     for (let p = 0; p < phases; p++) {
       const shift = (p * def.period) / phases;
       // What comes down in a beat always stands in the same place: that is what one has to see.
-      const all = (tick: number) => moverAt(def, tick + shift).map((o) => (def.press ? { ...o, z: def.z ?? 0 } : o));
+      const all = (tick: number) => moverOn(track, def, tick + shift).map((o) => (def.press ? { ...o, z: o.z - (moverAt(def, tick + shift)[0]!.z - (def.z ?? 0)) } : o));
       def.parts.forEach((_, j) => meet(`mover ${i}`, (tick) => all(tick)[j]!, all, shift));
     }
   });

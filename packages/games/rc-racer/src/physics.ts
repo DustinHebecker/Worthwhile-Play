@@ -332,6 +332,12 @@ export function wallsNear(walls: readonly Segment[], x: number, y: number, reach
   return walls.filter((s) => Math.min(s.ax, s.bx) < x + reach && Math.max(s.ax, s.bx) > x - reach && Math.min(s.ay, s.by) < y + reach && Math.max(s.ay, s.by) > y - reach);
 }
 
+/** Does the straight way from p to q lead through a wall? */
+export function crosses(px: number, py: number, qx: number, qy: number, w: Segment): boolean {
+  const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  return side(px, py, qx, qy, w.ax, w.ay) * side(px, py, qx, qy, w.bx, w.by) < 0 && side(w.ax, w.ay, w.bx, w.by, px, py) * side(w.ax, w.ay, w.bx, w.by, qx, qy) < 0;
+}
+
 /** So far, at most, other cars push a car in one step beyond its own way, m (generous). */
 const PUSHED = 0.6;
 

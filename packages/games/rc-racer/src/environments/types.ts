@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -101,6 +101,10 @@ export interface Makeshift {
   readonly obstacles?: readonly (readonly Prop[])[];
   /** Things the road runs under: they turn into glass while they hide the car. `clearance` is the height of their underside, m. */
   readonly covers?: readonly { readonly rect: readonly [number, number, number, number]; readonly clearance: number; readonly props: readonly Prop[] }[];
+  /** Things high above the land whose `z` is their true height (huts in the trees), drawn only: no car gets there. */
+  readonly high?: readonly Prop[];
+  /** Panes of glass: one always sees through them. Heights count from zero, like those of `covers`. */
+  readonly panes?: readonly Prop[];
   /** What the loopings are made of: their inner side, their outer side and edges. */
   readonly loop?: { readonly colour: number; readonly back: number };
   /** What moves the ground along (`flows`) is no water but a band of rubber: a launcher. */

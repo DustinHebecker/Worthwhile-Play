@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { curvatureAt } from '../src/ai';
 import { NO_BOOST, RAMP_LIFT, RAMP_MIN_SPEED, SPRING_VZ, takeOff } from '../src/boosters';
@@ -7,6 +7,9 @@ import { NO_INPUT } from '../src/physics';
 import { groundVelocity, type CompiledTrack } from '../src/track';
 import { reference } from './drive';
 import { COUNTDOWN_TICKS, isValidState, MAX_LANE, newRace, RACE_TRACK_IDS, startCountdown, step, trackById, TRACKS, type CarState, type RaceState } from '../src/rules';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const started = (track: string): RaceState => {
   // The first layouts are no longer offered, but races saved there go on: put the car there by hand.
@@ -158,7 +161,7 @@ describe('every track', () => {
   it('can be driven: the reference driver completes a lap and the state stays valid', () => {
     for (const id of RACE_TRACK_IDS) {
       let r = started(id);
-      for (let i = 0; i < 2600 && r.cars[0]!.lap < 2; i++) r = step(r, reference(r));
+      for (let i = 0; i < 4500 && r.cars[0]!.lap < 2; i++) r = step(r, reference(r));
       expect(r.cars[0]!.lap, id).toBe(2);
       expect(isValidState(r), id).toBe(true);
     }

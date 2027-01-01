@@ -32,7 +32,7 @@ const parked = (x: number, y: number, z: number, rot: number, colour: number, va
 /** A concrete floor with a darker edge, the underside at `z`. */
 const slab = (x0: number, y0: number, x1: number, y1: number, z: number): Prop => ({ shape: 'box', x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: z - 0.12, w: x1 - x0, d: y1 - y0, h: 0.11, colour: GREY, look: 'concrete' });
 const pillar = (x: number, y: number, z: number, h: number): Prop[] => [
-  { shape: 'box', x, y, z, w: 0.3, d: 0.3, h, colour: POST, look: 'concrete' },
+  { shape: 'box', x, y, z, w: 0.3, d: 0.3, h: h + (z ? 0 : 0.1), colour: POST, look: 'concrete' },
   { shape: 'box', x, y, z: z + 0.1, w: 0.32, d: 0.32, h: 0.34, colour: YELLOW }
 ];
 /** White lines of parking bays: `n` strokes across, `step` apart. */
@@ -111,12 +111,14 @@ export const CAR_PARK: Environment = {
   ],
   tracks: [
     layTrack({
-      id: 'car-park-4',
+      id: 'car-park-5',
       width: 3,
       gates: 44,
       pace: 0.95,
       base: 'floor',
       layered: true,
+      // The floor is no plate: it sinks into a basement and rises again, with drains and broken asphalt.
+      land: { w: 37, d: 23.4, roll: [{ size: 7, high: 0.07, seed: 3 }] },
       start: [14.6, 2.8],
       corners: [
         [34.2, 2.8, 2.7],
@@ -135,7 +137,12 @@ export const CAR_PARK: Environment = {
         [3.4, 2.8, 2.1]
       ],
       widths: [[[14.6, 2.8], 3.4], [[18.6, 2.8], 3.2], [[21, 2.8], 1.9], [[27, 2.8], 1.9], [[30, 2.8], 3.2], [[34.2, 9], 3], [[29, 17], 3], [[24, 14.2], 2.8], [[20, 11.4], 3], [[12, 11.4], 2.4], [[12.4, 18.2], 2.4], [[16, 18.2], 4.2], [[25, 18.2], 4.2], [[30.4, 14], 2.6], [[30.4, 9.6], 3], [[22, 7.2], 3], [[8, 7.2], 2.6], [[8.8, 2.8], 4.2]],
-      heights: [[[19.8, 2.8], 0], [[23, 2.8], 0.62], [[26.8, 2.8], 0.62], [[26.8, 2.8], 0], [[12.5, 11.4], 0], [[12.5, 18.2], ROOF], [[30.4, 13], ROOF], [[30.4, 13], ONE], [[14, 7.2], ONE], [[5.2, 7.2], 0]],
+      heights: [[[19.8, 2.8], 0], [[23, 2.8], 0.62], [[26.8, 2.8], 0.62], [[26.8, 2.8], 0], [[33, 16.6], 0], [[28.6, 17], -0.72], [[24, 12.6], -0.72], [[17.4, 11.4], 0], [[12.5, 11.4], 0], [[12.5, 18.2], ROOF], [[17, 18.2], ROOF], [[20.6, 18.2], ROOF + 0.3], [[24.5, 18.2], ROOF - 0.05], [[28, 18.2], ROOF + 0.15], [[30.4, 15.4], ROOF - 0.05], [[30.4, 13], ROOF + 0.22], [[30.4, 13], ONE], [[28, 7.2], ONE], [[23, 7.2], ONE + 0.35], [[18, 7.2], ONE - 0.1], [[16.4, 7.2], ONE], [[13.6, 7.2], 1.36], [[5.2, 7.2], 0]],
+      bridges: [[[19.8, 2.8], [26.8, 2.8], 'heights'], [[12.4, 11.4], [5.2, 7.2], 'heights']],
+      // Speed bumps, a drain, potholes where lorries turn; waves in the roof where the rain stands.
+      humps: [[[11, 2.8], 0.9, 0.1], [[17.6, 2.8], 0.9, 0.1], [[34.2, 6.4], 0.9, 0.11]],
+      ripples: [[[34.2, 11], [34, 14], 0.05, 0.6]],
+      dents: [[[32, 3], 0.6, 0.5, -0.1], [[34.2, 8.4], -0.6, 0.5, -0.11], [[34.2, 9.6], 0.5, 0.55, -0.12], [[21, 11.4], -0.5, 0.5, -0.1], [[23.4, 18.2], 0.9, 0.6, -0.09], [[26, 7.2], -0.5, 0.5, -0.09], [[4.6, 3.2], 0.3, 0.5, -0.1], [[7.4, 2.8], -0.7, 0.55, -0.11]],
       pits: [[[30.4, 13], [30.4, 11]]],
       // Soot and foam round the accident.
       floors: [[[16, 18.2], [21, 18.2], 'dust']],
@@ -151,11 +158,11 @@ export const CAR_PARK: Environment = {
       pads: [[[17.2, 2.8], 'turbo', 'rocket', 'oil'], [[14.8, 11.4], 'spikes', 'turbo', 'rocket'], [[14.4, 18.2], 'tape', 'spring', 'turbo'], [[23, 7.2], 'fan', 'oil', 'bumper']],
       ways: [
         // Straight on under a lorry instead of round the bays.
-        { instead: [1, 3], corners: [[34.2, 11.4, 1.8]], widths: [[[31.6, 11.4], 1.6], [[30, 11.4], 0.86], [[26.5, 11.4], 0.86], [[25, 11.4], 2]] },
+        { instead: [1, 3], corners: [[34.2, 11.4, 1.8]], widths: [[[31.6, 11.4], 1.6], [[30, 11.4], 0.86], [[26.5, 11.4], 0.86], [[25, 11.4], 2]], heights: [[[32, 11.4], 0], [[28, 11.4], -0.3], [[24.8, 11.4], -0.64], [[22.6, 11.4], -0.56]] },
         // Off the roof a bay earlier: a longer leap.
-        { instead: [10, 11], corners: [[23.4, 18.2, 1.8], [23.4, 7.2, 1.8]], widths: [[[23.4, 15.4], 1.8], [[23.4, 9.6], 2]], heights: [[[23.4, 13.8], ROOF], [[23.4, 13.8], ONE]], pits: [[[23.4, 13.8], [23.4, 11.2]]] },
+        { instead: [10, 11], corners: [[23.4, 18.2, 1.8], [23.4, 7.2, 1.8]], widths: [[[23.4, 15.4], 1.8], [[23.4, 9.6], 2]], heights: [[[22.2, 18.2], ROOF + 0.14], [[22.8, 17.8], ROOF + 0.045], [[23.4, 16.4], ROOF - 0.07], [[23.4, 13.8], ROOF], [[23.4, 13.8], ONE], [[23.3, 8.4], ONE + 0.22], [[22.7, 7.6], ONE + 0.25], [[21.6, 7.2], ONE + 0.205]], pits: [[[23.4, 13.8], [23.4, 11.2]]] },
         // Through a gap in the railing down onto cartons.
-        { instead: [12, 13], corners: [[10.4, 7.2, 2.1], [10.4, 2.8, 2.1]], widths: [[[10.4, 6], 2], [[10.4, 4.7], 3.2]], heights: [[[12.4, 7.2], 1.227], [[10.4, 5.7], 0.88], [[10.4, 5.7], 0]] }
+        { instead: [12, 13], corners: [[10.4, 7.2, 2.1], [10.4, 2.8, 2.1]], widths: [[[10.4, 6], 2], [[10.4, 4.7], 3.2]], heights: [[[12.4, 7.2], 1.166], [[10.4, 5.7], 0.84], [[10.4, 5.7], 0.3], [[10.4, 4.6], 0]], bridges: [[[12.4, 11.4], [10.4, 5.7], 'heights']] }
       ]
     })
   ],

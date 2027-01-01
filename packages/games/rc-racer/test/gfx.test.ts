@@ -1,5 +1,5 @@
 import { MeshBasicMaterial, Vector3, type BufferGeometry, type Mesh } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CARS } from '../src/cars';
 import { PARTS, STANDARD_MODS } from '../src/garage';
 import { Batch } from '@wp/scene3d/batch';
@@ -8,6 +8,9 @@ import { Grains, TyreMarks } from '../src/gfx/effects';
 import { addProps } from '../src/gfx/props';
 import { PROP_SHAPES } from '../src/environments/types';
 import { Color } from 'three';
+
+// Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
+vi.setConfig({ testTimeout: 120_000 });
 
 const paint = new MeshBasicMaterial();
 
@@ -53,7 +56,7 @@ describe('models', () => {
         m.geometry.computeBoundingBox();
         const { min, max } = m.geometry.boundingBox!;
         // Heaps and bushes are clumps whose lower part is below the ground.
-        expect(min.y, shape).toBeGreaterThan(shape === 'heap' ? -0.9 : shape === 'bush' ? -0.3 : shape === 'crawler' || shape === 'bucket' ? -0.13 : -0.05);
+        expect(min.y, shape).toBeGreaterThan(shape === 'heap' ? -0.9 : shape === 'bush' || shape === 'rock' ? -0.3 : shape === 'crawler' || shape === 'bucket' ? -0.13 : -0.05);
         // The plates and the lip of a bucket stick out over and in front of it.
         if (shape === 'bucket') continue;
         expect(max.y, shape).toBeLessThan(1.4);

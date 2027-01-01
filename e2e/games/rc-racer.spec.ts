@@ -219,14 +219,14 @@ test('rc-racer: parts chosen in the garage are fitted and survive a reload', asy
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { track: 'garden-4', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true }
+    { track: 'garden-5', mode: 'time', car: 'buggy', ...parts, laps: 3, autoThrottle: true }
   );
   expect((await saved(page)).mods).toEqual(parts);
 });
 
 test('rc-racer: on a touch screen the race fills the screen and two thumbs drive it', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'touch devices only; the same zones with a mouse are unit-tested');
-  await startRace(page, { mode: 'time', track: 'field-4', car: 'buggy', laps: 3, autoThrottle: false });
+  await startRace(page, { mode: 'time', track: 'field-5', car: 'buggy', laps: 3, autoThrottle: false });
   const stage = id(page, 'stage');
   await expect(stage).toHaveClass(/is-full/);
   const box = (await stage.boundingBox())!;
@@ -274,7 +274,7 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.
   await expect(id(page, 'choose-track').locator('input[value="kids-room-4"]')).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(id(page, 'choose-track').locator('input[value="garden-4"]')).toBeChecked();
+  await expect(id(page, 'choose-track').locator('input[value="garden-5"]')).toBeChecked();
   await id(page, 'menu-options').focus();
   await page.keyboard.press('Enter');
   await id(page, 'choose-laps').locator('input[value="3"]').check();
@@ -289,7 +289,7 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   const start = page.getByTestId('continue').or(id(page, 'menu'));
   await expect(start.first()).toBeVisible();
   if (await page.getByTestId('continue').isVisible()) await page.getByTestId('continue').click();
-  await expect(id(page, 'choose-track').locator('input[value="garden-4"]')).toBeChecked();
+  await expect(id(page, 'choose-track').locator('input[value="garden-5"]')).toBeChecked();
 });
 
 test('rc-racer: sound begins with the press on Start only, rests in a pause, and stays off when switched off', async ({ page }) => {

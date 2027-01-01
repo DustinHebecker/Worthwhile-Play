@@ -5,9 +5,10 @@
 import type { Deck, Prop } from './environments/types';
 import { svg } from './icons';
 import { sampleOf } from './plan';
-import { moverAt } from './movers';
+import { moverOn } from './movers';
+import { groundAt, grounded, waterDepth, type Ground } from './land';
 import { environmentOf, trackById, type TrackId } from './rules';
-import { levelAt, type Vec2 } from './track';
+import { laid, levelAt, type Vec2 } from './track';
 
 type V3 = readonly [number, number, number];
 
@@ -103,12 +104,13 @@ function body(p: Prop): Part[] {
   const round = (f: number): SVGElement[] => [svg('ellipse', { cx: n(cx), cy: n(cy - top / 2), rx: n(w), ry: n(Math.max(w * 0.9, top / 2)), fill: tone(p.colour, f) })];
   const draw = (): SVGElement[] => {
     if (p.shape === 'sphere' || p.shape === 'gear' || p.shape === 'duck' || p.shape === 'pumpkin' || p.shape === 'teddy' || p.shape === 'mushroom') return round(1);
-    if (p.shape === 'tree' || p.shape === 'flower' || p.shape === 'maize')
+    if (p.shape === 'fir') return [0, 1, 2].map((k) => svg('path', { d: `M${n(cx - w * (1 - k * 0.26))} ${n(cy - top * (0.12 + k * 0.24))}L${n(cx)} ${n(cy - top * (0.56 + k * 0.22))}L${n(cx + w * (1 - k * 0.26))} ${n(cy - top * (0.12 + k * 0.24))}Z`, fill: tone(p.colour, 0.85 + k * 0.12) }));
+    if (p.shape === 'tree' || p.shape === 'flower' || p.shape === 'maize' || p.shape === 'reeds')
       return [
         path(poly([p.x - w * 0.12, p.y, z], [p.x + w * 0.12, p.y, z], [p.x + w * 0.1, p.y, z + p.h * 0.6], [p.x - w * 0.1, p.y, z + p.h * 0.6]), tone(p.shape === 'tree' ? TRUNK : 0x5a8f3c, 1)),
         svg('circle', { cx: n(cx), cy: n(cy - top * 0.72), r: n(Math.min(w, top * 0.34)), fill: tone(p.colour, 1) })
       ];
-    if (p.shape === 'heap' || p.shape === 'bush' || p.shape === 'sack') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}Q${n(cx)} ${n(cy - top * 2)} ${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + d * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
+    if (p.shape === 'heap' || p.shape === 'rock' || p.shape === 'bush' || p.shape === 'sack') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}Q${n(cx)} ${n(cy - top * 2)} ${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + d * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
     if (p.shape === 'cone' || p.shape === 'pylon') return [svg('path', { d: `M${n(cx - w)} ${n(cy)}L${n(cx)} ${n(cy - top)}L${n(cx + w)} ${n(cy)}Q${n(cx)} ${n(cy + w * DEPTH)} ${n(cx - w)} ${n(cy)}Z`, fill: tone(p.colour, 1) })];
     if ((p.shape === 'cylinder' || p.shape === 'trunk' || p.shape === 'hollow' || p.shape === 'barrel' || p.shape === 'bottle' || p.shape === 'pot' || p.shape === 'roll') && !lying) {
       const ry = n(w * DEPTH);
@@ -125,6 +127,38 @@ function body(p: Prop): Part[] {
 
 /** A mown path stands out from the lawn it runs through. */
 const brighter = (colour: number): number => [16, 8, 0].reduce((sum, k) => sum | (Math.min(255, Math.round(((colour >> k) & 255) * 1.12)) << k), 0);
+
+/** The land in rows from far to near, lighter where it turns to the light; water where it stands. */
+function landRows(ground: Ground, w: number, d: number, colour: number, water: number): Part[] {
+  const step = 1.25;
+  const rows: Part[] = [];
+  for (let y = d - step; y > -step - 0.01; y -= step) {
+    const tones = new Map<string, string>();
+    // Neighbours of one tone become one piece: from `from` on, its upper and lower edge.
+    let run: { readonly fill: string; readonly near: V3[]; readonly far: V3[] } | undefined;
+    const close = () => {
+      if (run) tones.set(run.fill, (tones.get(run.fill) ?? '') + poly(...run.near, ...run.far.reverse()));
+      run = undefined;
+    };
+    for (let x = 0; x < w; x += step) {
+      const { gx, gy, z } = groundAt(ground, x + step / 2, y + step / 2);
+      const wet = waterDepth(ground, x + step / 2, y + step / 2, z) > 0.05;
+      const light = Math.round(Math.max(0.68, Math.min(1.28, 1 - gx * 0.5 - gy * 0.55 + z * 0.03)) * 20) / 20;
+      const fill = wet ? tone(water, 1) : tone(colour, light);
+      const at = (u: number, v: number): V3 => [u, v, wet ? z + waterDepth(ground, x + step / 2, y + step / 2, z) : groundAt(ground, u, v).z];
+      // A little larger than its cells: no seams between the pieces.
+      if (run?.fill !== fill) {
+        close();
+        run = { fill, near: [at(x - 0.05, y - 0.05)], far: [at(x - 0.05, y + step + 0.05)] };
+      }
+      run?.near.push(at(x + step + 0.05, y - 0.05));
+      run?.far.push(at(x + step + 0.05, y + step + 0.05));
+    }
+    close();
+    rows.push({ near: -y - step - 0.3, el: () => svg('g', {}, ...[...tones].map(([fill, shape]) => svg('path', { d: shape, fill }))) });
+  }
+  return rows;
+}
 
 /** Samples drawn as one piece of road. */
 const PIECE = 4;
@@ -147,6 +181,8 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     return [c[0] - t[1] * off, c[1] + t[0] * off, levelAt(track, k, off)];
   };
   const parts: Part[] = [];
+  const { ground } = track;
+  if (ground) parts.push(...landRows(ground, area.w, area.d, colours.ground, colours.surfaces.water ?? 0x5fa3c4));
   const edges = makeshift?.border[0]?.colours[0] ?? colours.barrier;
   for (let i = 0; i < m; i += PIECE) {
     const mid = i + PIECE / 2;
@@ -160,19 +196,19 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     const colour = wet ?? (deck?.under === 'books' ? 0xb5533c : deck?.colour) ?? track.floors.map((f) => (mid >= f.from && mid < f.to ? colours.surfaces[f.surface] : undefined)).find((v) => v !== undefined) ?? (makeshift?.worn && !makeshift.border.length ? brighter(colours.road) : colours.road);
     parts.push({
       // What lies on the ground is under everything that stands there.
-      near: high < 0.08 ? -500 + i / m : -y + high * 0.4 - 0.4,
+      near: ground ? -y - 0.1 + (laid(track, mid % m) ? 0 : 0.6) : high < 0.08 ? -500 + i / m : -y + high * 0.4 - 0.4,
       el: () => {
         const g = svg('g', {});
-        if (high > 0.08) {
+        if (ground ? !laid(track, mid % m) : high > 0.08) {
           // What carries it: a dark side below the edge that faces the viewer.
-          const thick = (q: V3): V3 => [q[0], q[1], Math.max(0, q[2] - (deck?.under === 'solid' || deck?.under === 'books' ? 9 : 0.16))];
+          const thick = (q: V3): V3 => [q[0], q[1], Math.max(ground ? -9 : 0, q[2] - (deck?.under === 'solid' || deck?.under === 'books' ? 9 : 0.16))];
           for (const [p, q] of [[a, d], [b, c], [a, b], [d, c]] as const) if (Math.min(p[1], q[1]) <= y + 0.25) g.append(path(poly(p, q, thick(q), thick(p)), tone(colour, 0.6)));
           if (deck?.under === 'posts' && (i / PIECE) % 4 === 0) for (const q of [a, b]) g.append(path(poly([q[0] - 0.07, q[1], 0], [q[0] + 0.07, q[1], 0], [q[0] + 0.07, q[1], q[2]], [q[0] - 0.07, q[1], q[2]]), tone(deck.post ?? colour, 0.75)));
         }
         g.append(svg('path', { d: poly(a, b, c, d), fill: tone(colour, 1), stroke: tone(colour, 1), 'stroke-width': 0.05 }));
         const light = (i / PIECE) % 2 ? 1 : 0.62;
         for (const [side, p, q] of [[track.openLeft, a, d], [track.openRight, b, c]] as const)
-          if (!side[mid % m]) g.append(svg('path', { d: `M${on(p).map(n).join(' ')}L${on(q).map(n).join(' ')}`, stroke: (i / PIECE) % 3 ? tone(edges, light) : '#f4f1e6', 'stroke-width': 0.26 }));
+          if (!side[mid % m] && !(ground && !makeshift?.border.length)) g.append(svg('path', { d: `M${on(p).map(n).join(' ')}L${on(q).map(n).join(' ')}`, stroke: (i / PIECE) % 3 ? tone(edges, light) : '#f4f1e6', 'stroke-width': 0.26 }));
         return g;
       }
     });
@@ -185,7 +221,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   const covers = (makeshift?.covers ?? []).flatMap((c) => c.props);
   // Trains, cars and ducks stand where they are at the start.
   const moving = track.movers.flatMap((def, k) =>
-    moverAt(def, 0).flatMap((q, i) => {
+    moverOn(track, def, 0).flatMap((q, i) => {
       const look = makeshift?.movers?.[k];
       const turn = look?.still ? 0 : Math.atan2(q.dir[1], q.dir[0]);
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -194,7 +230,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
   );
   // Lamps and beams high above a room would hide the road.
   // So would the crowns of trees that stand in the middle of it.
-  for (const p of [...place.props, ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
+  for (const p of [...grounded(track.ground, place.props), ...(makeshift?.high ?? []), ...placed, ...covers, ...moving]) if (((p.z ?? 0) < 2 || area.h <= 0) && !(p.shape === 'bush' && (p.z ?? 0) > 2) && p.shape !== 'window') parts.push(...body(p));
   // A looping stands across the road as a ring.
   for (const l of track.loops) {
     const ring = (r: number) => Array.from({ length: 33 }, (_, j) => {
@@ -218,7 +254,7 @@ export function drawPreview(id: TrackId): SVGSVGElement {
     'svg',
     { viewBox: `${n(left)} ${n(top)} ${n(width)} ${n(-top)}`, preserveAspectRatio: 'xMidYMid slice', class: 'wp-rcr__preview', 'aria-hidden': 'true', focusable: 'false', 'data-preview': id },
     svg('rect', { x: n(left), y: n(top), width: n(width), height: n(-top), fill: tone(area.h > 0 ? colours.wall : colours.sky, 1) }),
-    path(poly([left, 0, 0], [left + width, 0, 0], [left + width, area.d, 0], [left, area.d, 0]), tone(colours.ground, 1)),
+    path(poly([left, ground ? -3 : 0, 0], [left + width, ground ? -3 : 0, 0], [left + width, area.d, 0], [left, area.d, 0]), tone(colours.ground, 1)),
     ...parts.map((p) => p.el()),
     ...(g0 ? [svg('path', { d: `M${on([g0.ax, g0.ay, track.height[0] ?? 0]).map(n).join(' ')}L${on([g0.bx, g0.by, track.height[0] ?? 0]).map(n).join(' ')}`, stroke: '#fff', 'stroke-width': 0.4, 'stroke-dasharray': '0.3 0.15' })] : [])
   );

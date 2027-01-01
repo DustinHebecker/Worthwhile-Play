@@ -124,6 +124,38 @@ export function shareOut(ranges, perJob = LINES_PER_JOB) {
   return out.filter((job) => job.length > 0);
 }
 
+/**
+ * Cuts a range longer than `perJob` where a declaration of the file's top level begins (with the comment above it): no mutant
+ * reaches over that line. A single long function stays whole.
+ * @param {readonly string[]} text lines of the file
+ */
+export function cutRange([start, end], text, perJob = LINES_PER_JOB) {
+  // A declaration below its own comment is no beginning: the comment is.
+  const begins = (n) => /^(export|const|let|function|class|interface|type|\/\*\*)/.test(text[n - 1] ?? '') && !/^(\/\*\*| \*)/.test(text[n - 2] ?? '');
+  const out = [];
+  let from = start;
+  let last = 0;
+  for (let n = start + 1; n <= end + 1; n++) {
+    if (n <= end && !begins(n)) continue;
+    // The piece would grow too long: it ends before the last beginning.
+    if (n - from > perJob && last > from) {
+      out.push([from, last - 1]);
+      from = last;
+    }
+    last = n;
+  }
+  out.push([from, end]);
+  return out;
+}
+
+function textOf(file) {
+  try {
+    return readFileSync(file, 'utf8').split('\n');
+  } catch {
+    return [];
+  }
+}
+
 function lineCountOf(file) {
   try {
     return readFileSync(file, 'utf8').split('\n').length;
@@ -136,12 +168,12 @@ function lineCountOf(file) {
  * Stryker mutate specs (`file:start-end`, comma-joined) per covered file of a `git diff -U0`.
  * @returns {string[]} one entry per file, sorted by file; several for a file with more than `perJob` changed lines
  */
-export function lineTargets(diffText, { lineCount = lineCountOf, perJob = LINES_PER_JOB } = {}) {
+export function lineTargets(diffText, { lineCount = lineCountOf, perJob = LINES_PER_JOB, text = textOf } = {}) {
   const perFile = parseUnifiedDiff(diffText);
   return [...perFile.keys()]
     .filter(isCovered)
     .sort()
-    .flatMap((file) => shareOut(mergeRanges(perFile.get(file), { lineCount: lineCount(file) }), perJob).map((job) => job.map(([s, e]) => `${file}:${s}-${e}`).join(',')));
+    .flatMap((file) => shareOut(mergeRanges(perFile.get(file), { lineCount: lineCount(file) }).flatMap((r) => cutRange(r, text(file), perJob)), perJob).map((job) => job.map(([s, e]) => `${file}:${s}-${e}`).join(',')));
 }
 
 function main(argv) {

@@ -3,6 +3,7 @@
  * that comes down, a jet of water that turns. Where they are follows from the tick alone, so nothing about them is saved, a
  * resumed race goes on exactly, and everybody can learn their rhythm.
  */
+import { groundZ } from './land';
 import { HZ, type CarBody } from './physics';
 import type { Beat, CompiledTrack, MoverDef, SurfaceId, Vec2 } from './track';
 
@@ -87,6 +88,13 @@ export function moverAt(def: MoverDef, tick: number): MoverPart[] {
   });
 }
 
+/** The same on a track: on the land a thing moves up and down with the ground. */
+export const moverOn = (track: CompiledTrack, def: MoverDef, tick: number): MoverPart[] => {
+  const parts = moverAt(def, tick);
+  const { ground } = track;
+  return ground ? parts.map((p) => ({ ...p, z: p.z + groundZ(ground, p.x, p.y) })) : parts;
+};
+
 /** How steep the bend is that a swinging thing follows, where it is at (x, y): its rise along its line, rad. */
 export function steepness(def: MoverDef, x: number, y: number): number {
   const { total, points } = lineOf(def);
@@ -135,7 +143,7 @@ export function bump(car: CarBody, radius: number, part: MoverPart): boolean {
 export const inBeat = ({ period, phase = 0, on }: Beat, tick: number): boolean => ((((tick + phase) % period) + period) % period) / period >= 1 - on;
 
 /** Every solid part on a track at a tick. */
-export const solidParts = (track: CompiledTrack, tick: number): MoverPart[] => track.movers.flatMap((d) => (d.soft ? [] : moverAt(d, tick)));
+export const solidParts = (track: CompiledTrack, tick: number): MoverPart[] => track.movers.flatMap((d) => (d.soft ? [] : moverOn(track, d, tick)));
 
 /** The ground a soft thing (a jet of water) makes where it is, if (x, y) lies in one. */
 export function softAt(track: CompiledTrack, tick: number, x: number, y: number): SurfaceId | undefined {

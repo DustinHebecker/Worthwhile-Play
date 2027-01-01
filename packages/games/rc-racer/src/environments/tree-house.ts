@@ -1,217 +1,252 @@
 import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
 import { beam, row } from './things';
-import type { BorderItem, Environment, Prop } from './types';
+import type { Environment, Prop } from './types';
+import { fromRoad, solidOf, strew, winding } from './wild';
 
 /**
- * Tree house: up into the trees and down again. Between roots and under the house to the old oak, one and a half times round its
- * trunk upwards, over a rope bridge that sways, through the tree house, down a slide and over a brook. The road runs over or under
- * itself in four places. Three risks lead off it: through the hollow oak, over a bare branch, and off the balcony onto a trampoline
- * (see docs/design/rc-racer.md §39).
+ * A village in the trees over a jungle. Owner, 2027-01-01: "Baumhaus könnte ein riesen Baumhaus über einen Jungle sein. Mit unterkünften,
+ * etc." From the camp on the ground up a ramp on stilts to the village square round a giant tree, over a long rope bridge, right through
+ * the next giant's trunk, over planks up to the lookout and off its edge onto the slide; then home on the ground, through palms and
+ * ferns, twice over the river and under the village. Two risks: over a bare log past the lookout, and off the slide on a branch of its own
+ * and through a hollow tree (see docs/design/rc-racer.md §42).
  */
-const TOP = 2.8;
-const BARK = 0x7d5f42;
-const PLANK = 0xc08d56;
-const LEAF = 0x4f8a3a;
-const ROPE = 0xd8c08a;
-/** The oak the road winds round, and the tree that carries the house. */
-const OAK: Vec2 = [25, 11.3];
-const HOUSE: Vec2 = [9.9, 19.5];
-/** The floor of the house [x0, y0, x1, y1]. */
-const FLOOR = [4.7, 13.8, 11.8, 23.3] as const;
+const W = 92;
+const D = 74;
+const RIVER = winding([[-4, 46], [6, 46.5], [14, 49.5], [22, 52.5], [31, 51], [40, 48], [48, 49.8], [56, 48.5], [66, 52], [78, 55], [90, 53], [97, 54]]);
+const ROPE = 0xc9b184;
+const BARK = 0x6a4b32;
+const BAMBOO = 0xc9ab6a;
+const PLANK = 0xb08650;
+/** Heights of the village square, of the great tree with the way through it, of the lookout. */
+const [SQUARE, GREAT, LOOKOUT] = [5, 5.6, 6.3];
+/** Metres at which the way up begins and the slide ends. */
+const [UP, DOWN] = [34, 183];
+const at = (m: number): number => (m - UP) / (DOWN - UP);
+/** The hollow tree on the ground, and the one high up: middle, direction of the way through. */
+const OAK = [32.4, 57.3] as const;
+const THROUGH = 0.24;
+const GIANT: Vec2 = [59.4, 48.45];
+const ACROSS = 0.353;
 
-const WOODS: readonly BorderItem[] = [
-  { shape: 'cylinder', axis: 'x', w: 1.3, d: 0.2, h: 0.2, colours: [0x8a6844, 0x6f5236, 0x9a7a55], look: 'wood', often: 6 },
-  { shape: 'sphere', w: 0.3, d: 0.3, h: 0.3, colours: [0x9aa08f, 0x8b8f86, 0x7f8a72], look: 'concrete', often: 3 },
-  { shape: 'mushroom', w: 0.34, d: 0.34, h: 0.36, colours: [0xd23c3c, 0xc9742e], often: 1 },
-  { shape: 'bush', w: 0.44, d: 0.32, h: 0.3, colours: [0x5f9a44, 0x74a84a], often: 1 }
+const PLAN = layTrack({
+  id: 'tree-house-5',
+  free: true,
+  width: 2.8,
+  gates: 62,
+  pace: 1,
+  base: 'earth',
+  off: 'leaves',
+  layered: true,
+  verge: 6.5,
+  land: {
+    w: W,
+    d: D,
+    roll: [{ size: 11, high: 0.75, seed: 31 }, { size: 4.5, high: 0.16, seed: 8 }],
+    hills: [
+      { at: [62, 30], rx: 13, ry: 10, high: -0.9 },
+      { at: [18, 20], rx: 13, ry: 9, high: 2.2 },
+      { at: [40, 15], rx: 12, ry: 6, high: 1.5 },
+      { at: [46, 66], rx: 18, ry: 8, high: 2.3 },
+      { at: [14, 62], rx: 10, ry: 9, high: -0.8 },
+      { at: [84, 62], rx: 14, ry: 9, high: 2.6 }
+    ],
+    brooks: [{ line: RIVER, half: 0.9, z: -1.55, soft: 2.2, water: -1.18 }]
+  },
+  start: [22, 8.5],
+  corners: [[18, 9, 0], [34, 7, 0], [52, 8, 0], [70, 8, 0], [84, 14, 0], [88, 28, 0], [84, 42, 0], [73, 50, 0], [60, 50, 0], [50, 43, 0], [42, 34, 0], [31, 34, 0], [25, 37.6, 0], [20, 41.6, 0], [15, 46, 0], [9.5, 54, 0], [13, 66, 0], [30, 67, 0], [46, 62, 0], [60, 65, 0], [69, 55, 0], [62, 38, 0], [56, 24, 0], [42, 23, 0], [30, 27, 0], [16, 28, 0], [7, 18, 0]],
+  widths: [[0, 3.6], [30, 3], [60, 2.8], [66, 3.6], [84, 3.6], [91, 2.2], [110, 2.2], [113, 2.1], [119.6, 2.1], [123, 2.4], [126, 2.3], [131, 2.4], [139, 3.4], [148, 3.2], [154, 2.5], [180, 2.5], [190, 3], [214, 2.4], [232, 2.8], [268, 3], [298, 3]],
+  open: [[DOWN, 240.6, 0], [253, UP, 0]],
+  // Roots across the path; boards that have warped, a step up to the lookout.
+  humps: [[15, 3.4, 0.2], [18.6, 3.4, 0.22], [22.4, 3.4, 0.2], [70, 2.6, 0.12], [80, 2.6, 0.14], [129, 2, 0.1], [133, 2, 0.12], [193, 4, 0.28], [274, 4, 0.26]],
+  leaps: [[150.5, 3, 0.5, 4], [207, 3, 0.7, 3.5], [310, 3, 0.72, 4]],
+  ripples: [[43, 60, 0.035, 0.8], [258, 264, 0.05, 0.75]],
+  dents: [[27, 0.7, 0.6, -0.12], [29, -0.6, 0.65, -0.12], [188, 0.6, 0.6, 0.18], [284, 0.5, 0.6, 0.18], [287, -0.5, 0.6, 0.18]],
+  bridges: [
+    [UP, DOWN, [[at(62), SQUARE], [at(88), SQUARE], [at(101), SQUARE - 0.9], [at(111), GREAT], [at(130), GREAT], [at(137), LOOKOUT], [at(150), LOOKOUT], [at(159), 4.1], [at(163.5), 3.45], [at(170.5), 2.35], [at(175.5), 1]]],
+    [241, 252.5, 0.35]
+  ],
+  sways: [[92, 109, 0.13, 210]],
+  // Where a way leaves or joins the slide it is flat: no edge lies across the mouth.
+  bowls: [[160, 164.4, 0.4], [171.5, 181, 0.4]],
+  floors: [[UP, DOWN, 'floor'], [241, 252.5, 'floor'], [185, 191, 'mud'], [200, 236, 'leaves'], [296, 318, 'leaves']],
+  obstacles: [[74.5, -1.05, 0.32], [217, -0.85, 0.34], [292, 0.9, 0.32]],
+  movers: [{ path: [[60, 19.6], [63.5, 25.2]], period: 250, parts: [{ back: 0, radius: 0.34 }], z: 0.1, swing: 0.5 }],
+  pads: [[10, 'turbo', 'rocket', 'oil'], [78, 'spikes', 'turbo', 'rocket'], [143, 'tape', 'spring', 'turbo'], [256, 'fan', 'oil', 'bumper']],
+  ways: [
+    {
+      // From the great tree over a bare log straight to the slide.
+      instead: [10, 11],
+      corners: [[40, 39, 0], [30, 39.5, 0]],
+      widths: [[127, 1.9], [131.5, 1.2], [148, 1.2], [155, 2.4]],
+      bridges: [[UP, 176, [[(62 - UP) / 142, SQUARE], [(88 - UP) / 142, SQUARE], [(101 - UP) / 142, SQUARE - 0.9], [(111 - UP) / 142, GREAT], [(130.5 - UP) / 142, GREAT], [(140 - UP) / 142, 5.05], [(151 - UP) / 142, 4.97], [(153.2 - UP) / 142, 4.51], [(155.8 - UP) / 142, 4.01], [(159 - UP) / 142, 3.62], [(163 - UP) / 142, 3.2], [(168 - UP) / 142, 2.1]]]],
+      bowls: [[157, 174, 0.4]],
+      open: [[119, 153, 0]],
+      floors: [[UP, 176, 'floor']]
+    },
+    {
+      // Through the hollow tree.
+      instead: [15, 17],
+      corners: [[17, 52.5, 0], [27, 56.2, 0], [37, 58.2, 0]],
+      widths: [[166, 2.4], [[24, 54.6], 1.5], [[30, 56.6], 1.15], [[34.8, 57.8], 1.15], [[39.6, 59.4], 2.4]],
+      bridges: [[150, 179, [[1 / 29, LOOKOUT + 0.3], [9 / 29, 4.1], [13.5 / 29, 3.42], [20.1 / 29, 2.28], [22.4 / 29, 1.66], [25 / 29, 0.5]]]],
+      bowls: [[169.5, 177.5, 0.4]],
+      open: [[179, 150, 0]],
+      floors: [[150, 179, 'floor'], [179.2, [38, 58.8], 'leaves']]
+    }
+  ]
+});
+const off = fromRoad(PLAN);
+/** Only the roads on the ground: under the village the jungle goes on. */
+const offGround = fromRoad(PLAN, (m) => m > UP + 14 && m < 168);
+const GREENS = [0x2f7a3a, 0x3f8a3c, 0x4f9a44] as const;
+const palm = (r: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'palm', w: 3.4 + r * 1.4, d: 3.4 + r * 1.4, h: 3.6 + r * 3, colour: GREENS[Math.floor(r * 3)] as number });
+const fern = (r: number, i: number): Omit<Prop, 'x' | 'y'> => ({ shape: 'fern', w: 1.5 + r * 1.3, d: 1.5 + r * 1.3, h: 0.7 + r * 0.6, colour: GREENS[i % 3] as number });
+const pole = (x: number, y: number, z: number, h: number, w = 0.14, colour = 0x8a6844): Prop => ({ shape: 'cylinder', x, y, z, w, d: w, h, colour, look: 'wood' });
+
+/** Giants: middle, thickness, height of the crown. The third has its platform, the others carry huts of their own. */
+const GIANTS = [[76, 27.6, 4.4, 12], [37, 29.4, 3.6, 13], [69.5, 42.5, 2.8, 11], [44, 54.6, 2.8, 11.5], [67, 21.5, 2.6, 10.5], [27.4, 45.6, 2.6, 11], [50.5, 34.5, 2.8, 11], [85, 51, 2.6, 11], [13, 36.6, 2.6, 10]] as const;
+const inGiant = (x: number, y: number, more = 1.2): boolean => GIANTS.some(([a, b, w]) => Math.hypot(a - x, b - y) < w / 2 + more) || Math.hypot(x - GIANT[0], y - GIANT[1]) < 4 || Math.hypot(x - OAK[0], y - OAK[1]) < 3.4;
+const open = (p: Prop): boolean => p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < D - 1 && !inGiant(p.x, p.y) && !(Math.abs(p.x - 35.5) < 5 && Math.abs(p.y - 16) < 3);
+/** A crown of leaves round the top of a giant, and lianas that hang from it. */
+const crown = (x: number, y: number, w: number, z: number, n: number): Prop[] => [
+  ...Array.from({ length: n }, (_, i): Prop => {
+    const [a, r] = [i * 2.4, i ? w * (1 + (i % 3) * 0.32) : 0];
+    const wide = w * (i ? 1.9 : 2.6);
+    return { shape: 'bush', x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z - (i % 2) * 0.9, w: wide, d: wide, h: w * 0.95, colour: GREENS[i % 3] as number };
+  }),
+  ...Array.from({ length: 5 }, (_, i): Prop => {
+    const a = i * 1.26 + x;
+    const long = 2.4 + ((i * 7) % 4) * 0.7;
+    return pole(x + Math.cos(a) * w * 1.25, y + Math.sin(a) * w * 1.25, z - long + 0.6, long, 0.07, 0x4f7a34);
+  })
 ];
-/** The crown of a tree: clumps of leaves in two rings and some on top. */
-const crown = ([x, y]: Vec2, z: number, r: number): Prop[] =>
-  ([[7, 0.7, 0, 0.7], [5, 0.4, 0.42, 0.68], [2, 0.16, 0.8, 0.6]] as const).flatMap(([n, out, up, size], k) =>
-    Array.from({ length: n }, (_, i): Prop => {
-      const a = (i / n) * 2 * Math.PI + k;
-      return { shape: 'bush', x: x + Math.cos(a) * r * out, y: y + Math.sin(a) * r * out, z: z + r * up + (i % 3) * 0.2, w: r * size, d: r * size, h: r * size * 0.74, colour: [LEAF, 0x5f9a3f, 0x68a546][(i + k) % 3] as number };
-    })
-  );
-const pole = (x: number, y: number, z: number, h: number, size = 0.14): Prop => ({ shape: 'box', x, y, z, w: size, d: size, h, colour: 0x8a6844, look: 'wood' });
-/** Boards along x or y from one point to another. */
-const wall = (x: number, y: number, long: number, along: 'x' | 'y', h: number, z = TOP): Prop => ({ shape: 'box', x: along === 'x' ? x + long / 2 : x, y: along === 'x' ? y : y + long / 2, z, w: along === 'x' ? long : 0.08, d: along === 'x' ? 0.08 : long, h, colour: 0xb07c48, look: 'boards' });
+/** Roots like boards that stand out from the foot of a giant. */
+const roots = (x: number, y: number, w: number): Prop[] => [0.4, 1.9, 3.3, 4.9].map((a, i): Prop => beam([x + Math.cos(a) * w * 0.95, y + Math.sin(a) * w * 0.95, -0.3], [x + Math.cos(a) * w * 0.4, y + Math.sin(a) * w * 0.4, 1.5 + (i % 2) * 0.5], 0.3, 0.8, { colour: BARK, look: 'wood' }));
+/** A hut of bamboo under a roof of leaves, its door towards `turn`, on a floor of its own. */
+const hut = (x: number, y: number, z: number, turn: number, w = 2.3, floor = true): Prop[] => {
+  const out = (r: number, side = 0): readonly [number, number] => [x + Math.cos(turn) * r - Math.sin(turn) * side, y + Math.sin(turn) * r + Math.cos(turn) * side];
+  const door = out(w / 2);
+  const panes = [out(w * 0.36, w * 0.36), out(w * 0.36, -w * 0.36)];
+  const lamp = out(w * 0.8, w * 0.34);
+  return [
+    ...(floor ? [{ shape: 'cylinder', x, y, z: z - 0.16, w: w * 1.7, d: w * 1.7, h: 0.16, colour: PLANK, look: 'boards' } satisfies Prop] : []),
+    { shape: 'cylinder', x, y, z, w, d: w, h: 1.55, colour: BAMBOO, look: 'boards' },
+    { shape: 'cone', x, y, z: z + 1.4, w: w * 1.55, d: w * 1.55, h: w * 0.62, colour: 0xa8873c, look: 'straw' },
+    { shape: 'box', x: door[0], y: door[1], z, w: 0.12, d: 0.7, h: 1.2, colour: 0x4a3322, look: 'wood', rot: turn },
+    ...panes.map(([a, b]): Prop => ({ shape: 'box', x: a, y: b, z: z + 0.65, w: 0.16, d: 0.4, h: 0.42, colour: 0xffd98a, look: 'glow', rot: turn + (b > y ? 0.78 : -0.78) })),
+    { shape: 'sphere', x: lamp[0], y: lamp[1], z: z + 0.95, w: 0.22, d: 0.22, h: 0.26, colour: 0xffc76a, look: 'glow' },
+    pole(lamp[0], lamp[1], z, 1, 0.05)
+  ];
+};
+/** A hut that hugs a giant: floor round its trunk, struts below, a ladder down. */
+const dwelling = (x: number, y: number, w: number, z: number, turn: number): Prop[] => {
+  const spot = (r: number, a = turn): readonly [number, number] => [x + Math.cos(a) * r, y + Math.sin(a) * r];
+  const [hx, hy] = spot(w / 2 + 1.1);
+  const [lx, ly] = spot(w / 2 + 1.3, turn + 1.9);
+  return [
+    { shape: 'cylinder', x, y, z: z - 0.16, w: w + 3.4, d: w + 3.4, h: 0.16, colour: PLANK, look: 'boards' },
+    ...hut(hx, hy, z, turn, 2),
+    ...[0, 1, 2, 3, 4, 5].map((i): Prop => beam([...spot(w * 0.45, i * 1.05), z - 1.7], [...spot(w / 2 + 1.5, i * 1.05), z - 0.16], 0.12, 0.12, { colour: 0x7a5c40, look: 'wood' })),
+    ...[0.6, 1.7, 2.8, 3.9, 5].map((a) => pole(...spot(w / 2 + 1.6, turn + 0.5 + a), z, 0.7, 0.06)),
+    ...[-0.22, 0.22].map((o): Prop => beam([lx + 0.5, ly + o, -0.5], [lx, ly + o, z + 0.6], 0.07, 0.07, { colour: 0x9a7a55, look: 'wood' })),
+    ...Array.from({ length: Math.floor(z / 0.5) }, (_, i): Prop => ({ shape: 'box', x: lx + 0.5 - (0.5 * (i + 0.5)) / Math.floor(z / 0.5), y: ly, z: i * 0.5 + 0.2, w: 0.06, d: 0.5, h: 0.05, colour: 0x9a7a55, look: 'wood' }))
+  ];
+};
+const disc = (x: number, y: number, z: number, w: number): Prop[] => [
+  { shape: 'cylinder', x, y, z: z - 0.24, w, d: w, h: 0.2, colour: PLANK, look: 'boards' },
+  { shape: 'cylinder', x, y, z: z - 0.5, w: w * 0.9, d: w * 0.9, h: 0.26, colour: 0x7a5c40, look: 'wood' },
+  ...Array.from({ length: 8 }, (_, i): Prop => pole(x + Math.cos(i * 0.785 + 0.3) * w * 0.4, y + Math.sin(i * 0.785 + 0.3) * w * 0.4, -1, z + 0.6, 0.26, 0x7a5c40)).filter((p) => offGround(p.x, p.y) > 0.5)
+];
+
+/** All that is up in the trees; heights count from zero. */
+const HIGH: readonly Prop[] = [
+  // The square round the first giant: huts, a fire bowl, baskets, a bench of logs, a string of lanterns.
+  ...disc(77.6, 27.6, SQUARE, 23.6),
+  ...hut(79.6, 21.6, SQUARE, 1, 2.6, false), ...hut(81.2, 32.2, SQUARE, -0.6, 2.6, false), ...hut(71.8, 20.6, SQUARE, 0.7, 2.3, false), ...hut(70.2, 32.6, SQUARE, 0.4, 2.3, false),
+  { shape: 'cylinder', x: 81.9, y: 26.9, z: SQUARE, w: 0.9, d: 0.9, h: 0.34, colour: 0x6a6e70, look: 'concrete' },
+  ...[0.4, 2, 3.6, 5.2].map((a): Prop => ({ shape: 'cylinder', axis: 'x', x: 81.9 + Math.cos(a) * 1.3, y: 26.9 + Math.sin(a) * 1.3, z: SQUARE, w: 0.9, d: 0.32, h: 0.32, colour: 0x7a5c40, look: 'wood', rot: a + 1.57 })),
+  ...[[79.4, 18.2], [80.1, 18.5], [82, 34.6]].flatMap(([x, y], i): Prop[] => [{ shape: 'barrel', x: x as number, y: y as number, z: SQUARE, w: 0.5, d: 0.5, h: 0.55, colour: 0xb08650 }, { shape: 'sphere', x: x as number, y: y as number, z: SQUARE + 0.42, w: 0.36, d: 0.36, h: 0.3, colour: [0xe8a02f, 0x7fae3c, 0xc9384a][i] as number }]),
+  // The great tree above its tunnel, the floor round it.
+  ...disc(57, 47.1, GREAT, 12.2),
+  { shape: 'hollow', x: GIANT[0], y: GIANT[1], z: -0.4, w: 5.4, d: 5.4, h: GREAT + 0.2, colour: BARK, rot: ACROSS },
+  { shape: 'hollow', x: GIANT[0], y: GIANT[1], z: GREAT - 0.05, w: 5.4, d: 5.4, h: 8, colour: BARK, rot: ACROSS + Math.PI },
+  ...crown(GIANT[0], GIANT[1], 5.4, GREAT + 7, 8),
+  ...hut(58.4, 43.3, GREAT, 2, 2.2, false), ...hut(54.3, 50.6, GREAT, -1.1, 2.3, false),
+  // The lookout: a hut, a telescope, flags.
+  ...disc(37, 31.4, LOOKOUT, 16),
+  ...hut(41.6, 29.4, LOOKOUT, 2, 2.4, false), ...hut(32, 30, LOOKOUT, 1.2, 2.2, false),
+  beam([36.8, 31.2, LOOKOUT + 0.7], [37.4, 31.8, LOOKOUT + 0.95], 0.16, 0.16, { colour: 0xc9a24a, look: 'metal' }), pole(37, 31.4, LOOKOUT, 0.75, 0.07),
+  ...[[44.4, 31.6], [30, 33.6]].flatMap(([x, y], i): Prop[] => [pole(x as number, y as number, LOOKOUT, 2.6, 0.08), { shape: 'box', x: (x as number) + 0.45, y: y as number, z: LOOKOUT + 1.8, w: 0.85, d: 0.03, h: 0.6, colour: i ? 0xe0632f : 0x2f8f9a, look: 'fabric' }]),
+  // Huts in the other giants, each at a height of its own.
+  ...GIANTS.slice(2).flatMap(([x, y, w], i) => dwelling(x, y, w, [3.4, 4.6, 3, 5.4, 4, 3.6, 3.2][i] as number, [2.6, -1.1, 0.6, 2.2, -2.2, 2.8, -0.4][i] as number)),
+  ...GIANTS.flatMap(([x, y, w, z], i) => crown(x, y, w, z, i < 2 ? 9 : 6))
+];
+
+const PROPS: readonly Prop[] = [
+  ...GIANTS.flatMap(([x, y, w, z]): Prop[] => [{ shape: 'trunk', x, y, w, d: w, h: z + 1.5, colour: BARK }, ...roots(x, y, w)]),
+  { shape: 'hollow', x: OAK[0], y: OAK[1], w: 3.4, d: 3.4, h: 6.6, colour: BARK, rot: THROUGH },
+  // The jungle: palms and broad leaves, thickest away from the path; under the village only what stays low.
+  ...strew(off, { at: [46, 37], rx: 50, ry: 40, n: 420, seed: 5, clear: 1.5, apart: 2.5, make: palm }).filter(open),
+  ...strew(offGround, { at: [46, 37], rx: 50, ry: 40, n: 560, seed: 51, clear: 1.55, apart: 1.7, make: (r, i) => (i % 9 === 0 ? { shape: 'rock', w: 0.7 + r, d: 0.6 + r * 0.7, h: 0.5 + r * 0.7, colour: 0x7d857a } : i % 7 === 0 ? { shape: 'bush', w: 1.2 + r * 1.2, d: 1 + r, h: 0.8 + r * 0.7, colour: 0x3a7a34 } : fern(r, i)) }).filter(open),
+  ...strew(offGround, { at: [46, 37], rx: 46, ry: 36, n: 70, seed: 61, clear: 0.5, apart: 3, make: (r) => ({ shape: 'flower', w: 0.5, d: 0.5, h: 0.7 + r * 0.5, colour: [0xe8452f, 0xf28a2e, 0xd6468f, 0xf2c230][Math.floor(r * 4)] as number }) }).filter(open).slice(0, 14),
+  ...strew(off, { at: [46, 37], rx: 46, ry: 36, n: 50, seed: 71, clear: 1.2, apart: 6, make: (r) => ({ shape: 'cylinder', axis: 'x', w: 2 + r * 1.6, d: 0.42 + r * 0.2, h: 0.42 + r * 0.2, colour: 0x5f4a34, look: 'wood', rot: r * 3 }) }).filter(open).slice(0, 12),
+  ...RIVER.filter((_, i) => i % 3 === 0).map(([x, y], i): Prop => ({ shape: i % 3 ? 'rock' : 'reeds', x, y: y + (i % 2 ? 1.7 : -1.7), w: 0.55 + (i % 3) * 0.2, d: 0.5, h: i % 3 ? 0.4 : 0.9, colour: i % 3 ? 0x7d857a : 0x6d9a4c })).filter((p) => offGround(p.x, p.y) > 0.3 && p.x > 1 && p.x < W - 1 && !inGiant(p.x, p.y, 0.3)),
+  // Beyond the border it goes on, tall and close: no end of the world up in the trees.
+  ...strew(off, { at: [46, 37], rx: 84, ry: 74, n: 1500, seed: 81, clear: 2.5, apart: 3.3, make: (r, i) => (i % 3 === 0 ? { shape: 'fern', w: 5 + r * 3, d: 5 + r * 3, h: 2.6 + r * 1.6, colour: GREENS[i % 3] as number } : { ...palm(r), h: 5 + r * 3.5 }) }).filter((p) => (p.x < -0.5 || p.y < -0.5 || p.x > W + 0.5 || p.y > D + 0.5) && p.x > -20 && p.y > -20 && p.x < W + 20 && p.y < D + 20),
+  // A bough the tyre hangs from, the camp with its tent and fire.
+  beam([66.2, 21.6, 4.4], [61.4, 22.8, 4.9], 0.24, 0.24, { colour: BARK, look: 'wood' }),
+  beam([33.6, 17.4, 0], [34.8, 17.4, 1.3], 2, 0.05, { colour: 0xe58f45, look: 'fabric' }),
+  beam([36, 17.4, 0], [34.8, 17.4, 1.3], 2, 0.05, { colour: 0xd87f38, look: 'fabric' }),
+  ...Array.from({ length: 9 }, (_, i): Prop => ({ shape: 'sphere', x: 38.6 + Math.cos(i * 0.7) * 0.5, y: 15.8 + Math.sin(i * 0.7) * 0.5, z: -0.04, w: 0.26, d: 0.26, h: 0.26, colour: 0x8d8f8a, look: 'concrete' })),
+  ...row(3, (i): Prop => ({ shape: 'cylinder', axis: 'x', x: 38.6, y: 15.8, z: 0.04, w: 0.7, d: 0.13, h: 0.13, colour: 0x5a4330, look: 'wood', rot: i * 1.05 }), 0, 0)
+];
+/** Of things under the village nothing stops a car up there: only what stands apart from it counts. */
+const SOLID = solidOf(PROPS.filter((p) => p.shape !== 'hollow' && p.shape !== 'fern' && p.shape !== 'bush' && off(p.x, p.y) - Math.max(p.w, p.d) / 2 > (p.shape === 'palm' || p.shape === 'trunk' ? -9 : 0)), offGround);
+
+/** What is left and right of the way through a hollow tree. */
+const sides = ([x, y]: Vec2, turn: number, out: number, r: number): [number, number, number][] => [1, -1].flatMap((s) => [-1.9, 0, 1.9].map((a): [number, number, number] => [x + Math.cos(turn) * a * r - Math.sin(turn) * s * out, y + Math.sin(turn) * a * r + Math.cos(turn) * s * out, r]));
 
 export const TREE_HOUSE: Environment = {
   id: 'tree-house',
-  area: { w: 36, d: 30, h: 0 },
-  colours: { sky: 0xa9d3ea, ground: 0x6b9a4a, wall: 0xffffff, barrier: 0x8a5f38, road: 0xa88860, surfaces: { water: 0x5fa8c8 } },
-  looks: { ground: 'grass', road: 'earth', barrier: 'wood', stripe: 0x7a5030 },
+  area: { w: W, d: D, h: 0 },
+  colours: { sky: 0xb4d8cc, ground: 0x55762f, wall: 0xffffff, barrier: 0x7a5636, road: 0x8f6f4a, surfaces: { floor: 0xa87c4c, mud: 0x56402c, leaves: 0x6a6a34, water: 0x3f8f92 } },
+  looks: { ground: 'leaves', road: 'earth', barrier: 'wood', stripe: 0xf1e6cf },
   scatter: [
-    { kind: 'grass', count: 280, colour: 0x5f9442 },
-    { kind: 'leaf', count: 90, colour: 0xb98a3a },
-    { kind: 'daisy', count: 40, colour: 0xf7f3e2 }
+    { kind: 'leaf', count: 700, colour: 0x8a8a3a },
+    { kind: 'grass', count: 1200, colour: 0x3f8034 },
+    { kind: 'stone', count: 220, colour: 0x7d857a }
   ],
   backdrop: 'trees',
-  tracks: [
-    layTrack({
-      id: 'tree-house-4',
-      width: 2.4,
-      gates: 44,
-      pace: 0.95,
-      base: 'earth',
-      layered: true,
-      verge: 1.5,
-      start: [22, 2.6],
-      corners: [
-        [13.6, 2.6, 2.2],
-        [11.4, 6, 2],
-        [3.4, 6, 2.2],
-        [3.4, 17.4, 2.2],
-        [14, 17.4, 2],
-        [14, 8.4, 2],
-        [28.5, 8.4, 3.5],
-        [28.5, 15.4, 3.5],
-        [21.5, 15.4, 3.5],
-        [21.5, 8.4, 3.5],
-        [28.5, 8.4, 3.5],
-        [28.5, 15.4, 3.5],
-        [6.6, 15.4, 1.8],
-        [6.6, 21.6, 1.8],
-        [12.6, 21.6, 1.8],
-        [12.6, 27.2, 1.8],
-        [20.2, 27.2, 2.2],
-        [20.2, 21.6, 2.2],
-        [32, 21.6, 2.3],
-        [32, 2.6, 2.3]
-      ],
-      widths: [[[22, 2.6], 3], [[12.4, 4.4], 2.3], [[3.4, 10], 2.6], [[8.6, 17.4], 2], [[14, 12], 2.4], [[19, 8.4], 2], [[19.6, 15.4], 1.8], [[16, 15.4], 1.6], [[12, 15.4], 1.6], [[9, 15.4], 2], [[6.6, 18.5], 2.2], [[10, 21.6], 2], [[16, 27.2], 2], [[20.2, 24], 2.2], [[26, 21.6], 2.8], [[32, 17], 2.8], [[32, 9], 3]],
-      // Three roots, up round the oak, level through the trees, down the slide, a ramp before the brook.
-      heights: [...[9.2, 10.8, 12.4].flatMap((y): [Vec2, number][] => [[[3.4, y - 0.5], 0], [[3.4, y], 0.13], [[3.4, y + 0.6], 0]]), [[23.6, 8.4], 0], [[20, 15.4], TOP], [[12.6, 22.8], TOP], [[20.2, 24], 0], [[32, 17.4], 0], [[32, 15.4], 0.4], [[32, 15.4], 0]],
-      pits: [[[32, 15.4], [32, 14.3]]],
-      bowls: [[[12.6, 23.4], [20.2, 24], 0.42]],
-      sways: [[[20.4, 15.4], [14.6, 15.4], 0.16, 200]],
-      floors: [[[20.6, 15.4], [20.2, 23.8], 'floor']],
-      // A tyre swings on its rope across the way.
-      movers: [{ path: [[30.7, 8.6], [33.3, 8.6]], period: 230, parts: [{ back: 0, radius: 0.34 }], z: 0.08, swing: 0.45 }],
-      pads: [[[17.4, 2.6], 'turbo', 'rocket', 'oil'], [[17, 8.4], 'spikes', 'turbo', 'rocket'], [[6.6, 18.5], 'tape', 'spring', 'turbo'], [[24.6, 21.6], 'fan', 'oil', 'bumper']],
-      ways: [
-        {
-          // Under the winding road and through the hollow oak onto it.
-          instead: [5, 7],
-          corners: [[14, 11.3, 2.2], [28.5, 11.3, 1.9], [28.5, 15.4, 2.2]],
-          widths: [[[17, 11.3], 1.6], [[23, 11.3], 1.05], [[26.2, 11.3], 1.05], [[28.3, 12.4], 1.6]],
-          heights: [[[24.4, 11.3], 0], [[27.2, 11.35], 0.36], [[28.5, 12.8], 0.52], [[25, 15.4], 0.84]]
-        },
-        {
-          // Over a branch without anything at its sides instead of through the house.
-          instead: [12, 14],
-          corners: [[12.6, 15.4, 1.3]],
-          widths: [[[12.6, 17], 0.62], [[12.6, 20], 0.62]],
-          open: [[[12.6, 16.6], [12.6, 20.6], 0]]
-        },
-        {
-          // Off the balcony, onto the trampoline, and on to the foot of the slide.
-          instead: [14, 17],
-          corners: [],
-          widths: [[[13.7, 21.6], 1.15], [[15, 21.6], 2.2], [[18.2, 21.6], 2.4]],
-          heights: [[[13.8, 21.6], TOP], [[13.8, 21.6], 0.13], [[18, 21.6], 0.13], [[18, 21.6], 0]],
-          // Beside the trampoline is lawn.
-          open: [[[13.9, 21.6], [18.6, 21.6], 0]],
-          kicks: [[[17.7, 21.6], 3]],
-          floors: [[[11, 21.6], [18.2, 21.6], 'floor']]
-        }
-      ]
-    })
-  ],
+  tracks: [{ ...PLAN, ...SOLID, solids: [...(SOLID.solids ?? []), ...sides(OAK, THROUGH, 1.2, 0.42), ...sides(GIANT, ACROSS, 2.05, 0.75)] }],
   makeshift: {
-    border: WOODS,
+    border: [],
     worn: true,
-    post: { shape: 'cylinder', w: 0.1, d: 0.1, h: 1.8, colour: 0x8a6844, look: 'wood' },
-    pennants: [0xe85a7a, 0xf2c230, 0x5aa0d8, 0xf4f1ea],
+    high: HIGH,
+    post: { shape: 'cylinder', w: 0.1, d: 0.1, h: 2, colour: 0x8a6844, look: 'wood' },
+    pennants: [0xe0632f, 0xf2c230, 0x2f8f9a, 0xf1e6cf],
     mark: 0xf1e6cf,
+    obstacles: [
+      [{ shape: 'barrel', x: 0, y: 0, w: 0.6, d: 0.6, h: 0.7, colour: 0xb08650 }],
+      [{ shape: 'rock', x: 0, y: 0, w: 0.74, d: 0.66, h: 0.6, colour: 0x7d857a }],
+      [{ shape: 'trunk', x: 0, y: 0, w: 0.6, d: 0.6, h: 0.5, colour: BARK }]
+    ],
     decks: [
-      { from: [3.4, 8.6], to: [3.4, 13.1], look: 'earth', colour: 0x9a7a55, under: 'solid', ledge: 0.1, panel: 400 },
-      // The winding road in two halves (metres from the start): the upper one lies over the lower one.
-      { from: 56.8, to: 74.6, look: 'boards', colour: PLANK, under: 'posts', post: 0x8a6844, ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 },
-      { from: 74.6, to: 95.4, look: 'boards', colour: 0xb58350, under: 'none', ledge: 0.08, thick: 0.07, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17, glass: true },
-      { from: [20.4, 15.4], to: [14.6, 15.4], look: 'wood', colour: 0xcaa06a, under: 'none', ledge: 0.03, thick: 0.05, panel: 2, bare: true, glass: true, rope: ROPE },
-      { from: [14.6, 15.4], to: [12.6, 22.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.14, thick: 0.08, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3, glass: true },
-      { from: [12.6, 22.6], to: [20.2, 24], look: 'gloss', colour: 0xd8403a, under: 'none', ledge: 0.05, thick: 0.05, panel: 400, rail: 0xf2c230, railHeight: 0.24 },
-      { from: [32, 17.4], to: [32, 15.4], look: 'boards', colour: PLANK, under: 'posts', post: 0x8a6844, ledge: 0.04, thick: 0.05, panel: 4, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.12 }
+      { from: UP, to: 62, look: 'boards', colour: PLANK, under: 'posts', post: 0x7a5c40, ledge: 0.12, thick: 0.12, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 },
+      { from: 62, to: 90, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.3, thick: 0.12, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 },
+      { from: 90, to: 111, look: 'wood', colour: 0xcaa06a, under: 'none', ledge: 0.03, thick: 0.05, panel: 2, bare: true, glass: true, rope: ROPE },
+      { from: 111, to: 128, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.1, thick: 0.1, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 },
+      { from: 128, to: 138, look: 'wood', colour: 0xb98a50, under: 'none', ledge: 0.05, thick: 0.08, panel: 4, bare: true, rope: ROPE },
+      { from: 138, to: 151, look: 'boards', colour: 0xba9058, under: 'none', ledge: 0.3, thick: 0.12, panel: 8, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.3 },
+      { from: 151, to: DOWN, look: 'gloss', colour: 0xd8403a, under: 'posts', post: 0x8a6844, ledge: 0.05, thick: 0.05, panel: 400, rail: 0xf2c230, railHeight: 0.24 },
+      { from: 241, to: 252.5, look: 'wood', colour: 0x8a6844, under: 'none', ledge: 0.06, thick: 0.26, panel: 3, rail: 0x6b4f35, railLook: 'wood', railHeight: 0.2 }
     ],
+    fires: [{ x: 38.6, y: 15.8, z: 1.4, size: 0.42 }, { x: 81.9, y: 26.9, z: SQUARE + 0.34, size: 0.5 }],
+    movers: [{ still: true, hang: { from: [61.8, 22.6, 4.6], at: 0.72, size: 0.022, colour: ROPE }, parts: [[{ shape: 'wheel', x: 0, y: 0, w: 0.74, d: 0.24, h: 0.74, colour: 0x24262b }]] }],
     ways: [
-      { border: WOODS, worn: true, bare: [{ from: [23, 11.3], to: [27.2, 11.3], side: 0 }], decks: [{ from: [23, 11.3], to: [25, 15.4], look: 'boards', colour: PLANK, under: 'none', ledge: 0.04, thick: 0.06, panel: 7, rail: 0x9a6a3c, railLook: 'wood', railHeight: 0.17 }] },
-      { border: [], decks: [{ from: [14, 15.4], to: [12.6, 21], look: 'wood', colour: 0x6f5236, under: 'none', ledge: 0.02, thick: 0.34, panel: 400, bare: true, glass: true }, { from: [12.6, 21], to: [12.6, 23.4], look: 'wood', colour: 0x6f5236, under: 'prop' }] },
-      { border: [], decks: [{ from: [11, 21.6], to: [13.1, 21.6], look: 'boards', colour: PLANK, under: 'prop' }, { from: [13.1, 21.6], to: [13.8, 21.6], look: 'boards', colour: PLANK, under: 'none', ledge: 0.1, thick: 0.08, panel: 8, bare: true }, { from: [13.9, 21.6], to: [18, 21.6], look: 'rubber', colour: 0x23272d, under: 'solid', ledge: 0, panel: 400, bare: true }] }
-    ],
-    fires: [{ x: 22.4, y: 5.6, z: 0.08, size: 0.42 }],
-    movers: [
-      {
-        still: true,
-        hang: { from: [32, 8.6, 4.6], at: 0.72, size: 0.022, colour: ROPE },
-        parts: [[{ shape: 'wheel', x: 0, y: 0, w: 0.74, d: 0.24, h: 0.74, colour: 0x24262b }]]
-      }
-    ],
-    covers: [
-      // The floor of the house with its joists: a road runs under it.
-      {
-        rect: FLOOR,
-        clearance: TOP - 0.26,
-        props: [
-          { shape: 'box', x: 9.5, y: 18.5, z: TOP - 0.1, w: 4.5, d: 4.4, h: 0.09, colour: 0xa87744, look: 'boards' },
-          { shape: 'box', x: 5.05, y: 18.5, z: TOP - 0.1, w: 0.7, d: 9.5, h: 0.09, colour: 0xa87744, look: 'boards' },
-          { shape: 'box', x: 8.3, y: 14.1, z: TOP - 0.1, w: 7, d: 0.6, h: 0.09, colour: 0xa87744, look: 'boards' },
-          { shape: 'box', x: 8.1, y: 22.95, z: TOP - 0.1, w: 6.6, d: 0.7, h: 0.09, colour: 0xa87744, look: 'boards' },
-          ...row(4, () => ({ shape: 'box', x: 8.25, y: 14.4, z: TOP - 0.26, w: 7.1, d: 0.14, h: 0.16, colour: 0x7a5a3a, look: 'wood' }), 0, 2.75)
-        ]
-      },
-      // Its roof: two slopes of planks, open to the balcony.
-      {
-        rect: [4.3, 13.4, 9.4, 23.7],
-        clearance: TOP + 1.3,
-        props: [beam([4.2, 18.55, TOP + 1.35], [6.7, 18.55, TOP + 2.4], 10.4, 0.07, { colour: 0xb5533c, look: 'boards' }), beam([9.4, 18.55, TOP + 1.3], [6.7, 18.55, TOP + 2.4], 10.4, 0.07, { colour: 0xc05a40, look: 'boards' })]
-      },
-      { rect: [OAK[0] - 4.4, OAK[1] - 4.4, OAK[0] + 4.4, OAK[1] + 4.4], clearance: 5.8, props: crown(OAK, 5.9, 4) },
-      { rect: [HOUSE[0] - 3.4, HOUSE[1] - 3.4, HOUSE[0] + 3.4, HOUSE[1] + 3.4], clearance: 5.4, props: crown(HOUSE, 5.5, 3.2) }
+      { border: [], decks: [{ from: 119, to: 153, look: 'wood', colour: 0x7a5c40, under: 'none', ledge: 0.05, thick: 0.3, panel: 400, bare: true }, { from: 153, to: 176, look: 'gloss', colour: 0xd8403a, under: 'none', ledge: 0.05, thick: 0.05, panel: 400, rail: 0xf2c230, railHeight: 0.24 }] },
+      { border: [], decks: [{ from: 150, to: 179, look: 'gloss', colour: 0xe0702f, under: 'posts', post: 0x8a6844, ledge: 0.05, thick: 0.05, panel: 400, rail: 0xf2c230, railHeight: 0.24 }] }
     ]
   },
-  props: [
-    { shape: 'hollow', x: OAK[0], y: OAK[1], w: 3, d: 3, h: 6.8, colour: BARK },
-    { shape: 'trunk', x: HOUSE[0], y: HOUSE[1], w: 1.6, d: 1.6, h: 6.4, colour: 0x8a6a4a },
-    // Branches that hold the bridge and the house.
-    beam([OAK[0] - 0.8, 12.4, 2], [21, 14.2, 2.7], 0.24, 0.24, { colour: BARK, look: 'wood' }),
-    beam([HOUSE[0] + 0.5, 19, 1.7], [12.6, 17, 2.45], 0.24, 0.24, { colour: 0x8a6a4a, look: 'wood' }),
-    beam([HOUSE[0] - 0.5, 19.4, 1.6], [6.6, 19.6, 2.5], 0.26, 0.26, { colour: 0x8a6a4a, look: 'wood' }),
-    ...[[5, 14.1], [5, 19.8], [5, 23], [11.5, 14.1], [11.5, 19.2], [11.4, 23]].map(([x, y]) => pole(x as number, y as number, 0, TOP - 0.1, 0.18)),
-    // The house: low walls of planks, posts, a table and a lamp inside.
-    wall(4.86, 13.9, 9.4, 'y', 0.62),
-    wall(4.86, 13.9, 4.5, 'x', 0.62),
-    wall(4.86, 23.24, 4.4, 'x', 0.62),
-    wall(7.95, 17.2, 2.7, 'y', 0.5),
-    ...[[4.86, 13.95], [4.86, 18.55], [4.86, 23.2], [9.2, 13.95], [9.2, 23.2], [7.95, 17.2], [7.95, 19.9]].map(([x, y]) => pole(x as number, y as number, TOP, 1.45)),
-    { shape: 'case', x: 8.6, y: 17.2, z: TOP, w: 0.7, d: 0.3, h: 0.45, colour: 0x3f6f8a, rot: 1.4 },
-    { shape: 'carton', x: 8.7, y: 18.5, z: TOP, w: 0.6, d: 0.5, h: 0.45, colour: 0xc49a62, rot: 0.3 },
-    // A ladder up to the house, and the frame of the slide.
-    ...[-0.24, 0.24].map((o) => beam([2.6, 21 + o, 0], [4.7, 21 + o, TOP], 0.07, 0.07, { colour: 0x9a7a55, look: 'wood' })),
-    ...row(8, (i) => ({ shape: 'box', x: 2.75, y: 21, z: 0.2 + i * 0.36, w: 0.06, d: 0.5, h: 0.05, colour: 0x9a7a55, look: 'wood' }), 0.27, 0),
-    ...([[11.4, 25.2, 2.3], [12.1, 28.1, 1.95], [16, 28.4, 1.2], [16, 26, 1.2], [20.8, 28.2, 0.5]] as const).map(([x, y, h]): Prop => ({ shape: 'cylinder', x, y, w: 0.1, d: 0.1, h, colour: 0xf2c230, look: 'gloss' })),
-    // The padded edge of the trampoline, which lies in the lawn.
-    ...[20.22, 22.98].map((y): Prop => ({ shape: 'box', x: 15.95, y, w: 4.3, d: 0.24, h: 0.13, colour: 0x3f7fc0, look: 'fabric' })),
-    // The brook with its stones and a plank on the far bank.
-    { shape: 'box', x: 33, y: 14.75, z: -0.004, w: 6.2, d: 1.36, h: 0.012, colour: 0x5fa8c8, look: 'water' },
-    ...row(9, (i) => ({ shape: 'sphere', x: 30.05 + (i % 2) * 0.1, y: 14.05, z: -0.1, w: 0.36 + (i % 3) * 0.08, d: 0.4, h: 0.4, colour: i % 2 ? 0x9aa08f : 0x868c80, look: 'concrete' }), 0, 0.17),
-    ...row(5, (i) => ({ shape: 'sphere', x: 34, y: i % 2 ? 15.5 : 14, z: -0.12, w: 0.4 + (i % 3) * 0.1, d: 0.4, h: 0.4, colour: i % 2 ? 0x9aa08f : 0x868c80, look: 'concrete' }), 0.42, 0),
-    // The tree the tyre hangs from.
-    { shape: 'trunk', x: 29.2, y: 6.6, w: 0.8, d: 0.8, h: 4.8, colour: BARK },
-    beam([29.2, 6.6, 4.1], [33, 9.2, 4.7], 0.2, 0.2, { colour: BARK, look: 'wood' }),
-    { shape: 'bush', x: 29, y: 6.2, z: 4.6, w: 2.4, d: 2.2, h: 1.7, colour: 0x5f9a3f },
-    // The clearing: a tent, a ring of stones for a fire, stumps to sit on, a ball, a kite, toadstools, bushes and firs.
-    beam([17.2, 5.6, 0], [18.3, 5.6, 1.25], 1.9, 0.05, { colour: 0xe58f45, look: 'fabric' }),
-    beam([19.4, 5.6, 0], [18.3, 5.6, 1.25], 1.9, 0.05, { colour: 0xd87f38, look: 'fabric' }),
-    ...Array.from({ length: 9 }, (_, i): Prop => ({ shape: 'sphere', x: 22.4 + Math.cos(i * 0.7) * 0.5, y: 5.6 + Math.sin(i * 0.7) * 0.5, z: -0.04, w: 0.26, d: 0.26, h: 0.26, colour: 0x8d8f8a, look: 'concrete' })),
-    ...[0, 1, 2].map((i): Prop => ({ shape: 'cylinder', axis: 'x', x: 22.4, y: 5.6, z: 0.04, w: 0.7, d: 0.13, h: 0.13, colour: 0x5a4330, look: 'wood', rot: i * 1.05 })),
-    ...[[21.2, 6.3], [23.6, 6.2]].map(([x, y]): Prop => ({ shape: 'cylinder', x: x as number, y: y as number, w: 0.6, d: 0.6, h: 0.42, colour: 0x9a7a55, look: 'wood' })),
-    ...([[6.6, 9.4, 0.9, 0xd23c3c], [7.6, 10.4, 0.6, 0xd23c3c], [6.2, 11, 0.5, 0xc9742e], [17.6, 13, 0.7, 0xd23c3c], [18.4, 13.6, 0.45, 0xc9742e], [30.6, 25.2, 0.9, 0xd23c3c]] as const).map(([x, y, w, colour]): Prop => ({ shape: 'mushroom', x, y, w, d: w, h: w * 1.1, colour })),
-    ...([[8.8, 12.6, 1.6], [11, 9.6, 1.4], [24.6, 25.4, 2.2], [27.2, 18.6, 1.6], [1, 25, 2], [8, 27, 2.4]] as const).map(([x, y, w]): Prop => ({ shape: 'bush', x, y, w, d: w * 0.7, h: w * 0.5, colour: 0x5f9442 })),
-    ...([[34.6, 27.6, 3.8], [1.2, 28.4, 4.4], [27.6, 28.2, 4], [5.6, 2, 3.2], [35, 19, 3]] as const).map(([x, y, h]): Prop => ({ shape: 'tree', x, y, w: h * 0.6, d: h * 0.6, h, colour: LEAF })),
-    { shape: 'sphere', x: 20.4, y: 10.1, w: 0.5, d: 0.5, h: 0.5, colour: 0xf4f1ea, look: 'gloss' },
-    { shape: 'cylinder', axis: 'y', x: 9.2, y: 3.2, w: 0.8, d: 2.4, h: 0.8, colour: 0x8a6844, look: 'wood' }
-  ]
+  props: PROPS
 };

@@ -1,6 +1,7 @@
 /** Things around the track, built from the shape kit (data in `environments/`). World: simulation (x, y) → (x, height, −y). */
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute } from 'three';
 import type { Environment, Prop } from '../environments';
+import { groundZ, waterDepth } from '../land';
 import { nearestSample, type CompiledTrack } from '../track';
 import type { Batch} from '@wp/scene3d/batch';
 import { ball, bar, clump, drum, hull, softBox, spike, turned } from '@wp/scene3d/batch';
@@ -28,7 +29,7 @@ function blade(length: number, width: number, rise: number, droop: number): Buff
   return g;
 }
 
-export function tree(b: Batch, w: number, h: number, colour: number, seed: number): void {
+export function tree(b: Batch, w: number, h: number, colour: number, seed: number, fine = true): void {
   const r = w / 2;
   const trunk = Math.min(0.14 * w, 0.1 * h) + 0.02;
   b.add(turned([[trunk * 1.7, 0], [trunk * 1.05, h * 0.06], [trunk * 0.8, h * 0.4], [trunk * 0.5, h * 0.72], [0, h * 0.75]], 12), 'wood', 0x6b4a2b);
@@ -38,9 +39,28 @@ export function tree(b: Batch, w: number, h: number, colour: number, seed: numbe
     const out = i === blobs - 1 ? 0 : r * 0.5;
     const size = r * (0.5 + hash(i, 2, seed) * 0.16);
     const y = i === blobs - 1 ? h - size * 0.9 : h * 0.62 + hash(i, 3, seed) * h * 0.14;
-    b.add(clump(size, seed + i, 2, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
+    b.add(clump(size, seed + i, fine ? 2 : 1, 0.12), 'foliage', shade(colour, 0.82 + hash(i, 4, seed) * 0.4), { at: [Math.cos(a) * out, y, Math.sin(a) * out], scale: [1, 0.86, 1] }, (_, py) => 0.72 + 0.4 * Math.min(1, Math.max(0, (py - h * 0.4) / (h * 0.6))));
   }
 }
+/** A fir: rows of drooping branches, smaller towards the top. */
+function fir(b: Batch, w: number, h: number, colour: number, seed: number): void {
+  b.add(turned([[w * 0.07, 0], [w * 0.045, h * 0.3], [0, h * 0.9]], 7), 'wood', 0x5c4029);
+  const rows = 5;
+  const n = 11;
+  for (let k = 0; k < rows; k++) {
+    const [foot, top] = [h * (0.14 + k * 0.155), h * (0.44 + k * 0.14)];
+    const r = (w / 2) * (1 - k / (rows + 0.6));
+    const tri: number[] = [];
+    const rim = (i: number): readonly [number, number, number] => {
+      const a = ((i + k * 0.5) / n) * Math.PI * 2 + hash(seed, k, 3);
+      const out = r * (i % 2 ? 1 : 0.72) * (0.9 + 0.2 * hash(i % n, k, seed));
+      return [Math.cos(a) * out, foot - (i % 2 ? h * 0.03 : 0), Math.sin(a) * out];
+    };
+    for (let i = 0; i < n; i++) tri.push(0, top, 0, ...rim(i + 1), ...rim(i), ...rim(i), ...rim(i + 1), 0, foot + h * 0.05, 0);
+    b.tris(tri, 'foliage', shade(colour, 0.78 + 0.09 * k + 0.12 * hash(k, 5, seed)));
+  }
+}
+
 /** Width of the way through a hollow trunk as a share of its thickness; its walls are 0.93 times as high. */
 export const HOLE = 0.46;
 /** The stem of an old tree with ridged bark that spreads at its foot; a hollow one has a way through it along x. */
@@ -97,18 +117,97 @@ const bush = (b: Batch, w: number, d: number, h: number, colour: number, seed: n
     b.add(clump(size, seed + i, detail, 0.14), 'foliage', shade(colour, 0.8 + hash(i, 6, seed) * 0.4), { at: [((i + 0.5) / n - 0.5) * (w - size), h - size, (hash(i, 7, seed) - 0.5) * Math.max(0, d - size)], scale: [Math.min(1.4, w / n / size + 0.4), 1, Math.min(1.2, d / size / 2)] });
   }
 };
-function flower(b: Batch, w: number, h: number, colour: number, seed: number): void {
+function flower(b: Batch, w: number, h: number, colour: number, seed: number, fine: boolean): void {
   b.add(bar([0, 0, 0], [0.01, h * 0.9, 0], 0.008, 6), 'plain', 0x4d8a3a);
   for (let i = 0; i < 3; i++) b.add(blade(w * 0.6, w * 0.24, h * 0.3, h * 0.12), 'plain', shade(0x4d8a3a, 0.85 + i * 0.15), { at: [0, h * 0.12, 0], turn: [0, i * 2.1 + seed, 0] });
   const petals = 7;
-  for (let i = 0; i < petals; i++) b.add(ball(w * 0.22, 10, 7), 'plain', shade(colour, 0.92 + (i % 2) * 0.16), { at: [Math.cos((i / petals) * Math.PI * 2) * w * 0.26, h * 0.92, Math.sin((i / petals) * Math.PI * 2) * w * 0.26], scale: [1, 0.4, 1] });
-  b.add(ball(w * 0.17, 12, 8), 'plain', 0xf2c230, { at: [0, h * 0.95, 0], scale: [1, 0.7, 1] });
+  for (let i = 0; i < petals; i++) b.add(ball(w * 0.22, fine ? 10 : 6, fine ? 7 : 4), 'plain', shade(colour, 0.92 + (i % 2) * 0.16), { at: [Math.cos((i / petals) * Math.PI * 2) * w * 0.26, h * 0.92, Math.sin((i / petals) * Math.PI * 2) * w * 0.26], scale: [1, 0.4, 1] });
+  b.add(ball(w * 0.17, fine ? 12 : 6, fine ? 8 : 4), 'plain', 0xf2c230, { at: [0, h * 0.95, 0], scale: [1, 0.7, 1] });
 }
 function maize(b: Batch, w: number, h: number, colour: number, seed: number): void {
   b.add(bar([0, 0, 0], [0, h * 0.9, 0], w * 0.055, 7), 'plain', shade(colour, 0.9));
   for (let i = 0; i < 8; i++) b.add(blade(w * 1.05, w * 0.24, h * 0.24, h * 0.3), 'plain', shade(colour, 0.8 + hash(i, 8, seed) * 0.45), { at: [0, h * (0.1 + i * 0.09), 0], turn: [0, i * 2.4 + seed, 0] });
   b.add(hull([{ x: 0, lo: -w * 0.05, hi: w * 0.05, half: w * 0.05 }, { x: h * 0.08, lo: -w * 0.09, hi: w * 0.09, half: w * 0.09 }, { x: h * 0.18, lo: -w * 0.03, hi: w * 0.03, half: w * 0.03 }], 10), 'plain', 0xe5c04a, { at: [w * 0.05, h * 0.5, 0], turn: [0, seed, 1.2] });
   for (let i = 0; i < 4; i++) b.add(bar([0, h * 0.88, 0], [Math.cos(i * 1.6 + seed) * w * 0.2, h, Math.sin(i * 1.6 + seed) * w * 0.2], w * 0.018, 5), 'plain', 0xd8c07a);
+}
+
+/** A leaf that rises from a stem and bends over, seen from both sides: `n` pieces from `from` outwards in direction `a`. */
+function leaf(pos: number[], from: readonly [number, number, number], a: number, long: number, wide: number, up: number, droop: number, n = 2): void {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const at = (f: number, side: number): readonly [number, number, number] => {
+    const half = wide * Math.sin(Math.PI * (0.14 + 0.86 * f)) * side;
+    return [from[0] + c * long * f - s * half, from[1] + up * f - droop * f * f, from[2] + s * long * f + c * half];
+  };
+  for (let i = 0; i < n; i++) {
+    const [p, q, r, t] = [at(i / n, -1), at(i / n, 1), at((i + 1) / n, -1), at((i + 1) / n, 1)];
+    pos.push(...p, ...r, ...q, ...p, ...q, ...r);
+    if (i + 1 < n) pos.push(...q, ...r, ...t, ...q, ...t, ...r);
+  }
+}
+
+/** A piece of a row of maize, tall enough to drive between like in a lane. */
+function corn(b: Batch, w: number, h: number, colour: number, seed: number, fine: boolean): void {
+  const n = Math.max(1, Math.round(w / 0.4));
+  const [low, green, straw, ears]: [number[], number[], number[], number[]] = [[], [], [], []];
+  for (let k = 0; k < n; k++) {
+    const r = (i: number) => hash(k * 7 + i, 61, seed);
+    const [x, z] = [((k + 0.5) / n - 0.5) * w + (r(0) - 0.5) * 0.12, (r(1) - 0.5) * 0.14];
+    const tall = h * (0.88 + r(2) * 0.24);
+    const a0 = r(3) * 6.28;
+    // The stem: a blade seen from both sides, crossed by another one.
+    for (const a of [a0, a0 + 1.57]) {
+      const [c, s] = [Math.cos(a) * 0.022, Math.sin(a) * 0.022];
+      low.push(x - c, 0, z - s, x + c, 0, z + s, x, tall, z, x - c, 0, z - s, x, tall, z, x + c, 0, z + s);
+    }
+    for (let i = 0; i < (fine ? 6 : 4); i++) leaf(i < (fine ? 2 : 1) ? low : green, [x, tall * (0.16 + (i * 0.66) / (fine ? 6 : 4)), z], a0 + i * 2.5, 0.5 + r(4 + i) * 0.16, 0.075, 0.34, 0.46);
+    for (let i = 0; i < 3; i++) leaf(straw, [x, tall * 0.96, z], a0 + i * 2.1, 0.12, 0.014, 0.22, 0.04, 1);
+    if (fine || k % 2) leaf(ears, [x, tall * 0.5, z], a0 + 1, 0.1, 0.05, 0.26, 0, 2);
+  }
+  // Darker where no sun gets in.
+  b.tris(low, 'plain', shade(colour, 0.66));
+  b.tris(green, 'plain', colour, (x, y, z) => 0.86 + 0.26 * hash(Math.round(x * 4), Math.round(z * 4) + Math.round(y * 3) * 31, seed));
+  b.tris(straw, 'plain', 0xd8c07a);
+  b.tris(ears, 'plain', 0xd9c65a);
+}
+
+/** A palm: a bent stem and a crown of hanging fronds. */
+function palm(b: Batch, w: number, h: number, colour: number, seed: number, fine: boolean): void {
+  const lean = 0.1 + hash(1, 62, seed) * 0.14;
+  const turn = hash(2, 62, seed) * 6.28;
+  const at = (f: number): [number, number, number] => [Math.cos(turn) * lean * h * f * f, h * 0.86 * f, Math.sin(turn) * lean * h * f * f];
+  const r = Math.min(0.2, h * 0.032);
+  const rings = fine ? 4 : 2;
+  for (let i = 0; i < rings; i++) b.add(bar(at(i / rings), at((i + 1) / rings), r * (1.25 - (i * 0.56) / rings), fine ? 6 : 5), 'wood', 0x8a7350);
+  const pos: number[] = [];
+  const top = at(1);
+  const n = fine ? 12 : 9;
+  for (let i = 0; i < n; i++) leaf(pos, top, (i * 6.283) / n + hash(i, 63, seed) * 0.4, w * (0.44 + hash(i, 64, seed) * 0.1), w * 0.075, h * (0.05 + (i % 3) * 0.05), h * 0.24, 3);
+  b.tris(pos, 'plain', colour, (x, _, z) => 0.74 + 0.36 * hash(Math.round(x * 6), Math.round(z * 6), seed));
+  if (fine) b.add(ball(r * 1.9, 8, 6), 'plain', 0x6b5232, { at: top });
+}
+
+/** Broad leaves that spring from one place on the ground. */
+function fern(b: Batch, w: number, h: number, colour: number, seed: number, fine: boolean): void {
+  const pos: number[] = [];
+  const n = fine ? 9 : 6;
+  for (let i = 0; i < n; i++) leaf(pos, [0, 0, 0], (i * 6.283) / n + hash(i, 65, seed) * 0.7, w * (0.4 + hash(i, 66, seed) * 0.16), w * 0.1, h * (1.1 + hash(i, 67, seed) * 0.5), h * 0.7, 3);
+  b.tris(pos, 'plain', colour, (x, _, z) => 0.7 + 0.45 * hash(Math.round(x * 5), Math.round(z * 5), seed));
+}
+
+/** A cow that stands along x, its head at +x; every one patched in its own way. */
+function cow(b: Batch, w: number, h: number, d: number, colour: number, seed: number): void {
+  const coat = (x: number, y: number, z: number) => (hash(Math.round(x * 2.6), Math.round(y * 2.2) + Math.round(z * 2.6) * 7, seed) < 0.42 ? 0.16 : 1);
+  const body = hull([{ x: -w * 0.42, lo: h * 0.5, hi: h * 0.86, half: d * 0.3 }, { x: -w * 0.3, lo: h * 0.42, hi: h * 0.92, half: d * 0.46 }, { x: w * 0.12, lo: h * 0.4, hi: h * 0.9, half: d * 0.48 }, { x: w * 0.26, lo: h * 0.48, hi: h * 0.9, half: d * 0.34 }], 12);
+  b.add(body, 'fabric', colour, {}, coat);
+  for (const [x, z] of [[-0.32, -0.28], [-0.32, 0.28], [0.18, -0.28], [0.18, 0.28]] as const) b.add(bar([x * w, 0, z * d], [x * w, h * 0.5, z * d], w * 0.045, 6), 'fabric', shade(colour, 0.9));
+  b.add(bar([w * 0.2, h * 0.78, 0], [w * 0.38, h * 0.92, 0], d * 0.2, 7), 'fabric', colour, {}, coat);
+  b.add(hull([{ x: w * 0.32, lo: h * 0.8, hi: h * 1.0, half: d * 0.17 }, { x: w * 0.5, lo: h * 0.72, hi: h * 0.86, half: d * 0.13 }], 8), 'fabric', shade(colour, 0.9));
+  b.add(ball(d * 0.13, 8, 6), 'plain', 0xe2a6a0, { at: [w * 0.5, h * 0.77, 0] });
+  for (const s of [-1, 1]) {
+    b.add(bar([w * 0.35, h * 0.98, s * d * 0.12], [w * 0.36, h * 1.1, s * d * 0.24], d * 0.035, 5), 'plain', 0xe8e0cc);
+    b.add(ball(d * 0.03, 6, 5), 'plain', 0x1b1c20, { at: [w * 0.43, h * 0.9, s * d * 0.14] });
+  }
+  b.add(bar([-w * 0.42, h * 0.82, 0], [-w * 0.48, h * 0.4, 0], d * 0.04, 5), 'fabric', colour);
 }
 
 const BOOKS = [0x3e7cb1, 0xe0a030, 0xb5533c, 0x4f9d69, 0x7b5ea7, 0xe6ddc8, 0x2f5d62, 0xd97b8f] as const;
@@ -166,6 +265,11 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(!fine || Math.min(w, h, d) < 0.05 ? new BoxGeometry(w, h, d) : softBox(w, h, d, Math.min(0.025, Math.min(w, h, d) * 0.16)), look, colour, mid);
       return;
     case 'cylinder':
+      // A thin post has no rims to see in light graphics.
+      if (!fine && !p.axis && w < 0.3) {
+        b.add(bar([0, 0, 0], [0, h, 0], w / 2, 5), look, colour);
+        return;
+      }
       b.add(drum(p.axis ? h / 2 : w / 2, p.axis === 'x' ? w : p.axis === 'y' ? d : h, fine ? 28 : 12, Math.min(0.02, Math.min(w, h) * 0.12)), look, colour, { ...mid, turn: lying(p.axis) });
       return;
     case 'sphere':
@@ -180,16 +284,41 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       b.add(spike(w / 2, h, 26), look, colour, mid);
       return;
     case 'tree':
-      tree(b, w, h, colour, seed);
+      tree(b, w, h, colour, seed, fine);
+      return;
+    case 'fir':
+      b.within({}, () => fir(b, w, h, colour, seed));
+      return;
+    case 'rock':
+      b.add(clump(w / 2, seed, fine ? 2 : 1, 0.24), 'concrete', colour, { at: [0, h * 0.34, 0], scale: [1, h / w, d / w] });
+      return;
+    case 'reeds':
+      for (let i = 0; i < 9; i++) {
+        const [a, r] = [hash(i, 1, seed) * 6.28, hash(i, 2, seed) * w * 0.45];
+        b.add(blade(h * (0.7 + 0.4 * hash(i, 3, seed)), 0.035, h * 0.16, 0.05), 'plain', shade(colour, 0.8 + 0.4 * hash(i, 4, seed)), { at: [Math.cos(a) * r, 0, Math.sin(a) * r], turn: [0, a * 3, 1.25] });
+        if (i % 3 === 0) b.add(bar([Math.cos(a) * r, h * 0.7, Math.sin(a) * r], [Math.cos(a) * r, h, Math.sin(a) * r], 0.03, 5), 'plain', 0x6b4a2b);
+      }
       return;
     case 'bush':
       bush(b, w, d, h, colour, seed, fine ? 2 : 1);
       return;
     case 'flower':
-      flower(b, w, h, colour, seed);
+      flower(b, w, h, colour, seed, fine);
       return;
     case 'maize':
       maize(b, w, h, colour, seed);
+      return;
+    case 'corn':
+      corn(b, w, h, colour, seed, fine);
+      return;
+    case 'palm':
+      palm(b, w, h, colour, seed, fine);
+      return;
+    case 'fern':
+      fern(b, w, h, colour, seed, fine);
+      return;
+    case 'cow':
+      cow(b, w, h, d, colour, seed);
       return;
     case 'wheel': {
       // Its axle along y, like a parked vehicle's.
@@ -475,8 +604,8 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
   }
 }
 
-export function addProps(b: Batch, props: readonly Prop[]): void {
-  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, p.pitch ?? 0] }, () => put(b, p, i * 13 + 7)));
+export function addProps(b: Batch, props: readonly Prop[], first = 0, fine = true): void {
+  props.forEach((p, i) => b.within({ at: [p.x, p.z ?? 0, -p.y], turn: [0, p.rot ?? 0, p.pitch ?? 0] }, () => put(b, p, (first + i) * 13 + 7, fine)));
 }
 
 /** How far beside the road a point lies, m (negative on it). */
@@ -487,14 +616,24 @@ function apartFrom(track: CompiledTrack, x: number, y: number): number {
 }
 
 /** Strewn things, beside the road only (leaves also on it): the same places every time. */
-export function addScatter(b: Batch, env: Environment, track: CompiledTrack, share: number): void {
+export function addScatter(all: Batch, env: Environment, track: CompiledTrack, share: number, square?: (x: number, y: number) => Batch): void {
   const { w, d } = env.area;
   const margin = env.area.h > 0 ? 0 : 2.5;
   env.scatter?.forEach((s, k) => {
     const n = Math.round(s.count * share);
     for (let i = 0, tries = 0; i < n && tries < n * 6; tries++) {
-      const x = -margin + hash(tries, 20 + k, 3) * (w + 2 * margin);
-      const y = -margin + hash(tries, 40 + k, 5) * (d + 2 * margin);
+      let x = -margin + hash(tries, 20 + k, 3) * (w + 2 * margin);
+      let y = -margin + hash(tries, 40 + k, 5) * (d + 2 * margin);
+      if (track.ground) {
+        // On wide land along the road, thinner further out: nobody sees single blades elsewhere.
+        const s = Math.floor(hash(tries, 20 + k, 3) * track.centre.length);
+        const [c, t] = [track.centre[s] as readonly [number, number], track.tangent[s] as readonly [number, number]];
+        const off = (hash(tries, 40 + k, 5) * 2 - 1) * 7;
+        const out = (track.half[s] as number) * Math.sign(off) + off * Math.abs(off) / 7;
+        [x, y] = [c[0] - t[1] * out, c[1] + t[0] * out];
+        if (x < 0 || y < 0 || x > w || y > d || waterDepth(track.ground, x, y) > 0) continue;
+      }
+      const b = square?.(x, y) ?? all;
       const near = nearestSample(track, x, y);
       const c = track.centre[near] as readonly [number, number];
       if (Math.hypot(c[0] - x, c[1] - y) < (track.half[near] as number) + 0.1) continue;
@@ -504,7 +643,7 @@ export function addScatter(b: Batch, env: Environment, track: CompiledTrack, sha
       const turn = hash(tries, 60 + k, 7) * Math.PI * 2;
       const size = 0.7 + hash(tries, 80 + k, 9) * 0.6;
       const tone = shade(s.colour, 0.75 + hash(tries, 90 + k, 11) * 0.5);
-      b.within({ at: [x, 0, -y], turn: [0, turn, 0], scale: size }, () => {
+      b.within({ at: [x, track.ground ? groundZ(track.ground, x, y) : 0, -y], turn: [0, turn, 0], scale: size }, () => {
         if (s.kind === 'grass') for (let j = 0; j < 4; j++) b.add(blade(0.05, 0.016, 0.12, 0.03), 'plain', tone, { turn: [0, j * 1.57, 0] });
         else if (s.kind === 'stone') b.add(clump(0.035, tries, 1, 0.25), 'concrete', tone, { at: [0, 0.008, 0], scale: [1.2, 0.7, 1] });
         else if (s.kind === 'leaf') b.add(blade(0.09, 0.055, 0.02, 0.012), 'plain', tone, { at: [0, 0.006, 0] });

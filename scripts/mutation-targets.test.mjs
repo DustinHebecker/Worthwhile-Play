@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { coveredFiles, isCovered, lineTargets, mergeRanges, parseUnifiedDiff, roundRobin, sample, shareOut } from './mutation-targets.mjs';
+import { coveredFiles, cutRange, isCovered, lineTargets, mergeRanges, parseUnifiedDiff, roundRobin, sample, shareOut } from './mutation-targets.mjs';
 
 const script = fileURLToPath(new URL('./mutation-targets.mjs', import.meta.url));
 const run = (args, input) => execFileSync(process.execPath, [script, ...args], { input, encoding: 'utf8' });
@@ -105,6 +105,16 @@ test('many changed lines are shared out to several jobs, in order and uncut', ()
     for (const job of jobs) assert.ok(job.reduce((sum, [s, e]) => sum + e - s + 1, 0) <= 120 + 45);
   }
   assert.equal(lineTargets(diff, { lineCount: () => 60, perJob: 8 }).length, 3);
+});
+
+test('a long range is cut where declarations begin, and a long function stays whole', () => {
+  const text = ['/** a */', 'const a = () => {', ...Array(40).fill('  x;'), '};', '', '/** b */', 'export function b() {', ...Array(50).fill('  y;'), '}', '', 'const c = 1;', 'const d = 2;'];
+  // `b` begins with its comment in line 45.
+  assert.deepEqual(cutRange([1, text.length], text, 60), [[1, 44], [45, text.length]]);
+  assert.deepEqual(cutRange([1, text.length], text, 200), [[1, text.length]]);
+  assert.deepEqual(cutRange([3, 42], text, 10), [[3, 42]]);
+  const all = cutRange([1, text.length], text, 5);
+  assert.deepEqual(all.flatMap(([s, e]) => Array.from({ length: e - s + 1 }, (_, i) => s + i)), text.map((_, i) => i + 1));
 });
 
 test('command line', () => {

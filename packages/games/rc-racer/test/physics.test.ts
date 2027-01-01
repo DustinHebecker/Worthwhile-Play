@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { CARS, carSpec } from '../src/cars';
-import { AUTO_RADIUS, autoPedals, collide, crossesForward, DEFAULT_SURFACE, drive, DRIFT_SPEED, DRIFT_STEER, DT, LAYER, moveAll, NO_INPUT, PEAK_SLIP, shake, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, wallsNear, wantsDrift, type CarBody, type DriveInput } from '../src/physics';
+import { AUTO_RADIUS, autoPedals, collide, crosses, crossesForward, DEFAULT_SURFACE, drive, DRIFT_SPEED, DRIFT_STEER, DT, LAYER, moveAll, NO_INPUT, PEAK_SLIP, shake, SLIDE_GRIP, substeps, tyreCurve, WALL_FRICTION, wallsNear, wantsDrift, type CarBody, type DriveInput } from '../src/physics';
 import { SURFACES, type Segment, type SurfaceId } from '../src/track';
 
 const body = (over: Partial<CarBody> = {}): CarBody => ({ x: 0, y: 0, h: 0, vx: 0, vy: 0, w: 0, ...over });
@@ -476,5 +476,30 @@ describe('uneven ground', () => {
     expect(Math.abs(many.reduce((a, b) => a + b, 0) / many.length)).toBeLessThan(0.03);
     expect(SURFACES.floor.rough + SURFACES.tiles.rough + SURFACES.carpet.rough).toBe(0);
     expect(SURFACES.gravel.rough).toBe(Math.max(...Object.values(SURFACES).map((s) => s.rough)));
+  });
+});
+
+describe('a wall across the way', () => {
+  type Way = readonly [readonly [number, number], readonly [number, number]];
+  const met = ([p, q]: Way, w: typeof wall) => crosses(p[0], p[1], q[0], q[1], w);
+  const wall = { ax: 2, ay: 1, bx: 4, by: 5 };
+  it('is met whichever way one goes, and however the wall is drawn', () => {
+    const back = { ax: 4, ay: 5, bx: 2, by: 1 };
+    for (const w of [wall, back])
+      for (const way of [[[1, 4], [5, 2]], [[5, 2], [1, 4]], [[0, 3], [9, 3.5]], [[3, 0], [2.5, 6]]] satisfies Way[]) expect(met(way, w), `${way}`).toBe(true);
+  });
+
+  it('is not met by a way that ends before it, begins behind it or passes either end', () => {
+    for (const way of [[[1, 4], [2.5, 3.5]], [[4, 3], [6, 2]], [[1, 0], [6, 0.5]], [[2, 6], [6, 5.5]], [[0, 0], [1, 2]]] satisfies Way[]) {
+      expect(met(way, wall), `${way}`).toBe(false);
+      expect(met([way[1], way[0]], wall), `${way} back`).toBe(false);
+    }
+  });
+
+  it('is not met by who only touches it or its end', () => {
+    expect(crosses(1, 3, 3, 3, wall)).toBe(false);
+    expect(crosses(3, 3, 1, 3, wall)).toBe(false);
+    expect(crosses(0, 1, 9, 1, wall)).toBe(false);
+    expect(crosses(0, 5, 9, 5, wall)).toBe(false);
   });
 });

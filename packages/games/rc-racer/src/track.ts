@@ -4,6 +4,7 @@
  * Pure arithmetic only (no trigonometry), so a compiled track is identical on every engine.
  */
 import type { PadDef } from './boosters';
+import { groundAt, landAt, layRoads, plainGround, press, type Bed, type Dent, type Ground, type LandDef } from './land';
 
 export type Vec2 = readonly [number, number];
 
@@ -63,6 +64,28 @@ export interface TrackDef {
   readonly verge?: number;
   /** The road crosses itself on the ground (a crossroads): no barriers there. Needs `layered`. */
   readonly crossing?: boolean;
+  /**
+   * The place has a lie of the land, `w` × `d` metres, and the road is laid into it (`land.ts`). `profile` then counts from the land, `banks`
+   * lean the road, and a car can drive anywhere beside it.
+   */
+  readonly land?: LandDef & { readonly w: number; readonly d: number };
+  /** What the ground is beside the road (default: `base`). */
+  readonly off?: SurfaceId;
+  /** Across the whole road: bumps (a hollow, if negative) of a length, m. */
+  readonly humps?: readonly { readonly sample: number; readonly length: number; readonly height: number }[];
+  /** Kickers: up to `height` over `up` metres, and down behind the sample within `down` metres. */
+  readonly leaps?: readonly { readonly sample: number; readonly up: number; readonly height: number; readonly down: number }[];
+  /** Washboard: waves across the road, `long` metres apart. */
+  readonly ripples?: readonly (Stretch & { readonly high: number; readonly long: number })[];
+  /** Potholes and bumps beside the middle of the road: reach, height (negative: a hole). */
+  readonly dents?: readonly { readonly sample: number; readonly offset: number; readonly r: number; readonly high: number }[];
+  /** The road leaves the ground here: a bridge, `arch` metres higher in its middle, or through these heights (share of its length, metres above the plain). */
+  readonly bridges?: readonly (Stretch & { readonly arch?: number; readonly through?: readonly (readonly [number, number])[]; /** As high as `profile` says, above the plain. */ readonly own?: boolean })[];
+  /** Nobody has levelled the ground here: a ditch to leap over, a ford. */
+  readonly wild?: readonly Stretch[];
+  /** Things beside the road no car drives through: round ones (x, y, radius) and walls or houses (corners of a rectangle). */
+  readonly solids?: readonly (readonly [number, number, number])[];
+  readonly blocks?: readonly (readonly [number, number, number, number])[];
   /** Other ways round: complete tracks that leave this one and come back to it (`layTrack` makes them). */
   readonly ways?: readonly TrackDef[];
   /**
@@ -257,6 +280,18 @@ export interface CompiledTrack {
   /** Loopings: the middle of the road at the foot, the driving direction, and the width of a lane. */
   readonly loops: readonly (LoopDef & { readonly x: number; readonly y: number; readonly dir: Vec2; readonly lane: number })[];
   readonly movers: readonly MoverDef[];
+  /** On the land: the obstacles and all trees, stones and posts beside the road (`sample` −1), for drivers to go round. */
+  readonly stands?: CompiledTrack['obstacles'];
+  /** On the land: the walls of sheds and houses, to be driven round. */
+  readonly houses?: readonly Segment[];
+  /** The ground of the place with the road in it; `raised`: samples where the road is a bridge above it. */
+  readonly ground?: Ground;
+  readonly raised?: readonly boolean[];
+  readonly lean?: readonly number[];
+  /** Potholes and bumps on bridges and decks (in the ground they are pressed into it). */
+  readonly dents?: NonNullable<TrackDef['dents']>;
+  /** The surface beside the road. */
+  readonly off: SurfaceId;
   readonly verge: number;
   /** Per sample: does another way leave or join through this edge (so nothing stands there)? */
   readonly cutLeft: readonly boolean[];
@@ -391,7 +426,7 @@ function drivingLine(centre: readonly Vec2[], tangent: readonly Vec2[], half: re
 }
 
 /** Road width per sample: from place to place, slowly in and out. */
-function widthsOf(def: TrackDef, m: number): number[] {
+export function widthsOf(def: TrackDef, m: number): number[] {
   const list = def.widths;
   if (!list?.length) return Array.from({ length: m }, () => def.width);
   const out = Array.from({ length: m }, () => 0);
@@ -408,7 +443,133 @@ function widthsOf(def: TrackDef, m: number): number[] {
 
 export function compileTrack(def: TrackDef): CompiledTrack {
   const main = compileLine(def);
-  return def.ways?.length || def.crossing ? withWays(main, def.ways ?? [], def.crossing) : main;
+  const track = def.ways?.length || def.crossing ? withWays(main, def.ways ?? [], def.crossing) : main;
+  return def.land ? onLand(track, def, def.land) : track;
+}
+
+/** So far beyond the verge things still count, m: for a car that comes down there. */
+const NEAR = 3;
+/** The ground takes its slope beside the road so far back into the land, m. */
+const SOFT = 2.4;
+
+/** Lays a track and its other ways into the land: from here on its heights are those of the ground. */
+function onLand(track: CompiledTrack, def: TrackDef, land: NonNullable<TrackDef['land']>): CompiledTrack {
+  const ground = plainGround(land, land.w, land.d);
+  const lines = [{ t: track, d: def, from: 0, to: track.centre.length }, ...track.ways.map((w, k) => ({ t: w.track, d: (def.ways ?? [])[k] as TrackDef, from: w.from, to: w.to }))];
+  layRoads(ground, lines.map(({ t, d, from, to }): Bed => {
+    const wild = inside(d.wild ?? [], t.centre.length);
+    return { centre: t.centre, tangent: t.tangent, half: t.half, height: t.height, lean: t.lean as readonly number[], soft: SOFT, laid: (i) => i >= from && i < to && !(t.raised as readonly boolean[])[i] && !wild[i] };
+  }));
+  press(ground, lines.flatMap(({ t, d, from, to }) =>
+    (d.dents ?? []).filter((o) => o.sample >= from && o.sample < to).map((o): Dent => {
+      const [c, q] = [at(t.centre, o.sample), at(t.tangent, o.sample)];
+      return { x: c[0] - q[1] * o.offset, y: c[1] + q[0] * o.offset, r: o.r, high: o.high };
+    })
+  ));
+  /** What stands on the land, each thing with its middle and reach. */
+  const things: readonly { readonly x: number; readonly y: number; readonly r: number; readonly walls: readonly Segment[] }[] = [
+    ...(def.solids ?? []).map(([x, y, r]) => ({ x, y, r, walls: OCTAGON.map((p, i): Segment => {
+      const q = at(OCTAGON, i + 1);
+      return { ax: x + p[0] * r, ay: y + p[1] * r, bx: x + q[0] * r, by: y + q[1] * r, round: true };
+    }) })),
+    ...(def.blocks ?? []).map(([x0, y0, x1, y1]) => ({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, walls: [{ ax: x0, ay: y0, bx: x1, by: y0 }, { ax: x1, ay: y0, bx: x1, by: y1 }, { ax: x1, ay: y1, bx: x0, by: y1 }, { ax: x0, ay: y1, bx: x0, by: y0 }] }))
+  ];
+  const walls = things.flatMap((o) => o.walls);
+  // Of all that stands on the land only what a car can reach from its stretch of road counts there.
+  const near = (t: CompiledTrack, [from, count]: Window) => {
+    const reach = track.verge + NEAR;
+    const spots = Array.from({ length: Math.ceil(count / 10) + 1 }, (_, k) => from + Math.min(count, k * 10)).map((i) => [at(t.centre, i), (at(t.half, i) as number) + reach] as const);
+    return things.filter((o) => spots.some(([c, far]) => (c[0] - o.x) ** 2 + (c[1] - o.y) ** 2 < (far + o.r) ** 2)).flatMap((o) => o.walls);
+  };
+  const stands = (def.solids ?? []).map(([x, y, radius]) => ({ x, y, radius, sample: -1 }));
+  const set = (t: CompiledTrack): CompiledTrack => ({
+    ...t,
+    ground,
+    stands: [...t.obstacles, ...stands],
+    houses: walls.filter((w) => !w.round),
+    height: t.height.map((z, i) => ((t.raised as readonly boolean[])[i] ? z : groundAt(ground, (t.centre[i] as Vec2)[0], (t.centre[i] as Vec2)[1]).z)),
+    walls: [...t.walls, ...walls],
+    ...(t.windows ? { windows: t.windows.map((w) => ({ ...w, walls: [...w.walls, ...near(t, w.samples)] })) } : {}),
+    bounds: { minX: 0, minY: 0, maxX: land.w, maxY: land.d },
+    risky: true,
+    hilly: true
+  });
+  return { ...set(track), ways: track.ways.map((w) => ({ ...w, track: set(w.track) })) };
+}
+
+/** Steepest lean a road takes over from the land it runs along. */
+const LEAN = 0.2;
+
+/** Heights and lean of a road on the land, before it is laid in: the land along its line, smoothed, and what was built on it. */
+function bedOf(def: TrackDef, land: LandDef, centre: readonly Vec2[], tangent: readonly Vec2[], half: readonly number[], rise: readonly number[], tilt: readonly number[]): { readonly height: number[]; readonly lean: number[]; readonly raised: boolean[] } {
+  const m = centre.length;
+  const smooth = (list: readonly number[], r: number): number[] => {
+    let sum = 0;
+    for (let k = -r; k <= r; k++) sum += at(list, k);
+    return list.map((_, i) => {
+      const mean = sum / (2 * r + 1);
+      sum += at(list, i + r + 1) - at(list, i - r);
+      return mean;
+    });
+  };
+  const side = (i: number, s: number) => {
+    const [c, t, h] = [centre[i] as Vec2, tangent[i] as Vec2, half[i] as number];
+    return landAt(land, c[0] - t[1] * h * s, c[1] + t[0] * h * s);
+  };
+  const line = smooth(smooth(centre.map((c, i) => (landAt(land, c[0], c[1]) * 2 + side(i, 1) + side(i, -1)) / 4), 5), 5);
+  const lean = smooth(centre.map((_, i) => Math.max(-LEAN, Math.min(LEAN, (side(i, 1) - side(i, -1)) / (2 * (half[i] as number))))), 8).map((v, i) => v + (tilt[i] as number));
+  const built = smooth(rise, 4);
+  const extra = centre.map(() => 0);
+  const add = (i: number, z: number) => {
+    const k = ((i % m) + m) % m;
+    extra[k] = (extra[k] as number) + z;
+  };
+  for (const h of def.humps ?? []) {
+    const r = Math.round(h.length * 5);
+    for (let k = -r; k <= r; k++) add(h.sample + k, h.height * (1 - (k / r) ** 2) ** 2);
+  }
+  for (const l of def.leaps ?? []) {
+    const [up, down] = [Math.round(l.up * 10), Math.max(1, Math.round(l.down * 10))];
+    for (let k = -up; k <= down; k++) {
+      const u = k <= 0 ? 1 + k / up : 1 - k / down;
+      // Steepest at the lip, so that it throws: up like a skier's jump, down in a slope.
+      add(l.sample + k, l.height * (k <= 0 ? u ** 2.2 : u * u * (3 - 2 * u)));
+    }
+  }
+  for (const r of def.ripples ?? [])
+    for (let i = r.from; i < r.to; i++) {
+      const edge = Math.min(1, (i - r.from) / 8, (r.to - i) / 8);
+      const u = ((i - r.from) / (r.long * 10)) % 1;
+      add(i, r.high * edge * 16 * u * u * (1 - u) * (1 - u));
+    }
+  const height = line.map((z, i) => z + (built[i] as number) + (extra[i] as number));
+  const raised = inside(def.bridges ?? [], m);
+  for (const b of def.bridges ?? []) {
+    if (b.own) {
+      for (let i = b.from; i < b.to; i++) [height[i % m], lean[i % m]] = [(rise[i % m] as number) + (extra[i % m] as number), 0];
+      continue;
+    }
+    const [z0, z1] = [at(height, b.from - 1), at(height, b.to)];
+    const long = b.to - b.from + 1;
+    const marks = [[0, z0], ...(b.through ?? []), [1, z1]] as const;
+    const even = Array.from({ length: long + 1 }, (_, k) => {
+      const f = k / long;
+      const next = marks.findIndex(([g]) => g > f);
+      const j = next < 0 ? marks.length - 2 : Math.max(0, next - 1);
+      const [p, q] = [marks[j] as readonly [number, number], (marks[j + 1] ?? marks[j]) as readonly [number, number]];
+      return p[1] + ((q[1] - p[1]) * (f - p[0])) / (q[0] - p[0] || 1) + (b.arch ?? 0) * 4 * f * (1 - f);
+    });
+    for (let i = b.from; i < b.to; i++) {
+      // Rounded where it bends, but never beyond its ends.
+      const k = i - b.from + 1;
+      const r = b.through ? Math.min(9, k, long - k) : 0;
+      let sum = 0;
+      for (let d = -r; d <= r; d++) sum += even[k + d] as number;
+      height[i % m] = sum / (2 * r + 1) + (extra[i % m] as number);
+      lean[i % m] = 0;
+    }
+  }
+  return { height, lean, raised };
 }
 
 /** One closed line of road. `gateAt`: the gates of the track it is another way of. */
@@ -507,11 +668,15 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
   for (const i of gateSample) {
     const [l, r, t] = [at(left, i), at(right, i), at(tangent, i)];
     // Where a wide verge can be driven on, the gate reaches over it.
-    const [u, v] = [openLeft[i] ? (def.verge ?? 0) : 0, openRight[i] ? (def.verge ?? 0) : 0];
+    const wide = def.verge ?? 0;
+    const [u, v] = [openLeft[i] ? wide : 0, openRight[i] ? wide : 0];
     gates.push({ ax: l[0] - t[1] * u, ay: l[1] + t[0] * u, bx: r[0] + t[1] * v, by: r[1] - t[0] * v });
   }
   // Around the stretch before the next gate: three gates back (room to be set back), one gate on.
   const windows = def.layered ? windowsOf(gateSample, walls, m) : undefined;
+  const rise = heights(def.profile, m);
+  const tilt = tilts(def.banks, m);
+  const bed = def.land ? bedOf(def, def.land, centre, tangent, half, rise, tilt) : undefined;
   const c0 = at(centre, 0);
   const t0 = at(tangent, 0);
   const back = Math.min(0.5, half[0] as number);
@@ -541,12 +706,14 @@ function compileLine(def: TrackDef, gateAt?: (own: { readonly centre: readonly V
     narrows,
     ramps,
     belts: def.belts ?? [],
-    height: heights(def.profile, m),
-    hilly: def.profile !== undefined || (def.banks?.length ?? 0) > 0 || (def.bowls?.length ?? 0) > 0,
+    height: bed?.height ?? rise,
+    ...(bed ? { raised: bed.raised, lean: bed.lean, dents: (def.dents ?? []).filter((d) => bed.raised[d.sample]) } : {}),
+    off: def.off ?? def.base ?? 'floor',
+    hilly: def.land !== undefined || def.profile !== undefined || (def.banks?.length ?? 0) > 0 || (def.bowls?.length ?? 0) > 0,
     obstacles,
     path: def.pace === undefined ? centre : drivingLine(centre, tangent, half, def.obstacles ?? [], loops),
     pace: def.pace ?? 1,
-    tilt: tilts(def.banks, m),
+    tilt: bed ? tilt.map(() => 0) : tilt,
     openLeft,
     openRight,
     pit,
@@ -633,8 +800,12 @@ function withWays(main: CompiledTrack, defs: readonly TrackDef[], crossing = fal
     for (let i = from; i < to; i++) {
       // On its own road only another stretch of it counts.
       if (not !== undefined && Math.min((((i - not) % m) + m) % m, (((not - i) % m) + m) % m) < 60) continue;
-      const [c, d, h] = [t.centre[i] as Vec2, t.tangent[i] as Vec2, t.half[i] as number];
-      const [dx, dy] = [p[0] - c[0], p[1] - c[1]];
+      const c = t.centre[i] as Vec2;
+      const h = t.half[i] as number;
+      const dx = p[0] - c[0];
+      const dy = p[1] - c[1];
+      if (dx * dx + dy * dy > h * h + 0.01) continue;
+      const d = t.tangent[i] as Vec2;
       if (Math.abs(dx * d[0] + dy * d[1]) < 0.08 && Math.abs(-dx * d[1] + dy * d[0]) < h - 0.02 && Math.abs((t.height[i] as number) - z) < 0.3) return true;
     }
     return false;
@@ -776,6 +947,12 @@ export function surfaceAt(track: CompiledTrack, x: number, y: number, part?: Win
   return track.base;
 }
 
+/** The surface of the road at a sample: that of its stretch, else the track's own. */
+export function surfaceOf(track: CompiledTrack, i: number): SurfaceId {
+  const m = track.centre.length;
+  return track.floors.find((s) => (i >= s.from && i < s.to) || i + m < s.to)?.surface ?? track.base;
+}
+
 /** Where (x, y) lies along the centreline: between sample `i` and the next one, `f` of the way (0 … 1). */
 function along(track: CompiledTrack, x: number, y: number, part?: Window): { readonly i: number; readonly f: number } {
   const past = (i: number): number => {
@@ -803,24 +980,46 @@ const bankAt = (tan: number, off: number, half: number): number => (tan === 0 ? 
 /** The same for a gutter: nothing in the middle, as steep as `tan` half way out, twice that at the edge. */
 const bowlAt = (tan: number, off: number, half: number): number => (tan === 0 ? 0 : (tan * Math.min(half, Math.abs(off)) ** 2) / half);
 
+/** What potholes and bumps on a deck add to its height. */
+function dentAt(track: CompiledTrack, sample: number, off: number): number {
+  let z = 0;
+  for (const d of track.dents ?? []) {
+    const e = (((sample - d.sample) * 0.1) ** 2 + (off - d.offset) ** 2) / (d.r * d.r);
+    if (e < 1) z += d.high * (1 - e) ** 2;
+  }
+  return z;
+}
+
+/** Does the road lie in the ground at a sample (and is not a bridge over it)? */
+export const laid = (track: CompiledTrack, sample: number): boolean => track.ground !== undefined && !at(track.raised as readonly boolean[], sample);
+
 /** Height of the road at a sample, `off` metres left of the centreline. */
-export const levelAt = (track: CompiledTrack, sample: number, off: number): number => at(track.height, sample) + bankAt(at(track.tilt, sample), off, at(track.half, sample)) + bowlAt(at(track.bowl, sample), off, at(track.half, sample));
+export function levelAt(track: CompiledTrack, sample: number, off: number): number {
+  if (track.ground && laid(track, sample)) {
+    const [c, t] = [at(track.centre, sample), at(track.tangent, sample)];
+    return groundAt(track.ground, c[0] - t[1] * off, c[1] + t[0] * off).z;
+  }
+  return shapeAt(track, sample, off);
+}
+const shapeAt = (track: CompiledTrack, sample: number, off: number): number => dentAt(track, sample, off) + at(track.height, sample) + bankAt(at(track.tilt, sample), off, at(track.half, sample)) + bowlAt(at(track.bowl, sample), off, at(track.half, sample));
 
 /** Height of the road at (x, y), m: the profile between the two nearest cross-sections (jump ramps not included). */
 export function heightAt(track: CompiledTrack, x: number, y: number, part?: Window): number {
   if (!track.hilly) return 0;
   const { i, f } = along(track, x, y, part);
+  if (track.ground && laid(track, i)) return groundAt(track.ground, x, y).z;
   const a = at(track.height, i);
   const level = a + (at(track.height, i + 1) - a) * f;
   const mix = (list: readonly number[]) => at(list, i) + (at(list, i + 1) - at(list, i)) * f;
   const [tan, bowl] = [mix(track.tilt), mix(track.bowl)];
-  if (tan === 0 && bowl === 0) return level;
+  if (tan === 0 && bowl === 0 && !track.dents?.length) return level;
   const { off } = besideAt(track, x, y, part);
-  return level + bankAt(tan, off, mix(track.half)) + bowlAt(bowl, off, mix(track.half));
+  return level + dentAt(track, i + f, off) + bankAt(tan, off, mix(track.half)) + bowlAt(bowl, off, mix(track.half));
 }
 
 /** Height of the road's middle beside (x, y), even between the samples: what the ground next to an open road rises with. */
 export function middleAt(track: CompiledTrack, x: number, y: number, part?: Window): number {
+  if (track.ground) return groundAt(track.ground, x, y).z;
   const { i, f } = along(track, x, y, part);
   const a = at(track.height, i);
   return a + (at(track.height, i + 1) - a) * f;
