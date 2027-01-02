@@ -158,6 +158,7 @@ Differences to the table in 6: the pizza goes to two terraces, the parcels of mi
 - **Blasting** (`blast`): the button appears only from 45 or 50 m away. It is always the last step of a mission, as the rock that was solid stays so for the rules. Dust and pieces follow the flight's clock and are only drawn; with reduced motion there is no
   flash and a third of the pieces.
 - **What it is about**: rock in an empty quarry, and an old find that experts have cleared and that is blown up in a ring of blocks. No people in danger, aircraft unarmed. The rock carries a red X, not an upright cross, which is a protected sign.
+- **The view with a load on its rope** goes up past what stands behind the aircraft instead of moving up to it; load and ring keep their place in the picture (`src/chase.ts`, tested at the goal of every winch mission from 16 sides).
 - **Mission 27**: three floors on a mast instead of a mast built of parts: loads do not stand on each other.
 
 ## 11. Steps of work
