@@ -24,6 +24,7 @@ import type { Time, Weather } from './weather';
 import { createLoads, type LoadsShown } from './gfx/loads';
 import { chaseOf, VIEW } from './chase';
 import { createMark, type Mark } from './gfx/mark';
+import { createBlast, type BlastShown } from './gfx/blast';
 import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
 
@@ -70,6 +71,7 @@ export interface Scenery {
   readonly loads?: LoadsShown;
   /** Where a mission wants the aircraft. */
   readonly mark?: Mark | null;
+  readonly blast?: BlastShown | null;
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -226,7 +228,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     if (m.geometry) smoothGround(m.geometry as BufferGeometry, place);
   });
   const things = new Batch(3);
-  addThings(things, place.things.filter((t) => !t.clear), rich);
+  addThings(things, place.things.filter((t) => !t.clear && !t.apart), rich);
   const panes = new Batch();
   addThings(panes, place.things.filter((t) => t.clear), rich);
   addStrips(things, place, rich);
@@ -396,6 +398,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   };
   const loads = createLoads(scene, place.rock ? (look) => shaded(material(look)) : material);
   const mark = createMark(scene);
+  const blast = createBlast(scene);
 
   /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
   const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
@@ -543,6 +546,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       lantern?.position.set(at.x, at.y + 1.2, at.z);
       const { u: top } = axesOf(cur.q);
       loads.show(s.loads, alpha, goal.set(at.x - top[0] * 0.12, at.y - top[2] * 0.12, at.z + top[1] * 0.12), s.seconds, calm);
+      blast.show(s.blast, s.seconds, calm);
       mark.show(s.mark, at, camera.quaternion, s.seconds, calm);
       const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);

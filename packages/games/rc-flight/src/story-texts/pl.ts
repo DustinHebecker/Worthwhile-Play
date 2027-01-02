@@ -26,6 +26,9 @@ export const pl: StoryTexts = {
     lowerFrame: 'Zejdź w pierścieniu tuż nad ziemię, potem „{release}” moduł.',
     fly: 'Przez bramki, jedną po drugiej.',
     crash: 'Rozbij się w pierścieniu, celowo.',
+    away: 'Oddal się o co najmniej {away}\u00a0m.',
+    blast: 'Wystarczająco daleko: „{blast}”.',
+    blasted: 'Teraz patrz.',
     crew: 'Teraz lecisz: {name}.',
     falls: 'Ładunek opada.',
     astray: 'To było obok pierścienia. Zaraz dostaniesz nowy ładunek.',
@@ -158,6 +161,26 @@ export const pl: StoryTexts = {
       title: 'We mgle',
       brief: 'Nad portem leży mgła, a część zamienna musi trafić na nabrzeże. Leć od światła do światła i postaw skrzynkę w pierścieniu.',
       done: 'Nikt nie widział, jak nadlatujesz, ale wszyscy się cieszą, że tu jesteś.'
+    },
+    charge: {
+      title: 'Mistrz strzałowy',
+      brief: 'W kamieniołomie przeszkadza jeszcze jeden blok skalny; ma na sobie czerwony znak X. Dziś nikt tam nie pracuje. Postaw ładunek obok, odleć na co najmniej 45 metrów i naciśnij przycisk.',
+      done: 'Teraz to żwir. Z bezpiecznej odległości było to nawet ładne.'
+    },
+    relic: {
+      title: 'Stare znalezisko',
+      brief: 'Na budowie znalazło się coś sprzed wielu lat. Specjaliści opróżnili teren i mówią: można to przenieść, ale łagodnie. Zanieś to na linie do kręgu z bloków, odleć i zdetonuj je tam.',
+      done: 'Głuchy huk, chmura, i budowa może ruszyć dalej. Dzięki za pewną rękę.'
+    },
+    supplies: {
+      title: 'Ładownia pełna skrzynek',
+      brief: 'Kamieniołom potrzebuje zapasów na cały tydzień. Samolot transportowy ma w ładowni cztery skrzynki. Wleć przez wcięcie we wzgórzu i zrzuć wszystkie cztery w pierścień, w jednym nalocie albo w kilku.',
+      done: 'Cztery spadochrony naraz: cały kamieniołom by klaskał.'
+    },
+    mast: {
+      title: 'Trzy piętra w górę',
+      brief: 'Trwa wyposażanie masztu radiowego: skrzynka na pierwszy podest, druga na drugi, lampa na sam szczyt. Twój śmigłowiec-dźwig ma wyciągarkę w ramie. Wiatr wieje porywami, więc nie spiesz się.',
+      done: 'Lampa świeci. Nocą będzie ją widać aż ze wsi.'
     }
   }
 };

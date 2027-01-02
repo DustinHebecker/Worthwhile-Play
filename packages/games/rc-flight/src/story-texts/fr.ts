@@ -26,6 +26,9 @@ export const fr: StoryTexts = {
     lowerFrame: 'Descends très bas dans l’anneau, puis «\u00a0{release}\u00a0» le module.',
     fly: 'Par les portes, l’une après l’autre.',
     crash: 'Écrase-toi dans l’anneau, exprès.',
+    away: 'Éloigne-toi d’au moins {away}\u00a0m.',
+    blast: 'Assez loin\u00a0: «\u00a0{blast}\u00a0».',
+    blasted: 'Maintenant, regarde.',
     crew: 'Maintenant, tu pilotes\u00a0: {name}.',
     falls: 'La charge est en train de descendre.',
     astray: 'C’était à côté de l’anneau. Tu reçois tout de suite une nouvelle charge.',
@@ -158,6 +161,26 @@ export const fr: StoryTexts = {
       title: 'Dans le brouillard',
       brief: 'Le brouillard couvre le port, et une pièce de rechange doit arriver au quai. Vole de lumière en lumière et pose la caisse dans l’anneau.',
       done: 'Personne ne t’a vu venir, mais tout le monde est content que tu sois là.'
+    },
+    charge: {
+      title: 'Maître artificier',
+      brief: 'Un bloc de roche gêne encore dans la carrière\u00a0; il porte un X rouge. Personne n’y travaille aujourd’hui. Pose la charge à côté, éloigne-toi d’au moins 45 mètres et appuie sur le bouton.',
+      done: 'Ce n’est plus que du gravier. De loin et en sécurité, c’était même joli.'
+    },
+    relic: {
+      title: 'Une vieille trouvaille',
+      brief: 'Sur le chantier, quelque chose d’un autre temps est apparu. Les spécialistes ont évacué le terrain et disent\u00a0: on peut le déplacer, mais en douceur. Porte-le au câble dans le cercle de blocs, éloigne-toi et fais-le sauter là.',
+      done: 'Un coup sourd, un nuage, et le chantier peut reprendre. Merci pour ta main sûre.'
+    },
+    supplies: {
+      title: 'Une soute pleine de caisses',
+      brief: 'La carrière a besoin de provisions pour toute la semaine. L’avion de transport a quatre caisses dans sa soute. Entre par l’entaille dans la colline et largue les quatre dans l’anneau, en un passage ou en plusieurs.',
+      done: 'Quatre parachutes à la fois\u00a0: toute la carrière aurait applaudi.'
+    },
+    mast: {
+      title: 'Trois étages plus haut',
+      brief: 'On équipe un mât radio\u00a0: une caisse pour le premier étage, une pour le deuxième, une lampe pour le sommet. Ton hélicoptère grue a le treuil dans son châssis. Le vent souffle en rafales, alors prends ton temps.',
+      done: 'La lampe est allumée. La nuit, on la verra jusqu’au village.'
     }
   }
 };

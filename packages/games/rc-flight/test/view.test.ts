@@ -254,7 +254,7 @@ describe('helicopters and drones', () => {
     m.q('menu-planes')!.click();
     const [wings, rotors] = [m.q('choose-wings')!, m.q('choose-rotors')!];
     expect([wings, rotors].map((x) => x.querySelector('legend')!.textContent)).toEqual(['Aeroplanes', 'Helicopters and drones']);
-    expect([wings, rotors].map((x) => x.querySelectorAll('input').length)).toEqual([15, 9]);
+    expect([wings, rotors].map((x) => x.querySelectorAll('input').length)).toEqual([16, 9]);
     expect(m.q('apart')!.textContent).toContain('never compete');
     rotors.querySelector<HTMLInputElement>('input[value="crane"]')!.click();
     expect(m.q('choose-plane')!.querySelectorAll('input:checked')).toHaveLength(1);

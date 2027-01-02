@@ -25,7 +25,7 @@ import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, 
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, SPRING_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import { createProgress } from './progress';
-import { easedFor, fulfilled, goalOf, nextMission } from './story';
+import { easedFor, fulfilled, goalOf, nextMission, stepOf } from './story';
 import { filled, storyTexts, type StoryTexts } from './story-texts';
 import { inStory, leftOf, stepLine, taskLine, type ButtonNames } from './story-words';
 import { MISSION_IDS, missionOf } from './missions';
@@ -99,7 +99,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** English where the own language could not be loaded. */
   let wordsThere = storyTexts.isLoaded(t.locale);
   const words = () => (wordsThere ? storyTexts.get(t.locale) : null);
-  const names: ButtonNames = { take: t('load.take'), release: t('load.release'), rope: t('rope.down'), pour: t('device.pour') };
+  const names: ButtonNames = { take: t('load.take'), release: t('load.release'), rope: t('rope.down'), pour: t('device.pour'), blast: t('device.blast') };
   let progressRead = false;
   const deskTexts = () => (progressRead ? words() : null);
   let loading = false;
@@ -513,7 +513,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** What marks the way: the gates of a course, or the ring and pillar of a mission. */
   const gateAndMark = (s: FlightState) => {
     const goal = goalHere(s);
-    return { mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
+    const step = s.story && missionOf(s.story.id).steps.at(-1);
+    const blast = step?.do === 'blast' ? { blast: { p: step.at, rock: step.rock, on: fulfilled(s.story!) || (stepOf(s.story!)?.do === 'blast' && s.story!.count > 0) } } : {};
+    return { ...blast, mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
   };
   /** Where the mission wants the aircraft now. */
   const goalHere = (s: FlightState) => (s.story && s.phase !== 'finished' && !after ? goalOf(s.story, s, siteOf(s)) : null);
