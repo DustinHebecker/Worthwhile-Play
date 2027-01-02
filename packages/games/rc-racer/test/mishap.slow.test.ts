@@ -41,7 +41,8 @@ describe('falling, rolling over and getting back', () => {
         expect(passed, `${id} from ${sample}`).toBe(true);
         expect(isValidState(r), id).toBe(true);
       }),
-      { numRuns: 300 }
+      // Found at random once: it ends leaning on the den of the attic from outside, still on the way through it.
+      { numRuns: 300, examples: [['attic-5', 414, [{ steer: -1, brake: 0, ticks: 50 }, { steer: 0, brake: 0, ticks: 25 }, { steer: -1, brake: 0, ticks: 7 }, { steer: 0, brake: 0, ticks: 5 }, { steer: 1, brake: 1, ticks: 47 }], false, true]] }
     );
   }, 120_000);
 });
