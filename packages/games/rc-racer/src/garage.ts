@@ -38,8 +38,11 @@ export interface TunedSpec extends CarSpec {
   readonly tyreGrip: Readonly<Record<'hard' | 'loose' | 'wet', number>>;
   /** Factor on the top speed on loose ground (never faster than on a floor). */
   readonly looseSpeed: number;
-  /** Factor on the top speed where the ground is uneven, on the places laid out since R33: a short gear pulls a car through. */
-  readonly pull: number;
+  /**
+   * On the wide places laid out since R33 there are few bends, and most of the ground is loose: there a short gear loses less at the top and a
+   * long one wins less, and tyres for loose ground win less on it (`onWide`).
+   */
+  readonly wide: { readonly gears: number; readonly tyres: number };
 }
 
 const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseSpeed'>>> = {
@@ -47,10 +50,12 @@ const TYRES: Readonly<Record<Mods['tyres'], Pick<TunedSpec, 'tyreGrip' | 'looseS
   road: { tyreGrip: { hard: 1.13, loose: 0.87, wet: 1 }, looseSpeed: 0.97 },
   offroad: { tyreGrip: { hard: 0.89, loose: 1.15, wet: 1 }, looseSpeed: 1.05 }
 };
-const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number; readonly pull: number }>> = {
-  standard: { accel: 1, top: 1, pull: 1 },
-  short: { accel: 1.16, top: 0.975, pull: 1.02 },
-  long: { accel: 0.86, top: 1.028, pull: 0.985 }
+/** See `TunedSpec.wide`. */
+const WIDE_TYRES: Readonly<Record<Mods['tyres'], number>> = { standard: 1, road: 1.025, offroad: 0.962 };
+const GEARING: Readonly<Record<Mods['gearing'], { readonly accel: number; readonly top: number; readonly wide: number }>> = {
+  standard: { accel: 1, top: 1, wide: 1 },
+  short: { accel: 1.16, top: 0.975, wide: 1.014 },
+  long: { accel: 0.86, top: 1.028, wide: 0.99 }
 };
 const WEIGHT: Readonly<Record<Mods['weight'], { readonly mass: number; readonly grip: number; readonly accel: number; readonly response: number }>> = {
   standard: { mass: 1, grip: 1, accel: 1, response: 1 },
@@ -74,7 +79,8 @@ export function tunedSpec(id: CarId, mods: Mods = STANDARD_MODS): TunedSpec {
       accel: base.accel * g.accel * w.accel,
       steerResponse: base.steerResponse * w.response,
       mass: w.mass,
-      pull: g.pull
+      // The truck's own tyres are fat already: others make half the difference.
+      wide: { gears: g.wide, tyres: id === 'truck' ? (1 + WIDE_TYRES[mods.tyres]) / 2 : WIDE_TYRES[mods.tyres] }
     };
     cache.set(key, spec);
   }
@@ -83,21 +89,26 @@ export function tunedSpec(id: CarId, mods: Mods = STANDARD_MODS): TunedSpec {
 
 /**
  * Out on the land (R32) uneven ground is the truck's: its fat tyres roll over what the low racer bumps along on. On the wide
- * tracks there are few bends to make up for a low top speed in; on a floor nothing changes. `geared`: there a short gear helps, too.
+ * tracks there are few bends to make up for a low top speed in; on a floor nothing changes.
  */
 const FOOTING: Readonly<Record<string, number>> = { racer: 0.95, truck: 1.065 };
-export function footing(spec: CarSpec & Partial<TunedSpec>, s: SurfaceSpec, geared = false): SurfaceSpec {
+export function footing(spec: CarSpec & Partial<TunedSpec>, s: SurfaceSpec): SurfaceSpec {
   if (s.rough <= 0) return s;
   const own = FOOTING[spec.id] ?? 1;
   // Road tyres are low and hard: with them the truck has only half of it.
-  const speed = s.speed * (own > 1 && (spec.looseSpeed ?? 1) < 1 ? (1 + own) / 2 : own);
-  return { ...s, speed: Math.min(1, geared ? speed * (spec.pull ?? 1) : speed) };
+  return { ...s, speed: Math.min(1, s.speed * (own > 1 && (spec.looseSpeed ?? 1) < 1 ? (1 + own) / 2 : own)) };
+}
+
+/** The ground as tyres and gears take it on the wide places (`TunedSpec.wide`); standard parts take it as it is. */
+export function onWide(spec: CarSpec & Partial<TunedSpec>, s: SurfaceSpec, loose = s.rough > 0): SurfaceSpec {
+  return spec.wide ? { ...s, speed: Math.min(1, s.speed * (loose ? spec.wide.tyres : 1)) * spec.wide.gears } : s;
 }
 
 /** The ground as this car's tyres feel it. A plain `CarSpec` (standard tyres) feels the surface as it is. */
-export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId, wild = false, geared = false): SurfaceSpec {
-  const s = wild ? footing(spec, SURFACES[id], geared) : SURFACES[id];
+export function groundFor(spec: CarSpec & Partial<TunedSpec>, id: SurfaceId, wild = false, wide = false): SurfaceSpec {
+  const s = wild ? footing(spec, SURFACES[id]) : SURFACES[id];
   const kind = GROUND[id];
   if (!spec.tyreGrip || spec.looseSpeed === undefined) return s;
-  return { ...s, grip: s.grip * spec.tyreGrip[kind], speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };
+  const own = { ...s, grip: s.grip * spec.tyreGrip[kind], speed: kind === 'loose' ? Math.min(1, s.speed * spec.looseSpeed) : s.speed };
+  return wide ? onWide(spec, own, kind === 'loose') : own;
 }

@@ -49,14 +49,14 @@ import {
 } from './boosters';
 import { CAR_IDS, type CarId } from './cars';
 import { ENVIRONMENTS, type Environment } from './environments';
-import { footing, groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
+import { footing, groundFor, onWide, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from './garage';
 import { driftAlong, DRIFT_TICKS, driftOn } from './drift';
 import { groundAt } from './land';
 import { autoPedals, collide, crossesForward, drive, HZ, LAYER, moveAll, shake, wallsNear, wantsDrift, type CarBody, type DriveInput } from './physics';
 import { BACK_TICKS, cutOf, knockedOver, landsAhead, landsBadly, MAX_FALLS, OUT_SHORT, OUT_TICKS, putDown, setBack, slidesOn, slipsPast, TIP_TICKS, walledOff, whereIs, wildGround } from './mishap';
 import { bump, inBeat, softAt, solidParts, touches } from './movers';
 import { atRunUp, enters, loopSpot, rideOn, validRide, type LoopRide } from './loops';
-import { compileTrack, groundVelocity, heightAt, laid, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type TrackDef, type Vec2, type Window } from './track';
+import { compileTrack, groundVelocity, heightAt, laid, nearestSample, slopeAt, surfaceAt, swayAt, trackOn, wayAt, windowOf, type CompiledTrack, type SurfaceSpec, type TrackDef, type Vec2, type Window } from './track';
 
 /** Every track a save may refer to (legacy layouts included). */
 export const TRACKS: readonly TrackDef[] = ENVIRONMENTS.flatMap((e) => e.tracks);
@@ -216,6 +216,13 @@ const PULLS = 9;
 const HOLDS = 0.14;
 /** Ground that rises by more than this share of the way driven along the road is a face, not a slope: a car cannot climb it. */
 const CLIMB = 1.5;
+
+/** The ground a car drives on beside the road, as its tyres and gears take it. */
+function groundBeside(track: CompiledTrack, spec: TunedSpec, x: number, y: number): SurfaceSpec {
+  const s = wildGround(track, x, y);
+  if (!track.ground) return s;
+  return track.slides ? onWide(spec, footing(spec, s)) : footing(spec, s);
+}
 
 /** Share of a slope's pull that a car feels which wants to go up it: little while it stands, all of it once it rolls (`hold`: its grip there). */
 const holdsOn = (c: CarState, hold: number, steep: number): number => Math.min(1, (HOLDS * hold) / (GRAVITY * steep + 1e-6) + Math.hypot(c.vx, c.vy) / 2);
@@ -382,7 +389,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
     const beside = track.risky && whereIs(track, c.x, c.y, part).place !== 'road';
-    const ground = beside ? (track.ground ? footing(spec, wildGround(track, c.x, c.y), track.slides) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined, track.slides), c.boost);
+    const ground = beside ? groundBeside(track, spec, c.x, c.y) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined, track.slides), c.boost);
     const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
     // The automatic throttle keeps its foot down in a drift.
     if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);

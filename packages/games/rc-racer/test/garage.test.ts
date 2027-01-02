@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CAR_IDS, carSpec } from '../src/cars';
-import { footing, groundFor, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from '../src/garage';
+import { footing, groundFor, onWide, PARTS, SLOTS, STANDARD_MODS, tunedSpec, type Mods, type TunedSpec } from '../src/garage';
 import { collideCars, moveAll, NO_INPUT, type CarBody } from '../src/physics';
 import { COUNTDOWN_TICKS, isValidState, newRace, readMods, specOf, startCountdown, step, trackById, type RaceState } from '../src/rules';
 import { SURFACES, type SurfaceId, type SurfaceSpec } from '../src/track';
@@ -73,21 +73,6 @@ describe('uneven ground out on the land', () => {
       expect(speed(carSpec(id), { ...rough, speed: 1 })).toBeLessThanOrEqual(1);
     }
     expect(speed(carSpec('truck'), { ...rough, speed: 1 })).toBe(1);
-  });
-
-  it('lets a short gear pull and a long one labour, where the track says so and the ground is uneven', () => {
-    const on = (gearing: Mods['gearing'], s = rough, geared = true) => footing(tunedSpec('buggy', with_({ gearing })), s, geared).speed;
-    expect(on('short')).toBeCloseTo(0.8 * 1.02, 9);
-    expect(on('long')).toBeCloseTo(0.8 * 0.985, 9);
-    expect(on('standard')).toBe(0.8);
-    for (const gearing of PARTS.gearing) {
-      expect(on(gearing, rough, false)).toBe(0.8);
-      expect(on(gearing, { ...rough, rough: 0 })).toBe(0.8);
-      expect(on(gearing, { ...rough, speed: 1 })).toBeLessThanOrEqual(1);
-      expect(groundFor(tunedSpec('buggy', with_({ gearing })), 'grass', true, true).speed).toBeCloseTo(SURFACES.grass.speed * (gearing === 'short' ? 1.02 : gearing === 'long' ? 0.985 : 1), 9);
-    }
-    // A plain car has no gears to speak of.
-    expect(footing(carSpec('buggy'), rough, true).speed).toBe(0.8);
   });
 
   it('gives the truck only half of it on tyres that are slow on loose ground; the racer stays as slow on any', () => {
@@ -216,5 +201,64 @@ describe('a race with parts', () => {
     );
     const { mods: _m, ...none } = newRace({ seed: 1 });
     for (const bad of [none, { ...none, mods: null }, { ...none, mods: [] }, { ...none, mods: 'standard' }]) expect(isValidState(bad)).toBe(false);
+  });
+});
+
+describe('wide places', () => {
+  const loose: SurfaceSpec = { ...SURFACES.grass, speed: 0.8, rough: 0.3 };
+  const even: SurfaceSpec = { ...SURFACES.floor, speed: 1, rough: 0 };
+  const on = (mods: Partial<Mods>, s: SurfaceSpec, isLoose?: boolean) => onWide(tunedSpec('buggy', with_(mods)), s, isLoose).speed;
+
+  it('take a little from what wins on each of them: long gears and tyres for loose ground', () => {
+    expect([on({}, loose), on({}, even)]).toEqual([0.8, 1]);
+    for (const s of [loose, even]) {
+      expect(on({ gearing: 'short' }, s)).toBeCloseTo(s.speed * 1.014, 9);
+      expect(on({ gearing: 'long' }, s)).toBeCloseTo(s.speed * 0.99, 9);
+    }
+    expect(on({ tyres: 'offroad' }, loose)).toBeCloseTo(0.8 * 0.962, 9);
+    expect(on({ tyres: 'road' }, loose)).toBeCloseTo(0.8 * 1.025, 9);
+    // On an even floor tyres are what they are, unless it is said to be loose (dust).
+    expect([on({ tyres: 'offroad' }, even), on({ tyres: 'road' }, even)]).toEqual([1, 1]);
+    expect(on({ tyres: 'offroad' }, even, true)).toBeCloseTo(0.962, 9);
+    expect(on({ tyres: 'road' }, even, true)).toBe(1);
+    // The truck's are fat from the start: half of it.
+    const truck = (tyres: Mods['tyres']) => onWide(tunedSpec('truck', with_({ tyres })), loose).speed;
+    expect([truck('standard'), truck('offroad'), truck('road')].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([0.8, 0.7848, 0.81]);
+    // Nothing else of the ground changes, and a plain car feels it as it is.
+    expect(onWide(tunedSpec('buggy', with_({ tyres: 'offroad' })), loose)).toEqual({ ...loose, speed: 0.8 * 0.962 });
+    expect(onWide(carSpec('buggy'), loose)).toBe(loose);
+  });
+
+  it('only count where the track says so', () => {
+    const spec = tunedSpec('buggy', with_({ tyres: 'offroad', gearing: 'short' }));
+    for (const id of ['grass', 'dust', 'floor'] as const) {
+      const own = groundFor(spec, id, true);
+      expect(groundFor(spec, id, true, true).speed).toBeCloseTo(own.speed * (id === 'floor' ? 1 : 0.962) * 1.014, 9);
+      expect(groundFor(spec, id, true, true).grip).toBe(own.grip);
+    }
+    for (const id of ['grass', 'dust', 'floor'] as const) expect(groundFor(tunedSpec('truck'), id, true, true)).toEqual(groundFor(tunedSpec('truck'), id, true));
+  });
+
+  it('a car beside the road feels it, too, on the newer layouts alone', () => {
+    // The same lawn twice: as it is today, and as an older layout would take it.
+    const after = (mods: Partial<Mods>, slides: boolean) => {
+      const track = trackById('garden-6');
+      const was = track.slides;
+      (track as { slides?: boolean }).slides = slides;
+      try {
+        const k = 400;
+        const [c, g, h] = [track.centre[k]!, track.tangent[k]!, track.half[k]! + 1.2];
+        let r: RaceState = startCountdown(newRace({ seed: 1, track: 'garden-6', car: 'buggy', laps: 3, mode: 'time', mods: with_(mods) }));
+        for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+        r = { ...r, cars: r.cars.map((o) => ({ ...o, x: c[0] - g[1] * h, y: c[1] + g[0] * h, h: Math.atan2(g[1], g[0]), vx: g[0] * 6, vy: g[1] * 6, lap: 1, nextGate: track.gateSample.findIndex((s) => s > k) })) };
+        for (let i = 0; i < 20; i++) r = step(r, FULL);
+        return Math.hypot(r.cars[0]!.vx, r.cars[0]!.vy);
+      } finally {
+        (track as { slides?: boolean | undefined }).slides = was;
+      }
+    };
+    expect(after({ tyres: 'offroad' }, true)).toBeLessThan(after({ tyres: 'offroad' }, false));
+    expect(after({ gearing: 'short' }, true)).toBeGreaterThan(after({ gearing: 'short' }, false));
+    expect(after({}, true)).toBe(after({}, false));
   });
 });
