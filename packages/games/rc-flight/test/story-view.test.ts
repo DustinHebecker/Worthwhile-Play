@@ -272,6 +272,17 @@ describe('the end of a mission', () => {
     endOf(m, 'parcel', 'won');
     await vi.waitFor(() => expect(m.q('overlay')!.textContent).toContain('could not be saved'));
   });
+  it('the page says that the story is complete once every mission is done', async () => {
+    for (const [ids, told] of [[MISSION_IDS.slice(0, -1), 'Each mission opens'], [MISSION_IDS, 'Those were all the missions']] as const) {
+      const { library } = createTestLibrary('rc-flight');
+      await doneIn(library, ids);
+      const m = mount(library);
+      m.instance.newGame({ seed: 4 });
+      await missionPage(m);
+      await vi.waitFor(() => expect(m.q('story-progress')!.textContent).toContain(`${ids.length} of ${MISSION_IDS.length}`));
+      expect(m.q('story-progress')!.textContent).toContain(told);
+    }
+  });
   it('after the last mission there is no button to a next one', async () => {
     const { library } = createTestLibrary('rc-flight');
     await doneIn(library, MISSION_IDS.slice(0, -1));
