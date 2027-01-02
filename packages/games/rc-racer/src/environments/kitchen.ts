@@ -21,7 +21,7 @@ const up = (y: number): number => y + 26.2;
 const back = (x: number): number => 143.35 - x;
 const [UP, LEVEL, END, EDGE] = [up(14), up(27), back(30), back(16.6)];
 /** The road along the rolling pin is this much shorter. */
-const SHORT = 6;
+const SHORT = 5.2;
 const TOASTER = { x: 50.8, y: 47.6, long: 4, lane: 3.2 } as const;
 const BASIN = [43.4, 35] as const;
 const BOX = { x: 39.4, y: 35.95, long: 9, wide: 3.7, high: 2.9 } as const;
@@ -90,7 +90,7 @@ const PLAN = layTrack({
     {
       // Along the rolling pin.
       instead: [8, 10],
-      corners: [[71.4, 37, 0], [65, 41.6, 0], [59.6, 47.6, 0]],
+      corners: [[72.6, 35.4, 0], [71, 38.4, 0], [65, 41.6, 0], [59.6, 47.6, 0]],
       widths: [[[70.4, 38], 1.8], [[68.4, 39.3], 0.95], [[61.4, 44], 0.95], [[59.4, 45.3], 1.8]],
       open: [[PIN[0], PIN[1], 0]],
       bridges: [WORKTOP(SHORT)]
