@@ -366,6 +366,21 @@ describe('game page: setupInGame games that choose the difficulty in their own s
     expect(starts.get('own-report')![1]).toEqual({ seed: expect.any(Number), difficulty: 'hard', begin: true });
   });
 
+  it('setDifficulty(undefined) takes it back: neither the summary nor the save names one', async () => {
+    ownGame('own-none');
+    const saves = createMemoryStore();
+    const main = openPlain('own-none', saves);
+    await vi.waitFor(() => expect(contexts.has('own-none')).toBe(true));
+    const context = contexts.get('own-none')!;
+    context.setDifficulty!('hard');
+    expect(q(main, 'settings-summary')!.textContent).toBe('Hard');
+    context.setDifficulty!(undefined);
+    context.requestSave();
+    await vi.waitFor(async () => expect(await saves.read('own-none')).toBeTruthy());
+    expect(await saves.read('own-none')).not.toHaveProperty('difficulty', 'hard');
+    expect(q(main, 'settings-summary')?.textContent ?? '').toBe('');
+  });
+
   it('during play, New game shows Continue and a New game button (no empty form); it starts the own setup with the difficulty and begin', async () => {
     const log = ownGame('own-toolbar');
     const main = openPlain('own-toolbar');

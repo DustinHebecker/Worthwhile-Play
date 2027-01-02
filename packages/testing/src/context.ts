@@ -7,8 +7,8 @@ export interface TestContext {
   saveRequests: () => number;
   results: GameResult[];
   missingKeys: string[];
-  /** Difficulties the game reported via `setDifficulty`, in order. */
-  difficulties: string[];
+  /** Difficulties the game reported via `setDifficulty`, in order; `undefined`: none. */
+  difficulties: (string | undefined)[];
   /** Backing map of `context.preferences` (keys as passed by the game). */
   preferences: Map<string, unknown>;
   /** `context.library`: in memory, with the app's bounds, unless the test passed its own (or `library: undefined`). */
@@ -52,7 +52,7 @@ export function createTestContext(
     sources: [module.metadata.messages, COMMON_MESSAGES],
     onMissing: (key) => missingKeys.push(key)
   });
-  const difficulties: string[] = [];
+  const difficulties: (string | undefined)[] = [];
   const preferences = new Map<string, unknown>();
   const { library: requested, ...services } = extras;
   // A fresh in-memory library per context by default; `library: undefined` leaves it out.
