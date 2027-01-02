@@ -36,7 +36,11 @@ describe('the task in one line', () => {
     expect(taskLine(s, en, names)).toContain('9');
     const fog = fly('fog');
     const over = (z: number) => taskOf({ ...fog, body: { ...fog.body, p: [0, 0, z] } });
-    expect([over(10), over(80)]).toEqual(['reach', 'low']);
+    const top = missionOf('fog').steps[0]!;
+    if (top.do !== 'reach') throw new Error('reach');
+    const end = top.zone.p[2] + top.high!;
+    expect([over(end - 0.1), over(end), over(end + 20)]).toEqual(['reach', 'low', 'low']);
+    expect(taskLine({ ...fog, body: { ...fog.body, p: [0, 0, end] } }, en, names)).toContain('30');
   });
   it('follow: how near, and how much of it is done', () => {
     const s = fly('parade', { step: 1, count: 3 * HZ });

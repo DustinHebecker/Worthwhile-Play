@@ -380,6 +380,12 @@ describe('the steps in the town and after it', () => {
     expect(after(look(12, 0, s.clock + 15 * HZ)).story.count).toBe(0);
     expect(after({ ...look(12), story: { ...s.story!, count: 12 * HZ - 1 } }).story).toMatchObject({ step: 2, count: 0 });
     expect(shareOf({ ...s.story!, count: 6 * HZ })).toBeCloseTo(0.5);
+    // Not while it lies on its back after a mishap.
+    expect(after({ ...look(12), phase: 'tumble', timer: 30 }).story.count).toBe(0);
+    // A pillar in which one has to stay counts as well; a step without seconds has no share.
+    expect(shareOf({ ...fly('fog').story!, count: HZ / 2 })).toBeCloseTo(0.5);
+    expect(shareOf(fly('parcel').story!)).toBeNull();
+    expect(shareOf({ ...s.story!, step: 3 })).toBeNull();
     expect(goalOf(s.story!, s, siteOf(s))).toEqual({ p: goal, r: 0 });
   });
   it('the weather changes when a step says so, stays so, and belongs to the saved flight', () => {
@@ -401,6 +407,9 @@ describe('the steps in the town and after it', () => {
     const next = step({ ...s, hoist: { ...s.hoist, held: -1 }, items: s.items.map((i, k) => (k ? i : { ...i, at: 'rest' as const, p: field.p })), clock: 900, tick: 900 }, NO_STICKS);
     expect(next).toMatchObject({ plane: 'crane', phase: 'held', hoist: { pod: 1, held: -1 }, story: { step: 2 } });
     expect(next.items.map((i) => i.at)).toEqual(['rest', 'hung']);
+    // It hovers by itself only with the steady help.
+    const free = (assist: FlightState['assist']) => step({ ...s, assist, hoist: { ...s.hoist, held: -1 }, items: s.items.map((i, k) => (k ? i : { ...i, at: 'rest' as const, p: field.p })), clock: 900, tick: 900 }, NO_STICKS).self;
+    expect([free('steady'), free('manual')]).toEqual([true, false]);
     expect(isValidState(next)).toBe(true);
   });
   it('a module at the start goes only to the aircraft that has a frame', () => {
