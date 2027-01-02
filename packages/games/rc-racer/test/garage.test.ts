@@ -214,6 +214,8 @@ describe('wide places', () => {
     for (const s of [loose, even]) {
       expect(on({ gearing: 'short' }, s)).toBeCloseTo(s.speed * 1.014, 9);
       expect(on({ gearing: 'long' }, s)).toBeCloseTo(s.speed * 0.99, 9);
+      expect(on({ weight: 'light' }, s)).toBeCloseTo(s.speed * 0.997, 9);
+      expect(on({ weight: 'heavy', gearing: 'long' }, s)).toBeCloseTo(s.speed * 1.002 * 0.99, 9);
     }
     expect(on({ tyres: 'offroad' }, loose)).toBeCloseTo(0.8 * 0.962, 9);
     expect(on({ tyres: 'road' }, loose)).toBeCloseTo(0.8 * 1.025, 9);
