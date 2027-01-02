@@ -68,7 +68,7 @@ export function cereal(x: number, y: number, long: number, wide: number, high: n
     walls: [
       ...[-1, 1].flatMap((s) => [box(x, y + s * (wide / 2), 0, long, 0.14, high, red), box(x, y + s * (wide / 2 + 0.08), 0.5, long - 1, 0.03, high - 1, { colour: 0xf7e9b8 }), ...[-0.25, 0.1].map((a, i): Prop => ({ shape: 'cylinder', axis: 'y', x: x + a * long, y: y + s * (wide / 2 + 0.1), z: 0.7 + i * 0.2, w: 1, d: 0.05, h: 1, colour: i ? 0x3f7fc0 : 0xe8a33a }))]),
       // Its flaps, and what has fallen out.
-      ...[-1, 1].flatMap((e) => [-1, 1].map((s) => box(x + e * (long / 2 + 0.7), y + s * (wide / 2 + 0.34), 0, 1.5, 0.08, high * 0.9, { colour: 0xc9a878 }, e * s * 0.45))),
+      ...[-1, 1].flatMap((e) => [-1, 1].map((s) => box(x + e * (long / 2 + 0.7), y + s * (wide / 2 + 0.44), 0, 1.5, 0.08, high * 0.9, { colour: 0xc9a878 }, e * s * 0.55))),
       ...[[-5.6, 2.6], [-6.4, -2.4], [-7, 2.9], [6, -2.7], [6.8, 2.5], [5.6, 3]].map(([a, b], i) => ball(x + (a as number), y + (b as number), 0, 0.6, { colour: i % 2 ? 0xe0b45a : 0xc98a3a, look: 'straw' }, 0.4))
     ],
     cover: { rect: [x - long / 2, y - wide / 2, x + long / 2, y + wide / 2], clearance: high, props: [box(x, y, high, long, wide + 0.14, 0.14, red), box(x - 1, y, high + 0.14, long * 0.5, wide * 0.6, 0.02, { colour: 0xf7e9b8 }), ...[-1, 1].map((e) => box(x + e * (long / 2 + 0.6), y, high + 0.3, 1.3, wide, 0.08, { colour: 0xc9a878 }))] }

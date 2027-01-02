@@ -17,7 +17,7 @@ const [W, D] = [80, 44];
 const TOP = 3.2;
 const ROBE = { x: 46, y: 8.4, deep: 8, wide: 13, high: 9.4, lane: 2.5 } as const;
 const DEN = { x: 12.9, y: 22.4, long: 9.6, wide: 4.4, high: 2.7 } as const;
-const STACK = { x: 65.6, y: 13.6, wide: 6.4, long: 5.6, high: 14, gap: 2, up: 1.5 } as const;
+const STACK = { x: 65.6, y: 14.1, wide: 6.4, long: 5.4, high: 14, gap: 2.4, up: 1.5 } as const;
 /** The beam runs straight against x: the metre of a place on it. Where the suitcases begin, where they end, where the beam breaks off. */
 const at = (x: number): number => 222.4 - x;
 const [UP, LEVEL, EDGE] = [at(61), at(51.4), at(31.4)];
@@ -63,7 +63,7 @@ const PLAN = layTrack({
   dents: [[9, 0.8, 0.6, -0.1], [222, -0.7, 0.6, -0.1], [226, 0.6, 0.6, -0.1]],
   bridges: [[UP, EDGE, [[mark(LEVEL), TOP], [0.95, TOP], [0.999, TOP + 0.1]]]],
   // Dust, nuts laid out to dry, sawdust between the joists.
-  floors: [[0, 14, 'dust'], [24, 41, 'sand'], [62, 84, 'gravel'], [108, 117, 'carpet'], [124, 142, 'gravel'], [142, 152, 'dust'], [209, 219, 'carpet'], [222, 240, 'sand'], [240, 262, 'dust']],
+  floors: [[0, 14, 'dust'], [24, 41, 'gravel'], [62, 84, 'gravel'], [108, 117, 'carpet'], [124, 142, 'gravel'], [142, 152, 'dust'], [209, 219, 'carpet'], [222, 240, 'sand'], [240, 262, 'dust']],
   obstacles: [[229, 1.1, 0.42], [96, -1.2, 0.4]],
   movers: [{ path: [[SWING, 19.4], [SWING, 23.8]], period: 230, parts: [{ back: 0, radius: 0.42 }], z: TOP + 0.08, swing: 0.5 }],
   pads: [[6, 'turbo', 'rocket', 'oil'], [84, 'spikes', 'turbo', 'rocket'], [144, 'tape', 'spring', 'turbo'], [206, 'fan', 'oil', 'bumper']],
@@ -75,14 +75,13 @@ const PLAN = layTrack({
       widths: [[[12.3, 30.4], 2.2], [[13, 22.4], 2], [[12.2, 14.6], 2.2]],
       humps: [[[13.1, 24.4], 1.6, 0.2], [[13, 21], 1.6, 0.24]],
       obstacles: [[[13.1, 26], 0.55, 0.34], [[13.1, 18.8], -0.55, 0.34]],
-      floors: [[[12.4, 30.4], [12.2, 14.6], 'sand']]
+      floors: [[[12.4, 30.4], [13, 22], 'sand'], [[13, 22], [12.2, 14.6], 'carpet']]
     },
     {
       // Through the chimney: soot on the floor, no light.
       instead: [13, 15],
       corners: [[64.6, 7.2, 0], [66, 11.6, 0], [65.5, 17, 0], [64.4, 21.2, 0]],
-      widths: [[[62.4, 9.3], 2.2], [[65.4, 14], 1.7], [[64.2, 20], 2.2]],
-      obstacles: [[[65.4, 14.6], 0.5, 0.3]],
+      widths: [[[62.4, 9.3], 2.2], [[65.6, 13], 1.7], [[65.4, 17.2], 1.7], [[64.2, 20], 2.2]],
       floors: [[[65.4, 11.2], [65.3, 18.4], 'mud']]
     }
   ]
@@ -109,12 +108,12 @@ const JUNK: readonly Prop[] = [
   ...rocker(21.6, 16.2, 0.5), ...placed([box(0, 0, 0.5, 7, 2.6, 1.2, { colour: 0x3f6f78, look: 'fabric' }), box(0, 1.2, 1.2, 7, 0.8, 2.2, { colour: 0x3f6f78, look: 'fabric' }), ...[-3.3, 3.3].map((a) => box(a, 0, 0.5, 0.8, 2.8, 2.1, { colour: 0x356069, look: 'fabric' })), box(-1.4, 0.2, 1.7, 1.6, 1.4, 0.5, { colour: 0xd9b04c, look: 'fabric' }, 0.3)], [31, 15.8, 0], 0),
   ...chest(57.6, 32.2, 4.6, 2, 2.6, 0x6b3f24, 2), ...gramophone(57.8, 32.2, 2.6), ...globe(66.4, 33), ...legs([53, 11.6, 58, 16], 3.4, 0.4, oak), box(55.5, 13.8, 3.4, 5.4, 4.8, 0.3, { colour: 0x8a5a34, look: 'wood' }), carton(54.6, 13, 2.4, 1.8, 0.2, 3.7), carton(56.8, 14.6, 1.8, 1.4, 0.7, 3.7),
   ...[[3.4, 40.4, 0], [6.8, 41.4, 1], [4.6, 40.8, 4]].map(([x, y, i]) => suitcase(x as number, y as number, 0.2 - (i as number) * 0.15, i as number, (i as number) > 2 ? 2 : 0)), suitcase(77.4, 6, 1.5, 2), suitcase(77.6, 10, 1.6, 0), suitcase(77.4, 7.8, 1.4, 3, 2),
-  ...[[76.6, 23, 2.6, 2, 0.1, 0], [77, 26, 2.2, 1.8, 0.4, 0], [76.8, 23.2, 2, 1.6, 0.5, 2], [77.4, 41, 2.8, 2.2, 0.2, 0], [3, 4, 3, 2.4, 0.1, 0], [3.2, 4.2, 2.2, 1.8, 0.6, 2.4], [6.4, 3, 2.2, 1.7, 0.3, 0], [70.6, 34, 2, 1.6, 0.7, 0]].map(([x, y, w, h, r, z]) => carton(x as number, y as number, w as number, h as number, r as number, z as number)),
+  ...[[76.6, 23, 2.6, 2, 0.1, 0], [77, 26, 2.2, 1.8, 0.4, 0], [76.8, 23.2, 2, 1.6, 0.5, 2], [77.4, 41, 2.8, 2.2, 0.2, 0], [3, 4, 3, 2.4, 0.1, 0], [3.2, 4.2, 2.2, 1.8, 0.6, 2.4], [6.4, 3, 2.2, 1.7, 0.3, 0], [68.8, 33.4, 2, 1.6, 0.7, 0]].map(([x, y, w, h, r, z]) => carton(x as number, y as number, w as number, h as number, r as number, z as number)),
   // The bucket under the leak, and what drips into it; skis and a sledge against the wall; balls of wool.
   { shape: 'cylinder', x: 3.4, y: 30.6, w: 1.9, d: 1.9, h: 1.7, colour: 0x9aa4aa, look: 'metal' }, { shape: 'cylinder', x: 3.4, y: 30.6, z: 1.72, w: 1.7, d: 1.7, h: 0.02, colour: 0x7fb4c8, look: 'water' }, ...[3, 5.4, 8].map((z): Prop => ({ shape: 'sphere', x: 3.4, y: 30.6, z, w: 0.14, d: 0.14, h: 0.24, colour: 0xbfe2f0, look: 'glass' })),
   ...[0, 1].map((i) => beam([24 + i * 1.2, D - 1.6, 0], [24.4 + i * 1.2, D - 0.4, 8], 0.5, 0.14, { colour: 0xc8402f, look: 'gloss' })), ...[[48, 42, 0xa8503c], [46.6, 42.6, 0x3f6f78], [47.4, 41.4, 0xd9b04c]].map(([x, y, colour]): Prop => ({ shape: 'sphere', x: x as number, y: y as number, w: 1.3, d: 1.3, h: 1.3, colour: colour as number, look: 'fabric' })),
   // Rolled carpets beside the road, where one drives over them.
-  ...[28.6, 32.6].map((x, i): Prop => ({ shape: 'cylinder', axis: 'y', x: x + 2, y: 34, w: 1.1, d: 3.6, h: 1.1, colour: i ? 0x3f5f8c : 0x9c3f3f, look: 'carpet' })),
+  ...[28.6, 32.6].map((x, i): Prop => ({ shape: 'cylinder', axis: 'y', x: x + 2, y: 33.1, w: 1.1, d: 1.4, h: 1.1, colour: i ? 0x3f5f8c : 0x9c3f3f, look: 'carpet' })),
   ...strew(off, { at: [40, 22], rx: 38, ry: 20, n: 36, seed: 23, clear: 0.9, apart: 5, make: (r, i) => (i % 3 ? { shape: 'books', w: 1, d: 0.8, h: 0.3 + r * 0.4, colour: 0xffffff, rot: r * 3 } : { shape: 'sphere', w: 0.7, d: 0.7, h: 0.7, colour: [0xd23c3c, 0xc9a227, 0x3f7fc0][(i / 3) % 3] as number, look: 'gloss' }) }).filter((p) => p.x > 2 && p.x < W - 2 && p.y > 2 && p.y < D - 2 && Math.hypot(p.x - SWING, p.y - 17.4) > 3 && !(p.x > 36 && p.x < 51 && p.y < 16) && !(p.x > 26 && p.x < 36 && p.y > 13 && p.y < 19))
 ];
 /** The gables with their windows, and low in the slope of the roof a few panes more. */
@@ -132,6 +131,8 @@ export const ATTIC: Environment = {
   id: 'attic',
   area: { w: W, d: D, h: 14 },
   colours: { ...ATTIC_THIRD.colours, sky: 0xdfe3da, ground: 0x8d745c, wall: 0xc3cdc6, road: 0xd2aa72, surfaces: { grass: 0x8c3f3a, tiles: 0x3f6a78, dust: 0xb3a183, carpet: 0xe9e2d2, sand: 0xd9bd86, gravel: 0xb98a5a, water: 0x8fb4bc, mud: 0x3f3b38 } },
+  // Nuts, sawdust, soot, carpets.
+  unnamed: ['gravel', 'sand', 'mud', 'grass', 'tiles'],
   looks: { ...ATTIC_THIRD.looks, surfaces: { grass: 'carpet', tiles: 'carpet', dust: 'boards', carpet: 'fabric', sand: 'sand', gravel: 'gravel', mud: 'dust' } },
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS, off, 7, true) }],
   makeshift: {
@@ -146,7 +147,7 @@ export const ATTIC: Environment = {
       { from: UP, to: LEVEL, look: 'boards', colour: 0xb58750, under: 'none', ledge: 0.04, thick: 0.1, panel: 16, rail: 0x8a5a34, railLook: 'wood', railHeight: 0.2 },
       { from: LEVEL, to: EDGE, look: 'wood', colour: 0x8a5f38, under: 'none', ledge: 0.05, thick: 0.7, panel: 400, bare: true }
     ],
-    obstacles: [[carton(0, 0, 0.9, 0.7, 0.3)], [{ shape: 'sphere', x: 0, y: 0, w: 0.8, d: 0.8, h: 0.8, colour: 0xd23c3c, look: 'gloss' }], ...[0xd9b04c, 0x8a5f7a].map((colour): Prop[] => [{ shape: 'sphere', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.5, colour, look: 'fabric' }]), [{ shape: 'rock', x: 0, y: 0, w: 0.6, d: 0.6, h: 0.5, colour: 0x8f4632, look: 'brick' }]],
+    obstacles: [[carton(0, 0, 0.9, 0.7, 0.3)], [{ shape: 'sphere', x: 0, y: 0, w: 0.8, d: 0.8, h: 0.8, colour: 0xd23c3c, look: 'gloss' }], ...[0xd9b04c, 0x8a5f7a].map((colour): Prop[] => [{ shape: 'sphere', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.5, colour, look: 'fabric' }])],
     ways: [{ border: [], decks: [] }, { border: [], decks: [] }]
   },
   props: [...PROPS, ...LUGGAGE]

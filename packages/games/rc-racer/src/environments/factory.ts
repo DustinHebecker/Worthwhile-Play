@@ -19,7 +19,7 @@ const TOP = 3.2;
 const [UP, LEVEL, EDGE] = [187, 197.5, 230.5];
 const mark = (m: number): number => (m - UP) / (EDGE - UP);
 const OVEN = { x: 61, y: 48, long: 10, wide: 5.4, lane: 2.8 } as const;
-const PIPE = { x: 17.3, y: 39.5, rot: 0.57, long: 7, d: 2.5 } as const;
+const PIPE = { x: 17.36, y: 39.41, rot: 0.57, long: 7, d: 2.7 } as const;
 const TABLE = { x: 27.2, y: 18.8, r: 2.7 } as const;
 /** The presses: where they stand on the road, how the road runs there, and how far beside its middle the ram comes down. */
 const PRESSES = [{ x: 33.4, y: 36.65, rot: 0.14, off: 0.85 }, { x: 29.4, y: 36.1, rot: 0.13, off: -0.85 }, { x: 25.4, y: 35.35, rot: 0.24, off: 0.85 }] as const;
@@ -52,7 +52,7 @@ const PLAN = layTrack({
   },
   start: [8, 21],
   corners: [[8, 17, 0], [8, 28, 0], [7.6, 39, 0], [15, 50.6, 0], [28, 46.4, 0], [40, 49.6, 0], [51, 48, 0], [62, 48, 0], [74, 48, 0], [77.6, 39, 0], [76.4, 30, 0], [77.6, 19, 0], [71, 10, 0], [60, 10.6, 0], [49, 10.4, 0], [38, 10.6, 0], [28, 12, 0], [24.6, 20.6, 0], [32, 27.6, 0], [41, 27.6, 0], [51, 27.6, 0], [61, 28.4, 0], [60.6, 37.8, 0], [50, 37.8, 0], [40, 37.8, 0], [30, 36, 0], [20, 35, 0], [18.4, 24, 0], [19, 13, 0], [14, 5.4, 0], [8, 6.6, 0]],
-  widths: [[0, 4], [20, 3.6], [66, 3.4], [71, 2.5], [80, 2.5], [86, 3.4], [98, 2.9], [112, 2.9], [120, 3.4], [134, 5], [152, 5], [160, 3.8], [183, 3.2], [189, 2.6], [212, 2.8], [230, 2.6], [237, 3.8], [256, 3.8], [264, 3.2], [290, 3.6]],
+  widths: [[0, 4], [20, 3.6], [62, 3.4], [67.5, 2.5], [80, 2.5], [86, 3.4], [98, 2.9], [112, 2.9], [120, 3.4], [134, 5], [152, 5], [160, 3.8], [183, 3.2], [189, 2.6], [212, 2.8], [230, 2.6], [237, 3.8], [256, 3.8], [264, 3.2], [290, 3.6]],
   open: [[0, 0, 0]],
   belts: BELTS,
   whirls: [{ ...TABLE, spin: -2.2, pull: 0 }],
@@ -62,7 +62,7 @@ const PLAN = layTrack({
   leaps: [[296, 3, 0.4, 3]],
   dents: [[123, 0.8, 0.6, -0.11], [126.5, -0.7, 0.6, -0.11], [166, 0.7, 0.6, -0.1]],
   bridges: [[UP, EDGE, [[mark(LEVEL), TOP], [0.97, TOP], [0.999, TOP + 0.1]]]],
-  floors: [[12, 25, 'gravel'], [32, 41, 'sand'], [43, 54, 'gravel'], [55, 63, 'earth'], [99, 104, 'dust'], [113, 130, 'sand'], [233, 240, 'carpet'], [241, 257, 'gravel'], [264, 292, 'gravel']],
+  floors: [[12, 25, 'gravel'], [32, 41, 'gravel'], [43, 54, 'gravel'], [55, 63, 'earth'], [99, 104, 'dust'], [113, 130, 'sand'], [233, 240, 'carpet'], [241, 257, 'gravel'], [264, 292, 'gravel']],
   movers: [
     // Three presses, each a third of the time later; the mill's; the fork-lift truck.
     ...PRESSES.map((p, i) => ({ path: [ramAt(p)], period: 156, phase: i * 52, parts: [{ back: 0, radius: 0.82 }], press: { up: 1.6, down: 0.34 } })),
@@ -90,7 +90,7 @@ const PLAN = layTrack({
 const off = fromRoad(PLAN);
 
 const HEAT = oven(OVEN.x, OVEN.y, OVEN.long, OVEN.wide, OVEN.lane);
-const FRAMES = PRESSES.map((p) => press(p.x, p.y, p.rot, 3.9));
+const FRAMES = PRESSES.map((p) => press(p.x, p.y, p.rot, 4.2));
 const STAMP = press(MILL.x, MILL.y, MILL.rot, 1.8);
 
 /** The hall itself: trusses, windows, big gears and signs on the walls, the crane, the catwalk's columns. */
@@ -110,18 +110,18 @@ const MACHINES: readonly Prop[] = [
 ];
 /** What is stored and moved, and who works here. */
 const STORES: readonly Prop[] = [
-  ...rack(80.2, 19, 41.4, 2.4), ...rack(73.6, 30.4, 41.4, 2.4), ...loader(29.6, 41.8, 0, 2.6), ...lorry(29, 5.2, 0, Math.PI),
+  ...rack(80.2, 19, 41.4, 2.4), ...rack(73.1, 30.4, 41.4, 2.4), ...loader(34.4, 41.4, 0, 2.7), ...lorry(29, 5.2, 0, Math.PI),
   ...barrels(81, 9, 4), ...barrels(78.4, 4.6, 3), ...barrels(66.6, 42, 4), ...barrels(3, 52, 4), ...barrels(37, 15.4, 3), ...placed(barrels(0, 0, 2), [13.4, 31, 0], 0.4),
   ...[[68, 24.6, 0.3], [64, 42.4, 0.1], [12.6, 17.4, 0.2], [70, 4.6, 0.1]].flatMap(([x, y, r]): Prop[] => [box(x as number, y as number, 0, 1.7, 1.5, 0.16, { colour: 0xb58a55, look: 'boards' }, r as number), ...[0, 1].map((i): Prop => ({ shape: 'carton', x: x as number, y: (y as number) + (i - 0.5) * 0.1, z: 0.16 + i * 1, w: 1.4 - i * 0.3, d: 1.2, h: 1, colour: i ? 0xb58750 : 0xc49a62, rot: r as number }))]),
-  worker(51, 20.6, 0, 2.8), worker(41, 15.6, 0, 0.6, 0xe8d23a), worker(56.6, 31.6, 0, 3, 0xe8d23a), worker(34.6, 34, 0, -0.4), worker(70.6, 34.6, 0, 0.3), worker(63.6, 8.2, 0, 1.4, 0xe8d23a), worker(24.4, 7.6, -0.6, 2.4), worker(36.6, 43.4, 0, 1.8), worker(58, 44.2, 0, 1.3, 0xe8d23a), worker(12.4, 24, 3.3, 0), worker(66, 21.6, 0, -2.2), worker(4, 24, 0, 0.2),
+  worker(51, 20.6, 0, 2.8), worker(41, 15.6, 0, 0.6, 0xe8d23a), worker(56.6, 31.6, 0, 3, 0xe8d23a), worker(34.6, 34, 0, -0.4), worker(70.6, 34.6, 0, 0.3), worker(63.6, 6, 0, 1.4, 0xe8d23a), worker(24.4, 7.6, -0.6, 2.4), worker(36.6, 43.4, 0, 1.8), worker(58, 44.2, 0, 1.3, 0xe8d23a), worker(12.4, 24, 3.3, 0), worker(66, 21.6, 0, -2.2), worker(4, 24, 0, 0.2),
   ...strew(off, { at: [42, 28], rx: 40, ry: 26, n: 40, seed: 37, clear: 1, apart: 6, make: (r, i) => (i % 3 ? { shape: 'pylon', w: 0.6, d: 0.6, h: 0.9, colour: 0xe8722a } : { shape: 'cylinder', axis: 'x', w: 1.6 + r, d: 0.3, h: 0.3, colour: [0x9aa4aa, 0xc8402f][i % 2] as number, look: 'metal', rot: r * 3 }) }).filter((p) => p.x > 2 && p.x < W - 2 && p.y > 2 && p.y < D - 2 && !(p.x > 36 && p.x < 64 && p.y > 13 && p.y < 36) && !(p.x > 9 && p.x < 17 && p.y > 17 && p.y < 33) && !(p.x > 38 && p.y > 40 && p.y < 45) && !(p.x > 71 && p.y > 18 && p.y < 42) && !(p.x > 22 && p.x < 36 && p.y < 8))
 ];
 /** Flat on the floor: the turntable, where the rams come down, drums at the ends of the belts, lines and stripes. */
 const FLOOR: readonly Prop[] = [
-  { shape: 'cylinder', x: TABLE.x, y: TABLE.y, z: 0, w: TABLE.r * 2, d: TABLE.r * 2, h: 0.03, colour: 0x7f888e, look: 'metal' }, { shape: 'cylinder', x: TABLE.x, y: TABLE.y, z: 0.03, w: 1, d: 1, h: 0.008, ...YELLOW },
-  ...PRESSES.map((p): Prop => ({ shape: 'cylinder', x: ramAt(p)[0], y: ramAt(p)[1], z: 0, w: 1.7, d: 1.7, h: 0.035, colour: 0xc8402f })), { shape: 'cylinder', x: MILL.x, y: MILL.y, z: 0, w: 1.4, d: 1.4, h: 0.035, colour: 0xc8402f },
-  ...BELTS.flatMap(({ rect: [x0, y0, x1, y1] }) => [x0, x1].map((x): Prop => ({ shape: 'cylinder', axis: 'y', x, y: (y0 + y1) / 2, z: -0.14, w: 0.24, d: y1 - y0, h: 0.18, ...STEEL }))),
-  ...[-1, 1].flatMap((s) => placed([box(0, s * 1.06, -0.1, PIPE.long, 0.24, 0.5, { colour: 0xa9aeb0, look: 'concrete' })], [PIPE.x, PIPE.y, 0], PIPE.rot))
+  { shape: 'cylinder', x: TABLE.x, y: TABLE.y, z: -0.004, w: TABLE.r * 2, d: TABLE.r * 2, h: 0.03, colour: 0x7f888e, look: 'metal' }, { shape: 'cylinder', x: TABLE.x, y: TABLE.y, z: 0.026, w: 1, d: 1, h: 0.006, ...YELLOW },
+  ...PRESSES.map((p): Prop => ({ shape: 'cylinder', x: ramAt(p)[0], y: ramAt(p)[1], z: -0.004, w: 1.7, d: 1.7, h: 0.036, colour: 0xc8402f })), { shape: 'cylinder', x: MILL.x, y: MILL.y, z: -0.004, w: 1.4, d: 1.4, h: 0.036, colour: 0xc8402f },
+  ...BELTS.flatMap(({ rect: [x0, y0, x1, y1] }) => [x0, x1].map((x): Prop => ({ shape: 'cylinder', axis: 'y', x, y: (y0 + y1) / 2, z: -0.15, w: 0.24, d: y1 - y0, h: 0.18, ...STEEL }))),
+  ...[-1, 1].flatMap((s) => placed([box(0, s * 1.2, -0.1, PIPE.long, 0.24, 0.5, { colour: 0xa9aeb0, look: 'concrete' })], [PIPE.x, PIPE.y, 0], PIPE.rot))
 ];
 const PROPS: readonly Prop[] = [...HALL, ...MACHINES, ...STORES, ...HEAT.walls, ...FRAMES.flatMap((f) => f.feet), ...STAMP.feet];
 

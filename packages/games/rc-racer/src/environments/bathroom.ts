@@ -18,8 +18,8 @@ const [W, D] = [76, 52];
 /** The tub: middle, length, width, underside, rim. */
 const TUB = { x: 39, y: 43, w: 25, d: 6.8, up: 1.25, rim: 3.05 } as const;
 const FLOOR = TUB.up + (TUB.rim - TUB.up) * TUB_INSIDE.floor;
-const STAND = { x: 7.6, y: 13.6, wide: 11.6, long: 10.4, high: 5.4, gap: 2.5 } as const;
-const BASKET = { x: 67.3, y: 27.6, long: 6.6, d: 2.9 } as const;
+const STAND = { x: 7.9, y: 13.6, wide: 11.6, long: 10.4, high: 5.4, gap: 2.8 } as const;
+const BASKET = { x: 67.95, y: 27.6, long: 6.6, d: 3.4 } as const;
 const SHOWER = { x: 67.4, y: 10.6 } as const;
 /** The road runs straight through the tub: the metre of a place by its x. Where the board begins, the slopes of the tub, and its far rim. */
 const at = (x: number): number => 157.6 - x;
@@ -62,7 +62,7 @@ const PLAN = layTrack({
   },
   start: [17, 5.8],
   corners: [[15, 5.6, 0], [24, 6.6, 0], [32.6, 11, 0], [43, 15.6, 0], [52.6, 12.6, 0], [61, 8, 0], [69.4, 9.6, 0], [68, 18.4, 0], [61, 24.2, 0], [56.6, 29, 0], [59, 34.8, 0], [66, 36.4, 0], [66, 43, 0], [56, 43, 0], [46, 43, 0], [34, 43, 0], [22, 43, 0], [13.4, 42.4, 0], [9.4, 36.4, 0], [13.4, 30.4, 0], [23, 30, 0], [32.4, 28, 0], [32, 21, 0], [23, 19.6, 0], [14, 24.4, 0], [7.8, 22, 0], [7.6, 15.6, 0], [7.6, 10, 0], [8.4, 5.4, 0]],
-  widths: [[0, 4.2], [40, 3.8], [52, 3.4]],
+  widths: [[0, 4.2], [40, 3.8], [52, 3.4], [190, 3.6], [202, 2.3], [218, 2.3], [224, 3.8]],
   open: [[0, 0, 0]],
   humps: [[10, 1.4, 0.1], [14, 1.4, 0.1]],
   bridges: [[UP, EDGE, [[mark(IN - 0.7), TUB.rim + 0.1], [mark(IN), TUB.rim + 0.1], [mark(LOW), FLOOR + 0.04], [mark(RISE), FLOOR + 0.04], [mark(OUT), TUB.rim + 0.1], [0.999, TUB.rim + 0.16]]]],
@@ -91,7 +91,7 @@ const PLAN = layTrack({
     {
       // Through the basket, over what has fallen out of it.
       instead: [8, 10],
-      corners: [[68.6, 24.6, 0], [67.2, 30, 0], [67.6, 34, 0]],
+      corners: [[68.4, 24.6, 0], [67.8, 30, 0], [67.6, 34, 0]],
       widths: [[[67.6, 23.6], 2], [[67.2, 31.6], 2]],
       obstacles: [[[67.3, 29.2], 0.55, 0.3]],
       humps: [[[67.3, 25.4], 1.4, 0.14], [[67.3, 28], 1.6, 0.18], [[67.2, 30.4], 1.4, 0.12]],
@@ -125,7 +125,7 @@ const DRY: readonly Prop[] = [
   box(50.4, 36.8, 0, 2.4, 1.5, 0.9, { colour: 0xf2cf45, look: 'fabric' }, 0.5), bottle(33.4, 35, 3.2, 0x3aa6a0), { shape: 'cylinder', axis: 'x', x: 30.6, y: 34.2, z: 0, w: 3, d: 0.8, h: 0.8, colour: 0xd9534f, look: 'gloss', rot: 0.6 },
   { shape: 'cylinder', x: 72.6, y: 44.6, w: 3.4, d: 3.4, h: 4.4, ...STEEL }, { shape: 'cylinder', x: 72.6, y: 44.6, z: 4.4, w: 3.5, d: 3.5, h: 0.3, colour: 0x2b2e33, look: 'gloss' },
   // What has slid out of the basket.
-  ...[[70.6, 32.4, 0x7fb7d9, 0.3], [64, 23, 0xe58f65, 1], [70.4, 23.6, 0xf4f1ea, 2]].map(([x, y, colour, rot]): Prop => ({ shape: 'heap', x: x as number, y: y as number, w: 2.4, d: 2, h: 0.9, colour: colour as number, look: 'fabric', rot: rot as number })),
+  ...[[70.6, 32.4, 0x7fb7d9, 0.3], [72.8, 26.4, 0xe58f65, 1], [70.4, 23.6, 0xf4f1ea, 2]].map(([x, y, colour, rot]): Prop => ({ shape: 'heap', x: x as number, y: y as number, w: 2.4, d: 2, h: 0.9, colour: colour as number, look: 'fabric', rot: rot as number })),
   ...strew(off, { at: [38, 27], rx: 33, ry: 20, n: 34, seed: 19, clear: 0.9, apart: 5, make: (r, i) => i % 3 ? { shape: 'sphere', w: 0.5 + r * 0.7, d: 0.5 + r * 0.7, h: 0.3 + r * 0.5, colour: 0xffffff, look: 'glass' } : { shape: 'cylinder', axis: 'x', w: 1.8, d: 0.12, h: 0.12, colour: [0x7fb7d9, 0xe06a8f, 0x7fbf9a][(i / 3) % 3] as number, look: 'gloss', rot: r * 3 } }).filter((p) => p.x > 15 && p.y < 38)
 ];
 /** The walls: a mirror over the wash stand, windows, a door, a shelf behind the tub with bottles. */
@@ -145,6 +145,8 @@ export const BATHROOM: Environment = {
   id: 'bathroom',
   area: { w: W, d: D, h: 15 },
   colours: { ...BATHROOM_THIRD.colours, ground: 0xc6d9dc, wall: 0xcfe3e8, road: 0x6d9db0, surfaces: { ...BATHROOM_THIRD.colours.surfaces, tiles: 0xc6d9dc, water: 0x5fb4d6, carpet: 0xe7a9b4, dust: 0x8f8d88, sand: 0x7f7c76 } },
+  // Fluff.
+  unnamed: ['sand'],
   looks: { ...BATHROOM_THIRD.looks, wall: 'tiles', road: 'tiles', surfaces: { ...BATHROOM_THIRD.looks.surfaces, carpet: 'carpet', tiles: 'tiles' } },
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS, off, 7, true) }],
   makeshift: {

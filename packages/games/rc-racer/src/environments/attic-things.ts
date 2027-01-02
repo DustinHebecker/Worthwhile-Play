@@ -62,8 +62,8 @@ export function chimney(x: number, y: number, wide: number, long: number, high: 
   return {
     walls: [
       ...[-1, 1].map((s) => box(x + s * (gap / 2 + side / 2), y, 0, side, long, high, brick)), ...[-1, 1].map((s) => box(x + s * (gap / 2 + side / 2 + 0.1), y, 0, side + 0.2, long + 0.4, 0.4, { colour: 0x8f4632, look: 'brick' })),
-      // The iron doors, hanging open; heaps of soot.
-      ...[-1, 1].map((e) => box(x - gap / 2 - 0.55, y + e * (long / 2 + 0.06), 0.1, 1, 0.1, up - 0.2, { colour: 0x2b2e33, look: 'metal' })), ...[[-1, 1], [1, -1]].map(([e, s]): Prop => ({ shape: 'heap', x: x + (s as number) * (gap / 2 + 1.3), y: y + (e as number) * (long / 2 + 1), w: 1.8, d: 1.6, h: 0.6, colour: 0x2f2c2b, look: 'sand' }))
+      // The iron doors, hanging open; a heap of soot.
+      ...[-1, 1].map((e) => box(x - gap / 2 - 0.75, y + e * (long / 2 + 0.06), 0.1, 1, 0.1, up - 0.2, { colour: 0x2b2e33, look: 'metal' })), ...[1].map((e): Prop => ({ shape: 'heap', x: x - e * (gap / 2 + 1.3), y: y + e * (long / 2 + 1), w: 1.8, d: 1.6, h: 0.6, colour: 0x2f2c2b, look: 'sand' }))
     ],
     cover: { rect: [x - wide / 2, y - long / 2, x + wide / 2, y + long / 2], clearance: up, props: [box(x, y, up, gap + 0.04, long, high - up, brick), ...[-1, 1].map((e) => box(x, y + e * (long / 2 + 0.05), up, gap + 0.8, 0.2, 0.3, { colour: 0x8b8f93, look: 'concrete' }))] }
   };

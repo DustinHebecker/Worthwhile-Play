@@ -14,8 +14,8 @@ const tube = (x: number, y: number, z: number, w: number, h: number, more: Look)
 export function bathtub(x: number, y: number, w: number, d: number, up: number, rim: number): { readonly feet: readonly Prop[]; readonly cover: Cover } {
   return {
     feet: [-1, 1].flatMap((a) => [-1, 1].flatMap((s): Prop[] => {
-      const [fx, fy] = [x + a * w * 0.3, y + s * d * 0.3];
-      return [{ shape: 'sphere', x: fx, y: fy, z: 0, w: 0.9, d: 0.9, h: 0.8, ...BRASS }, beam([fx, fy, 0.5], [x + a * w * 0.33, y + s * d * 0.34, up + 0.35], 0.5, 0.5, BRASS)];
+      const [fx, fy] = [x + a * w * 0.3, y + s * d * 0.37];
+      return [{ shape: 'sphere', x: fx, y: fy, z: 0, w: 0.9, d: 0.9, h: 0.8, ...BRASS }, beam([fx, fy, 0.5], [x + a * w * 0.33, y + s * d * 0.39, up + 0.35], 0.5, 0.5, BRASS)];
     })),
     cover: {
       rect: [x - w / 2, y - d / 2, x + w / 2, y + d / 2],
