@@ -186,15 +186,39 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 ## 13. Feedback of the owner, not worked on yet
 
-The owner asked to change nothing until the next feedback comes, and to keep this until then.
+**Nothing of this may be built before 2027-01-12, 20:50 (Europe/Berlin).** The owner set that date, also for all further feedback that comes until then. Until then feedback is only noted here.
 
 2027-01-02, quoted:
 
 > Ergänze noch eine Option für konstanten Wind, nicht nur böen. / Mission 1 getestet und für gut befunden. / Die anderen stehen noch aus.
 
-- [ ] **Steady wind** as a choice, beside the gusts.
-  Today: every place has a light wind of its own with small gusts; "gusts" makes it stronger and adds shoves (`src/weather.ts`, `airAt`). There is no stronger wind without shoves.
-  To settle when it is built: a weather of its own or a setting beside the weather, its strength, and whether its direction can be chosen.
-- [x] Mission 1: tested by the owner and found good. Leave it as it is.
-- [ ] Missions 2 to 34: not tested by the owner yet.
-- [ ] Open question to the owner: keep the longer time (1.6 times) after two missed limits?
+2027-01-02, later, quoted:
+
+> Ich hab die Missionen gemacht, ich find sie gut. Hier ein paar Anmerkungen. / Beim abholen der Samen ist nicht klar warum dafür eine Drohne benötigt wird, warum die Samen nicht oben aus einer der Palmen ernten lassen? / Einige der Missionen sind sehr leicht, hier könnte man durchaus noch etwas steigern, z.b. das Radio muss auf ein fahrendes Schiff. Das erfordert viel mehr Feingefühl als nur hin und her fliegen. / Das Feuerwerk an der Burg hätte ich gerne gesehen bevor die Mission endet. / Ich fände es weiter gut wenn jedes fluggerät einmal verwendet wird. Der Nurflügler oder das Kunstflugzeug könnte z.b. für eine Show sein. Man könnte auch einen Werbebanner in einer vorgegebenen Form Hintern Flugzeug herziehen lassen müssen. / Gerne mehr Missionen mit Wind, präzisions Landungen/flügen an engen stellen. / Setze Feedback in neuen Missionen um, lasse die alten so wie sie sind, ausgenommen die welche ich explizit genannt habe. / Für alles gilt aber, setze heute nichts mehr um. Setze das Feedback erst am 12.1.2027 ab 20:50 um. Das gilt auch für weiteres Feedback das ich dir bis dahin gebe.
+
+**Existing missions he named, to be changed**
+
+- [ ] 21 `seeds`: harvest the seeds from the top of a palm, so that it is clear why a drone is needed (today two parcels stand on the ground).
+- [ ] 33 `fireworks`: the fireworks are to be seen before the mission ends (today it ends at the last battery).
+- [ ] 31 `storm`: the radio goes onto a moving ship. He gives it as an example of how to make missions harder; read as: this mission may be changed. The alternative is a new mission with a moving ship, leaving 31 alone.
+
+**New missions**
+
+- [ ] Every aircraft is used at least once. Not in any mission yet: `aerobat`, `glider`, `wing`, `seaplane`, `stealth`, `twinjet`, `jumbo`, `liftjet`, `tiltrotor`, `tailsitter`.
+- [ ] A show with the flying wing or the aerobatic plane.
+- [ ] Tow an advertising banner along a given shape.
+- [ ] More missions with wind, landings with precision, flights through narrow places.
+- [ ] Harder ones than most of today's: setting down on something that moves needs a fine touch.
+
+**Everywhere**
+
+- [ ] Steady wind as a choice beside the gusts. Today every place has a light wind of its own with small gusts; "gusts" makes it stronger and adds shoves (`src/weather.ts`, `airAt`). There is no stronger wind without shoves. To settle: own setting or a weather, strength, direction.
+
+**Stays as it is**: all other missions. He has flown them and likes them.
+
+**To mind**
+
+- Missions 21, 31 and 33 are published: a flight saved in one of them has to load, or begin anew in a clean way, if their steps change (state version).
+- New missions go after 34, so nobody's progress is lost; the finale is then no longer the last one, and the text for "all done" must fit.
+- New for the engine: a ring that moves with a ship, a load that lies on a moving deck, a banner in tow, figures as a step.
+- Open question to the owner: keep the longer time (1.6 times) after two missed limits?
