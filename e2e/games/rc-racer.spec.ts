@@ -165,7 +165,7 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
     page,
     async (p) => {
       await raceStarts(p);
-      // Auto-throttle carries the car over the first row of pads, a little left of the centre line.
+      // In the garden a car nobody steers rolls over the first row of pads, 3 s after the start. (In the kids' room only after 17 s.)
       await expect(id(p, 'hud-booster')).toBeVisible(SLOW);
       await expect(id(p, 'hud-booster').locator('strong')).toHaveText(/^(Turbo|Rocket|Oil|Spring)$/);
       // What it does stands beside its name.
@@ -181,7 +181,7 @@ test('rc-racer: driving over a booster pad shows the booster, Space uses it, and
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'easy', mode: 'race', opponents: 1, boosters: 'fixed', car: 'buggy', laps: 3, autoThrottle: true }
+    { track: 'garden-6', difficulty: 'easy', mode: 'race', opponents: 1, boosters: 'fixed', car: 'buggy', laps: 3, autoThrottle: true }
   );
   const s = await saved(page);
   expect(s.pickups).toBe('fixed');
