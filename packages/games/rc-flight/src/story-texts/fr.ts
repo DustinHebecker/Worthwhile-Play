@@ -8,7 +8,7 @@ export const fr: StoryTexts = {
     open: 'ouverte',
     locked: 'verrouillée',
     progress: '{n} missions accomplies sur {count}',
-    unlock: 'Chaque mission s’ouvre quand la précédente est accomplie. D’autres missions suivront.',
+    unlock: 'Chaque mission s’ouvre quand la précédente est accomplie.',
     planes: 'Appareil pour cette mission',
     limit: 'Temps limite\u00a0: {time}',
     limitEased: 'Temps limite\u00a0: {time}, plus qu’au début',
@@ -16,6 +16,7 @@ export const fr: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'encore {time}',
     reach: 'Entre dans la colonne de lumière.',
+    low: 'Traverse la colonne de lumière à moins de {away}\u00a0m de haut.',
     land: 'Pose-toi dans l’anneau et reste immobile.',
     takeWinch: 'Reste en vol stationnaire au-dessus de la charge, «\u00a0{rope}\u00a0», puis «\u00a0{take}\u00a0».',
     takeClamp: 'Descends lentement juste au-dessus de la charge, puis «\u00a0{take}\u00a0».',
@@ -34,6 +35,7 @@ export const fr: StoryTexts = {
     astray: 'C’était à côté de l’anneau. Tu reçois tout de suite une nouvelle charge.',
     film: 'Garde le nez sur la cible\u00a0: {percent}\u00a0%',
     fill: 'Reste juste au-dessus de l’eau jusqu’à ce que le réservoir soit plein.',
+    follow: 'Reste à moins de {away}\u00a0m, nez vers la cible\u00a0: {percent}\u00a0%',
     skim: 'Vole bas au-dessus de l’eau jusqu’à ce que le réservoir soit plein.',
     pour: 'Au-dessus du feu\u00a0: «\u00a0{pour}\u00a0».',
     parts: '{n} sur {count} faits',
@@ -43,7 +45,7 @@ export const fr: StoryTexts = {
     lateAbout: 'Rien n’est perdu. Réessaie aussi souvent que tu veux.',
     lateEased: 'Rien n’est perdu. La prochaine fois, tu auras plus de temps.',
     next: 'Mission suivante\u00a0: {name}',
-    all: 'C’étaient toutes les missions pour l’instant. D’autres suivront.',
+    all: 'C’étaient toutes les missions. Tu peux refaire chacune d’elles.',
     unsaved: 'Ta progression n’a pas pu être enregistrée sur cet appareil.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const fr: StoryTexts = {
       title: 'Trois étages plus haut',
       brief: 'On équipe un mât radio\u00a0: une caisse pour le premier étage, une pour le deuxième, une lampe pour le sommet. Ton hélicoptère grue a le treuil dans son châssis. Le vent souffle en rafales, alors prends ton temps.',
       done: 'La lampe est allumée. La nuit, on la verra jusqu’au village.'
+    },
+    pharmacy: {
+      title: 'Pharmacie de garde',
+      brief: 'Il fait nuit dans la petite ville, et trois personnes ont besoin de leurs médicaments. Chacune a un balcon. Pose un petit paquet sur chacun des trois, aussi doucement que possible.',
+      done: 'Trois lumières s’éteignent de nouveau. Dormez bien et bon rétablissement.'
+    },
+    rooffire: {
+      title: 'Le feu sur le toit',
+      brief: 'Le toit du vieil entrepôt brûle à deux endroits. Il n’y a personne à l’intérieur. Remplis le réservoir à l’étang du parc et éteins les deux avant qu’ils ne se rejoignent. Tu as cinq minutes.',
+      done: 'Les deux sont éteints, et le toit a tenu. Les pompiers saluent avec leur échelle.'
+    },
+    parade: {
+      title: 'Images en direct',
+      brief: 'Le défilé répète, et la chaîne locale veut le montrer. D’abord une image de l’horloge de la mairie, puis reste avec le soleil du premier char et avec le dragon du dernier.',
+      done: 'Le dragon a fait signe. C’est du moins ce qu’on a cru voir à l’écran.'
+    },
+    storm: {
+      title: 'Avis de tempête',
+      brief: 'Une tempête approche, et la radio du phare est en panne. Regarde d’abord la baie\u00a0: tous les bateaux sont-ils rentrés\u00a0? Apporte ensuite la nouvelle radio, et atterris sur le pré avant que les rafales ne deviennent trop fortes.',
+      done: 'Tous les bateaux sont au port, et on entend de nouveau le phare. Maintenant, ça peut souffler.'
+    },
+    power: {
+      title: 'Du courant pour l’hôpital',
+      brief: 'L’hôpital a besoin d’un deuxième groupe électrogène, et la route est trop étroite. Largue-le depuis le gros-porteur au-dessus du stade. De là, l’hélicoptère-grue le porte sur le toit.',
+      done: 'La lumière vacille une fois et reste allumée. C’était la charge la plus lourde jusqu’ici.'
+    },
+    fireworks: {
+      title: 'Feu d’artifice sur le château',
+      brief: 'Six batteries de feux d’artifice entourent le château, et ton drone de course porte l’allumeur. Passe bas au-dessus de chacune, l’une après l’autre. Il n’y a personne à proximité, et tu as trois minutes.',
+      done: 'On l’a vu dans trois vallées. On recommence l’an prochain, disent-ils.'
+    },
+    finale: {
+      title: 'La longue journée',
+      brief: 'La ville est en fête, et on a besoin de toi partout\u00a0: un colis pour le stade, de l’herbe sèche qui brûle en bordure de la ville, des images du défilé. Le soir, il reste une chose à apporter sur la place.',
+      done: 'Dans le colis, il y avait la clé de la ville. Elle est pour toi\u00a0: merci pour chacun de tes vols.'
     }
   }
 };

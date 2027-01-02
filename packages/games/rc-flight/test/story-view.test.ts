@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameInstance, GameLibrary } from '@wp/game-core';
 import { createTestContext, createTestLibrary } from '@wp/testing';
 import game from '../src/index';
-import { MISSION_IDS, missionOf, type MissionId } from '../src/missions';
+import { crewOf, MISSION_IDS, missionOf, type MissionId } from '../src/missions';
 import type { FlightRenderer, Scenery } from '../src/render3d';
 import { newFlight, type FlightState } from '../src/rules';
 import { storyTexts } from '../src/story-texts';
@@ -50,7 +50,8 @@ const endOf = (m: Mounted, id: MissionId, how: 'won' | 'late') => {
     const to = brought.find((b) => b.i === k);
     return how === 'won' && to ? { ...i, at: 'rest' as const, p: to.p } : i;
   });
-  m.instance.restore({ ...s, phase: 'flying', items, hoist: how === 'won' ? { ...s.hoist, held: -1 } : s.hoist, body: { ...s.body, p: [0, 0, 60], v: [11, 0, 0] }, clock: how === 'late' ? missionOf(id).limit! * 60 * (s.story!.ease ? 1.6 : 1) : 900, tick: 900, story: { ...s.story!, step: how === 'won' ? last : 0 } });
+  const crew = how === 'won' ? crewOf(missionOf(id), last) : undefined;
+  m.instance.restore({ ...s, plane: crew?.plane ?? s.plane, phase: 'flying', items, hoist: how === 'won' ? { ...s.hoist, held: -1 } : s.hoist, body: { ...s.body, p: [0, 0, 60], v: [11, 0, 0] }, clock: how === 'late' ? missionOf(id).limit! * 60 * (s.story!.ease ? 1.6 : 1) : 900, tick: 900, story: { ...s.story!, step: how === 'won' ? last : 0 } });
   m.q('continue-flight')!.click();
   m.frames(Math.ceil(RESUME_SECONDS * 60) + 120);
 };
@@ -271,12 +272,23 @@ describe('the end of a mission', () => {
     endOf(m, 'parcel', 'won');
     await vi.waitFor(() => expect(m.q('overlay')!.textContent).toContain('could not be saved'));
   });
+  it('the page says that the story is complete once every mission is done', async () => {
+    for (const [ids, told] of [[MISSION_IDS.slice(0, -1), 'Each mission opens'], [MISSION_IDS, 'Those were all the missions']] as const) {
+      const { library } = createTestLibrary('rc-flight');
+      await doneIn(library, ids);
+      const m = mount(library);
+      m.instance.newGame({ seed: 4 });
+      await missionPage(m);
+      await vi.waitFor(() => expect(m.q('story-progress')!.textContent).toContain(`${ids.length} of ${MISSION_IDS.length}`));
+      expect(m.q('story-progress')!.textContent).toContain(told);
+    }
+  });
   it('after the last mission there is no button to a next one', async () => {
     const { library } = createTestLibrary('rc-flight');
     await doneIn(library, MISSION_IDS.slice(0, -1));
     const m = mount(library);
     endOf(m, MISSION_IDS[MISSION_IDS.length - 1]!, 'won');
-    await vi.waitFor(() => expect(m.q('overlay')!.textContent).toContain('These were all missions so far'));
+    await vi.waitFor(() => expect(m.q('overlay')!.textContent).toContain('Those were all the missions'));
     expect(m.q('next-mission')).toBeNull();
   });
 });

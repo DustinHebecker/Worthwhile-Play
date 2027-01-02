@@ -44,7 +44,7 @@ describe('in reach', () => {
     expect(withinReach(heli, body([0, 0, roof + 0.5]), false, hook([0, 0, 99]), [on('tank')])).toBe(-1);
   });
   it('by strength: every aircraft as the design says', () => {
-    expect(Object.fromEntries(PLANE_IDS.filter((id) => liftOfPlane(planeOf(id)) > 1).map((id) => [id, liftOfPlane(planeOf(id))]))).toEqual({ hauler: 3, heli: 2, coax: 2, tandem: 3, synchro: 3, seacopter: 3, firecopter: 2, crane: 4 });
+    expect(Object.fromEntries(PLANE_IDS.filter((id) => liftOfPlane(planeOf(id)) > 1).map((id) => [id, liftOfPlane(planeOf(id))]))).toEqual({ hauler: 3, freighter: 4, heli: 2, coax: 2, tandem: 3, synchro: 3, seacopter: 3, firecopter: 2, crane: 4 });
     expect([worksAs(planeOf('crane'), 'winch'), worksAs(planeOf('crane'), 'tank'), worksAs(planeOf('crane'), null), worksAs(heli, null)]).toEqual(['winch', 'none', 'none', 'winch']);
     expect([ropeWanted(heli, { down: true }, null), ropeWanted(heli, { down: false }, null), ropeWanted(planeOf('firecopter'), { down: true }, null), ropeWanted(planeOf('crane'), { down: true }, 'tank'), ropeWanted(planeOf('camdrone'), { down: true }, null)]).toEqual([ROPE_OUT, ROPE_IN, 2.5, 2.5, 0.16]);
   });

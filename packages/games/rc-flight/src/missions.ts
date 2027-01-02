@@ -16,6 +16,7 @@ import { halls } from './places/halls';
 import { palmhouse } from './places/palmhouse';
 import { port, SHIP, YARD } from './places/port';
 import { BASIN, ground as quarryAt, quarry } from './places/quarry';
+import { BALCONIES, FIELD, PAD, STORE, town } from './places/town';
 import { winter } from './places/winter';
 import type { PlaneId } from './planes';
 import type { Time, Weather } from './weather';
@@ -31,8 +32,13 @@ export interface Crew {
   readonly plane: PlaneId;
   readonly p: Vec3;
   readonly h: number;
+  /** The module in the crane helicopter's frame. */
+  readonly pod?: number;
+  /** It takes over the load that the aircraft before it brought along; else nobody before it has that aboard. */
+  readonly handed?: true;
 }
-export type Step = { readonly by?: Crew } & (
+/** `weather`: it changes when this step begins, and stays so. `spark`: fireworks go up once it is done. */
+export type Step = { readonly by?: Crew; readonly weather?: Weather; readonly spark?: true } & (
   /** Be in the zone, not higher above it than `high`, for `hold` seconds. */
   | { readonly do: 'reach'; readonly zone: Zone; readonly high?: number; readonly hold?: number }
   | { readonly do: 'land'; readonly zone: Zone }
@@ -41,6 +47,8 @@ export type Step = { readonly by?: Crew } & (
   | { readonly do: 'bring'; readonly items: readonly number[]; readonly zone: Zone; readonly aboard?: true }
   /** From inside the zone look at the goal, or at something that moves, for so many seconds altogether. */
   | { readonly do: 'film'; readonly zone: Zone; readonly goal: Vec3 | string; readonly seconds: number }
+  /** Stay near something that moves and look at it, for so many seconds altogether. */
+  | { readonly do: 'follow'; readonly goal: string; readonly near: number; readonly seconds: number }
   | { readonly do: 'fill' }
   | { readonly do: 'pour'; readonly fires: readonly number[] }
   /** Through all gates of the mission's place, one after the other. */
@@ -101,6 +109,12 @@ const foam = ([x, y, z]: Vec3): Thing[] =>
 const beacon = ([x, y, z]: Vec3, high: number): Thing[] => [
   { look: 'metal', colour: 0x8d979d, solid: { kind: 'bar', a: [x, y, z], b: [x, y, z + high], r: 0.1 } },
   { look: 'glow', colour: 0xffd98a, solid: { kind: 'ball', at: [x, y, z + high + 0.35], r: 0.4 } }
+];
+/** A battery of fireworks: a low box with nine tubes, a small lamp beside it. */
+const battery = ([x, y, z]: Vec3): Thing[] => [
+  { look: 'boards', colour: 0xb0503c, solid: { kind: 'box', at: [x, y, z + 0.2], half: [0.7, 0.7, 0.2] } },
+  ...Array.from({ length: 9 }, (_, k): Thing => ({ look: 'plain', colour: k % 2 ? 0xe3ae2c : 0xf2ece0, soft: true, solid: { kind: 'bar', a: [x - 0.4 + (k % 3) * 0.4, y - 0.4 + Math.floor(k / 3) * 0.4, z + 0.4], b: [x - 0.4 + (k % 3) * 0.4, y - 0.4 + Math.floor(k / 3) * 0.4, z + 0.8], r: 0.12 } })),
+  { look: 'glow', colour: 0xffb347, soft: true, solid: { kind: 'ball', at: [x + 1, y, z + 0.25], r: 0.14 } }
 ];
 const [E, W] = [0, Math.PI];
 
@@ -231,7 +245,7 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
     place: carrier, time: 'day', weather: 'clear', planes: ['flyingboat'], items: aboard(carrier, 'parcel'), fires: [], start: { p: [150, 96, 24], h: W },
     steps: [
       { do: 'land', zone: { p: [-88, 92, 0], r: 34 } },
-      { do: 'bring', items: [0], zone: { p: [-36, 0, TARGET[2]], r: 4 }, aboard: true, by: { plane: 'seacopter', p: [PLATFORM.x + 12, PLATFORM.y - 8, PLATFORM.deck + 4], h: -0.8 } }
+      { do: 'bring', items: [0], zone: { p: [-36, 0, TARGET[2]], r: 4 }, aboard: true, by: { plane: 'seacopter', p: [PLATFORM.x + 12, PLATFORM.y - 8, PLATFORM.deck + 4], h: -0.8, handed: true } }
     ]
   }),
   seeds: () => ({
@@ -274,14 +288,59 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
     const from = near(quarry, 134, -8, 3);
     const items = [stands('winch', near(quarry, 138, -6, 1)), ...(['crate', 'crate', 'lamp'] as const).map((kind, k) => stands(kind, near(quarry, from[0] - 4, from[1] + k * 2.4 - 2, 0.8)))];
     return { place, time: 'day', weather: 'gusts', planes: ['crane'], items, fires: [], pod: 0, steps: floors.map((p, k) => ({ do: 'bring', items: [k + 1], zone: { p, r: 1.7 } })) };
+  },
+  pharmacy: () => ({
+    place: town, time: 'night', weather: 'clear', planes: ['camdrone', 'heli'], items: aboard(town, 'medicine', 3), fires: [],
+    steps: BALCONIES.map((p, i) => ({ do: 'bring', items: [i], zone: { p, r: 2 }, aboard: true }))
+  }),
+  rooffire: () => ({
+    place: town, time: 'dusk', weather: 'clear', planes: ['firecopter', 'crane'], items: aboard(town, 'tank'), pod: 0, limit: 300,
+    fires: [0.3, 0.72].map((k) => ({ p: [STORE.x[0] + k * (STORE.x[1] - STORE.x[0]), -72, STORE.high], r: 5.2 })),
+    steps: [{ do: 'fill' }, { do: 'pour', fires: [0, 1] }]
+  }),
+  parade: () => ({
+    place: town, time: 'day', weather: 'clear', planes: ['camdrone'], items: [], fires: [],
+    steps: [{ do: 'film', zone: { p: near(town, 0, -14, 4), r: 9 }, goal: [0, 27.6, 23], seconds: 4 }, { do: 'follow', goal: 'cart-0', near: 26, seconds: 12 }, { do: 'follow', goal: 'cart-2', near: 26, seconds: 12 }]
+  }),
+  storm: () => ({
+    place: cliff, time: 'dusk', weather: 'cloudy', planes: ['seacopter'], items: aboard(cliff, 'parcel'), fires: [],
+    steps: [{ do: 'reach', zone: { p: [-10, -84, 0], r: 16 } }, { do: 'bring', items: [0], zone: { p: near(cliff, 92, 8, 3), r: 3 }, aboard: true, weather: 'rain' }, { do: 'land', zone: { p: near(cliff, -30, 50, 3), r: 7 }, weather: 'gusts' }]
+  }),
+  power: () => {
+    const field: Vec3 = [FIELD.x, FIELD.y, 0];
+    return {
+      place: town, time: 'dusk', weather: 'clear', planes: ['freighter'], items: [...aboard(town, 'generator'), ...aboard(town, 'winch')], fires: [], start: { p: [-164, 98, 26], h: E },
+      steps: [{ do: 'reach', zone: { p: [-20, 96, 0], r: 20 } }, { do: 'bring', items: [0], zone: { p: field, r: 19 }, aboard: true }, { do: 'take', item: 0, by: { plane: 'crane', p: [FIELD.x + 24, FIELD.y - 30, 7], h: 2 , pod: 1 } }, { do: 'bring', items: [0], zone: { p: PAD, r: 4.5 } }]
+    };
+  },
+  fireworks: () => {
+    const sites = [[-150, -24], [-118, 46], [-40, 96], [40, 84], [104, 30], [96, -40]].map(([x, y]) => near(castle, x!, y!, 2.5));
+    return {
+      place: withThings(castle, sites.flatMap(battery)), time: 'night', weather: 'clear', planes: ['racedrone'], items: [], fires: [], limit: 180,
+      steps: sites.map((p) => ({ do: 'reach', zone: { p, r: 4.5 }, high: 9, spark: true }))
+    };
+  },
+  finale: () => {
+    const meadow = near(town, -130, -24, 3.5);
+    return {
+      place: town, time: 'dusk', weather: 'clear', planes: ['trainer'], items: aboard(town, 'parcel', 2), fires: [{ p: meadow, r: 7 }],
+      steps: [
+        { do: 'bring', items: [0], zone: { p: [FIELD.x, FIELD.y, 0], r: 17 }, aboard: true },
+        { do: 'fill', by: { plane: 'firecopter', p: [-110, -36, 6], h: -0.4 } }, { do: 'pour', fires: [0] },
+        { do: 'follow', goal: 'cart-1', near: 26, seconds: 10, by: { plane: 'camdrone', p: [0, -14, 6], h: 0 } },
+        { do: 'bring', items: [1], zone: { p: near(town, 0, 14, 3), r: 2.6 }, aboard: true, by: { plane: 'heli', p: [0, -54, 14], h: E + Math.PI / 2 }, spark: true }
+      ]
+    };
   }
 };
 /** In the order in which they open. */
-export const MISSION_IDS = ['parcel', 'pizza', 'fetch', 'photo', 'medicine', 'bulb', 'cargo', 'drill', 'mail', 'show', 'buoy', 'baskets', 'snow', 'modules', 'walkway', 'cavern', 'crash', 'roof', 'smoke', 'relay', 'seeds', 'express', 'fog', 'charge', 'relic', 'supplies', 'mast'] as const;
+export const MISSION_IDS = ['parcel', 'pizza', 'fetch', 'photo', 'medicine', 'bulb', 'cargo', 'drill', 'mail', 'show', 'buoy', 'baskets', 'snow', 'modules', 'walkway', 'cavern', 'crash', 'roof', 'smoke', 'relay', 'seeds', 'express', 'fog', 'charge', 'relic', 'supplies', 'mast', 'pharmacy', 'rooffire', 'parade', 'storm', 'power', 'fireworks', 'finale'] as const;
 export type MissionId = (typeof MISSION_IDS)[number];
 const made = Object.fromEntries(MISSION_IDS.map((id) => [id, once((): Mission => ({ id, ...build[id]!() }))])) as Readonly<Record<MissionId, () => Mission>>;
 /** Who flies a step, if not the aircraft that was chosen; and the same with its start. */
 export const crewOf = (m: Mission, step: number): Crew | undefined => m.steps.slice(0, step + 1).findLast((s) => s.by)?.by;
+/** The weather of a step. */
+export const weatherIn = (m: Mission, step: number): Weather => m.steps.slice(0, step + 1).findLast((s) => s.weather)?.weather ?? m.weather;
 /** Worked out when it is first asked for. */
 export const missionOf = (id: MissionId): Mission => made[id]();
 /** Its number in the list, from 1. */

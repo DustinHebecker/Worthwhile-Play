@@ -29,7 +29,7 @@ const landing = (plane: PlaneId, assist: Assist, legs: Partial<Legs>): FlightSta
 
 describe('the legs', () => {
   it('belong to aircraft that have them in life: jets, passenger aircraft, the amphibian, the tilt-rotor', () => {
-    expect(MOVING).toEqual(['stealth', 'twinjet', 'jumbo', 'hauler', 'scooper', 'liftjet', 'tiltrotor']);
+    expect(MOVING).toEqual(['stealth', 'twinjet', 'jumbo', 'hauler', 'freighter', 'scooper', 'liftjet', 'tiltrotor']);
     const l = { gear: true, self: true, wheels: 1 };
     expect(gearAfter(l, planeOf('trainer'), now)).toBe(l);
     expect(onBelly(up, planeOf('trainer'))).toBe(false);

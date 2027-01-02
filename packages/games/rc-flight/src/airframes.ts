@@ -162,6 +162,23 @@ export const AIRFRAMES: Readonly<Record<FrameId, Airframe>> = {
     props: [{ at: [0.33, 0.1, 0.29], r: 0.125, blades: 8 }, { at: [0.265, 0.088, 0.55], r: 0.125, blades: 8 }],
     windows: [[-0.1, 0.3, 0.03, 0.112]], wheels: [[0.56, 0], [0.06, 0.13], [-0.08, 0.13]]
   },
+  // The giant among the carriers: a hump over the cockpit, four large jets under a swept wing, the tail like a T.
+  freighter: {
+    body: [
+      { x: -1.0, lo: 0.08, hi: 0.12, half: 0.02 }, { x: -0.68, lo: 0.0, hi: 0.13, half: 0.07, p: 2.4 }, { x: -0.38, lo: -0.11, hi: 0.13, half: 0.11, p: 2.8 }, { x: 0.3, lo: -0.125, hi: 0.13, half: 0.116, p: 2.8 },
+      { x: 0.56, lo: -0.122, hi: 0.168, half: 0.112, p: 2.5 }, { x: 0.78, lo: -0.1, hi: 0.13, half: 0.09, p: 2.3 }, { x: 0.93, lo: -0.06, hi: 0.03, half: 0.055 }, { x: 1.0, lo: -0.03, hi: -0.005, half: 0.02 }
+    ],
+    bodyColour: 'paint',
+    belly: [{ x: -0.37, lo: -0.114, hi: -0.055, half: 0.111, p: 2.8 }, { x: 0.3, lo: -0.129, hi: -0.065, half: 0.118, p: 2.8 }, { x: 0.56, lo: -0.126, hi: -0.065, half: 0.113, p: 2.5 }, { x: 0.78, lo: -0.104, hi: -0.055, half: 0.091, p: 2.3 }],
+    glass: [{ x: 0.66, lo: 0.1, hi: 0.16, half: 0.078 }, { x: 0.74, lo: 0.08, hi: 0.142, half: 0.074 }, { x: 0.8, lo: 0.07, hi: 0.11, half: 0.062 }],
+    surfaces: [
+      { at: [0.34, 0.135, 0], to: [-0.44, -0.035, 0.98], root: 0.5, tip: 0.13, thick: 0.1, colour: 'grey', flap: { from: 0.58, to: 0.94, share: 0.26, by: 'roll' } },
+      { at: [-0.9, 0.44, 0.005], to: [-0.17, -0.01, 0.34], root: 0.22, tip: 0.1, thick: 0.09, colour: 'grey', flap: { from: 0.05, to: 0.95, share: 0.34, by: 'pitch' } },
+      { at: [-0.62, 0.12, 0], to: [-0.28, 0.32, 0], root: 0.36, tip: 0.22, thick: 0.1, colour: 'paint', single: true, flap: { from: 0.1, to: 0.92, share: 0.3, by: 'yaw' } }
+    ],
+    pods: [{ at: [0.2, 0.01, 0.34], ribs: nacelle(0.056, 0.23), colour: 'light', jet: true }, { at: [0.06, 0, 0.6], ribs: nacelle(0.054, 0.22), colour: 'light', jet: true }, { at: [0, -0.095, 0.118], ribs: spindle(0.045, 0.5), colour: 'paint' }],
+    props: [], windows: [[0.36, 0.6, 0.105, 0.1]], wheels: [[0.72, 0], [0.1, 0.14], [-0.02, 0.14], [-0.14, 0.14]]
+  },
   // Boat hull, high straight wing with two propellers, tail set high: skims water and fills its tanks.
   scooper: {
     body: [

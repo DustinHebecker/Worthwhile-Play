@@ -161,7 +161,20 @@ Differences to the table in 6: the pizza goes to two terraces, the parcels of mi
 - **The view with a load on its rope** goes up past what stands behind the aircraft instead of moving up to it; load and ring keep their place in the picture (`src/chase.ts`, tested at the goal of every winch mission from 16 sides).
 - **Mission 27**: three floors on a mast instead of a mast built of parts: loads do not stand on each other.
 
-## 11. Steps of work
+## 11. As built: town, heavy transport, missions 28 to 34 (step 5)
+
+- **Town** (`src/places/town.ts`): a market square with a town hall one flies through below its clock, four rows of old houses, hospital with a roof to land on and a glass bridge to fly below, fire station, warehouse, church, stadium and a park with a pond.
+  15 gates, offered in every mode. Early on a holiday: the streets are empty but for three carts that practise for the parade.
+- **Heavy transport** (`freighter`, WPF 520, after the C-5): high wing, four jets, T-tail, the largest hold (weight 4). It flies every course it is offered on; far-sighted flying and wide bends are its character.
+- **Follow** (`follow`): stay near something that moves and keep the nose on it. Seconds add up, nothing is lost by looking away. A frame marks the goal.
+- **Weather that changes** during a mission: a step may name its weather, which then stays. The saved flight is checked against it.
+- **Fireworks** (`src/gfx/fireworks.ts`, only drawn): a step may set off a battery when it is done. Seven bursts in turn, one slow one with reduced motion; no flashes of the whole picture.
+- **A low pillar** says how low: the text names the height where a pillar ends below 12 m or the aircraft is above its end.
+- **Against the plan**: mission 28 is for three balconies with a packet each; mission 30 films the clock and follows two carts instead of runners; mission 32 drops the generator over the stadium; mission 34 hands over three times.
+- **What it is about**: nobody is inside the burning warehouse, nobody near the fireworks. The brigade, the town and the station are invented.
+- The page says "each mission opens when the one before it is done" without announcing more: all 34 are there.
+
+## 12. Steps of work
 
 1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
 2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.

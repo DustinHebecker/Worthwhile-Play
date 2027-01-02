@@ -8,7 +8,7 @@ export const tr: StoryTexts = {
     open: 'açık',
     locked: 'kilitli',
     progress: '{count} görevden {n} tanesi tamamlandı',
-    unlock: 'Her görev, bir önceki tamamlanınca açılır. Yeni görevler gelecek.',
+    unlock: 'Her görev, bir önceki tamamlanınca açılır.',
     planes: 'Bu görev için hava aracı',
     limit: 'Süre sınırı: {time}',
     limitEased: 'Süre sınırı: {time}, baştakinden fazla',
@@ -16,6 +16,7 @@ export const tr: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'kalan {time}',
     reach: 'Işık sütununun içine uç.',
+    low: 'Işık sütunundan {away}\u00a0m’den alçakta geç.',
     land: 'Halkanın içine in ve dur.',
     takeWinch: 'Yükün üzerinde asılı kal, “{rope}”, sonra “{take}”.',
     takeClamp: 'Yükün tam üzerinde yavaşça alçal, sonra “{take}”.',
@@ -34,6 +35,7 @@ export const tr: StoryTexts = {
     astray: 'Halkanın dışına düştü. Hemen yeni bir yük alıyorsun.',
     film: 'Burnu hedefte tut: %{percent}',
     fill: 'Depo dolana kadar suyun hemen üzerinde asılı kal.',
+    follow: 'En fazla {away}\u00a0m uzakta kal, burnun ona dönük olsun: %{percent}',
     skim: 'Depo dolana kadar suyun üzerinde alçaktan uç.',
     pour: 'Ateşin üzerinde: “{pour}”.',
     parts: '{count} taneden {n} tamam',
@@ -43,7 +45,7 @@ export const tr: StoryTexts = {
     lateAbout: 'Hiçbir şey kaybolmadı. İstediğin kadar dene.',
     lateEased: 'Hiçbir şey kaybolmadı. Bir dahaki sefere daha çok süren olacak.',
     next: 'Sıradaki görev: {name}',
-    all: 'Şimdilik görevlerin hepsi bu kadar. Yenileri gelecek.',
+    all: 'Görevlerin hepsi bu kadardı. Her birini yeniden uçabilirsin.',
     unsaved: 'İlerlemen bu cihaza kaydedilemedi.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const tr: StoryTexts = {
       title: 'Üç kat yukarı',
       brief: 'Bir telsiz direği donatılıyor: ilk kata bir sandık, ikinciye bir sandık, tepeye bir lamba. Vinç helikopterinin çerçevesinde halat vinci takılı. Rüzgâr sert esiyor, acele etme.',
       done: 'Lamba yanıyor. Gece köyden bile görülecek.'
+    },
+    pharmacy: {
+      title: 'Nöbetçi eczane',
+      brief: 'Kasabada gece oldu ve üç kişinin ilacına ihtiyacı var. Her birinin bir balkonu var. Üç balkonun her birine, olabildiğince sessizce birer paket bırak.',
+      done: 'Üç ışık yeniden söndü. İyi uykular ve geçmiş olsun.'
+    },
+    rooffire: {
+      title: 'Çatıda yangın',
+      brief: 'Eski deponun çatısı iki yerden yanıyor. İçeride kimse yok. Depoyu parktaki gölette doldur ve ikisini birleşmeden söndür. Beş dakikan var.',
+      done: 'İkisi de söndü, çatı da dayandı. İtfaiye merdiveniyle selam veriyor.'
+    },
+    parade: {
+      title: 'Canlı görüntüler',
+      brief: 'Geçit alayı prova yapıyor ve yerel kanal onu göstermek istiyor. Önce belediye binasının saatini görüntüle, sonra ilk arabadaki güneşin ve son arabadaki ejderhanın yanında kal.',
+      done: 'Ejderha el salladı. En azından ekranda öyle görünüyordu.'
+    },
+    storm: {
+      title: 'Fırtına uyarısı',
+      brief: 'Fırtına yaklaşıyor ve deniz fenerindeki telsiz bozuldu. Önce koya bak: Bütün tekneler döndü mü? Sonra yeni telsizi götür ve rüzgâr darbeleri fazla güçlenmeden çayıra in.',
+      done: 'Bütün tekneler limanda, fenerin sesi de yeniden geliyor. Artık esebilir.'
+    },
+    power: {
+      title: 'Hastaneye elektrik',
+      brief: 'Hastanenin ikinci bir jeneratöre ihtiyacı var, ama yol onun için çok dar. Onu ağır nakliye uçağından stadyumun üzerine bırak. Oradan vinç helikopteri çatıya taşıyacak.',
+      done: 'Işık bir kez titredi ve yanık kaldı. Bu, şimdiye kadarki en ağır yüktü.'
+    },
+    fireworks: {
+      title: 'Kalenin üstünde havai fişek',
+      brief: 'Kalenin çevresinde altı havai fişek bataryası duruyor ve ateşleyiciyi yarış dronun taşıyor. Her birinin üzerinden sırayla alçaktan geç. Yakında kimse yok ve üç dakikan var.',
+      done: 'Üç vadiden görüldü. Seneye yine, diyorlar.'
+    },
+    finale: {
+      title: 'Uzun gün',
+      brief: 'Kasaba kutlama yapıyor ve sana her yerde ihtiyaç var: stadyuma bir paket, kasabanın kenarında yanan kuru otlar, geçit alayından görüntüler. Akşam meydana götürülecek bir şey daha var.',
+      done: 'Pakette kasabanın anahtarı vardı. O senin: Her bir uçuş için teşekkürler.'
     }
   }
 };

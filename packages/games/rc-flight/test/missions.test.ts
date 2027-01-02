@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carryOf, ITEMS, liftOfPlane } from '../src/cargo';
-import { MISSION_IDS, missionOf, near, numberOf } from '../src/missions';
+import { crewOf, MISSION_IDS, missionOf, near, numberOf } from '../src/missions';
 import { clearance, floorAt, overWater } from '../src/place';
 import { planeOf, planesAt } from '../src/planes';
 import { PLACES, type PlaceId } from '../src/rules';
@@ -16,14 +16,18 @@ describe.each(MISSION_IDS)('mission %s', (id) => {
     expect(m.planes.length).toBeGreaterThan(0);
     for (const p of m.planes) {
       expect(planesAt(place.id as PlaceId)).toContain(p);
-      const spec = planeOf(p);
-      for (const i of m.items) {
-        expect(carryOf(spec)).not.toBe('none');
-        expect(liftOfPlane(spec)).toBeGreaterThanOrEqual(ITEMS[i.kind].weight);
-      }
-      if (m.steps.some((s) => s.do === 'fill')) expect(spec.tank).toBe(true);
-      // Filming needs to stand still, fetching as well.
-      if (m.steps.some((s) => s.do === 'film' || s.do === 'take')) expect(spec.rotor).toBeDefined();
+      m.steps.forEach((s, k) => {
+        // Whoever flies this step can do it.
+        const crew = crewOf(m, k);
+        const spec = planeOf(crew?.plane ?? p);
+        for (const i of s.do === 'bring' ? s.items : s.do === 'take' ? [s.item] : []) {
+          expect(carryOf(spec)).not.toBe('none');
+          expect(liftOfPlane(spec)).toBeGreaterThanOrEqual(ITEMS[m.items[i]!.kind].weight);
+        }
+        if (s.do === 'fill') expect(spec.tank ?? m.items[(crew ? crew.pod : m.pod) ?? -1]?.kind === 'tank').toBe(true);
+        // Filming needs to stand still, fetching as well.
+        if (s.do === 'film' || s.do === 'follow' || s.do === 'take') expect(spec.rotor).toBeDefined();
+      });
     }
   });
   it('has goals inside the place, on something, with room around the aircraft', () => {
@@ -42,7 +46,7 @@ describe.each(MISSION_IDS)('mission %s', (id) => {
         expect(planesAt(place.id as PlaceId)).toContain(s.by.plane);
       }
       if (s.do === 'fly') expect(place.course.length).toBeGreaterThan(5);
-      if (s.do === 'film') expect(goalAt(place, s.goal, 0) ?? goalAt(place, s.goal, 900)).not.toBeNull();
+      if (s.do === 'film' || s.do === 'follow') expect(goalAt(place, s.goal, 0) ?? goalAt(place, s.goal, 900)).not.toBeNull();
       if (s.do === 'take') expect(m.items[s.item]).toBeDefined();
       if (s.do === 'bring') for (const i of s.items) expect(m.items[i]).toBeDefined();
       if (s.do === 'pour') for (const i of s.fires) expect(m.fires[i]).toBeDefined();
