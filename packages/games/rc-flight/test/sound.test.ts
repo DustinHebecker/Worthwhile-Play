@@ -60,6 +60,17 @@ describe('what happened', () => {
     expect(level(50, 'pilot')).toBe(level(150, 'pilot'));
     expect(level(50, 'pilot')).toBeLessThan(1);
   });
+  it('rockets go up when a battery has been lit, and at no other step', () => {
+    const at = (mission: 'fireworks' | 'parcel', n: number): FlightState => {
+      const s = newFlight({ seed: 1, mode: 'story', mission });
+      return { ...s, phase: 'flying', story: { ...s.story!, step: n } };
+    };
+    const rockets = (a: FlightState, b: FlightState) => soundsBetween(a, b, 'aircraft').filter((x) => x.id === 'rocket');
+    expect(rockets(at('fireworks', 0), at('fireworks', 1))).toEqual([{ id: 'rocket', level: 0.9 }]);
+    expect(rockets(at('fireworks', 1), at('fireworks', 1))).toEqual([]);
+    expect(rockets(at('parcel', 0), at('parcel', 1))).toEqual([]);
+    expect(rockets(newFlight({ seed: 1 }), at('fireworks', 1))).toEqual([]);
+  });
   it('hears the mishaps of others near by, not far away', () => {
     const s = newFlight({ seed: 1, mode: 'race', rivals: 1 });
     const r = s.rivals[0]!;
