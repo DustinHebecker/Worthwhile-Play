@@ -7,7 +7,7 @@ import { airOf, DT, HZ, stalled } from './physics';
 import { nearest, pilotAt } from './place';
 import { airAt } from './weather';
 import { planeOf } from './planes';
-import { COUNTDOWN, hasFinished, lying, placeOf, type Flyer, type FlightState } from './rules';
+import { COUNTDOWN, hasFinished, lying, siteOf, type Flyer, type FlightState } from './rules';
 
 export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle', 'gear'] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
@@ -51,7 +51,7 @@ export const fading = (d: number, half: number): number => 1 / (1 + (d / half) *
 
 export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound[] {
   const out: Sound[] = [];
-  const place = placeOf(b.place);
+  const place = siteOf(b);
   const pilot = add(pilotAt(place), [0, 0, 1.7]);
   const own = ears === 'aircraft' ? 1 : Math.max(0.25, fading(length(sub(b.body.p, pilot)), HALF_GROUND));
   if (b.phase === 'held' && b.mishaps === 0) {
@@ -72,7 +72,7 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
   if (b.landings > a.landings) out.push({ id: 'landed', level: own });
   if (b.figures.length > a.figures.length) out.push({ id: 'figure', level: 1 });
   if (hasFinished(b) && !hasFinished(a)) out.push({ id: 'finish', level: 1 });
-  else if (b.gates.length > a.gates.length) out.push({ id: 'gate', level: 1 });
+  else if (b.gates.length > a.gates.length || (b.phase !== 'finished' && (b.story?.step ?? 0) > (a.story?.step ?? 0))) out.push({ id: 'gate', level: 1 });
   else if (b.phase === 'finished' && a.phase === 'flying') out.push({ id: 'finish', level: 1 });
   for (const m of place.movers ?? []) {
     const at = m.rail && b.clock > a.clock && m.rail(b.clock * DT) !== m.rail(a.clock * DT) ? m.pose(b.clock * DT) : null;
@@ -84,7 +84,7 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
 
 /** Propellers and air at a moment. `throttle`: what the motor really gets (the assistance adds to the lever). */
 export function frameOf(s: FlightState, throttle: number, ears: Ears): SoundFrame {
-  const place = placeOf(s.place);
+  const place = siteOf(s);
   const spec = planeOf(s.plane);
   const pilot = add(pilotAt(place), [0, 0, 1.7]);
   const me = ears === 'pilot' ? { p: pilot, v: [0, 0, 0] as Vec3 } : s.body;

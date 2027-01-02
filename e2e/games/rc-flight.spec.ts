@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { missionOf } from '../../packages/games/rc-flight/src/missions';
 import { expectResumeAfterReload, readSave } from '../../packages/testing/src/e2e';
 
 const id = (page: Page, testId: string) => page.getByTestId('game-root').getByTestId(testId);
@@ -169,6 +170,75 @@ test('a flight at dusk in storm gusts lets its winch down and is the same after 
   await page.getByTestId('continue').click();
   await expect(id(page, 'continue-flight')).toBeVisible();
   expect((await flight(page))?.body).toEqual(paused?.body);
+});
+
+/** Puts the parcel of the first mission into its ring in the stored flight, as if it had just come down there. */
+const bringParcel = (page: Page, p: readonly number[]) =>
+  page.evaluate(
+    (at) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('worthwhile-play');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const saves = db.transaction('saves', 'readwrite').objectStore('saves');
+          const get = saves.get('rc-flight');
+          get.onsuccess = () => {
+            const save = get.result as { state: { story: object; items: object[]; hoist: object } };
+            const { state } = save;
+            const items = state.items.map((i) => ({ ...i, at: 'rest', p: at, v: [0, 0, 0] }));
+            const put = saves.put({ ...save, state: { ...state, items, story: { ...state.story, step: 2 }, hoist: { ...state.hoist, held: -1 } } });
+            put.onsuccess = () => {
+              db.close();
+              resolve();
+            };
+          };
+        };
+      }),
+    p
+  );
+
+test('the first mission goes on after a reload, and once it is done the second one is open', async ({ page }) => {
+  await light(page);
+  await page.goto('/games/rc-flight');
+  const mode = (value: string) => id(page, 'choose-mode').locator(`input[value="${value}"]`);
+  const mission = (value: string) => id(page, 'choose-mission').locator(`input[value="${value}"]`);
+  await mode('story').check();
+  await expect(id(page, 'mission-about')).toContainText('Mission 1');
+  await expect(mission('parcel')).toBeChecked();
+  await expect(mission('pizza')).toBeDisabled();
+  await id(page, 'start').click();
+  await expect(id(page, 'throw').or(id(page, 'countdown'))).toBeVisible();
+  if (await id(page, 'throw').isVisible()) await id(page, 'throw').click();
+  await expect(id(page, 'task')).toHaveText('Fly into the pillar of light.', SLOW);
+  await expect.poll(async () => (await flight(page))?.phase, SLOW).toBe('flying');
+  await id(page, 'stage').press('p');
+  await expect(id(page, 'order')).toContainText('The first parcel');
+  await expect.poll(async () => (await flight(page))?.phase).toBe('flying');
+  const paused = await flight(page);
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await expect(id(page, 'order')).toContainText('The first parcel');
+  expect((await flight(page))?.body).toEqual(paused?.body);
+
+  // The flight itself is a matter of the other tests: here the parcel comes down in its ring.
+  const last = missionOf('parcel').steps[2]!;
+  await page.goto('/');
+  await bringParcel(page, 'zone' in last ? last.zone.p : []);
+  await page.goto('/games/rc-flight');
+  await page.getByTestId('continue').click();
+  await id(page, 'continue-flight').click();
+  await expect(id(page, 'mission-end')).toBeVisible(SLOW);
+  await expect(id(page, 'next-mission')).toContainText('Pizza for two terraces');
+  await id(page, 'next-mission').click();
+  await expect(id(page, 'mission-about')).toContainText('Mission 2');
+  // Another flight in between, and a new page: it stays open.
+  await mode('free').check();
+  await page.reload();
+  await page.getByTestId('continue').click();
+  await mode('story').check();
+  await expect(mission('pizza')).toBeEnabled();
+  await expect(mission('fetch')).toBeDisabled();
 });
 
 test('the button to start stays in view however long the menu is, and hides nothing chosen', async ({ page }) => {
