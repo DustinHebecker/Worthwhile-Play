@@ -626,6 +626,11 @@ describe('race and stunt flying', () => {
     const m = mount();
     m.instance.newGame({ seed: 4, difficulty: 'easy' });
     expect(m.q('choose-rivals')).toBeNull();
+    // Without computer pilots there is no strength to tell.
+    pick(m, 'story');
+    pick(m, 'free');
+    expect(m.ctx.difficulties).toEqual([]);
+    expect(game.settingsOf!(m.instance.serialize())).toEqual({});
     pick(m, 'race');
     pick(m, '2');
     pick(m, 'hard');
@@ -633,6 +638,7 @@ describe('race and stunt flying', () => {
     m.q('start')!.click();
     m.frames(COUNTDOWN + 30);
     expect(m.instance.serialize()).toMatchObject({ mode: 'race', skill: 'hard' });
+    expect(game.settingsOf!(m.instance.serialize())).toEqual({ difficulty: 'hard' });
     expect(m.instance.serialize().rivals).toHaveLength(2);
     expect(m.q('hud-place')!.textContent).toMatch(/^Place [123]\/3$/);
   });

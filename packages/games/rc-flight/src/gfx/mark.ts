@@ -8,6 +8,14 @@ export interface Mark {
   readonly p: Vec3;
   readonly r: number;
 }
+/**
+ * How strong the pillar is from so far away, 0 … 1: full from afar, gone beside it and inside, where it would hide what one is working on. A wide one is a
+ * goal to fly into: it goes only a few metres before its edge.
+ */
+export function pillarAt(far: number, r: number): number {
+  const gone = r + Math.min(r, 6) + 6;
+  return Math.max(0, Math.min(1, (far - gone) / Math.max(8, 30 - gone)));
+}
 /** Height of the pillar, m. */
 const TALL = 60;
 export interface MarkView {
@@ -34,7 +42,8 @@ export function createMark(scene: Object3D): MarkView {
   const tube = new CylinderGeometry(1, 1, TALL, 32, 1, true).translate(0, TALL / 2, 0);
   const at = tube.getAttribute('position');
   tube.setAttribute('color', new BufferAttribute(Float32Array.from({ length: at.count * 4 }, (_, i) => (i % 4 < 3 ? 1 : at.getY(i >> 2) > 1 ? 0 : 0.42)), 4));
-  const pillar = new Mesh(tube, new MeshBasicMaterial({ ...plain, color: 0xffc65c, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }));
+  const glow = new MeshBasicMaterial({ ...plain, color: 0xffc65c, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide });
+  const pillar = new Mesh(tube, glow);
   const ring = new Mesh(new TorusGeometry(1, 0.022, 6, 48).rotateX(Math.PI / 2), light);
   // A dark line beside the bright one: to be seen on snow as well as in the dark.
   const edge = new Mesh(new TorusGeometry(1.05, 0.022, 6, 48).rotateX(Math.PI / 2), dark);
@@ -64,6 +73,9 @@ export function createMark(scene: Object3D): MarkView {
       finder.scale.setScalar(Math.max(1.5, far * 0.13));
       finder.quaternion.copy(view);
       if (r > 0) {
+        // Measured along the ground: whoever hovers high above it has to see what is below.
+        glow.opacity = pillarAt(Math.hypot(from.x - all.position.x, from.z - all.position.z), r);
+        pillar.visible = glow.opacity > 0.01;
         pillar.scale.set(r, 1, r);
         // Thin rings stay readable from afar.
         ring.scale.set(r, Math.max(1, r), r);

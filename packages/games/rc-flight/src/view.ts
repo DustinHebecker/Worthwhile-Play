@@ -448,7 +448,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     change: (next) => {
       setup = next;
       context.preferences?.set('setup', setup);
-      context.setDifficulty?.(setup.skill);
+      if (setup.mode === 'race') context.setDifficulty?.(setup.skill);
       // Always a flight that can be saved and started.
       state = flightWith(state.seed, setup);
       context.requestSave();
