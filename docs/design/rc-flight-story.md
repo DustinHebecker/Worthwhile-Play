@@ -183,3 +183,18 @@ Differences to the table in 6: the pizza goes to two terraces, the parcels of mi
 5. **Town**, heavy transport, missions 28 to 34.
 
 Every mission gets a test in which a computer pilot fulfils it with every aircraft offered, within one to five minutes.
+
+## 13. Feedback of the owner, not worked on yet
+
+The owner asked to change nothing until the next feedback comes, and to keep this until then.
+
+2027-01-02, quoted:
+
+> Ergänze noch eine Option für konstanten Wind, nicht nur böen. / Mission 1 getestet und für gut befunden. / Die anderen stehen noch aus.
+
+- [ ] **Steady wind** as a choice, beside the gusts.
+  Today: every place has a light wind of its own with small gusts; "gusts" makes it stronger and adds shoves (`src/weather.ts`, `airAt`). There is no stronger wind without shoves.
+  To settle when it is built: a weather of its own or a setting beside the weather, its strength, and whether its direction can be chosen.
+- [x] Mission 1: tested by the owner and found good. Leave it as it is.
+- [ ] Missions 2 to 34: not tested by the owner yet.
+- [ ] Open question to the owner: keep the longer time (1.6 times) after two missed limits?
