@@ -58,7 +58,7 @@ One flight knows a list of **loads** (`Item`): kind, place, speed, heading, and 
 | `bring` | the load stands in the zone, released |
 | `film` | the goal stayed in the camera's view for some seconds, near enough |
 | `pour` | the fires are out |
-| `blast` | the button is pressed at a safe distance |
+| `blast` | the button was pressed at a safe distance, and the dust has thinned |
 | `crash` | it came to rest inside the zone after a crash |
 | `fly` | all gates of the place are flown |
 
@@ -149,7 +149,19 @@ Differences to the table in 6: the pizza goes to two terraces, the parcels of mi
 - **Differences to the table in 6**: two instead of three pots, seeds and fires, two lights in the fog, all so that a mission stays below five minutes; mission 19 has six minutes, mission 22 two; mission 20 hands the parcel over on the bay.
 - The test pilot finds its way through cave and palm house by searching the free space (`wayTo` in `test/story-pilot.ts`); it needs 54 s to 222 s.
 
-## 10. Steps of work
+## 10. As built: quarry, transport plane, missions 24 to 27 (step 4)
+
+- **Quarry** (`src/places/quarry.ts`): a pit in four steps of 9 m, cut into a hill that falls to the plain in the east; a lake, the crusher with its belt (flown through below), a tooth of rock, the bare frame of a hall, a tower crane, a ring of blocks
+  for blasting, one lorry on its round. 14 gates, offered in every mode. `bare` is new in `PlaceDef`: ground that is rock although it is level.
+- **Transport plane** (`hauler`, WPF 440, after the A400M): high wing, four propellers with eight blades, T-tail. It carries up to weight 3 and flies every course, not between the high-rise houses.
+- **Several loads aboard**: with more than one load for the same ring the next one is at hand as soon as one is dropped, so all four can go in one run.
+- **Blasting** (`blast`): the button appears only from 45 or 50 m away. It is always the last step of a mission, as the rock that was solid stays so for the rules. Dust and pieces follow the flight's clock and are only drawn; with reduced motion there is no
+  flash and a third of the pieces.
+- **What it is about**: rock in an empty quarry, and an old find that experts have cleared and that is blown up in a ring of blocks. No people in danger, aircraft unarmed. The rock carries a red X, not an upright cross, which is a protected sign.
+- **The view with a load on its rope** goes up past what stands behind the aircraft instead of moving up to it; load and ring keep their place in the picture (`src/chase.ts`, tested at the goal of every winch mission from 16 sides).
+- **Mission 27**: three floors on a mast instead of a mast built of parts: loads do not stand on each other.
+
+## 11. Steps of work
 
 1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
 2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.

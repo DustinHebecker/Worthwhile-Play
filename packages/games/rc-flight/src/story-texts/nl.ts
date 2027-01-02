@@ -26,6 +26,9 @@ export const nl: StoryTexts = {
     lowerFrame: 'Daal in de ring tot vlak boven de grond en zet de module met ‘{release}’ neer.',
     fly: 'Door de poorten, de ene na de andere.',
     crash: 'Stort neer in de ring, met opzet.',
+    away: 'Ga er minstens {away}\u00a0m vandaan.',
+    blast: 'Ver genoeg: ‘{blast}’.',
+    blasted: 'Kijk nu maar.',
     crew: 'Nu vlieg je: {name}.',
     falls: 'De lading is op weg naar beneden.',
     astray: 'Dat was naast de ring. Je krijgt meteen een nieuwe lading.',
@@ -158,6 +161,26 @@ export const nl: StoryTexts = {
       title: 'In de mist',
       brief: 'Er hangt mist boven de haven en een onderdeel moet naar de kade. Vlieg van licht naar licht en zet de kist in de ring neer.',
       done: 'Niemand zag je aankomen, maar iedereen is blij dat je er bent.'
+    },
+    charge: {
+      title: 'Springmeester',
+      brief: 'In de steengroeve staat nog één rotsblok in de weg; er staat een rode X op. Vandaag werkt er niemand. Zet de lading ernaast, vlieg minstens 45 meter weg en druk op de knop.',
+      done: 'Nu is het grind. Van veilige afstand was het zelfs mooi.'
+    },
+    relic: {
+      title: 'Een oude vondst',
+      brief: 'Op de bouwplaats is iets van lang geleden opgedoken. De deskundigen hebben het terrein ontruimd en zeggen: het mag verplaatst worden, maar zachtjes. Draag het aan de kabel naar de ring van blokken, vlieg weg en blaas het daar op.',
+      done: 'Een dreun, een wolk, en de bouw kan verder. Bedankt voor je vaste hand.'
+    },
+    supplies: {
+      title: 'Een ruim vol kisten',
+      brief: 'De steengroeve heeft voorraden voor de hele week nodig. Het transportvliegtuig heeft vier kisten in het ruim. Vlieg door de insnijding in de heuvel naar binnen en laat ze alle vier in de ring vallen, in één keer of in meer keren.',
+      done: 'Vier parachutes tegelijk: de hele groeve had geklapt.'
+    },
+    mast: {
+      title: 'Drie verdiepingen hoog',
+      brief: 'Een zendmast wordt ingericht: een kist voor de eerste vloer, een voor de tweede, een lamp voor bovenaan. Je kraanhelikopter heeft de lier in het frame. De wind is vlagerig, dus neem de tijd.',
+      done: 'De lamp brandt. ’s Nachts zie je hem tot in het dorp.'
     }
   }
 };

@@ -26,6 +26,9 @@ export const es: StoryTexts = {
     lowerFrame: 'Baja casi hasta el suelo dentro del anillo y luego «{release}» el módulo.',
     fly: 'Por las puertas, una tras otra.',
     crash: 'Estréllate en el anillo, a propósito.',
+    away: 'Aléjate al menos {away}\u00a0m.',
+    blast: 'Bastante lejos: «{blast}».',
+    blasted: 'Ahora mira.',
     crew: 'Ahora vuelas: {name}.',
     falls: 'La carga está bajando.',
     astray: 'Ha caído fuera del anillo. Enseguida tendrás otra carga.',
@@ -158,6 +161,26 @@ export const es: StoryTexts = {
       title: 'En la niebla',
       brief: 'Hay niebla sobre el puerto y una pieza de repuesto tiene que llegar al muelle. Vuela de luz en luz y deja la caja en el anillo.',
       done: 'Nadie te vio venir, pero todos se alegran de que estés aquí.'
+    },
+    charge: {
+      title: 'Maestro de voladuras',
+      brief: 'En la cantera queda un bloque de roca que estorba; lleva una X roja. Hoy no trabaja nadie allí. Deja la carga a su lado, aléjate al menos 45 metros y pulsa el botón.',
+      done: 'Ahora es grava. Desde una distancia segura hasta fue bonito.'
+    },
+    relic: {
+      title: 'Un hallazgo antiguo',
+      brief: 'En la obra ha aparecido algo de hace mucho tiempo. Los expertos han despejado la zona y dicen: se puede mover, pero con suavidad. Llévalo con el cable al círculo de bloques, aléjate y hazlo estallar allí.',
+      done: 'Un golpe sordo, una nube, y la obra puede seguir. Gracias por tu pulso firme.'
+    },
+    supplies: {
+      title: 'Una bodega llena de cajas',
+      brief: 'La cantera necesita provisiones para toda la semana. El avión de transporte lleva cuatro cajas en la bodega. Entra volando por el corte de la colina y suelta las cuatro dentro del anillo, en una pasada o en varias.',
+      done: 'Cuatro paracaídas a la vez: toda la cantera habría aplaudido.'
+    },
+    mast: {
+      title: 'Tres pisos arriba',
+      brief: 'Se equipa un mástil de radio: una caja para el primer piso, otra para el segundo y una lámpara para lo más alto. Tu helicóptero grúa lleva el cabrestante en el bastidor. El viento sopla a ráfagas, así que tómate tu tiempo.',
+      done: 'La lámpara está encendida. De noche se verá desde el pueblo.'
     }
   }
 };

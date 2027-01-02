@@ -7,7 +7,7 @@ import type { Story } from '../src/story';
 import { en } from '../src/story-texts/en';
 import { inStory, leftOf, stepLine, taskLine, taskOf } from '../src/story-words';
 
-const names = { take: 'TAKE', release: 'RELEASE', rope: 'ROPE', pour: 'POUR' };
+const names = { take: 'TAKE', release: 'RELEASE', rope: 'ROPE', pour: 'POUR', blast: 'BLAST' };
 const fly = (mission: MissionId, over: Partial<Story> = {}, plane?: FlightState['plane']) => {
   const s = newFlight({ seed: 1, mode: 'story', mission, ...(plane ? { plane } : {}) });
   return { ...s, story: { ...s.story!, ...over } };
@@ -41,6 +41,13 @@ describe('the task in one line', () => {
     expect(taskOf(fly('express'))).toBe('fly');
     expect(taskOf(fly('crash', { step: 1 }))).toBe('crash');
     expect(taskOf(fly('smoke'))).toBe('skim');
+    const near = fly('charge', { step: 1 });
+    const step = missionOf('charge').steps[1]!;
+    if (step.do !== 'blast') throw new Error('blast');
+    const from = (d: number) => ({ ...near, phase: 'flying' as const, body: { ...near.body, p: [step.at[0], step.at[1] + d, step.at[2]] as const } });
+    expect(taskLine(from(step.away - 1), en, names)).toBe('Get at least 45\u00a0m away from it.');
+    expect(taskLine(from(step.away + 1), en, names)).toBe('Far enough: "BLAST".');
+    expect(taskOf({ ...from(step.away + 1), story: { ...near.story, count: 9 } })).toBe('blasted');
   });
   it('sends an empty tank to the water first', () => {
     expect(taskOf(fly('drill'))).toBe('fill');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMBIENCE, SOUNDS, VOICES, VOLUME } from '../src/audio';
+import { missionOf } from '../src/missions';
 import { PLANE_IDS } from '../src/planes';
 import { circle, COUNTDOWN, launch, newFlight, PLACE_IDS, placeOf, step, type FlightState } from '../src/rules';
 import { fading, frameOf, SOUND_IDS, soundsBetween, type SoundId } from '../src/sound';
@@ -37,6 +38,27 @@ describe('what happened', () => {
     expect(ids(show, { ...show, figures: [{ kind: 'loop', points: [['figure', 10]], at: 1 }] })).toEqual(['figure']);
     expect(ids(show, { ...show, phase: 'finished' })).toEqual(['finish']);
     expect(ids(s, { ...s, returning: true })).toEqual(['edge']);
+  });
+  it('a blast is heard once, when the button has been pressed, and softer from far away', () => {
+    const s = newFlight({ seed: 1, mode: 'story', mission: 'charge' });
+    const blast = missionOf('charge').steps[1]!;
+    if (blast.do !== 'blast') throw new Error('blast');
+    const at = (count: number, far: number, n = 1): FlightState => ({ ...s, phase: 'flying', story: { ...s.story!, step: n, count }, body: { ...s.body, p: [blast.at[0] + far, blast.at[1], blast.at[2]] } });
+    const heard = (a: FlightState, b: FlightState, ears: 'aircraft' | 'pilot' = 'aircraft') => soundsBetween(a, b, ears).filter((x) => x.id === 'blast');
+    expect(heard(at(0, 0), at(1, 0))).toEqual([{ id: 'blast', level: 1 }]);
+    expect(heard(at(0, 50), at(0, 50))).toEqual([]);
+    expect(heard(at(1, 50), at(2, 50))).toEqual([]);
+    expect(heard(newFlight({ seed: 1 }), at(1, 50))).toEqual([]);
+    // Another step that counts makes no blast, nor does a flight without a mission.
+    expect(heard(at(0, 50, 0), at(1, 50, 0))).toEqual([]);
+    expect(heard(newFlight({ seed: 1 }), newFlight({ seed: 1 }))).toEqual([]);
+    const level = (far: number, ears: 'aircraft' | 'pilot' = 'aircraft') => heard(at(0, far), at(1, far), ears)[0]!.level;
+    expect(level(50)).toBeLessThan(0.95);
+    expect(level(50)).toBeGreaterThan(level(150));
+    expect(level(150)).toBeGreaterThan(0.45);
+    // The pilot stands where they stand, wherever the aircraft is.
+    expect(level(50, 'pilot')).toBe(level(150, 'pilot'));
+    expect(level(50, 'pilot')).toBeLessThan(1);
   });
   it('hears the mishaps of others near by, not far away', () => {
     const s = newFlight({ seed: 1, mode: 'race', rivals: 1 });

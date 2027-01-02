@@ -26,6 +26,9 @@ export const de: StoryTexts = {
     lowerFrame: 'Geh im Ring ganz tief, dann „{release}“: Das Modul bleibt stehen.',
     fly: 'Durch die Tore, eines nach dem anderen.',
     crash: 'Stürz in den Ring, mit Absicht.',
+    away: 'Entfern dich mindestens {away}\u00a0m davon.',
+    blast: 'Weit genug weg: „{blast}“.',
+    blasted: 'Jetzt schau zu.',
     crew: 'Jetzt fliegst du: {name}.',
     falls: 'Die Last ist auf dem Weg nach unten.',
     astray: 'Das war daneben. Du bekommst gleich eine neue Last.',
@@ -158,6 +161,26 @@ export const de: StoryTexts = {
       title: 'Im Nebel',
       brief: 'Über dem Hafen liegt Nebel, und ein Ersatzteil muss zum Kai. Flieg von Licht zu Licht und setz die Kiste im Ring ab.',
       done: 'Niemand hat dich kommen sehen, aber alle sind froh, dass du da bist.'
+    },
+    charge: {
+      title: 'Sprengmeister',
+      brief: 'Ein Felsblock steht im Steinbruch noch im Weg, er trägt ein rotes X. Heute arbeitet dort niemand. Setz die Ladung daneben ab, flieg mindestens 45 Meter weg und drück den Knopf.',
+      done: 'Jetzt ist er Schotter. Aus sicherer Entfernung war es sogar schön.'
+    },
+    relic: {
+      title: 'Ein alter Fund',
+      brief: 'Auf der Baustelle ist etwas aus alter Zeit aufgetaucht. Die Fachleute haben das Gelände geräumt und sagen: Man darf es bewegen, aber sanft. Trag es am Seil in den Ring aus Blöcken, flieg weg und spreng es dort.',
+      done: 'Ein Rums, eine Wolke, und auf der Baustelle geht es weiter. Danke für deine ruhige Hand.'
+    },
+    supplies: {
+      title: 'Ein Laderaum voller Kisten',
+      brief: 'Der Steinbruch braucht Vorräte für die ganze Woche. Das Transportflugzeug hat vier Kisten im Laderaum. Flieg durch den Einschnitt im Hang hinein und wirf alle vier im Ring ab, in einem Anflug oder in mehreren.',
+      done: 'Vier Fallschirme auf einmal: Der ganze Steinbruch hätte geklatscht.'
+    },
+    mast: {
+      title: 'Drei Stockwerke hoch',
+      brief: 'Ein Funkmast wird ausgerüstet: eine Kiste für den ersten Boden, eine für den zweiten, eine Lampe für ganz oben. Dein Kranhubschrauber hat die Winde im Rahmen. Der Wind ist böig, also lass dir Zeit.',
+      done: 'Die Lampe brennt. Nachts sieht man sie bis ins Dorf.'
     }
   }
 };

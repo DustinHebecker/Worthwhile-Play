@@ -5,7 +5,7 @@ import { missionOf } from './missions';
 import { HZ } from './physics';
 import { planeOf } from './planes';
 import { podOf, siteOf, type FlightState } from './rules';
-import { goalOf, limitOf, partsOf, shareOf, stepOf, type Story } from './story';
+import { canBlast, goalOf, limitOf, partsOf, shareOf, stepOf, type Story } from './story';
 import { filled, type StoryKey, type StoryTexts } from './story-texts';
 
 /** Names of the buttons as they stand on them. */
@@ -14,6 +14,7 @@ export interface ButtonNames {
   readonly release: string;
   readonly rope: string;
   readonly pour: string;
+  readonly blast: string;
 }
 type Told = FlightState & { readonly story: Story };
 const goalNow = (s: Told) => goalOf(s.story, s, siteOf(s));
@@ -38,13 +39,18 @@ export function taskOf(s: Told): StoryKey | null {
   }
   // With an empty tank there is nothing to drop.
   if (step.do === 'fill' || (step.do === 'pour' && s.load <= 0)) return works === 'hatch' ? 'skim' : 'fill';
+  if (step.do === 'blast') return canBlast(s) ? 'blast' : s.story.count > 0 ? 'blasted' : 'away';
   // Only from inside the zone one can film.
   if (step.do === 'film') return goalNow(s)?.r === 0 ? 'film' : 'reach';
   return step.do;
 }
+const awayOf = (s: Told): number => {
+  const step = stepOf(s.story);
+  return step?.do === 'blast' ? step.away : 0;
+};
 export function taskLine(s: Told, { say }: StoryTexts, names: ButtonNames): string {
   const key = taskOf(s);
-  return key ? filled(say[key], { ...names, percent: Math.round((shareOf(s.story) ?? 0) * 100) }) : '';
+  return key ? filled(say[key], { ...names, away: awayOf(s), percent: Math.round((shareOf(s.story) ?? 0) * 100) }) : '';
 }
 /** "Task 1/3 · 64 m · 1 of 2 done" */
 export function stepLine(s: Told, { say }: StoryTexts): string {

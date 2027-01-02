@@ -26,6 +26,9 @@ export const tr: StoryTexts = {
     lowerFrame: 'Halkanın içinde yere iyice yaklaş, sonra modülü “{release}”.',
     fly: 'Kapılardan sırayla geç.',
     crash: 'Halkanın içine bilerek çakıl.',
+    away: 'Ondan en az {away}\u00a0m uzaklaş.',
+    blast: 'Yeterince uzak: “{blast}”.',
+    blasted: 'Şimdi izle.',
     crew: 'Şimdi uçurduğun: {name}.',
     falls: 'Yük aşağı iniyor.',
     astray: 'Halkanın dışına düştü. Hemen yeni bir yük alıyorsun.',
@@ -158,6 +161,26 @@ export const tr: StoryTexts = {
       title: 'Siste',
       brief: 'Limanın üzerinde sis var ve bir yedek parça rıhtıma ulaşmalı. Işıktan ışığa uç ve sandığı halkaya bırak.',
       done: 'Geldiğini kimse görmedi ama herkes geldiğine memnun.'
+    },
+    charge: {
+      title: 'Patlatma ustası',
+      brief: 'Taş ocağında hâlâ yolu kapatan bir kaya var; üzerinde kırmızı bir X işareti duruyor. Bugün orada kimse çalışmıyor. Patlayıcıyı yanına bırak, en az 45 metre uzaklaş ve düğmeye bas.',
+      done: 'Artık çakıl oldu. Güvenli uzaklıktan güzel bile görünüyordu.'
+    },
+    relic: {
+      title: 'Eski bir buluntu',
+      brief: 'Şantiyede çok eskiden kalma bir şey ortaya çıktı. Uzmanlar alanı boşalttı ve diyor ki: taşınabilir ama yavaşça. Onu halatla blokların çevrelediği halkaya taşı, uzaklaş ve orada patlat.',
+      done: 'Boğuk bir ses, bir bulut ve şantiye işine devam edebilir. Sakin ellerin için teşekkürler.'
+    },
+    supplies: {
+      title: 'Sandık dolu ambar',
+      brief: 'Taş ocağına bütün hafta için erzak gerek. Nakliye uçağının ambarında dört sandık var. Tepedeki yarıktan içeri uç ve dördünü de halkanın içine bırak, tek geçişte ya da birkaç geçişte.',
+      done: 'Aynı anda dört paraşüt: bütün ocak alkışlardı.'
+    },
+    mast: {
+      title: 'Üç kat yukarı',
+      brief: 'Bir telsiz direği donatılıyor: ilk kata bir sandık, ikinciye bir sandık, tepeye bir lamba. Vinç helikopterinin çerçevesinde halat vinci takılı. Rüzgâr sert esiyor, acele etme.',
+      done: 'Lamba yanıyor. Gece köyden bile görülecek.'
     }
   }
 };

@@ -18,12 +18,13 @@ import { drawSky } from '@wp/scene3d/sky';
 import { createMaterials } from '@wp/scene3d/materials';
 import { drawLook, drawNormals } from '@wp/scene3d/textures';
 import { attitude, axesOf, clamp, type Quat, type Vec3 } from './math';
-import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
+import { floorAt, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 import type { Time, Weather } from './weather';
 import { createLoads, type LoadsShown } from './gfx/loads';
-import { chaseOf, VIEW } from './chase';
+import { chaseOf, eyeOf, raised, VIEW, type Chase } from './chase';
 import { createMark, type Mark } from './gfx/mark';
+import { createBlast, type BlastShown } from './gfx/blast';
 import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
 
@@ -70,6 +71,7 @@ export interface Scenery {
   readonly loads?: LoadsShown;
   /** Where a mission wants the aircraft. */
   readonly mark?: Mark | null;
+  readonly blast?: BlastShown | null;
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -226,7 +228,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
     if (m.geometry) smoothGround(m.geometry as BufferGeometry, place);
   });
   const things = new Batch(3);
-  addThings(things, place.things.filter((t) => !t.clear), rich);
+  addThings(things, place.things.filter((t) => !t.clear && !t.apart), rich);
   const panes = new Batch();
   addThings(panes, place.things.filter((t) => t.clear), rich);
   addStrips(things, place, rich);
@@ -396,6 +398,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   };
   const loads = createLoads(scene, place.rock ? (look) => shaded(material(look)) : material);
   const mark = createMark(scene);
+  const blast = createBlast(scene);
 
   /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
   const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
@@ -475,6 +478,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const goal = new Vector3();
   const upward = new Vector3();
   let gaze = new Vector3(1, 0, 0);
+  /** How far the eye goes up to see past what is behind the aircraft, rad: wanted, and now. */
+  let lifted = 0;
+  let lift = 0;
   let fresh = true;
   let mode = options.camera;
   let drawn = 0;
@@ -498,17 +504,11 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   };
   setQuality(options.quality);
 
-  /** Pulls the camera towards the aircraft until nothing solid stands between them. */
-  const unblock = (from: Vector3, to: Vector3) => {
-    const d = goal.copy(to).sub(from);
-    const long = d.length();
-    let ok = 0;
-    for (let s = 0.5; s <= long; s += 0.35) {
-      const [x, y, z] = [from.x + (d.x * s) / long, -(from.z + (d.z * s) / long), from.y + (d.y * s) / long];
-      if ((nearest(place, [x, y, z], moment)?.d ?? 9) < 0.25) break;
-      ok = s;
-    }
-    to.copy(from).addScaledVector(d, Math.min(1, Math.max(0.9, ok + 0.35) / long));
+  /** Sets the eye behind the aircraft so that nothing solid stands between them. */
+  const unblock = (from: Vector3, to: Vector3, view: Chase) => {
+    const { p: [x, y, z], by } = eyeOf(place, [from.x, -from.z, from.y], [gaze.x, -gaze.z], view, moment, drop > 0.5);
+    lifted = by;
+    to.set(x, z, -y);
     to.y = Math.max(to.y, floorAt(place, to.x, -to.z, to.y) + 0.45);
     // Never behind the wall of a cave: out of it at right angles.
     const rock = place.rock ? nearRock(place.rock, [to.x, -to.z, to.y]) : null;
@@ -543,6 +543,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       lantern?.position.set(at.x, at.y + 1.2, at.z);
       const { u: top } = axesOf(cur.q);
       loads.show(s.loads, alpha, goal.set(at.x - top[0] * 0.12, at.y - top[2] * 0.12, at.z + top[1] * 0.12), s.seconds, calm);
+      blast.show(s.blast, s.seconds, calm);
       mark.show(s.mark, at, camera.quaternion, s.seconds, calm);
       const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);
@@ -604,9 +605,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         const line = s.loads?.line === 'rope' ? Math.max(0, s.loads.cur.hoist.rope - 0.6) : 0;
         drop += (line - drop) * (fresh ? 1 : Math.min(1, dt * 2));
         const view = chaseOf(near, drop, calm, portrait);
-        eye.copy(at).addScaledVector(gaze, -view.back);
-        eye.y += view.up - rise * 1.5;
-        unblock(at, eye);
+        unblock(at, eye, { ...view, up: view.up - rise * 1.5 });
         if (!fresh) eye.lerpVectors(camera.position.clone().add(goal.copy(at).sub(look)), eye, 1 - Math.exp(-7 * dt));
         look.copy(at);
       }
@@ -614,7 +613,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         // `look` remembers where the aircraft was; the view points a little above and ahead of it.
         camera.position.copy(eye);
         camera.up.set(0, 1, 0);
-        const view = chaseOf(near, drop, calm, portrait);
+        // Looks lower as it goes up, at the pace of the eye itself.
+        lift += (lifted - lift) * (fresh ? 1 : 1 - Math.exp(-7 * dt));
+        const view = raised(chaseOf(near, drop, calm, portrait), lift);
         camera.lookAt(goal.copy(at).addScaledVector(gaze, view.ahead).add(new Vector3(0, view.high, 0)));
       } else {
         camera.position.copy(eye);

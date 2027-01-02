@@ -15,6 +15,7 @@ import { fairground, WHEEL } from './places/fairground';
 import { halls } from './places/halls';
 import { palmhouse } from './places/palmhouse';
 import { port, SHIP, YARD } from './places/port';
+import { BASIN, ground as quarryAt, quarry } from './places/quarry';
 import { winter } from './places/winter';
 import type { PlaneId } from './planes';
 import type { Time, Weather } from './weather';
@@ -44,6 +45,8 @@ export type Step = { readonly by?: Crew } & (
   | { readonly do: 'pour'; readonly fires: readonly number[] }
   /** Through all gates of the mission's place, one after the other. */
   | { readonly do: 'fly' }
+  /** Press the button, at least `away` m from it. Always the last step: what stood there is gone. `rock`: radius of a rock there, 0 for none. */
+  | { readonly do: 'blast'; readonly at: Vec3; readonly away: number; readonly rock: number }
   /** Crash there, on purpose. */
   | { readonly do: 'crash'; readonly zone: Zone }
 );
@@ -83,8 +86,10 @@ export function near(place: PlaceDef, x: number, y: number, room: number, top = 
   return [x, y, floorAt(place, x, y, top)];
 }
 const stands = (kind: ItemKind, p: Vec3, h = 0): Item => itemAt(kind, [p[0], p[1], p[2] + ITEMS[kind].half[2]], h);
+/** How deep a load lies that is not to be seen, m. */
+export const BURIED = 40;
 /** Loads that are aboard from the start: whatever waits for its turn is out of sight, deep below the start. */
-const aboard = (place: PlaceDef, kind: ItemKind, n = 1): Item[] => Array.from({ length: n }, () => itemAt(kind, [place.start.p[0], place.start.p[1], place.start.p[2] - 40]));
+const aboard = (place: PlaceDef, kind: ItemKind, n = 1): Item[] => Array.from({ length: n }, () => itemAt(kind, [place.start.p[0], place.start.p[1], place.start.p[2] - BURIED]));
 /** The same place with something more in it: always the same object, as what is looked up in a place is remembered by it. */
 const withThings = (place: PlaceDef, things: readonly Thing[]): PlaceDef => ({ ...place, things: [...place.things, ...things] });
 const WOOD = { look: 'boards', colour: 0xb08a5c } as const;
@@ -191,7 +196,7 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
     const items = [itemAt('box', port.start.p), stands('winch', near(port, -88, -12, 1.5)), stands('crate', near(port, -76, -14, 1.5))];
     return {
       place: port, time: 'day', weather: 'cloudy', planes: ['crane'], items, fires: [], pod: 0,
-      steps: [{ do: 'bring', items: [0], zone: { p: near(port, -96, -6, 2), r: 2.2 } }, { do: 'take', item: 1 }, { do: 'take', item: 2 }, { do: 'bring', items: [2], zone: { p: deck(34), r: 4 } }]
+      steps: [{ do: 'bring', items: [0], zone: { p: near(port, -96, -6, 2), r: 2.2 } }, { do: 'take', item: 1 }, { do: 'take', item: 2 }, { do: 'bring', items: [2], zone: { p: deck(-17), r: 4 } }]
     };
   },
   walkway: () => {
@@ -240,10 +245,39 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
       place: withThings(port, lights.flatMap((p) => beacon(p, 5))), time: 'day', weather: 'fog', planes: ['coax'], items: aboard(port, 'crate'), fires: [],
       steps: [...lights.map((p): Step => ({ do: 'reach', zone: { p, r: 7 }, high: 30, hold: 1 })), { do: 'bring', items: [0], zone: { p: near(port, 22, -16, 3), r: 3.5 }, aboard: true }]
     };
+  },
+  charge: () => {
+    const at: Vec3 = [2, -38, quarryAt(2, -38)];
+    const rock = 2.4;
+    const place = withThings(quarry, [{ look: 'sand', colour: 0xb3a383, apart: true, solid: { kind: 'ball', at: [at[0], at[1], at[2] + rock * 0.55], r: rock * 0.95 } }]);
+    return {
+      place, time: 'day', weather: 'clear', planes: ['camdrone', 'heli'], items: aboard(quarry, 'charge'), fires: [],
+      steps: [{ do: 'bring', items: [0], zone: { p: near(place, at[0], at[1] + 5, 1.5), r: 2.2 }, aboard: true }, { do: 'blast', at, away: 45, rock }]
+    };
+  },
+  relic: () => ({
+    place: quarry, time: 'day', weather: 'cloudy', planes: ['tandem'], items: [stands('bomb', near(quarry, 120, 24, 2.5))], fires: [],
+    steps: [{ do: 'take', item: 0 }, { do: 'bring', items: [0], zone: { p: [BASIN.x, BASIN.y, quarryAt(BASIN.x, BASIN.y)], r: 3 } }, { do: 'blast', at: [BASIN.x, BASIN.y, quarryAt(BASIN.x, BASIN.y)], away: 50, rock: 0 }]
+  }),
+  supplies: () => ({
+    place: quarry, time: 'day', weather: 'clear', planes: ['hauler'], items: aboard(quarry, 'crate', 4), fires: [],
+    steps: [{ do: 'reach', zone: { p: [60, 0, 0], r: 16 } }, { do: 'bring', items: [0, 1, 2, 3], zone: { p: [-6, 2, 0], r: 24 }, aboard: true }]
+  }),
+  mast: () => {
+    const [x, y, z] = near(quarry, 124, -44, 3.9);
+    const floors = [4.5, 9, 13.5].map((up, k): Vec3 => [x + 3 * Math.cos(k * 2.1), y + 3 * Math.sin(k * 2.1), z + up]);
+    const mast = [[0.5, 0.5], [0.5, -0.5], [-0.5, 0.5], [-0.5, -0.5]].map(([a, b]): Thing => ({ look: 'metal', colour: 0xd6452f, solid: { kind: 'bar', a: [x + a!, y + b!, z], b: [x + a!, y + b!, z + 15.5], r: 0.09 } }));
+    const place = withThings(quarry, [
+      ...mast, ...[2, 5, 8, 11, 14].map((up): Thing => ({ look: 'metal', colour: 0xf4f4ee, solid: { kind: 'box', at: [x, y, z + up], half: [0.62, 0.62, 0.07] } })),
+      ...floors.flatMap(([u, v, w]): Thing[] => [{ ...WOOD, deck: true, solid: { kind: 'box', at: [u, v, w - 0.12], half: [1.7, 1.7, 0.12] } }, { look: 'metal', colour: 0x8d979d, solid: { kind: 'bar', a: [x, y, w - 2], b: [u, v, w - 0.3], r: 0.1 } }])
+    ]);
+    const from = near(quarry, 134, -8, 3);
+    const items = [stands('winch', near(quarry, 138, -6, 1)), ...(['crate', 'crate', 'lamp'] as const).map((kind, k) => stands(kind, near(quarry, from[0] - 4, from[1] + k * 2.4 - 2, 0.8)))];
+    return { place, time: 'day', weather: 'gusts', planes: ['crane'], items, fires: [], pod: 0, steps: floors.map((p, k) => ({ do: 'bring', items: [k + 1], zone: { p, r: 1.7 } })) };
   }
 };
 /** In the order in which they open. */
-export const MISSION_IDS = ['parcel', 'pizza', 'fetch', 'photo', 'medicine', 'bulb', 'cargo', 'drill', 'mail', 'show', 'buoy', 'baskets', 'snow', 'modules', 'walkway', 'cavern', 'crash', 'roof', 'smoke', 'relay', 'seeds', 'express', 'fog'] as const;
+export const MISSION_IDS = ['parcel', 'pizza', 'fetch', 'photo', 'medicine', 'bulb', 'cargo', 'drill', 'mail', 'show', 'buoy', 'baskets', 'snow', 'modules', 'walkway', 'cavern', 'crash', 'roof', 'smoke', 'relay', 'seeds', 'express', 'fog', 'charge', 'relic', 'supplies', 'mast'] as const;
 export type MissionId = (typeof MISSION_IDS)[number];
 const made = Object.fromEntries(MISSION_IDS.map((id) => [id, once((): Mission => ({ id, ...build[id]!() }))])) as Readonly<Record<MissionId, () => Mission>>;
 /** Who flies a step, if not the aircraft that was chosen; and the same with its start. */
