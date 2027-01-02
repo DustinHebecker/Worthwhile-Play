@@ -66,6 +66,7 @@
     "packages/games/rc-flight/src/story.ts",
     "packages/games/rc-flight/src/story-words.ts",
     "packages/games/rc-flight/src/progress.ts",
+    "packages/games/rc-flight/src/chase.ts",
     "packages/games/rc-flight/src/rotor.ts",
     "packages/games/rc-flight/src/gear.ts",
     "packages/games/rc-flight/src/rock.ts",
