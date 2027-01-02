@@ -22,10 +22,16 @@ export const pt: StoryTexts = {
     drop: '“{release}” pouco antes do anel: o paraquedas leva a carga para baixo.',
     lowerWinch: 'Paire sobre o anel, “{rope}”, e “{release}” quando a carga estiver no chão.',
     lowerClamp: 'Pouse dentro do anel e depois “{release}”.',
+    takeFrame: 'Desça bem em cima do módulo e depois “{take}”.',
+    lowerFrame: 'Desça quase até o chão dentro do anel e depois “{release}” o módulo.',
+    fly: 'Pelos portões, um após o outro.',
+    crash: 'Caia dentro do anel, de propósito.',
+    crew: 'Agora você pilota: {name}.',
     falls: 'A carga está descendo.',
     astray: 'Caiu fora do anel. Você já recebe uma nova carga.',
     film: 'Mantenha o nariz no alvo: {percent}\u00a0%',
     fill: 'Paire bem perto da água até o tanque encher.',
+    skim: 'Voe baixo sobre a água até o tanque encher.',
     pour: 'Sobre o fogo: “{pour}”.',
     parts: '{n} de {count} feitos',
     stepDone: 'Tarefa concluída.',
@@ -97,6 +103,61 @@ export const pt: StoryTexts = {
       title: 'Três pacotes em volta do castelo',
       brief: 'Mantimentos para três acampamentos em volta das ruínas do castelo. Solte um pacote sobre cada anel, um após o outro. Cuidado com as torres.',
       done: 'Os três acampamentos estão abastecidos. Agora você também é conhecido no vale vizinho.'
+    },
+    snow: {
+      title: 'Presos na neve',
+      brief: 'A cabana na crista está presa na neve e precisa de remédio. Passe pela coluna de luz na encosta e depois desça a caixa no anel ao lado da cabana. Está nevando e o vento vem em rajadas.',
+      done: 'O fogão está quente, o remédio chegou, e eles acenam com um cachecol vermelho.'
+    },
+    modules: {
+      title: 'Uma máquina, três ofícios',
+      brief: 'Seu helicóptero guindaste leva uma caixa, mas este trabalho precisa de um guincho. Coloque a caixa no anel, pegue o módulo do guincho na armação e suba com ele o caixote para o navio.',
+      done: 'Três ofícios numa máquina. O porto vai se lembrar.'
+    },
+    walkway: {
+      title: 'Uma passarela de três vigas',
+      brief: 'Uma passarela curta será feita acima do rio. Coloque três vigas sobre os dormentes, cada uma no seu anel, uma após a outra.',
+      done: 'Encaixa. Os primeiros passeantes já estão passando.'
+    },
+    cavern: {
+      title: 'Luz para a caverna',
+      brief: 'Dois acampamentos de pesquisadores precisam de lâmpadas. Leve uma ao primeiro salão e outra ao salão dos cristais. As lâmpadas são frágeis, e a caverna é estreita.',
+      done: 'Agora eles veem o que vinham anotando o tempo todo.'
+    },
+    crash: {
+      title: 'Teste de impacto',
+      brief: 'Um fabricante de blocos de espuma quer saber quanto eles aguentam. Dê uma volta pela coluna de luz e depois voe direto contra o muro. Desta vez, essa é a encomenda. Não há ninguém por perto.',
+      done: 'Os blocos aguentaram. O avião também, mais ou menos.'
+    },
+    roof: {
+      title: 'Um jardim no telhado',
+      brief: 'O telhado com os anéis vai ficar verde. Há dois vasos na calçada. Leve os dois para cima e pouse-os com cuidado.',
+      done: 'O primeiro jardim da rua com vista para todos os outros.'
+    },
+    smoke: {
+      title: 'Fumaça na encosta',
+      brief: 'Acima do penhasco, capim seco queima em dois lugares. Voe com o avião de combate a incêndio baixo sobre o mar até o tanque encher e solte a água sobre a fumaça. Você tem seis minutos.',
+      done: 'Os dois estão apagados antes de o vento virar. Belo voo.'
+    },
+    relay: {
+      title: 'Duas aeronaves, um pacote',
+      brief: 'Um pacote que vem de longe. Traga-o com o hidroavião gigante e pouse na baía diante da plataforma. Ali o helicóptero marítimo assume e o leva ao navio-museu.',
+      done: 'Da asa ao rotor, e ninguém molhou os pés.'
+    },
+    seeds: {
+      title: 'Sementes raras',
+      brief: 'Dois pacotes de sementes raras estão entre as palmeiras. Entre por uma porta da estufa, busque-os um após o outro e leve-os ao anel diante da porta sul.',
+      done: 'Amanhã serão semeadas. Uma das plantas vai levar seu nome de piloto.'
+    },
+    express: {
+      title: 'Expresso noturno',
+      brief: 'Procura-se mensageiro para a noite: com o drone de corrida pelas ruas iluminadas, por todos os portões, em no máximo dois minutos.',
+      done: 'Entregue antes de o sinal abrir.'
+    },
+    fog: {
+      title: 'Na neblina',
+      brief: 'Há neblina sobre o porto, e uma peça de reposição precisa chegar ao cais. Voe de luz em luz e coloque a caixa no anel.',
+      done: 'Ninguém viu você chegar, mas todos estão contentes que chegou.'
     }
   }
 };

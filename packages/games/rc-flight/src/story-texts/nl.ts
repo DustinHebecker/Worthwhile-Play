@@ -22,10 +22,16 @@ export const nl: StoryTexts = {
     drop: '‘{release}’ vlak voor de ring: de parachute brengt de lading naar beneden.',
     lowerWinch: 'Zweef boven de ring, ‘{rope}’, en ‘{release}’ zodra de lading staat.',
     lowerClamp: 'Zet het toestel in de ring neer, dan ‘{release}’.',
+    takeFrame: 'Daal recht boven de module, dan ‘{take}’.',
+    lowerFrame: 'Daal in de ring tot vlak boven de grond en zet de module met ‘{release}’ neer.',
+    fly: 'Door de poorten, de ene na de andere.',
+    crash: 'Stort neer in de ring, met opzet.',
+    crew: 'Nu vlieg je: {name}.',
     falls: 'De lading is op weg naar beneden.',
     astray: 'Dat was naast de ring. Je krijgt meteen een nieuwe lading.',
     film: 'Houd de neus op het doel: {percent}\u00a0%',
     fill: 'Zweef vlak boven het water tot de tank vol is.',
+    skim: 'Vlieg laag over het water tot de tank vol is.',
     pour: 'Boven het vuur: ‘{pour}’.',
     parts: '{n} van {count} gedaan',
     stepDone: 'Taak gedaan.',
@@ -97,6 +103,61 @@ export const nl: StoryTexts = {
       title: 'Drie pakketten rond het kasteel',
       brief: 'Voorraden voor drie kampen rond de kasteelruïne. Laat boven elke ring een pakket vallen, het ene na het andere. Let op de torens.',
       done: 'Alle drie de kampen zijn voorzien. Ook in het volgende dal kennen ze je nu.'
+    },
+    snow: {
+      title: 'Ingesneeuwd',
+      brief: 'De hut op de bergrug is ingesneeuwd en heeft medicijnen nodig. Vlieg langs de lichtzuil op de helling en laat de kist dan in de ring naast de hut zakken. Het sneeuwt en de wind is vlagerig.',
+      done: 'De kachel is warm, de medicijnen zijn er, en ze zwaaien met een rode sjaal.'
+    },
+    modules: {
+      title: 'Eén machine, drie beroepen',
+      brief: 'Je kraanhelikopter draagt een box, maar deze klus vraagt om een lier. Zet de box in de ring neer, neem de liermodule in het frame en til daarmee de kist op het schip.',
+      done: 'Drie beroepen in één machine. Dat onthouden ze in de haven.'
+    },
+    walkway: {
+      title: 'Een vlonder van drie balken',
+      brief: 'Boven de rivier komt een korte vlonder. Leg drie balken op hun liggers, elk in zijn ring, de ene na de andere.',
+      done: 'Hij past. De eerste wandelaars lopen er al overheen.'
+    },
+    cavern: {
+      title: 'Licht voor de grot',
+      brief: 'Twee kampen van grotonderzoekers hebben lampen nodig. Breng er één naar de eerste zaal en één naar de zaal met kristallen. Lampen zijn breekbaar en de grot is nauw.',
+      done: 'Nu zien ze wat ze al die tijd hebben opgeschreven.'
+    },
+    crash: {
+      title: 'Crashtest',
+      brief: 'Een maker van schuimblokken wil weten wat ze kunnen hebben. Vlieg een rondje door de lichtzuil en dan recht de muur in. Voor één keer is dat de opdracht. Er is niemand in de buurt.',
+      done: 'De blokken hielden het. Het vliegtuig ook, min of meer.'
+    },
+    roof: {
+      title: 'Een tuin op het dak',
+      brief: 'Het dak met de ringen moet groen worden. Twee plantenbakken staan op de stoep. Breng ze allebei naar boven en zet ze zacht neer.',
+      done: 'De eerste tuin van de straat met uitzicht over alle andere.'
+    },
+    smoke: {
+      title: 'Rook op de helling',
+      brief: 'Boven de klif brandt op twee plekken droog gras. Vlieg met het blusvliegtuig laag over zee tot de tank vol is en laat het water op de rook vallen. Je hebt zes minuten.',
+      done: 'Ze zijn allebei uit voordat de wind draaide. Goed gevlogen.'
+    },
+    relay: {
+      title: 'Twee toestellen, één pakket',
+      brief: 'Een pakket van ver. Breng het met de reusachtige vliegboot en land in de baai voor het platform. Daar neemt de zeehelikopter het over en brengt het naar het museumschip.',
+      done: 'Van vleugel naar rotor, en niemand kreeg natte voeten.'
+    },
+    seeds: {
+      title: 'Zeldzame zaden',
+      brief: 'Twee pakketten met zeldzame zaden staan tussen de palmen. Vlieg door een deur de palmenkas in, haal ze één voor één en breng ze naar de ring voor de zuiddeur.',
+      done: 'Morgen worden ze gezaaid. Een van de planten krijgt jouw roepnaam.'
+    },
+    express: {
+      title: 'Nachtexpres',
+      brief: 'Voor de nacht wordt een koerier gezocht: met de racedrone door de verlichte straten, door elke poort, binnen twee minuten.',
+      done: 'Bezorgd nog voor het licht op groen sprong.'
+    },
+    fog: {
+      title: 'In de mist',
+      brief: 'Er hangt mist boven de haven en een onderdeel moet naar de kade. Vlieg van licht naar licht en zet de kist in de ring neer.',
+      done: 'Niemand zag je aankomen, maar iedereen is blij dat je er bent.'
     }
   }
 };

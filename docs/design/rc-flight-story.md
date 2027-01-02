@@ -59,9 +59,10 @@ One flight knows a list of **loads** (`Item`): kind, place, speed, heading, and 
 | `film` | the goal stayed in the camera's view for some seconds, near enough |
 | `pour` | the fires are out |
 | `blast` | the button is pressed at a safe distance |
-| `crash` | it crashed inside the zone |
-| `fly` | all gates of the step are flown |
-| `swap` | changes the aircraft: the next one stands ready |
+| `crash` | it came to rest inside the zone after a crash |
+| `fly` | all gates of the place are flown |
+
+Any step may say `by`: another aircraft takes over there.
 
 Each step says in one line what to do; the arrow at the edge of the picture points to its goal, a pillar of light marks it. A step may have a time limit. New kinds of task are new data, not new code in the view.
 
@@ -138,7 +139,17 @@ Two new places: **quarry** (rock steps, blasting pit, building site, conveyor) a
 
 Differences to the table in 6: the pizza goes to two terraces, the parcels of mission 12 to three camps, mission 1 begins with a round over the bridges, mission 6 ends with a picture of the tower, mission 9 brings the reply back.
 
-## 9. Steps of work
+## 9. As built: missions 13 to 23 (step 3)
+
+- **New kinds of step**: `fly` (all gates of the place, in order; the story counts them), `crash` (the aircraft has come to rest inside the ring), and `by` on any step: another aircraft takes over there. It is thrown after the usual countdown with the
+  load that belongs aboard; the clock runs on. `take` and `bring` know the crane's modules, and `pod` says which one it carries at the start.
+- **Fires** of more than 5 m burn in the grass instead of a bowl. While a tank is empty no mark stands at the fire: the way leads to the water first.
+- **Found on the way**: with the steady help the fire-fighting plane could not fill its tank with the motor on, because that help stays 1.1 m above the water and the scoops reached 0.7 m. They reach 1.3 m now, in free flight as well.
+- **Free spots** (`spotAt`) asked for more room than the distance to things is ever measured (4 m): with 4 m and more it found none. Corrected, so goals of missions have open sky.
+- **Differences to the table in 6**: two instead of three pots, seeds and fires, two lights in the fog, all so that a mission stays below five minutes; mission 19 has six minutes, mission 22 two; mission 20 hands the parcel over on the bay.
+- The test pilot finds its way through cave and palm house by searching the free space (`wayTo` in `test/story-pilot.ts`); it needs 54 s to 222 s.
+
+## 10. Steps of work
 
 1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
 2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.
