@@ -27,10 +27,16 @@ export const en = {
     drop: '"{release}" shortly before the ring: the parachute brings it down.',
     lowerWinch: 'Hover above the ring, "{rope}", and "{release}" once the load stands.',
     lowerClamp: 'Set down inside the ring, then "{release}".',
+    takeFrame: 'Come down right over the module, then "{take}".',
+    lowerFrame: 'Go down low inside the ring, then "{release}" the module.',
+    fly: 'Through the gates, one after the other.',
+    crash: 'Crash into the ring, on purpose.',
+    crew: 'Now you fly: {name}.',
     falls: 'The load is on its way down.',
     astray: 'That was beside the ring. You get a new load at once.',
     film: 'Keep the nose on the target: {percent}\u00a0%',
     fill: 'Hover just above the water until the tank is full.',
+    skim: 'Fly low over the water until the tank is full.',
     pour: 'Above the fire: "{pour}".',
     parts: '{n} of {count} done',
     stepDone: 'Task done.',
@@ -102,6 +108,61 @@ export const en = {
       title: 'Three parcels around the castle',
       brief: 'Supplies for three camps around the castle ruin. Drop one parcel over each ring, one after the other. Mind the towers.',
       done: 'All three camps have their supplies. Word of you has reached the next valley.'
+    },
+    snow: {
+      title: 'Snowed in',
+      brief: 'The hut on the ridge is snowed in and needs medicine. Fly past the pillar of light on the slope, then lower the box into the ring beside the hut. It is snowing, and the wind is gusting.',
+      done: 'The stove is warm, the medicine is there, and they wave with a red scarf.'
+    },
+    modules: {
+      title: 'One machine, three trades',
+      brief: 'Your crane helicopter carries a box, but this job needs a winch. Set the box down in the ring, take the winch module into the frame and lift the crate onto the ship with it.',
+      done: 'Three trades in one machine. The harbour will remember that.'
+    },
+    walkway: {
+      title: 'A walkway of three beams',
+      brief: 'A short walkway is to be built above the river. Lay three beams onto their sleepers, each in its ring, one after the other.',
+      done: 'It fits. The first walkers are already crossing it.'
+    },
+    cavern: {
+      title: 'Light for the cave',
+      brief: 'Two camps of cave researchers need lamps. Carry one into the first hall and one into the hall of crystals. Lamps are fragile, and the cave is narrow.',
+      done: 'Now they can see what they have been writing down all along.'
+    },
+    crash: {
+      title: 'Crash test',
+      brief: 'A maker of foam blocks wants to know what they can take. Fly round through the pillar of light and then straight into the wall. For once, that is the order. Nobody is near.',
+      done: 'The blocks held. The aircraft did, too, more or less.'
+    },
+    roof: {
+      title: 'A garden on the roof',
+      brief: 'The roof with the rings is to turn green. Two plant pots stand on the pavement. Bring both of them up and set them down gently.',
+      done: 'The first garden of the street with a view over all the others.'
+    },
+    smoke: {
+      title: 'Smoke on the slope',
+      brief: 'Dry grass is burning above the cliff in two places. Fly the fire-fighting plane low over the sea until its tank is full, and drop the water on the smoke. You have six minutes.',
+      done: 'Both are out before the wind turned. Well flown.'
+    },
+    relay: {
+      title: 'Two aircraft, one parcel',
+      brief: 'A parcel from far away. Bring it with the giant flying boat and settle on the bay before the platform. There the sea helicopter takes over and carries it to the museum ship.',
+      done: 'From wing to rotor, and nobody got wet feet.'
+    },
+    seeds: {
+      title: 'Rare seeds',
+      brief: 'Two parcels of rare seeds stand between the palms. Fly in through a door of the palm house, fetch them one after the other and bring them to the ring outside the south door.',
+      done: 'They will be sown tomorrow. One of the plants is to get your call sign.'
+    },
+    express: {
+      title: 'Night express',
+      brief: 'A courier is wanted for the night: with the racing drone through the lit streets, through every gate, within two minutes.',
+      done: 'Delivered before the lights turned green.'
+    },
+    fog: {
+      title: 'In the fog',
+      brief: 'Fog lies over the port, and a spare part has to reach the quay. Fly from light to light and set the crate down in the ring.',
+      done: 'Nobody saw you coming, but everybody is glad that you did.'
     }
   } satisfies Record<MissionId, MissionText>
 };

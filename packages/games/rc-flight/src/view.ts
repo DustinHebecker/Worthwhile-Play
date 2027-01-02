@@ -20,7 +20,7 @@ import { classOf, planeOf } from './planes';
 import { helpPicture } from './preview';
 import { CAMERAS, createFlightRenderer, QUALITY_HIGH, QUALITY_LEAST, QUALITY_LOW, type CameraMode, type FlightRenderer } from './render3d';
 import { REASONS, total, worth, type Figure } from './figures';
-import { circle, COUNTDOWN, deviceOf, endFlight, firesOf, type FlightState, gearOf, hasCourse, hasFinished, heightOf, isValidState, launch, lineOf, loadButton, lying, newFlight, nextGate, offTarget, onTarget, ranking, ringOf, ropeButton, siteOf, specOf, START_THROTTLE, step, STUNT_TICKS, surfacesOf, switched, timeOf, withAssist, withGear, withLoad, withRope } from './rules';
+import { circle, COUNTDOWN, deviceOf, endFlight, firesOf, type FlightState, gearOf, hasCourse, hasFinished, heightOf, isValidState, launch, lineOf, loadButton, lying, newFlight, nextGate, offTarget, onTarget, ranking, ringOf, ropeButton, siteOf, specOf, START_THROTTLE, step, HOLD, STUNT_TICKS, surfacesOf, switched, timeOf, withAssist, withGear, withLoad, withRope } from './rules';
 import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime, type Best, type Setup } from './setup';
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, SPRING_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
@@ -28,7 +28,7 @@ import { createProgress } from './progress';
 import { easedFor, fulfilled, goalOf, nextMission } from './story';
 import { filled, storyTexts, type StoryTexts } from './story-texts';
 import { inStory, leftOf, stepLine, taskLine, type ButtonNames } from './story-words';
-import { MISSION_IDS } from './missions';
+import { MISSION_IDS, missionOf } from './missions';
 import './styles.css';
 
 export const QUALITIES = ['auto', 'high', 'low'] as const;
@@ -506,10 +506,15 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const place = siteOf(s);
     const wind = airAt(place, s.weather, add(pilotAt(place), [0, 0, 5]), s.clock * DT, s.seed);
     const c = s.phase === 'flying' ? surfacesOf(s, sticks) : { ...sticks, throttle: s.phase === 'tumble' ? 0 : sticks.throttle };
-    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, air: s.phase === 'flying' && !s.ground, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: specOf(s).tank === true && s.on && s.load > 0, weather: s.weather, loads: { prev: prevLoads, cur: s, ring: ringOf(s), fires: firesOf(s), heat: s.heat, line: lineOf(s), inside: !planeOf(s.plane).rotor, fits: fitting(specOf(s), s.hoist, s.items) }, mark: goalHere(s), ...(hasCourse(s) ? { gate: s.gates.length } : {}), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, air: o.phase === 'flying' && !o.ground, wheels: o.wheels })) });
+    renderer?.render(prev, s.body, paused ? 1 : Math.min(1, acc / DT), { ...c, air: s.phase === 'flying' && !s.ground, seconds: s.clock * DT, wind, tilt: s.tilt, wheels: s.wheels, pouring: specOf(s).tank === true && s.on && s.load > 0, weather: s.weather, loads: { prev: prevLoads, cur: s, ring: ringOf(s), fires: firesOf(s), heat: s.heat, line: lineOf(s), inside: !planeOf(s.plane).rotor, fits: fitting(specOf(s), s.hoist, s.items) }, ...gateAndMark(s), others: s.rivals.map((o, i) => ({ prev: (prevRivals[i] ?? o).body, cur: o.body, throttle: o.phase === 'tumble' ? 0 : 0.5, air: o.phase === 'flying' && !o.ground, wheels: o.wheels })) });
     pointAt();
   };
 
+  /** What marks the way: the gates of a course, or the ring and pillar of a mission. */
+  const gateAndMark = (s: FlightState) => {
+    const goal = goalHere(s);
+    return { mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
+  };
   /** Where the mission wants the aircraft now. */
   const goalHere = (s: FlightState) => (s.story && s.phase !== 'finished' && !after ? goalOf(s.story, s, siteOf(s)) : null);
   const pointAt = () => {
@@ -635,7 +640,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   let overlayKey = '';
   const upright = () => touch && stage.clientHeight > stage.clientWidth;
   const help = () => h('p', { class: 'wp-rcf__help', 'data-testid': 'help' }, t(`${touch ? 'ready.touch' : 'ready.keys'}${rotors() ? '.rotor' : ''}`), upright() ? h('strong', {}, ` ${t('ready.turn')}`) : null);
-  const count = () => (resumeIn > 0 ? Math.ceil(resumeIn) : state.phase === 'held' && state.timer > HZ / 2 && state.mishaps === 0 ? Math.ceil(state.timer / HZ) : 0);
+  const count = () => (resumeIn > 0 ? Math.ceil(resumeIn) : state.phase === 'held' && state.timer > HZ / 2 && (state.mishaps === 0 || state.timer > HOLD) ? Math.ceil(state.timer / HZ) : 0);
   const bannerText = () => (state.mode === 'story' ? (words()?.say[state.story?.out ? 'late' : 'won'] ?? '') : state.mode === 'race' ? t('finished.place', { place: ranking(state).indexOf(0) + 1, count: state.rivals.length + 1 }) : state.mode === 'stunt' ? t('finished.points', { points: total(state.figures) }) : formatClock(timeOf(state)));
   /** A mission has ended by itself: fulfilled, or its time is up. */
   const told = () => (inStory(state) && (fulfilled(state.story) || state.story.out) ? words() : null);
@@ -782,6 +787,17 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const moving = () => state.phase === 'held' || state.phase === 'flying' || state.phase === 'tumble';
   const canPause = () => moving() && !inMenu;
   const shouldRun = () => !inMenu && !paused && (moving() || (after !== null && circled < CIRCLE_SECONDS)) && !webglFailed && !(typeof document !== 'undefined' && document.hidden);
+  /** Another aircraft has taken over: a new picture, and its name. */
+  const takeOver = () => {
+    clearHeld();
+    audio.setScene(state.place, state.plane);
+    ensureRenderer();
+    renderer?.cut();
+    overlayKey = '';
+    const texts = words();
+    if (texts) announce(live, filled(texts.say.crew, { name: t(`plane.${state.plane}`) }));
+    renderTools();
+  };
   /** A step of the mission is done, or a load came down beside its ring: heard, too. */
   const tellStep = (before: FlightState) => {
     const texts = words();
@@ -822,7 +838,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       sinceSave = SAVE_EVERY;
     }
     if (state.phase === 'finished') return arrive();
-    tellStep(before);
+    if (state.plane !== before.plane) takeOver();
+    else tellStep(before);
     if (state.gates.length > before.gates.length) {
       announce(live, t('announce.gate', { gate: state.gates.length, count: siteOf(state).course.length }));
       sinceSave = SAVE_EVERY;
@@ -918,6 +935,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     best = withShow(withTime(best, state), state);
     context.preferences?.set('best', best);
   };
+  const lastOf = (s: FlightState) => (s.story ? missionOf(s.story.id).steps.at(-1) : undefined);
   const keepStory = (story: NonNullable<FlightState['story']>) => {
     const noted = progress.note(story);
     if (fulfilled(story)) setup = { ...setup, mission: nextMission(progress.now()) };
@@ -930,8 +948,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   const arrive = () => {
     clearHeld();
     remember();
-    // What stands on the ground stays there.
-    after = state.ground ? null : state;
+    // What stands on the ground stays there, and so does what lies in pieces.
+    after = state.ground || lastOf(state)?.do === 'crash' ? null : state;
     circled = 0;
     if (state.story) keepStory(state.story);
     announce(live, state.story ? [bannerText(), fulfilled(state.story) ? (words()?.missions[state.story.id].done ?? '') : ''].join('. ') : hasFinished(state) ? `${t('finished.course')}. ${state.mode === 'race' ? `${bannerText()}. ` : ''}${t('finished.clock', { time: formatClock(timeOf(state)) })}` : `${t('finished.title')}. ${bannerText()}`);

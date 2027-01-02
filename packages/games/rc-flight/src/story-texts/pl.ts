@@ -22,10 +22,16 @@ export const pl: StoryTexts = {
     drop: '„{release}” tuż przed pierścieniem: spadochron sprowadzi ładunek na dół.',
     lowerWinch: 'Zawiśnij nad pierścieniem, „{rope}”, i „{release}”, gdy ładunek stanie.',
     lowerClamp: 'Usiądź w pierścieniu, potem „{release}”.',
+    takeFrame: 'Zejdź dokładnie nad moduł, potem „{take}”.',
+    lowerFrame: 'Zejdź w pierścieniu tuż nad ziemię, potem „{release}” moduł.',
+    fly: 'Przez bramki, jedną po drugiej.',
+    crash: 'Rozbij się w pierścieniu, celowo.',
+    crew: 'Teraz lecisz: {name}.',
     falls: 'Ładunek opada.',
     astray: 'To było obok pierścienia. Zaraz dostaniesz nowy ładunek.',
     film: 'Trzymaj nos na celu: {percent}\u00a0%',
     fill: 'Wiś tuż nad wodą, aż zbiornik będzie pełny.',
+    skim: 'Leć nisko nad wodą, aż zbiornik będzie pełny.',
     pour: 'Nad ogniem: „{pour}”.',
     parts: 'Gotowe: {n} z {count}',
     stepDone: 'Zadanie wykonane.',
@@ -97,6 +103,61 @@ export const pl: StoryTexts = {
       title: 'Trzy paczki wokół zamku',
       brief: 'Zapasy dla trzech obozów wokół ruin zamku. Zrzuć po jednej paczce nad każdym pierścieniem, jedną po drugiej. Uważaj na wieże.',
       done: 'Wszystkie trzy obozy mają zapasy. Teraz znają cię też w sąsiedniej dolinie.'
+    },
+    snow: {
+      title: 'Zasypani śniegiem',
+      brief: 'Chatę na grani zasypał śnieg i potrzebne jest lekarstwo. Przeleć przez słup światła na stoku, a potem opuść skrzynkę w pierścień obok chaty. Pada śnieg, a wiatr wieje porywami.',
+      done: 'Piec jest ciepły, lekarstwo dotarło, a oni machają czerwonym szalikiem.'
+    },
+    modules: {
+      title: 'Jedna maszyna, trzy zawody',
+      brief: 'Twój śmigłowiec-dźwig niesie skrzynię ładunkową, ale tu potrzebna jest wyciągarka. Postaw skrzynię ładunkową w pierścieniu, weź moduł wyciągarki w ramę i podnieś nim skrzynkę na statek.',
+      done: 'Trzy zawody w jednej maszynie. W porcie to zapamiętają.'
+    },
+    walkway: {
+      title: 'Kładka z trzech belek',
+      brief: 'Nad rzeką ma powstać krótka kładka. Połóż trzy belki na podkładach, każdą w jej pierścieniu, jedną po drugiej.',
+      done: 'Pasuje. Pierwsi spacerowicze już po niej idą.'
+    },
+    cavern: {
+      title: 'Światło dla jaskini',
+      brief: 'Dwa obozy badaczy jaskiń potrzebują lamp. Zanieś jedną do pierwszej sali, a drugą do sali kryształów. Lampy są kruche, a jaskinia wąska.',
+      done: 'Teraz widzą to, co przez cały czas zapisywali.'
+    },
+    crash: {
+      title: 'Test zderzeniowy',
+      brief: 'Producent bloków z pianki chce wiedzieć, ile wytrzymają. Zrób rundę przez słup światła, a potem leć prosto w ścianę. Tym razem takie jest zlecenie. Nikogo nie ma w pobliżu.',
+      done: 'Bloki wytrzymały. Samolot też, mniej więcej.'
+    },
+    roof: {
+      title: 'Ogród na dachu',
+      brief: 'Dach z pierścieniami ma się zazielenić. Na chodniku stoją dwie donice. Zanieś obie na górę i postaw je łagodnie.',
+      done: 'Pierwszy ogród na ulicy z widokiem na wszystkie inne.'
+    },
+    smoke: {
+      title: 'Dym na zboczu',
+      brief: 'Nad klifem w dwóch miejscach pali się sucha trawa. Leć samolotem gaśniczym nisko nad morzem, aż zbiornik będzie pełny, i zrzuć wodę na dym. Masz sześć minut.',
+      done: 'Oba zgaszone, zanim wiatr się odwrócił. Dobry lot.'
+    },
+    relay: {
+      title: 'Dwie maszyny, jedna paczka',
+      brief: 'Paczka z daleka. Przywieź ją olbrzymią łodzią latającą i osiądź w zatoce przed platformą. Tam przejmuje ją śmigłowiec morski i zanosi na statek-muzeum.',
+      done: 'Ze skrzydła na wirnik, i nikt nie zmoczył nóg.'
+    },
+    seeds: {
+      title: 'Rzadkie nasiona',
+      brief: 'Dwie paczki z rzadkimi nasionami stoją między palmami. Wleć drzwiami do palmiarni, zabierz je po kolei i zanieś do pierścienia przed południowymi drzwiami.',
+      done: 'Jutro zostaną wysiane. Jedna z roślin dostanie twój znak wywoławczy.'
+    },
+    express: {
+      title: 'Nocny ekspres',
+      brief: 'Potrzebny kurier na noc: dronem wyścigowym przez oświetlone ulice, przez każdą bramkę, najwyżej w dwie minuty.',
+      done: 'Dostarczone, zanim zapaliło się zielone.'
+    },
+    fog: {
+      title: 'We mgle',
+      brief: 'Nad portem leży mgła, a część zamienna musi trafić na nabrzeże. Leć od światła do światła i postaw skrzynkę w pierścieniu.',
+      done: 'Nikt nie widział, jak nadlatujesz, ale wszyscy się cieszą, że tu jesteś.'
     }
   }
 };

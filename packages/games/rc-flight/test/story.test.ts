@@ -142,6 +142,59 @@ describe('the steps', () => {
   });
 });
 
+describe('the steps of later missions', () => {
+  it('fly: gate after gate, each in its direction, and no jump counts', () => {
+    const s = fly('express');
+    const [a, b] = siteOf(s).course as unknown as [{ p: Vec3 }, { p: Vec3 }];
+    const at1 = (g: { p: Vec3 }, d: number): Vec3 => [g.p[0] + d, g.p[1], g.p[2]];
+    const go = (from: Vec3, to: Vec3, x: FlightState = s) => storyAfter(x.story!, at(x, to), siteOf(x), from).story;
+    expect(goalOf(s.story!, s, siteOf(s))).toMatchObject({ p: a.p, gate: true });
+    expect(go(at1(a, -0.1), at1(a, 0.1)).count).toBe(1);
+    expect(go(at1(a, 0.1), at1(a, -0.1)).count).toBe(0);
+    expect(go(at1(a, -3), at1(a, 0.1)).count).toBe(0);
+    expect(go(at1(b, -0.1), at1(b, 0.1)).count).toBe(0);
+    const last = siteOf(s).course.length - 1;
+    const g = siteOf(s).course[last]!;
+    const end = go([g.p[0] - Math.cos(g.h) * 0.1, g.p[1] - Math.sin(g.h) * 0.1, g.p[2]], [g.p[0] + Math.cos(g.h) * 0.1, g.p[1] + Math.sin(g.h) * 0.1, g.p[2]], fly('express', { count: last }));
+    expect(end.step).toBe(1);
+    expect(partsOf(s.story!, s)).toEqual([0, last + 1]);
+  });
+  it('crash: in the ring, once it lies still', () => {
+    const s = fly('crash', { step: 1 });
+    const { p, r } = zoneOf(missionOf('crash').steps[1]);
+    const down = (where: Vec3, timer: number): FlightState => ({ ...at(s, where), phase: 'tumble', timer });
+    expect(after(down(p, 1)).over).toBe(true);
+    expect(after(down(p, 2)).over).toBe(false);
+    expect(after(down([p[0] + r + 1, p[1], p[2]], 1)).over).toBe(false);
+    expect(after(at(s, p)).over).toBe(false);
+  });
+  it('take: a module in the frame counts as well as a load on the hook', () => {
+    const s = newFlight({ seed: 1, mode: 'story', mission: 'modules' });
+    expect(s.hoist).toMatchObject({ pod: 0, held: -1 });
+    expect(s.items[0]!.at).toBe('hung');
+    const two = fly('modules', { step: 1 });
+    expect(after({ ...two, hoist: { ...two.hoist, pod: 1 } }).story.step).toBe(2);
+    expect(after(two).story.step).toBe(1);
+  });
+  it('pour: no mark at the fire while the tank is empty', () => {
+    const s = fly('smoke', { step: 1 });
+    expect(goalOf(s.story!, s, siteOf(s))).toBeNull();
+    expect(goalOf(s.story!, { ...s, load: 1 }, siteOf(s))).toEqual(missionOf('smoke').fires[0]);
+  });
+  it('another aircraft takes over where its step says so, and the flight is checked against it', () => {
+    const s = fly('relay');
+    const bay = zoneOf(missionOf('relay').steps[0]);
+    const next = step({ ...at(s, [bay.p[0], bay.p[1], 0.2]), ground: true, clock: 900, tick: 900 }, NO_STICKS);
+    expect(next).toMatchObject({ plane: 'seacopter', phase: 'held', hoist: { held: 0, pod: -1 }, story: { step: 1 } });
+    expect(next.items[0]!.at).toBe('hung');
+    expect(next.clock).toBeGreaterThan(900);
+    expect(step(next, NO_STICKS).clock).toBe(next.clock + 1);
+    expect(isValidState(next)).toBe(true);
+    expect(isValidState({ ...next, plane: 'flyingboat' })).toBe(false);
+    expect(isValidState({ ...s, plane: 'seacopter' })).toBe(false);
+  });
+});
+
 describe('a load that is aboard from the start', () => {
   const lost = (astray: number): FlightState => {
     const s = fly('parcel', { step: 2, astray });
@@ -222,7 +275,7 @@ describe('the goal that is shown', () => {
     const one: FlightState = { ...both, items: [itemAt('crate', zoneOf(missionOf('cargo').steps[1]).p), both.items[1]!] };
     expect(goal(one)).toMatchObject({ p: both.items[1]!.p });
     expect(goal(fly('drill'))).toBeNull();
-    expect(goal(fly('drill', { step: 3 }))).toEqual(missionOf('drill').fires[1]);
+    expect(goal({ ...fly('drill', { step: 3 }), load: 1 })).toEqual(missionOf('drill').fires[1]);
   });
   it('is the pillar first, and inside it what is to be filmed', () => {
     const s = fly('photo');

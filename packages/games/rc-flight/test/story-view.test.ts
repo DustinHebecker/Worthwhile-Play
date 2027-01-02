@@ -17,9 +17,10 @@ function mount(library: GameLibrary | undefined = createTestLibrary('rc-flight')
   let queue: ((now: number) => void)[] = [];
   let now = 1000;
   const seen: Scenery[] = [];
+  const made: string[] = [];
   const renderer: FlightRenderer = { canvas: document.createElement('canvas'), render: (_p, _c, _a, s) => void seen.push(s), resize: () => undefined, setQuality: () => undefined, setCamera: () => undefined, cut: () => undefined, where: () => ({ x: 3, y: 0, ahead: true }), dispose: () => undefined };
   const ctx = createTestContext(game as never, 'en', document.createElement('div'), { library });
-  const instance = createRcFlight(ctx.context, { createRenderer: () => renderer, schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
+  const instance = createRcFlight(ctx.context, { createRenderer: (_place, spec) => (made.push(spec.id), renderer), schedule: (fn) => queue.push(fn), cancel: () => void (queue = []) });
   mounted.push(instance);
   const q = <T extends HTMLElement = HTMLElement>(id: string) => ctx.context.root.querySelector<T>(`[data-testid="${id}"]`);
   const radio = (box: string, value: string) => q(`choose-${box}`)!.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
@@ -31,7 +32,7 @@ function mount(library: GameLibrary | undefined = createTestLibrary('rc-flight')
       for (const fn of all) fn(now);
     }
   };
-  return { ctx, instance, q, radio, frames, seen, library };
+  return { ctx, instance, q, radio, frames, seen, made, library };
 }
 type Mounted = ReturnType<typeof mount>;
 const missionPage = async (m: Mounted) => {
@@ -68,7 +69,7 @@ describe('the page of the story', () => {
     // Not by colour alone.
     expect(m.q('choose-mission')!.textContent).toMatch(/1\. The first parcel.*open.*2\. Pizza for two terraces.*locked/);
     expect(m.q('mission-about')!.textContent).toContain('Mission 1: The first parcel');
-    expect(m.q('story-progress')!.textContent).toMatch(/^0 of 12 missions done/);
+    expect(m.q('story-progress')!.textContent).toMatch(new RegExp(`^0 of ${MISSION_IDS.length} missions done`));
     // The focus stays on the chosen mode, though the page was drawn anew.
     m.radio('mode', 'story').focus();
     expect([m.q('choose-place'), m.q('choose-time'), m.q('menu-planes'), m.q('menu-best')]).toEqual([null, null, null, null]);
@@ -185,6 +186,33 @@ describe('a mission in flight', () => {
   });
 });
 
+describe('a change of aircraft', () => {
+  it('puts the next one into the air after a countdown, with the parcel aboard and its own picture', async () => {
+    const m = mount();
+    const s = newFlight({ seed: 1, mode: 'story', mission: 'relay' });
+    const bay = missionOf('relay').steps[0]!;
+    if (bay.do !== 'land') throw new Error('land');
+    m.instance.restore({ ...s, phase: 'flying', clock: 3000, tick: 3000, air: 0, ground: true, mishaps: 1, body: { ...s.body, p: [bay.zone.p[0], bay.zone.p[1], 0.2] } });
+    await vi.waitFor(() => expect(m.q('order')!.textContent).toContain('Two aircraft'));
+    const drawn = m.made.length;
+    m.q('continue-flight')!.click();
+    m.frames(Math.ceil(RESUME_SECONDS * 60) + 4);
+    const now = m.instance.serialize();
+    expect(now).toMatchObject({ plane: 'seacopter', phase: 'held', mishaps: 1, story: { step: 1 }, hoist: { held: 0 } });
+    expect(now.clock).toBeGreaterThan(3000);
+    expect(m.made.length).toBe(drawn + 1);
+    expect(m.q('countdown')!.textContent).toBe('3');
+    m.frames(190);
+    expect(m.instance.serialize()).toMatchObject({ phase: 'flying', plane: 'seacopter' });
+    expect(m.q('task')!.textContent).toContain('Hover above the ring');
+    // And it is the same after a reload.
+    const again = mount();
+    const mid = m.instance.serialize();
+    again.instance.restore(mid);
+    expect(again.instance.serialize()).toEqual(mid);
+  });
+});
+
 describe('the end of a mission', () => {
   it('opens the next one, which outlives a free flight and a reload', async () => {
     const m = mount();
@@ -209,7 +237,7 @@ describe('the end of a mission', () => {
     await missionPage(next);
     expect(next.radio('mission', 'pizza').disabled).toBe(false);
     expect(next.radio('mission', 'fetch').disabled).toBe(true);
-    expect(next.q('story-progress')!.textContent).toMatch(/^1 of 12/);
+    expect(next.q('story-progress')!.textContent).toMatch(new RegExp(`^1 of ${MISSION_IDS.length} `));
   });
   it('leads to the page of the next mission, and starts nothing by itself', async () => {
     const m = mount();

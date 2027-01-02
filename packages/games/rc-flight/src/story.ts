@@ -2,7 +2,8 @@
 import { isInt, isOneOf, isRecord } from '@wp/game-core';
 import { carryOf, hangs, type Hoist, type Item } from './cargo';
 import { headingOf, axesOf, length, sub, wrapAngle, type Vec3 } from './math';
-import { MISSION_IDS, missionOf, type Mission, type MissionId, type Step, type Zone } from './missions';
+import { crosses } from './course';
+import { MISSION_IDS, missionOf, type Crew, type Mission, type MissionId, type Step, type Zone } from './missions';
 import { DT, HZ, type Body } from './physics';
 import { clearance, type PlaceDef } from './place';
 import { planeOf, type PlaneId } from './planes';
@@ -35,11 +36,12 @@ export const fulfilled = (s: Story): boolean => s.step >= missionOf(s.id).steps.
 export interface Flown {
   readonly plane: PlaneId;
   readonly phase: string;
+  readonly timer: number;
+  readonly hoist: Hoist;
   readonly body: Body;
   readonly ground: boolean;
   readonly load: number;
   readonly items: readonly Item[];
-  readonly hoist: Hoist;
   readonly heat: readonly number[];
   readonly clock: number;
 }
@@ -71,7 +73,7 @@ export function inView(place: PlaceDef, plane: PlaneId, body: Body, goal: Vec3, 
 }
 
 /** How far the current step is: fulfilled, and ticks held so far. */
-function progress(step: Step, s: Flown, count: number, place: PlaceDef): { readonly done: boolean; readonly count: number } {
+function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Vec3): { readonly done: boolean; readonly count: number } {
   const flies = s.phase === 'flying';
   const near = (z: Zone): boolean => across(s.body.p, z) <= z.r;
   if (step.do === 'reach') {
@@ -80,10 +82,17 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef): { reado
     return { done: in1 && held >= (step.hold ?? 0) * HZ, count: held };
   }
   if (step.do === 'land') return { done: flies && s.ground && near(step.zone) && length(s.body.v) < 1 && Math.abs(s.body.p[2] - step.zone.p[2]) < 2, count };
-  if (step.do === 'take') return { done: s.hoist.held === step.item, count };
+  if (step.do === 'take') return { done: s.hoist.held === step.item || s.hoist.pod === step.item, count };
   if (step.do === 'bring') return { done: step.items.every((i) => standsIn(s.items[i]!, step.zone)), count };
   if (step.do === 'fill') return { done: s.load >= 0.95, count };
   if (step.do === 'pour') return { done: step.fires.every((i) => (s.heat[i] ?? 0) <= 0), count };
+  if (step.do === 'fly') {
+    const gate = place.course[count];
+    const through = flies && gate !== undefined && length(sub(s.body.p, from)) < 2 && crosses(gate, from, s.body.p) ? count + 1 : count;
+    return { done: through >= place.course.length, count: through };
+  }
+  // When it has come to rest: one wants to see it.
+  if (step.do === 'crash') return { done: s.phase === 'tumble' && s.timer <= 1 && near(step.zone) && Math.abs(s.body.p[2] - step.zone.p[2]) < 12, count };
   const goal = goalAt(place, step.goal, s.clock);
   const seen = flies && goal !== null && near(step.zone) && inView(place, s.plane, s.body, goal, s.clock) ? count + 1 : count;
   return { done: seen >= step.seconds * HZ, count: seen };
@@ -106,14 +115,24 @@ export function given(s: Flown, i: number): Pick<Flown, 'items' | 'hoist'> {
   return { items, hoist: hangs(s.body, { ...s.hoist, held: i }) };
 }
 
-/** One tick of the story. `place` is the mission's own. */
-export function storyAfter(story: Story, s: Flown, place: PlaceDef): { readonly story: Story; readonly over: boolean; readonly change?: Pick<Flown, 'items' | 'hoist'> } {
+export interface Told {
+  readonly story: Story;
+  readonly over: boolean;
+  /** A load is handed to the aircraft. */
+  readonly change?: Pick<Flown, 'items' | 'hoist'>;
+  /** Another aircraft takes over. */
+  readonly crew?: Crew;
+}
+/** One tick of the story. `place` is the mission's own, `from` where the aircraft was a tick ago. */
+export function storyAfter(story: Story, s: Flown, place: PlaceDef, from: Vec3 = s.body.p): Told {
   const step = stepOf(story);
   if (!step || story.out) return { story, over: true };
-  const { done, count } = progress(step, s, story.count, place);
+  const { done, count } = progress(step, s, story.count, place, from);
   if (done) {
     const next: Story = { ...story, step: story.step + 1, count: 0, astray: 0 };
     if (fulfilled(next)) return { story: next, over: true };
+    const crew = stepOf(next)?.by;
+    if (crew) return { story: next, over: false, crew };
     const i = wanted(next, s.items);
     return i >= 0 && s.hoist.held < 0 ? { story: next, over: false, change: given(s, i) } : { story: next, over: false };
   }
@@ -127,7 +146,7 @@ export function storyAfter(story: Story, s: Flown, place: PlaceDef): { readonly 
 }
 
 /** Where the arrow and the pillar of light stand now. */
-export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: Vec3; readonly r: number } | null {
+export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: Vec3; readonly r: number; readonly gate?: true } | null {
   const step = stepOf(story);
   if (!step || story.out) return null;
   const at = (i: number) => ({ p: s.items[i]!.p, r: 1.2 });
@@ -138,11 +157,17 @@ export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: V
     return next !== undefined && s.hoist.held < 0 && !step.aboard && s.items[next]!.at === 'rest' ? at(next) : step.zone;
   }
   if (step.do === 'pour') {
+    // With an empty tank the way leads to the water first.
+    if (s.load <= 0) return null;
     const fires = missionOf(story.id).fires;
     const next = step.fires.find((i) => (s.heat[i] ?? 0) > 0);
     return next === undefined ? null : { p: fires[next]!.p, r: fires[next]!.r };
   }
   if (step.do === 'fill') return null;
+  if (step.do === 'fly') {
+    const gate = place.course[story.count];
+    return gate ? { p: gate.p, r: gate.r, gate: true } : null;
+  }
   if (step.do !== 'film') return step.zone;
   // Out of the zone its mark, inside what is to be filmed.
   const goal = goalAt(place, step.goal, s.clock);
@@ -151,6 +176,7 @@ export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: V
 /** Parts of a step that are done, if it has more than one: loads brought, fires out. */
 export function partsOf(story: Story, s: Pick<Flown, 'items' | 'heat'>): readonly [number, number] | null {
   const step = stepOf(story);
+  if (step?.do === 'fly') return [story.count, missionOf(story.id).place.course.length];
   if (step?.do === 'bring' && step.items.length > 1) return [step.items.filter((i) => standsIn(s.items[i]!, step.zone)).length, step.items.length];
   if (step?.do === 'pour' && step.fires.length > 1) return [step.fires.filter((i) => (s.heat[i] ?? 0) <= 0).length, step.fires.length];
   return null;
