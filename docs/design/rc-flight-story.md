@@ -198,6 +198,9 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 **Existing missions he named, to be changed**
 
+- [ ] 13 `snow`: "Snowed in war sehr einfach und wirkte wegen der kurzen Distanz die man hätte laufen können auch etwas unnatürlich, bessere hier gerne nach." (2027-01-02)
+  Today about 120 m as the crow flies from the start to the hut, one pillar on the way. Idea: start at the far end of the valley, something between that nobody can cross on foot (gorge, avalanche over the road), steady wind on the ridge, a smaller ring.
+- [ ] 17 `crash`: "Crash Test war sehr einfach." (2027-01-02) He names it but does not ask for a change; asked back. Idea: hit one marked block of several, steeply or fast enough, past something that stands in the way.
 - [ ] 21 `seeds`: harvest the seeds from the top of a palm, so that it is clear why a drone is needed (today two parcels stand on the ground).
 - [ ] 33 `fireworks`: the fireworks are to be seen before the mission ends (today it ends at the last battery).
 - [ ] 31 `storm`: the radio goes onto a moving ship. Decided by the owner on 2027-01-02: this mission itself is changed.
@@ -234,12 +237,14 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 - [ ] The lock of a mission that is not open yet looks broken on his phone (2027-01-02, with a screenshot, Android, dark mode): "Der Lock sieht auf dem Handy komisch aus". A coloured lock, then a light box that covers the first letters of "locked".
   Likely cause: `SIGN.locked` in `src/menu-story.ts` is the emoji followed by U+FE0E, which asks for the plain form; the phone has none and draws the selector as a box. Not reproduced here. To fix: draw the lock ourselves (inline SVG in the colour of the text) instead of a character, and look at ✓ and ▸ as well.
 
+**What he likes, as a pattern for new missions**: 27 `mast`, "Three floors up fand ich sehr gut, da der wind echt Herausforderungen gebraucht hat" (2027-01-02): gusts, a small ring high up, setting down with care. Leave it as it is.
+
 **Stays as it is**: all other missions. He has flown them and likes them.
 
 **To mind**
 
 - Measure: the owner flew 34 in 1:22, the test pilot needs about 2:18. So the test pilot's time is no lower bound for a player who knows the game; new missions may be longer and time limits tighter than its time suggests. One measurement only.
-- Missions 21, 31, 32, 33 and 34 are published: a flight saved in one of them has to load, or begin anew in a clean way, if their steps change (state version).
+- Missions 13, 21, 31, 32, 33 and 34 (perhaps 17) are published: a flight saved in one of them has to load, or begin anew in a clean way, if their steps change (state version).
 - New missions go after 34, so nobody's progress is lost; the finale is then no longer the last one, and the text for "all done" must fit.
 - New for the engine: a ring that moves with a ship, a load that lies on a moving deck, a banner in tow, figures as a step.
 - Open question to the owner: keep the longer time (1.6 times) after two missed limits?
