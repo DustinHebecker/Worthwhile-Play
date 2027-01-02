@@ -202,6 +202,9 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 - [ ] 33 `fireworks`: the fireworks are to be seen before the mission ends (today it ends at the last battery).
 - [ ] 31 `storm`: the radio goes onto a moving ship. Decided by the owner on 2027-01-02: this mission itself is changed.
 
+- [ ] 34 `finale`: "Bei the long day, wechselt man super schnell fluggeräte, ich denke man sollte die alten erst landen müssen. Das ggf. auch bei anderen Missionen mit Wechsel ändern." (2027-01-02) Land before each of the three changes: trainer, fire-fighting helicopter, camera drone.
+- [ ] 32 `power`: the same; the heavy transport lands before the crane helicopter takes over. Mission 20 `relay` has its landing already.
+
 **New missions**
 
 - [ ] Every aircraft is used at least once. Not in any mission yet: `aerobat`, `glider`, `wing`, `seaplane`, `stealth`, `twinjet`, `jumbo`, `liftjet`, `tiltrotor`, `tailsitter`.
@@ -212,11 +215,16 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 - [ ] Moving goals in further missions as well (2027-01-02): "Aber auch weitere Missionen können bewegliche Ziele haben. (Ladung vom Truck, Fahrzeug das brennt oder so.)" To use: the lorry in the quarry, the carts in the town, the train on the bridge. What burns has nobody in it (a trailer, a hay cart).
 
-**Aircraft that are still missing** (the owner asked on 2027-01-02; these are suggestions, he has not chosen yet)
+**New aircraft, chosen by the owner on 2027-01-02**
 
-- Recommended: bush plane (very short landings), caged drone (may touch walls, for narrow places), delivery drone with wings and lifting rotors, airship (slow, at the mercy of steady wind; not for races).
-- Possible: heavy eight-rotor drone (winch, spray tank), ornithopter.
-- Little new: pylon racer, triplane, canard, supersonic delta.
+> Ergänze ein Buschflugzeug mit passender Mission. / Auch eine käfigdrohne und die lieferdrohne, sowie eine Concorde. / Das Luftschiff wäre eine eigene Kategorie, daher bleibt es erstmal draußen, ggf. für später als sonderkategorie mit Raketen.
+
+- [ ] Bush plane: very short landings, with a mission made for it.
+- [ ] Caged drone: may touch walls without a crash, for narrow places.
+- [ ] Delivery drone with wings and lifting rotors: starts upright, then flies like an aeroplane.
+- [ ] Supersonic airliner after the Concorde (own name and "WPF" designation in the game): slender delta, lands fast with its nose high.
+- With these, 14 aircraft need a place in the new missions.
+- **Not now**: the airship. Perhaps later, in a special category together with rockets.
 
 **Everywhere**
 
@@ -229,7 +237,7 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 **To mind**
 
-- Missions 21, 31 and 33 are published: a flight saved in one of them has to load, or begin anew in a clean way, if their steps change (state version).
+- Missions 21, 31, 32, 33 and 34 are published: a flight saved in one of them has to load, or begin anew in a clean way, if their steps change (state version).
 - New missions go after 34, so nobody's progress is lost; the finale is then no longer the last one, and the text for "all done" must fit.
 - New for the engine: a ring that moves with a ship, a load that lies on a moving deck, a banner in tow, figures as a step.
 - Open question to the owner: keep the longer time (1.6 times) after two missed limits?
