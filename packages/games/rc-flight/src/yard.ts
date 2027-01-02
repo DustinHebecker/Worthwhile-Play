@@ -1,7 +1,7 @@
 /** What stands near the pilot in free flight to practise with (pure): loads, modules of the crane helicopter, a ring to set down in, a bowl with a fire. */
 import { itemAt, ITEMS, type Item, type ItemKind } from './cargo';
 import { length, sub, type Vec3 } from './math';
-import { clearance, floorAt, overWater, type PlaceDef } from './place';
+import { clearance, floorAt, REACH, overWater, type PlaceDef } from './place';
 
 export interface Fire {
   readonly p: Vec3;
@@ -30,7 +30,7 @@ export function spotAt(place: PlaceDef, x: number, y: number, top: number, room:
     const [a, b] = [x + Math.cos((k * Math.PI) / 4) * room, y + Math.sin((k * Math.PI) / 4) * room];
     if (overWater(place, a, b, top) || Math.abs(floorAt(place, a, b, top) - z) > 0.16 * room) return null;
   }
-  for (const up of [0.4 + room * 0.5, room + 1, room + 3, room + 6]) if (clearance(place, [x, y, z + up]) < Math.min(up, room) - 1e-6) return null;
+  for (const up of [0.4 + room * 0.5, room + 1, room + 3, room + 6]) if (clearance(place, [x, y, z + up]) < Math.min(up, room, REACH) - 1e-6) return null;
   return [x, y, z];
 }
 const cache = new WeakMap<PlaceDef, Yard>();

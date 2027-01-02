@@ -239,14 +239,39 @@
   margin: 0;
   padding: 1.5rem;
 }
-.wp-rcf__hud {
+.wp-rcf__top {
   position: absolute;
   inset-block-start: max(0.5rem, env(safe-area-inset-top));
   inset-inline: max(0.5rem, env(safe-area-inset-left)) 13.6rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+/* What is to be done now in a mission. */
+.wp-rcf__task {
+  max-inline-size: 30rem;
+  padding: 0.25rem 0.7rem;
+  border: 2px solid #1d2730;
+  border-radius: var(--wp-radius);
+  background: #ffd27a;
+  color: #1d2730;
+  font-weight: 700;
+}
+/* On a phone the lever tells the throttle, and the task needs the room more than the speed does. */
+@media (max-width: 32rem), (max-height: 30rem) {
+  .has-task .wp-rcf__hud > :is([data-testid='hud-speed'], [data-testid='hud-throttle']) {
+    display: none;
+  }
+  .wp-rcf__task {
+    font-size: 0.88rem;
+    line-height: 1.35;
+  }
+}
+.wp-rcf__hud {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 .wp-rcf__hud > span {
@@ -282,9 +307,10 @@
 }
 /* On a phone held upright two by two, so that the values beside them have room. */
 @media (max-width: 32rem) {
-  .wp-rcf__hud {
+  .wp-rcf__top {
     inset-inline-end: 7rem;
   }
+
   .wp-rcf__icons {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -549,4 +575,29 @@
 }
 .wp-rcf__way svg {
   display: block;
+}
+.wp-rcf__state {
+  display: block;
+  font-size: 0.9em;
+}
+.wp-rcf__choice:has(input:disabled) {
+  border-style: dashed;
+  background: var(--wp-surface-2);
+  cursor: default;
+}
+.wp-rcf__choices.is-missions .wp-rcf__choice {
+  min-block-size: 56px;
+}
+/* The order of the chosen mission. */
+.wp-rcf__order {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--wp-border);
+  border-inline-start: 5px solid var(--wp-accent);
+  border-radius: var(--wp-radius);
+  background: var(--wp-surface);
+}
+.wp-rcf__order h2 {
+  font-size: 1.15rem;
 }

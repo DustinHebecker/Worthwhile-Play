@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { PREFERENCE_MAX_LENGTH } from '@wp/game-core';
 import { readPad } from '../src/gamepad';
-import { PLANE_IDS, planesAt } from '../src/planes';
-import { endFlight, newFlight, placeOf, type FlightState } from '../src/rules';
+import { PLANE_IDS, planesAt, RETIRED } from '../src/planes';
+import { endFlight, newFlight, PLACE_IDS, placeOf, type FlightState } from '../src/rules';
 import { assistOf, assistsFor, bestOf, bestShow, DEFAULT_SETUP, flownBy, optionsOf, readBest, readSetup, setupOf, withHelp, withShow, withTime } from '../src/setup';
 
 describe('remembered choices', () => {
   it('are read back, and junk is replaced one by one', () => {
-    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assists: { glider: 'manual' }, stunt: 'manual', skill: 'hard', rivals: 1, time: 'dusk', weather: 'rain' };
+    const s = { place: 'bridges', mode: 'timed', plane: 'glider', assists: { glider: 'manual' }, stunt: 'manual', skill: 'hard', rivals: 1, time: 'dusk', weather: 'rain', mission: 'pizza', flyer: 'camdrone' };
     expect(readSetup(s)).toEqual(s);
     expect(readSetup({ ...s, plane: 'jet', mode: 3, rivals: 9 })).toEqual({ ...s, plane: 'trainer', mode: 'free', rivals: 3 });
     for (const junk of [null, 'x', [], undefined]) expect(readSetup(junk)).toEqual(DEFAULT_SETUP);
-    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'manual' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assists: { aerobat: 'manual' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
+    expect(setupOf(newFlight({ seed: 1, mode: 'timed', plane: 'aerobat', assist: 'manual' }))).toEqual({ place: 'bridges', mode: 'timed', plane: 'aerobat', assists: { aerobat: 'manual' }, stunt: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear', mission: 'parcel', flyer: 'trainer' });
     expect(setupOf(newFlight({ seed: 1, time: 'night', weather: 'fog' }))).toMatchObject({ time: 'night', weather: 'fog' });
     // Other modes know nothing of it and leave the choice alone.
     expect(setupOf(newFlight({ seed: 1, mode: 'race' }), { ...DEFAULT_SETUP, weather: 'rain' })).toMatchObject({ weather: 'rain' });
@@ -29,7 +30,7 @@ describe('help', () => {
     expect(withHelp(free, 'manual')).toEqual({ ...free, assists: { trainer: 'manual' } });
     expect(withHelp(stunt, 'manual')).toEqual({ ...stunt, stunt: 'manual' });
     expect(withHelp(stunt, 'steady')).toEqual(stunt);
-    expect(optionsOf(stunt)).toEqual({ place: 'bridges', mode: 'stunt', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear' });
+    expect(optionsOf(stunt)).toEqual({ place: 'bridges', mode: 'stunt', plane: 'trainer', assist: 'helped', skill: 'medium', rivals: 3, time: 'day', weather: 'clear', mission: 'parcel' });
     // A stunt flight tells nothing about the help of the other modes.
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
@@ -129,5 +130,36 @@ describe('an aircraft that is no longer offered', () => {
     expect(best).toEqual({ [key]: 1234 });
     expect(bestOf(best, { place: 'carrier', plane: 'liftjet' })).toBeNull();
     expect(PLANE_IDS).not.toContain('deckjet');
+  });
+});
+
+it('best results of every place and aircraft fit into the one value they are kept in', () => {
+  const all = Object.fromEntries(PLACE_IDS.flatMap((place) => [
+    ...[...PLANE_IDS, ...Object.keys(RETIRED)].map((plane) => [`${place}@${placeOf(place).edition}/${plane}`, 123_456]),
+    [`${place}/stunt`, 12_345], [`${place}/stunt-rotors`, 12_345]
+  ]));
+  // Nothing of it is junk, and there is room for two more places.
+  expect(Object.keys(readBest(all))).toHaveLength(Object.keys(all).length);
+  expect(JSON.stringify(all).length * ((PLACE_IDS.length + 2) / PLACE_IDS.length)).toBeLessThan(PREFERENCE_MAX_LENGTH);
+});
+describe('choices for the story', () => {
+  const story = { ...DEFAULT_SETUP, place: 'cave', plane: 'glider', mode: 'story', mission: 'medicine', flyer: 'gyro' } as const;
+  it('bring place and aircraft of the mission and leave those of the other modes alone', () => {
+    expect(flownBy(story)).toMatchObject({ place: 'cliff', plane: 'gyro' });
+    expect(flownBy({ ...story, flyer: 'jumbo' }).plane).toBe('trainer');
+    expect(flownBy({ ...story, mode: 'free' })).toMatchObject({ place: 'cave', plane: 'glider' });
+    expect(optionsOf(story)).toMatchObject({ mission: 'medicine', plane: 'gyro', place: 'cliff' });
+    const flown = setupOf(newFlight({ seed: 1, ...optionsOf(story) }), { ...DEFAULT_SETUP, place: 'cave', plane: 'glider' });
+    expect(flown).toMatchObject({ mode: 'story', mission: 'medicine', flyer: 'gyro', place: 'cave', plane: 'glider' });
+  });
+  it('keep the help of the aircraft that flies', () => {
+    const by = withHelp(story, 'manual');
+    expect(by.assists).toEqual({ gyro: 'manual' });
+    expect(assistOf(by)).toBe('manual');
+    expect(assistOf({ ...by, mode: 'free' })).not.toBe('manual');
+  });
+  it('are read back, and junk is replaced', () => {
+    expect(readSetup({ ...story })).toEqual(story);
+    expect(readSetup({ ...story, mission: 'moon', flyer: 3 })).toMatchObject({ mission: 'parcel', flyer: 'trainer' });
   });
 });
