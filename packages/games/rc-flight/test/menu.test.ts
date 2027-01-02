@@ -9,7 +9,7 @@ async function open(place: PlaceId = 'bridges') {
   const { PLACE_IDS, newFlight } = await import('../src/rules');
   const { setupOf } = await import('../src/setup');
   let setup = setupOf(newFlight({ seed: 1, place }));
-  const menu = createMenu({ t: ((k: string) => k) as never, setup: () => setup, change: (next) => void (setup = next), start: () => undefined, best: () => ({}) as never, display: [], time: String });
+  const menu = createMenu({ t: ((k: string) => k) as never, setup: () => setup, change: (next) => void (setup = next), start: () => undefined, best: () => ({}) as never, display: [], time: String, clock: String, story: { texts: () => null, progress: () => ({ done: [], late: {} }), failed: () => false, load: () => undefined } });
   const page = document.createElement('div');
   page.append(menu.el);
   document.body.append(page);

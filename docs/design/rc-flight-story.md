@@ -121,7 +121,24 @@ Two new places: **quarry** (rock steps, blasting pit, building site, conveyor) a
 - **Storm gusts**: 1.5 times the wind of the place and up to about 3.5 m/s more, in two rhythms. Halls, caves and streets keep them out as they do with the wind.
 - **Yard**: nine loads, a ring and the bowl, searched for once at each place: level, dry, free above, at least 3.6 m apart, the crane's modules nearest.
 
-## 8. Steps of work
+## 8. As built: the story (step 2)
+
+- **Files**: `src/missions.ts` (the missions as data), `src/story.ts` (what a step means, limits, progress), `src/story-words.ts` (the task in one line), `src/progress.ts` (what is kept), all without DOM; `src/menu-story.ts` (page in the menu),
+  `src/gfx/mark.ts` (ring, pillar of light, viewfinder), `src/story-texts/` (words). A story flight is the normal flight state plus `story`, so state version 6 stays. **Number and order of a mission's steps belong to stored flights**: changing
+  them needs a new version; new missions do not.
+- **Own places**: a mission may add things to a place (terraces, a platform at the lighthouse). `siteOf(state)` is the place as it is flown; `placeOf(id)` is only for the menu and best times.
+- **Aboard from the start**: such a load is in hatch or clamp until its turn. What comes down beside the ring is replaced aboard after 1.5 s: no mission can be lost by a bad drop.
+- **Goal**: ring, pillar and arrow are drawn without fog; the arrow at the edge of the picture leads there. What is to be filmed wears the corners of a viewfinder, seen through walls. Tasks are written out, too: nothing by colour alone.
+- **Progress** is one item (`story`) in the game's library: missions done, and limits missed in a row. It outlives every flight and travels with export and import. Two devices or tabs are joined: done is done.
+- **Time limits**: after two missed limits the third try has 1.6 times the time (the orchestrator's suggestion, open to the owner). Only mission 5 has one so far: 3 minutes; the test pilot needs 38 to 109 s.
+- **Next mission** is a button that leads to its page; nothing starts by itself. The page says that more missions follow until step 5 is done.
+- **Words** are one file per language, loaded when somebody chooses the story (5 to 6 kB each, 2 to 2.5 kB compressed), and kept offline like the rest. Without the own language it is English; without both there is a button to try again. Machine-made, not
+  checked by native speakers.
+- **Tests**: a pilot with a player's sticks and buttons (`test/story-pilot.ts`) fulfils every mission with every aircraft offered, one slow file per place; 40 s to 160 s, which a person who sees the place for the first time will need two or three times.
+
+Differences to the table in 6: the pizza goes to two terraces, the parcels of mission 12 to three camps, mission 1 begins with a round over the bridges, mission 6 ends with a picture of the tower, mission 9 brings the reply back.
+
+## 9. Steps of work
 
 1. **Loads and weather**: state version 6, rope, parachute, modules, hose, time of day and weather, training loads in free flight.
 2. **Story**: missions as data, page in the menu, goals in the picture, missions 1 to 12 at places that exist.

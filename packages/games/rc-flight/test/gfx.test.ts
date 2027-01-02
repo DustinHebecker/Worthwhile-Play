@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, MeshBasicMaterial, Vector3, type BufferGeometry } from 'three';
+import { Box3, Group, Mesh, MeshBasicMaterial, Quaternion, Scene, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Batch } from '@wp/scene3d/batch';
 import { buildPlane } from '../src/gfx/plane';
@@ -9,6 +9,7 @@ import { heightAt } from '../src/rock';
 import { distanceTo } from '../src/solids';
 import { itemAt, ITEM_KINDS, ITEMS, type Item } from '../src/cargo';
 import { createLoads } from '../src/gfx/loads';
+import { createMark, pillarAt } from '../src/gfx/mark';
 import { firesOf, newFlight, PLACE_IDS, placeOf, ringOf } from '../src/rules';
 import { AIRFRAMES } from '../src/airframes';
 import { PLANE_IDS, planeOf } from '../src/planes';
@@ -224,5 +225,43 @@ describe('loads', () => {
         expect(drawn, kind).toBeLessThan(known + 0.16);
       }
     }
+  });
+});
+
+describe('the pillar of light of a mission', () => {
+  it('is full from afar, gone beside a small goal, and never comes back on the way in', () => {
+    for (const r of [1.2, 1.9, 4, 14, 22, 34]) {
+      expect(pillarAt(100, r)).toBe(1);
+      expect(pillarAt(0, r)).toBe(0);
+      expect(pillarAt(r + 1, r)).toBe(0);
+      let last = 1;
+      for (let far = 100; far >= 0; far -= 0.5) {
+        const now = pillarAt(far, r);
+        expect(now).toBeLessThanOrEqual(last);
+        expect(last - now).toBeLessThan(0.1);
+        last = now;
+      }
+    }
+    // A terrace: gone from two radii and six metres on, full from thirty.
+    expect(pillarAt(9.8, 1.9)).toBe(0);
+    expect(pillarAt(20, 1.9)).toBeGreaterThan(0.4);
+    expect(pillarAt(30, 1.9)).toBe(1);
+  });
+  it('fades in the picture, while ring and arrow stay', () => {
+    const scene = new Scene();
+    const view = createMark(scene);
+    const parts = () => scene.children[0]!.children.map((c) => c.visible);
+    const glow = () => ((scene.children[0]!.children[0] as Mesh).material as MeshBasicMaterial).opacity;
+    const show = (far: number, r: number) => view.show({ p: [0, 0, 0], r }, new Vector3(far, 20, 0), new Quaternion(), 0, true);
+    show(60, 2);
+    expect(parts()).toEqual([true, true, true, true, false]);
+    expect(glow()).toBe(1);
+    show(3, 2);
+    expect(parts()).toEqual([false, true, true, true, false]);
+    // What is to be filmed wears a frame instead.
+    show(30, 0);
+    expect(parts()).toEqual([false, false, false, false, true]);
+    view.show(null, new Vector3(), new Quaternion(), 0, true);
+    expect(scene.children[0]!.visible).toBe(false);
   });
 });

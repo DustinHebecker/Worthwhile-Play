@@ -9,6 +9,7 @@ import { BASE, FIGURES } from './figures';
 import { SKILLS } from './pilot';
 import { MODES, PLACE_IDS, placeOf, RIVAL_COUNTS } from './rules';
 import { TIMES, WEATHERS } from './weather';
+import { chosenLine, missionIn, storyPage, type Card, type StoryDesk } from './menu-story';
 import { assistOf, assistsFor, bestOf, bestShow, withHelp, type Best, type Setup, flownBy } from './setup';
 
 /** A choice that belongs to the device, not to the flight. */
@@ -29,6 +30,9 @@ export interface MenuOptions {
   readonly best: () => Best;
   readonly display: readonly DisplayChoice[];
   readonly time: (ticks: number) => string;
+  /** The same in full seconds. */
+  readonly clock: (ticks: number) => string;
+  readonly story: StoryDesk;
 }
 /** Pictures of places have hundreds of parts: drawn once and shown as images, so that the menu stays light. */
 const pictures = new Map<PlaceId, string>();
@@ -81,6 +85,8 @@ export type Page = 'home' | 'planes' | 'options' | 'figures';
 export interface Menu {
   readonly el: HTMLFormElement;
   show(page?: Page): void;
+  /** Shows the page anew where something has changed behind it; the focus stays. */
+  refresh(): void;
 }
 
 export function createMenu(o: MenuOptions): Menu {
@@ -101,7 +107,7 @@ export function createMenu(o: MenuOptions): Menu {
    * Radio cards: arrows choose, Enter starts. `about` belongs to each card but is only heard there; seen is the text of the chosen one, once, in `told`:
    * so a long list stays short.
    */
-  const cards = (id: string, legend: string, values: readonly { readonly value: string; readonly title: string; readonly about?: string; readonly picture?: Node }[], now: string, pick: (v: string) => void, small = false, told?: HTMLElement, name = id): HTMLElement => {
+  const cards = (id: string, legend: string, values: readonly Card[], now: string, pick: (v: string) => void, small = false, told?: HTMLElement, name = id): HTMLElement => {
     const box = h('fieldset', { class: `wp-rcf__choices${small ? ' is-small' : ''}`, 'data-testid': `choose-${id}` }, h('legend', {}, legend));
     const tell = (v: string) => {
       const of = values.find((x) => x.value === v);
@@ -112,13 +118,14 @@ export function createMenu(o: MenuOptions): Menu {
     for (const v of values) {
       const input = h('input', { type: 'radio', name: `rcf-${name}`, value: v.value });
       input.checked = v.value === now;
+      input.disabled = v.off === true;
       input.addEventListener('change', () => {
         tell(v.value);
         pick(v.value);
       });
       const picture = v.picture ? h('span', { class: 'wp-rcf__picture' }) : null;
       if (picture && v.picture) picture.append(v.picture);
-      box.append(h('label', { class: 'wp-rcf__choice' }, picture, h('span', { class: 'wp-rcf__label' }, input, h('span', {}, h('strong', {}, v.title), v.about ? h('small', {}, v.about) : null))));
+      box.append(h('label', { class: 'wp-rcf__choice' }, picture, h('span', { class: 'wp-rcf__label' }, input, h('span', {}, h('strong', {}, v.title), v.about ? h('small', {}, v.about) : null, v.note ? h('span', { class: 'wp-rcf__state' }, v.note) : null))));
     }
     return box;
   };
@@ -144,17 +151,25 @@ export function createMenu(o: MenuOptions): Menu {
     picture.append(figurePicture(f));
     return h('li', {}, picture, h('span', {}, h('strong', {}, t('figure.line', { name: t(`figure.${f}`), points: BASE[f] })), h('small', {}, t(`how.${f}`))));
   };
-  const startButton = () => h('button', { type: 'submit', class: 'wp-rcf__primary', 'data-testid': 'start', 'data-autofocus': '' }, t('menu.start'));
+  const startButton = (off = false) => h('button', { type: 'submit', class: 'wp-rcf__primary', 'data-testid': 'start', 'data-autofocus': '', disabled: off }, t('menu.start'));
 
   function show(next: Page = 'home'): void {
     page = next;
     clear(el);
+    const { mode } = o.setup();
+    // While words and progress of the story are on their way nothing can be started.
+    const texts = o.story.texts();
+    const ready = mode !== 'story' || texts !== null;
+    if (!ready && !o.story.failed()) o.story.load();
+    if (mode === 'story' && ready) {
+      const mission = missionIn(o.story.progress(), o.setup().mission);
+      if (mission !== o.setup().mission) o.change({ ...o.setup(), mission });
+    }
     const s = flownBy(o.setup());
     const set = (part: Partial<Setup>) => o.change({ ...o.setup(), ...part });
     if (page === 'home') {
-      const { mode } = s;
       const [time, points] = [bestOf(o.best(), s), bestShow(o.best(), s)];
-      const best = mode === 'free' ? '' : mode === 'stunt' ? `${t(`class.${classOf(s.plane)}`)}: ${points === null ? t('menu.noPoints') : t('menu.points', { points })}` : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
+      const best = mode === 'free' || mode === 'story' ? '' : mode === 'stunt' ? `${t(`class.${classOf(s.plane)}`)}: ${points === null ? t('menu.noPoints') : t('menu.points', { points })}` : time === null ? t('menu.noBest') : t('menu.best', { time: o.time(time) });
       const again = (id: string, value: string) => {
         show();
         el.querySelector<HTMLElement>(`input[name="rcf-${id}"][value="${value}"]`)?.focus();
@@ -171,6 +186,13 @@ export function createMenu(o: MenuOptions): Menu {
         frames.set(id, frame);
         return frame;
       };
+      const placeCards = () => [
+        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: frameOf(p) })), s.place, (place) => {
+          set({ place: place as Setup['place'] });
+          again('place', place);
+        }, false, placeText),
+        placeText
+      ];
       const parts = [
         cards('mode', t('menu.mode'), MODES.map((m) => ({ value: m, title: t(`mode.${m}`), about: t(`mode.${m}.about`) })), s.mode, (mode) => {
           set({ mode: mode as Setup['mode'] });
@@ -178,11 +200,12 @@ export function createMenu(o: MenuOptions): Menu {
         }, false, modeText),
         modeText,
         extra,
-        cards('place', t('menu.place'), PLACE_IDS.map((p) => ({ value: p, title: t(`place.${p}`), about: t(`place.${p}.about`), picture: frameOf(p) })), s.place, (place) => {
-          set({ place: place as Setup['place'] });
-          again('place', place);
-        }, false, placeText),
-        placeText,
+        ...(mode === 'story'
+          ? storyPage({ t, desk: o.story, setup: s, cards: (id, legend, values, now, pick) => cards(id, legend, values, now, pick), clock: o.clock, pick: (part, list, value) => {
+              set(part);
+              again(list, value);
+            } })
+          : placeCards()),
         mode === 'free'
           ? h('div', { class: 'wp-rcf__extra' },
               cards('time', t('menu.time'), TIMES.map((x) => ({ value: x, title: t(`time.${x}`) })), s.time, (x) => set({ time: x as Setup['time'] }), true),
@@ -196,13 +219,13 @@ export function createMenu(o: MenuOptions): Menu {
           }, true),
           h('p', { class: 'wp-rcf__honest', 'data-testid': 'assist-about' }, t(`assist.${assistOf(s)}.${classOf(s.plane) === 'rotors' ? 'rotor' : 'about'}`))
         ),
-        h('div', { class: 'wp-rcf__subs' }, go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), t('menu.options.about')), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
+        h('div', { class: 'wp-rcf__subs' }, mode === 'story' ? null : go('planes', t('menu.plane'), t(`plane.${s.plane}`)), go('options', t('menu.options'), t('menu.options.about')), mode === 'stunt' ? go('figures', t('menu.figures'), t('menu.figures.about')) : null),
         best ? h('p', { class: 'wp-rcf__best', 'data-testid': 'menu-best' }, best) : null,
         h('p', { class: 'wp-rcf__honest' }, t('menu.honest')),
-        bar(startButton())
+        bar(...(mode === 'story' && texts ? [chosenLine(texts, s.mission)] : []), startButton(!ready))
       ];
       el.append(...parts.filter((x) => x !== null));
-      fill(frames, s.place);
+      if (frames.size) fill(frames, s.place);
       return;
     }
     const backButton = h('button', { type: 'button', class: 'wp-rcf__tool', 'data-testid': 'menu-back' }, t('menu.back'));
@@ -229,5 +252,13 @@ export function createMenu(o: MenuOptions): Menu {
     }
     el.append(bar(...(planeText ? [planeText] : []), h('div', { class: 'wp-rcf__tools' }, backButton, startButton())));
   }
-  return { el, show };
+  const refresh = () => {
+    const a = document.activeElement;
+    const mine = a instanceof HTMLElement && el.contains(a) ? a : null;
+    const id = mine?.getAttribute('data-testid');
+    const where = mine instanceof HTMLInputElement ? `input[name="${mine.name}"]:checked` : id ? `[data-testid="${id}"]` : null;
+    show(page);
+    if (where) el.querySelector<HTMLElement>(where)?.focus();
+  };
+  return { el, show, refresh };
 }

@@ -244,10 +244,10 @@ export function renderGamePage(main: HTMLElement, app: AppContext, route: GameRo
       finished: showFinished,
       // The game changed its own difficulty (e.g. a strength chosen in an in-game menu): keep the host's
       // select, the next "New game" and the save envelope in line with it.
-      setDifficulty: (difficulty: string) => {
-        if (!current || !metadata.difficulties?.includes(difficulty) || current.difficulty === difficulty) return;
+      setDifficulty: (difficulty: string | undefined) => {
+        if (!current || (difficulty !== undefined && !metadata.difficulties?.includes(difficulty)) || current.difficulty === difficulty) return;
         current = { ...current, difficulty };
-        remember({ difficulty });
+        if (difficulty !== undefined) remember({ difficulty });
         if (!onStartScreen) toolbar();
         autosave?.request();
       },

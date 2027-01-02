@@ -224,8 +224,9 @@ export interface GameContext {
    * Optional: tell the host which of `metadata.difficulties` the game now runs at, when the game lets the
    * player change it inside the game (so the host's start screen, its next "New game"/"Another round" and the save
    * agree). The way a `setupInGame` game that declares `settings` reports the difficulty chosen in its own setup.
+   * `undefined`: what is played now has none (e.g. no computer players); the one remembered for the next time stays.
    */
-  setDifficulty?(difficulty: string): void;
+  setDifficulty?(difficulty: string | undefined): void;
   /**
    * Optional per-device preferences of this game (e.g. opponent count, word language) that should survive
    * a reload even when the player starts a fresh game. Small JSON values only; never game state.

@@ -6,6 +6,8 @@ const NAMES = ['Anna', 'Ben', 'Cleo'];
 
 interface Saved { state: { phase: string; word: string; odd: number[] } }
 const saved = async (page: Page) => ((await readSave(page, GAME)) as Saved).state;
+/** The word by itself: "hat" is also in "that". */
+const whole = (word: string) => new RegExp(`(?<![\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu');
 
 async function deal(page: Page, way: 'word' | 'pair' = 'word') {
   await expect(page.getByTestId('start')).toBeVisible();
@@ -54,7 +56,7 @@ test('resumes after reload at the handover, never with an open secret', async ({
   });
   await expect(page.getByTestId('handover')).toContainText('Ben');
   await expect(page.getByTestId('peek')).toHaveCount(0);
-  await expect(page.getByTestId('game-root')).not.toContainText((await saved(page)).word);
+  await expect(page.getByTestId('game-root')).not.toContainText(whole((await saved(page)).word));
 });
 
 test('a round: everybody looks at a screen of the same size, a secret vote, the word at the end', async ({ page }) => {
@@ -65,7 +67,7 @@ test('a round: everybody looks at a screen of the same size, a secret vote, the 
   expect(looks[2]!.sizes).toEqual(looks[0]!.sizes);
   await expect(page.getByTestId('table')).toBeVisible();
   const { word, odd } = await saved(page);
-  looks.forEach(({ text }, i) => (odd.includes(i) ? expect(text).not.toContain(word) : expect(text).toContain(word)));
+  looks.forEach(({ text }, i) => (odd.includes(i) ? expect(text).not.toMatch(whole(word)) : expect(text).toMatch(whole(word))));
   await page.getByTestId('device').click();
   for (let i = 0; i < 3; i++) {
     await page.getByTestId('i-am').click();
@@ -73,7 +75,7 @@ test('a round: everybody looks at a screen of the same size, a secret vote, the 
     await page.getByTestId('voted').click();
   }
   await expect(page.getByTestId('unmask')).toContainText(NAMES[odd[0]!]!);
-  await expect(page.getByTestId('unmask')).not.toContainText(word);
+  await expect(page.getByTestId('unmask')).not.toContainText(whole(word));
   await page.getByTestId('uncover-word').click();
   await expect(page.getByTestId('revealed')).toContainText(word);
   await expect(page.getByTestId('finished')).toBeVisible();
