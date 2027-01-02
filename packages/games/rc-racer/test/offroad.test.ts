@@ -4,7 +4,8 @@ import { autopilot, DEFAULT_SKILL } from '../src/ai';
 import { carSpec } from '../src/cars';
 import { groundZ, waterDepth } from '../src/land';
 import { BESIDE, DEEP, slidesOn, slipsPast, walledOff, whereIs, wildGround } from '../src/mishap';
-import type { CarBody } from '../src/physics';
+import { NO_INPUT, type CarBody } from '../src/physics';
+import { COUNTDOWN_TICKS, newRace, startCountdown, step, type CarState } from '../src/rules';
 import { SURFACES, type CompiledTrack, type Segment, type Vec2 } from '../src/track';
 import { bridged, front, meadow, ON_BRIDGE, ROAD } from './meadow';
 
@@ -220,6 +221,22 @@ describe('a house between a car and the road', () => {
     for (const [x, y] of [[29.5, 14], [34.5, 14], [32, 11.5], [32, 8]] as const) expect(walledOff(at, body({ x, y })), `${x} ${y}`).toBe(false);
     expect(walledOff(t, body({ x: 32, y: 14 }))).toBe(false);
     expect(walledOff({ ...t, houses: undefined } as unknown as CompiledTrack, body({ x: 32, y: 14 }))).toBe(false);
+  });
+
+  it('takes a computer driver back from the outside of a den, also on the way that leads through it', () => {
+    const leaning = (who: number) => {
+      let r = startCountdown(newRace({ seed: 1, track: 'attic-5', mode: 'race', laps: 3 }));
+      for (let i = 0; i < COUNTDOWN_TICKS; i++) r = step(r, NO_INPUT);
+      const there: Partial<CarState> = { x: 15.31, y: 25.08, h: 0.55, vx: 0, vy: 0, w: 0, lap: 1, nextGate: 11, way: 1 };
+      return step({ ...r, cars: r.cars.map((c, i) => (i === who ? { ...c, ...there } : c)) }, NO_INPUT);
+    };
+    // Nobody takes the player's car away.
+    expect(leaning(0).cars[0]!.out).toBeUndefined();
+    let r = leaning(1);
+    expect(r.cars[1]!.out).toBeGreaterThan(0);
+    for (let i = 0; i < 400; i++) r = step(r, NO_INPUT);
+    expect(r.cars[1]!.way).toBeUndefined();
+    expect(r.cars[1]!.nextGate).toBeGreaterThan(11);
   });
 
   /** The point a driver steers for, from the way it turns the wheel (as long as that is not turned all the way). */
