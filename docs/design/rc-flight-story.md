@@ -200,7 +200,7 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 - [ ] 21 `seeds`: harvest the seeds from the top of a palm, so that it is clear why a drone is needed (today two parcels stand on the ground).
 - [ ] 33 `fireworks`: the fireworks are to be seen before the mission ends (today it ends at the last battery).
-- [ ] 31 `storm`: the radio goes onto a moving ship. He gives it as an example of how to make missions harder; read as: this mission may be changed. The alternative is a new mission with a moving ship, leaving 31 alone.
+- [ ] 31 `storm`: the radio goes onto a moving ship. Decided by the owner on 2027-01-02: this mission itself is changed.
 
 **New missions**
 
@@ -209,6 +209,14 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 - [ ] Tow an advertising banner along a given shape.
 - [ ] More missions with wind, landings with precision, flights through narrow places.
 - [ ] Harder ones than most of today's: setting down on something that moves needs a fine touch.
+
+- [ ] Moving goals in further missions as well (2027-01-02): "Aber auch weitere Missionen können bewegliche Ziele haben. (Ladung vom Truck, Fahrzeug das brennt oder so.)" To use: the lorry in the quarry, the carts in the town, the train on the bridge. What burns has nobody in it (a trailer, a hay cart).
+
+**Aircraft that are still missing** (the owner asked on 2027-01-02; these are suggestions, he has not chosen yet)
+
+- Recommended: bush plane (very short landings), caged drone (may touch walls, for narrow places), delivery drone with wings and lifting rotors, airship (slow, at the mercy of steady wind; not for races).
+- Possible: heavy eight-rotor drone (winch, spray tank), ornithopter.
+- Little new: pylon racer, triplane, canard, supersonic delta.
 
 **Everywhere**
 
