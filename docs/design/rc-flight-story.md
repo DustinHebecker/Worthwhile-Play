@@ -214,6 +214,9 @@ Every mission gets a test in which a computer pilot fulfils it with every aircra
 
 - [ ] Steady wind as a choice beside the gusts. Today every place has a light wind of its own with small gusts; "gusts" makes it stronger and adds shoves (`src/weather.ts`, `airAt`). There is no stronger wind without shoves. To settle: own setting or a weather, strength, direction.
 
+- [ ] The lock of a mission that is not open yet looks broken on his phone (2027-01-02, with a screenshot, Android, dark mode): "Der Lock sieht auf dem Handy komisch aus". A coloured lock, then a light box that covers the first letters of "locked".
+  Likely cause: `SIGN.locked` in `src/menu-story.ts` is the emoji followed by U+FE0E, which asks for the plain form; the phone has none and draws the selector as a box. Not reproduced here. To fix: draw the lock ourselves (inline SVG in the colour of the text) instead of a character, and look at ✓ and ▸ as well.
+
 **Stays as it is**: all other missions. He has flown them and likes them.
 
 **To mind**
