@@ -1114,3 +1114,30 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
 - **Measured**: light graphics at most 120,000, 138,000 and 143,000 triangles. Computer cars put down anywhere (1,485, 816 and 12,426 starts): all find back, but for a single one at the castle gate that could not be repeated.
 - **Saves**: `building-site-4`, `street-4` and `kids-room-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
 - **Not checked**: frame rate on real phones.
+
+## 46. R36 as built (2027-01-02): bathroom, attic, factory and kitchen laid out wide
+
+The last four places of the wish of 2027-01-01. With them every place but car park and skate park (the owner's two exceptions) lies on a land of its own with room around the road.
+
+| Place | Layout | Size | Lap | Ground under the road | Heights |
+| --- | --- | --- | --- | --- | --- |
+| Bathroom | `bathroom-5` | 76 × 52 m | 230 m, 39–46 s | 22 % | −0.3 to 3.1 m |
+| Attic | `attic-5` | 80 × 44 m | 272 m, 47–57 s | 27 % | −0.3 to 3.2 m |
+| Factory | `factory-5` | 84 × 56 m | 305 m, 50–60 s | 25 % | −0.7 to 3.2 m |
+| Kitchen | `kitchen-5` | 80 × 54 m | 286 m, 48–58 s | 23 % | −0.2 to 3.7 m |
+
+No two have the same plan: the bathroom winds into the room and back, the attic lies in three rows, the factory winds inwards like a snail and out again, the kitchen has two floors.
+
+- **Bathroom**: past the washing machine, through the flooded tray of the shower under two jets, over the folds of the bath mat, up a board onto the rim of a tub on feet and down into it, with the current past the ducks, up its far end and off onto a heap of towels, round the toilet, home under the wash stand through a slit in its curtain (2.3 m).
+  Coloured towels hang over both ends of the tub, so the slope is seen, white on white (the owner, 2026-12-25: "Beim Verlassen der Badewanne muss man gegen eine Wand fahren"). Other ways: under the tub over drifts of fluff (2.4 %), through a laundry basket that has fallen over (2.9 %).
+- **Attic**: over furniture under dust sheets, round by the leak in the roof, over nuts laid out to dry, through a wardrobe between the coats (2.4 m), up a heap of suitcases onto the tie beam, past the pendulum of a clock, off the end of the beam onto mattresses, back over rolled-up carpets and sawdust.
+  Other ways: through a den of blankets with a string of lights (1.3 %), through the chimney, black with soot (3.5 %).
+- **Factory**: over heaps of gravel, sand and earth, through a tunnel oven with glowing bars (2.5 m), between racks as high as houses, on a belt past four robots (a second one runs against it), a turntable, up a conveyor onto the catwalk, off its end into foam, under three presses in time, through the loading dock. A crane carries a coil to and fro above.
+  Other ways: through a concrete pipe (2.3 %), through the stamping mill, where one press fills the whole way (3.2 %).
+- **Kitchen**: over open drawers onto the worktop, across a hob whose burners light in turn, over a toaster that throws up its slices and every car on it, through the sink with its whirl, down an ironing board; then over spilled flour, through a cereal box (2.9 m), under the table where a robot sweeps, round the dresser. A cat sleeps on its cushion.
+  Other ways: along a rolling pin that bridges the corner of the worktop (2.2 %), through the mouse's home in the plinth of the dresser (4.1 %).
+- **New shapes** (`gfx/rooms.ts`): `tub` (sloping at both ends, `TUB_INSIDE` tells the road where), `curtain`, `cat`. Things of the places in `bath-things.ts`, `attic-things.ts`, `factory-things.ts`, `kitchen-things.ts`.
+- **Belts on the land** lie a little above the road, which itself lies above the ground there; before they would have been under it.
+- **Measured**: light graphics at most 102,000, 82,000, 86,000 and 92,000 triangles at ten places of each lap. Computer cars put down anywhere (about 2,000 starts a place): all find back.
+- **Saves**: `bathroom-4`, `attic-4`, `factory-4` and `kitchen-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
+- **Not checked**: frame rate on real phones.
