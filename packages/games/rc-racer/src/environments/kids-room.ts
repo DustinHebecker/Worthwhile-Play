@@ -136,8 +136,8 @@ export const KIDS_ROOM: Environment = {
   id: 'kids-room',
   area: { w: W, d: D, h: 14 },
   colours: { ...KIDS_ROOM_THIRD.colours, road: 0x6f7682, surfaces: { carpet: 0x5b8fb5, floor: 0x6f7682, dust: 0x9a8f80, sand: 0xe6d3b4, grass: 0x86b27a, gravel: 0xf2d0a0 } },
-  // Rugs with long hair, soft and uneven.
-  unnamed: ['sand', 'grass'],
+  // Rugs with long hair, soft and uneven; gravel of wood to play with.
+  unnamed: ['sand', 'grass', 'gravel'],
   looks: { ...KIDS_ROOM_THIRD.looks, road: 'carpet', surfaces: { gravel: 'gravel', floor: 'carpet', carpet: 'fabric', sand: 'carpet', grass: 'carpet' } },
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],
   makeshift: {

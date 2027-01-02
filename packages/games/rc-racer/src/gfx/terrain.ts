@@ -100,8 +100,8 @@ export function addLand(block: () => Batch, env: Environment, track: CompiledTra
     }
 }
 
-/** The road where it lies in the ground: worn darker where the cars drive, with an uneven edge on loose ground. */
-export function addLaidRoad(block: (x: number, y: number) => Batch, track: CompiledTrack, lookAt: (i: number) => { readonly look: Look; readonly colour: number; readonly loose: boolean }, ragged: boolean, from = 0, to = track.centre.length, lift = 0, crown?: number): void {
+/** The road where it lies in the ground: worn darker where the cars drive, with an uneven edge on ground that frays. */
+export function addLaidRoad(block: (x: number, y: number) => Batch, track: CompiledTrack, lookAt: (i: number) => { readonly look: Look; readonly colour: number; readonly loose: boolean; readonly frays?: boolean }, from = 0, to = track.centre.length, lift = 0, crown?: number): void {
   const ground = track.ground as Ground;
   const m = track.centre.length;
   const strips = [1, 0.84, 0.6, 0.36, 0.12, -0.12, -0.36, -0.6, -0.84, -1];
@@ -117,14 +117,17 @@ export function addLaidRoad(block: (x: number, y: number) => Batch, track: Compi
     for (const i of rows) {
       const k = i % m;
       const [c, t, h] = [track.centre[k] as Vec2, track.tangent[k] as Vec2, track.half[k] as number];
+      const kindOf = lookAt(k);
       strips.forEach((strip, s) => {
         // The strip of grass between the ruts is now broader, now narrower.
         const f = crown !== undefined && Math.abs(strip) < 0.2 ? strip * (0.35 + 0.75 * hash(k >> 1, s, 43)) : strip;
         const end = s === 0 || s === strips.length - 1;
-        const reach = end && ragged ? h + 0.12 - hash(k, s, 41) * 0.28 : h;
+        // An edge that frays sinks into the ground, a straight one lies on top of it.
+        const frays = end && kindOf.frays === true;
+        const reach = frays ? h + 0.12 - hash(k, s, 41) * 0.28 : h;
         const off = f * reach;
         const [x, y] = [c[0] - t[1] * off, c[1] + t[0] * off];
-        points.push([x, y, (laid(track, k) ? groundZ(ground, x, y) - (track.bowl[k] ? 0.12 : 0) : levelAt(track, k, off)) + (end ? -0.004 : 0.012) + lift]);
+        points.push([x, y, (laid(track, k) ? groundZ(ground, x, y) - (track.bowl[k] ? 0.12 : 0) : levelAt(track, k, off)) + (frays ? -0.004 : !kindOf.frays && Math.abs(strip) > 0.8 ? 0.02 : 0.012) + lift]);
       });
     }
     rows.slice(0, -1).forEach((i, r) => {

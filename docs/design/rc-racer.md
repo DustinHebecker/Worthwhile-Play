@@ -446,7 +446,7 @@ unlocked or collected.
   chassis, a heavy one steel ballast on its flanks. Gearing is not visible. The driving radius does not change.
 - **State version 4**: race `mods`. Saves of versions 1–3 continue with standard parts, exactly as they were.
 - **Tests**: `garage.test.ts` (trade-offs, momentum and energy as a property, parts in a race, junk values),
-  `garage.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
+  `garage-*.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
   path; e2e: chosen parts are fitted and survive a reload.
 
 ## 22. R8 as built (2026-12-23): all 16 languages
@@ -1107,7 +1107,7 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
   basin (2.4 %). All names on signs are left out; cars and shops are of no brand.
 - **Kids' room**: over the play mat, where the wooden railway crosses, right through the doll's house, over blankets and cushions, up a heap of books onto the bed, whose mattress throws every car up, off its foot onto a pillow and home through a tunnel of cloth. Narrow: doll's house, cloth tunnel, and under the bed, where it is dark.
   Other ways: under the bed (3.1 %), through a cardboard castle and over a long-haired rug (2.2 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
-- **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage.slow`): on uneven ground
+- **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage-*.slow`): on uneven ground
   it now pulls 2 % faster and a long one 1.5 % slower (`pull` in `garage.ts`), on layouts since R33 only; older ones drive as they did. A race saved on `garden-6`, `field-6` or `tree-house-6` with one of these gears goes on with the new value.
 - **Edges where the ground goes on beside a raised road**: on the bed one drove off the blanket onto the mattress and fell through it. The blanket is rolled up along both sides now, and the steps to the harbour have walls.
 - **The notice on the ground** says only how it drives where it is something else (`unnamed`): a rug that drives like grass is no grass.
@@ -1115,3 +1115,37 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
 - **Measured**: light graphics at most 120,000, 138,000 and 143,000 triangles. Computer cars put down anywhere (1,485, 816 and 12,426 starts): all find back, but for a single one at the castle gate that could not be repeated.
 - **Saves**: `building-site-4`, `street-4` and `kids-room-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
 - **Not checked**: frame rate on real phones.
+
+## 46. R36 as built (2027-01-02): bathroom, attic, factory and kitchen laid out wide
+
+The last four places of the wish of 2027-01-01. With them every place but car park and skate park (the owner's two exceptions) lies on a land of its own with room around the road.
+
+| Place | Layout | Size | Lap | Ground under the road | Heights |
+| --- | --- | --- | --- | --- | --- |
+| Bathroom | `bathroom-5` | 76 × 52 m | 230 m, 39–46 s | 22 % | −0.3 to 3.1 m |
+| Attic | `attic-5` | 80 × 44 m | 272 m, 47–57 s | 27 % | −0.3 to 3.2 m |
+| Factory | `factory-5` | 84 × 56 m | 305 m, 50–60 s | 25 % | −0.7 to 3.2 m |
+| Kitchen | `kitchen-5` | 80 × 54 m | 286 m, 48–58 s | 23 % | −0.2 to 3.7 m |
+
+No two have the same plan: the bathroom winds into the room and back, the attic lies in three rows, the factory winds inwards like a snail and out again, the kitchen has two floors.
+
+- **Bathroom**: past the washing machine, through the flooded tray of the shower under two jets, over the folds of the bath mat, up a board onto the rim of a tub on feet and down into it, with the current past the ducks, up its far end and off onto a heap of towels, round the toilet, home under the wash stand through a slit in its curtain (2.3 m).
+  Coloured towels hang over both ends of the tub, so the slope is seen, white on white (the owner, 2026-12-25: "Beim Verlassen der Badewanne muss man gegen eine Wand fahren"). Other ways: under the tub over drifts of fluff (2.4 %), through a laundry basket that has fallen over (2.9 %).
+- **Attic**: over furniture under dust sheets, round by the leak in the roof, over nuts laid out to dry, through a wardrobe between the coats (2.4 m), up a heap of suitcases onto the tie beam, past the pendulum of a clock, off the end of the beam onto mattresses, back over rolled-up carpets and sawdust.
+  Other ways: through a den of blankets with a string of lights (1.3 %), through the chimney, black with soot (3.5 %).
+- **Factory**: over heaps of gravel, sand and earth, through a tunnel oven with glowing bars (2.5 m), between racks as high as houses, on a belt past four robots (a second one runs against it), a turntable, up a conveyor onto the catwalk, off its end into foam, under three presses in time, through the loading dock. A crane carries a coil to and fro above.
+  Other ways: through a concrete pipe (2.3 %), through the stamping mill, where one press fills the whole way (3.2 %).
+- **Kitchen**: over open drawers onto the worktop, across a hob whose burners light in turn, over a toaster that throws up its slices and every car on it, through the sink with its whirl, down an ironing board; then over spilled flour, through a cereal box (2.9 m), under the table where a robot sweeps, round the dresser. A cat sleeps on its cushion.
+  Other ways: along a rolling pin that bridges the corner of the worktop (2.2 %), through the mouse's home in the plinth of the dresser (4.1 %).
+- **Parts on the wide places** (`onWide` in `garage.ts`, replaces the `pull` of §45): with all twelve places new, most of the ground is loose and bends are few, so tyres for loose ground and long gears won nearly everywhere. On layouts since R33 tyres for loose ground are 3.8 % slower there than before and road tyres 2.5 % quicker (half of it for the truck, whose own tyres
+  are fat already); short gears lose 1.4 % less, long ones win 1 % less on any ground, a light car 0.3 %. No part is now better by more than 1.5 % over all places, and each still has places it suits. Standard parts, computer cars and all older layouts drive as before; a saved race on a newer layout with other parts goes on with the new values.
+- **New shapes** (`gfx/rooms.ts`): `tub` (sloping at both ends, `TUB_INSIDE` tells the road where), `curtain`, `cat`. Things of the places in `bath-things.ts`, `attic-things.ts`, `factory-things.ts`, `kitchen-things.ts`.
+- **Straight edges for what has been laid** (`LAID` in `render3d.ts`): asphalt, tiles, boards, rugs and concrete end in a line, in every place; only loose ground frays. Cobbles in the town and play gravel in the kids' room are not named as a track of earth and gravel any more.
+- **The hay loft of `field-6`** has its rails now: they were drawn up in the plan, but the rule for the main road opened them again, and a car fell through the floor beside the way. Only the edge of that one way changed, so a race saved on `field-6` goes on.
+- **Edges**: the sides of the tub, rails on the catwalk, rulers along the worktop. Only the tie beam in the attic and the rolling pin have none.
+- **Belts on the land** lie a little above the road, which itself lies above the ground there; before they would have been under it.
+- **Measured**: light graphics at most 102,000, 82,000, 86,000 and 92,000 triangles at ten places of each lap. Computer cars put down anywhere (about 2,000 starts a place): all find back.
+- **Saves**: `bathroom-4`, `attic-4`, `factory-4` and `kitchen-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
+- **Not checked**: frame rate on real phones.
+- **Catching up, measured again** (`chase.slow`, three seeds a place): every race now goes to its end, one lap in the field and three to catch up; five laps of a wide place had been cut off after four minutes. A place is gained in 27 of 36 races from 3 s behind and in 27 of 36 from 6 s behind (about ±7 points; 26 and 25 with five laps cut off). Not evenly: in the skate park in none of six, in the car park in three of six.
+- **Tests on slow machines**: laps of the wide places take longer, so `chase.slow` and `garage-*.slow` have a test for each track, and the garage a file for each car. What lies far along a lap is reached in the browser by way of a save (`driveOnFrom`), not by driving there.

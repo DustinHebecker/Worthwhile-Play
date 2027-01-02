@@ -93,7 +93,7 @@ describe('where the camera looks', () => {
   });
 
   it('never far from where the car points, and only at the car when it has turned round', () => {
-    for (const id of ['tree-house-6', 'kitchen-4', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
+    for (const id of ['tree-house-6', 'kitchen-5', 'street-4']) for (let i = 0; i < trackById(id).centre.length; i += 7) expect(Math.abs(off(id, i))).toBeLessThanOrEqual(0.7 + 1e-9);
     const i = near('field-6', 18, 4.5);
     expect(off('field-6', i, Math.PI)).toBe(0);
     expect(off('field-6', i, 1.6)).toBe(0);

@@ -532,8 +532,8 @@ describe('view', () => {
 
   it('starts on the chosen track and names the surface under the car', () => {
     const { instance, q } = mount();
-    instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-4', mode: 'time' } });
-    expect(instance.serialize().track).toBe('bathroom-4');
+    instance.newGame({ seed: 2, begin: true, settings: { track: 'bathroom-5', mode: 'time' } });
+    expect(instance.serialize().track).toBe('bathroom-5');
     expect(q('hud-surface')!.textContent).toBe('Tiles: slippery');
     instance.newGame({ seed: 2, begin: true, settings: { track: 'garden-6', mode: 'time' } });
     // The garden starts on the terrace: paving, nothing to name.
