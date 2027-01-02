@@ -1,189 +1,186 @@
 import { layTrack } from '../plan';
 import type { Vec2 } from '../track';
 import { BUILDING_SITE_THIRD } from './old/third/building-site';
-import { beam, group, legs, row } from './things';
-import type { BorderItem, Environment, Prop } from './types';
+import { bricks, crane, digger, DUMPER, iron, offices, ROLLER, scaffold, SHELL, shell, tunnel, worker } from './site-things';
+import { beam, placed, row } from './things';
+import type { Environment, Prop } from './types';
+import { ladder } from './village';
+import { fromRoad, lining, puddles, solidOf, strew } from './wild';
 
 /**
- * Building site round one huge digger. Across the wide sand yard, where a load swings from the crane; between the digger's crawlers
- * and out under its boom; round the inside of the bucket that hangs on its arm, whose wall is the only banked bend of all tracks;
- * up a heap, over the road on planks and along the container roofs. Who dares crosses the excavation on a steel girder instead of
- * going round it (see docs/design/rc-racer.md §34).
+ * A building site as large as they are. Owner, 2027-01-01: "Ich möchte, dass die Karten weitläufiger sein, sich natürlicher anfühlen und nur
+ * ein Teil der Karte <40% durch die Strecke genutzt wird." Past the offices and over heaps of gravel, up an earth ramp onto the first floor
+ * of a shell of concrete, out over the scaffold and off its end into the excavation; there through a sewer pipe, up the far side, through an
+ * open container and between the crawlers of the digger, and home under the scaffold. Two risks: a steel girder straight across the pit, and
+ * over the heap of spoil instead of round it (see docs/design/rc-racer.md §45).
  */
-const YELLOW = 0xf0b429;
-const DARK = 0x2b2e33;
-const STEEL = 0x6b7178;
-const ARM = 0xe2a21c;
+const W = 92;
+const D = 66;
+/** Height of the first floor, of the floor of the pit, of the yard by the offices and of the one the digger stands on. */
+const [FLOOR, PIT, YARD, NORTH] = [2.7, -2.6, 0.1, 0.2];
+/** Metres at which the earth ramp begins and the scaffold ends. */
+const [UP, EDGE] = [84, 127];
+const mark = (m: number): number => (m - UP) / (EDGE - UP);
+const PIPE = { x: 28, y: 38, long: 10, d: 2.5, sunk: 0.6 } as const;
+const BOX = { x: 31.5, y: 59, long: 6.6, wide: 2.1 } as const;
+const DIGGER: Vec2 = [47.4, 59];
+const BUCKET: Vec2 = [39, 50.4];
+const CRANE: Vec2 = [57, 17];
+const LOAD: Vec2 = [50, 8.2];
+const JIB = 11;
 
-const at = (from: Vec2, angle: number, ahead: number, left: number): Vec2 => [from[0] + Math.cos(angle) * ahead - Math.sin(angle) * left, from[1] + Math.sin(angle) * ahead + Math.cos(angle) * left];
+const PLAN = layTrack({
+  id: 'building-site-5',
+  free: true,
+  width: 3.4,
+  gates: 56,
+  pace: 1.02,
+  base: 'earth',
+  off: 'sand',
+  layered: true,
+  verge: 6,
+  land: {
+    w: W,
+    d: D,
+    roll: [{ size: 14, high: 0.55, seed: 12 }, { size: 5, high: 0.16, seed: 27 }],
+    hills: [
+      // The spoil from the pit, heaps of gravel, a rise behind the offices.
+      { at: [71, 18], rx: 9, ry: 8, high: 3.1 },
+      { at: [46, 2], rx: 11, ry: 5, high: 1.3 },
+      { at: [84, 54], rx: 12, ry: 9, high: 2.4 },
+      { at: [12, 32], rx: 7, ry: 6, high: 1.2 }
+    ],
+    patches: [
+      { at: [28, 38], rx: 13, ry: 10, surface: 'mud' },
+      { at: [71, 18], rx: 9, ry: 8, surface: 'earth' },
+      { at: [45, 3.5], rx: 12, ry: 5, surface: 'gravel' }
+    ],
+    flats: [
+      { rect: [20, 33, 36, 43], z: PIT, soft: 8 },
+      { rect: [55, 30, 77, 42], z: YARD, soft: 4 },
+      { rect: [23, 55.5, 55, 62], z: NORTH, soft: 4 },
+      { rect: [8, 2, 28, 13], z: YARD, soft: 4 }
+    ]
+  },
+  start: [16, 8],
+  corners: [[14, 8, 0], [30, 7.4, 0], [45, 9, 0], [59, 7, 0], [74, 6.6, 0], [85, 12, 0], [87, 24, 0], [81, 34.6, 0], [72, 36, 0], [64, 36, 0], [56, 36, 0], [48, 36.4, 0], [40, 38, 0], [33, 38, 0], [28, 38, 0], [22, 38, 0], [13, 41, 0], [7.5, 49, 0], [13, 58.6, 0], [26, 59, 0], [36, 59, 0], [47, 59, 0], [58, 58.6, 0], [60, 49, 0], [53, 42, 0], [51.6, 34, 0], [47, 25, 0], [35, 20, 0], [21, 22, 0], [8, 20, 0], [5, 12, 0]],
+  widths: [[0, 4.2], [18, 3.6], [44, 3.6], [62, 3.2], [79, 2.8], [96, 2.6], [115, 2.6], [124, 3], [130, 3.8], [136, 2.6], [139.5, 1.5], [149, 1.5], [153, 3], [168, 3.2], [188, 3.2], [193, 1.8], [200, 1.8], [203, 2.8], [207, 2.3], [216, 2.3], [221, 3.2], [240, 2.8], [248, 2.8], [262, 3.6], [290, 3.6]],
+  open: [[EDGE, UP, 0]],
+  // Gravel one goes up and down on, earth the lorries have rutted, a plate of steel over a trench.
+  humps: [[17, 6, 0.3], [23.5, 6, 0.36], [30, 6, 0.3], [167, 5, 0.3], [174, 5, 0.34], [180.5, 4, 0.24], [229, 4, 0.24], [268, 6, 0.3], [275, 6, 0.34], [282, 5, 0.26]],
+  leaps: [[43, 3, 0.5, 4], [254.5, 3, 0.55, 4]],
+  ripples: [[52, 60, 0.045, 0.7], [218, 224, 0.045, 0.75], [292, 299, 0.045, 0.75]],
+  dents: [[66, 0.7, 0.7, -0.14], [69, -0.6, 0.75, -0.14], [72, 0.5, 0.7, -0.13], [153, 0.6, 0.7, -0.13], [155.5, -0.5, 0.7, -0.13], [162, 0.6, 0.65, -0.13], [234, -0.6, 0.7, -0.14], [237, 0.5, 0.7, -0.13], [262, 0.8, 0.7, -0.13], [287, -0.8, 0.7, -0.14]],
+  bridges: [[UP, EDGE, [[mark(95.3), FLOOR], [mark(115), FLOOR], [mark(125.4), 1.8], [0.99, 2.02]]]],
+  floors: [[14, 46, 'gravel'], [UP + 18, EDGE, 'floor'], [134, 139, 'mud'], [139, 149.6, 'floor'], [149.6, 157, 'mud'], [193, 200, 'floor'], [264, 290, 'sand']],
+  movers: [
+    // A load of bricks on the crane; a dumper that crosses on its way from the heap.
+    { path: [[LOAD[0], 4.4], [LOAD[0], 12]], period: 360, parts: [{ back: 0, radius: 0.42 }], z: 0.1, swing: 0.5 },
+    { path: [[20.6, 30], [20.6, 14.5]], period: 1500, parts: [{ back: 0, radius: 0.62 }, { back: 1, radius: 0.66 }, { back: 2, radius: 0.66 }] },
+    { path: [[31, 27.2], [43, 29.4]], period: 1700, parts: [{ back: 0, radius: 0.7 }, { back: 1.3, radius: 0.6 }] }
+  ],
+  pads: [[10, 'turbo', 'rocket', 'oil'], [75.5, 'spikes', 'turbo', 'rocket'], [184, 'tape', 'spring', 'turbo'], [259, 'fan', 'oil', 'bumper']],
+  ways: [
+    {
+      // Where the scaffold ends a girder goes on, straight across the pit.
+      instead: [11, 16],
+      corners: [[49, 38, 0], [40, 40.2, 0], [31, 41.8, 0], [22, 42.8, 0], [13.5, 44, 0]],
+      widths: [[125, 0.95], [155, 0.95], [162, 2.4]],
+      bridges: [[UP, 161, [95.3, 115, 122.3, 158.5].map((m, i): readonly [number, number] => [(m - UP) / (161 - UP), [FLOOR, FLOOR, 2.08, 0][i] as number])]],
+      open: [[116, UP, 0]],
+      floors: [[UP + 18, 161, 'floor']]
+    },
+    {
+      // Straight over the spoil.
+      instead: [4, 5],
+      corners: [[71, 11, 0], [80, 18, 0]],
+      widths: [[50, 2.6], [58, 1.8], [66, 1.8], [74, 2.6]],
+      leaps: [[63.5, 3, 0.4, 3]]
+    }
+  ]
+});
+const off = fromRoad(PLAN);
 
-/** Where the digger turns, and the way its boom points: to the middle of the bucket. */
-const PIVOT: Vec2 = [18.2, 13.2];
-const BUCKET: Vec2 = [8.6, 11.2];
-const AIM = Math.atan2(BUCKET[1] - PIVOT[1], BUCKET[0] - PIVOT[0]);
-const upper = (ahead: number, left: number, z: number, w: number, d: number, h: number, look: Pick<Prop, 'colour' | 'look'>, more: Partial<Prop> = {}): Prop => {
-  const [x, y] = at(PIVOT, AIM, ahead, left);
-  return { shape: 'box', x, y, z, w, d, h, rot: AIM, ...look, ...more };
-};
-const joint = (ahead: number, z: number, left = 0) => [...at(PIVOT, AIM, ahead, left), z] as const;
-const crawler = (y: number): Prop[] => [
-  { shape: 'crawler', x: PIVOT[0], y, w: 7.6, d: 1.3, h: 1.45, colour: DARK },
-  { shape: 'box', x: PIVOT[0], y, z: 0.5, w: 5.6, d: 1.34, h: 0.45, colour: YELLOW, look: 'gloss' }
+const TUNNEL = tunnel(BOX.x, BOX.y, 0, BOX.long, BOX.wide, 0x3f7fa8);
+const MACHINE = digger(DIGGER, BUCKET, 0);
+const ABOVE = digger(DIGGER, BUCKET, NORTH).cover;
+const PIPES: Prop = { shape: 'pipe', x: PIPE.x, y: PIPE.y, z: -PIPE.sunk, w: PIPE.long, d: PIPE.d, h: PIPE.d, colour: 0x9fa3a0, look: 'concrete' };
+/** The hoarding round the site, here and there a picture on it. */
+const HOARDING: readonly Prop[] = [
+  ...row(23, (i): Prop => ({ shape: 'box', x: 2, y: 0.3, w: 3.9, d: 0.1, h: 1.9, colour: [0xe9e4d6, 0x3f7fa8, 0xe9e4d6, 0xf0b429][i % 4] as number, look: 'wood' }), 4, 0),
+  ...row(23, (i): Prop => ({ shape: 'box', x: 2, y: D - 0.3, w: 3.9, d: 0.1, h: 1.9, colour: [0xe9e4d6, 0xf0b429, 0xe9e4d6, 0x3f7fa8][i % 4] as number, look: 'wood' }), 4, 0),
+  ...row(16, (i): Prop => ({ shape: 'box', x: 0.3, y: 2.6, w: 0.1, d: 3.9, h: 1.9, colour: i % 3 ? 0xe9e4d6 : 0x3f7fa8, look: 'wood' }), 0, 4),
+  ...row(16, (i): Prop => ({ shape: 'box', x: W - 0.3, y: 2.6, w: 0.1, d: 3.9, h: 1.9, colour: i % 3 ? 0xe9e4d6 : 0xf0b429, look: 'wood' }), 0, 4)
 ];
-const PAINT = { colour: YELLOW, look: 'gloss' } as const;
-const DIGGER: readonly Prop[] = [
-  ...crawler(PIVOT[1] - 2.15),
-  ...crawler(PIVOT[1] + 2.15)
+/** In and round the pit: iron for the foundation, a pump, ladders, sheet piles, pipes that wait. */
+const IN_PIT: readonly Prop[] = [
+  ...iron(28, 43.2, 0, 8, 2.6), worker(25, 41.8, 0, 1.2), worker(30.4, 41.9, 0, 2.2, 0xe8d23a), worker(21.8, 34, 0, 0.4),
+  ...row(3, (): Prop => ({ shape: 'cylinder', axis: 'x', x: 28.5, y: 32.2, w: 4, d: 1.1, h: 1.1, colour: 0xa9ada9, look: 'concrete' }), 0, 1.14),
+  ...row(2, (): Prop => ({ shape: 'cylinder', axis: 'x', x: 28.5, y: 32.77, z: 0.95, w: 4, d: 1.1, h: 1.1, colour: 0xb4b8b3, look: 'concrete' }), 0, 1.14),
+  { shape: 'box', x: 34.6, y: 42.4, w: 0.9, d: 0.6, h: 0.6, colour: 0xc8382e, look: 'gloss' }, beam([34.2, 42.4, 0.2], [31.8, 46.5, 2.2], 0.12, 0.12, { colour: 0x2f5fa8 }),
+  ...ladder([33, 46.8, 0], [33.4, 49.4, 2.4]),
+  { shape: 'cylinder', x: 20.4, y: 42.8, z: 0.02, w: 4.4, d: 4.4, h: 0.006, colour: 0x8a9a92, look: 'water' }
 ];
-/** Everything above the road between the crawlers: it turns to glass while a car is under it. */
-const UPPER: readonly Prop[] = [
-  { shape: 'box', x: PIVOT[0], y: PIVOT[1], z: 1.2, w: 3.6, d: 3.4, h: 0.4, colour: DARK, look: 'metal' },
-  { shape: 'cylinder', x: PIVOT[0], y: PIVOT[1], z: 1.6, w: 3.4, d: 3.4, h: 0.3, colour: STEEL, look: 'metal' },
-  upper(-0.5, 0, 1.9, 6, 4.4, 0.5, { colour: DARK, look: 'metal' }),
-  // Engine house with its grilles, counterweight, exhaust.
-  upper(-1.6, 0, 2.4, 3.6, 4.4, 1.7, PAINT),
-  upper(-3.6, 0, 2, 0.9, 4.5, 1.9, { colour: DARK, look: 'gloss' }),
-  ...[0, 1, 2, 3].map((i) => upper(-1.6, 2.22, 2.7 + i * 0.3, 2.4, 0.06, 0.14, { colour: DARK })),
-  ...[0, 1, 2, 3].map((i) => upper(-1.6, -2.22, 2.7 + i * 0.3, 2.4, 0.06, 0.14, { colour: DARK })),
-  upper(-1.9, 1.2, 4.1, 0.24, 0.24, 1, { colour: STEEL, look: 'metal' }, { shape: 'cylinder' }),
-  // The cab: floor, posts, panes, roof with a flashing light.
-  upper(1.3, 1.35, 2.4, 2, 1.6, 0.7, PAINT),
-  upper(1.3, 1.35, 3.1, 1.86, 1.48, 1.5, { colour: 0x2f4655, look: 'glass' }),
-  ...[[0.36, 0.62], [2.24, 0.62], [0.36, 2.08], [2.24, 2.08]].map(([a, l]) => upper(a as number, l as number, 3.1, 0.13, 0.13, 1.5, PAINT)),
-  upper(1.3, 1.35, 4.6, 2.2, 1.8, 0.16, PAINT),
-  upper(1.3, 1.35, 4.76, 0.26, 0.26, 0.24, { colour: 0xf2791c, look: 'glow' }, { shape: 'cylinder' }),
-  // Boom in two pieces, stick, and the rams that move them.
-  beam(joint(1.9, 2.9, -0.5), joint(5.4, 6.1, -0.3), 0.85, 0.95, { colour: ARM, look: 'gloss' }),
-  beam(joint(5.2, 6.05, -0.3), joint(8.6, 6.5, -0.1), 0.8, 0.85, { colour: ARM, look: 'gloss' }),
-  beam(joint(8, 7, -0.1), joint(11.9, 2.5), 0.62, 0.7, { colour: ARM, look: 'gloss' }),
-  beam(joint(2.6, 2.5, -0.5), joint(4.6, 4.7, -0.4), 0.26, 0.26, { colour: DARK, look: 'metal' }),
-  beam(joint(4.3, 4.5, -0.4), joint(5.1, 5.6, -0.35), 0.16, 0.16, { colour: 0xd9dee2, look: 'metal' }),
-  beam(joint(5.6, 6.9, -0.3), joint(7.9, 7.4, -0.15), 0.24, 0.24, { colour: DARK, look: 'metal' }),
-  ...[[5.3, 6.1, -0.3], [8.5, 6.6, -0.1], [11.8, 2.6, 0]].map(([a, z, l]): Prop => ({ shape: 'cylinder', axis: 'y', x: joint(a as number, 0, l)[0], y: joint(a as number, 0, l)[1], z: (z as number) - 0.25, w: 0.5, d: 1.15, h: 0.5, colour: STEEL, look: 'metal' })),
-  beam(joint(10.2, 5.4), joint(11.5, 3.4), 0.22, 0.22, { colour: DARK, look: 'metal' }),
-  beam(joint(11.4, 3.4), joint(12.5, 1.9), 0.3, 0.2, { colour: STEEL, look: 'metal' })
+/** The yard: offices, a lavatory, heaps, pallets, cones along the road, signs. */
+const AROUND: readonly Prop[] = [
+  ...offices(12, 2.9),
+  { shape: 'box', x: 29, y: 3, w: 1.4, d: 1.4, h: 2.5, colour: 0x2f7fb8, look: 'gloss' }, { shape: 'box', x: 29, y: 3, z: 2.5, w: 1.5, d: 1.5, h: 0.2, colour: 0xf4f1ea, look: 'gloss' }, { shape: 'box', x: 29, y: 3.72, z: 0.15, w: 1, d: 0.04, h: 2.1, colour: 0x5aa0d8, look: 'gloss' },
+  ...[[41, 3.4, 4, 3, 1.5, 0x9d9a94], [47, 2.9, 4.6, 3.2, 1.8, 0xa9a59c], [35.8, 12.6, 3.4, 2.4, 1.2, 0xc0a068]].map(([x, y, w, d, h, colour], i): Prop => ({ shape: 'heap', x: x as number, y: y as number, w: w as number, d: d as number, h: h as number, colour: colour as number, look: i < 2 ? 'gravel' : 'sand' })),
+  ...bricks(22, 13.4, 0, 3, 0.2), ...bricks(23.8, 13.9, 0, 2, 0.1), ...bricks(60, 45.6, 0, 3), ...bricks(61.8, 46, 0, 2, 0.5),
+  ...row(4, (i): Prop => ({ shape: 'box', x: 66, y: 46.5, z: i * 0.16, w: 3.6, d: 1.4, h: 0.13, colour: 0xb58f5c, look: 'wood', rot: i % 2 ? 0.05 : 0 }), 0, 0),
+  ...row(5, (i): Prop => ({ shape: 'cylinder', axis: 'x', x: 40, y: 16.4, w: 5, d: 0.3, h: 0.3, colour: i % 2 ? 0x9a5a34 : 0x8a4e2c, look: 'metal' }), 0, 0.34),
+  ...lining(PLAN, off, { from: 48, to: 62, side: 1, gap: 0.5, every: 2, make: () => ({ shape: 'pylon', w: 0.46, d: 0.46, h: 0.74, colour: 0xe8622a }) }),
+  ...lining(PLAN, off, { from: 222, to: 232, side: 1, gap: 0.5, every: 2, make: () => ({ shape: 'pylon', w: 0.46, d: 0.46, h: 0.74, colour: 0xe8622a }) }),
+  ...lining(PLAN, off, { from: 262, to: 288, side: 1, gap: 0.6, every: 3.2, make: (i, turn) => ({ shape: 'jersey', w: 1.9, d: 0.4, h: 0.5, colour: i % 3 ? 0xd6d2c6 : 0xd2553f, rot: turn + Math.PI / 2 }) }),
+  worker(36, 4.4, 0, 1.5), worker(52.6, 5, 0, 2.2, 0xe8d23a), worker(28, 11.4, 0, -1.8), worker(53.4, 55, 0, 2.2), worker(38, 56, 0, 1.3, 0xe8d23a), worker(18.4, 25.6, 0, -0.7),
+  ...strew(off, { at: [46, 33], rx: 44, ry: 31, n: 90, seed: 23, clear: 0.9, apart: 3.5, make: (r, i) => (i % 3 ? { shape: 'rock', w: 0.5 + r * 0.6, d: 0.45 + r * 0.5, h: 0.3 + r * 0.4, colour: 0x9a8f7c } : { shape: 'heap', w: 1.4 + r * 1.6, d: 1.2 + r, h: 0.6 + r * 0.6, colour: 0xa98b5c, look: 'earth' }) })
+    .filter((p) => p.x > 1.5 && p.y > 1.5 && p.x < W - 1.5 && p.y < D - 1.5 && !(p.x > 55 && p.x < 78 && p.y > 29 && p.y < 48) && !(p.x > 17 && p.x < 38 && p.y > 30 && p.y < 48) && !(p.x > 7 && p.x < 32 && p.y < 15) && !(p.x > 22 && p.x < 56 && p.y > 48) && Math.hypot(p.x - CRANE[0], p.y - CRANE[1]) > 3)
 ];
 
-const YARD: readonly BorderItem[] = [
-  { shape: 'jersey', w: 1.5, d: 0.3, h: 0.36, colours: [0xd6d2c6, 0xc9c4b6], often: 4 },
-  { shape: 'jersey', w: 1.5, d: 0.3, h: 0.36, colours: [0xd2553f], often: 1 }
+const PROPS: readonly Prop[] = [
+  ...HOARDING, ...IN_PIT, ...AROUND, ...puddles(PLAN), PIPES,
+  ...shell(FLOOR - YARD).props, ...scaffold(SHELL.x0 + 1, SHELL.x1 - 1, SHELL.y0 - 0.7, 5.8),
+  ...TUNNEL.walls, ...MACHINE.props, ...MACHINE.arm, { shape: 'bucket', x: BUCKET[0], y: BUCKET[1], w: 2.2, d: 2.6, h: 1.5, colour: 0xf0b429, rot: 0.8 },
+  ...crane(CRANE, LOAD, JIB)
 ];
-const PIT = [7.42, 17.6, 10.76, 22.4] as const;
-const container = (x: number, colour: number): Prop[] => [
-  { shape: 'box', x, y: 19.8, w: 2.66, d: 2.7, h: 1.06, colour, look: 'metal' },
-  ...row(6, () => ({ shape: 'box', x: x - 1.15, y: 19.8 - 1.36, z: 0.08, w: 0.16, d: 0.06, h: 0.9, colour, look: 'metal' }), 0.43, 0)
-];
+const CARRIED = (p: Prop): boolean => p.shape !== 'worker' && !MACHINE.arm.includes(p) && p.shape !== 'bucket';
 
 export const BUILDING_SITE: Environment = {
   ...BUILDING_SITE_THIRD,
   id: 'building-site',
-  area: { w: 34, d: 23, h: 0 },
-  colours: { ...BUILDING_SITE_THIRD.colours, surfaces: { ...BUILDING_SITE_THIRD.colours.surfaces, sand: 0xd8bd88, mud: 0x7a5c3e } },
+  area: { w: W, d: D, h: 0 },
+  colours: { ...BUILDING_SITE_THIRD.colours, ground: 0xcbb186, road: 0xa98b5c, surfaces: { ...BUILDING_SITE_THIRD.colours.surfaces, sand: 0xd8bd88, mud: 0x6e5236, gravel: 0xa9a59c, earth: 0xa08258, floor: 0xaeb0ab } },
+  looks: { ...BUILDING_SITE_THIRD.looks, ground: 'sand', road: 'earth', surfaces: { ...BUILDING_SITE_THIRD.looks.surfaces, floor: 'concrete' } },
   scatter: [
-    { kind: 'stone', count: 700, colour: 0xa89a82 },
-    { kind: 'grass', count: 160, colour: 0x8d9a58 }
+    { kind: 'stone', count: 800, colour: 0xa89a82 },
+    { kind: 'grass', count: 260, colour: 0x8d9a58 }
   ],
-  tracks: [
-    layTrack({
-      id: 'building-site-4',
-      width: 3.4,
-      gates: 28,
-      pace: 0.95,
-      base: 'earth',
-      layered: true,
-      start: [9, 3],
-      corners: [
-        [31, 3, 3],
-        [31, 13.2, 2.6],
-        [6.6, 13.2, 1.95],
-        [6.6, 9.2, 1.95],
-        [25.6, 9.2, 2],
-        [25.6, 19.8, 2.4],
-        [13, 19.8, 2.4],
-        [11.4, 16.2, 2.4],
-        [6.6, 16.2, 2.2],
-        [5.1, 19.8, 1.5],
-        [2.4, 19.8, 1.6],
-        [2.4, 3, 2.4]
-      ],
-      widths: [[[9, 3], 4.4], [[27, 3], 4.4], [[31, 8], 3], [[23, 13.2], 2.3], [[12, 13.2], 2.3], [[8, 11.3], 2.3], [[14, 9.2], 2.2], [[25.6, 14.8], 2.2], [[22, 19.8], 2.3], [[18, 19.8], 2.3], [[9, 16.2], 2.4], [[2.4, 16], 2.6], [[2.4, 6], 3.4]],
-      // Up a heap along the crawler, planks over the road, container roofs, off their end.
-      heights: [[[17.2, 9.2], 0], [[22.6, 9.2], 1.1], [[17.6, 19.8], 1.1], [[17.6, 19.8], 0]],
-      open: [[[25.6, 11.4], [25.6, 17.2], 0], [[23, 19.8], [17.4, 19.8], 0], [[14, 3], [27, 3], 0]],
-      banks: [[[8.6, 13.2], [8.6, 9.2], -0.62]],
-      floors: [[[14, 3], [27.6, 3], 'sand'], [[24, 13.2], [8.2, 9.2], 'floor'], [[17, 9.2], [17.6, 19.8], 'floor'], [[9.6, 16.2], [8.2, 16.2], 'mud']],
-      // A load of bricks swings across the yard.
-      movers: [{ path: [[20.6, 0.9], [20.6, 5.1]], period: 330, parts: [{ back: 0, radius: 0.42 }], z: 0.05, swing: 0.5 }],
-      pads: [[[13, 3], 'turbo', 'rocket', 'oil'], [[27.4, 13.2], 'spikes', 'turbo', 'rocket'], [[20.6, 19.8], 'tape', 'spring', 'turbo'], [[2.4, 9.4], 'fan', 'oil', 'bumper']],
-      ways: [
-        {
-          // Straight on over the excavation: a girder without anything at its sides.
-          instead: [6, 9],
-          corners: [],
-          widths: [[[11.6, 19.8], 2], [[10.6, 19.8], 0.72], [[6.6, 19.8], 0.72], [[5, 19.8], 2]],
-          open: [[[11, 19.8], [6.5, 19.8], 0]],
-          heights: [[[11.9, 19.8], 0], [[10.9, 19.8], 0.22], [[6.6, 19.8], 0.22], [[5.6, 19.8], 0]],
-          floors: [[[11.4, 19.8], [6, 19.8], 'floor']]
-        }
-      ]
-    })
-  ],
+  tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter(CARRIED), off, 7, true) }],
   makeshift: {
-    border: YARD,
+    border: [],
+    worn: true,
+    covers: [shell(FLOOR).cover, tunnel(BOX.x, BOX.y, NORTH, BOX.long, BOX.wide, 0x3f7fa8).cover, ABOVE],
     post: { shape: 'box', w: 0.1, d: 0.1, h: 1.7, colour: 0xc79a63, look: 'wood' },
     pennants: [0xd23c3c, 0xf4f1ea],
     mark: 0xf26a2e,
     decks: [
-      { from: [8.6, 13.2], to: [8.6, 9.2], look: 'metal', colour: 0xc9a03a, under: 'none', ledge: 0.02, thick: 0.05, panel: 400, bare: true },
-      { from: [17.2, 9.2], to: [25.6, 11.4], look: 'earth', colour: 0xa98b5c, under: 'solid', ledge: 0.3, panel: 400, bare: true, rail: 0xb58f5c, railLook: 'wood' },
-      { from: [25.6, 11.4], to: [25.6, 17.4], look: 'boards', colour: 0xb58f5c, under: 'none', ledge: 0.05, thick: 0.1, glass: true },
-      { from: [25.6, 17.4], to: [23, 19.8], look: 'boards', colour: 0xb08a58, under: 'posts', ledge: 0.1, rail: 0xe8622a, railLook: 'plain', railHeight: 0.2 },
-      { from: [23, 19.8], to: [17.6, 19.8], look: 'metal', colour: 0x5f8fae, under: 'prop' }
+      { from: UP, to: 97.5, look: 'earth', colour: 0xa98b5c, under: 'solid', ledge: 0.35, panel: 400, rail: 0xb58f5c, railLook: 'wood', railHeight: 0.24 },
+      { from: 97.5, to: 115.6, look: 'concrete', colour: 0xb9b6ae, under: 'none', ledge: 0.02, thick: 0.05, panel: 24, rail: 0xe8622a, railLook: 'metal', railHeight: 0.22 },
+      { from: 115.6, to: EDGE, look: 'boards', colour: 0xb58f5c, under: 'posts', post: 0xaeb4b9, postLook: 'metal', ledge: 0.1, thick: 0.1, panel: 5, rail: 0xe8622a, railLook: 'metal', railHeight: 0.24, glass: true }
     ],
-    ways: [{ border: [], decks: [{ from: [11.9, 19.8], to: [5.6, 19.8], look: 'metal', colour: 0xb4442e, under: 'none', ledge: 0.02, thick: 0.18, panel: 400 }] }],
     movers: [
       {
         still: true,
-        hang: { from: [20.6, 3, 9.2], at: 1.3, size: 0.03, colour: 0x3b4046 },
-        parts: [
-          [
-            { shape: 'box', x: 0, y: 0, w: 0.8, d: 0.8, h: 0.08, colour: 0xb58f5c, look: 'wood' },
-            { shape: 'box', x: 0, y: 0, z: 0.08, w: 0.72, d: 0.72, h: 0.5, colour: 0xb5533c, look: 'brick' },
-            ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => beam([(x as number) * 0.36, (y as number) * 0.36, 0.55], [0, 0, 1.3], 0.03, 0.03, { colour: 0x3b4046 }))
-          ]
-        ]
-      }
+        hang: { from: [LOAD[0], LOAD[1], JIB], at: 1.3, size: 0.03, colour: 0x3b4046 },
+        parts: [[...bricks(0, 0, 0, 2), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => beam([(x as number) * 0.48, (y as number) * 0.33, 0.7], [0, 0, 1.3], 0.03, 0.03, { colour: 0x3b4046 }))]]
+      },
+      { parts: [placed(DUMPER, [0, 0, 0], 0), [], []] },
+      { parts: [placed(ROLLER, [0, 0, 0], 0), []] }
     ],
-    covers: [{ rect: [14.6, 10.8, 22.6, 15.6], clearance: 1.2, props: UPPER }]
+    ways: [
+      { border: [], decks: [{ from: 115.6, to: 122, look: 'boards', colour: 0xb58f5c, under: 'none', ledge: 0.1, thick: 0.1, panel: 5 }, { from: 122, to: 161, look: 'metal', colour: 0xb4442e, under: 'none', ledge: 0.02, thick: 0.3, panel: 400 }] },
+      { border: [], decks: [] }
+    ]
   },
-  props: [
-    ...DIGGER,
-    { shape: 'bucket', x: BUCKET[0], y: BUCKET[1], w: 4.45, d: 6.5, h: 2.1, colour: YELLOW },
-    // Containers under the road.
-    ...container(21.66, 0x3f7fa8),
-    ...container(18.95, 0xb4442e),
-    { shape: 'box', x: 24.3, y: 19.8, w: 1.3, d: 1.6, h: 0.96, colour: 0x8d949b, look: 'metal' },
-    ...legs([24.5, 14.6, 26.7, 17.2], 0.98, 0.14, { colour: 0xb9bfc4, look: 'metal' }),
-    // The excavation: dark ground, sheet piles, water at the bottom.
-    { shape: 'box', x: (PIT[0] + PIT[2]) / 2, y: (PIT[1] + PIT[3]) / 2, w: PIT[2] - PIT[0], d: PIT[3] - PIT[1], h: 0.012, colour: 0x3a2c1f, look: 'mud' },
-    { shape: 'box', x: 9.05, y: 20, w: 2.7, d: 3.8, h: 0.018, colour: 0x566b73, look: 'water' },
-    ...row(10, (i) => ({ shape: 'box', x: PIT[0], y: 18.3, w: 0.1, d: 0.46, h: i > 1 && i < 5 ? 0.02 : 0.4 + (i % 2) * 0.08, colour: 0x8a5a3a, look: 'metal' }), 0, 0.5),
-    ...row(10, (i) => ({ shape: 'box', x: PIT[2], y: 18.3, w: 0.1, d: 0.46, h: i > 1 && i < 5 ? 0.02 : 0.4 + (i % 2) * 0.08, colour: 0x8a5a3a, look: 'metal' }), 0, 0.5),
-    // The tower crane whose load swings over the yard.
-    ...legs([27.2, 5.7, 28.4, 6.9], 10, 0.14, { colour: 0xe8b020, look: 'gloss' }),
-    ...row(12, (i) => ({ shape: 'box', x: 27.8, y: 5.78 + (i % 2) * 1.04, z: 0.4, w: 1.36, d: 0.07, h: 0.07, colour: 0xe8b020, look: 'gloss', pitch: i % 2 ? 0.6 : -0.6 }), 0, 0).map((p, i): Prop => ({ ...p, z: 0.4 + i * 0.8 })),
-    { shape: 'box', x: 23.9, y: 4.5, z: 9.3, w: 11, d: 0.5, h: 0.4, colour: 0xe8b020, look: 'gloss', rot: 0.42 },
-    { shape: 'box', x: 29.3, y: 6.9, z: 9, w: 1.6, d: 0.9, h: 0.9, colour: 0x8d949b, look: 'concrete', rot: 0.42 },
-    // The yard: heaps, pipes, mixer, pallets, a lorry, portable toilet.
-    { shape: 'heap', x: 13.4, y: 6.2, w: 3, d: 1.7, h: 1.3, colour: 0xc0a068, look: 'sand' },
-    { shape: 'heap', x: 28.2, y: 9.4, w: 2.4, d: 3, h: 1.4, colour: 0x9d9a94, look: 'gravel' },
-    ...row(3, () => ({ shape: 'cylinder', axis: 'x', x: 18.4, y: 6, w: 3.4, d: 0.7, h: 0.7, colour: 0xc3c7c9, look: 'concrete' }), 0, 0.74),
-    { shape: 'cylinder', axis: 'x', x: 18.4, y: 6.37, z: 0.62, w: 3.4, d: 0.7, h: 0.7, colour: 0xc3c7c9, look: 'concrete' },
-    ...group(BUILDING_SITE_THIRD.props, [5, 8.6, 7.5, 10.4], [24.4, 6.5], 1.2),
-    { shape: 'box', x: 5.6, y: 6.2, w: 1.5, d: 1.5, h: 2.7, colour: 0x2f7fb8, look: 'gloss' },
-    { shape: 'box', x: 5.6, y: 6.2, z: 2.7, w: 1.6, d: 1.6, h: 0.2, colour: 0xf4f1ea, look: 'gloss' },
-    { shape: 'box', x: 5.6, y: 5.44, z: 0.15, w: 1.1, d: 0.04, h: 2.3, colour: 0x5aa0d8, look: 'gloss' },
-    ...row(6, (i) => ({ shape: 'pylon', x: 14.5, y: i % 2 ? 0.35 : 5.6, w: 0.5, d: 0.5, h: 0.8, colour: 0xe8622a }), 2.2, 0),
-    ...row(4, (i) => ({ shape: 'box', x: 29.4, y: 17.6, z: i * 0.16, w: 3.2, d: 1.4, h: 0.12, colour: 0xb58f5c, look: 'wood', rot: i % 2 ? 0.05 : 0 }), 0, 0)
-  ]
+  props: PROPS
 };

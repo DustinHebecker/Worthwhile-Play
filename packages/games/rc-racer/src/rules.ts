@@ -382,7 +382,7 @@ function advanceCars(state: RaceState, input: DriveInput, rolling: boolean): Rac
     c.vy -= gy;
     // A spinning car cannot be steered or driven; it slides and turns.
     const beside = track.risky && whereIs(track, c.x, c.y, part).place !== 'road';
-    const ground = beside ? (track.ground ? footing(spec, wildGround(track, c.x, c.y)) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined), c.boost);
+    const ground = beside ? (track.ground ? footing(spec, wildGround(track, c.x, c.y), track.slides) : wildGround(track, c.x, c.y)) : spiked(groundFor(spec, (track.movers.length ? softAt(track, state.tick, c.x, c.y) : undefined) ?? surfaceAt(track, c.x, c.y, part), track.ground !== undefined, track.slides), c.boost);
     const mods = driveMods(c.boost, control.throttle > 0 && control.brake === 0 ? drafts?.[i] : 0, track.paced);
     // The automatic throttle keeps its foot down in a drift.
     if (drifts > 0) driftAlong(c, spec, state.autoThrottle || input.auto ? { ...input, throttle: 1 } : input, ground, dt, mods);

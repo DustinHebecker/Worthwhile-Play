@@ -15,18 +15,16 @@ const meshes = (b: Batch): Mesh[] => b.meshes(() => paint).children as Mesh[];
 
 describe('places', () => {
   // A wide place on the land is drawn in squares, and only those in view: of all that stands there at most a part counts.
-  it('stay within their budget of shapes and draw calls', () => {
-    for (const env of ENVIRONMENTS) {
-      const b = new Batch();
-      const track = trackById(env.tracks[0]!.id);
-      addProps(b, grounded(track.ground, env.props));
-      addScatter(b, env, track, 1);
-      addBackdrop(b, env, 1);
-      const all = meshes(b);
-      expect(all.length, env.id).toBeLessThan(20);
-      expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0), env.id).toBeLessThan(track.ground ? 420_000 : 250_000);
-      for (const m of all) expect(m.geometry.getAttribute('position').array.every(Number.isFinite), env.id).toBe(true);
-    }
+  it.each(ENVIRONMENTS.map((env) => [env.id, env] as const))('%s stays within its budget of shapes and draw calls', (_, env) => {
+    const b = new Batch();
+    const track = trackById(env.tracks[0]!.id);
+    addProps(b, grounded(track.ground, env.props));
+    addScatter(b, env, track, 1);
+    addBackdrop(b, env, 1);
+    const all = meshes(b);
+    expect(all.length).toBeLessThan(20);
+    expect(all.reduce((n, m) => n + m.geometry.getAttribute('position').count / 3, 0)).toBeLessThan(track.ground ? 420_000 : 250_000);
+    for (const m of all) expect(m.geometry.getAttribute('position').array.every(Number.isFinite)).toBe(true);
   }, 60_000);
 
   // Owner, 2026-12-25: "Beim Verlassen der Badewanne muss man gegen eine Wand fahren": the underside of the tub lay across it like a lid.

@@ -178,20 +178,20 @@ test('rc-racer: the bathroom track names its slippery tiles and resumes exactly 
   expect(s.state.track).toBe('bathroom-4');
 });
 
-test('rc-racer: a building-site race crosses sand and plywood and resumes exactly after a reload', async ({ page }) => {
+test('rc-racer: a building-site race crosses gravel and resumes exactly after a reload', async ({ page }) => {
   await expectResumeAfterReload(
     page,
     async (p) => {
-      // The start straight is plywood; behind it the base surface of the site is named.
+      // Behind the start the road leads over heaps of gravel.
       await tapStart(p);
-      await hudShows(p, 'hud-surface', 'Sand: much slower');
+      await hudShows(p, 'hud-surface', 'Gravel: slides');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();
     },
-    { difficulty: 'medium', track: 'building-site-4', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true }
+    { difficulty: 'medium', track: 'building-site-5', mode: 'race', opponents: 3, boosters: 'fixed', car: 'racer', laps: 3, autoThrottle: true }
   );
   const s = (await readSave(page, 'rc-racer')) as { state: { track: string; cars: unknown[] } };
-  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-4', 4]);
+  expect([s.state.track, s.state.cars.length]).toEqual(['building-site-5', 4]);
 });
 
 test('rc-racer: the factory names its conveyor belt and a race there resumes exactly after a reload', async ({ page }) => {
@@ -272,7 +272,7 @@ test('rc-racer: the menu shows pictures of the tracks first, works by keyboard, 
   // Nothing is wider than the page.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   // The focus is on the chosen track: arrows choose, the page behind is one button away, Escape leads back.
-  await expect(id(page, 'choose-track').locator('input[value="kids-room-4"]')).toBeFocused();
+  await expect(id(page, 'choose-track').locator('input[value="kids-room-5"]')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(id(page, 'choose-track').locator('input[value="garden-6"]')).toBeChecked();
   await id(page, 'menu-options').focus();

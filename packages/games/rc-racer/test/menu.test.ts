@@ -39,7 +39,7 @@ describe('choices', () => {
 
   it('of a race on an older layout name the place it stands for; a time trial keeps the last opponents and boosters', () => {
     expect(setupOf({ ...newRace({ seed: 1 }), track: 'attic-2' }).track).toBe('attic-4');
-    expect(setupOf({ ...newRace({ seed: 1, track: 'garden-6' }), track: 'kids-room-1-r1' }).track).toBe('kids-room-4');
+    expect(setupOf({ ...newRace({ seed: 1, track: 'garden-6' }), track: 'kids-room-1-r1' }).track).toBe('kids-room-5');
     const base = { ...DEFAULT_SETUP, opponents: 1, boosters: 'off' as const };
     expect(setupOf(newRace({ seed: 1, mode: 'time' }), base)).toMatchObject({ mode: 'time', opponents: 1, boosters: 'off' });
   });
@@ -203,9 +203,9 @@ describe('start menu', () => {
 
   it('a saved choice opens the menu again with it', () => {
     const { instance, q } = open();
-    instance.restore(newRace({ seed: 3, track: 'street-4', car: 'racer', laps: 8 }));
+    instance.restore(newRace({ seed: 3, track: 'street-5', car: 'racer', laps: 8 }));
     expect(q<HTMLElement>('menu')!.hidden).toBe(false);
-    expect(q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('street-4');
+    expect(q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('street-5');
     expect(q('menu-summary')!.textContent).toContain('Racer · 8 laps');
   });
 
@@ -217,8 +217,8 @@ describe('start menu', () => {
   });
 
   it('a finished race is listed, compared with the best lap before, and can be driven again or left for the menu', () => {
-    const { instance, q, frames, ctx } = open({ stats: addRecord(NO_STATS, record({ track: 'kids-room-4', best: 5000 })) });
-    const track = trackById('kids-room-4');
+    const { instance, q, frames, ctx } = open({ stats: addRecord(NO_STATS, record({ track: 'kids-room-5', best: 5000 })) });
+    const track = trackById('kids-room-5');
     const base = newRace({ seed: 4, laps: 3, mode: 'time', car: 'racer' });
     const near: RaceState = { ...base, phase: 'running', tick: 1500, cars: [{ ...base.cars[0]!, lap: 3, nextGate: 0, lapEnds: [600, 1200], x: track.start.x, y: track.start.y, vx: track.start.dx * 5, vy: track.start.dy * 5 }] };
     const finish = () => {
@@ -228,13 +228,13 @@ describe('start menu', () => {
     };
     finish();
     expect(q('best-before')!.textContent).toBe('Your fastest lap here so far (before: 1:23.33)');
-    expect(readStats(ctx.preferences.get('stats')).tracks['kids-room-4']).toMatchObject({ runs: 2, races: 1, bestCar: 'racer' });
+    expect(readStats(ctx.preferences.get('stats')).tracks['kids-room-5']).toMatchObject({ runs: 2, races: 1, bestCar: 'racer' });
     // Opened again, the finished race is not counted twice.
     instance.restore(instance.serialize());
     expect(readStats(ctx.preferences.get('stats')).latest).toHaveLength(2);
     q('race-again')!.click();
     const again = instance.serialize();
-    expect([again.phase, again.track, again.mode, again.cars[0]!.car, again.laps]).toEqual(['countdown', 'kids-room-4', 'time', 'racer', 3]);
+    expect([again.phase, again.track, again.mode, again.cars[0]!.car, again.laps]).toEqual(['countdown', 'kids-room-5', 'time', 'racer', 3]);
     finish();
     expect(q('best-before')!.textContent).toContain('Your best lap here');
     q('to-menu')!.click();
