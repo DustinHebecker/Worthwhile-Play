@@ -116,6 +116,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
       // On with the next one; done ones can still be chosen.
       if (progress.now().done.includes(setup.mission)) setup = { ...setup, mission: nextMission(progress.now()) };
       if (gone) return;
+      // The flight that waits behind the menu is the one the page shows.
+      if (inMenu && setup.mode === 'story') state = flightWith(state.seed, setup);
       if (inMenu) menuView.refresh();
       overlayKey = '';
       renderAll();

@@ -94,6 +94,18 @@ describe('the page of the story', () => {
     expect(m.instance.serialize()).toMatchObject({ mode: 'free', plane: 'trainer', place: 'bridges' });
     expect('story' in m.instance.serialize()).toBe(false);
   });
+  it('starts the mission it shows when the remembered one is done already', async () => {
+    const { library } = createTestLibrary('rc-flight');
+    await library.put({ id: 'story', name: 'Story', data: { done: ['parcel', 'pizza', 'fetch', 'photo'], late: { medicine: 2 } } });
+    const m = mount(library);
+    m.ctx.preferences.set('setup', { mode: 'story', mission: 'parcel' });
+    const again = createRcFlight(m.ctx.context, { schedule: () => 1, cancel: () => undefined });
+    mounted.push(again);
+    again.newGame({ seed: 4 });
+    await vi.waitFor(() => expect(m.ctx.context.root.querySelectorAll('[data-testid="mission-about"]')).toHaveLength(1));
+    // With the time that two missed limits have earned.
+    expect(again.serialize()).toMatchObject({ phase: 'ready', place: 'cliff', story: { id: 'medicine', ease: true } });
+  });
   it('never starts a locked mission that was chosen on another device', async () => {
     const m = mount();
     m.ctx.preferences.set('setup', { mode: 'story', mission: 'baskets' });
