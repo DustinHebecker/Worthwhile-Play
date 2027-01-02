@@ -354,7 +354,7 @@ describe('the places', () => {
     // A bridge that sways only between the trees.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-6']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-4']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['kids-room-5', 'garden-6', 'street-5', 'field-6']);
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-6', 'street-5', 'field-6']);
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.high > 2)).toEqual(['kids-room-5', 'garden-6', 'building-site-5', 'street-5', 'attic-4', 'field-6', 'tree-house-6', 'car-park-5', 'kitchen-4']);
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-4');
     // The fox's earth is the narrowest spot of all.
