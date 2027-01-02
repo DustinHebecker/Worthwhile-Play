@@ -1,7 +1,7 @@
 /**
  * Garage (pure): parts the player can fit to a car. Owner: "Autos können modifiziert werden". Product rules (design §3):
  * every part is there from the start, nothing is earned or bought, and each option gives something up for what it gains,
- * so none is simply better (checked over all tracks in `garage.slow.test.ts`). Computer cars always run standard parts.
+ * so none is simply better (checked over all tracks in `garage-*.slow.test.ts`). Computer cars always run standard parts.
  */
 import { carSpec, type CarId, type CarSpec } from './cars';
 import { SURFACES, type SurfaceId, type SurfaceSpec } from './track';

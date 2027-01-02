@@ -446,7 +446,7 @@ unlocked or collected.
   chassis, a heavy one steel ballast on its flanks. Gearing is not visible. The driving radius does not change.
 - **State version 4**: race `mods`. Saves of versions 1–3 continue with standard parts, exactly as they were.
 - **Tests**: `garage.test.ts` (trade-offs, momentum and energy as a property, parts in a race, junk values),
-  `garage.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
+  `garage-*.slow.test.ts` (the balance statement above, ±10 % limit), saves of every version through the host's loading
   path; e2e: chosen parts are fitted and survive a reload.
 
 ## 22. R8 as built (2026-12-23): all 16 languages
@@ -1107,7 +1107,7 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
   basin (2.4 %). All names on signs are left out; cars and shops are of no brand.
 - **Kids' room**: over the play mat, where the wooden railway crosses, right through the doll's house, over blankets and cushions, up a heap of books onto the bed, whose mattress throws every car up, off its foot onto a pillow and home through a tunnel of cloth. Narrow: doll's house, cloth tunnel, and under the bed, where it is dark.
   Other ways: under the bed (3.1 %), through a cardboard castle and over a long-haired rug (2.2 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
-- **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage.slow`): on uneven ground
+- **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage-*.slow`): on uneven ground
   it now pulls 2 % faster and a long one 1.5 % slower (`pull` in `garage.ts`), on layouts since R33 only; older ones drive as they did. A race saved on `garden-6`, `field-6` or `tree-house-6` with one of these gears goes on with the new value.
 - **Edges where the ground goes on beside a raised road**: on the bed one drove off the blanket onto the mattress and fell through it. The blanket is rolled up along both sides now, and the steps to the harbour have walls.
 - **The notice on the ground** says only how it drives where it is something else (`unnamed`): a rug that drives like grass is no grass.
@@ -1147,4 +1147,5 @@ No two have the same plan: the bathroom winds into the room and back, the attic 
 - **Measured**: light graphics at most 102,000, 82,000, 86,000 and 92,000 triangles at ten places of each lap. Computer cars put down anywhere (about 2,000 starts a place): all find back.
 - **Saves**: `bathroom-4`, `attic-4`, `factory-4` and `kitchen-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
 - **Not checked**: frame rate on real phones.
-- **Tests on slow machines**: laps of the wide places take longer, so `chase.slow` and `garage.slow` have a test for each track (`chase.slow` drives the lap before the wait once for both gaps, with the same results as before). What lies far along a lap is reached in the browser by way of a save (`driveOnFrom`), not by driving there.
+- **Catching up, measured again** (`chase.slow`, three seeds a place): every race now goes to its end, one lap in the field and three to catch up; five laps of a wide place had been cut off after four minutes. A place is gained in 27 of 36 races from 3 s behind and in 27 of 36 from 6 s behind (about ±7 points; 26 and 25 with five laps cut off). Not evenly: in the skate park in none of six, in the car park in three of six.
+- **Tests on slow machines**: laps of the wide places take longer, so `chase.slow` and `garage-*.slow` have a test for each track, and the garage a file for each car. What lies far along a lap is reached in the browser by way of a save (`driveOnFrom`), not by driving there.

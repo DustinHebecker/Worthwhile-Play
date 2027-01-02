@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CAR_IDS, carSpec } from '../src/cars';
@@ -11,6 +12,10 @@ const with_ = (mods: Partial<Mods>): Mods => ({ ...STANDARD_MODS, ...mods });
 const modsArb = fc.record({ tyres: fc.constantFrom(...PARTS.tyres), gearing: fc.constantFrom(...PARTS.gearing), weight: fc.constantFrom(...PARTS.weight) });
 
 describe('parts', () => {
+  it('every car has its long balance suite', () => {
+    for (const id of CAR_IDS) expect(existsSync(new URL(`./garage-${id}.slow.test.ts`, import.meta.url)), id).toBe(true);
+  });
+
   it('standard parts leave every car exactly as built', () => {
     for (const id of CAR_IDS) {
       expect(tunedSpec(id)).toMatchObject(carSpec(id));
