@@ -59,7 +59,8 @@ const PLAN = layTrack({
   start: [13, 7],
   corners: [[11, 7, 0], [20, 6.2, 0], [27, 10, 0], [34, 6.2, 0], [41, 10, 0], [49, 5.4, 0], [56.4, 8.6, 0], [63.6, 7.6, 0], [67, 14, 0], [66.6, 20, 0], [66.6, 26.4, 0], [66.4, 31.4, 0], [61.6, 36, 0], [56, 33.4, 0], [52, 35, 0], [47.6, 42.2, 0], [40, 42.4, 0], [32, 41, 0], [24, 42, 0], [16, 41.6, 0], [8.6, 41.4, 0], [5.4, 34.6, 0], [6, 27, 0], [6.2, 21, 0], [6, 14.6, 0], [5.6, 8.6, 0]],
   widths: [[0, 4], [40, 3.6], [54, 3], [60.5, 2.1], [73, 2.1], [78, 3.2], [92, 2.8], [129, 2.8], [134, 3.6], [142, 3], [148, 1.7], [160, 1.7], [165.5, 3]],
-  open: [[0, 0, 0]],
+  // The blanket is rolled up along both sides of the way over the bed.
+  open: [[EDGE, UP, 0]],
   // Crayons under the mat, a blanket in folds, the bars of a xylophone.
   humps: [[14, 1.2, 0.1], [17, 1.2, 0.1], [50, 1.4, 0.12]],
   leaps: [[33, 3, 0.5, 2.5]],
@@ -150,7 +151,7 @@ export const KIDS_ROOM: Environment = {
     mark: 0xf6f2e6,
     movers: [TRAIN_LOOK, TRAIN_LOOK],
     decks: [
-      { from: UP, to: 99.5, look: 'plain', colour: 0xe8b020, under: 'none', ledge: 0.06, thick: 0.06, panel: 15 },
+      { from: UP, to: 99.5, look: 'plain', colour: 0xe8b020, under: 'none', ledge: 0.06, thick: 0.06, panel: 15, rail: 0x2f7fd1, railLook: 'plain', railHeight: 0.18 },
       { from: 99.5, to: EDGE, look: 'fabric', colour: 0xbfd6ea, under: 'none', ledge: 0.1, thick: 0.1, panel: 12, rail: 0x5f8fc4, railLook: 'fabric', railHeight: 0.3 }
     ],
     obstacles: [brick(0, 0, 0, 1, 1, 0x2f9e5a, 0.6), [{ shape: 'sphere', x: 0, y: 0, w: 0.76, d: 0.76, h: 0.76, colour: 0xe06040, look: 'gloss' }], ...[0xb0aca4, 0x9d988e].map((colour): Prop[] => [{ shape: 'sphere', x: 0, y: 0, w: 0.68, d: 0.68, h: 0.56, colour, look: 'straw' }])],

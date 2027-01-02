@@ -69,7 +69,8 @@ const PLAN = layTrack({
   start: [36, 6.6],
   corners: [[20, 6, 0], [30, 8.4, 0], [41, 5.4, 0], [52, 9, 0], [63, 6.4, 0], [72.6, 9, 0], [72.6, 20, 0], [72.6, 30, 0], [72.6, 41, 0], [71.4, 47.9, 0], [60, 47.6, 0], [50, 47.6, 0], [40, 47.6, 0], [30, 47.6, 0], [20, 47.6, 0], [9, 47, 0], [7, 37, 0], [15, 33, 0], [26, 36.4, 0], [37, 35.4, 0], [48, 37, 0], [58, 33, 0], [58, 24.4, 0], [48, 21, 0], [37, 22, 0], [26, 20.4, 0], [15, 21.6, 0], [6.4, 17, 0], [6.6, 8, 0]],
   widths: [[0, 4], [28, 3.6], [UP, 2.8], [LEVEL, 3], [up(36), 3.2], [back(60), 3], [back(40), 3.2], [END, 2.6], [EDGE, 2.8], [140, 3.6], [166, 2.9], [178, 2.9], [186, 3.6], [240, 3.4], [270, 3.8]],
-  open: [[0, 0, 0]],
+  // Wooden rulers keep the cars on the worktop.
+  open: [[EDGE, UP, 0]],
   // Spaghetti across the worktop, a wooden board, joints of the tiles.
   humps: [[17.4, 1.2, 0.09], [212, 1.4, 0.1], [215, 1.4, 0.1]],
   ripples: [[back(67.4), back(63), 0.04, 0.6]],
@@ -92,7 +93,7 @@ const PLAN = layTrack({
       instead: [8, 10],
       corners: [[72.6, 35.4, 0], [71, 38.4, 0], [65, 41.6, 0], [59.6, 47.6, 0]],
       widths: [[[70.4, 38], 1.8], [[68.4, 39.3], 0.95], [[61.4, 44], 0.95], [[59.4, 45.3], 1.8]],
-      open: [[PIN[0], PIN[1], 0]],
+      open: [[[67.8, 40.1], [63.4, 43.5], 0]],
       bridges: [WORKTOP(SHORT)]
     },
     {
@@ -148,6 +149,8 @@ const ROOM: readonly Prop[] = [
 ];
 const PROPS: readonly Prop[] = [...COOKING, ...FLOOR, ...ROOM, ...CARTON.walls, ...BUFFET.walls, ...DINNER.legs];
 
+const RULER = { rail: 0xf2c230, railLook: 'wood', railHeight: 0.18 } as const;
+
 export const KITCHEN: Environment = {
   ...KITCHEN_FOURTH,
   id: 'kitchen',
@@ -167,17 +170,17 @@ export const KITCHEN: Environment = {
     movers: [SWEEPER, FLAME, FLAME, FLAME, FLAME, TOAST, TOAST],
     decks: [
       { from: UP, to: LEVEL, look: 'boards', colour: 0xc99a62, under: 'none', ledge: 0.05, thick: 0.1, panel: 20, rail: 0xb58350, railLook: 'wood', railHeight: 0.2 },
-      { from: LEVEL, to: up(31), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400 },
-      { from: up(31), to: up(37.2), look: 'gloss', colour: 0x24272c, under: 'none', ledge: 0.02, thick: 0.03, panel: 400 },
-      { from: up(37.2), to: back(TOASTER.x + 2.2), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400 },
+      { from: LEVEL, to: up(31), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER },
+      { from: up(31), to: up(37.2), look: 'gloss', colour: 0x24272c, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, rail: 0xc4cace, railLook: 'metal', railHeight: 0.18 },
+      { from: up(37.2), to: back(TOASTER.x + 2.2), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER },
       { from: back(TOASTER.x + 2.2), to: back(TOASTER.x - 2.2), look: 'metal', colour: 0xd3d8db, under: 'none', ledge: 0.02, thick: 0.3, panel: 400, bare: true },
-      { from: back(TOASTER.x - 2.2), to: back(BASIN[0]), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400 },
+      { from: back(TOASTER.x - 2.2), to: back(BASIN[0]), look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER },
       { from: back(BASIN[0]), to: back(BASIN[1]), look: 'metal', colour: 0xc4cace, under: 'none', ledge: 0.1, thick: 0.05, panel: 400, rail: 0xe3e7e9, railLook: 'metal', railHeight: 0.4 },
-      { from: back(BASIN[1]), to: END, look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400 },
+      { from: back(BASIN[1]), to: END, look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER },
       { from: END, to: EDGE, look: 'fabric', colour: 0x6f9fc4, under: 'posts', post: 0xb9bfc4, postLook: 'metal', ledge: 0.1, thick: 0.1, panel: 14, rail: 0xe8e4da, railLook: 'fabric', railHeight: 0.16 }
     ],
     obstacles: [[{ shape: 'sphere', x: 0, y: 0, w: 0.86, d: 0.86, h: 0.8, colour: 0xd9902e, look: 'plain' }], [{ shape: 'cylinder', x: 0, y: 0, w: 0.8, d: 0.8, h: 1.1, colour: 0xc8382e, look: 'metal' }]],
-    ways: [{ border: [], decks: [{ from: PIN[0], to: PIN[1], look: 'wood', colour: 0xe0b878, under: 'none', ledge: 0.02, thick: 0.8, panel: 400, bare: true }] }, { border: [], decks: [] }]
+    ways: [{ border: [], decks: [{ from: [72.5, 34.4], to: PIN[0], look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER }, { from: PIN[1], to: [54, 47.5], look: 'wood', colour: 0xd3a86e, under: 'none', ledge: 0.02, thick: 0.03, panel: 400, ...RULER }, { from: PIN[0], to: PIN[1], look: 'wood', colour: 0xe0b878, under: 'none', ledge: 0.02, thick: 0.8, panel: 400, bare: true }] }, { border: [], decks: [] }]
   },
   props: [...PROPS, ...FITTED]
 };

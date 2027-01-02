@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GameInstance } from '@wp/game-core';
+import { PREFERENCE_MAX_LENGTH, type GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import { BOOSTERS } from '../src/boosters';
 import { drawPreview, tone } from '../src/preview';
-import { isValidState, newRace, RACE_TRACK_IDS, trackById, type RaceState } from '../src/rules';
+import { isValidState, newRace, RACE_TRACK_IDS, TRACK_IDS, trackById, type RaceState } from '../src/rules';
 import { CHOICES, DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from '../src/setup';
 import { addRecord, LATEST, NO_STATS, readStats, recordOf, type RaceRecord } from '../src/stats';
 import { BANNER_SECONDS, createRcRacer } from '../src/view';
@@ -69,6 +69,15 @@ describe('own races', () => {
     expect(many.latest[0]!.at).toBe(LATEST + 4);
     expect(many.tracks['garden-6']!.runs).toBe(LATEST + 5);
     expect(readStats(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+
+  it('fit into what the app keeps for a game, however many layouts have been driven', () => {
+    const full = { mode: 'race', laps: 9, ticks: 99_999, best: 99_999, place: 4, cars: 4, at: 4_102_444_800_000 } as const;
+    const all = [...TRACK_IDS, ...TRACK_IDS.slice(0, LATEST)].reduce((s, track) => addRecord(s, { ...full, track, car: 'buggy' }), NO_STATS);
+    expect(Object.keys(all.tracks)).toHaveLength(TRACK_IDS.length);
+    expect(all.latest).toHaveLength(LATEST);
+    // Half of it, so that there is room for more places.
+    expect(JSON.stringify(all).length).toBeLessThan(PREFERENCE_MAX_LENGTH / 2);
   });
 
   it('read back from the device: broken entries are dropped, the others stay (property: never throws)', () => {

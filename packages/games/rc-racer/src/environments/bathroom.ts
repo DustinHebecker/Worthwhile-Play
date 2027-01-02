@@ -63,7 +63,8 @@ const PLAN = layTrack({
   start: [17, 5.8],
   corners: [[15, 5.6, 0], [24, 6.6, 0], [32.6, 11, 0], [43, 15.6, 0], [52.6, 12.6, 0], [61, 8, 0], [69.4, 9.6, 0], [68, 18.4, 0], [61, 24.2, 0], [56.6, 29, 0], [59, 34.8, 0], [66, 36.4, 0], [66, 43, 0], [56, 43, 0], [46, 43, 0], [34, 43, 0], [22, 43, 0], [13.4, 42.4, 0], [9.4, 36.4, 0], [13.4, 30.4, 0], [23, 30, 0], [32.4, 28, 0], [32, 21, 0], [23, 19.6, 0], [14, 24.4, 0], [7.8, 22, 0], [7.6, 15.6, 0], [7.6, 10, 0], [8.4, 5.4, 0]],
   widths: [[0, 4.2], [40, 3.8], [52, 3.4], [190, 3.6], [202, 2.3], [218, 2.3], [224, 3.8]],
-  open: [[0, 0, 0]],
+  // The tub has sides.
+  open: [[EDGE, UP, 0]],
   humps: [[10, 1.4, 0.1], [14, 1.4, 0.1]],
   bridges: [[UP, EDGE, [[mark(IN - 0.7), TUB.rim + 0.1], [mark(IN), TUB.rim + 0.1], [mark(LOW), FLOOR + 0.04], [mark(RISE), FLOOR + 0.04], [mark(OUT), TUB.rim + 0.1], [0.999, TUB.rim + 0.16]]]],
   // The current in the tub, and the whirl over its drain.
@@ -158,7 +159,7 @@ export const BATHROOM: Environment = {
     mark: 0x3b6f86,
     movers: [{ parts: [[duck(0, 0, 1, 0)]] }, { parts: [[duck(0, 0, 0.8, 0)]] }, { still: true, parts: [JET] }, { still: true, parts: [JET] }],
     decks: [
-      { from: UP, to: IN, look: 'boards', colour: 0xb98a58, under: 'none', ledge: 0.06, thick: 0.12, panel: 12 },
+      { from: UP, to: IN, look: 'boards', colour: 0xb98a58, under: 'none', ledge: 0.06, thick: 0.12, panel: 12, rail: 0x9a6b43, railLook: 'wood', railHeight: 0.16 },
       // Towels hang over the rim at both ends: so one sees the slope, white on white.
       { from: IN, to: LOW, look: 'fabric', colour: 0x5f9fc8, under: 'none', ledge: 0.02, thick: 0.05, panel: 400, bare: true, glass: true },
       { from: LOW, to: RISE, look: 'gloss', colour: 0xf7f7f5, under: 'none', ledge: 0.02, thick: 0.05, panel: 400, bare: true, glass: true },

@@ -1109,6 +1109,7 @@ nicht, dass es nicht auch mal eine Verengung geben kann". Bathroom, attic, facto
   Other ways: under the bed (3.1 %), through a cardboard castle and over a long-haired rug (2.2 %). The main road lies on the carpet as a grey runner; the way under the bed is not marked, so nobody takes the one for the other.
 - **Cars of a kind** (`balance.slow`): on wide places with flat bends top speed counts for more, so the truck fell behind by up to 7 %. Gravel, long-haired rugs and a few sharper bends where they fit bring all three back within 5 %. For the same reason a short gear lost everywhere (`garage.slow`): on uneven ground
   it now pulls 2 % faster and a long one 1.5 % slower (`pull` in `garage.ts`), on layouts since R33 only; older ones drive as they did. A race saved on `garden-6`, `field-6` or `tree-house-6` with one of these gears goes on with the new value.
+- **Edges where the ground goes on beside a raised road**: on the bed one drove off the blanket onto the mattress and fell through it. The blanket is rolled up along both sides now, and the steps to the harbour have walls.
 - **The notice on the ground** says only how it drives where it is something else (`unnamed`): a rug that drives like grass is no grass.
 - **Shared parts**: `site-things.ts`, `town-things.ts`, `room-things.ts` build the things from the shapes there are; the plain figures of §44 get a helmet.
 - **Measured**: light graphics at most 120,000, 138,000 and 143,000 triangles. Computer cars put down anywhere (1,485, 816 and 12,426 starts): all find back, but for a single one at the castle gate that could not be repeated.
@@ -1137,6 +1138,7 @@ No two have the same plan: the bathroom winds into the room and back, the attic 
 - **Kitchen**: over open drawers onto the worktop, across a hob whose burners light in turn, over a toaster that throws up its slices and every car on it, through the sink with its whirl, down an ironing board; then over spilled flour, through a cereal box (2.9 m), under the table where a robot sweeps, round the dresser. A cat sleeps on its cushion.
   Other ways: along a rolling pin that bridges the corner of the worktop (2.2 %), through the mouse's home in the plinth of the dresser (4.1 %).
 - **New shapes** (`gfx/rooms.ts`): `tub` (sloping at both ends, `TUB_INSIDE` tells the road where), `curtain`, `cat`. Things of the places in `bath-things.ts`, `attic-things.ts`, `factory-things.ts`, `kitchen-things.ts`.
+- **Edges**: the sides of the tub, rails on the catwalk, rulers along the worktop. Only the tie beam in the attic and the rolling pin have none.
 - **Belts on the land** lie a little above the road, which itself lies above the ground there; before they would have been under it.
 - **Measured**: light graphics at most 102,000, 82,000, 86,000 and 92,000 triangles at ten places of each lap. Computer cars put down anywhere (about 2,000 starts a place): all find back.
 - **Saves**: `bathroom-4`, `attic-4`, `factory-4` and `kitchen-4` stay for saved races; the hashes over 100 races on all older layouts are the same.

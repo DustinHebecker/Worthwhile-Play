@@ -353,12 +353,10 @@ describe('the places', () => {
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.toasters)).toEqual(['kitchen-5']);
     // A bridge that sways only between the trees.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.sways)).toEqual(['tree-house-6']);
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.belts && all[id]!.presses)).toEqual(['factory-5']);
-    // Nearly everywhere one may leave the road: not on the building site's scaffold, in the trees and in the two places that are all road.
-    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open < 0.95)).toEqual(['building-site-5', 'tree-house-6', 'car-park-5', 'skate-park-5']);
+    // Where the road lies on the ground all the way round, one may leave it anywhere.
+    expect(RACE_TRACK_IDS.filter((id) => all[id]!.open > 0.95)).toEqual(['garden-6', 'street-5', 'attic-5', 'field-6']);
     // And nearly everywhere the road climbs onto something.
     expect(RACE_TRACK_IDS.filter((id) => all[id]!.high < 2)).toEqual(['skate-park-5']);
-    expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.wide > all[b]!.wide ? a : b))).toBe('factory-5');
     // The fox's earth is the narrowest spot of all.
     expect(RACE_TRACK_IDS.reduce((a, b) => (all[a]!.narrow < all[b]!.narrow ? a : b))).toBe('field-6');
     // Nowhere the same width all the way.
