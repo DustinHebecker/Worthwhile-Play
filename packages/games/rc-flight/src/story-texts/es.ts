@@ -8,7 +8,7 @@ export const es: StoryTexts = {
     open: 'abierta',
     locked: 'bloqueada',
     progress: '{n} de {count} misiones hechas',
-    unlock: 'Cada misión se abre al terminar la anterior. Habrá más misiones.',
+    unlock: 'Cada misión se abre al terminar la anterior.',
     planes: 'Aparato para esta misión',
     limit: 'Tiempo límite: {time}',
     limitEased: 'Tiempo límite: {time}, más que al principio',
@@ -16,6 +16,7 @@ export const es: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'quedan {time}',
     reach: 'Entra volando en la columna de luz.',
+    low: 'Cruza la columna de luz a menos de {away}\u00a0m de altura.',
     land: 'Aterriza dentro del anillo y quédate quieto.',
     takeWinch: 'Quédate en el aire sobre la carga, «{rope}» y luego «{take}».',
     takeClamp: 'Baja despacio justo encima de la carga y luego «{take}».',
@@ -34,6 +35,7 @@ export const es: StoryTexts = {
     astray: 'Ha caído fuera del anillo. Enseguida tendrás otra carga.',
     film: 'Mantén el morro hacia el objetivo: {percent}\u00a0%',
     fill: 'Quédate en el aire muy cerca del agua hasta llenar el depósito.',
+    follow: 'Quédate a menos de {away}\u00a0m, con el morro hacia él: {percent}\u00a0%',
     skim: 'Vuela bajo sobre el agua hasta llenar el depósito.',
     pour: 'Sobre el fuego: «{pour}».',
     parts: '{n} de {count} hechas',
@@ -43,7 +45,7 @@ export const es: StoryTexts = {
     lateAbout: 'No se pierde nada. Inténtalo todas las veces que quieras.',
     lateEased: 'No se pierde nada. La próxima vez tendrás más tiempo.',
     next: 'Siguiente misión: {name}',
-    all: 'Estas eran todas las misiones por ahora. Habrá más.',
+    all: 'Esas eran todas las misiones. Puedes volver a volar cualquiera.',
     unsaved: 'No se ha podido guardar tu progreso en este dispositivo.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const es: StoryTexts = {
       title: 'Tres pisos arriba',
       brief: 'Se equipa un mástil de radio: una caja para el primer piso, otra para el segundo y una lámpara para lo más alto. Tu helicóptero grúa lleva el cabrestante en el bastidor. El viento sopla a ráfagas, así que tómate tu tiempo.',
       done: 'La lámpara está encendida. De noche se verá desde el pueblo.'
+    },
+    pharmacy: {
+      title: 'Farmacia de guardia',
+      brief: 'Es de noche en la ciudad y tres personas necesitan sus medicinas. Cada una tiene un balcón. Deja un paquetito en cada uno de los tres, con el menor ruido posible.',
+      done: 'Tres luces se apagan de nuevo. Que duerman bien y se mejoren pronto.'
+    },
+    rooffire: {
+      title: 'Fuego en el tejado',
+      brief: 'El tejado del viejo almacén arde en dos sitios. Dentro no hay nadie. Llena el depósito en el estanque del parque y apaga los dos antes de que se junten. Tienes cinco minutos.',
+      done: 'Los dos están apagados y el tejado ha aguantado. Los bomberos saludan con la escalera.'
+    },
+    parade: {
+      title: 'Imágenes en directo',
+      brief: 'El desfile está ensayando y la emisora local quiere mostrarlo. Primero una imagen del reloj del ayuntamiento; después quédate con el sol de la primera carroza y con el dragón de la última.',
+      done: 'El dragón saludó. Al menos eso parecía en la pantalla.'
+    },
+    storm: {
+      title: 'Aviso de tormenta',
+      brief: 'Se acerca una tormenta y la radio del faro ha fallado. Mira primero la bahía: ¿están dentro todos los barcos? Lleva después la radio nueva y aterriza en el prado antes de que las rachas sean demasiado fuertes.',
+      done: 'Todos los barcos están en el puerto y el faro vuelve a oírse. Ahora, que sople.'
+    },
+    power: {
+      title: 'Corriente para el hospital',
+      brief: 'El hospital necesita un segundo generador y la calle es demasiado estrecha. Suéltalo desde el avión de carga pesada sobre el estadio. Desde allí, el helicóptero grúa lo lleva al tejado.',
+      done: 'La luz parpadea una vez y se queda encendida. Fue la carga más pesada hasta ahora.'
+    },
+    fireworks: {
+      title: 'Fuegos artificiales en el castillo',
+      brief: 'Alrededor del castillo hay seis baterías de fuegos artificiales y tu dron de carreras lleva el encendedor. Pasa bajo sobre cada una, una tras otra. No hay nadie cerca y tienes tres minutos.',
+      done: 'Se vio en tres valles. El año que viene, otra vez, dicen.'
+    },
+    finale: {
+      title: 'El largo día',
+      brief: 'La ciudad está de fiesta y te necesitan en todas partes: un paquete para el estadio, hierba seca que arde en las afueras, imágenes del desfile. Por la tarde queda algo más que llevar a la plaza.',
+      done: 'En el paquete estaba la llave de la ciudad. Es para ti: gracias por cada vuelo.'
     }
   }
 };

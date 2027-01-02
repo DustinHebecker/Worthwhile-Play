@@ -86,6 +86,16 @@ function model(b: Batch, kind: ItemKind): void {
     for (const s of [-0.1, 0, 0.1]) b.add(drum(0.05, 0.4, 12), 'fabric', 0xc8452f, { at: [0, 0, s], turn: [0, 0, Math.PI / 2] });
     straps(0x2b3036, 0.03);
     eye(0.07);
+  } else if (kind === 'generator') {
+    // A yellow case on runners, with its grille, its exhaust and a plug.
+    box('gloss', 0xe3ae2c, 0.03);
+    for (const s of [-1, 1]) {
+      b.add(softBox(2 * x + 0.06, 0.06, 0.06, 0.01), 'metal', 0x2f3439, { at: [0, -z + 0.03, s * (y - 0.06)] });
+      for (let k = -1; k <= 1; k++) b.add(softBox(0.11, z * 0.9, 0.01, 0.002), 'metal', 0x2f3439, { at: [-0.18 + k * 0.17, 0.02, s * (y + 0.004)] });
+      b.add(softBox(0.16, 0.16, 0.012, 0.003), 'metal', 0xe9ecee, { at: [0.3, 0.04, s * (y + 0.004)] });
+    }
+    b.add(bar([-0.34, z, 0.1], [-0.34, z + 0.1, 0.1], 0.03), 'metal', 0x5c646b);
+    eye();
   } else if (kind === 'box') {
     box('plaster', 0x2f6f9f, 0.015);
     for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) b.add(softBox(0.02, 2 * z * 0.86, 0.008, 0.002), 'plaster', 0x27608b, { at: [k * 0.085, 0, s * (y + 0.002)] });

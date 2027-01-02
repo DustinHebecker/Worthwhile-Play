@@ -30,6 +30,21 @@ describe('the task in one line', () => {
     expect(taskOf(fly('mail'))).toBe('land');
     expect(taskOf(fly('parcel', { step: 3 }))).toBeNull();
   });
+  it('says how low a pillar has to be crossed, from the start or once one is above it', () => {
+    const s = fly('fireworks');
+    expect(taskOf(s)).toBe('low');
+    expect(taskLine(s, en, names)).toContain('9');
+    const fog = fly('fog');
+    const over = (z: number) => taskOf({ ...fog, body: { ...fog.body, p: [0, 0, z] } });
+    expect([over(10), over(80)]).toEqual(['reach', 'low']);
+  });
+  it('follow: how near, and how much of it is done', () => {
+    const s = fly('parade', { step: 1, count: 3 * HZ });
+    expect(taskOf(s)).toBe('follow');
+    const line = taskLine(s, en, names);
+    expect(line).toContain('26');
+    expect(line).toContain('25');
+  });
   it('names what a module, a gate, a crash and a change of aircraft ask for', () => {
     const s = fly('modules');
     expect(taskOf(s)).toBe('lowerFrame');

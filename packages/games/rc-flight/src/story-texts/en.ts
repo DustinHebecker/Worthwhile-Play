@@ -13,7 +13,7 @@ export const en = {
     open: 'open',
     locked: 'locked',
     progress: '{n} of {count} missions done',
-    unlock: 'Each mission opens when the one before it is done. More missions are on their way.',
+    unlock: 'Each mission opens when the one before it is done.',
     planes: 'Aircraft for this mission',
     limit: 'Time limit: {time}',
     limitEased: 'Time limit: {time}, more than at first',
@@ -21,6 +21,7 @@ export const en = {
     far: '{far}\u00a0m',
     left: '{time} left',
     reach: 'Fly into the pillar of light.',
+    low: 'Fly through the pillar of light, lower than {away}\u00a0m.',
     land: 'Land inside the ring and stand still.',
     takeWinch: 'Hover above the load, "{rope}", then "{take}".',
     takeClamp: 'Go down slowly right above the load, then "{take}".',
@@ -39,6 +40,7 @@ export const en = {
     astray: 'That was beside the ring. You get a new load at once.',
     film: 'Keep the nose on the target: {percent}\u00a0%',
     fill: 'Hover just above the water until the tank is full.',
+    follow: 'Stay within {away}\u00a0m of it, nose towards it: {percent}\u00a0%',
     skim: 'Fly low over the water until the tank is full.',
     pour: 'Above the fire: "{pour}".',
     parts: '{n} of {count} done',
@@ -48,7 +50,7 @@ export const en = {
     lateAbout: 'Nothing is lost. Try again as often as you like.',
     lateEased: 'Nothing is lost. Next time you have more time.',
     next: 'Next mission: {name}',
-    all: 'These were all missions so far. More are on their way.',
+    all: 'Those were all the missions. You can fly any of them again.',
     unsaved: 'Your progress could not be saved on this device.'
   },
   missions: {
@@ -186,6 +188,41 @@ export const en = {
       title: 'Three floors up',
       brief: 'A radio mast is being fitted out: a crate for the first floor, one for the second, a lamp for the top. Your crane helicopter has the winch in its frame. The wind is gusting, so take your time.',
       done: 'The lamp is lit. At night one will see it as far as the village.'
+    },
+    pharmacy: {
+      title: 'Pharmacy on call',
+      brief: 'It is night in the town, and three people need their medicine. Each of them has a balcony. Set one packet down on each of the three, as quietly as you can.',
+      done: 'Three lights go out again. Sleep well, and get well soon.'
+    },
+    rooffire: {
+      title: 'Fire on the roof',
+      brief: 'Something is burning in two places on the roof of the old warehouse. Nobody is inside. Fill the tank at the pond in the park and put both out before they meet. You have five minutes.',
+      done: 'Both are out, and the roof has held. The brigade salutes with its ladder.'
+    },
+    parade: {
+      title: 'Live pictures',
+      brief: 'The parade is practising, and the local station wants to show it. First a picture of the clock on the town hall, then stay with the sun on the first cart and with the dragon on the last one.',
+      done: 'The dragon waved. At least that is what it looked like on the screen.'
+    },
+    storm: {
+      title: 'Storm warning',
+      brief: 'A storm is on its way, and the radio at the lighthouse has failed. Look at the bay first: are all boats in? Then bring the new radio, and land on the meadow before the gusts grow too strong.',
+      done: 'All boats are in harbour, and the lighthouse can be heard again. Now let it blow.'
+    },
+    power: {
+      title: 'Power for the hospital',
+      brief: 'The hospital needs a second generator, and the road is too narrow for it. Drop it from the heavy transport plane over the stadium. From there the crane helicopter takes it on the roof.',
+      done: 'The lights flicker once and stay on. That was the heaviest load so far.'
+    },
+    fireworks: {
+      title: 'Fireworks over the castle',
+      brief: 'Six batteries of fireworks stand around the castle, and your racing drone carries the igniter. Fly low over each of them, one after the other. Nobody is near, and you have three minutes.',
+      done: 'One could see it in three valleys. Next year the same again, they say.'
+    },
+    finale: {
+      title: 'The long day',
+      brief: 'The town celebrates, and you are needed everywhere: a parcel for the stadium, dry grass that burns at the edge of town, pictures of the parade. In the evening there is one more thing to bring to the square.',
+      done: 'In the parcel was the key to the town. It is for you: thank you for every single flight.'
     }
   } satisfies Record<MissionId, MissionText>
 };

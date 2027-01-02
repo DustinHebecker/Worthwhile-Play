@@ -8,7 +8,7 @@ import { DT, type Body } from './physics';
 import { floorAt, nearest, nearestMover, overWater, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 
-export const ITEM_KINDS = ['parcel', 'food', 'medicine', 'bulb', 'crate', 'beam', 'pot', 'buoy', 'lamp', 'bomb', 'charge', 'box', 'tank', 'winch'] as const;
+export const ITEM_KINDS = ['parcel', 'food', 'medicine', 'bulb', 'crate', 'beam', 'pot', 'buoy', 'lamp', 'bomb', 'charge', 'generator', 'box', 'tank', 'winch'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 /** Modules: they fit the frame of the crane helicopter, and only that. */
 export const PODS = ['box', 'tank', 'winch'] as const;
@@ -37,6 +37,7 @@ export const ITEMS: Readonly<Record<ItemKind, ItemSpec>> = {
   lamp: { half: [0.16, 0.16, 0.21], weight: 1, bears: 3 },
   bomb: { half: [0.55, 0.19, 0.19], weight: 3, bears: 1.6 },
   charge: { half: [0.22, 0.16, 0.13], weight: 1 },
+  generator: { half: [0.5, 0.3, 0.32], weight: 4, bears: 3.5 },
   // They fit between the legs of the crane helicopter.
   box: { half: [0.34, 0.14, 0.095], weight: 4 },
   tank: { half: [0.3, 0.13, 0.09], weight: 4 },
@@ -75,7 +76,7 @@ export const carryOf = (s: PlaneSpec): Carry => (!s.rotor ? 'hatch' : s.id === '
 /** What it does with a module in its frame. */
 export const worksAs = (s: PlaneSpec, pod: ItemKind | null): Carry => (carryOf(s) === 'frame' ? (pod === 'winch' ? 'winch' : 'none') : carryOf(s));
 /** Heaviest load it lifts. */
-const LIFT: Readonly<Record<string, number>> = { tandem: 3, synchro: 3, seacopter: 3, crane: 4, hauler: 3, camdrone: 1, racedrone: 1 };
+const LIFT: Readonly<Record<string, number>> = { tandem: 3, synchro: 3, seacopter: 3, crane: 4, hauler: 3, freighter: 4, camdrone: 1, racedrone: 1 };
 export const liftOfPlane = (s: PlaneSpec): number => LIFT[s.id] ?? (s.rotor ? 2 : 1);
 
 /** Rope hauled in and let out, a drone's clamp, and the hose of a tank, m. */

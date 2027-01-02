@@ -8,7 +8,7 @@ export const pl: StoryTexts = {
     open: 'otwarta',
     locked: 'zablokowana',
     progress: 'Wykonane misje: {n} z {count}',
-    unlock: 'Każda misja otwiera się po wykonaniu poprzedniej. Będą kolejne misje.',
+    unlock: 'Każda misja otwiera się po ukończeniu poprzedniej.',
     planes: 'Maszyna do tej misji',
     limit: 'Limit czasu: {time}',
     limitEased: 'Limit czasu: {time}, więcej niż na początku',
@@ -16,6 +16,7 @@ export const pl: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'zostało {time}',
     reach: 'Wleć w słup światła.',
+    low: 'Przeleć przez słup światła niżej niż {away}\u00a0m.',
     land: 'Wyląduj w pierścieniu i zatrzymaj się.',
     takeWinch: 'Zawiśnij nad ładunkiem, „{rope}”, potem „{take}”.',
     takeClamp: 'Zejdź powoli tuż nad ładunek, potem „{take}”.',
@@ -34,6 +35,7 @@ export const pl: StoryTexts = {
     astray: 'To było obok pierścienia. Zaraz dostaniesz nowy ładunek.',
     film: 'Trzymaj nos na celu: {percent}\u00a0%',
     fill: 'Wiś tuż nad wodą, aż zbiornik będzie pełny.',
+    follow: 'Trzymaj się do {away}\u00a0m od celu, nosem do niego: {percent}\u00a0%',
     skim: 'Leć nisko nad wodą, aż zbiornik będzie pełny.',
     pour: 'Nad ogniem: „{pour}”.',
     parts: 'Gotowe: {n} z {count}',
@@ -43,7 +45,7 @@ export const pl: StoryTexts = {
     lateAbout: 'Nic nie przepadło. Próbuj tak często, jak chcesz.',
     lateEased: 'Nic nie przepadło. Następnym razem będzie więcej czasu.',
     next: 'Następna misja: {name}',
-    all: 'To na razie wszystkie misje. Będą kolejne.',
+    all: 'To były wszystkie misje. Każdą możesz polecieć jeszcze raz.',
     unsaved: 'Nie udało się zapisać postępu na tym urządzeniu.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const pl: StoryTexts = {
       title: 'Trzy piętra w górę',
       brief: 'Trwa wyposażanie masztu radiowego: skrzynka na pierwszy podest, druga na drugi, lampa na sam szczyt. Twój śmigłowiec-dźwig ma wyciągarkę w ramie. Wiatr wieje porywami, więc nie spiesz się.',
       done: 'Lampa świeci. Nocą będzie ją widać aż ze wsi.'
+    },
+    pharmacy: {
+      title: 'Nocna apteka',
+      brief: 'W miasteczku jest noc, a trzy osoby potrzebują leków. Każda ma balkon. Postaw na każdym z trzech balkonów jedną paczuszkę, najciszej jak umiesz.',
+      done: 'Trzy światła znów gasną. Dobranoc i szybkiego powrotu do zdrowia.'
+    },
+    rooffire: {
+      title: 'Ogień na dachu',
+      brief: 'Dach starego magazynu pali się w dwóch miejscach. W środku nikogo nie ma. Napełnij zbiornik w stawie w parku i zgaś oba ognie, zanim się połączą. Masz pięć minut.',
+      done: 'Oba zgaszone, a dach wytrzymał. Straż pożarna pozdrawia drabiną.'
+    },
+    parade: {
+      title: 'Obraz na żywo',
+      brief: 'Parada ma próbę, a lokalna stacja chce ją pokazać. Najpierw ujęcie zegara na ratuszu, potem trzymaj się słońca na pierwszym wozie i smoka na ostatnim.',
+      done: 'Smok pomachał. Przynajmniej tak to wyglądało na ekranie.'
+    },
+    storm: {
+      title: 'Ostrzeżenie przed sztormem',
+      brief: 'Nadciąga sztorm, a radio w latarni morskiej zamilkło. Najpierw zajrzyj do zatoki: czy wszystkie łodzie wróciły? Potem dostarcz nowe radio i wyląduj na łące, zanim porywy będą zbyt silne.',
+      done: 'Wszystkie łodzie są w porcie, a latarnię znów słychać. Teraz może wiać.'
+    },
+    power: {
+      title: 'Prąd dla szpitala',
+      brief: 'Szpital potrzebuje drugiego agregatu, a ulica jest dla niego za wąska. Zrzuć go z ciężkiego samolotu transportowego nad stadionem. Stamtąd śmigłowiec-dźwig zaniesie go na dach.',
+      done: 'Światło raz mignęło i zostało. To był najcięższy ładunek do tej pory.'
+    },
+    fireworks: {
+      title: 'Fajerwerki nad zamkiem',
+      brief: 'Wokół zamku stoi sześć baterii fajerwerków, a twój dron wyścigowy niesie zapalnik. Przeleć nisko nad każdą, jedna po drugiej. Nikogo nie ma w pobliżu, a ty masz trzy minuty.',
+      done: 'Było je widać w trzech dolinach. Za rok znowu, mówią.'
+    },
+    finale: {
+      title: 'Długi dzień',
+      brief: 'Miasteczko świętuje, a ty przydasz się wszędzie: paczka na stadion, sucha trawa płonąca na skraju miasta, zdjęcia z parady. Wieczorem trzeba jeszcze coś przynieść na rynek.',
+      done: 'W paczce był klucz do miasta. Jest dla ciebie: dziękujemy za każdy lot.'
     }
   }
 };

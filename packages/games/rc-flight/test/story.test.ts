@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { itemAt, type Item } from '../src/cargo';
-import { MISSION_IDS, missionOf, type MissionId, type Step } from '../src/missions';
+import { crewOf, MISSION_IDS, missionOf, weatherIn, type MissionId, type Step } from '../src/missions';
 import { HZ, NO_STICKS } from '../src/physics';
 import { deviceOf, endFlight, firesOf, isValidState, launch, newFlight, siteOf, step, switched, withLoad, type FlightState } from '../src/rules';
 import { beginStory, EASE, easedFor, fulfilled, given, goalAt, goalOf, inView, isOpen, isStory, joined, limitOf, nextMission, NO_PROGRESS, noteStory, partsOf, PATIENCE, readProgress, shareOf, standsIn, stepOf, storyAfter, wanted, type Progress, type Story } from '../src/story';
@@ -358,5 +358,63 @@ describe('progress', () => {
     for (const junk of [null, 4, 'x', [], {}, { done: 'all', late: 3 }]) expect(readProgress(junk)).toEqual(NO_PROGRESS);
     expect(readProgress({ done: ['pizza', 'moon', 'parcel', 'pizza'], late: { medicine: 2, pizza: 'x', moon: 1, mail: 0 } })).toEqual({ done: ['parcel', 'pizza'], late: { medicine: 2 } });
     expect(joined(some, { done: ['fetch'], late: { medicine: 5, mail: 1 } })).toEqual({ done: ['parcel', 'pizza', 'fetch'], late: { medicine: 1, mail: 1 } });
+  });
+});
+
+describe('the steps in the town and after it', () => {
+  it('follow: near enough and the nose towards it, wherever it is by then; looking away loses nothing', () => {
+    const s = fly('parade', { step: 1 });
+    const goal = goalAt(siteOf(s), 'cart-0', s.clock)!;
+    // From outside the ring road: no house is in between.
+    const look = (far: number, off = 0, clock = s.clock): FlightState => {
+      const p: Vec3 = [goal[0] + far, goal[1], goal[2] + 5];
+      const h = Math.PI + off;
+      return { ...at(s, p), clock, body: { ...s.body, p, q: [0, 0, Math.sin(h / 2), Math.cos(h / 2)] } };
+    };
+    expect(after(look(12)).story).toMatchObject({ step: 1, count: 1 });
+    expect(after(look(25)).story.count).toBe(1);
+    expect(after(look(26)).story.count).toBe(0);
+    expect(after(look(12, 0.6)).story.count).toBe(0);
+    expect(after({ ...look(12, 2), story: { ...s.story!, count: 90 } }).story.count).toBe(90);
+    // A quarter of a minute later it has gone on.
+    expect(after(look(12, 0, s.clock + 15 * HZ)).story.count).toBe(0);
+    expect(after({ ...look(12), story: { ...s.story!, count: 12 * HZ - 1 } }).story).toMatchObject({ step: 2, count: 0 });
+    expect(shareOf({ ...s.story!, count: 6 * HZ })).toBeCloseTo(0.5);
+    expect(goalOf(s.story!, s, siteOf(s))).toEqual({ p: goal, r: 0 });
+  });
+  it('the weather changes when a step says so, stays so, and belongs to the saved flight', () => {
+    const m = missionOf('storm');
+    expect(m.steps.map((_, k) => weatherIn(m, k))).toEqual(['cloudy', 'rain', 'gusts']);
+    expect(weatherIn(m, 3)).toBe('gusts');
+    const s = fly('storm');
+    expect(s.weather).toBe('cloudy');
+    const zone = zoneOf(m.steps[0]);
+    const next = step(at(s, [zone.p[0], zone.p[1], 20]), NO_STICKS);
+    expect(next).toMatchObject({ weather: 'rain', story: { step: 1 } });
+    expect(isValidState(next)).toBe(true);
+    expect(isValidState({ ...next, weather: 'cloudy' })).toBe(false);
+    expect(isValidState({ ...s, weather: 'rain' })).toBe(false);
+  });
+  it('the crane takes over with its winch in the frame, the generator stands where it came down', () => {
+    const s = fly('power', { step: 1 });
+    const field = zoneOf(missionOf('power').steps[1]);
+    const next = step({ ...s, hoist: { ...s.hoist, held: -1 }, items: s.items.map((i, k) => (k ? i : { ...i, at: 'rest' as const, p: field.p })), clock: 900, tick: 900 }, NO_STICKS);
+    expect(next).toMatchObject({ plane: 'crane', phase: 'held', hoist: { pod: 1, held: -1 }, story: { step: 2 } });
+    expect(next.items.map((i) => i.at)).toEqual(['rest', 'hung']);
+    expect(isValidState(next)).toBe(true);
+  });
+  it('a module at the start goes only to the aircraft that has a frame', () => {
+    expect(newFlight({ seed: 1, mode: 'story', mission: 'rooffire', plane: 'crane' }).hoist.pod).toBe(0);
+    const s = newFlight({ seed: 1, mode: 'story', mission: 'rooffire', plane: 'firecopter' });
+    expect(s.hoist).toMatchObject({ pod: -1, held: -1 });
+    expect(isValidState(s)).toBe(true);
+  });
+  it('the last mission hands over three times and ends with all that belongs to it', () => {
+    const m = missionOf('finale');
+    expect(m.steps.map((_, k) => crewOf(m, k)?.plane ?? m.planes[0])).toEqual(['trainer', 'firecopter', 'firecopter', 'camdrone', 'heli']);
+    const s = fly('finale', { step: 3, count: 10 * HZ - 1 });
+    const goal = goalAt(siteOf(s), 'cart-1', 901)!;
+    const films: FlightState = { ...at(s, [goal[0] - 10, goal[1], goal[2] + 3]), plane: 'camdrone', clock: 900, tick: 900, hoist: { ...s.hoist, held: -1 }, heat: [-1], items: s.items.map((i, k) => (k ? i : { ...i, at: 'rest' as const, p: zoneOf(m.steps[0]).p })) };
+    expect(step({ ...films, body: { ...films.body, q: [0, 0, 0, 1] } }, NO_STICKS)).toMatchObject({ plane: 'heli', hoist: { held: 1 }, story: { step: 4 } });
   });
 });

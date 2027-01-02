@@ -8,7 +8,7 @@ export const nl: StoryTexts = {
     open: 'open',
     locked: 'vergrendeld',
     progress: '{n} van {count} missies klaar',
-    unlock: 'Elke missie gaat open als de vorige klaar is. Er komen nog meer missies.',
+    unlock: 'Elke missie gaat open als de vorige klaar is.',
     planes: 'Toestel voor deze missie',
     limit: 'Tijdslimiet: {time}',
     limitEased: 'Tijdslimiet: {time}, meer dan eerst',
@@ -16,6 +16,7 @@ export const nl: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'nog {time}',
     reach: 'Vlieg de lichtzuil in.',
+    low: 'Vlieg lager dan {away}\u00a0m door de lichtzuil.',
     land: 'Land in de ring en blijf stilstaan.',
     takeWinch: 'Zweef boven de lading, ‘{rope}’, dan ‘{take}’.',
     takeClamp: 'Daal langzaam recht boven de lading, dan ‘{take}’.',
@@ -34,6 +35,7 @@ export const nl: StoryTexts = {
     astray: 'Dat was naast de ring. Je krijgt meteen een nieuwe lading.',
     film: 'Houd de neus op het doel: {percent}\u00a0%',
     fill: 'Zweef vlak boven het water tot de tank vol is.',
+    follow: 'Blijf binnen {away}\u00a0m ervan, neus ernaartoe: {percent}\u00a0%',
     skim: 'Vlieg laag over het water tot de tank vol is.',
     pour: 'Boven het vuur: ‘{pour}’.',
     parts: '{n} van {count} gedaan',
@@ -43,7 +45,7 @@ export const nl: StoryTexts = {
     lateAbout: 'Er is niets verloren. Probeer het zo vaak je wilt.',
     lateEased: 'Er is niets verloren. De volgende keer heb je meer tijd.',
     next: 'Volgende missie: {name}',
-    all: 'Dit waren alle missies tot nu toe. Er komen er meer.',
+    all: 'Dat waren alle missies. Je kunt ze allemaal opnieuw vliegen.',
     unsaved: 'Je voortgang kon op dit apparaat niet worden bewaard.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const nl: StoryTexts = {
       title: 'Drie verdiepingen hoog',
       brief: 'Een zendmast wordt ingericht: een kist voor de eerste vloer, een voor de tweede, een lamp voor bovenaan. Je kraanhelikopter heeft de lier in het frame. De wind is vlagerig, dus neem de tijd.',
       done: 'De lamp brandt. ’s Nachts zie je hem tot in het dorp.'
+    },
+    pharmacy: {
+      title: 'Nachtapotheek',
+      brief: 'Het is nacht in het stadje en drie mensen hebben hun medicijnen nodig. Elk van hen heeft een balkon. Zet op alle drie een pakje neer, zo stil als je kunt.',
+      done: 'Drie lichtjes gaan weer uit. Slaap lekker en beterschap.'
+    },
+    rooffire: {
+      title: 'Brand op het dak',
+      brief: 'Op het dak van het oude pakhuis brandt het op twee plekken. Er is niemand binnen. Vul de tank bij de vijver in het park en blus ze allebei voordat ze samenkomen. Je hebt vijf minuten.',
+      done: 'Ze zijn allebei uit en het dak heeft het gehouden. De brandweer groet met de ladder.'
+    },
+    parade: {
+      title: 'Livebeelden',
+      brief: 'De optocht oefent en de lokale zender wil hem laten zien. Eerst een beeld van de klok op het stadhuis, blijf daarna bij de zon op de eerste wagen en bij de draak op de laatste.',
+      done: 'De draak zwaaide. Zo leek het tenminste op het scherm.'
+    },
+    storm: {
+      title: 'Stormwaarschuwing',
+      brief: 'Er is storm op komst en de radio van de vuurtoren doet het niet meer. Kijk eerst in de baai: zijn alle boten binnen? Breng dan de nieuwe radio en land op de wei voordat de windstoten te sterk worden.',
+      done: 'Alle boten liggen in de haven en de vuurtoren is weer te horen. Laat het nu maar waaien.'
+    },
+    power: {
+      title: 'Stroom voor het ziekenhuis',
+      brief: 'Het ziekenhuis heeft een tweede noodaggregaat nodig en de weg is er te smal voor. Laat het uit het zware transportvliegtuig boven het stadion vallen. Vandaar brengt de kraanhelikopter het naar het dak.',
+      done: 'Het licht flikkert één keer en blijft aan. Dat was de zwaarste last tot nu toe.'
+    },
+    fireworks: {
+      title: 'Vuurwerk boven de burcht',
+      brief: 'Rond de burcht staan zes vuurwerkbatterijen, en je racedrone draagt de ontsteker. Vlieg laag over elk ervan, de een na de ander. Er is niemand in de buurt en je hebt drie minuten.',
+      done: 'Je kon het in drie dalen zien. Volgend jaar weer, zeggen ze.'
+    },
+    finale: {
+      title: 'De lange dag',
+      brief: 'Het stadje viert feest en je bent overal nodig: een pakket voor het stadion, droog gras dat aan de rand van het stadje brandt, beelden van de optocht. ’s Avonds moet er nog iets naar het plein.',
+      done: 'In het pakket zat de sleutel van de stad. Die is voor jou: bedankt voor elke vlucht.'
     }
   }
 };

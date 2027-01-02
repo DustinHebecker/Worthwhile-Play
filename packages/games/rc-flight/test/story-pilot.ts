@@ -192,6 +192,20 @@ function oneStep(s: FlightState, st: Step): FlightState {
     for (let i = 0; i < 300 * 60 && !over(s); i++) s = step(s, steer(siteOf(s), specOf(s), { body: s.body, gates: Array.from({ length: s.story!.count }, () => 0), since: s.since }, s.clock));
     return s;
   }
+  if (st.do === 'follow') {
+    // Beside it, higher than the lamps, and the nose turned to it.
+    for (let i = 0; i < 90 * 60 && !over(s); i++) {
+      const g = goalAt(siteOf(s), st.goal, s.clock)!;
+      const spot = add(g, [-Math.sign(g[0]) * (Math.abs(g[0]) > Math.abs(g[1]) ? -13 : 0), -Math.sign(g[1]) * (Math.abs(g[0]) > Math.abs(g[1]) ? 0 : -13), 9]);
+      if (off(s, spot) > 6) s = step(s, flyTo(specOf(s), s.body, above(s, spot, 0)));
+      else {
+        const [x, y] = aheadOf(s.body);
+        const turn = wrapAngle(Math.atan2(g[1] - s.body.p[1], g[0] - s.body.p[0]) - Math.atan2(y, x));
+        s = step(s, { roll: 0, pitch: 0, yaw: Math.max(-1, Math.min(1, -turn * 1.5)), throttle: START_LEVER });
+      }
+    }
+    return s;
+  }
   if (st.do === 'blast') {
     // Up and away from it, then the button, and wait.
     const far = add(st.at, [70, 12, 30]);
@@ -210,9 +224,9 @@ function oneStep(s: FlightState, st: Step): FlightState {
   if (st.do === 'film') return film(s, st);
   if (st.do === 'fill' && wings(s)) return skim(s, over);
   if (st.do === 'pour' && wings(s)) return s.load <= 0 ? skim(s, (q) => q.load >= 0.95 || q.phase === 'finished') : bombard(s, missionOf(s.story!.id).fires[st.fires.find((k) => (s.heat[k] ?? 0) > 0)!]!.p);
-  if (st.do === 'fill') {
+  if (st.do === 'fill' || (st.do === 'pour' && s.load <= 0)) {
     const w = waterNear(s);
-    return hold(overTo(s, w, 8), [w[0], w[1], w[2] + 1.6], 15, over);
+    return hold(overTo(s, w, 8), [w[0], w[1], w[2] + 1.6], 15, (q) => over(q) || q.load >= 0.95);
   }
   if (st.do === 'pour') {
     const fires = missionOf(s.story!.id).fires;
@@ -225,12 +239,14 @@ function oneStep(s: FlightState, st: Step): FlightState {
   }
   if (st.do === 'land') {
     const [x, y, z] = st.zone.p;
+    if (!wings(s)) return hold(overTo(s, st.zone.p, 8), st.zone.p, 20, over);
     if (overWater(siteOf(s), x, y, z + 1)) return afloat(s, st.zone, over);
     // From far out, then down along a slant with the motor off.
     s = go(s, () => [x - 75, y, z + 9], 60, (q) => off(q, [x - 75, y, z]) < 12);
     for (let i = 0; i < 40 * 60 && !over(s); i++) s = step(s, { ...(s.ground ? NO_STICKS : flyTo(planeOf(s.plane), s.body, [Math.max(x + 2, s.body.p[0] + 10), y, off(s, st.zone.p) > 45 ? z + 5 : z])), throttle: off(s, st.zone.p) > 42 && !s.ground ? 0.45 : 0 });
     return s;
   }
+  if (st.high !== undefined && st.high < 12) return hold(go(s, (q) => above(q, st.zone.p, 5), 60, (q) => over(q) || off(q, st.zone.p) < 5), [st.zone.p[0], st.zone.p[1], st.zone.p[2] + st.high * 0.6], 12, over);
   return go(s, () => above(s, st.zone.p, 8), 60, over);
 }
 /** Flies a mission from the first throw to its end, or until that takes too long. */

@@ -7,7 +7,7 @@ import { hovering, tiltAfter } from './hover';
 import { FIGURES, follow, landed, NO_TRACE, noted, REASONS, type Figure, type Trace } from './figures';
 import { add, attitude, axesOf, clamp, dot, headingOf, length, scale, sub, turn, wrapAngle, type Vec3 } from './math';
 import { assisted, ASSISTS, DIVE_FREE, DT, fly, HZ, liftOf, NO_STICKS, START_LEVER, STEADY_CLIMB, SUBSTEPS, type Assist, type Body, type Sticks, type Surfaces } from './physics';
-import { grabbed, grabOf, hangs, isHoist, isItems, ITEMS, loadsAfter, NO_HOIST, ROPE_IN, ropeWanted, swingOn, tug, worksAs, type Hoist, type Item, type ItemKind } from './cargo';
+import { carryOf, grabbed, grabOf, hangs, isHoist, isItems, ITEMS, loadsAfter, NO_HOIST, ROPE_IN, ropeWanted, swingOn, tug, worksAs, type Hoist, type Item, type ItemKind } from './cargo';
 import { clearance, floorAt, nearest, nearestMover, overWater, wayFree, type PlaceDef } from './place';
 import { bridges } from './places/bridges';
 import { canyon } from './places/canyon';
@@ -17,6 +17,7 @@ import { cliff } from './places/cliff';
 import { palmhouse } from './places/palmhouse';
 import { port } from './places/port';
 import { quarry } from './places/quarry';
+import { town } from './places/town';
 import { winter } from './places/winter';
 import { carrier } from './places/carrier';
 import { fairground } from './places/fairground';
@@ -26,11 +27,11 @@ import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from '.
 import { aheadOf, flyRotor, leverFor, rotorWish } from './rotor';
 import { airAt, TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { yardOf, type Fire } from './yard';
-import { BURIED, crewOf, MISSION_IDS, missionOf, type Crew, type MissionId } from './missions';
+import { BURIED, crewOf, MISSION_IDS, weatherIn, missionOf, type Crew, type MissionId } from './missions';
 import { beginStory, fulfilled, given, canBlast, isStory, stepOf, storyAfter, wanted, type Story } from './story';
 
 export const STATE_VERSION = 6;
-export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle, quarry } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle, quarry, town } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -164,7 +165,7 @@ export function newFlight(o: FlightOptions): FlightState {
   const slots = [1, -1, -2];
   const yard = mission ?? yardFor(mode, place);
   // The crane helicopter starts with its winch.
-  const pod = mission ? (mission.pod ?? -1) : mode === 'free' && plane === 'crane' ? yard.items.findIndex((i) => i.kind === 'winch') : -1;
+  const pod = mission ? (carryOf(planeOf(plane)) === 'frame' ? (mission.pod ?? -1) : -1) : mode === 'free' && plane === 'crane' ? yard.items.findIndex((i) => i.kind === 'winch') : -1;
   const items = yard.items.map((i, k) => (k === pod ? { ...i, at: 'hung' as const } : i));
   const spec = withGearOf(planeOf(plane), items[pod]?.kind ?? null);
   const free = mode === 'free';
@@ -562,16 +563,18 @@ export function step(s: FlightState, sticks: Sticks = NO_STICKS): FlightState {
 /** The story: has the step been fulfilled, and is anything to be handed to the aircraft? */
 function telling(s: FlightState, now: Story, from: Vec3): FlightState {
   const { story, over, change, crew } = storyAfter(now, s, siteOf(s), from);
-  if (crew) return takenOver({ ...s, story }, crew);
-  return { ...s, ...change, story, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
+  const weather = weatherIn(missionOf(story.id), story.step);
+  if (crew) return takenOver({ ...s, story, weather }, crew);
+  return { ...s, ...change, story, weather, ...(over ? { phase: 'finished' as const, timer: 0 } : {}) };
 }
 
 /** The next aircraft stands ready, with the load that belongs aboard, and is thrown after a countdown. */
-function takenOver(s: FlightState, { plane, p, h }: Crew): FlightState {
+function takenOver(s: FlightState, { plane, p, h, pod = -1 }: Crew): FlightState {
   const body = standing(p, h);
-  const hoist = hangs(body, { ...NO_HOIST, rope: ropeWanted(planeOf(plane), NO_HOIST, null) });
-  const next: FlightState = { ...s, ...waiting(p, h), plane, phase: 'held', timer: COUNTDOWN, mishaps: s.mishaps, lastCrash: s.lastCrash, self: s.assist === 'steady', throttle: START_THROTTLE, hoist };
-  return s.story ? { ...next, ...given(next, wanted(s.story, s.items)) } : next;
+  const hoist = hangs(body, { ...NO_HOIST, pod, rope: ropeWanted(planeOf(plane), NO_HOIST, s.items[pod]?.kind ?? null) });
+  const items = s.items.map((i, k) => (k === pod ? { ...i, at: 'hung' as const, p } : i));
+  const next: FlightState = { ...s, ...waiting(p, h), plane, phase: 'held', timer: COUNTDOWN, mishaps: s.mishaps, lastCrash: s.lastCrash, self: s.assist === 'steady', throttle: START_THROTTLE, hoist, items };
+  return s.story ? { ...next, ...given(next, wanted(s.story, items)) } : next;
 }
 
 /** Stunt flying: recognise figures; a mishap only ends the figure under way. */
@@ -698,6 +701,6 @@ export function isValidState(value: unknown): value is FlightState {
   if (!isStory(value.story)) return false;
   const mission = missionOf(value.story.id);
   // What a mission brings cannot differ from it, and one that is over is not flown on.
-  const same = mission.place.id === value.place && mission.time === value.time && mission.weather === value.weather && (crewOf(mission, value.story.step)?.plane ?? value.plane) === value.plane && (crewOf(mission, value.story.step) !== undefined || mission.planes.includes(value.plane));
+  const same = mission.place.id === value.place && mission.time === value.time && weatherIn(mission, value.story.step) === value.weather && (crewOf(mission, value.story.step)?.plane ?? value.plane) === value.plane && (crewOf(mission, value.story.step) !== undefined || mission.planes.includes(value.plane));
   return same && value.items.length === mission.items.length && value.items.every((i, k) => i.kind === mission.items[k]!.kind) && value.heat.length === mission.fires.length && (value.phase === 'finished' || !(fulfilled(value.story) || value.story.out));
 }

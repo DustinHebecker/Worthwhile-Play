@@ -6,11 +6,12 @@ import { add, clamp, length, sub, type Vec3 } from './math';
 import { airOf, DT, HZ, stalled } from './physics';
 import { nearest, pilotAt } from './place';
 import { airAt } from './weather';
+import { missionOf } from './missions';
 import { planeOf } from './planes';
 import { stepOf } from './story';
 import { COUNTDOWN, hasFinished, lying, siteOf, type Flyer, type FlightState } from './rules';
 
-export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle', 'gear', 'blast'] as const;
+export const SOUND_IDS = ['count', 'throw', 'gate', 'finish', 'thing', 'ground', 'water', 'landed', 'figure', 'edge', 'whistle', 'gear', 'blast', 'rocket'] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 export interface Sound {
   readonly id: SoundId;
@@ -82,6 +83,8 @@ export function soundsBetween(a: FlightState, b: FlightState, ears: Ears): Sound
   const step = b.story && stepOf(b.story);
   // Heard over the whole place, softer from far away.
   if (step?.do === 'blast' && b.story!.count > 0 && a.story?.count === 0) out.push({ id: 'blast', level: 0.45 + 0.55 * fading(length(sub(step.at, ears === 'aircraft' ? b.body.p : pilot)), 60) });
+  const done = a.story && b.story && b.story.step > a.story.step ? missionOf(b.story.id).steps[a.story.step] : undefined;
+  if (done?.spark) out.push({ id: 'rocket', level: 0.9 });
   if (b.returning && !a.returning) out.push({ id: 'edge', level: 1 });
   return out;
 }

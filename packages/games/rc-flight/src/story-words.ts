@@ -21,6 +21,8 @@ const goalNow = (s: Told) => goalOf(s.story, s, siteOf(s));
 export const inStory = (s: FlightState): s is Told => s.story !== undefined;
 
 const LOWER: Readonly<Record<Carry, StoryKey>> = { hatch: 'drop', winch: 'lowerWinch', clamp: 'lowerClamp', frame: 'lowerFrame', none: 'lowerClamp' };
+/** A zone that ends this low, m, says so from the start. */
+const LOW = 12;
 /** Which text tells what is to be done now. */
 export function taskOf(s: Told): StoryKey | null {
   const step = stepOf(s.story);
@@ -42,11 +44,13 @@ export function taskOf(s: Told): StoryKey | null {
   if (step.do === 'blast') return canBlast(s) ? 'blast' : s.story.count > 0 ? 'blasted' : 'away';
   // Only from inside the zone one can film.
   if (step.do === 'film') return goalNow(s)?.r === 0 ? 'film' : 'reach';
+  // Above its upper end, or where it is low anyway: how low.
+  if (step.do === 'reach' && step.high !== undefined && (step.high <= LOW || s.body.p[2] - step.zone.p[2] >= step.high)) return 'low';
   return step.do;
 }
 const awayOf = (s: Told): number => {
   const step = stepOf(s.story);
-  return step?.do === 'blast' ? step.away : 0;
+  return step?.do === 'blast' ? step.away : step?.do === 'follow' ? step.near : step?.do === 'reach' ? (step.high ?? 0) : 0;
 };
 export function taskLine(s: Told, { say }: StoryTexts, names: ButtonNames): string {
   const key = taskOf(s);

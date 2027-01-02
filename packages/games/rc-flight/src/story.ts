@@ -99,6 +99,11 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Ve
     return { done: through >= place.course.length, count: through };
   }
   // The button sets it going; then one watches for a moment.
+  if (step.do === 'follow') {
+    const goal = goalAt(place, step.goal, s.clock);
+    const seen = flies && goal !== null && length(sub(goal, s.body.p)) <= step.near && inView(place, s.plane, s.body, goal, s.clock) ? count + 1 : count;
+    return { done: seen >= step.seconds * HZ, count: seen };
+  }
   if (step.do === 'blast') return { done: count > BLAST, count: count > 0 ? count + 1 : 0 };
   // When it has come to rest: one wants to see it.
   if (step.do === 'crash') return { done: s.phase === 'tumble' && s.timer <= 1 && near(step.zone) && Math.abs(s.body.p[2] - step.zone.p[2]) < 12, count };
@@ -184,6 +189,10 @@ export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: V
     const gate = place.course[story.count];
     return gate ? { p: gate.p, r: gate.r, gate: true } : null;
   }
+  if (step.do === 'follow') {
+    const goal = goalAt(place, step.goal, s.clock);
+    return goal ? { p: goal, r: 0 } : null;
+  }
   if (step.do !== 'film') return step.zone;
   // Out of the zone its mark, inside what is to be filmed.
   const goal = goalAt(place, step.goal, s.clock);
@@ -200,7 +209,7 @@ export function partsOf(story: Story, s: Pick<Flown, 'items' | 'heat'>): readonl
 /** Share of the seconds held or filmed, 0 … 1, if the step has any. */
 export function shareOf(story: Story): number | null {
   const step = stepOf(story);
-  const all = step?.do === 'film' ? step.seconds : step?.do === 'reach' ? (step.hold ?? 0) : 0;
+  const all = step?.do === 'film' || step?.do === 'follow' ? step.seconds : step?.do === 'reach' ? (step.hold ?? 0) : 0;
   return all > 0 ? Math.min(1, story.count / (all * HZ)) : null;
 }
 
