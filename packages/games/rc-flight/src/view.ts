@@ -25,7 +25,7 @@ import { assistsFor, bestOf, bestShow, optionsOf, readBest, readSetup, setupOf, 
 import { frameOf, soundsBetween, type Ears } from './sound';
 import { flyStick, LEVER_RATE, SPRING_RATE, leverOf, rudderOf, STICK_REACH, towards, type Drag } from './sticks';
 import { createProgress } from './progress';
-import { easedFor, fulfilled, goalOf, nextMission } from './story';
+import { easedFor, fulfilled, goalOf, nextMission, stepOf } from './story';
 import { filled, storyTexts, type StoryTexts } from './story-texts';
 import { inStory, leftOf, stepLine, taskLine, type ButtonNames } from './story-words';
 import { MISSION_IDS, missionOf } from './missions';
@@ -99,7 +99,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** English where the own language could not be loaded. */
   let wordsThere = storyTexts.isLoaded(t.locale);
   const words = () => (wordsThere ? storyTexts.get(t.locale) : null);
-  const names: ButtonNames = { take: t('load.take'), release: t('load.release'), rope: t('rope.down'), pour: t('device.pour') };
+  const names: ButtonNames = { take: t('load.take'), release: t('load.release'), rope: t('rope.down'), pour: t('device.pour'), blast: t('device.blast') };
   let progressRead = false;
   const deskTexts = () => (progressRead ? words() : null);
   let loading = false;
@@ -442,15 +442,17 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     { id: 'sound', legend: t('option.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
     { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fill-screen', v) }
   ];
+  /** How strong the computer pilots are, where there are any: the frame shows it beside "New game". */
+  const tellSkill = () => context.setDifficulty?.(state.mode === 'race' ? state.skill : undefined);
   const menuView = createMenu({
     t,
     setup: () => setup,
     change: (next) => {
       setup = next;
       context.preferences?.set('setup', setup);
-      if (setup.mode === 'race') context.setDifficulty?.(setup.skill);
       // Always a flight that can be saved and started.
       state = flightWith(state.seed, setup);
+      tellSkill();
       context.requestSave();
     },
     start: () => takeOff(),
@@ -513,7 +515,9 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   /** What marks the way: the gates of a course, or the ring and pillar of a mission. */
   const gateAndMark = (s: FlightState) => {
     const goal = goalHere(s);
-    return { mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
+    const step = s.story && missionOf(s.story.id).steps.at(-1);
+    const blast = step?.do === 'blast' ? { blast: { p: step.at, rock: step.rock, on: fulfilled(s.story!) || (stepOf(s.story!)?.do === 'blast' && s.story!.count > 0) } } : {};
+    return { ...blast, mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
   };
   /** Where the mission wants the aircraft now. */
   const goalHere = (s: FlightState) => (s.story && s.phase !== 'finished' && !after ? goalOf(s.story, s, siteOf(s)) : null);
@@ -1046,6 +1050,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   function show(next: FlightState, o: { menu: boolean; restored?: boolean }): void {
     stop();
     state = next;
+    tellSkill();
     prev = state.body;
     prevLoads = state;
     prevRivals = state.rivals;

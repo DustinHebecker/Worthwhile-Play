@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemAt, type Item } from '../src/cargo';
 import { MISSION_IDS, missionOf, type MissionId, type Step } from '../src/missions';
 import { HZ, NO_STICKS } from '../src/physics';
-import { endFlight, firesOf, isValidState, launch, newFlight, siteOf, step, withLoad, type FlightState } from '../src/rules';
+import { deviceOf, endFlight, firesOf, isValidState, launch, newFlight, siteOf, step, switched, withLoad, type FlightState } from '../src/rules';
 import { beginStory, EASE, easedFor, fulfilled, given, goalAt, goalOf, inView, isOpen, isStory, joined, limitOf, nextMission, NO_PROGRESS, noteStory, partsOf, PATIENCE, readProgress, shareOf, standsIn, stepOf, storyAfter, wanted, type Progress, type Story } from '../src/story';
 import { bridges } from '../src/places/bridges';
 import type { Vec3 } from '../src/math';
@@ -192,6 +192,51 @@ describe('the steps of later missions', () => {
     expect(isValidState(next)).toBe(true);
     expect(isValidState({ ...next, plane: 'flyingboat' })).toBe(false);
     expect(isValidState({ ...s, plane: 'seacopter' })).toBe(false);
+  });
+});
+
+describe('blasting', () => {
+  const at45 = missionOf('charge').steps[1]!;
+  const { at: rock, away } = at45.do === 'blast' ? at45 : { at: [0, 0, 0] as Vec3, away: 0 };
+  const from = (d: number, over: Partial<Story> = {}): FlightState => {
+    const s = fly('charge', { step: 1, ...over });
+    return at({ ...s, hoist: { ...s.hoist, held: -1 }, items: [itemAt('charge', [rock[0], rock[1] + 5, 0.13])] }, [rock[0], rock[1] + d, rock[2] + 1]);
+  };
+  it('the button is only there far enough away, and only once', () => {
+    expect(deviceOf(from(away - 1))).toBeNull();
+    expect(deviceOf(from(away + 1))).toBe('blast');
+    expect(deviceOf({ ...from(away + 1), phase: 'tumble' })).toBeNull();
+    expect(deviceOf(from(away + 1, { count: 1 }))).toBeNull();
+    expect(switched(from(away - 1)).story!.count).toBe(0);
+  });
+  it('takes the charge away, and ends the mission once the dust has thinned', () => {
+    let s = switched(from(away + 1));
+    expect(s.story!.count).toBe(1);
+    expect(s.items[0]!.p[2]).toBeLessThan(-30);
+    expect(s.on).toBe(false);
+    expect(isValidState(s)).toBe(true);
+    for (let i = 0; i < 3 * HZ; i++) s = step(s, NO_STICKS);
+    expect(s.phase).toBe('flying');
+    for (let i = 0; i < HZ; i++) s = step(s, NO_STICKS);
+    expect(s.phase).toBe('finished');
+    expect(fulfilled(s.story!)).toBe(true);
+  });
+});
+
+describe('several loads for one ring', () => {
+  it('are handed over one after the other at once, and all of them have to arrive', () => {
+    const s = fly('supplies', { step: 1 });
+    const { p } = zoneOf(missionOf('supplies').steps[1]);
+    expect(s.hoist.held).toBe(0);
+    const dropped: FlightState = { ...s, hoist: { ...s.hoist, held: -1 }, items: s.items.map((i, k) => (k === 0 ? { ...i, p: [0, 0, 20], at: 'chute' } : i)) };
+    const { change, story } = after(dropped);
+    expect(change!.hoist.held).toBe(1);
+    expect(story.astray).toBe(0);
+    const three: FlightState = { ...dropped, items: s.items.map((_, k) => (k < 3 ? itemAt('crate', p) : { ...s.items[3]!, at: 'chute', p: [0, 0, 9] })) };
+    expect(after(three).story.step).toBe(1);
+    expect(after(three).change).toBeUndefined();
+    expect(partsOf(three.story!, three)).toEqual([3, 4]);
+    expect(after({ ...three, items: three.items.map(() => itemAt('crate', p)) }).over).toBe(true);
   });
 });
 

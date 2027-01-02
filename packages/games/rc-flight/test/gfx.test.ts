@@ -10,6 +10,7 @@ import { distanceTo } from '../src/solids';
 import { itemAt, ITEM_KINDS, ITEMS, type Item } from '../src/cargo';
 import { createLoads } from '../src/gfx/loads';
 import { createMark, pillarAt } from '../src/gfx/mark';
+import { createBlast, dustAt } from '../src/gfx/blast';
 import { firesOf, newFlight, PLACE_IDS, placeOf, ringOf } from '../src/rules';
 import { AIRFRAMES } from '../src/airframes';
 import { PLANE_IDS, planeOf } from '../src/planes';
@@ -263,5 +264,44 @@ describe('the pillar of light of a mission', () => {
     expect(parts()).toEqual([false, false, false, false, true]);
     view.show(null, new Vector3(), new Quaternion(), 0, true);
     expect(scene.children[0]!.visible).toBe(false);
+  });
+});
+
+describe('a blast', () => {
+  it('leaves the rock until the button is pressed, then dust that is gone after seven seconds', () => {
+    const scene = new Scene();
+    const view = createBlast(scene);
+    const [all] = scene.children;
+    const seen = () => all!.children.map((c) => c.visible);
+    const rock = { p: [1, 2, 3] as const, rock: 2, on: false };
+    view.show(rock, 10, false);
+    expect(seen().filter(Boolean)).toHaveLength(1);
+    view.show({ ...rock, on: true }, 11, false);
+    view.show({ ...rock, on: true }, 11.1, false);
+    // Flash, dust and pieces, and no rock.
+    expect(seen()[0]).toBe(false);
+    expect(seen().filter(Boolean).length).toBeGreaterThan(30);
+    // The flight's clock stands still in a pause: so does the dust.
+    const before = JSON.stringify(all!.children.map((c) => c.position.toArray()));
+    view.show({ ...rock, on: true }, 11.1, false);
+    expect(JSON.stringify(all!.children.map((c) => c.position.toArray()))).toBe(before);
+    view.show({ ...rock, on: true }, 18.5, false);
+    expect(seen().some(Boolean)).toBe(false);
+    view.show(null, 19, false);
+    expect(all!.visible).toBe(false);
+  });
+  it('is calmer with reduced motion: no flash, fewer pieces; without a rock no pieces at all', () => {
+    const count = (calm: boolean, rock: number): number => {
+      const scene = new Scene();
+      const view = createBlast(scene);
+      view.show({ p: [0, 0, 0], rock, on: true }, 1, calm);
+      view.show({ p: [0, 0, 0], rock, on: true }, 1.1, calm);
+      return scene.children[0]!.children.filter((c) => c.visible).length;
+    };
+    expect(count(true, 2)).toBeLessThan(count(false, 2) - 10);
+    expect(count(false, 0)).toBe(15);
+    expect(dustAt(0)).toBe(0);
+    expect(dustAt(0.5)).toBeGreaterThan(0.8);
+    expect(dustAt(7)).toBe(0);
   });
 });

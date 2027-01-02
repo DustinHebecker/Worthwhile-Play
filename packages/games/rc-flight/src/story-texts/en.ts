@@ -3,7 +3,7 @@ import type { MissionId } from '../missions';
 /**
  * Machine-made translations, not checked by native speakers. Translator notes: a mission has a title (short, it stands on a card), the order as the client gives
  * it (`brief`), and what is heard afterwards (`done`). The ring, the pillar of light and the arrow are how the game marks a goal. `{take}`,
- * `{release}`, `{rope}` and `{pour}` are the names of buttons ("Take it", "Let go", "Rope down", "Drop the water"). `{n}`, `{count}`, `{far}`, `{percent}` are plain numbers.
+ * `{release}`, `{rope}`, `{pour}` and `{blast}` are the names of buttons ("Take it", "Let go", "Rope down", "Drop the water", "Blast"). `{n}`, `{count}`, `{far}`, `{percent}` are plain numbers.
  */
 export const en = {
   say: {
@@ -31,6 +31,9 @@ export const en = {
     lowerFrame: 'Go down low inside the ring, then "{release}" the module.',
     fly: 'Through the gates, one after the other.',
     crash: 'Crash into the ring, on purpose.',
+    away: 'Get at least {away}\u00a0m away from it.',
+    blast: 'Far enough: "{blast}".',
+    blasted: 'Now watch.',
     crew: 'Now you fly: {name}.',
     falls: 'The load is on its way down.',
     astray: 'That was beside the ring. You get a new load at once.',
@@ -163,6 +166,26 @@ export const en = {
       title: 'In the fog',
       brief: 'Fog lies over the port, and a spare part has to reach the quay. Fly from light to light and set the crate down in the ring.',
       done: 'Nobody saw you coming, but everybody is glad that you did.'
+    },
+    charge: {
+      title: 'Blasting master',
+      brief: 'One block of rock is still in the way in the quarry; it is marked with a red X. Nobody works there today. Set the charge down beside it, fly at least 45 metres away and press the button.',
+      done: 'It is gravel now. From a safe distance it was even pretty.'
+    },
+    relic: {
+      title: 'An old find',
+      brief: 'At the building site something from long ago has turned up. The experts have cleared the area and say: it may be moved, but gently. Carry it on the rope into the ring of blocks, fly away and blow it up there.',
+      done: 'A thump, a cloud, and work on the site can go on. Thank you for your steady hand.'
+    },
+    supplies: {
+      title: 'A hold full of crates',
+      brief: 'The quarry needs supplies for the whole week. The transport plane has four crates in its hold. Fly in through the cut in the hill and drop all four inside the ring, in one run or in several.',
+      done: 'Four parachutes at once: the whole quarry would have clapped.'
+    },
+    mast: {
+      title: 'Three floors up',
+      brief: 'A radio mast is being fitted out: a crate for the first floor, one for the second, a lamp for the top. Your crane helicopter has the winch in its frame. The wind is gusting, so take your time.',
+      done: 'The lamp is lit. At night one will see it as far as the village.'
     }
   } satisfies Record<MissionId, MissionText>
 };

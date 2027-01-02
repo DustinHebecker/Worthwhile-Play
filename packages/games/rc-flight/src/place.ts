@@ -14,6 +14,8 @@ export interface Thing extends Paint {
   readonly clear?: true;
   /** A box whose top one can land on. */
   readonly deck?: true;
+  /** Not drawn with the place: something else draws it, as it may be gone later. */
+  readonly apart?: true;
   /** Only drawn, nothing to hit: smoke. */
   readonly soft?: true;
 }
@@ -84,6 +86,8 @@ export interface PlaceDef {
   readonly mist?: readonly (readonly [number, number, number, number])[];
   /** The ground is covered with snow, and more is falling. */
   readonly snow?: true;
+  /** Share of bare rock and gravel on the ground, 0 … 1, in the colour of steep ground. */
+  readonly bare?: (x: number, y: number) => number;
   /** Colour of steep ground, if it is not earth. */
   readonly stone?: number;
   /** Middle of the wide circle flown after the last gate, if the start is no free place for it. */

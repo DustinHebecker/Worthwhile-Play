@@ -16,6 +16,7 @@ import { cave } from './places/cave';
 import { cliff } from './places/cliff';
 import { palmhouse } from './places/palmhouse';
 import { port } from './places/port';
+import { quarry } from './places/quarry';
 import { winter } from './places/winter';
 import { carrier } from './places/carrier';
 import { fairground } from './places/fairground';
@@ -25,11 +26,11 @@ import { PLANE_IDS, planeOf, successorOf, type PlaneId, type PlaneSpec } from '.
 import { aheadOf, flyRotor, leverFor, rotorWish } from './rotor';
 import { airAt, TIMES, WEATHERS, type Time, type Weather } from './weather';
 import { yardOf, type Fire } from './yard';
-import { crewOf, MISSION_IDS, missionOf, type Crew, type MissionId } from './missions';
-import { beginStory, fulfilled, given, isStory, storyAfter, wanted, type Story } from './story';
+import { BURIED, crewOf, MISSION_IDS, missionOf, type Crew, type MissionId } from './missions';
+import { beginStory, fulfilled, given, canBlast, isStory, stepOf, storyAfter, wanted, type Story } from './story';
 
 export const STATE_VERSION = 6;
-export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle } as const satisfies Readonly<Record<string, PlaceDef>>;
+export const PLACES = { bridges, carrier, halls, canyon, cliff, port, winter, palmhouse, fairground, cave, castle, quarry } as const satisfies Readonly<Record<string, PlaceDef>>;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
 export const placeOf = (id: PlaceId): PlaceDef => PLACES[id];
@@ -418,8 +419,9 @@ function tankAfter(f: Flyer, s: PlaneSpec, place: PlaceDef): number {
   return (s.rotor || length(f.body.v) > SKIM) && overWater(place, ...f.body.p) && f.body.p[2] - place.water - GEAR < (s.rotor ? HOSE : REACH_DOWN) ? Math.min(1, f.load + DT / FILL) : f.load;
 }
 /** What the aircraft's own button does now, if it has one: hover, fly on, drop water. */
-export function deviceOf(s: Pick<FlightState, 'plane' | 'on' | 'load' | 'ground' | 'phase' | 'items' | 'hoist'>): 'hover' | 'ahead' | 'pour' | null {
+export function deviceOf(s: Pick<FlightState, 'plane' | 'on' | 'load' | 'ground' | 'phase' | 'items' | 'hoist' | 'body' | 'story'>): 'hover' | 'ahead' | 'pour' | 'blast' | null {
   const spec = specOf(s);
+  if (canBlast(s)) return 'blast';
   if (s.phase !== 'flying') return null;
   if (spec.hover) return s.on ? 'ahead' : 'hover';
   return spec.tank && s.load > 0 && !s.on && !s.ground ? 'pour' : null;
@@ -439,7 +441,14 @@ export const withGear = (s: FlightState): FlightState => (gearOf(s) ? { ...s, ge
 /** It lies on its belly: no landing that counts. */
 export const lying = (s: FlightState): boolean => s.ground && onBelly(s, planeOf(s.plane)) && !overWater(siteOf(s), ...s.body.p);
 /** The button is pressed. */
-export const switched = (s: FlightState): FlightState => (deviceOf(s) ? { ...s, on: !s.on } : s);
+export function switched(s: FlightState): FlightState {
+  const device = deviceOf(s);
+  if (device !== 'blast') return device ? { ...s, on: !s.on } : s;
+  // What lay there is gone.
+  const step = stepOf(s.story!)!;
+  const at = step.do === 'blast' ? step.at : s.body.p;
+  return { ...s, story: { ...s.story!, count: 1 }, items: s.items.map((i) => (i.at === 'rest' && length(sub(i.p, at)) < 9 ? { ...i, p: [i.p[0], i.p[1], i.p[2] - BURIED] } : i)) };
+}
 
 /** What the button for loads does now: take what is in reach, or let go of what is carried. */
 export const loadButton = (s: FlightState): 'take' | 'release' | null => (s.phase === 'flying' ? grabOf(specOf(s), s.body, s.ground, s.hoist, s.items, siteOf(s)) : null);

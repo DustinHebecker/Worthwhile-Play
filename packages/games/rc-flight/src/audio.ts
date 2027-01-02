@@ -73,6 +73,12 @@ export const SOUNDS: Readonly<Record<SoundId, readonly Layer[]>> = {
     { wave: 'triangle', from: 659, to: 659, at: 0.08, time: 0.18, gain: 0.2 },
     { wave: 'triangle', from: 784, to: 784, at: 0.16, time: 0.4, gain: 0.2 }
   ],
+  // Far off and deep: a thump, then rubble.
+  blast: [
+    { wave: 'sine', from: 95, to: 32, time: 0.9, gain: 1.1 },
+    { wave: 'noise', from: 420, to: 90, time: 1.3, gain: 1.2, q: 0.6 },
+    { wave: 'noise', from: 900, to: 300, at: 0.5, time: 1.4, gain: 0.35, q: 0.8, attack: 0.2 }
+  ],
   // A small steam whistle, two notes at once.
   whistle: [
     { wave: 'triangle', from: 740, to: 720, time: 0.9, gain: 0.11, attack: 0.06 },
@@ -113,6 +119,8 @@ export const VOICES: Readonly<Record<PlaneId, Voice>> = {
   stealth: { low: 150, high: 330, chop: 0.34, hum: 0.02, rough: 0.34, hz: 1500, air: 0.85, whistle: 0.07 },
   twinjet: { low: 120, high: 240, chop: 0.24, hum: 0.02, rough: 0.12, hz: 1700, air: 0.72, whistle: 0.08 },
   jumbo: { low: 100, high: 210, chop: 0.28, hum: 0.03, rough: 0.14, hz: 1300, air: 0.76, whistle: 0.07 },
+  // Four large propellers with many blades: a deep, even drone.
+  hauler: { low: 46, high: 88, chop: 0.56, hum: 0.2, rough: 0.12, hz: 420, air: 0.6, whistle: 0.02 },
   scooper: { low: 40, high: 96, chop: 0.62, hum: 0.15, rough: 0.1, hz: 520, air: 0.55, whistle: 0.02 },
   // Twelve propellers that never beat quite alike.
   flyingboat: { low: 30, high: 70, chop: 0.62, hum: 0.2, rough: 0.16, hz: 430, air: 0.55, whistle: 0.02 },
@@ -165,7 +173,9 @@ export const AMBIENCE: Readonly<Record<PlaceId, Ambience>> = {
   // Drops that fall into water, far away and near.
   cave: { hz: 160, gain: 0.045, now: [chirp(1900, 1350, 1, 0.3, 0.036), chirp(1500, 1050, 2, 0.9, 0.028), chirp(2300, 1700, 3, 0.55, 0.02)], every: [2, 6] },
   // Wind in old walls, ravens, a bell far away.
-  castle: { hz: 360, gain: 0.055, now: [chirp(620, 480, 3, 0.26, 0.03), chirp(700, 520, 2, 0.3, 0.028), chirp(988, 984, 3, 0.8, 0.018)], every: [5, 14] }
+  castle: { hz: 360, gain: 0.055, now: [chirp(620, 480, 3, 0.26, 0.03), chirp(700, 520, 2, 0.3, 0.028), chirp(988, 984, 3, 0.8, 0.018)], every: [5, 14] },
+  // Gravel that trickles down, a lorry far off, a buzzard above the pit.
+  quarry: { hz: 280, gain: 0.05, now: [chirp(1500, 900, 5, 0.07, 0.02), chirp(2400, 1700, 2, 0.5, 0.03), chirp(360, 330, 3, 0.3, 0.03)], every: [6, 16] }
 };
 
 type Ctor = new (options?: AudioContextOptions) => AudioContext;

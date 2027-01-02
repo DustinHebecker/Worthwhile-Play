@@ -26,6 +26,9 @@ export const pt: StoryTexts = {
     lowerFrame: 'Desça quase até o chão dentro do anel e depois “{release}” o módulo.',
     fly: 'Pelos portões, um após o outro.',
     crash: 'Caia dentro do anel, de propósito.',
+    away: 'Afaste-se pelo menos {away}\u00a0m.',
+    blast: 'Longe o bastante: “{blast}”.',
+    blasted: 'Agora observe.',
     crew: 'Agora você pilota: {name}.',
     falls: 'A carga está descendo.',
     astray: 'Caiu fora do anel. Você já recebe uma nova carga.',
@@ -158,6 +161,26 @@ export const pt: StoryTexts = {
       title: 'Na neblina',
       brief: 'Há neblina sobre o porto, e uma peça de reposição precisa chegar ao cais. Voe de luz em luz e coloque a caixa no anel.',
       done: 'Ninguém viu você chegar, mas todos estão contentes que chegou.'
+    },
+    charge: {
+      title: 'Mestre de detonação',
+      brief: 'Na pedreira ainda há um bloco de rocha no caminho; ele tem um X vermelho. Hoje ninguém trabalha lá. Coloque a carga ao lado, afaste-se pelo menos 45 metros e aperte o botão.',
+      done: 'Agora é cascalho. De uma distância segura, foi até bonito.'
+    },
+    relic: {
+      title: 'Um achado antigo',
+      brief: 'No canteiro de obras apareceu algo de muito tempo atrás. Os especialistas esvaziaram a área e dizem: pode ser movido, mas com delicadeza. Leve-o no cabo até o círculo de blocos, afaste-se e detone-o ali.',
+      done: 'Um baque, uma nuvem, e a obra pode continuar. Obrigado pela mão firme.'
+    },
+    supplies: {
+      title: 'Um porão cheio de caixas',
+      brief: 'A pedreira precisa de mantimentos para a semana toda. O avião de transporte tem quatro caixas no porão. Entre voando pelo corte na colina e solte as quatro dentro do anel, numa passagem ou em várias.',
+      done: 'Quatro paraquedas de uma vez: a pedreira inteira teria aplaudido.'
+    },
+    mast: {
+      title: 'Três andares acima',
+      brief: 'Um mastro de rádio está sendo equipado: uma caixa para o primeiro piso, uma para o segundo, uma lâmpada para o topo. Seu helicóptero guindaste está com o guincho na armação. O vento vem em rajadas, então vá com calma.',
+      done: 'A lâmpada está acesa. À noite dá para vê-la da aldeia.'
     }
   }
 };

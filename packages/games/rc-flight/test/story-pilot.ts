@@ -192,6 +192,13 @@ function oneStep(s: FlightState, st: Step): FlightState {
     for (let i = 0; i < 300 * 60 && !over(s); i++) s = step(s, steer(siteOf(s), specOf(s), { body: s.body, gates: Array.from({ length: s.story!.count }, () => 0), since: s.since }, s.clock));
     return s;
   }
+  if (st.do === 'blast') {
+    // Up and away from it, then the button, and wait.
+    const far = add(st.at, [70, 12, 30]);
+    s = wings(s) ? go(s, (q) => above(q, far, 0), 40, (q) => deviceOf(q) === 'blast') : hold(hold(s, [s.body.p[0], s.body.p[1], s.body.p[2] + 14], 8), far, 60, (q) => deviceOf(q) === 'blast');
+    if (deviceOf(s) === 'blast') s = switched(s);
+    return hold(s, s.body.p, 6, over);
+  }
   if (st.do === 'crash') return go(s, () => add(st.zone.p, [0, 0, 1.6]), 60, over);
   if (st.do === 'bring') {
     const i = st.items.find((k) => !standsIn(s.items[k]!, st.zone));

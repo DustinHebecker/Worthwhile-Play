@@ -75,7 +75,7 @@ export const carryOf = (s: PlaneSpec): Carry => (!s.rotor ? 'hatch' : s.id === '
 /** What it does with a module in its frame. */
 export const worksAs = (s: PlaneSpec, pod: ItemKind | null): Carry => (carryOf(s) === 'frame' ? (pod === 'winch' ? 'winch' : 'none') : carryOf(s));
 /** Heaviest load it lifts. */
-const LIFT: Readonly<Record<string, number>> = { tandem: 3, synchro: 3, seacopter: 3, crane: 4, camdrone: 1, racedrone: 1 };
+const LIFT: Readonly<Record<string, number>> = { tandem: 3, synchro: 3, seacopter: 3, crane: 4, hauler: 3, camdrone: 1, racedrone: 1 };
 export const liftOfPlane = (s: PlaneSpec): number => LIFT[s.id] ?? (s.rotor ? 2 : 1);
 
 /** Rope hauled in and let out, a drone's clamp, and the hose of a tank, m. */

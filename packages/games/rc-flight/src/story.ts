@@ -5,7 +5,7 @@ import { headingOf, axesOf, length, sub, wrapAngle, type Vec3 } from './math';
 import { crosses } from './course';
 import { MISSION_IDS, missionOf, type Crew, type Mission, type MissionId, type Step, type Zone } from './missions';
 import { DT, HZ, type Body } from './physics';
-import { clearance, type PlaceDef } from './place';
+import { clearance, floorAt, type PlaceDef } from './place';
 import { planeOf, type PlaneId } from './planes';
 import { aheadOf } from './rotor';
 
@@ -72,6 +72,13 @@ export function inView(place: PlaceDef, plane: PlaneId, body: Body, goal: Vec3, 
   return true;
 }
 
+/** Ticks from the button until the dust has thinned. */
+const BLAST = 3.2 * HZ;
+/** Far enough from what is to be blasted to press the button? */
+export function canBlast(s: Pick<Flown, 'phase' | 'body'> & { readonly story?: Story }): boolean {
+  const step = s.story ? stepOf(s.story) : null;
+  return step?.do === 'blast' && s.story!.count === 0 && s.phase === 'flying' && length(sub(s.body.p, step.at)) >= step.away;
+}
 /** How far the current step is: fulfilled, and ticks held so far. */
 function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Vec3): { readonly done: boolean; readonly count: number } {
   const flies = s.phase === 'flying';
@@ -91,6 +98,8 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Ve
     const through = flies && gate !== undefined && length(sub(s.body.p, from)) < 2 && crosses(gate, from, s.body.p) ? count + 1 : count;
     return { done: through >= place.course.length, count: through };
   }
+  // The button sets it going; then one watches for a moment.
+  if (step.do === 'blast') return { done: count > BLAST, count: count > 0 ? count + 1 : 0 };
   // When it has come to rest: one wants to see it.
   if (step.do === 'crash') return { done: s.phase === 'tumble' && s.timer <= 1 && near(step.zone) && Math.abs(s.body.p[2] - step.zone.p[2]) < 12, count };
   const goal = goalAt(place, step.goal, s.clock);
@@ -108,6 +117,8 @@ export function wanted(s: Story, items: readonly Item[]): number {
   }
   return -1;
 }
+/** One of several loads for the same ring that has not been used yet: it lies out of sight. */
+const waiting = (step: Step, items: readonly Item[], place: PlaceDef): number => (step.do === 'bring' && step.aboard ? (step.items.find((i) => items[i]!.at === 'rest' && floorAt(place, ...items[i]!.p) - items[i]!.p[2] > 5) ?? -1) : -1);
 /** The load is aboard: in the hatch, in the clamp or on the hauled-in rope. */
 export function given(s: Flown, i: number): Pick<Flown, 'items' | 'hoist'> {
   if (i < 0 || carryOf(planeOf(s.plane)) === 'none') return s;
@@ -138,6 +149,9 @@ export function storyAfter(story: Story, s: Flown, place: PlaceDef, from: Vec3 =
   }
   const limit = limitOf(story);
   if (limit !== null && s.clock >= limit) return { story: { ...story, count, out: true }, over: true };
+  // The next one of several is at hand at once.
+  const more = s.hoist.held < 0 && s.phase === 'flying' ? waiting(step, s.items, place) : -1;
+  if (more >= 0) return { story: { ...story, count, astray: 0 }, over: false, change: given(s, more) };
   // What came down in the wrong place: a new one is aboard after a moment.
   const i = wanted(story, s.items);
   if (i < 0 || s.hoist.held >= 0 || s.items[i]!.at !== 'rest' || s.phase !== 'flying') return { story: { ...story, count, astray: 0 }, over: false };
@@ -164,6 +178,8 @@ export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: V
     return next === undefined ? null : { p: fires[next]!.p, r: fires[next]!.r };
   }
   if (step.do === 'fill') return null;
+  // Once it goes off nothing stands before the picture.
+  if (step.do === 'blast') return story.count > 0 ? null : { p: step.at, r: 3 };
   if (step.do === 'fly') {
     const gate = place.course[story.count];
     return gate ? { p: gate.p, r: gate.r, gate: true } : null;

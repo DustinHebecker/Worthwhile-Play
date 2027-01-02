@@ -26,6 +26,9 @@ export const it: StoryTexts = {
     lowerFrame: 'Scendi fino quasi a terra dentro l’anello, poi «{release}» il modulo.',
     fly: 'Attraverso le porte, una dopo l’altra.',
     crash: 'Schiantati nell’anello, apposta.',
+    away: 'Allontanati di almeno {away}\u00a0m.',
+    blast: 'Abbastanza lontano: «{blast}».',
+    blasted: 'Ora guarda.',
     crew: 'Ora piloti: {name}.',
     falls: 'Il carico sta scendendo.',
     astray: 'È caduto fuori dall’anello. Ricevi subito un nuovo carico.',
@@ -158,6 +161,26 @@ export const it: StoryTexts = {
       title: 'Nella nebbia',
       brief: 'Sul porto c’è nebbia, e un pezzo di ricambio deve arrivare alla banchina. Vola di luce in luce e posa la cassa nell’anello.',
       done: 'Nessuno ti ha visto arrivare, ma tutti sono contenti che tu sia qui.'
+    },
+    charge: {
+      title: 'Mastro delle mine',
+      brief: 'Nella cava un blocco di roccia è ancora d’intralcio; porta una X rossa. Oggi lì non lavora nessuno. Posa la carica accanto, allontanati di almeno 45 metri e premi il pulsante.',
+      done: 'Ora è ghiaia. Da distanza di sicurezza è stato perfino bello.'
+    },
+    relic: {
+      title: 'Un vecchio ritrovamento',
+      brief: 'Nel cantiere è spuntato qualcosa di molto tempo fa. Gli esperti hanno sgomberato l’area e dicono: si può spostare, ma con dolcezza. Portalo con il cavo nel cerchio di blocchi, allontanati e fallo brillare lì.',
+      done: 'Un tonfo, una nuvola, e il cantiere può ripartire. Grazie per la tua mano ferma.'
+    },
+    supplies: {
+      title: 'Una stiva piena di casse',
+      brief: 'Alla cava servono provviste per tutta la settimana. L’aereo da trasporto ha quattro casse nella stiva. Entra dal taglio nella collina e sganciale tutte e quattro nell’anello, in un passaggio o in più.',
+      done: 'Quattro paracadute insieme: tutta la cava avrebbe applaudito.'
+    },
+    mast: {
+      title: 'Tre piani più su',
+      brief: 'Si attrezza un traliccio radio: una cassa per il primo piano, una per il secondo, una lampada per la cima. Il tuo elicottero gru ha il verricello nel telaio. Il vento è a raffiche, quindi fai con calma.',
+      done: 'La lampada è accesa. Di notte la si vedrà fino al paese.'
     }
   }
 };

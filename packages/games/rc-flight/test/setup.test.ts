@@ -35,7 +35,7 @@ describe('help', () => {
     expect(setupOf(newFlight({ seed: 1, mode: 'stunt', assist: 'manual' }), free)).toMatchObject({ assists: {}, stunt: 'manual' });
   });
   it('comes with the aircraft until the player chooses, for each on its own', () => {
-    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady'], ['liftjet', 'helped'], ['tiltrotor', 'steady'], ['tailsitter', 'helped'], ['gyro', 'steady'], ['heli', 'steady'], ['coax', 'steady'], ['tandem', 'steady'], ['synchro', 'steady'], ['seacopter', 'steady'], ['firecopter', 'steady'], ['crane', 'steady'], ['camdrone', 'steady'], ['racedrone', 'helped']]);
+    expect(PLANE_IDS.map((plane) => [plane, assistOf({ ...free, plane })])).toEqual([['trainer', 'steady'], ['aerobat', 'helped'], ['glider', 'steady'], ['biplane', 'helped'], ['wing', 'helped'], ['seaplane', 'steady'], ['stealth', 'helped'], ['twinjet', 'steady'], ['jumbo', 'steady'], ['hauler', 'steady'], ['scooper', 'steady'], ['flyingboat', 'steady'], ['liftjet', 'helped'], ['tiltrotor', 'steady'], ['tailsitter', 'helped'], ['gyro', 'steady'], ['heli', 'steady'], ['coax', 'steady'], ['tandem', 'steady'], ['synchro', 'steady'], ['seacopter', 'steady'], ['firecopter', 'steady'], ['crane', 'steady'], ['camdrone', 'steady'], ['racedrone', 'helped']]);
     const chosen = withHelp({ ...free, plane: 'wing' }, 'steady');
     expect(assistOf(chosen)).toBe('steady');
     expect(assistOf({ ...chosen, plane: 'aerobat' })).toBe('helped');
@@ -44,7 +44,7 @@ describe('help', () => {
   });
   it('goes with the aircraft that flies: passenger aircraft are not offered in the canyon', () => {
     const jumbo = { ...free, plane: 'jumbo' as const };
-    expect(planesAt('canyon')).toEqual(PLANE_IDS.filter((p) => p !== 'jumbo' && p !== 'twinjet'));
+    expect(planesAt('canyon')).toEqual(PLANE_IDS.filter((p) => p !== 'jumbo' && p !== 'twinjet' && p !== 'hauler'));
     expect(planesAt('bridges')).toEqual(PLANE_IDS);
     expect(flownBy(jumbo)).toBe(jumbo);
     expect(optionsOf({ ...jumbo, place: 'canyon' })).toMatchObject({ place: 'canyon', plane: 'trainer', assist: 'steady' });
