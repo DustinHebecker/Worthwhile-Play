@@ -22,10 +22,16 @@ export const es: StoryTexts = {
     drop: '«{release}» poco antes del anillo: el paracaídas la baja.',
     lowerWinch: 'Quédate en el aire sobre el anillo, «{rope}», y «{release}» cuando la carga esté en el suelo.',
     lowerClamp: 'Pósate dentro del anillo y luego «{release}».',
+    takeFrame: 'Baja justo encima del módulo y luego «{take}».',
+    lowerFrame: 'Baja casi hasta el suelo dentro del anillo y luego «{release}» el módulo.',
+    fly: 'Por las puertas, una tras otra.',
+    crash: 'Estréllate en el anillo, a propósito.',
+    crew: 'Ahora vuelas: {name}.',
     falls: 'La carga está bajando.',
     astray: 'Ha caído fuera del anillo. Enseguida tendrás otra carga.',
     film: 'Mantén el morro hacia el objetivo: {percent}\u00a0%',
     fill: 'Quédate en el aire muy cerca del agua hasta llenar el depósito.',
+    skim: 'Vuela bajo sobre el agua hasta llenar el depósito.',
     pour: 'Sobre el fuego: «{pour}».',
     parts: '{n} de {count} hechas',
     stepDone: 'Tarea hecha.',
@@ -97,6 +103,61 @@ export const es: StoryTexts = {
       title: 'Tres paquetes alrededor del castillo',
       brief: 'Provisiones para tres campamentos alrededor del castillo en ruinas. Suelta un paquete sobre cada anillo, uno tras otro. Cuidado con las torres.',
       done: 'Los tres campamentos tienen sus provisiones. Ya te conocen también en el valle vecino.'
+    },
+    snow: {
+      title: 'Aislados por la nieve',
+      brief: 'La cabaña de la cresta está aislada por la nieve y necesita medicinas. Pasa por la columna de luz de la ladera y baja después la caja en el anillo junto a la cabaña. Nieva y el viento sopla a ráfagas.',
+      done: 'La estufa está caliente, las medicinas han llegado y saludan con una bufanda roja.'
+    },
+    modules: {
+      title: 'Una máquina, tres oficios',
+      brief: 'Tu helicóptero grúa lleva una caja, pero este encargo necesita un cabrestante. Deja la caja en el anillo, toma el módulo del cabrestante en el bastidor y sube con él el cajón al barco.',
+      done: 'Tres oficios en una máquina. En el puerto se acordarán.'
+    },
+    walkway: {
+      title: 'Una pasarela de tres vigas',
+      brief: 'Sobre el río se va a construir una pasarela corta. Coloca tres vigas sobre sus traviesas, cada una en su anillo, una tras otra.',
+      done: 'Encaja. Los primeros paseantes ya la cruzan.'
+    },
+    cavern: {
+      title: 'Luz para la cueva',
+      brief: 'Dos campamentos de espeleólogos necesitan lámparas. Lleva una a la primera sala y otra a la sala de los cristales. Las lámparas son frágiles y la cueva es estrecha.',
+      done: 'Ahora ven lo que llevaban todo el tiempo anotando.'
+    },
+    crash: {
+      title: 'Prueba de choque',
+      brief: 'Un fabricante de bloques de espuma quiere saber cuánto aguantan. Da una vuelta por la columna de luz y luego vuela directo contra el muro. Por una vez, ese es el encargo. No hay nadie cerca.',
+      done: 'Los bloques aguantaron. El avión también, más o menos.'
+    },
+    roof: {
+      title: 'Un jardín en la azotea',
+      brief: 'La azotea de los anillos quiere ser verde. Hay dos macetas en la acera. Sube las dos y déjalas con suavidad.',
+      done: 'El primer jardín de la calle con vistas a todos los demás.'
+    },
+    smoke: {
+      title: 'Humo en la ladera',
+      brief: 'Sobre el acantilado arde hierba seca en dos sitios. Vuela con el avión contra incendios bajo sobre el mar hasta llenar el depósito y suelta el agua sobre el humo. Tienes seis minutos.',
+      done: 'Los dos están apagados antes de que cambiara el viento. Bien volado.'
+    },
+    relay: {
+      title: 'Dos aparatos, un paquete',
+      brief: 'Un paquete que viene de lejos. Tráelo con el hidroavión gigante y pósate en la bahía ante la plataforma. Allí toma el relevo el helicóptero marino y lo lleva al barco museo.',
+      done: 'Del ala al rotor, y nadie se ha mojado los pies.'
+    },
+    seeds: {
+      title: 'Semillas raras',
+      brief: 'Dos paquetes de semillas raras están entre las palmeras. Entra por una puerta del invernadero, recógelos uno tras otro y llévalos al anillo de la puerta sur.',
+      done: 'Mañana se siembran. Una de las plantas llevará tu nombre de piloto.'
+    },
+    express: {
+      title: 'Expreso nocturno',
+      brief: 'Se busca mensajero para la noche: con el dron de carreras por las calles iluminadas, por todas las puertas, en dos minutos como mucho.',
+      done: 'Entregado antes de que el semáforo se pusiera en verde.'
+    },
+    fog: {
+      title: 'En la niebla',
+      brief: 'Hay niebla sobre el puerto y una pieza de repuesto tiene que llegar al muelle. Vuela de luz en luz y deja la caja en el anillo.',
+      done: 'Nadie te vio venir, pero todos se alegran de que estés aquí.'
     }
   }
 };

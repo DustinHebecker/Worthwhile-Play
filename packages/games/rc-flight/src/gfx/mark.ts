@@ -75,7 +75,8 @@ export function createMark(scene: Object3D): MarkView {
       if (r > 0) {
         // Measured along the ground: whoever hovers high above it has to see what is below.
         glow.opacity = pillarAt(Math.hypot(from.x - all.position.x, from.z - all.position.z), r);
-        pillar.visible = glow.opacity > 0.01;
+        // The arrow would hang where the load comes down: near the goal the ring is enough.
+        pillar.visible = arrow.visible = glow.opacity > 0.01;
         pillar.scale.set(r, 1, r);
         // Thin rings stay readable from afar.
         ring.scale.set(r, Math.max(1, r), r);

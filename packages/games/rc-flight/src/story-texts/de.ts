@@ -22,10 +22,16 @@ export const de: StoryTexts = {
     drop: '„{release}“ kurz vor dem Ring: Der Fallschirm bringt die Last hinunter.',
     lowerWinch: 'Schwebe über dem Ring, „{rope}“, und „{release}“, sobald die Last steht.',
     lowerClamp: 'Setz im Ring auf, dann „{release}“.',
+    takeFrame: 'Geh genau über dem Modul tiefer, dann „{take}“.',
+    lowerFrame: 'Geh im Ring ganz tief, dann „{release}“: Das Modul bleibt stehen.',
+    fly: 'Durch die Tore, eines nach dem anderen.',
+    crash: 'Stürz in den Ring, mit Absicht.',
+    crew: 'Jetzt fliegst du: {name}.',
     falls: 'Die Last ist auf dem Weg nach unten.',
     astray: 'Das war daneben. Du bekommst gleich eine neue Last.',
     film: 'Halte die Nase auf das Ziel: {percent}\u00a0%',
     fill: 'Schwebe dicht über dem Wasser, bis der Tank voll ist.',
+    skim: 'Flieg tief über das Wasser, bis der Tank voll ist.',
     pour: 'Über dem Feuer: „{pour}“.',
     parts: '{n} von {count} geschafft',
     stepDone: 'Aufgabe erledigt.',
@@ -97,6 +103,61 @@ export const de: StoryTexts = {
       title: 'Drei Pakete rund um die Burg',
       brief: 'Vorräte für drei Zeltlager rund um die Burgruine. Wirf über jedem Ring ein Paket ab, eins nach dem anderen. Achte auf die Türme.',
       done: 'Alle drei Lager sind versorgt. Im nächsten Tal kennt man dich nun auch.'
+    },
+    snow: {
+      title: 'Eingeschneit',
+      brief: 'Die Hütte auf dem Bergrücken ist eingeschneit und braucht Medizin. Flieg an der Lichtsäule am Hang vorbei und lass die Kiste dann im Ring neben der Hütte hinab. Es schneit, und der Wind ist böig.',
+      done: 'Der Ofen ist warm, die Medizin ist da, und sie winken mit einem roten Schal.'
+    },
+    modules: {
+      title: 'Eine Maschine, drei Berufe',
+      brief: 'Dein Kranhubschrauber trägt eine Box, aber dieser Auftrag braucht eine Winde. Setz die Box im Ring ab, nimm das Windenmodul in den Rahmen und heb damit die Kiste auf das Schiff.',
+      done: 'Drei Berufe in einer Maschine. Das merkt man sich im Hafen.'
+    },
+    walkway: {
+      title: 'Ein Steg aus drei Balken',
+      brief: 'Über dem Fluss soll ein kurzer Steg entstehen. Leg drei Balken auf ihre Schwellen, jeden in seinen Ring, einen nach dem anderen.',
+      done: 'Er passt. Die Ersten spazieren schon darüber.'
+    },
+    cavern: {
+      title: 'Licht für die Höhle',
+      brief: 'Zwei Lager von Höhlenforschern brauchen Lampen. Trag eine in die erste Halle und eine in die Halle der Kristalle. Lampen sind zerbrechlich, und die Höhle ist eng.',
+      done: 'Jetzt sehen sie, was sie die ganze Zeit aufgeschrieben haben.'
+    },
+    crash: {
+      title: 'Crashtest',
+      brief: 'Ein Hersteller von Schaumstoffblöcken will wissen, was sie aushalten. Flieg eine Runde durch die Lichtsäule und dann geradewegs in die Wand. Ausnahmsweise ist das der Auftrag. Niemand ist in der Nähe.',
+      done: 'Die Blöcke haben gehalten. Das Flugzeug auch, mehr oder weniger.'
+    },
+    roof: {
+      title: 'Ein Garten auf dem Dach',
+      brief: 'Das Dach mit den Ringen soll grün werden. Zwei Pflanzkübel stehen auf dem Gehweg. Bring beide hinauf und setz sie sanft ab.',
+      done: 'Der erste Garten der Straße mit Blick über alle anderen.'
+    },
+    smoke: {
+      title: 'Rauch am Hang',
+      brief: 'Über der Klippe brennt an zwei Stellen trockenes Gras. Flieg mit dem Löschflugzeug tief über das Meer, bis der Tank voll ist, und wirf das Wasser auf den Rauch. Du hast sechs Minuten.',
+      done: 'Beide sind aus, bevor der Wind gedreht hat. Gut geflogen.'
+    },
+    relay: {
+      title: 'Zwei Maschinen, ein Paket',
+      brief: 'Ein Paket von weit her. Bring es mit dem Riesenflugboot und wassere in der Bucht vor der Plattform. Dort übernimmt der Seehubschrauber und trägt es zum Museumsschiff.',
+      done: 'Vom Flügel zum Rotor, und niemand hat nasse Füße bekommen.'
+    },
+    seeds: {
+      title: 'Seltene Samen',
+      brief: 'Zwei Pakete mit seltenen Samen stehen zwischen den Palmen. Flieg durch eine Tür ins Palmenhaus, hol sie nacheinander und bring sie zum Ring vor der Südtür.',
+      done: 'Morgen werden sie gesät. Eine der Pflanzen soll dein Rufzeichen bekommen.'
+    },
+    express: {
+      title: 'Nachtexpress',
+      brief: 'Für die Nacht wird ein Kurier gesucht: mit der Renndrohne durch die beleuchteten Straßen, durch jedes Tor, in höchstens zwei Minuten.',
+      done: 'Zugestellt, noch bevor die Ampel grün wurde.'
+    },
+    fog: {
+      title: 'Im Nebel',
+      brief: 'Über dem Hafen liegt Nebel, und ein Ersatzteil muss zum Kai. Flieg von Licht zu Licht und setz die Kiste im Ring ab.',
+      done: 'Niemand hat dich kommen sehen, aber alle sind froh, dass du da bist.'
     }
   }
 };

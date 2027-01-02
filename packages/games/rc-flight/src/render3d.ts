@@ -22,6 +22,7 @@ import { floorAt, nearest, pilotAt, type PlaceDef } from './place';
 import type { PlaneSpec } from './planes';
 import type { Time, Weather } from './weather';
 import { createLoads, type LoadsShown } from './gfx/loads';
+import { chaseOf, VIEW } from './chase';
 import { createMark, type Mark } from './gfx/mark';
 import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
@@ -571,7 +572,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         nose.lerp(flat, steady).normalize();
         over.lerp(goal.set(0, 1, 0), steady).normalize();
       }
-      let fov = portrait ? 74 : 62;
+      let fov: number = portrait ? VIEW.upright : VIEW.wide;
       upward.set(0, 1, 0);
       if (mode === 'pilot') {
         const [px, py, pz] = pilotAt(place);
@@ -602,9 +603,9 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         // A rope that hangs down is kept in the picture: farther back, higher, and looking lower.
         const line = s.loads?.line === 'rope' ? Math.max(0, s.loads.cur.hoist.rope - 0.6) : 0;
         drop += (line - drop) * (fresh ? 1 : Math.min(1, dt * 2));
-        const [back, up] = (calm ? [4.6, 1.7] : [3.5, 1.05]).map((v) => v * near + drop * 0.75) as [number, number];
-        eye.copy(at).addScaledVector(gaze, -back * (portrait ? 1.25 : 1));
-        eye.y += up - rise * 1.5;
+        const view = chaseOf(near, drop, calm, portrait);
+        eye.copy(at).addScaledVector(gaze, -view.back);
+        eye.y += view.up - rise * 1.5;
         unblock(at, eye);
         if (!fresh) eye.lerpVectors(camera.position.clone().add(goal.copy(at).sub(look)), eye, 1 - Math.exp(-7 * dt));
         look.copy(at);
@@ -613,7 +614,8 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
         // `look` remembers where the aircraft was; the view points a little above and ahead of it.
         camera.position.copy(eye);
         camera.up.set(0, 1, 0);
-        camera.lookAt(goal.copy(at).addScaledVector(gaze, 3 * near).add(new Vector3(0, 0.35 * near - drop * 0.5, 0)));
+        const view = chaseOf(near, drop, calm, portrait);
+        camera.lookAt(goal.copy(at).addScaledVector(gaze, view.ahead).add(new Vector3(0, view.high, 0)));
       } else {
         camera.position.copy(eye);
         camera.up.copy(upward);

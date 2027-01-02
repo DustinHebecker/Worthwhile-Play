@@ -393,6 +393,12 @@
   margin-inline: auto;
   pointer-events: none;
 }
+/* On a low picture a gap stays between the first two: below the middle a load comes down. */
+@media (max-height: 30rem) and (min-width: 32.01rem) {
+  .has-rope > .wp-rcf__devices {
+    gap: 6.5rem;
+  }
+}
 /* Two of them side by side on a phone held upright, so that they do not hide the aircraft. */
 @media (max-width: 32rem) {
   .wp-rcf__devices {

@@ -30,6 +30,18 @@ describe('the task in one line', () => {
     expect(taskOf(fly('mail'))).toBe('land');
     expect(taskOf(fly('parcel', { step: 3 }))).toBeNull();
   });
+  it('names what a module, a gate, a crash and a change of aircraft ask for', () => {
+    const s = fly('modules');
+    expect(taskOf(s)).toBe('lowerFrame');
+    const bare = { ...s, hoist: { ...s.hoist, pod: -1 } };
+    expect(taskOf({ ...bare, story: { ...s.story, step: 1 } })).toBe('takeFrame');
+    const winch = { ...s, hoist: { ...s.hoist, pod: 1 } };
+    expect(taskOf({ ...winch, story: { ...s.story, step: 2 } })).toBe('takeWinch');
+    expect(taskOf({ ...winch, story: { ...s.story, step: 3 }, hoist: { ...winch.hoist, held: 2 } })).toBe('lowerWinch');
+    expect(taskOf(fly('express'))).toBe('fly');
+    expect(taskOf(fly('crash', { step: 1 }))).toBe('crash');
+    expect(taskOf(fly('smoke'))).toBe('skim');
+  });
   it('sends an empty tank to the water first', () => {
     expect(taskOf(fly('drill'))).toBe('fill');
     expect(taskOf(fly('drill', { step: 1 }))).toBe('fill');

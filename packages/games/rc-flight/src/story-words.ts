@@ -1,10 +1,10 @@
 /** What to say about a flight of the story (pure): the task in one line, its number and distance, the time that is left. */
-import { carryOf } from './cargo';
+import { isPod, worksAs, type Carry } from './cargo';
 import { length, sub } from './math';
 import { missionOf } from './missions';
 import { HZ } from './physics';
 import { planeOf } from './planes';
-import { siteOf, type FlightState } from './rules';
+import { podOf, siteOf, type FlightState } from './rules';
 import { goalOf, limitOf, partsOf, shareOf, stepOf, type Story } from './story';
 import { filled, type StoryKey, type StoryTexts } from './story-texts';
 
@@ -19,22 +19,25 @@ type Told = FlightState & { readonly story: Story };
 const goalNow = (s: Told) => goalOf(s.story, s, siteOf(s));
 export const inStory = (s: FlightState): s is Told => s.story !== undefined;
 
+const LOWER: Readonly<Record<Carry, StoryKey>> = { hatch: 'drop', winch: 'lowerWinch', clamp: 'lowerClamp', frame: 'lowerFrame', none: 'lowerClamp' };
 /** Which text tells what is to be done now. */
 export function taskOf(s: Told): StoryKey | null {
   const step = stepOf(s.story);
   if (!step) return null;
   // Whatever the task is: first a new load has to come aboard.
   if (s.story.astray > 0) return 'astray';
-  const winch = carryOf(planeOf(s.plane)) === 'winch';
-  const take: StoryKey = winch ? 'takeWinch' : 'takeClamp';
-  if (step.do === 'take') return take;
+  const works = worksAs(planeOf(s.plane), podOf(s));
+  const take: StoryKey = works === 'winch' ? 'takeWinch' : 'takeClamp';
+  // The crane helicopter takes a module by coming down over it.
+  if (step.do === 'take') return isPod(s.items[step.item]!.kind) ? 'takeFrame' : take;
   if (step.do === 'bring') {
+    if (step.items.includes(s.hoist.pod)) return 'lowerFrame';
     if (s.hoist.held < 0 && !step.aboard) return take;
     if (s.hoist.held < 0) return 'falls';
-    return carryOf(planeOf(s.plane)) === 'hatch' ? 'drop' : winch ? 'lowerWinch' : 'lowerClamp';
+    return LOWER[works];
   }
   // With an empty tank there is nothing to drop.
-  if (step.do === 'pour' && s.load <= 0) return 'fill';
+  if (step.do === 'fill' || (step.do === 'pour' && s.load <= 0)) return works === 'hatch' ? 'skim' : 'fill';
   // Only from inside the zone one can film.
   if (step.do === 'film') return goalNow(s)?.r === 0 ? 'film' : 'reach';
   return step.do;

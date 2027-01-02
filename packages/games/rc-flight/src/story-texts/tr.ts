@@ -22,10 +22,16 @@ export const tr: StoryTexts = {
     drop: 'Halkadan az önce “{release}”: paraşüt yükü indirir.',
     lowerWinch: 'Halkanın üzerinde asılı kal, “{rope}”, yük yere değince “{release}”.',
     lowerClamp: 'Halkanın içine kon, sonra “{release}”.',
+    takeFrame: 'Modülün tam üzerinde alçal, sonra “{take}”.',
+    lowerFrame: 'Halkanın içinde yere iyice yaklaş, sonra modülü “{release}”.',
+    fly: 'Kapılardan sırayla geç.',
+    crash: 'Halkanın içine bilerek çakıl.',
+    crew: 'Şimdi uçurduğun: {name}.',
     falls: 'Yük aşağı iniyor.',
     astray: 'Halkanın dışına düştü. Hemen yeni bir yük alıyorsun.',
     film: 'Burnu hedefte tut: %{percent}',
     fill: 'Depo dolana kadar suyun hemen üzerinde asılı kal.',
+    skim: 'Depo dolana kadar suyun üzerinde alçaktan uç.',
     pour: 'Ateşin üzerinde: “{pour}”.',
     parts: '{count} taneden {n} tamam',
     stepDone: 'Adım tamam.',
@@ -97,6 +103,61 @@ export const tr: StoryTexts = {
       title: 'Kalenin çevresine üç paket',
       brief: 'Kale kalıntısının çevresindeki üç kampa erzak. Her halkanın üzerinde birer paket bırak, sırayla. Kulelere dikkat et.',
       done: 'Üç kampın da erzakı tamam. Artık yan vadide de seni tanıyorlar.'
+    },
+    snow: {
+      title: 'Karda mahsur',
+      brief: 'Sırttaki kulübe karda mahsur kaldı ve ilaca ihtiyaç var. Yamaçtaki ışık sütunundan geç, sonra kutuyu kulübenin yanındaki halkaya indir. Kar yağıyor ve rüzgâr sert esiyor.',
+      done: 'Soba sıcak, ilaç yerinde, kırmızı bir atkı sallıyorlar.'
+    },
+    modules: {
+      title: 'Tek makine, üç meslek',
+      brief: 'Vinç helikopterin bir kutu modülü taşıyor ama bu işe halat vinci gerek. Kutuyu halkaya bırak, vinç modülünü çerçeveye al ve sandığı onunla gemiye kaldır.',
+      done: 'Tek makinede üç meslek. Liman bunu unutmaz.'
+    },
+    walkway: {
+      title: 'Üç kirişlik yol',
+      brief: 'Nehrin üstüne kısa bir yürüyüş yolu yapılacak. Üç kirişi sırayla desteklerinin üzerine, her birini kendi halkasına koy.',
+      done: 'Tam oturdu. İlk yürüyenler üzerinden geçiyor bile.'
+    },
+    cavern: {
+      title: 'Mağaraya ışık',
+      brief: 'Mağara araştırmacılarının iki kampına lamba gerek. Birini ilk salona, birini kristal salonuna taşı. Lambalar kırılgan, mağara da dar.',
+      done: 'Artık bunca zamandır not ettiklerini görebiliyorlar.'
+    },
+    crash: {
+      title: 'Çarpma testi',
+      brief: 'Bir sünger blok üreticisi blokların neye dayandığını bilmek istiyor. Işık sütunundan geçip bir tur at, sonra dosdoğru duvara uç. Bu seferlik iş bu. Yakında kimse yok.',
+      done: 'Bloklar dayandı. Uçak da, aşağı yukarı.'
+    },
+    roof: {
+      title: 'Çatıda bahçe',
+      brief: 'Halkalı çatı yeşillenecek. Kaldırımda iki saksı duruyor. İkisini de yukarı çıkar ve yavaşça bırak.',
+      done: 'Sokağın bütün öbür bahçelere tepeden bakan ilk bahçesi.'
+    },
+    smoke: {
+      title: 'Yamaçta duman',
+      brief: 'Kayalığın üstünde iki yerde kuru ot yanıyor. Yangın söndürme uçağıyla depo dolana kadar denizin üzerinde alçaktan uç, sonra suyu dumanın üzerine bırak. Altı dakikan var.',
+      done: 'Rüzgâr dönmeden ikisi de söndü. Güzel uçuş.'
+    },
+    relay: {
+      title: 'İki hava aracı, tek paket',
+      brief: 'Uzaklardan bir paket. Onu dev uçan botla getir ve platformun önündeki koya in. Orada deniz helikopteri devralıp müze gemisine taşır.',
+      done: 'Kanattan rotora, kimsenin ayağı ıslanmadı.'
+    },
+    seeds: {
+      title: 'Nadir tohumlar',
+      brief: 'Palmiyelerin arasında iki paket nadir tohum duruyor. Palmiye evine bir kapıdan gir, onları tek tek al ve güney kapısının önündeki halkaya götür.',
+      done: 'Yarın ekilecekler. Bitkilerden biri senin çağrı adını alacak.'
+    },
+    express: {
+      title: 'Gece ekspresi',
+      brief: 'Gece için kurye aranıyor: yarış dronuyla ışıklı sokaklardan, bütün kapılardan, en çok iki dakikada.',
+      done: 'Işık yeşile dönmeden teslim edildi.'
+    },
+    fog: {
+      title: 'Siste',
+      brief: 'Limanın üzerinde sis var ve bir yedek parça rıhtıma ulaşmalı. Işıktan ışığa uç ve sandığı halkaya bırak.',
+      done: 'Geldiğini kimse görmedi ama herkes geldiğine memnun.'
     }
   }
 };

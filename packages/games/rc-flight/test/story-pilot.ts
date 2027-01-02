@@ -2,12 +2,13 @@
 import { add, length, sub, wrapAngle, type Vec3 } from '../src/math';
 import { missionOf, type MissionId, type Step, type Zone } from '../src/missions';
 import { NO_STICKS, START_LEVER } from '../src/physics';
-import { flyTo } from '../src/pilot';
+import { flyTo, steer } from '../src/pilot';
 import { clearance, floorAt, overWater, type PlaceDef } from '../src/place';
 import { planeOf, type PlaneId } from '../src/planes';
 import { aheadOf } from '../src/rotor';
 import { deviceOf, launch, loadButton, newFlight, ropeButton, siteOf, specOf, step, switched, withLoad, withRope, type FlightState } from '../src/rules';
 import { goalAt, standsIn, stepOf } from '../src/story';
+import { isPod } from '../src/cargo';
 import { calmOver, hold } from './hoist';
 
 const wings = (s: FlightState): boolean => !planeOf(s.plane).rotor;
@@ -46,8 +47,46 @@ const above = (s: FlightState, p: Vec3, up: number): Vec3 => {
   const near = low < 1 ? 1 : wings(s) ? Math.min(1, 25 / (far || 1)) : low > 3 ? 0 : Math.min(1, 8 / (far || 1));
   return [s.body.p[0] + x * near, s.body.p[1] + y * near, top];
 };
+/** Below a roof or a rock the way leads round things and through doors. */
+const INSIDE: readonly MissionId[] = ['cavern', 'seeds'];
+const CELL = 2.5;
+/** A way through the air from one point to another that keeps clear of everything (A* on a coarse grid). */
+function wayTo(place: PlaceDef, from: Vec3, to: Vec3, room = 1.7): Vec3[] {
+  type Node = { readonly c: readonly [number, number, number]; readonly cost: number; readonly rank: number; readonly by: Node | null };
+  const at = (c: readonly [number, number, number]): Vec3 => [from[0] + c[0] * CELL, from[1] + c[1] * CELL, from[2] + c[2] * CELL];
+  const end = ([0, 1, 2] as const).map((k) => Math.round((to[k] - from[k]) / CELL)) as unknown as readonly [number, number, number];
+  const left = (c: readonly [number, number, number]) => Math.hypot(c[0] - end[0], c[1] - end[1], c[2] - end[2]);
+  const seen = new Set<string>(['0,0,0']);
+  const open: Node[] = [{ c: [0, 0, 0], cost: 0, rank: left([0, 0, 0]), by: null }];
+  while (open.length) {
+    let best = 0;
+    for (let i = 1; i < open.length; i++) if (open[i]!.rank < open[best]!.rank) best = i;
+    const n = open.splice(best, 1)[0]!;
+    if (left(n.c) < 1.1) {
+      const out: Vec3[] = [to];
+      for (let m: Node | null = n; m; m = m.by) out.unshift(at(m.c));
+      return out.slice(1);
+    }
+    for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 1, 0], [1, -1, 0], [-1, 1, 0], [-1, -1, 0]] as const) {
+      const c = [n.c[0] + d[0], n.c[1] + d[1], n.c[2] + d[2]] as const;
+      const key = c.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const p = at(c);
+      if (p[2] > place.ceiling - 20 || clearance(place, p) < room || p[2] - floorAt(place, ...p) < room) continue;
+      const cost = n.cost + Math.hypot(...d);
+      open.push({ c, cost, rank: cost + 1.3 * left(c), by: n });
+    }
+  }
+  return [to];
+}
 /** Hovers over a point, having come over everything on the way. */
 const overTo = (s: FlightState, p: Vec3, up: number, seconds = 90): FlightState => {
+  if (INSIDE.includes(s.story!.id)) {
+    const end: Vec3 = [p[0], p[1], p[2] + Math.min(up, 4)];
+    for (const q of wayTo(siteOf(s), s.body.p, end)) s = hold(s, q, 20, (x) => length(sub(x.body.p, q)) < 1.4);
+    return hold(s, end, 20, calmOver(p));
+  }
   const at: Vec3 = [p[0], p[1], Math.max(p[2] + up, topAt(siteOf(s), p[0], p[1]))];
   s = go(s, (q) => above(q, p, up), seconds, (q) => off(q, p) < 12);
   return hold(s, at, 40, calmOver(p));
@@ -108,17 +147,62 @@ function waterNear(s: FlightState): Vec3 {
     }
   return s.body.p;
 }
+/** A flying boat settles on the water along its way west. */
+function afloat(s: FlightState, { p: [x, y, z] }: Zone, over: (s: FlightState) => boolean): FlightState {
+  s = go(s, () => [x + 60, y, z + 7], 60, (q) => q.body.p[0] < x + 72);
+  for (let i = 0; i < 40 * 60 && !over(s); i++) s = step(s, { ...(s.ground ? NO_STICKS : flyTo(planeOf(s.plane), s.body, [s.body.p[0] - 10, y, z])), throttle: 0 });
+  return s;
+}
+/** The crane helicopter comes down over a module, and sets one down. */
+function dock(s: FlightState, i: number): FlightState {
+  const { p } = s.items[i]!;
+  s = overTo(s, p, 9);
+  s = hold(s, [p[0], p[1], p[2] + 0.35], 25, (q) => loadButton(q) === 'take' && Math.hypot(q.body.p[0] - p[0], q.body.p[1] - p[1]) < 0.8);
+  s = withLoad(s);
+  return hold(s, [p[0], p[1], p[2] + 6], 3);
+}
+function undock(s: FlightState, z: Zone): FlightState {
+  s = overTo(s, z.p, 8);
+  s = hold(s, [z.p[0], z.p[1], z.p[2] + 1], 20, (q) => loadButton(q) === 'release' && q.body.p[2] < z.p[2] + 1.3);
+  s = withLoad(s);
+  return hold(s, [z.p[0], z.p[1], z.p[2] + 6], 3);
+}
+/** A fire-fighting plane touches the sea until its tank is full, and drops its water on a fire. */
+function skim(s: FlightState, until: (s: FlightState) => boolean): FlightState {
+  const place = siteOf(s);
+  const level = place.water;
+  // Out to open sea, then along the coast just below the surface.
+  s = go(s, (q) => above(q, [-60, -95, level + 14], 0), 60, (q) => off(q, [-60, -95, 0]) < 14 || until(q));
+  for (let i = 0; i < 24 * 60 && !until(s) && s.phase !== 'finished'; i++) s = step(s, { ...flyTo(specOf(s), s.body, [s.body.p[0] + 20, -100, level - 1.5]), throttle: s.body.p[2] > level + 0.75 ? 0.3 : 0.7 });
+  return go(s, (q) => [q.body.p[0] + 20, q.body.p[1] - 4, level + 26], 6, (q) => q.body.p[2] > level + 20 || q.phase === 'finished');
+}
+function bombard(s: FlightState, p: Vec3): FlightState {
+  const before = s.heat.filter((h) => h > 0).length;
+  s = go(s, (q) => above(q, p, 13), 60, (q) => off(q, p) < 16);
+  if (deviceOf(s) === 'pour') s = switched(s);
+  s = go(s, (q) => above(q, add(p, [q.body.v[0], q.body.v[1], 0]), 12), 4, (q) => q.heat.filter((h) => h > 0).length < before);
+  if (s.on) s = switched(s);
+  return go(s, (q) => above(q, add(q.body.p, [q.body.v[0] * 3, q.body.v[1] * 3, 0]), 4), 3, () => false);
+}
 function oneStep(s: FlightState, st: Step): FlightState {
   const before = s.story!.step;
   const over = (q: FlightState): boolean => q.phase === 'finished' || q.story!.step !== before;
-  if (st.do === 'take') return fetch(s, st.item);
+  if (st.do === 'take') return isPod(s.items[st.item]!.kind) ? dock(s, st.item) : fetch(s, st.item);
+  if (st.do === 'fly') {
+    for (let i = 0; i < 300 * 60 && !over(s); i++) s = step(s, steer(siteOf(s), specOf(s), { body: s.body, gates: Array.from({ length: s.story!.count }, () => 0), since: s.since }, s.clock));
+    return s;
+  }
+  if (st.do === 'crash') return go(s, () => add(st.zone.p, [0, 0, 1.6]), 60, over);
   if (st.do === 'bring') {
     const i = st.items.find((k) => !standsIn(s.items[k]!, st.zone));
     if (i === undefined) return step(s, NO_STICKS);
+    if (s.hoist.pod === i) return undock(s, st.zone);
     if (wings(s)) return dropOver(s, st.zone, i);
     return s.hoist.held < 0 ? fetch(s, i) : setDown(s, st.zone);
   }
   if (st.do === 'film') return film(s, st);
+  if (st.do === 'fill' && wings(s)) return skim(s, over);
+  if (st.do === 'pour' && wings(s)) return s.load <= 0 ? skim(s, (q) => q.load >= 0.95 || q.phase === 'finished') : bombard(s, missionOf(s.story!.id).fires[st.fires.find((k) => (s.heat[k] ?? 0) > 0)!]!.p);
   if (st.do === 'fill') {
     const w = waterNear(s);
     return hold(overTo(s, w, 8), [w[0], w[1], w[2] + 1.6], 15, over);
@@ -134,6 +218,7 @@ function oneStep(s: FlightState, st: Step): FlightState {
   }
   if (st.do === 'land') {
     const [x, y, z] = st.zone.p;
+    if (overWater(siteOf(s), x, y, z + 1)) return afloat(s, st.zone, over);
     // From far out, then down along a slant with the motor off.
     s = go(s, () => [x - 75, y, z + 9], 60, (q) => off(q, [x - 75, y, z]) < 12);
     for (let i = 0; i < 40 * 60 && !over(s); i++) s = step(s, { ...(s.ground ? NO_STICKS : flyTo(planeOf(s.plane), s.body, [Math.max(x + 2, s.body.p[0] + 10), y, off(s, st.zone.p) > 45 ? z + 5 : z])), throttle: off(s, st.zone.p) > 42 && !s.ground ? 0.45 : 0 });
