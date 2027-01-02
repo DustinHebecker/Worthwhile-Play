@@ -34,6 +34,8 @@ export interface Crew {
   readonly h: number;
   /** The module in the crane helicopter's frame. */
   readonly pod?: number;
+  /** It takes over the load that the aircraft before it brought along; else nobody before it has that aboard. */
+  readonly handed?: true;
 }
 /** `weather`: it changes when this step begins, and stays so. `spark`: fireworks go up once it is done. */
 export type Step = { readonly by?: Crew; readonly weather?: Weather; readonly spark?: true } & (
@@ -243,7 +245,7 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
     place: carrier, time: 'day', weather: 'clear', planes: ['flyingboat'], items: aboard(carrier, 'parcel'), fires: [], start: { p: [150, 96, 24], h: W },
     steps: [
       { do: 'land', zone: { p: [-88, 92, 0], r: 34 } },
-      { do: 'bring', items: [0], zone: { p: [-36, 0, TARGET[2]], r: 4 }, aboard: true, by: { plane: 'seacopter', p: [PLATFORM.x + 12, PLATFORM.y - 8, PLATFORM.deck + 4], h: -0.8 } }
+      { do: 'bring', items: [0], zone: { p: [-36, 0, TARGET[2]], r: 4 }, aboard: true, by: { plane: 'seacopter', p: [PLATFORM.x + 12, PLATFORM.y - 8, PLATFORM.deck + 4], h: -0.8, handed: true } }
     ]
   }),
   seeds: () => ({

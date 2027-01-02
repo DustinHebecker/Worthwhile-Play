@@ -278,6 +278,19 @@ describe('a load that is aboard from the start', () => {
     const s = fly('mail');
     expect(given(s, -1)).toBe(s);
   });
+  it('is not aboard, nor called lost, while somebody flies who has nothing to do with it', () => {
+    const s = fly('finale');
+    const first = zoneOf(missionOf('finale').steps[0]).p;
+    const on = (n: number, plane: FlightState['plane'], more: Partial<FlightState> = {}): FlightState => ({ ...fly('finale', { step: n, astray: 30 }), plane, hoist: { ...s.hoist, held: -1 }, items: [itemAt('parcel', first), { ...itemAt('parcel', [0, 0, -40]), at: 'rest' }], ...more });
+    expect([0, 1, 2, 3, 4].map((n) => wanted({ ...s.story!, step: n }, on(n, 'heli').items))).toEqual([-1, -1, -1, -1, 1]);
+    for (const x of [on(1, 'firecopter'), on(2, 'firecopter', { load: 1 }), on(3, 'camdrone')]) expect(after(x)).toMatchObject({ story: { astray: 0 } });
+    expect(after(on(1, 'firecopter')).change).toBeUndefined();
+    // Nothing can be handed to an aircraft that carries nothing, so nothing of it is lost either.
+    expect(after({ ...lost(5), plane: 'firecopter' }).story.astray).toBe(0);
+    // The flying boat brings the parcel along for the helicopter.
+    const relay = newFlight({ seed: 1, mode: 'story', mission: 'relay' });
+    expect(relay.hoist.held).toBe(0);
+  });
   it('comes down by its parachute after the button', () => {
     let s = step(launch(newFlight({ seed: 1, mode: 'story', mission: 'parcel' }), 1));
     s = withLoad(step({ ...at(s, [20, 96, 40], [10, 0, 0]), phase: 'flying' }, NO_STICKS));

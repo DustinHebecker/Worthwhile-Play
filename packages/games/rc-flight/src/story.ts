@@ -114,9 +114,10 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Ve
 
 /** A load that came down beside the zone lies there this long before a new one is aboard, s. */
 const ASTRAY = 1.5;
-/** The load that belongs aboard now: for this step or, if nothing has to be taken before, for the next one that brings something. */
+/** The load that belongs aboard now: for this step or, if nothing has to be taken before, for the next one that brings something. What another aircraft will carry is its own. */
 export function wanted(s: Story, items: readonly Item[]): number {
-  for (const step of missionOf(s.id).steps.slice(s.step)) {
+  for (const [k, step] of missionOf(s.id).steps.slice(s.step).entries()) {
+    if (k > 0 && step.by && !step.by.handed) return -1;
     if (step.do === 'take') return -1;
     if (step.do === 'bring') return step.aboard ? (step.items.find((i) => !standsIn(items[i]!, step.zone)) ?? -1) : -1;
   }
@@ -158,7 +159,7 @@ export function storyAfter(story: Story, s: Flown, place: PlaceDef, from: Vec3 =
   const more = s.hoist.held < 0 && s.phase === 'flying' ? waiting(step, s.items, place) : -1;
   if (more >= 0) return { story: { ...story, count, astray: 0 }, over: false, change: given(s, more) };
   // What came down in the wrong place: a new one is aboard after a moment.
-  const i = wanted(story, s.items);
+  const i = carryOf(planeOf(s.plane)) === 'none' ? -1 : wanted(story, s.items);
   if (i < 0 || s.hoist.held >= 0 || s.items[i]!.at !== 'rest' || s.phase !== 'flying') return { story: { ...story, count, astray: 0 }, over: false };
   const astray = story.astray + 1;
   return astray >= ASTRAY * HZ ? { story: { ...story, count, astray: 0 }, over: false, change: given(s, i) } : { story: { ...story, count, astray }, over: false };
