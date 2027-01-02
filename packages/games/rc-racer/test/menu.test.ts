@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { GameInstance } from '@wp/game-core';
+import { PREFERENCE_MAX_LENGTH, type GameInstance } from '@wp/game-core';
 import { createTestContext } from '@wp/testing';
 import game from '../src/index';
 import { BOOSTERS } from '../src/boosters';
 import { drawPreview, tone } from '../src/preview';
-import { isValidState, newRace, RACE_TRACK_IDS, trackById, type RaceState } from '../src/rules';
+import { isValidState, newRace, RACE_TRACK_IDS, TRACK_IDS, trackById, type RaceState } from '../src/rules';
 import { CHOICES, DEFAULT_SETUP, raceOf, readSetup, setupOf, type Setup } from '../src/setup';
 import { addRecord, LATEST, NO_STATS, readStats, recordOf, type RaceRecord } from '../src/stats';
 import { BANNER_SECONDS, createRcRacer } from '../src/view';
@@ -38,7 +38,7 @@ describe('choices', () => {
   });
 
   it('of a race on an older layout name the place it stands for; a time trial keeps the last opponents and boosters', () => {
-    expect(setupOf({ ...newRace({ seed: 1 }), track: 'attic-2' }).track).toBe('attic-4');
+    expect(setupOf({ ...newRace({ seed: 1 }), track: 'attic-2' }).track).toBe('attic-5');
     expect(setupOf({ ...newRace({ seed: 1, track: 'garden-6' }), track: 'kids-room-1-r1' }).track).toBe('kids-room-5');
     const base = { ...DEFAULT_SETUP, opponents: 1, boosters: 'off' as const };
     expect(setupOf(newRace({ seed: 1, mode: 'time' }), base)).toMatchObject({ mode: 'time', opponents: 1, boosters: 'off' });
@@ -60,15 +60,24 @@ describe('own races', () => {
 
   it('add up per track: races, first places, the best lap and its car', () => {
     const { place: _p, cars: _c, ...timed } = record({ mode: 'time', best: 950 });
-    const s = [record(), record({ place: 1, best: 800, car: 'racer' }), record({ best: 850 }), timed, record({ track: 'attic-4' })].reduce(addRecord, NO_STATS);
+    const s = [record(), record({ place: 1, best: 800, car: 'racer' }), record({ best: 850 }), timed, record({ track: 'attic-5' })].reduce(addRecord, NO_STATS);
     expect(s.tracks['garden-6']).toEqual({ runs: 4, races: 3, wins: 1, best: 800, bestCar: 'racer' });
-    expect(s.tracks['attic-4']!.runs).toBe(1);
+    expect(s.tracks['attic-5']!.runs).toBe(1);
     expect(s.latest.map((r) => r.best)).toEqual([900, 950, 850, 800, 900]);
     const many = Array.from({ length: LATEST + 5 }, (_, i) => record({ at: i })).reduce(addRecord, NO_STATS);
     expect(many.latest).toHaveLength(LATEST);
     expect(many.latest[0]!.at).toBe(LATEST + 4);
     expect(many.tracks['garden-6']!.runs).toBe(LATEST + 5);
     expect(readStats(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+
+  it('fit into what the app keeps for a game, however many layouts have been driven', () => {
+    const full = { mode: 'race', laps: 9, ticks: 99_999, best: 99_999, place: 4, cars: 4, at: 4_102_444_800_000 } as const;
+    const all = [...TRACK_IDS, ...TRACK_IDS.slice(0, LATEST)].reduce((s, track) => addRecord(s, { ...full, track, car: 'buggy' }), NO_STATS);
+    expect(Object.keys(all.tracks)).toHaveLength(TRACK_IDS.length);
+    expect(all.latest).toHaveLength(LATEST);
+    // Half of it, so that there is room for more places.
+    expect(JSON.stringify(all).length).toBeLessThan(PREFERENCE_MAX_LENGTH / 2);
   });
 
   it('read back from the device: broken entries are dropped, the others stay (property: never throws)', () => {
@@ -162,7 +171,7 @@ describe('start menu', () => {
     const told: string[] = [];
     (ctx.context as { setDifficulty?: (d: string) => void }).setDifficulty = (d) => void told.push(d);
     instance.newGame({ seed: 1 });
-    pick('track', 'factory-4');
+    pick('track', 'factory-5');
     q('menu-garage')!.click();
     pick('car', 'truck');
     pick('tyres', 'road');
@@ -182,12 +191,12 @@ describe('start menu', () => {
     q('start')!.click();
     expect(built()).toBe(1);
     const s = instance.serialize();
-    expect([s.phase, s.track, s.cars.length, s.difficulty, s.pickups, s.laps, s.autoThrottle, s.cars[0]!.car, s.mods.tyres]).toEqual(['countdown', 'factory-4', 2, 'hard', 'off', 3, true, 'truck', 'road']);
+    expect([s.phase, s.track, s.cars.length, s.difficulty, s.pickups, s.laps, s.autoThrottle, s.cars[0]!.car, s.mods.tyres]).toEqual(['countdown', 'factory-5', 2, 'hard', 'off', 3, true, 'truck', 'road']);
     expect(told.at(-1)).toBe('hard');
     expect([ctx.preferences.get('camera'), ctx.preferences.get('quality')]).toEqual(['overhead', 'low']);
     const next = open(Object.fromEntries(ctx.preferences));
     next.instance.newGame({ seed: 2 });
-    expect(next.q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('factory-4');
+    expect(next.q('menu')!.querySelector<HTMLInputElement>('input[name="rcr-track"]:checked')!.value).toBe('factory-5');
     expect(setupOf(next.instance.serialize())).toEqual(setupOf(s));
   });
 

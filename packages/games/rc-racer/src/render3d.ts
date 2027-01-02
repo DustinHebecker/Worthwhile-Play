@@ -174,6 +174,8 @@ const W = (p: Vec2, h = 0): Vector3 => new Vector3(p[0], h, -p[1]);
 /** The natural look of each surface (an environment may choose another). */
 const SURFACE_LOOK: Readonly<Record<SurfaceId, Look>> = { floor: 'paving', carpet: 'carpet', grass: 'grass', gravel: 'gravel', tiles: 'tiles', water: 'water', sand: 'sand', leaves: 'leaves', dust: 'dust', earth: 'earth', mud: 'mud', maize: 'mud' };
 /** Surfaces with a natural, uneven outline; the others are laid or cut and keep straight edges. */
+/** Floors, paving, rugs: their edge is a line. */
+const LAID: ReadonlySet<Look> = new Set<Look>(['concrete', 'asphalt', 'parquet', 'plywood', 'paving', 'tiles', 'boards', 'wood', 'carpet', 'fabric', 'rubber', 'metal', 'gloss', 'plain']);
 const LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['water', 'mud', 'gravel', 'leaves', 'sand', 'dust', 'earth', 'maize']);
 
 const BARRIER_HEIGHT = 0.085;
@@ -614,17 +616,20 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
   }
   for (const n of track.narrows) addBlock(solid, n, 0.22, made_of.block ?? 'plain', colours.block ?? colours.barrier);
   if (track.ground) {
-    // Loose ground frays at the edge, poured concrete does not.
-    const ragged = makeshift?.worn === true && made_of.road !== 'concrete';
+    // Loose ground frays at the edge; what somebody has laid or poured does not.
+    const frays = (look: Look, loose: boolean) => makeshift?.worn === true && loose && !LAID.has(look);
+    const all = [track, ...track.ways.map((w) => w.track)];
+    const ragged = frays(made_of.road, true) || all.some((t) => t.floors.some((f) => frays(made_of.surfaces?.[f.surface] ?? SURFACE_LOOK[f.surface], LOOSE.has(f.surface))));
     // A larger place is laid out a little more coarsely with light graphics.
     addLand(block, env, track, rich ? 0.5 : Math.max(0.75, Math.sqrt(aw * ad) / 95), ragged);
     const dress = (t: CompiledTrack) => (i: number) => {
       const s = surfaceOf(t, i);
       const own = s === t.base ? undefined : colours.surfaces[s];
-      return own === undefined ? { look: made_of.road, colour: colours.road, loose: true } : { look: made_of.surfaces?.[s] ?? SURFACE_LOOK[s], colour: own, loose: LOOSE.has(s) };
+      const [look, loose] = own === undefined ? [made_of.road, true] : [made_of.surfaces?.[s] ?? SURFACE_LOOK[s], LOOSE.has(s)];
+      return { look, colour: own ?? colours.road, loose, frays: frays(look, loose) };
     };
-    addLaidRoad(square, track, dress(track), ragged, 0, track.centre.length, 0, makeshift?.crown);
-    for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), ragged, Math.max(0, w.from - 2), w.to + 2, -0.004);
+    addLaidRoad(square, track, dress(track), 0, track.centre.length, 0, makeshift?.crown);
+    for (const w of track.ways) addLaidRoad(square, w.track, dress(w.track), Math.max(0, w.from - 2), w.to + 2, -0.004);
     addWaters(running, track.ground, colours.surfaces.water ?? 0x5fa3c4);
     if (makeshift?.crop) addCrop(block, track.ground, makeshift.crop, rich);
     for (const [i, p] of grounded(track.ground, env.props).entries()) addProps(square(p.x, p.y), [p], i, rich);
@@ -748,7 +753,9 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
     const long = along ? bx1 - bx0 : by1 - by0;
     const wide = along ? by1 - by0 : bx1 - bx0;
     const band = new Batch();
-    band.tris([bx0, 0.0025, -by0, bx1, 0.0025, -by0, bx0, 0.0025, -by1, bx0, 0.0025, -by1, bx1, 0.0025, -by0, bx1, 0.0025, -by1], 'rubber', 0x33373c);
+    // On the land the road itself lies a little above the ground.
+    const up = track.ground ? 0.03 : 0.0025;
+    band.tris([bx0, up, -by0, bx1, up, -by0, bx0, up, -by1, bx0, up, -by1, bx1, up, -by0, bx1, up, -by1], 'rubber', 0x33373c);
     scene.add(band.meshes(material));
     const step = 0.4;
     const s = 0.09;
@@ -757,7 +764,7 @@ export function createRaceRenderer(env: Environment, track: CompiledTrack, looks
       for (const side of [-wide / 4, wide / 4]) {
         const px = (bx0 + bx1) / 2 + d[0] * (-long / 2 + s + a * step) - d[1] * side;
         const py = (by0 + by1) / 2 + d[1] * (-long / 2 + s + a * step) + d[0] * side;
-        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, 0.0035, -(py + d[1] * f + d[0] * o));
+        for (const [f, o] of [[-s, s], [-s, -s], [s, 0]] as const) pos.push(px + d[0] * f - d[1] * o, up + (track.ground ? 0.006 : 0.001), -(py + d[1] * f + d[0] * o));
       }
     const arrows = new Batch();
     arrows.tris(pos, 'plain', 0xf5c832);

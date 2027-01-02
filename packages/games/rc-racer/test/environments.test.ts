@@ -110,8 +110,7 @@ describe('environments', () => {
             }
           }
     }
-    // The hay loft was published without one; its layout stays as it is.
-    expect([...through].filter((w) => !w.startsWith('field-6~1 '))).toEqual([]);
+    expect([...through]).toEqual([]);
   });
 
   it('keep every prop inside the area', () => {
