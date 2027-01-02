@@ -22,10 +22,16 @@ export const it: StoryTexts = {
     drop: '«{release}» poco prima dell’anello: il paracadute porta giù il carico.',
     lowerWinch: 'Resta sospeso sopra l’anello, «{rope}», e «{release}» quando il carico è a terra.',
     lowerClamp: 'Posati dentro l’anello, poi «{release}».',
+    takeFrame: 'Scendi proprio sopra il modulo, poi «{take}».',
+    lowerFrame: 'Scendi fino quasi a terra dentro l’anello, poi «{release}» il modulo.',
+    fly: 'Attraverso le porte, una dopo l’altra.',
+    crash: 'Schiantati nell’anello, apposta.',
+    crew: 'Ora piloti: {name}.',
     falls: 'Il carico sta scendendo.',
     astray: 'È caduto fuori dall’anello. Ricevi subito un nuovo carico.',
     film: 'Tieni il muso sull’obiettivo: {percent}\u00a0%',
     fill: 'Resta sospeso appena sopra l’acqua finché il serbatoio è pieno.',
+    skim: 'Vola basso sull’acqua finché il serbatoio è pieno.',
     pour: 'Sopra il fuoco: «{pour}».',
     parts: '{n} su {count} fatti',
     stepDone: 'Compito svolto.',
@@ -97,6 +103,61 @@ export const it: StoryTexts = {
       title: 'Tre pacchi intorno al castello',
       brief: 'Provviste per tre accampamenti intorno al castello in rovina. Sgancia un pacco sopra ogni anello, uno dopo l’altro. Attenzione alle torri.',
       done: 'Tutti e tre gli accampamenti sono riforniti. Ora ti conoscono anche nella valle vicina.'
+    },
+    snow: {
+      title: 'Isolati dalla neve',
+      brief: 'La baita sul crinale è isolata dalla neve e ha bisogno di medicine. Passa per la colonna di luce sul pendio, poi cala la cassetta nell’anello accanto alla baita. Nevica e il vento è a raffiche.',
+      done: 'La stufa è calda, le medicine ci sono, e salutano con una sciarpa rossa.'
+    },
+    modules: {
+      title: 'Una macchina, tre mestieri',
+      brief: 'Il tuo elicottero gru porta un cassone, ma questo lavoro vuole un verricello. Posa il cassone nell’anello, prendi il modulo del verricello nel telaio e con quello solleva la cassa sulla nave.',
+      done: 'Tre mestieri in una macchina. Al porto se lo ricorderanno.'
+    },
+    walkway: {
+      title: 'Una passerella di tre travi',
+      brief: 'Sopra il fiume deve nascere una breve passerella. Posa tre travi sulle loro traversine, ognuna nel suo anello, una dopo l’altra.',
+      done: 'Ci sta. I primi passeggiano già.'
+    },
+    cavern: {
+      title: 'Luce per la grotta',
+      brief: 'Due campi di speleologi hanno bisogno di lampade. Portane una nella prima sala e una nella sala dei cristalli. Le lampade sono fragili e la grotta è stretta.',
+      done: 'Ora vedono quello che hanno annotato per tutto il tempo.'
+    },
+    crash: {
+      title: 'Prova d’urto',
+      brief: 'Un produttore di blocchi di gommapiuma vuole sapere quanto reggono. Fai un giro attraverso la colonna di luce e poi vola dritto contro il muro. Per una volta l’incarico è questo. Non c’è nessuno vicino.',
+      done: 'I blocchi hanno retto. Anche l’aereo, più o meno.'
+    },
+    roof: {
+      title: 'Un giardino sul tetto',
+      brief: 'Il tetto con gli anelli deve diventare verde. Due vasi stanno sul marciapiede. Portali su entrambi e posali con dolcezza.',
+      done: 'Il primo giardino della strada con vista su tutti gli altri.'
+    },
+    smoke: {
+      title: 'Fumo sul pendio',
+      brief: 'Sopra la scogliera brucia erba secca in due punti. Vola con l’aereo antincendio basso sul mare finché il serbatoio è pieno e sgancia l’acqua sul fumo. Hai sei minuti.',
+      done: 'Spenti entrambi prima che il vento girasse. Bel volo.'
+    },
+    relay: {
+      title: 'Due velivoli, un pacco',
+      brief: 'Un pacco che viene da lontano. Portalo con l’idrovolante gigante e posati nella baia davanti alla piattaforma. Lì subentra l’elicottero marino e lo porta alla nave museo.',
+      done: 'Dall’ala al rotore, e nessuno si è bagnato i piedi.'
+    },
+    seeds: {
+      title: 'Semi rari',
+      brief: 'Due pacchi di semi rari stanno tra le palme. Entra da una porta della serra, prendili uno dopo l’altro e portali all’anello davanti alla porta sud.',
+      done: 'Domani si semina. Una delle piante avrà il tuo nominativo.'
+    },
+    express: {
+      title: 'Espresso notturno',
+      brief: 'Cercasi corriere per la notte: con il drone da corsa per le strade illuminate, attraverso ogni porta, in due minuti al massimo.',
+      done: 'Consegnato prima che il semaforo diventasse verde.'
+    },
+    fog: {
+      title: 'Nella nebbia',
+      brief: 'Sul porto c’è nebbia, e un pezzo di ricambio deve arrivare alla banchina. Vola di luce in luce e posa la cassa nell’anello.',
+      done: 'Nessuno ti ha visto arrivare, ma tutti sono contenti che tu sia qui.'
     }
   }
 };

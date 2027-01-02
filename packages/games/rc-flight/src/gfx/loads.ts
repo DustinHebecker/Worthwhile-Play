@@ -97,6 +97,13 @@ function model(b: Batch, kind: ItemKind): void {
     b.add(drum(0.05, 2 * y * 0.8, 16), 'metal', 0x5c646b, { at: [0, -0.005, 0], turn: [Math.PI / 2, 0, 0] });
   }
 }
+/** A fire of more than this radius, m, burns in the grass, a smaller one in a bowl. */
+const WILD = 5;
+function bowlOf(b: Batch): void {
+  b.add(drum(0.75, 0.3, 18), 'metal', 0x4a4f55, { at: [0, 0.3, 0] });
+  for (let k = 0; k < 3; k++) b.add(bar([0, 0.2, 0], [Math.cos(k * 2.09) * 0.7, 0, Math.sin(k * 2.09) * 0.7], 0.04), 'metal', 0x3a3f44);
+  for (let k = 0; k < 5; k++) b.add(bar([-0.45, 0.48 + k * 0.03, (k - 2) * 0.2], [0.45, 0.5 + k * 0.02, (2 - k) * 0.17], 0.06), 'wood', 0x4b3526);
+}
 /** A round canopy of stripes above its load. */
 function parachute(make: (look: Look) => Material, tall: number): Group {
   const g = new Group();
@@ -147,11 +154,11 @@ export function createLoads(scene: Object3D, make: (look: Look) => Material): Lo
       shadows(ring, false);
       scene.add(ring);
     }
-    fires = l.fires.map(({ p }) => {
+    fires = l.fires.map(({ p, r }) => {
       const b = new Batch();
-      b.add(drum(0.75, 0.3, 18), 'metal', 0x4a4f55, { at: [0, 0.3, 0] });
-      for (let k = 0; k < 3; k++) b.add(bar([0, 0.2, 0], [Math.cos(k * 2.09) * 0.7, 0, Math.sin(k * 2.09) * 0.7], 0.04), 'metal', 0x3a3f44);
-      for (let k = 0; k < 5; k++) b.add(bar([-0.45, 0.48 + k * 0.03, (k - 2) * 0.2], [0.45, 0.5 + k * 0.02, (2 - k) * 0.17], 0.06), 'wood', 0x4b3526);
+      const wild = r > WILD;
+      if (wild) for (let k = 0; k < 9; k++) b.add(drum(1.1 + (k % 3) * 0.4, 0.06, 12), 'sand', k % 2 ? 0x3b3128 : 0x4a3d30, { at: [Math.cos(k * 2.4) * k * 0.3, 0.02, Math.sin(k * 2.4) * k * 0.3] });
+      else bowlOf(b);
       const bowl = b.meshes(make);
       const flames = new Group();
       for (let k = 0; k < 7; k++) {
@@ -164,6 +171,11 @@ export function createLoads(scene: Object3D, make: (look: Look) => Material): Lo
       const g = new Group();
       g.add(bowl, flames, smoke);
       g.position.set(p[0], p[2], -p[1]);
+      // Burning grass spreads and smokes more than a bowl.
+      if (wild) {
+        flames.children.forEach((m, k) => m.position.set(Math.cos(k * 2.4) * (0.5 + k * 0.3), 0.55, Math.sin(k * 2.4) * (0.5 + k * 0.3)));
+        smoke.scale.setScalar(2.2);
+      }
       shadows(flames, false);
       shadows(smoke, false);
       scene.add(g);

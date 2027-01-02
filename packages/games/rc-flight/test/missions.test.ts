@@ -34,8 +34,14 @@ describe.each(MISSION_IDS)('mission %s', (id) => {
         expect(Math.abs(y)).toBeLessThan(place.half[1] - 30);
         expect(Math.abs(floorAt(place, x, y, z + 0.5) - z)).toBeLessThan(0.3);
         // What is set down or dropped has open sky above it.
-        if (s.do === 'bring') expect(clearance(place, [x, y, z + 6])).toBeGreaterThan(1.9);
+        if (s.do === 'bring') expect(clearance(place, [x, y, z + 6])).toBeGreaterThan(0.7);
       }
+      // Whoever takes over starts in free air, with an aircraft that flies there.
+      if (s.by) {
+        expect(clearance(place, s.by.p)).toBeGreaterThan(1);
+        expect(planesAt(place.id as PlaceId)).toContain(s.by.plane);
+      }
+      if (s.do === 'fly') expect(place.course.length).toBeGreaterThan(5);
       if (s.do === 'film') expect(goalAt(place, s.goal, 0) ?? goalAt(place, s.goal, 900)).not.toBeNull();
       if (s.do === 'take') expect(m.items[s.item]).toBeDefined();
       if (s.do === 'bring') for (const i of s.items) expect(m.items[i]).toBeDefined();

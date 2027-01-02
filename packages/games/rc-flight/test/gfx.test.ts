@@ -247,7 +247,7 @@ describe('the pillar of light of a mission', () => {
     expect(pillarAt(20, 1.9)).toBeGreaterThan(0.4);
     expect(pillarAt(30, 1.9)).toBe(1);
   });
-  it('fades in the picture, while ring and arrow stay', () => {
+  it('fades in the picture together with its arrow, while the ring stays', () => {
     const scene = new Scene();
     const view = createMark(scene);
     const parts = () => scene.children[0]!.children.map((c) => c.visible);
@@ -257,7 +257,7 @@ describe('the pillar of light of a mission', () => {
     expect(parts()).toEqual([true, true, true, true, false]);
     expect(glow()).toBe(1);
     show(3, 2);
-    expect(parts()).toEqual([false, true, true, true, false]);
+    expect(parts()).toEqual([false, true, true, false, false]);
     // What is to be filmed wears a frame instead.
     show(30, 0);
     expect(parts()).toEqual([false, false, false, false, true]);
