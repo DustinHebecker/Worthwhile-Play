@@ -1147,3 +1147,4 @@ No two have the same plan: the bathroom winds into the room and back, the attic 
 - **Measured**: light graphics at most 102,000, 82,000, 86,000 and 92,000 triangles at ten places of each lap. Computer cars put down anywhere (about 2,000 starts a place): all find back.
 - **Saves**: `bathroom-4`, `attic-4`, `factory-4` and `kitchen-4` stay for saved races; the hashes over 100 races on all older layouts are the same.
 - **Not checked**: frame rate on real phones.
+- **Tests on slow machines**: laps of the wide places take longer, so `chase.slow` and `garage.slow` have a test for each track (`chase.slow` drives the lap before the wait once for both gaps, with the same results as before). What lies far along a lap is reached in the browser by way of a save (`driveOnFrom`), not by driving there.

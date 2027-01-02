@@ -72,6 +72,31 @@ const raceReaches = (page: Page, seconds: number) => expect.poll(() => raceClock
 const hudShows = (page: Page, testId: string, text: string) =>
   page.waitForFunction(([i, want]) => (document.querySelector(`[data-testid="${i}"]`)?.textContent ?? '').includes(want as string), [testId, text], { polling: 'raf', ...SLOW });
 const saved = async (page: Page) => ((await readSave(page, 'rc-racer')) as { state: SavedRace }).state;
+/** Puts the player's car of a paused race elsewhere on its track, by way of the save, and drives on from there: what lies far along a lap takes a slow machine minutes to reach. */
+const driveOnFrom = async (page: Page, car: Partial<Record<'x' | 'y' | 'h' | 'vx' | 'vy' | 'w' | 'lap' | 'nextGate', number>>) => {
+  const record = (await readSave(page, 'rc-racer')) as { state: SavedRace };
+  const moved = { ...record, state: { ...record.state, cars: record.state.cars.map((c, i) => (i === 0 ? { ...c, ...car } : c)) } };
+  // Not under the running game: it would save its own race over this one on leaving.
+  await page.goto('/');
+  await page.evaluate(
+    (rec) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('worthwhile-play');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          db.onversionchange = () => db.close();
+          const put = db.transaction('saves', 'readwrite').objectStore('saves').put(rec);
+          put.onsuccess = () => (db.close(), resolve());
+          put.onerror = () => (db.close(), reject(put.error));
+        };
+      }),
+    moved
+  );
+  await page.goto('/games/rc-racer');
+  await page.getByTestId('continue').click();
+  await id(page, 'continue-race').click();
+};
 
 test('rc-racer: a race driven for a few seconds and paused survives a reload exactly, paused', async ({ page }) => {
   await expectResumeAfterReload(
@@ -198,8 +223,12 @@ test('rc-racer: the factory names its conveyor belt and a race there resumes exa
   await expectResumeAfterReload(
     page,
     async (p) => {
-      // The first belt lies on the start straight.
-      await tapStart(p);
+      await raceStarts(p);
+      await p.keyboard.press('p');
+      await expect(id(p, 'continue-race')).toBeVisible();
+      await expect.poll(async () => (await saved(p)).phase).toBe('running');
+      // The belts lie in the last third of the lap: on from a few metres before them.
+      await driveOnFrom(p, { x: 64, y: 9.8, h: Math.PI, vx: -3, vy: 0, w: 0, lap: 1, nextGate: 27 });
       await hudShows(p, 'hud-surface', 'Conveyor belt: carries you along');
       await p.keyboard.press('p');
       await expect(id(p, 'continue-race')).toBeVisible();

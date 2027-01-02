@@ -19,14 +19,29 @@ RACE_TRACK_IDS.forEach(standStill);
 const ALL: Mods[] = PARTS.tyres.flatMap((tyres) => PARTS.gearing.flatMap((gearing) => PARTS.weight.map((weight) => ({ tyres, gearing, weight }))));
 
 describe('garage balance (reference driver, every car on every track)', () => {
-  it.each(CAR_IDS)('%s: every combination stays close, none is quicker everywhere, tyres suit the ground, gearing and weight are a matter of taste', (car) => {
-    const base = RACE_TRACK_IDS.map((t) => raceTicks(t, car, STANDARD_MODS));
-    const delta = new Map(ALL.map((m) => [m, RACE_TRACK_IDS.map((t, i) => raceTicks(t, car, m) / (base[i] as number) - 1)] as const));
+  const driven = new Map<string, readonly number[]>();
+  /** How much slower (or quicker, below 0) each of `ALL` is than the standard car there, as a share. */
+  const deltas = (car: CarId, track: string): readonly number[] => {
+    const known = driven.get(`${car} ${track}`);
+    if (known) return known;
+    const ticks = ALL.map((m) => raceTicks(track, car, m));
+    const base = ticks[ALL.findIndex((m) => SLOTS.every((s) => m[s] === STANDARD_MODS[s]))]!;
+    const found = ticks.map((n) => n / base - 1);
+    driven.set(`${car} ${track}`, found);
+    return found;
+  };
+
+  // 27 races of three laps each. A test for each track, as a busy machine needs more than six minutes for all tracks of a car together.
+  it.each(CAR_IDS.flatMap((car) => RACE_TRACK_IDS.map((track) => [car, track] as const)))('%s on %s: every combination stays close', (car, track) => {
+    deltas(car, track).forEach((x, i) => expect(Math.abs(x), JSON.stringify(ALL[i])).toBeLessThan(0.1));
+  }, 300_000);
+
+  it.each(CAR_IDS)('%s: no combination is quicker everywhere, tyres suit the ground, gearing and weight are a matter of taste', (car) => {
+    const delta = new Map(ALL.map((m, i) => [m, RACE_TRACK_IDS.map((t) => deltas(car, t)[i]!)] as const));
     const changed = (m: Mods) => SLOTS.filter((s) => m[s] !== 'standard');
     const mean = (d: readonly number[]) => d.reduce((a, b) => a + b, 0) / d.length;
     for (const [m, d] of delta) {
       const name = `${car} ${JSON.stringify(m)}`;
-      for (const x of d) expect(Math.abs(x), name).toBeLessThan(0.1);
       if (!changed(m).length) continue;
       // No choice is noticeably quicker (half a per cent, 0.07 s a lap) on every track, and none is a real advantage over all of them.
       expect(Math.max(...d), name).toBeGreaterThan(-0.005);
@@ -37,6 +52,5 @@ describe('garage balance (reference driver, every car on every track)', () => {
         expect(Math.max(...d), name).toBeGreaterThan(0.02);
       } else expect(Math.abs(mean(d)), name).toBeLessThan(0.007);
     }
-    // 324 races of three laps a car: about 110 s on a CI runner, 140 s on a slow one.
   }, 400_000);
 });
