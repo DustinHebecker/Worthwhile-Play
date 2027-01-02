@@ -517,7 +517,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     const goal = goalHere(s);
     const step = s.story && missionOf(s.story.id).steps.at(-1);
     const blast = step?.do === 'blast' ? { blast: { p: step.at, rock: step.rock, on: fulfilled(s.story!) || (stepOf(s.story!)?.do === 'blast' && s.story!.count > 0) } } : {};
-    return { ...blast, mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
+    const lit = s.story ? missionOf(s.story.id).steps.slice(0, s.story.step).flatMap((x) => (x.spark && 'zone' in x ? [x.zone.p] : [])) : [];
+    return { ...blast, lit, mark: goal?.gate ? null : goal, ...(hasCourse(s) ? { gate: s.gates.length } : goal?.gate ? { gate: s.story!.count } : {}) };
   };
   /** Where the mission wants the aircraft now. */
   const goalHere = (s: FlightState) => (s.story && s.phase !== 'finished' && !after ? goalOf(s.story, s, siteOf(s)) : null);

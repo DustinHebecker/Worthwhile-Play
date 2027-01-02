@@ -1,5 +1,5 @@
 /** The model aircraft (data). Numbers per kilogram of aircraft, so they are accelerations. */
-export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'twinjet', 'jumbo', 'hauler', 'scooper', 'flyingboat', 'liftjet', 'tiltrotor', 'tailsitter', 'gyro', 'heli', 'coax', 'tandem', 'synchro', 'seacopter', 'firecopter', 'crane', 'camdrone', 'racedrone'] as const;
+export const PLANE_IDS = ['trainer', 'aerobat', 'glider', 'biplane', 'wing', 'seaplane', 'stealth', 'twinjet', 'jumbo', 'hauler', 'freighter', 'scooper', 'flyingboat', 'liftjet', 'tiltrotor', 'tailsitter', 'gyro', 'heli', 'coax', 'tandem', 'synchro', 'seacopter', 'firecopter', 'crane', 'camdrone', 'racedrone'] as const;
 export type PlaneId = (typeof PLANE_IDS)[number];
 /** Aircraft that are no longer offered, and which one flies on in their place in stored flights and choices. */
 export const RETIRED: Readonly<Record<string, PlaneId>> = { deckjet: 'liftjet' };
@@ -100,6 +100,8 @@ export const PLANES: Readonly<Record<PlaneId, PlaneSpec>> = {
   jumbo: { id: 'jumbo', help: 'steady', paint: 0x3f8f7d, span: 1.96, long: 1.83, wing: 0.24, lift0: 0.3, slope: 4.9, stall: 0.27, drag0: 0.034, induced: 0.035, thrust: 10, pitchSpeed: 27, roll: 2.7, pitch: 2, yaw: 0.9, bite: 8.6, wash: 0.05, response: 8, tail: 5, fin: 4, dihedral: 1.6, cruise: 10.4, bank: 1.12, gear: true, notAt: ['canyon'] },
   // Four propellers on a high wing, a ramp at the tail: carries a hold full of crates and drops them one by one.
   hauler: { id: 'hauler', help: 'steady', paint: 0x6f7f57, span: 1.78, long: 1.72, wing: 0.22, lift0: 0.3, slope: 4.8, stall: 0.28, drag0: 0.05, induced: 0.042, thrust: 13, pitchSpeed: 23, roll: 2.7, pitch: 2.1, yaw: 1, bite: 8.6, wash: 0.25, response: 8, tail: 5, fin: 4, dihedral: 1.4, cruise: 10.2, bank: 1.1, gear: true, notAt: ['canyon'] },
+  // The largest hold of all: four jets under a high swept wing, a nose that opens. Slow to everything.
+  freighter: { id: 'freighter', help: 'steady', paint: 0x8a94a0, span: 1.98, long: 2.02, wing: 0.235, lift0: 0.3, slope: 4.9, stall: 0.27, drag0: 0.038, induced: 0.036, thrust: 11, pitchSpeed: 26, roll: 2.5, pitch: 1.95, yaw: 0.9, bite: 8.6, wash: 0.05, response: 7.5, tail: 5, fin: 4, dihedral: 1.5, cruise: 10.3, bank: 1.12, gear: true, notAt: ['canyon'] },
   // Boats with wings: they carry themselves on water.
   scooper: { id: 'scooper', help: 'steady', paint: 0xd23a2a, span: 1.68, long: 1.16, wing: 0.22, lift0: 0.3, slope: 4.7, stall: 0.28, drag0: 0.058, induced: 0.048, thrust: 13, pitchSpeed: 21, roll: 2.6, pitch: 2.3, yaw: 1.3, bite: 8.3, wash: 0.3, response: 8, tail: 5, fin: 4, dihedral: 1.4, cruise: 10, bank: 1.05, gear: true, floats: true, tank: true },
   flyingboat: { id: 'flyingboat', help: 'steady', paint: 0xb9c2c9, span: 2.08, long: 1.66, wing: 0.27, lift0: 0.32, slope: 4.8, stall: 0.28, drag0: 0.066, induced: 0.04, thrust: 12, pitchSpeed: 19, roll: 2.5, pitch: 2, yaw: 1, bite: 7.8, wash: 0.25, response: 7.5, tail: 5, fin: 4, dihedral: 1.6, cruise: 9.4, bank: 1.08, floats: true },

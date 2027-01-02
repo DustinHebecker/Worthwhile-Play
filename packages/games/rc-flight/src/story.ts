@@ -99,6 +99,11 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Ve
     return { done: through >= place.course.length, count: through };
   }
   // The button sets it going; then one watches for a moment.
+  if (step.do === 'follow') {
+    const goal = goalAt(place, step.goal, s.clock);
+    const seen = flies && goal !== null && length(sub(goal, s.body.p)) <= step.near && inView(place, s.plane, s.body, goal, s.clock) ? count + 1 : count;
+    return { done: seen >= step.seconds * HZ, count: seen };
+  }
   if (step.do === 'blast') return { done: count > BLAST, count: count > 0 ? count + 1 : 0 };
   // When it has come to rest: one wants to see it.
   if (step.do === 'crash') return { done: s.phase === 'tumble' && s.timer <= 1 && near(step.zone) && Math.abs(s.body.p[2] - step.zone.p[2]) < 12, count };
@@ -109,9 +114,10 @@ function progress(step: Step, s: Flown, count: number, place: PlaceDef, from: Ve
 
 /** A load that came down beside the zone lies there this long before a new one is aboard, s. */
 const ASTRAY = 1.5;
-/** The load that belongs aboard now: for this step or, if nothing has to be taken before, for the next one that brings something. */
+/** The load that belongs aboard now: for this step or, if nothing has to be taken before, for the next one that brings something. What another aircraft will carry is its own. */
 export function wanted(s: Story, items: readonly Item[]): number {
-  for (const step of missionOf(s.id).steps.slice(s.step)) {
+  for (const [k, step] of missionOf(s.id).steps.slice(s.step).entries()) {
+    if (k > 0 && step.by && !step.by.handed) return -1;
     if (step.do === 'take') return -1;
     if (step.do === 'bring') return step.aboard ? (step.items.find((i) => !standsIn(items[i]!, step.zone)) ?? -1) : -1;
   }
@@ -153,7 +159,7 @@ export function storyAfter(story: Story, s: Flown, place: PlaceDef, from: Vec3 =
   const more = s.hoist.held < 0 && s.phase === 'flying' ? waiting(step, s.items, place) : -1;
   if (more >= 0) return { story: { ...story, count, astray: 0 }, over: false, change: given(s, more) };
   // What came down in the wrong place: a new one is aboard after a moment.
-  const i = wanted(story, s.items);
+  const i = carryOf(planeOf(s.plane)) === 'none' ? -1 : wanted(story, s.items);
   if (i < 0 || s.hoist.held >= 0 || s.items[i]!.at !== 'rest' || s.phase !== 'flying') return { story: { ...story, count, astray: 0 }, over: false };
   const astray = story.astray + 1;
   return astray >= ASTRAY * HZ ? { story: { ...story, count, astray: 0 }, over: false, change: given(s, i) } : { story: { ...story, count, astray }, over: false };
@@ -184,6 +190,10 @@ export function goalOf(story: Story, s: Flown, place: PlaceDef): { readonly p: V
     const gate = place.course[story.count];
     return gate ? { p: gate.p, r: gate.r, gate: true } : null;
   }
+  if (step.do === 'follow') {
+    const goal = goalAt(place, step.goal, s.clock);
+    return goal ? { p: goal, r: 0 } : null;
+  }
   if (step.do !== 'film') return step.zone;
   // Out of the zone its mark, inside what is to be filmed.
   const goal = goalAt(place, step.goal, s.clock);
@@ -200,7 +210,7 @@ export function partsOf(story: Story, s: Pick<Flown, 'items' | 'heat'>): readonl
 /** Share of the seconds held or filmed, 0 … 1, if the step has any. */
 export function shareOf(story: Story): number | null {
   const step = stepOf(story);
-  const all = step?.do === 'film' ? step.seconds : step?.do === 'reach' ? (step.hold ?? 0) : 0;
+  const all = step?.do === 'film' || step?.do === 'follow' ? step.seconds : step?.do === 'reach' ? (step.hold ?? 0) : 0;
   return all > 0 ? Math.min(1, story.count / (all * HZ)) : null;
 }
 

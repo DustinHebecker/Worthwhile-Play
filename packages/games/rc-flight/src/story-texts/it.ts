@@ -8,7 +8,7 @@ export const it: StoryTexts = {
     open: 'aperta',
     locked: 'bloccata',
     progress: '{n} missioni compiute su {count}',
-    unlock: 'Ogni missione si apre quando la precedente è compiuta. Altre missioni seguiranno.',
+    unlock: 'Ogni missione si apre quando la precedente è compiuta.',
     planes: 'Velivolo per questa missione',
     limit: 'Tempo limite: {time}',
     limitEased: 'Tempo limite: {time}, più che all’inizio',
@@ -16,6 +16,7 @@ export const it: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'ancora {time}',
     reach: 'Vola dentro la colonna di luce.',
+    low: 'Attraversa la colonna di luce sotto i {away}\u00a0m.',
     land: 'Atterra dentro l’anello e resta fermo.',
     takeWinch: 'Resta sospeso sopra il carico, «{rope}», poi «{take}».',
     takeClamp: 'Scendi piano proprio sopra il carico, poi «{take}».',
@@ -34,6 +35,7 @@ export const it: StoryTexts = {
     astray: 'È caduto fuori dall’anello. Ricevi subito un nuovo carico.',
     film: 'Tieni il muso sull’obiettivo: {percent}\u00a0%',
     fill: 'Resta sospeso appena sopra l’acqua finché il serbatoio è pieno.',
+    follow: 'Resta entro {away}\u00a0m, muso verso l’obiettivo: {percent}\u00a0%',
     skim: 'Vola basso sull’acqua finché il serbatoio è pieno.',
     pour: 'Sopra il fuoco: «{pour}».',
     parts: '{n} su {count} fatti',
@@ -43,7 +45,7 @@ export const it: StoryTexts = {
     lateAbout: 'Nulla è perduto. Riprova quante volte vuoi.',
     lateEased: 'Nulla è perduto. La prossima volta avrai più tempo.',
     next: 'Prossima missione: {name}',
-    all: 'Queste erano tutte le missioni finora. Altre seguiranno.',
+    all: 'Queste erano tutte le missioni. Puoi rifarle quando vuoi.',
     unsaved: 'Non è stato possibile salvare i tuoi progressi su questo dispositivo.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const it: StoryTexts = {
       title: 'Tre piani più su',
       brief: 'Si attrezza un traliccio radio: una cassa per il primo piano, una per il secondo, una lampada per la cima. Il tuo elicottero gru ha il verricello nel telaio. Il vento è a raffiche, quindi fai con calma.',
       done: 'La lampada è accesa. Di notte la si vedrà fino al paese.'
+    },
+    pharmacy: {
+      title: 'Farmacia di turno',
+      brief: 'È notte nella cittadina e tre persone hanno bisogno delle loro medicine. Ognuna ha un balcone. Posa un pacchetto su ciascuno dei tre, più piano che puoi.',
+      done: 'Tre luci si spengono di nuovo. Dormite bene e guarite presto.'
+    },
+    rooffire: {
+      title: 'Fuoco sul tetto',
+      brief: 'Il tetto del vecchio magazzino brucia in due punti. Dentro non c’è nessuno. Riempi il serbatoio al laghetto del parco e spegnili entrambi prima che si uniscano. Hai cinque minuti.',
+      done: 'Sono spenti entrambi e il tetto ha retto. I vigili del fuoco salutano con la scala.'
+    },
+    parade: {
+      title: 'Immagini in diretta',
+      brief: 'La sfilata fa le prove e l’emittente locale vuole mostrarla. Prima un’immagine dell’orologio del municipio, poi resta con il sole sul primo carro e con il drago sull’ultimo.',
+      done: 'Il drago ha salutato. Almeno così sembrava sullo schermo.'
+    },
+    storm: {
+      title: 'Avviso di tempesta',
+      brief: 'Arriva una tempesta e la radio del faro è guasta. Guarda prima nella baia: le barche sono tutte rientrate? Poi porta la radio nuova e atterra sul prato prima che le raffiche diventino troppo forti.',
+      done: 'Tutte le barche sono in porto e il faro si sente di nuovo. Ora soffi pure.'
+    },
+    power: {
+      title: 'Corrente per l’ospedale',
+      brief: 'L’ospedale ha bisogno di un secondo generatore e la strada è troppo stretta. Sgancialo dall’aereo da trasporto pesante sopra lo stadio. Da lì l’elicottero gru lo porta sul tetto.',
+      done: 'La luce trema una volta e resta accesa. Era il carico più pesante finora.'
+    },
+    fireworks: {
+      title: 'Fuochi d’artificio sul castello',
+      brief: 'Intorno al castello ci sono sei batterie di fuochi d’artificio e il tuo drone da corsa porta l’accenditore. Passa basso sopra ognuna, una dopo l’altra. Non c’è nessuno vicino e hai tre minuti.',
+      done: 'Si sono visti in tre valli. L’anno prossimo di nuovo, dicono.'
+    },
+    finale: {
+      title: 'La lunga giornata',
+      brief: 'La cittadina è in festa e servi dappertutto: un pacco per lo stadio, erba secca che brucia ai margini della città, immagini della sfilata. La sera c’è ancora qualcosa da portare in piazza.',
+      done: 'Nel pacco c’era la chiave della città. È per te: grazie per ogni singolo volo.'
     }
   }
 };

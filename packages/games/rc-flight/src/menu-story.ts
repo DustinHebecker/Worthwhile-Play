@@ -67,7 +67,7 @@ export function storyPage({ t, desk, setup, cards, pick, clock }: StoryPageOptio
   const planes = cards('flyer', say.planes, mission.planes.map((p) => ({ value: p, title: t(`plane.${p}`), about: t(`plane.${p}.about`), picture: planePicture(planeOf(p)) })), setup.plane, (v) => pick({ flyer: v as PlaneId }, 'flyer', v));
   const all = MISSION_IDS.length;
   return [
-    h('p', { class: 'wp-rcf__told', 'data-testid': 'story-progress' }, `${filled(say.progress, { n: progress.done.length, count: all })}. ${say.unlock}`),
+    h('p', { class: 'wp-rcf__told', 'data-testid': 'story-progress' }, `${filled(say.progress, { n: progress.done.length, count: all })}. ${progress.done.length < all ? say.unlock : say.all}`),
     // What comes next is read first; the long list stands below it.
     about,
     planes,

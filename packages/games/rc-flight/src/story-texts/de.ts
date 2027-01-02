@@ -8,7 +8,7 @@ export const de: StoryTexts = {
     open: 'offen',
     locked: 'gesperrt',
     progress: '{n} von {count} Missionen erledigt',
-    unlock: 'Jede Mission öffnet sich, wenn die davor erledigt ist. Weitere Missionen folgen.',
+    unlock: 'Jede Mission öffnet sich, wenn die davor erledigt ist.',
     planes: 'Fluggerät für diese Mission',
     limit: 'Zeitlimit: {time}',
     limitEased: 'Zeitlimit: {time}, mehr als am Anfang',
@@ -16,6 +16,7 @@ export const de: StoryTexts = {
     far: '{far}\u00a0m',
     left: 'noch {time}',
     reach: 'Flieg in die Lichtsäule.',
+    low: 'Flieg tiefer als {away}\u00a0m durch die Lichtsäule.',
     land: 'Lande im Ring und bleib stehen.',
     takeWinch: 'Schwebe über der Last, „{rope}“, dann „{take}“.',
     takeClamp: 'Geh langsam genau über der Last tiefer, dann „{take}“.',
@@ -34,6 +35,7 @@ export const de: StoryTexts = {
     astray: 'Das war daneben. Du bekommst gleich eine neue Last.',
     film: 'Halte die Nase auf das Ziel: {percent}\u00a0%',
     fill: 'Schwebe dicht über dem Wasser, bis der Tank voll ist.',
+    follow: 'Bleib höchstens {away}\u00a0m entfernt, Nase zum Ziel: {percent}\u00a0%',
     skim: 'Flieg tief über das Wasser, bis der Tank voll ist.',
     pour: 'Über dem Feuer: „{pour}“.',
     parts: '{n} von {count} geschafft',
@@ -43,7 +45,7 @@ export const de: StoryTexts = {
     lateAbout: 'Nichts ist verloren. Versuch es, so oft du magst.',
     lateEased: 'Nichts ist verloren. Beim nächsten Mal hast du mehr Zeit.',
     next: 'Nächste Mission: {name}',
-    all: 'Das waren alle Missionen bisher. Weitere folgen.',
+    all: 'Das waren alle Missionen. Du kannst jede noch einmal fliegen.',
     unsaved: 'Dein Fortschritt ließ sich auf diesem Gerät nicht speichern.'
   },
   missions: {
@@ -181,6 +183,41 @@ export const de: StoryTexts = {
       title: 'Drei Stockwerke hoch',
       brief: 'Ein Funkmast wird ausgerüstet: eine Kiste für den ersten Boden, eine für den zweiten, eine Lampe für ganz oben. Dein Kranhubschrauber hat die Winde im Rahmen. Der Wind ist böig, also lass dir Zeit.',
       done: 'Die Lampe brennt. Nachts sieht man sie bis ins Dorf.'
+    },
+    pharmacy: {
+      title: 'Notapotheke',
+      brief: 'Es ist Nacht in der Stadt, und drei Leute brauchen ihre Medizin. Jeder von ihnen hat einen Balkon. Setz auf jedem der drei ein Päckchen ab, so leise du kannst.',
+      done: 'Drei Lichter gehen wieder aus. Schlaft gut und werdet bald gesund.'
+    },
+    rooffire: {
+      title: 'Feuer auf dem Dach',
+      brief: 'Auf dem Dach des alten Lagerhauses brennt es an zwei Stellen. Drinnen ist niemand. Füll den Tank am Teich im Park und lösch beide, bevor sie zusammenwachsen. Du hast fünf Minuten.',
+      done: 'Beide sind aus, und das Dach hat gehalten. Die Feuerwehr grüßt mit der Leiter.'
+    },
+    parade: {
+      title: 'Live-Bilder',
+      brief: 'Der Festzug übt, und der Lokalsender will ihn zeigen. Zuerst ein Bild von der Rathausuhr, dann bleib bei der Sonne auf dem ersten Wagen und beim Drachen auf dem letzten.',
+      done: 'Der Drache hat gewinkt. So sah es jedenfalls auf dem Bildschirm aus.'
+    },
+    storm: {
+      title: 'Sturmwarnung',
+      brief: 'Ein Sturm zieht auf, und am Leuchtturm ist das Funkgerät ausgefallen. Sieh zuerst in der Bucht nach: Sind alle Boote drin? Bring dann das neue Funkgerät und lande auf der Wiese, bevor die Böen zu stark werden.',
+      done: 'Alle Boote sind im Hafen, und der Leuchtturm ist wieder zu hören. Jetzt darf es stürmen.'
+    },
+    power: {
+      title: 'Strom für das Krankenhaus',
+      brief: 'Das Krankenhaus braucht ein zweites Notstromaggregat, und die Straße ist zu schmal dafür. Wirf es aus dem schweren Transportflugzeug über dem Stadion ab. Von dort bringt es der Kranhubschrauber auf das Dach.',
+      done: 'Das Licht flackert einmal und bleibt an. Das war die schwerste Last bisher.'
+    },
+    fireworks: {
+      title: 'Feuerwerk über der Burg',
+      brief: 'Rund um die Burg stehen sechs Feuerwerksbatterien, und deine Renndrohne trägt den Zünder. Flieg tief über jede von ihnen, eine nach der anderen. Niemand ist in der Nähe, und du hast drei Minuten.',
+      done: 'Man konnte es in drei Tälern sehen. Nächstes Jahr wieder, sagen sie.'
+    },
+    finale: {
+      title: 'Der lange Tag',
+      brief: 'Die Stadt feiert, und du wirst überall gebraucht: ein Paket für das Stadion, brennendes trockenes Gras am Stadtrand, Bilder vom Festzug. Am Abend ist noch etwas auf den Marktplatz zu bringen.',
+      done: 'Im Paket lag der Schlüssel der Stadt. Er ist für dich: Danke für jeden einzelnen Flug.'
     }
   }
 };

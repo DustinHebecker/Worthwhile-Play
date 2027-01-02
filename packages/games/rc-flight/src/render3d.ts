@@ -25,6 +25,7 @@ import { createLoads, type LoadsShown } from './gfx/loads';
 import { chaseOf, eyeOf, raised, VIEW, type Chase } from './chase';
 import { createMark, type Mark } from './gfx/mark';
 import { createBlast, type BlastShown } from './gfx/blast';
+import { createFireworks } from './gfx/fireworks';
 import { atTime, moodOf, type Mood } from './gfx/mood';
 import { aheadOf, whirl } from './rotor';
 
@@ -72,6 +73,8 @@ export interface Scenery {
   /** Where a mission wants the aircraft. */
   readonly mark?: Mark | null;
   readonly blast?: BlastShown | null;
+  /** Batteries of fireworks that burn. */
+  readonly lit?: readonly Vec3[];
   /** Index of the next gate, with a course. */
   readonly gate?: number;
 }
@@ -399,6 +402,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
   const loads = createLoads(scene, place.rock ? (look) => shaded(material(look)) : material);
   const mark = createMark(scene);
   const blast = createBlast(scene);
+  const fireworks = createFireworks(scene);
 
   /* ---------- Falling snow: a cloud of flakes that goes along with the camera, only drawn ---------- */
   const FLAKES = place.snow && !options.reducedMotion ? (rich ? 900 : 350) : 0;
@@ -544,6 +548,7 @@ export function createFlightRenderer(place: PlaceDef, spec: PlaneSpec, options: 
       const { u: top } = axesOf(cur.q);
       loads.show(s.loads, alpha, goal.set(at.x - top[0] * 0.12, at.y - top[2] * 0.12, at.z + top[1] * 0.12), s.seconds, calm);
       blast.show(s.blast, s.seconds, calm);
+      fireworks.show(s.lit, s.seconds, calm);
       mark.show(s.mark, at, camera.quaternion, s.seconds, calm);
       const floor = floorAt(place, at.x, -at.z, at.y);
       const high = Math.max(0, at.y - floor);
