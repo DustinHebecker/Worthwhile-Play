@@ -3,7 +3,7 @@ import { curvatureAt } from '../src/ai';
 import { PAD_RADIUS, padPositions } from '../src/boosters';
 import { ENVIRONMENTS, type Prop } from '../src/environments';
 import { HOLE } from '../src/gfx/props';
-import { grounded } from '../src/land';
+import { grounded, groundZ } from '../src/land';
 import { BORE } from '../src/environments/wild';
 import { compileTrack, levelAt, surfaceAt, SURFACES } from '../src/track';
 import { assisted, environmentOf, newRace, TRACK_IDS, trackById } from '../src/rules';
@@ -88,6 +88,32 @@ describe('environments', () => {
     expect([...inTheWay]).toEqual([]);
   });
 
+  // A car that left the blanket for the mattress beside it fell through the bed.
+  it('have an edge where the ground seems to go on beside a raised road of the newer places', () => {
+    const through = new Set<string>();
+    for (const env of ENVIRONMENTS) {
+      const main = trackById(env.tracks[0]!.id);
+      if (!main.slides) continue;
+      const props = [...grounded(main.ground, env.props), ...(env.makeshift?.covers ?? []).flatMap((c) => c.props)];
+      for (const { t, from, to } of [{ t: main, from: 0, to: main.centre.length }, ...main.ways.map((w) => ({ t: w.track, from: w.from, to: w.to }))])
+        for (let i = from; i < to; i += 4)
+          for (const s of [1, -1]) {
+            if (t.height[i]! < 1 || t.pit[i] || !(s > 0 ? t.openLeft : t.openRight)[i]) continue;
+            const [c, g, off] = [t.centre[i]!, t.tangent[i]!, s * (t.half[i]! + 0.5)];
+            const [x, y] = [c[0] - g[1] * off, c[1] + g[0] * off];
+            // The land itself carries a car; things do not.
+            if (main.ground && groundZ(main.ground, x, y) > t.height[i]! - 0.3) continue;
+            for (const p of props) {
+              if (Math.hypot(p.x - x, p.y - y) > Math.hypot(p.w, p.d)) continue;
+              const at = under(p, x, y);
+              if (at && Math.abs(at.high - t.height[i]!) < 0.15) through.add(`${t.id} m ${(i / 10).toFixed(0)}: ${p.shape} at ${p.x}, ${p.y}`);
+            }
+          }
+    }
+    // The hay loft was published without one; its layout stays as it is.
+    expect([...through].filter((w) => !w.startsWith('field-6~1 '))).toEqual([]);
+  });
+
   it('keep every prop inside the area', () => {
     for (const env of ENVIRONMENTS) {
       for (const p of env.props) {
@@ -109,7 +135,7 @@ describe('environments', () => {
   it('give every surface a colour; under the bed lies dust', () => {
     for (const env of ENVIRONMENTS) for (const def of env.tracks) for (const s of [...(def.surfaces ?? []), ...(def.legacy ? [] : (def.floors ?? []))]) if (s.surface !== 'floor' || env.colours.surfaces.floor !== undefined) expect(env.colours.surfaces[s.surface], `${def.id} ${s.surface}`).toBeDefined();
     const t = trackById(ENVIRONMENTS[0]!.tracks[0]!.id);
-    expect(new Set(t.ways[0]!.track.floors.map((f) => f.surface))).toContain('dust');
+    expect(new Set(t.ways.flatMap((w) => w.track.floors.map((f) => f.surface)))).toContain('dust');
     expect(surfaceAt(t, t.centre[40]![0], t.centre[40]![1])).toBe('floor');
   });
 });

@@ -324,7 +324,8 @@ export function put(b: Batch, p: Prop, seed: number, fine = true): void {
       return;
     case 'person':
     case 'sitter':
-      person(b, h, colour, seed, fine, p.shape === 'sitter');
+    case 'worker':
+      person(b, h, colour, seed, fine, p.shape === 'sitter', p.shape === 'worker');
       return;
     case 'hammock':
       hammock(b, w, h, d, colour, fine);

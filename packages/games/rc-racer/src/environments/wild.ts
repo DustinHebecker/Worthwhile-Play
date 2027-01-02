@@ -87,7 +87,10 @@ export function solidOf(props: readonly Prop[], off: (x: number, y: number) => n
     const r = Math.min(p.w, p.d) / 2;
     // The pales of a fence: its lowest rail already stops everybody.
     if (p.shape === 'box' && r < 0.03 && Math.max(p.w, p.d) < 0.35) continue;
-    if (p.shape === 'burrow') {
+    if (p.shape === 'pipe') {
+      // A pipe one can drive through (it lies along x): its two flanks.
+      for (const s of [-1, 1]) blocks.push([mm(p.x - p.w / 2), mm(p.y + (s > 0 ? 0.37 : -0.5) * p.h), mm(p.x + p.w / 2), mm(p.y + (s > 0 ? 0.5 : -0.37) * p.h)]);
+    } else if (p.shape === 'burrow') {
       // The mound on both sides of its way through (it lies along x).
       for (const s of [-1, 1]) blocks.push([mm(p.x - p.w * 0.48), mm(p.y + (s > 0 ? BORE.half : -0.4) * p.d), mm(p.x + p.w * 0.48), mm(p.y + (s > 0 ? 0.4 : -BORE.half) * p.d)]);
     } else if (p.shape === 'tree') solids.push([p.x, p.y, mm(Math.min(0.14 * p.w, 0.1 * p.h) + 0.06)]);

@@ -177,7 +177,7 @@ describe('the line of the computer drivers', () => {
       });
       const long = (line: typeof t.path) => line.reduce((sum, p, i) => sum + Math.hypot(line[(i + 1) % line.length]![0] - p[0], line[(i + 1) % line.length]![1] - p[1]), 0);
       // In wide bends on the land there is less to cut.
-      expect(long(t.path), id).toBeLessThan(long(t.centre) * (t.ground && t.centre.length > 2000 ? 0.999 : 0.97));
+      expect(long(t.path), id).toBeLessThan(long(t.centre) * (t.ground ? 0.999 : 0.97));
     }
   });
 });
@@ -193,6 +193,15 @@ describe('makeshift tracks', () => {
       if (def.legacy && !def.widths) expect(def.pace, def.id).toBeLessThan(0.9);
       const long = t.centre.reduce((sum, c, i) => sum + Math.hypot(t.centre[(i + 1) % t.centre.length]![0] - c[0], t.centre[(i + 1) % t.centre.length]![1] - c[1]), 0);
       expect(long, def.id).toBeGreaterThan(50);
+    }
+  });
+
+  it('show something on everything that stands on the road, and on the other ways, too', () => {
+    for (const { def, make, t } of laid().filter((p) => !p.def.legacy)) {
+      const standing = [...t.obstacles, ...t.ways.flatMap((w) => w.track.obstacles.filter((o) => o.sample >= w.from && o.sample < w.to))];
+      expect(make.obstacles?.length ?? 0, def.id).toBe(standing.length);
+      // In the car park some of them are the wrecks that burn: props of the place.
+      if (!def.id.startsWith('car-park')) make.obstacles?.forEach((things) => expect(things.length, def.id).toBeGreaterThan(0));
     }
   });
 

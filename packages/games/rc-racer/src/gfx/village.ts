@@ -9,8 +9,8 @@ const HAIR = [0x2a1d14, 0x6a4022, 0xb5813a, 0x3b3b40, 0x8f3a1e] as const;
 const TROUSERS = [0x3a5a7a, 0x6b5638, 0x4b6b3c, 0x59484f] as const;
 const pick = <T>(list: readonly T[], i: number, seed: number): T => list[Math.floor(hash(i, 91, seed) * list.length)] as T;
 
-/** A grown-up or a child (by its height) that stands and waves, holds something or has its hands on its hips; `sits` on a bench or a floor's edge. */
-export function person(b: Batch, h: number, colour: number, seed: number, fine: boolean, sits: boolean): void {
+/** A grown-up or a child (by its height) that stands and waves, holds something or has its hands on its hips; `sits` on a bench or a floor's edge; with a `helmet` at work on a building site. */
+export function person(b: Batch, h: number, colour: number, seed: number, fine: boolean, sits: boolean, helmet = false): void {
   const [skin, hair, legs] = [pick(SKIN, 1, seed), pick(HAIR, 2, seed), pick(TROUSERS, 3, seed)];
   const n = fine ? 8 : 5;
   const hip = h * (sits ? 0.3 : 0.47);
@@ -41,7 +41,12 @@ export function person(b: Batch, h: number, colour: number, seed: number, fine: 
   const head = top + h * 0.11;
   b.add(ball(h * 0.075, fine ? 12 : 7, fine ? 9 : 5), 'plain', skin, { at: [h * 0.005, head, 0], scale: [1, 1.12, 0.94] });
   b.add(ball(h * 0.08, fine ? 12 : 7, fine ? 8 : 5), 'fabric', hair, { at: [-h * 0.016, head + h * 0.022, 0], scale: [0.98, 1.02, 1] });
-  if (hash(5, 91, seed) < 0.35) {
+  if (helmet) {
+    b.add(ball(h * 0.092, fine ? 12 : 7, fine ? 8 : 5), 'gloss', 0xf2c230, { at: [0, head + h * 0.035, 0], scale: [1.05, 0.95, 1] });
+    b.add(bar([0, head + h * 0.028, 0], [0, head + h * 0.04, 0], h * 0.115, fine ? 14 : 8), 'gloss', 0xf2c230, { at: [h * 0.015, 0, 0] });
+    // Two bright stripes round the vest.
+    for (const up of [0.1, 0.19]) b.add(bar([0, hip + h * up, 0], [0, hip + h * (up + 0.022), 0], h * 0.101, fine ? 14 : 8), 'glow', 0xf4f7d0, { scale: [0.78, 1, 1] });
+  } else if (hash(5, 91, seed) < 0.35) {
     // A straw hat.
     b.add(bar([0, head + h * 0.05, 0], [0, head + h * 0.06, 0], h * 0.15, fine ? 14 : 8), 'straw', 0xd9b65c);
     b.add(bar([0, head + h * 0.05, 0], [0, head + h * 0.12, 0], h * 0.075, fine ? 12 : 7), 'straw', 0xd9b65c);

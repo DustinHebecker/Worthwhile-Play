@@ -3,7 +3,7 @@ import type { Pos } from '../plan';
 import type { SurfaceId, TrackDef, Vec2 } from '../track';
 
 /** Basic shapes, and things made of several (their size is the footprint `w` × `d` and the height `h` like everywhere). */
-export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow', 'hen', 'fox', 'burrow', 'stubble', 'person', 'sitter', 'hammock', 'parrot'] as const;
+export const PROP_SHAPES = ['box', 'cylinder', 'sphere', 'cone', 'tree', 'bush', 'flower', 'maize', 'wheel', 'window', 'books', 'duck', 'gear', 'pylon', 'barrel', 'bale', 'heap', 'brick', 'pile', 'carton', 'teddy', 'pencil', 'bottle', 'roll', 'towel', 'pot', 'sack', 'case', 'pumpkin', 'jersey', 'crawler', 'bucket', 'toilet', 'basin', 'trunk', 'hollow', 'mushroom', 'bin', 'pipe', 'fir', 'rock', 'reeds', 'corn', 'palm', 'fern', 'cow', 'hen', 'fox', 'burrow', 'stubble', 'person', 'sitter', 'worker', 'hammock', 'parrot'] as const;
 
 /** A render-only prop. Position = centre of its footprint (x, y) in metres; `z` = base height. */
 export interface Prop {
@@ -157,6 +157,8 @@ export interface Environment {
     readonly block?: number;
     readonly surfaces: Readonly<Partial<Record<SurfaceId, number>>>;
   };
+  /** Kinds of ground that are something else here (flour that drives like sand): the notice says only how they drive. */
+  readonly unnamed?: readonly SurfaceId[];
   /** Materials of the big areas; surface patches have a natural default each (`SURFACE_LOOK`). */
   readonly looks: {
     readonly ground: Look;

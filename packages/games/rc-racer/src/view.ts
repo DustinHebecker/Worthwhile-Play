@@ -57,6 +57,9 @@ export function formatTicks(ticks: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
 }
 
+/** The notice on the ground, "Sand: much slower"; where something else drives like it (flour, a rug) only how: "much slower". */
+export const groundText = (text: string, unnamed = false): string => (unnamed ? (text.split(/\s?[:：]\s*/)[1] ?? text) : text);
+
 /**
  * The preset "automatic" starts with: light on touch devices (phones and tablets: a conservative default, because real
  * phone GPUs were not measured yet), high elsewhere; in both cases slow frames during the first seconds drop to light.
@@ -444,7 +447,7 @@ export function createRcRacer(context: GameContext, deps: RcDeps = {}): GameInst
     placeEl.hidden = state.mode !== 'race';
     placeEl.textContent = state.mode === 'race' ? t('hud.place', { place: playerPlace(state), count: state.cars.length }) : '';
     // Any surface but the smooth reference floor is named, with how it drives (text, not only its colour).
-    surfaceEl.textContent = ground === 'floor' ? '' : t(`surface.${ground}`);
+    surfaceEl.textContent = ground === 'floor' ? '' : groundText(t(`surface.${ground}`), environmentOf(state.track).unnamed?.some((s) => s === ground));
     surfaceEl.hidden = ground === 'floor' || usual;
   };
   const renderTools = () => {

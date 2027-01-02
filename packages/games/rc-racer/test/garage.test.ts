@@ -75,6 +75,21 @@ describe('uneven ground out on the land', () => {
     expect(speed(carSpec('truck'), { ...rough, speed: 1 })).toBe(1);
   });
 
+  it('lets a short gear pull and a long one labour, where the track says so and the ground is uneven', () => {
+    const on = (gearing: Mods['gearing'], s = rough, geared = true) => footing(tunedSpec('buggy', with_({ gearing })), s, geared).speed;
+    expect(on('short')).toBeCloseTo(0.8 * 1.02, 9);
+    expect(on('long')).toBeCloseTo(0.8 * 0.985, 9);
+    expect(on('standard')).toBe(0.8);
+    for (const gearing of PARTS.gearing) {
+      expect(on(gearing, rough, false)).toBe(0.8);
+      expect(on(gearing, { ...rough, rough: 0 })).toBe(0.8);
+      expect(on(gearing, { ...rough, speed: 1 })).toBeLessThanOrEqual(1);
+      expect(groundFor(tunedSpec('buggy', with_({ gearing })), 'grass', true, true).speed).toBeCloseTo(SURFACES.grass.speed * (gearing === 'short' ? 1.02 : gearing === 'long' ? 0.985 : 1), 9);
+    }
+    // A plain car has no gears to speak of.
+    expect(footing(carSpec('buggy'), rough, true).speed).toBe(0.8);
+  });
+
   it('gives the truck only half of it on tyres that are slow on loose ground; the racer stays as slow on any', () => {
     const on = (id: 'truck' | 'racer', looseSpeed: number) => speed({ ...carSpec(id), looseSpeed }, rough);
     expect(on('truck', 0.9)).toBeCloseTo(0.8 * 1.0325, 9);
