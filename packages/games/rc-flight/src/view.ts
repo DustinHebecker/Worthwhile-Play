@@ -581,6 +581,8 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     if (grab) put(loadBtn, t(`load.${grab}`));
     const reel = ropeNow();
     ropeBtn.hidden = !reel;
+    // With the rope out the middle of the lower edge belongs to what hangs on it.
+    stage.classList.toggle('has-rope', reel === 'up');
     if (reel) put(ropeBtn, t(`rope.${reel}`));
     const way = gearNow();
     gearBtn.hidden = !way;
