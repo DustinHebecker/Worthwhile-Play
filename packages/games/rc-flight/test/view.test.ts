@@ -629,7 +629,8 @@ describe('race and stunt flying', () => {
     // Without computer pilots there is no strength to tell.
     pick(m, 'story');
     pick(m, 'free');
-    expect(m.ctx.difficulties).toEqual([]);
+    expect(m.ctx.difficulties.length).toBeGreaterThan(0);
+    expect(m.ctx.difficulties.every((d) => d === undefined)).toBe(true);
     expect(game.settingsOf!(m.instance.serialize())).toEqual({});
     pick(m, 'race');
     pick(m, '2');
@@ -641,6 +642,18 @@ describe('race and stunt flying', () => {
     expect(game.settingsOf!(m.instance.serialize())).toEqual({ difficulty: 'hard' });
     expect(m.instance.serialize().rivals).toHaveLength(2);
     expect(m.q('hud-place')!.textContent).toMatch(/^Place [123]\/3$/);
+  });
+  it('a strength told for a race is taken back by a flight without computer pilots, and told again by a saved race', () => {
+    const m = mount();
+    m.instance.newGame({ seed: 4 });
+    pick(m, 'race');
+    expect(m.ctx.difficulties.at(-1)).toBe('medium');
+    pick(m, 'stunt');
+    expect(m.ctx.difficulties.at(-1)).toBeUndefined();
+    m.instance.restore({ ...newFlight({ seed: 2, mode: 'race', skill: 'hard', rivals: 1 }), phase: 'flying', since: 900, clock: 900 });
+    expect(m.ctx.difficulties.at(-1)).toBe('hard');
+    m.instance.restore({ ...newFlight({ seed: 2 }), phase: 'flying', since: 900, clock: 900 });
+    expect(m.ctx.difficulties.at(-1)).toBeUndefined();
   });
   it('a finished race shows everybody and lets the others come home', () => {
     const m = mount();

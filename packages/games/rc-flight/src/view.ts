@@ -442,15 +442,17 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
     { id: 'sound', legend: t('option.sound'), values: SOUND_LEVELS.map((value) => ({ value, label: t(`sound.${value}`) })), get: () => soundLevel, set: (v) => setSound(v as SoundLevel) },
     { id: 'fullscreen', legend: t('option.fullscreen'), values: (['on', 'off'] as const).map((value) => ({ value, label: t(`option.${value}`) })), get: () => (wantsFull() ? 'on' : 'off'), set: (v) => context.preferences?.set('fill-screen', v) }
   ];
+  /** How strong the computer pilots are, where there are any: the frame shows it beside "New game". */
+  const tellSkill = () => context.setDifficulty?.(state.mode === 'race' ? state.skill : undefined);
   const menuView = createMenu({
     t,
     setup: () => setup,
     change: (next) => {
       setup = next;
       context.preferences?.set('setup', setup);
-      if (setup.mode === 'race') context.setDifficulty?.(setup.skill);
       // Always a flight that can be saved and started.
       state = flightWith(state.seed, setup);
+      tellSkill();
       context.requestSave();
     },
     start: () => takeOff(),
@@ -1048,6 +1050,7 @@ export function createRcFlight(context: GameContext, deps: FlightDeps = {}): Gam
   function show(next: FlightState, o: { menu: boolean; restored?: boolean }): void {
     stop();
     state = next;
+    tellSkill();
     prev = state.body;
     prevLoads = state;
     prevRivals = state.rivals;

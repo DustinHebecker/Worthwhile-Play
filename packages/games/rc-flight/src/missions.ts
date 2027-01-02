@@ -196,7 +196,7 @@ const build: Readonly<Record<string, () => Omit<Mission, 'id'>>> = {
     const items = [itemAt('box', port.start.p), stands('winch', near(port, -88, -12, 1.5)), stands('crate', near(port, -76, -14, 1.5))];
     return {
       place: port, time: 'day', weather: 'cloudy', planes: ['crane'], items, fires: [], pod: 0,
-      steps: [{ do: 'bring', items: [0], zone: { p: near(port, -96, -6, 2), r: 2.2 } }, { do: 'take', item: 1 }, { do: 'take', item: 2 }, { do: 'bring', items: [2], zone: { p: deck(34), r: 4 } }]
+      steps: [{ do: 'bring', items: [0], zone: { p: near(port, -96, -6, 2), r: 2.2 } }, { do: 'take', item: 1 }, { do: 'take', item: 2 }, { do: 'bring', items: [2], zone: { p: deck(-17), r: 4 } }]
     };
   },
   walkway: () => {
