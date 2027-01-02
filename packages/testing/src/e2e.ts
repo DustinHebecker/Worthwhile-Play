@@ -52,8 +52,10 @@ export async function newGame(page: Page, options: StartOptions = {}): Promise<v
 /** Reads the raw persisted save for a game from the app's IndexedDB. */
 export async function readSave(page: Page, gameId: string): Promise<unknown> {
   return page.evaluate(
-    (id) =>
-      new Promise((resolve, reject) => {
+    async (id) => {
+      // The app writes 50 ms after the last change (`createAutosave`). A timer of the page set now runs after that one, however busy the machine is.
+      await new Promise((done) => setTimeout(done, 80));
+      return new Promise((resolve, reject) => {
         const open = indexedDB.open('worthwhile-play');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
@@ -74,7 +76,8 @@ export async function readSave(page: Page, gameId: string): Promise<unknown> {
             reject(get.error);
           };
         };
-      }),
+      });
+    },
     gameId
   );
 }

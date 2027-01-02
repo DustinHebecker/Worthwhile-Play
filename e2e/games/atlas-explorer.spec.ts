@@ -255,6 +255,8 @@ test('atlas-explorer: the texts and names of a language never loaded before are 
   await startGame(page, ID, { difficulty: 'easy', settings: { mode: 'find', region: 'world' } });
   await page.goto(`/games/${ID}?seed=${seed}`);
   await expect(page.locator('#ae-item-heading')).toHaveText(title(en));
+  // The round of the link is written before the page is left.
+  await expect.poll(async () => ((await readSave(page, ID)) as { seed?: number } | undefined)?.seed).toBe(seed);
   await page.goto(`/games/${ID}`);
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('ae-skip')).toHaveText(en.text['action.skip']);
