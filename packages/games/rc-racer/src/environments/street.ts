@@ -176,6 +176,8 @@ export const STREET: Environment = {
   id: 'street',
   area: { w: W, d: D, h: 0 },
   colours: { ...STREET_THIRD.colours, ground: 0xb5b0a4, road: 0x5c6066, surfaces: { ...STREET_THIRD.colours.surfaces, floor: 0x5c6066, earth: 0x9a958a, grass: 0x7f9f4f, leaves: 0xb9803f, gravel: 0xb8ad98, tiles: 0xc2b394, water: 0x6fb6d0 } },
+  // Cobbles drive like a track of earth.
+  unnamed: ['earth'],
   looks: { ...STREET_THIRD.looks, ground: 'paving', road: 'asphalt', surfaces: { ...STREET_THIRD.looks.surfaces, floor: 'asphalt', earth: 'gravel', tiles: 'paving' } },
   scatter: [{ kind: 'leaf', count: 900, colour: 0xc46a28 }],
   tracks: [{ ...PLAN, slides: true, ...solidOf(PROPS.filter((p) => p.shape !== 'person'), off, 7, true) }],

@@ -7,6 +7,9 @@ import { buildCar } from '../src/gfx/car';
 import { Grains, TyreMarks } from '../src/gfx/effects';
 import { addProps } from '../src/gfx/props';
 import { PROP_SHAPES } from '../src/environments/types';
+import { addLaidRoad } from '../src/gfx/terrain';
+import { trackById } from '../src/rules';
+import { besideAt } from '../src/track';
 import { Color } from 'three';
 
 // Compiles every track there is: seconds here, far more under mutation instrumentation (ADR 0021).
@@ -98,5 +101,31 @@ describe('traces', () => {
     for (let i = 0; i < 60; i++) g.update(1 / 60);
     for (let i = 0; i < p.count; i++) expect(look.getW(i)).toBe(0);
     g.dispose();
+  });
+});
+
+describe('the road on the land', () => {
+  it('ends in a straight line where it is laid, and frays where it is loose', () => {
+    const track = trackById('street-5');
+    /** How far the outermost points lie beyond the edge of the road, m. */
+    const beyond = (frays: boolean) => {
+      const b = new Batch();
+      addLaidRoad(() => b, track, () => ({ look: 'asphalt', colour: 0x5c6066, loose: true, frays }), 100, 200);
+      const out: number[] = [];
+      for (const mesh of b.meshes(() => new MeshBasicMaterial()).children as Mesh[]) {
+        const p = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) {
+          const { i: k, off } = besideAt(track, p.getX(i), -p.getZ(i), [90, 120]);
+          const over = Math.abs(off) - track.half[k]!;
+          if (over > -0.2) out.push(over);
+        }
+      }
+      expect(out.length).toBeGreaterThan(50);
+      return out;
+    };
+    const even = beyond(false).map(Math.abs);
+    expect(Math.max(...even)).toBeLessThan(0.02);
+    const torn = beyond(true);
+    expect(Math.max(...torn) - Math.min(...torn)).toBeGreaterThan(0.15);
   });
 });
